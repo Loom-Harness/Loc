@@ -27,9 +27,34 @@ export interface TypeScope<
   V extends ScopeValueObject = ValueObjectIR,
 > {
   readonly enums: readonly E[];
-  readonly siblingEnums?: readonly E[];
   readonly valueObjects: readonly V[];
-  readonly siblingValueObjects?: readonly V[];
+  readonly foreignTypes?: readonly {
+    readonly enums: readonly E[];
+    readonly valueObjects: readonly V[];
+  }[];
+}
+
+/** The value objects of other contexts that `scope`'s references reach, one per
+ *  name its own do not shadow. */
+export function foreignValueObjects<V extends ScopeValueObject>(
+  scope: Pick<TypeScope<ScopeEnum, V>, "valueObjects" | "foreignTypes">,
+): readonly V[] {
+  return unshadowed(scope.foreignTypes?.flatMap((f) => f.valueObjects) ?? [], scope.valueObjects);
+}
+
+/** The enum twin of {@link foreignValueObjects}. */
+export function foreignEnums<E extends ScopeEnum>(
+  scope: Pick<TypeScope<E, ScopeValueObject>, "enums" | "foreignTypes">,
+): readonly E[] {
+  return unshadowed(scope.foreignTypes?.flatMap((f) => f.enums) ?? [], scope.enums);
+}
+
+function unshadowed<D extends { readonly name: string }>(
+  foreign: readonly D[],
+  own: readonly D[],
+): readonly D[] {
+  const seen = new Set(own.map((d) => d.name));
+  return foreign.filter((d) => !seen.has(d.name) && seen.add(d.name));
 }
 
 /** A type scope whose declarations carry only what a lookup reads. */
@@ -71,13 +96,13 @@ export interface ScopeField {
  * This is a POOL, not an emission list: callers still pass it through
  * `collectReachableTypes` and keep only what the aggregate's own wire surface
  * actually reaches, so an unreferenced sibling VO is never emitted.  Own names
- * shadow (`siblingValueObjects` is built already excluding them).
+ * shadow (`foreignValueObjects`).
  */
 export function valueObjectPool<V extends ScopeValueObject>(
   ctx: TypeScope<ScopeEnum, V>,
 ): ReadonlyArray<V> {
-  const siblings = ctx.siblingValueObjects;
-  return siblings && siblings.length > 0 ? [...ctx.valueObjects, ...siblings] : ctx.valueObjects;
+  const siblings = foreignValueObjects(ctx);
+  return siblings.length > 0 ? [...ctx.valueObjects, ...siblings] : ctx.valueObjects;
 }
 
 /** Order a value-object list so that a VO always appears AFTER every VO its
@@ -132,16 +157,16 @@ export function orderValueObjectsByDependency<V extends ScopeValueObject>(
 }
 
 /** Every enum name in scope for a context: its own, plus those declared in
- *  sibling contexts of the same system (`BoundedContextIR.siblingEnums`).  The
+ *  sibling contexts of the same system (`BoundedContextIR.foreignTypes`).  The
  *  enum twin of `valueObjectPool`, and the resolution an emitter must use when
  *  it MATERIALISES an enum it merely references — a route file's
  *  `const <E>Schema = z.enum([...])`, a migration's `CHECK (<col> IN (...))`.
- *  Own names shadow (`siblingEnums` is built already excluding them). */
+ *  Own names shadow (`foreignEnums`). */
 export function enumPool<E extends ScopeEnum>(
   ctx: TypeScope<E, ScopeValueObject>,
 ): ReadonlyArray<E> {
-  const siblings = ctx.siblingEnums;
-  return siblings && siblings.length > 0 ? [...ctx.enums, ...siblings] : ctx.enums;
+  const siblings = foreignEnums(ctx);
+  return siblings.length > 0 ? [...ctx.enums, ...siblings] : ctx.enums;
 }
 
 /** `valueObjectPool` as the `name → fields` map the flattening emitters want
@@ -166,7 +191,7 @@ export function findValueObjectInScope<V extends ScopeValueObject>(
 ): V | undefined {
   return (
     ctx.valueObjects.find((v) => v.name === name) ??
-    ctx.siblingValueObjects?.find((v) => v.name === name)
+    foreignValueObjects(ctx).find((v) => v.name === name)
   );
 }
 

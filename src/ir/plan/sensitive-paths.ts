@@ -26,7 +26,7 @@ export interface SensitivePath {
 }
 
 /** What an aggregate's fields resolve their value objects against. */
-export type SensitiveScope = Pick<TypeScope, "valueObjects" | "siblingValueObjects">;
+export type SensitiveScope = Pick<TypeScope, "valueObjects" | "foreignTypes">;
 
 /** Every `sensitive(…)` field of `agg`, in declaration order: its own, those of
  *  the value objects its fields hold and those of its contained parts.  A

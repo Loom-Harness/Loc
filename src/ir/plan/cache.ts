@@ -86,6 +86,7 @@ import type {
 import { loweredDataSource } from "../types/lowered.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { fieldMask } from "../util/mask-of.js";
+import { foreignValueObjects } from "../util/reachable-types.js";
 import { aggregateIsEventSourced } from "../util/resolve-datasource.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
@@ -448,7 +449,7 @@ function decide(
   const restrictions = readFilterRestrictions(readScopeFor(agg, ctx.aggregates, opts));
   const whole = readFilterRestrictions(readScopeFor(agg, ctx.aggregates));
   // One published by another context is held the same way.
-  const held = heldValueObjects(agg, [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])]);
+  const held = heldValueObjects(agg, [...ctx.valueObjects, ...foreignValueObjects(ctx)]);
   const masks = maskedFields(agg, new Set([...ctx.valueObjects, ...held]));
   const owners = [agg, ...agg.parts, ...held];
   const derived = owners.flatMap((o) => o.derived.map((d) => d.expr));

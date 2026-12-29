@@ -63,7 +63,7 @@ describe("a fold over tenant and shared events", () => {
   it("is scoped, and keeps what the shared events write in a part with no tenant", async () => {
     const { sys, proj, loom } = await load(MIXED);
     const p = proj("Bookings");
-    expect(foldTenancyVerdict(p, sys)).toBe("scoped");
+    expect(foldTenancyVerdict(p, "Main", sys)).toBe("scoped");
     const { own, shared } = foldParts(p);
     const shape = (x: ProjectionIR) => [
       x.name,
@@ -113,16 +113,16 @@ describe("fold tenancy — verdicts", async () => {
   const { sys, proj } = await load(FIXTURE);
 
   it("a fold over tenant events (state AND event-sourced producers) is scoped", () => {
-    expect(foldEventOrgs(proj("Totals"), sys)).toEqual({
+    expect(foldEventOrgs(proj("Totals"), "Main", sys)).toEqual({
       org: ["Main.Paid", "Main.Deposited"],
       none: [],
     });
-    expect(foldTenancyVerdict(proj("Totals"), sys)).toBe("scoped");
+    expect(foldTenancyVerdict(proj("Totals"), "Main", sys)).toBe("scoped");
     expect(proj("Totals").foldTenantClaim).toBe("tenantId");
   });
 
   it("a fold whose events are all crossTenant is exempt — no tenant column, unscoped", () => {
-    expect(foldTenancyVerdict(proj("Bookings"), sys)).toBe("exempt");
+    expect(foldTenancyVerdict(proj("Bookings"), "Main", sys)).toBe("exempt");
     expect(foldTenancyFor(proj("Bookings"))).toBeUndefined();
   });
 
@@ -143,7 +143,7 @@ describe("fold tenancy — verdicts", async () => {
       .replace("is tenantOwned {", "{")
       .replaceAll(" crossTenant ", " ");
     const { sys: s2, proj: p2 } = await load(plain);
-    expect(foldTenancyVerdict(p2("Totals"), s2)).toBe("unscoped");
+    expect(foldTenancyVerdict(p2("Totals"), "Main", s2)).toBe("unscoped");
     expect(foldTenancyFor(p2("Totals"))).toBeUndefined();
   });
 });

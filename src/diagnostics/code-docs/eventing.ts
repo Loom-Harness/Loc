@@ -37,6 +37,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.channel-retention-missing": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-pair-invalid": "14-apis-storage-resources-channels.md#channel--channelsource",
   "loom.channel-key-missing-field": "14-apis-storage-resources-channels.md#channel--channelsource",
+  "loom.channelsource-ambiguous":
+    "14-apis-storage-resources-channels.md#wiring-a-binding-onto-a-deployable",
   "loom.channelsource-incompatible":
     "14-apis-storage-resources-channels.md#transport-compatibility",
   "loom.relay-target-not-subscribed":

@@ -29,6 +29,7 @@ import {
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
 import { registryContextName } from "../../util/current-tenant.js";
+import { eventKey, eventsByKey } from "../../util/event-key.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
@@ -148,7 +149,7 @@ function checkTenantlessBody(
           );
         return;
       case "emit":
-        if (!isCrossTenantEvent(s.eventName, ctx, sys))
+        if (!isCrossTenantEvent({ event: s.eventName }, ctx, sys))
           work(
             diagMessage("loom.tenantless-tenant-work#emit", {
               reactor: body.label,
@@ -232,7 +233,7 @@ function checkCrossTenantRaises(
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
       for (const top of op.statements) {
         walkStmtsDeep(top, (s: StmtIR) => {
-          if (s.kind === "emit" && isCrossTenantEvent(s.eventName, ctx, sys))
+          if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
             refuse(s.eventName, `${agg.name}.${op.name}`);
         });
       }
@@ -249,14 +250,14 @@ function checkCrossTenantRaises(
     for (const statements of bodies) {
       if (platform.has(statements)) continue;
       eachStmt(statements, (s) => {
-        if (s.kind === "emit" && isCrossTenantEvent(s.eventName, ctx, sys))
+        if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
           refuse(s.eventName, wf.name);
       });
     }
   }
   for (const h of ctx.commandHandlers ?? []) {
     eachStmt(h.statements, (s) => {
-      if (s.kind === "emit" && isCrossTenantEvent(s.eventName, ctx, sys))
+      if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
         refuse(s.eventName, h.name);
     });
   }
@@ -268,20 +269,14 @@ function checkCrossTenantRaises(
  *  redaction applies to a broadcast. */
 function checkUiListeners(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (sys.tenancy === undefined) return;
-  const orgless = new Map(
-    sys.subdomains.flatMap((s) =>
-      s.contexts.flatMap((c) =>
-        c.events.filter((e) => eventOrg(sys, e) === "none").map((e) => [e.name, e] as const),
-      ),
-    ),
-  );
-  if (orgless.size === 0) return;
+  const declared = eventsByKey(sys.subdomains.flatMap((s) => s.contexts));
   for (const ui of sys.uis ?? []) {
     const seen = new Set<string>();
     for (const n of ui.notifications ?? []) {
-      const ev = orgless.get(n.eventType);
-      if (!ev || seen.has(ev.name)) continue;
-      seen.add(ev.name);
+      const key = eventKey(n.contextName, n.eventType);
+      const ev = declared.get(key);
+      if (!ev || eventOrg(sys, ev) === "org" || seen.has(key)) continue;
+      seen.add(key);
       const masked = ev.fields.find((f) => fieldMask(f) !== undefined);
       if (!masked) continue;
       diags.push({

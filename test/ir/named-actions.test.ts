@@ -62,6 +62,7 @@ describe("named-action lowering", () => {
       kind: "entity",
       name: "Customer",
       declKind: "aggregate",
+      context: "C",
     });
 
     const comp = ui.components.find((c) => c.name === "Counter")!;
@@ -76,7 +77,12 @@ describe("named-action lowering", () => {
     expect(ref!.actionName).toBe("setName");
     // The action's declared payload type rides on the ref — backends + the
     // validator read it directly rather than re-resolving the name.
-    expect(ref!.paramType).toEqual({ kind: "entity", name: "Customer", declKind: "aggregate" });
+    expect(ref!.paramType).toEqual({
+      kind: "entity",
+      name: "Customer",
+      declKind: "aggregate",
+      context: "C",
+    });
   });
 
   it("lowers a bare `onClick: bump` (nullary) to an action-ref with no param type", async () => {

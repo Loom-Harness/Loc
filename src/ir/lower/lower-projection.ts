@@ -20,6 +20,7 @@
 // Leaf discipline (pipeline-layering): imports only sibling leaves, never the
 // `lower.ts` orchestrator.
 
+import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
   Projection,
@@ -186,7 +187,8 @@ function lowerProjectionQuery(p: Projection, env: Env): ProjectionQueryIR {
     const idRef = lowerExpr(j.idRef, scope);
     const joinedAgg = j.aggregate?.ref;
     const aggName = joinedAgg?.name ?? j.aggregate?.$refText ?? "Unknown";
-    joins.push({ aggregate: aggName, alias: j.alias, idRef });
+    const from = foreignContextOf(joinedAgg, env.ctx);
+    joins.push({ aggregate: aggName, ...from, alias: j.alias, idRef });
     const refPath = joinRefPath(idRef);
     const path = refPath.length > 0 ? refPath : [j.alias];
     auxiliaries.push({ path, aggName, mapVar: mapVarForPath(path, aggName) });
@@ -195,6 +197,7 @@ function lowerProjectionQuery(p: Projection, env: Env): ProjectionQueryIR {
       kind: "entity",
       name: aggName,
       declKind: "aggregate",
+      ...from,
     });
   }
 
@@ -319,10 +322,12 @@ function columnType(e: ExprIR | undefined): TypeIR | undefined {
  *  then lowers the body PURE against the projection-bound `this`. */
 function lowerProjectionOn(o: ProjectionOn, projEnv: Env): ProjectionOnIR {
   const eventName = o.event.ref?.name ?? o.event.$refText;
+  const { context } = foreignContextOf(o.event.ref, projEnv.ctx);
   const inner = withLocal(projEnv, o.param, "param", {
     kind: "entity",
     name: eventName,
     declKind: "event",
+    ...(context ? { context } : {}),
   });
   const correlation = o.correlation ? lowerExpr(o.correlation, inner) : undefined;
   const statements: StmtIR[] = [];
@@ -334,6 +339,7 @@ function lowerProjectionOn(o: ProjectionOn, projEnv: Env): ProjectionOnIR {
   }
   const built: LoweredProjectionOnIR = {
     event: eventName,
+    ...(context ? { eventContext: context } : {}),
     param: o.param,
     ...(correlation ? { correlation } : {}),
     statements,

@@ -244,6 +244,83 @@
     {
       "seq": 23,
       "method": "POST",
+      "path": "/api/workflows/path",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/workflows/path/instances/{id}",
+      "status": 200,
+      "body": {
+        "note": "<uuid>",
+        "other": "<uuid>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/workflows/path",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/path",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/workflows/path",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/path",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/workflows/path",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/path",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/workflows/path/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "note": "<uuid>",
+            "other": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
       "path": "/api/notes",
       "status": 201,
       "body": {
@@ -251,14 +328,14 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 30,
       "method": "POST",
       "path": "/api/workflows/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "GET",
       "path": "/api/notes/{id}",
       "status": 404,
@@ -275,7 +352,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "GET",
       "path": "/api/workflows/cleanup/instances/{id}",
       "status": 200,
@@ -284,7 +361,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "PATCH",
       "path": "/api/notes",
       "status": 405,
@@ -298,7 +375,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -312,7 +389,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
       "method": "POST",
       "path": "/api/notes",
       "status": 400,
@@ -326,7 +403,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 36,
       "method": "GET",
       "path": "/api/workflows/review/instances/{id}",
       "status": 404,
@@ -340,7 +417,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 37,
       "method": "GET",
       "path": "/api/projections/links/{id}",
       "status": 404,
@@ -354,7 +431,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 38,
       "method": "GET",
       "path": "/api/workflows/trail/instances/{id}",
       "status": 404,
@@ -368,7 +445,21 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
+      "method": "GET",
+      "path": "/api/workflows/path/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Path {id} not found",
+        "instance": "/api/workflows/path/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 40,
       "method": "GET",
       "path": "/api/workflows/cleanup/instances/{id}",
       "status": 404,
@@ -382,7 +473,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 41,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -396,7 +487,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 42,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -407,7 +498,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 43,
       "method": "POST",
       "path": "/api/notes/{id}/pin",
       "status": 422,

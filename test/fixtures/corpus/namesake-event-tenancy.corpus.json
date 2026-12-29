@@ -1,0 +1,57 @@
+{
+  "title": "a listener takes the tenant and the masks of the event it names, whatever another context declares under that name",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The tenant and the mask of each event are read back through the folds and the reaction it starts, as two tenants and two roles.",
+  "apiCaller": {
+    "//": "The fixture drives the two events and their listeners; the plain routes are driven by other fixtures.",
+    "uncalled": {
+      "route:GET /api/follow_ups/{id}": "getById",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById",
+      "route:GET /api/plans": "autoFindAll",
+      "route:GET /api/posts": "autoFindAll",
+      "route:GET /api/posts/{id}": "getById",
+      "route:POST /api/follow_ups": "create"
+    }
+  },
+  "authzGate": {
+    "create POST /api/follow_ups": "sharedTenancyIdentity",
+    "create POST /api/plans": "sharedTenancyIdentity",
+    "create POST /api/posts": "admitsEveryCaller",
+    "explicitHandler GET /api/follow_ups": "sharedTenancyIdentity",
+    "explicitHandler GET /api/follow_ups/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/plans": "sharedTenancyIdentity",
+    "explicitHandler GET /api/plans/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/posts": "admitsEveryCaller",
+    "explicitHandler GET /api/posts/{id}": "admitsEveryCaller",
+    "explicitHandler POST /api/plans/{id}/note": "sharedTenancyIdentity",
+    "find GET /api/follow_ups": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/plans": "sharedTenancyIdentity",
+    "find GET /api/posts": "admitsEveryCaller",
+    "getById GET /api/follow_ups/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/plans/{id}": "sharedTenancyIdentity",
+    "getById GET /api/posts/{id}": "admitsEveryCaller",
+    "operation POST /api/plans/{id}/note": "sharedTenancyIdentity",
+    "operation POST /api/posts/{id}/publish": "admitsEveryCaller"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

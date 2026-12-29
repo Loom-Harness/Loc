@@ -20,6 +20,7 @@ import { noticeEvents, rowRuledEvents } from "../../plan/row-ruled-events.js";
 import { visitorStreamTypes } from "../../plan/visitor-stream.js";
 import type { EnrichedLoomModel, EnrichedSystemIR, ExprIR } from "../../types/loom-ir.js";
 import { isMaterializedProjection } from "../../types/loom-ir.js";
+import { eventKey, eventsByKey, heardKey } from "../../util/event-key.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { perTenancy } from "./per-tenancy.js";
@@ -43,7 +44,9 @@ function checkVisitorReads(
   noticed: ReadonlySet<string>,
   diags: LoomDiagnostic[],
 ): void {
-  const seen = new Set(contexts.flatMap((c) => [...visitorStreamTypes(c, sys).keys()]));
+  const seen = new Set(
+    contexts.flatMap((c) => [...visitorStreamTypes(c, sys).keys()].map((e) => eventKey(c.name, e))),
+  );
   if (seen.size === 0) return;
   const anonymousUis = new Set(
     sys.deployables.flatMap((d) => {
@@ -56,7 +59,8 @@ function checkVisitorReads(
   for (const ui of sys.uis.filter((u) => anonymousUis.has(u.name))) {
     for (const n of ui.notifications ?? []) {
       // A notice for everyone is refused below, whoever uses the ui.
-      if (!seen.has(n.eventType) || noticed.has(n.eventType)) continue;
+      const key = eventKey(n.contextName, n.eventType);
+      if (!seen.has(key) || noticed.has(key)) continue;
       const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
       if (field === undefined) continue;
       diags.push({
@@ -79,17 +83,20 @@ export function validateRowRuledEvents(loom: EnrichedLoomModel, diags: LoomDiagn
 
 function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): void {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
-  const ruled = new Set(contexts.flatMap((c) => [...rowRuledEvents(c).keys()]));
+  const ruled = new Set(
+    contexts.flatMap((c) => [...rowRuledEvents(c).keys()].map((e) => eventKey(c.name, e))),
+  );
+  const declared = eventsByKey(contexts);
   // What reaches a browser without its fields: the row-ruled events, and a
   // tenant-less event of a gated source.
-  const noticed = new Set(contexts.flatMap((c) => [...noticeEvents(c, sys).keys()]));
+  const noticed = new Set(
+    contexts.flatMap((c) => [...noticeEvents(c, sys).keys()].map((e) => eventKey(c.name, e))),
+  );
   for (const ui of sys.uis) {
     for (const n of ui.notifications ?? []) {
-      if (noticed.has(n.eventType)) continue;
-      const field = contexts
-        .flatMap((c) => c.events)
-        .find((e) => e.name === n.eventType)
-        ?.fields.find((f) => (f.sensitivity?.length ?? 0) > 0);
+      const key = eventKey(n.contextName, n.eventType);
+      if (noticed.has(key)) continue;
+      const field = declared.get(key)?.fields.find((f) => (f.sensitivity?.length ?? 0) > 0);
       if (!field) continue;
       diags.push({
         severity: "error",
@@ -107,7 +114,7 @@ function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): vo
   if (noticed.size === 0) return;
   for (const ui of sys.uis) {
     for (const n of ui.notifications ?? []) {
-      if (!noticed.has(n.eventType)) continue;
+      if (!noticed.has(eventKey(n.contextName, n.eventType))) continue;
       const field = n.toasts.map((t) => readOff(t, n.bind)).find((f) => f !== undefined);
       if (field === undefined) continue;
       diags.push({
@@ -125,7 +132,7 @@ function checkRowRuledEvents(sys: EnrichedSystemIR, diags: LoomDiagnostic[]): vo
   for (const ctx of contexts) {
     for (const proj of ctx.projections) {
       if (!isMaterializedProjection(proj)) continue;
-      const handler = proj.handlers.find((h) => ruled.has(h.event));
+      const handler = proj.handlers.find((h) => ruled.has(heardKey(h, ctx.name)));
       if (!handler) continue;
       diags.push({
         severity: "error",

@@ -200,6 +200,7 @@ import type {
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
+import { hostedDeclarers } from "../util/event-key.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
@@ -264,6 +265,7 @@ import {
   cstText,
   type Env,
   findValueObjectByName,
+  homeEnv,
   inAggregate,
   inValueObject,
   lowerAtom,
@@ -422,8 +424,10 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
   // `Money` walker primitive in every page body, silently, on a model that
   // validated clean before.  That is a name-precedence ruling (which wins in a
   // ui body?), not a lookup fix, and it does not belong to this recursion.
+  const ambientContexts = new Map<string, BoundedContext>();
   const indexAggregatesDeep = (nodes: readonly AstNode[]): void => {
     for (const m of nodes) {
+      if (isBoundedContext(m) && !ambientContexts.has(m.name)) ambientContexts.set(m.name, m);
       if (isAggregate(m)) {
         if (!ambientEntities.has(m.name)) ambientEntities.set(m.name, m);
       }
@@ -449,6 +453,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
     enums: ambientEnums,
     entities: ambientEntities,
     domainServices: ambientDomainServices,
+    contexts: ambientContexts,
     projections: ambientProjections,
     apiOperations: new Map(),
     apiRouteOperations: new Map(),
@@ -472,6 +477,7 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       enums: ambientEnums,
       entities: ambientEntities,
       domainServices: ambientDomainServices,
+      contexts: ambientContexts,
       projections: ambientProjections,
       apiOperations,
       apiRouteOperations,
@@ -1030,9 +1036,7 @@ function lowerSystem(
       (ts): TimerSourceIR => ({
         name: ts.name,
         event: ts.event?.ref?.name ?? "",
-        context: ts.event?.ref
-          ? (AstUtils.getContainerOfType(ts.event.ref, isBoundedContext)?.name ?? "")
-          : "",
+        context: ts.event?.ref ? timerContext(ts.event.ref, subdomains, deployables) : "",
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
@@ -1701,6 +1705,20 @@ function lowerChannel(c: Channel): ChannelIR {
   };
 }
 
+/** The context whose `event` a timer fires.  A `for:` names it by the bare name,
+ *  and a timer runs in the deployable that hosts it, so a hosted context's event
+ *  comes before a namesake no deployable hosts.  `loom.timer-event-shape` refuses
+ *  a name two hosted contexts declare. */
+function timerContext(
+  event: EventDecl,
+  subdomains: readonly SubdomainIR[],
+  deployables: readonly DeployableIR[],
+): string {
+  const named = AstUtils.getContainerOfType(event, isBoundedContext)?.name ?? "";
+  const hosted = hostedDeclarers(event.name, subdomains, deployables);
+  return hosted.length === 0 || hosted.includes(named) ? named : hosted[0]!;
+}
+
 /** Lower a `seed [dataset] [raw] { Aggregate { … } … }` declaration to its
  *  IR record (database-seeding.md, declarative form).  Each row's value is
  *  an `ObjectLit` shaped like the aggregate's create parameters; its field
@@ -1755,7 +1773,7 @@ function lowerSeedValue(value: Expression, expected: TypeRef | undefined, env: E
   if (!expected) return lowerExpr(value, env);
   const t = lowerType(expected, env);
   if (isObjectLit(value) && t.kind === "valueobject") {
-    const vo = findValueObjectByName(env, t.name);
+    const vo = findValueObjectByName(homeEnv(env, t), t.name);
     if (vo) return objectLitToVoCtor(value, vo, env);
   }
   // A bare numeric literal promotes against the declared slot (`amount:

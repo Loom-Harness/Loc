@@ -20,8 +20,10 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
 import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
+import { aggregateAt } from "../../plan/declaration-home.js";
 import {
   foreignReferences,
+  type ScopedReference,
   scopedReferences,
   unreachableStateReferences,
 } from "../../plan/ref-scope.js";
@@ -34,6 +36,8 @@ import type {
 import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
+type ScopedReferenceTarget = Pick<ScopedReference, "part" | "field" | "target" | "targetContext">;
+
 export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   // Under `enforcement: denyByDefault` an unchecked write is a hole in the
   // posture the model asked for, so it does not compile; under `opt` it is
@@ -41,19 +45,15 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
   const strict = sys.auth?.enforcement === "denyByDefault";
   const severity = strict ? "error" : "warning";
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-  const all = new Map<string, AggregateIR>();
-  const home = new Map<string, string>();
-  for (const ctx of contexts) {
-    for (const a of ctx.aggregates) {
-      all.set(a.name, a);
-      home.set(a.name, ctx.name);
-    }
-  }
+  const isTenantScoped = (ctx: BoundedContextIR, ref: ScopedReferenceTarget): boolean => {
+    const target = aggregateAt({ name: ref.target, context: ref.targetContext }, ctx, contexts);
+    return sys.tenancy !== undefined && target !== undefined && hasTenantOwned(target.agg);
+  };
   const seen = new Set<string>();
   const report = (
     ctx: BoundedContextIR,
     agg: Pick<AggregateIR, "name" | "origin">,
-    ref: { part?: string; field: string; target: string },
+    ref: ScopedReferenceTarget,
     deployable?: string,
     severityOverride?: "error" | "warning",
     kind: "aggregate" | "workflow" | "projection" = "aggregate",
@@ -62,8 +62,8 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     if (seen.has(where)) return;
     seen.add(where);
     const owner = ref.part ?? agg.name;
-    const targetContext = home.get(ref.target) ?? "?";
-    const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
+    const targetContext = ref.targetContext ?? ctx.name;
+    const tenantScoped = isTenantScoped(ctx, ref);
     diags.push({
       severity: severityOverride ?? severity,
       code: "loom.tenancy-ref-unresolvable",
@@ -93,7 +93,10 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
         // A part's `X id` of its own aggregate is local too.
         if (
           !ref.unchecked ||
-          !(home.get(ref.target) === ctx.name || agg.parts.some((p) => p.name === ref.target))
+          !(
+            aggregateAt({ name: ref.target, context: ref.targetContext }, ctx, contexts)?.home ===
+              ctx || agg.parts.some((p) => p.name === ref.target)
+          )
         )
           continue;
         diags.push({
@@ -118,14 +121,18 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     for (const agg of ctx.aggregates) {
       // The context's own reach: what a frozen backend, or no backend, checks.
       if (sys.tenancy && (live.length === 0 || live.length < hosts.length)) {
-        for (const ref of scopedReferences(agg, ctx.aggregates, (n) => all.get(n))) {
+        for (const ref of scopedReferences(
+          agg,
+          ctx.aggregates,
+          (r) => aggregateAt(r, ctx, contexts)?.agg,
+        )) {
           if (ref.scope === "unresolvable") report(ctx, agg, ref);
         }
       }
       for (const dep of live) {
         for (const ref of foreignReferences(agg, ctx, contexts, { sys, dep })) {
           if (ref.reach !== "unreachable") continue;
-          const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(ref.target)!);
+          const tenantScoped = isTenantScoped(ctx, ref);
           // `X id` is a guarantee only where the save can read the row: a
           // reference no live deployable can check is an error under every
           // enforcement, unless the field says `unchecked`.
@@ -141,14 +148,19 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
       if (dep.targetName !== undefined || !dep.contextNames.includes(ctx.name)) continue;
       if (factsFor(dep.platform)?.frozen !== false) continue;
       for (const r of unreachableStateReferences(ctx, contexts, { sys, dep })) {
-        const tenantScoped = sys.tenancy !== undefined && hasTenantOwned(all.get(r.target)!);
         const part = r.holder === r.owner.name ? undefined : r.holder;
+        const ref = {
+          ...(part ? { part } : {}),
+          field: r.field,
+          target: r.target,
+          targetContext: r.targetContext,
+        };
         report(
           ctx,
           { name: r.owner.name },
-          { ...(part ? { part } : {}), field: r.field, target: r.target },
+          ref,
           dep.name,
-          tenantScoped ? undefined : "error",
+          isTenantScoped(ctx, ref) ? undefined : "error",
           r.owner.kind,
         );
       }

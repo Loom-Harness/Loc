@@ -64,6 +64,7 @@ import { apiSubdomains } from "../../util/api-scope.js";
 import { bodyUsesChart } from "../../util/chart.js";
 import { dataGridHosts } from "../../util/data-grid.js";
 import { entityHistoryReadHosts } from "../../util/entity-history-read.js";
+import { eventKey } from "../../util/event-key.js";
 import { aggregatesWithTuple } from "../../util/feature-atoms.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { bodyUsesMoneyLocaleFormat } from "../../util/money-locale-format.js";
@@ -406,7 +407,7 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
       const emitted = [...(agg.creates ?? []), ...agg.operations].flatMap((o) =>
         emittedEvents(o.statements),
       );
-      const event = emitted.find((e) => carried.has(e));
+      const event = emitted.find((e) => carried.has(eventKey(ctx.name, e)));
       if (!event) continue;
       out.push({
         what: `event-sourced aggregate '${agg.name}' (emits '${event}', which a broker-bound channel carries)`,
@@ -449,7 +450,7 @@ export const BACKEND_DETECTORS: Readonly<Record<BackendConstruct, BackendDetecto
   "timer:broker-channel@deployable": (ctx, sys) => {
     const carried = brokerCarriedEvents(sys);
     return sys.timerSources
-      .filter((t) => t.context === ctx.name && carried.has(t.event))
+      .filter((t) => t.context === ctx.name && carried.has(eventKey(ctx.name, t.event)))
       .map((t) => ({
         what: `timerSource '${t.name}' (its '${t.event}' rides a broker-bound channel)`,
         source: `${sys.name}/${t.name}`,
@@ -672,14 +673,15 @@ function maskedUniqueUses(ctx: BoundedContextIR): ConstructUse[] {
   });
 }
 
-/** Every event a channel carries when some `channelSource` binds that channel
+/** Every event, by key, a channel carries when some `channelSource` binds that channel
  *  to a broker. */
 function brokerCarriedEvents(sys: SystemIR): ReadonlySet<string> {
   const bound = new Set(sys.channelSources.map((cs) => cs.channelName.split(".").pop()));
   const out = new Set<string>();
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
-      for (const ch of c.channels) if (bound.has(ch.name)) for (const e of ch.carries) out.add(e);
+      for (const ch of c.channels)
+        if (bound.has(ch.name)) for (const e of ch.carries) out.add(eventKey(c.name, e));
     }
   }
   return out;

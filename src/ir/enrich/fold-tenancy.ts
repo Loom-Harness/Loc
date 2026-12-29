@@ -28,19 +28,20 @@
 //                  beside it write is stored once for every tenant and read
 //                  beside each tenant's row (`src/ir/plan/fold-parts.ts`).
 //
-// An event a fold names but no context declares counts as carrying a tenant:
-// scoping is the fail-closed default.
+// A fold's event is the one its reference names, in the context it names: a
+// namesake in another context never answers.  An event no context declares
+// counts as carrying a tenant: scoping is the fail-closed default.
 
-import type { EventIR, ProjectionIR, SystemIR } from "../types/loom-ir.js";
+import type { ProjectionIR, SystemIR } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
+import { eventsByKey, heardKey } from "../util/event-key.js";
 import { eventOrg } from "../util/tenant-stance.js";
 import { foldRowReadScope, type ReadScope } from "./read-scope.js";
 import { STREAM_TENANT_METADATA, type StreamTenantMetadataField } from "./stream-tenancy.js";
 
 export type FoldTenancyVerdict = "unscoped" | "exempt" | "scoped";
 
-/** The events a fold consumes, split by their tenant (`Ctx.Event` names; an
- *  event no context declares is listed under `tenant` by its bare name). */
+/** The events a fold consumes, split by their tenant (`Ctx.Event` keys). */
 export interface FoldEventOrgs {
   org: string[];
   none: string[];
@@ -58,21 +59,18 @@ export interface FoldTenancy {
   scope: ReadScope;
 }
 
-/** The events `proj` folds, split by the tenant each carries under `sys`. */
+/** The events `proj`, declared in the context `context`, folds, split by the
+ *  tenant each carries under `sys`. */
 export function foldEventOrgs(
   proj: ProjectionIR,
+  context: string,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): FoldEventOrgs {
-  const declared = new Map<string, { ctx: string; ev: EventIR }>();
-  for (const sd of sys.subdomains)
-    for (const ctx of sd.contexts)
-      for (const ev of ctx.events)
-        if (!declared.has(ev.name)) declared.set(ev.name, { ctx: ctx.name, ev });
+  const declared = eventsByKey(sys.subdomains.flatMap((sd) => sd.contexts));
   const out: FoldEventOrgs = { org: [], none: [] };
-  for (const name of new Set(proj.handlers.map((h) => h.event))) {
-    const hit = declared.get(name);
-    if (!hit) out.org.push(name);
-    else out[eventOrg(sys, hit.ev) === "org" ? "org" : "none"].push(`${hit.ctx}.${name}`);
+  for (const key of new Set(proj.handlers.map((h) => heardKey(h, context)))) {
+    const event = declared.get(key);
+    out[event && eventOrg(sys, event) === "none" ? "none" : "org"].push(key);
   }
   return out;
 }
@@ -80,10 +78,11 @@ export function foldEventOrgs(
 /** The tenancy verdict of a folded projection under `sys` (see the header). */
 export function foldTenancyVerdict(
   proj: ProjectionIR,
+  context: string,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): FoldTenancyVerdict {
   if (!sys.tenancy || !isMaterializedProjection(proj)) return "unscoped";
-  const e = foldEventOrgs(proj, sys);
+  const e = foldEventOrgs(proj, context, sys);
   return e.org.length === 0 && e.none.length > 0 ? "exempt" : "scoped";
 }
 
@@ -91,9 +90,10 @@ export function foldTenancyVerdict(
  *  them under (`ProjectionIR.foldSharedEvents`). */
 export function sharedFoldEvents(
   proj: ProjectionIR,
+  context: string,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): Pick<ProjectionIR, "foldSharedEvents"> {
-  const names = foldEventOrgs(proj, sys).none.map((n) => n.slice(n.lastIndexOf(".") + 1));
+  const names = foldEventOrgs(proj, context, sys).none.map((n) => n.slice(n.lastIndexOf(".") + 1));
   return names.length > 0 ? { foldSharedEvents: names } : {};
 }
 

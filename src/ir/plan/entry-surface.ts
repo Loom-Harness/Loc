@@ -66,7 +66,6 @@ import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.j
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
-import { declaringContext } from "../util/projection-source.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { callerStatements, walkStmtsRunAsDeep } from "../util/run-as.js";
@@ -77,6 +76,7 @@ import { admitsAnonymous } from "./anonymous-gates.js";
 import { withoutBaseReadRoutes } from "./base-reads.js";
 import { channelPlan } from "./channel-plan.js";
 import { deployableNeedsInbox } from "./consumer-inbox.js";
+import { aggregateAt } from "./declaration-home.js";
 import { mountedSurfaceView } from "./derived-surface.js";
 import { servesFiles } from "./file-columns.js";
 import {
@@ -1325,12 +1325,13 @@ function responsePoints(
     if (!u) return;
     switch (u.kind) {
       case "entity": {
-        const home = declaringContext(u.name, host, contexts);
-        if (home && !seen.has(u.name)) {
-          seen.add(u.name);
+        const found = aggregateAt(u, host, contexts);
+        const home = found?.home;
+        const key = `${home?.name}.${u.name}`;
+        if (home && !seen.has(key)) {
+          seen.add(key);
           out.push({ kind: "response", context: home.name, aggregate: u.name });
-          const agg = home.aggregates.find((a) => a.name === u.name);
-          if (agg && storedEventField(agg)) out.push(...deadLetterPoints(home, parked));
+          if (storedEventField(found.agg)) out.push(...deadLetterPoints(home, parked));
         }
         return;
       }
