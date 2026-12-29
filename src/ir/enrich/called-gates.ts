@@ -14,6 +14,10 @@
 //     after a write the gate reads, or in a `create`, which a reaction runs
 //     with none of its header's gates.
 //
+// An operation of a part is called the same way, and its gate reads the part: it leads
+// where the part is one the row always has (`bill.move(c)`), and is judged at the call where
+// a `get` may answer that there is none.  One over the caller or an argument leads in both.
+//
 // The gates of one call stay together, so none is judged in both places.  The
 // gate a mask adds to the called operation is a `requires` like any other; one
 // the caller leads with already is not repeated.
@@ -22,6 +26,7 @@
 // which gives the lookups of a caller's gates their reads.  Idempotent: a call
 // that has its `called` is left alone.
 
+import { calledKey } from "../plan/called-operations.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -45,13 +50,13 @@ import {
 import { exprKey } from "./mask-flow.js";
 
 type CallStmt = Extract<StmtIR, { kind: "call" }>;
-type CallExpr = Extract<ExprIR, { kind: "call"; callKind: "private-operation" }>;
+type CallExpr = Extract<ExprIR, { kind: "call"; callKind: "private-operation" | "part-operation" }>;
 type OpCall = CallStmt | CallExpr;
 
 const isOpCallStmt = (s: StmtIR): s is CallStmt =>
   s.kind === "call" && s.target === "private-operation";
 const isOpCallExpr = (e: ExprIR): e is CallExpr =>
-  e.kind === "call" && e.callKind === "private-operation";
+  e.kind === "call" && (e.callKind === "private-operation" || e.callKind === "part-operation");
 
 /** Members of the row by name, or every one. */
 type Members = ReadonlySet<string> | "all";
@@ -146,6 +151,14 @@ function replaceRefs(e: ExprIR, value: (name: string, kind: string) => ExprIR | 
   return mapExprChildren(e, (c) => replaceRefs(c, value));
 }
 
+/** What the operations a body calls are looked up in. */
+interface Callees {
+  /** The operation a call names (`calledKey`). */
+  calleeOf: (name: string) => OperationIR | undefined;
+  /** The derived members of what it runs on. */
+  derivedOf: (call: OpCall) => ReadonlyMap<string, ExprIR>;
+}
+
 /** What the body has done by the statement being read. */
 interface Before {
   readonly eventSourced: boolean;
@@ -170,20 +183,43 @@ function mayBeAbsent(e: ExprIR, params: OperationIR["params"]): boolean {
   return absent;
 }
 
+/** `gate` of an operation of a part, read off the part `call` names.  Undefined where it
+ *  reads one that may not be there: a `get` answers that first. */
+function onPart(
+  gate: ExprIR,
+  call: OpCall,
+  derived: ReadonlyMap<string, ExprIR>,
+): ExprIR | undefined {
+  if (!("on" in call) || call.on.kind === "this") return gate;
+  const reads = membersRead(gate) === "all" || (membersRead(gate) as Set<string>).size > 0;
+  let present = true;
+  walkExprDeep(call.on, (n) => {
+    const type = n.kind === "ref" ? n.type : n.kind === "member" ? n.memberType : undefined;
+    present &&= n.kind !== "ref" || n.refKind === "this-prop";
+    present &&= type?.kind !== "optional";
+  });
+  if (reads && !present) return undefined;
+  const part: TypeIR = { kind: "entity", name: call.part, declKind: "part" };
+  return rebindThis(gate, call.on, part, derived);
+}
+
 /** `gate` of `op` as `caller` may judge it before its body, or undefined. */
 function ahead(
   gate: RequiresStmtIR,
   op: OperationIR,
-  args: readonly ExprIR[],
+  call: OpCall,
   caller: OperationIR,
   before: Before,
+  derived: ReadonlyMap<string, ExprIR>,
 ): RequiresStmtIR | undefined {
   const bound = binders(gate.expr);
+  const asked = onPart(gate.expr, call, derived);
+  if (!asked) return undefined;
   let sound = true;
-  const expr = replaceRefs(gate.expr, (name, kind) => {
+  const expr = replaceRefs(asked, (name, kind) => {
     if (kind !== "param") return undefined;
     const at = op.params.findIndex((p) => p.name === name);
-    const arg = args[at];
+    const arg = call.args[at];
     const value = arg && replaceRefs(arg, (n, k) => (k === "let" ? before.lets.get(n) : undefined));
     // A `let` with no value earlier is left standing, which `movable` refuses.
     const absent = value && mayBeAbsent(value, caller.params);
@@ -248,10 +284,10 @@ function withCalled(s: StmtIR, called: readonly (CalledOperation | undefined)[])
   return copy;
 }
 
-/** `op`, a body of `agg`, with the gates of what it calls placed. */
+/** `op`, a body of an aggregate or a part, with the gates of what it calls placed. */
 function placed(
   op: OperationIR,
-  calleeOf: (name: string) => OperationIR | undefined,
+  { calleeOf, derivedOf }: Callees,
   opts: {
     eventSourced: boolean;
     leads: boolean;
@@ -272,16 +308,19 @@ function placed(
     const calls = callsOf(s);
     const called = calls.map(({ call, always }): CalledOperation | undefined => {
       if (call.called) return undefined;
-      const callee = calleeOf(call.name);
+      const name = calledKey(call);
+      const callee = calleeOf(name);
       const gates = callee ? operationGates(callee) : [];
-      if (callee && opts.open?.(callee.name)) {
+      if (callee && opts.open?.(name)) {
         changed = true;
         return { judged: true };
       }
       if (!callee || gates.length === 0) return undefined;
       // What another call of the statement does first is not followed.
       const alone = calls.length === 1 && always && !before.mayEnd;
-      const moved = opts.leads ? gates.map((g) => ahead(g, callee, call.args, op, before)) : [];
+      const moved = opts.leads
+        ? gates.map((g) => ahead(g, callee, call, op, before, derivedOf(call)))
+        : [];
       const judged = (g: RequiresStmtIR | undefined): boolean =>
         g !== undefined && (alone || keys.has(exprKey(g.expr)));
       changed = true;
@@ -289,7 +328,7 @@ function placed(
       for (const g of moved) {
         if (keys.has(exprKey(g!.expr))) continue;
         keys.add(exprKey(g!.expr));
-        lead.push({ ...g!, calledOp: g!.calledOp ?? callee.name });
+        lead.push({ ...g!, calledOp: g!.calledOp ?? name });
       }
       return undefined;
     });
@@ -317,9 +356,9 @@ const readsCaller = (
       stmtUsesCurrentUser(s) ||
       callsOf(s).some(
         ({ call }) =>
-          reads.has(call.name) ||
+          reads.has(calledKey(call)) ||
           (call.called?.judged === true &&
-            operationGates(calleeOf(call.name)!).some((g) => exprUsesCurrentUser(g.expr))),
+            operationGates(calleeOf(calledKey(call))!).some((g) => exprUsesCurrentUser(g.expr))),
       ),
   );
 
@@ -333,12 +372,13 @@ function handingCaller(
     withCalled(
       s,
       callsOf(s).map(({ call }) => {
-        const callee = calleeOf(call.name);
+        const name = calledKey(call);
+        const callee = calleeOf(name);
         if (!callee) return undefined;
         const gates = operationGates(callee);
         const judged = call.called?.judged === true && gates.length > 0;
         const caller =
-          reads.has(callee.name) || (judged && gates.some((g) => exprUsesCurrentUser(g.expr)));
+          reads.has(name) || (judged && gates.some((g) => exprUsesCurrentUser(g.expr)));
         const now: CalledOperation = {
           ...(judged ? { judged } : {}),
           ...(caller ? { readsCaller: true } : {}),
@@ -352,13 +392,28 @@ function handingCaller(
 
 /** `agg` with the `requires` of every operation a body of it calls judged. */
 export function applyCalledGates<A extends AggregateIR>(agg: A): A {
-  const bodies = [...agg.operations, ...agg.creates];
+  const declared = [
+    ...agg.operations.map((op) => [op.name, op] as const),
+    ...agg.parts.flatMap((p) =>
+      p.operations.map((op) => [calledKey({ part: p.name, name: op.name }), op] as const),
+    ),
+  ];
+  const bodies = [...declared.map(([, op]) => op), ...agg.creates];
   if (!bodies.some((op) => op.statements.some((s) => callsOf(s).length > 0))) return agg;
   const eventSourced = agg.persistedAs === "eventLog";
 
   // A called operation is placed before its caller, which takes on the gates it leads with.
   // Where calls go round, the one that closes the circle is judged at the call.
-  const done = new Map(agg.operations.map((op) => [op.name, op] as const));
+  const done = new Map<string, OperationIR>(declared);
+  const calleeOf = (name: string) => done.get(name);
+  const derived = new Map(
+    agg.parts.map((p) => [p.name, new Map(p.derived.map((d) => [d.name, d.expr]))] as const),
+  );
+  const none: ReadonlyMap<string, ExprIR> = new Map();
+  const callees: Callees = {
+    calleeOf,
+    derivedOf: (call) => ("part" in call ? derived.get(call.part) : undefined) ?? none,
+  };
   const entered = new Set<string>();
   const open = new Set<string>();
   const place = (name: string): void => {
@@ -366,29 +421,36 @@ export function applyCalledGates<A extends AggregateIR>(agg: A): A {
     if (!op || entered.has(name)) return;
     entered.add(name);
     open.add(name);
-    for (const s of op.statements) for (const { call } of callsOf(s)) place(call.name);
-    done.set(
-      name,
-      placed(op, (n) => done.get(n), { eventSourced, leads: true, open: (n) => open.has(n) }),
-    );
+    for (const s of op.statements) for (const { call } of callsOf(s)) place(calledKey(call));
+    done.set(name, placed(op, callees, { eventSourced, leads: true, open: (n) => open.has(n) }));
     open.delete(name);
   };
-  for (const op of agg.operations) place(op.name);
-  const calleeOf = (name: string) => done.get(name);
+  for (const [name] of declared) place(name);
 
-  const creates = agg.creates.map((c) => placed(c, calleeOf, { eventSourced, leads: false }));
+  const creates = agg.creates.map((c) => placed(c, callees, { eventSourced, leads: false }));
   const reads = new Set<string>();
   for (let grew = true; grew; ) {
     grew = false;
-    for (const op of done.values()) {
-      if (reads.has(op.name) || !readsCaller(op, reads, calleeOf)) continue;
-      reads.add(op.name);
+    for (const [name, op] of done) {
+      if (reads.has(name) || !readsCaller(op, reads, calleeOf)) continue;
+      reads.add(name);
       grew = true;
     }
   }
+  const handed = (name: string): OperationIR => handingCaller(done.get(name)!, reads, calleeOf);
   return {
     ...agg,
-    operations: agg.operations.map((op) => handingCaller(done.get(op.name)!, reads, calleeOf)),
+    operations: agg.operations.map((op) => handed(op.name)),
+    parts: agg.parts.map((p) =>
+      p.operations.length === 0
+        ? p
+        : {
+            ...p,
+            operations: p.operations.map((op) =>
+              handed(calledKey({ part: p.name, name: op.name })),
+            ),
+          },
+    ),
     creates: creates.map((c) => handingCaller(c, reads, calleeOf)),
   };
 }

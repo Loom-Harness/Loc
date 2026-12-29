@@ -788,6 +788,16 @@ export function siblingCall(op: string, args: string, called?: CalledOperation):
   return `${method}(${[args, called?.readsCaller ? "currentUser" : ""].filter(Boolean).join(", ")})`;
 }
 
+/** What an aggregate's bodies do to its parts through a key of the module. */
+export const PART_HOOKS = ["assign", "copy", "settle"] as const;
+
+/** The key an operation of a part is called through: a symbol only this module holds, so
+ *  nothing outside it runs one past the operation of the aggregate. */
+export function partOperationKey(op: string, judged = false): string {
+  const name = PART_HOOKS.some((hook) => hook === op) ? `${op}$op` : `${op}$`;
+  return judged ? `${name}called` : name;
+}
+
 function renderCall(
   args: string[],
   e: Extract<ExprIR, { kind: "call" }>,
@@ -805,6 +815,11 @@ function renderCall(
       return `new ${typeName(ctx, e.name)}(${argList})`;
     case "private-operation":
       return `${ctx.thisName}.${siblingCall(e.name, argList, e.called)}`;
+    case "part-operation": {
+      const given = [argList, e.called?.readsCaller ? "currentUser" : ""].filter(Boolean);
+      const key = partOperationKey(e.name, e.called?.judged);
+      return `${receiverText(renderModuleExpr(e.on, ctx))}[${key}](${given.join(", ")})`;
+    }
     case "function":
       return fromOutside
         ? `${ctx.thisName}.${escapeTargetMember("ts", lowerFirst(e.name))}(${argList})`

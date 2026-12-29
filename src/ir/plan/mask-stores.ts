@@ -118,6 +118,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   operation: FOLLOWED,
   create: FOLLOWED,
   destroy: FOLLOWED,
+  "part-operation": FOLLOWED,
   applier: FOLLOWED,
   observer: FOLLOWED,
   "read-observer": { not: SERVED_NAMES },

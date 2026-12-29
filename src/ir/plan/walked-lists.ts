@@ -6,11 +6,18 @@
 // meaning per target.  The write may stand in the loop itself, in an operation
 // the loop calls, or in the fold of an event it emits.
 
-import type { AggregateIR, ExprIR, StmtIR } from "../types/loom-ir.js";
-import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import type { AggregateIR, ExprIR, PathIR, StmtIR } from "../types/loom-ir.js";
+import { rebindThis } from "../util/rebind-this.js";
+import { walkStmtsDeep } from "../util/walk.js";
+import {
+  calledBody,
+  calledKey,
+  type OperationCall,
+  operationCallsIn,
+} from "./called-operations.js";
 import { readPlace, writtenPlace } from "./part-places.js";
 
-type Host = Pick<AggregateIR, "operations" | "appliers">;
+type Host = Pick<AggregateIR, "operations" | "appliers"> & Partial<Pick<AggregateIR, "parts">>;
 type Loop = Extract<StmtIR, { kind: "for-each" }>;
 type Write = Extract<StmtIR, { kind: "assign" | "add" | "remove" }>;
 
@@ -110,52 +117,55 @@ function writerOf(
     walkStmtsDeep(top, (s) => {
       if (isWrite(s) && writtenPlace(s.target) === key) how ??= { kind: "writes" };
       for (const fold of foldsOf(agg, s))
-        if (writes(agg, fold.statements, key)) how ??= { kind: "emits", name: fold.event };
+        if (writes(agg, fold.statements, key, undefined)) how ??= { kind: "emits", name: fold.event };
     });
-    for (const name of callsOf([top]))
-      if (writes(agg, bodyOf(agg, name), key)) how ??= { kind: "calls", name };
+    for (const call of operationCallsIn([top]))
+      if (writes(agg, bodyOf(agg, call), key, onOf(call)))
+        how ??= { kind: "calls", name: call.name };
   }
   return how;
 }
 
-const bodyOf = (agg: Host, name: string): readonly StmtIR[] =>
-  agg.operations.find((o) => o.name === name)?.statements ?? [];
+const bodyOf = (agg: Host, call: OperationCall): readonly StmtIR[] =>
+  calledBody(agg, calledKey(call));
 
-/** The sibling operations `stmts` call, as a statement or inside a value. */
-function callsOf(stmts: readonly StmtIR[]): ReadonlySet<string> {
-  const out = new Set<string>();
-  for (const top of stmts) {
-    walkStmtsDeep(top, (s) => {
-      if (s.kind === "call" && s.target === "private-operation") out.add(s.name);
-    });
-    walkStmtExprsDeep(top, (e) => {
-      if (e.kind === "call" && e.callKind === "private-operation") out.add(e.name);
-    });
-  }
-  return out;
+/** The part a call runs its body on; undefined for the row the caller runs on. */
+const onOf = ({ on }: OperationCall): ExprIR | undefined => (on?.kind === "this" ? undefined : on);
+
+/** `e`, read in a body that runs on `on`, as the body that calls it would read it. */
+function seenFrom(e: ExprIR, on: ExprIR | undefined, part: string): ExprIR {
+  return on ? rebindThis(e, on, { kind: "entity", name: part, declKind: "part" }) : e;
 }
 
-/** Whether running `body`, with every operation it calls, writes the list. */
-function writes(agg: Host, body: readonly StmtIR[], key: string): boolean {
+/** Whether running `body` on `on`, with every operation it calls, writes the list. */
+function writes(agg: Host, body: readonly StmtIR[], key: string, on: ExprIR | undefined): boolean {
   const seen = new Set<string>();
-  const work: (readonly StmtIR[])[] = [body];
-  for (let stmts = work.pop(); stmts; stmts = work.pop()) {
+  const work: { stmts: readonly StmtIR[]; on: ExprIR | undefined }[] = [{ stmts: body, on }];
+  for (let at = work.pop(); at; at = work.pop()) {
+    const { stmts, on } = at;
+    const place = ({ into, segments }: PathIR): string =>
+      writtenPlace({
+        segments,
+        ...(into ? { into: { ...into, ref: seenFrom(into.ref, on, into.part) } } : {}),
+      });
     let found = false;
     for (const top of stmts) {
       walkStmtsDeep(top, (s) => {
-        found ||= isWrite(s) && writtenPlace(s.target) === key;
+        found ||= isWrite(s) && place(s.target) === key;
         for (const fold of foldsOf(agg, s)) {
           if (seen.has(`on ${fold.event}`)) continue;
           seen.add(`on ${fold.event}`);
-          work.push(fold.statements);
+          work.push({ stmts: fold.statements, on: undefined });
         }
       });
     }
     if (found) return true;
-    for (const name of callsOf(stmts)) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      work.push(bodyOf(agg, name));
+    for (const call of operationCallsIn(stmts)) {
+      const runsOn = call.on ? seenFrom(call.on, on, call.part ?? "") : on;
+      const next = `${calledKey(call)} ${runsOn ? readPlace(runsOn) : ""}`;
+      if (seen.has(next)) continue;
+      seen.add(next);
+      work.push({ stmts: bodyOf(agg, call), on: runsOn?.kind === "this" ? undefined : runsOn });
     }
   }
   return false;

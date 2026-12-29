@@ -30,8 +30,10 @@ import {
   isFunctionDecl,
   isInvariant,
   isNamedType,
+  isPartOperation,
   isProperty,
 } from "../../language/generated/ast.js";
+import type { AnyOperation } from "../../language/operation-decl.js";
 import { isPatchStmt } from "../../language/patch-stmt.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
@@ -107,6 +109,7 @@ export function lowerEntityPart(part: EntityPart, agg: Aggregate, outer: Env): E
       ...lowerPropertyChecks(props, inner),
     ],
     functions: part.members.filter(isFunctionDecl).map((f) => lowerFunction(f, inner)),
+    operations: part.members.filter(isPartOperation).map((o) => lowerOperation(o, inner)),
   };
 }
 
@@ -305,7 +308,7 @@ export function lowerFunction(f: FunctionDecl, outer: Env): FunctionIR {
   };
 }
 
-export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
+export function lowerOperation(op: AnyOperation, outer: Env): LoweredOperationIR {
   const env = domainBodyEnv(outer);
   const ir = lowerActionBody(
     {
@@ -314,7 +317,7 @@ export function lowerOperation(op: Operation, outer: Env): LoweredOperationIR {
       canonical: false,
       params: op.params,
       body: op.body,
-      visibility: op.private ? "private" : "public",
+      visibility: op.private || isPartOperation(op) ? "private" : "public",
       extern: !!op.extern,
       // Set only by the frozen view (`plan/frozen-change-audit.ts`).
       audited: false,

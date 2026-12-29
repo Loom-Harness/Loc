@@ -14,7 +14,6 @@ import {
   isMemberSuffix,
   isNamedType,
   isNameRef,
-  isOperation,
   isParameter,
   isPostfixChain,
   isProperty,
@@ -23,6 +22,7 @@ import {
   type MemberSuffix,
   type NameRef,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { envForNode, stepIntoNode, suffixType, typeOf } from "../type-system.js";
 
 // ---------------------------------------------------------------------------
@@ -54,7 +54,7 @@ export class DddSemanticTokenProvider extends AbstractSemanticTokenProvider {
       acceptor({ node, property: "name", type: SemanticTokenTypes.property });
     } else if (isFunctionDecl(node)) {
       acceptor({ node, property: "name", type: SemanticTokenTypes.function });
-    } else if (isOperation(node)) {
+    } else if (isAnyOperation(node)) {
       acceptor({ node, property: "name", type: SemanticTokenTypes.method });
     } else if (isParameter(node)) {
       acceptor({ node, property: "name", type: SemanticTokenTypes.parameter });
@@ -85,7 +85,7 @@ export class DddSemanticTokenProvider extends AbstractSemanticTokenProvider {
     }
     const decl = stepIntoNode(recvType, node.member);
     const type =
-      decl && (isFunctionDecl(decl) || isOperation(decl))
+      decl && (isFunctionDecl(decl) || isAnyOperation(decl))
         ? SemanticTokenTypes.method
         : SemanticTokenTypes.property;
     acceptor({ node, property: "member", type });

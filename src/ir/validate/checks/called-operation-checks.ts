@@ -33,7 +33,11 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 function calledIn(e: ExprIR | undefined): string | undefined {
   let name: string | undefined;
   walkExprDeep(e, (n) => {
-    if (n.kind === "call" && n.callKind === "private-operation") name ??= n.name;
+    if (
+      n.kind === "call" &&
+      (n.callKind === "private-operation" || n.callKind === "part-operation")
+    )
+      name ??= n.name;
   });
   return name;
 }
@@ -52,7 +56,10 @@ function checkPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       const found =
         b.form === "expr"
           ? calledIn(b.expr)
-          : b.kind === "operation" || b.kind === "create" || b.kind === "destroy"
+          : b.kind === "operation" ||
+              b.kind === "part-operation" ||
+              b.kind === "create" ||
+              b.kind === "destroy"
             ? b.stmts
                 .map((s) => (s.kind === "requires" ? calledIn(s.expr) : undefined))
                 .find((name) => name !== undefined)

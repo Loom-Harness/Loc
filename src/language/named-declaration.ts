@@ -15,7 +15,6 @@ import {
   isFunctionDecl,
   isModel,
   isNameRef,
-  isOperation,
   isPolicyDecl,
   isPostfixChain,
   isSystem,
@@ -23,6 +22,7 @@ import {
   type MemberSuffix,
   type NameRef,
 } from "./generated/ast.js";
+import { isAnyOperation } from "./operation-decl.js";
 import { envForNode, stepIntoNode, suffixType, type Ty, typeOf } from "./type-system.js";
 
 /** What `ref` names: the binding or the field in scope, else a function or an
@@ -41,7 +41,7 @@ export function callableInScope(n: AstNode, name: string): AstNode | undefined {
         (m) =>
           (m as { name?: unknown }).name === name &&
           (isFunctionDecl(m) ||
-            isOperation(m) ||
+            isAnyOperation(m) ||
             isCriterion(m) ||
             (isPolicyDecl(m) && m.returnType !== undefined)),
       );

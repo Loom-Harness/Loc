@@ -79,7 +79,9 @@ export function allAggregates(loom: LoomModel): AggregateIR[] {
  *  operation that reads the caller and is handed them. */
 const readsCaller = (e: ExprIR): boolean =>
   (e.kind === "ref" && e.refKind === "current-user") ||
-  (e.kind === "call" && e.callKind === "private-operation" && e.called?.readsCaller === true);
+  (e.kind === "call" &&
+    (e.callKind === "private-operation" || e.callKind === "part-operation") &&
+    e.called?.readsCaller === true);
 
 /** True when the expression tree contains at least one `current-user`
  *  ref (either bare `currentUser` or a member-access rooted in it), or hands the

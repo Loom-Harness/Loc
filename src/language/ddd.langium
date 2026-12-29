@@ -1639,7 +1639,7 @@ EntityPart:
     '}';
 
 EntityPartMember:
-    Containment | DerivedProp | Invariant | FunctionDecl | Property;
+    Containment | DerivedProp | Invariant | FunctionDecl | PartOperation | Property;
 
 // `published` opens a context's event, enum, value object or record to other
 // contexts; without it the declaration is internal to its context.
@@ -2312,6 +2312,14 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
+    CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
+        body+=Statement*
+    '}';
+
+// An operation of an entity part.  Only a body of the aggregate that holds the
+// part calls it, so it is routed nowhere and takes no visibility word.
+PartOperation:
     CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*

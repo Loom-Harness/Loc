@@ -35,7 +35,6 @@ import {
   isFunctionDecl,
   isMemberSuffix,
   isNameRef,
-  isOperation,
   isParenExpr,
   isPolicyDecl,
   isProperty,
@@ -63,6 +62,7 @@ import {
   qualifiedName,
   serviceNamed,
 } from "./named-declaration.js";
+import { isAnyOperation } from "./operation-decl.js";
 import { envForNode } from "./type-system.js";
 import { typingFor } from "./typing/shared.js";
 
@@ -223,7 +223,7 @@ export function canonicalForm(node: AstNode): string {
       ...node.gates,
       ...(node.when ? [node.when] : []),
     ]);
-  if (isOperation(node))
+  if (isAnyOperation(node))
     return define(node.params, node.returnType, block(node.body), [
       ...node.gates,
       ...(node.when ? [node.when] : []),
@@ -309,7 +309,7 @@ type Callable = Criterion | DomainServiceOperation | FunctionDecl | Operation | 
 function isCallable(decl: AstNode): decl is Callable {
   return (
     isFunctionDecl(decl) ||
-    isOperation(decl) ||
+    isAnyOperation(decl) ||
     isDomainServiceOperation(decl) ||
     isCriterion(decl) ||
     isPolicyDecl(decl)

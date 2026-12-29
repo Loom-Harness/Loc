@@ -48,6 +48,7 @@ import {
   type Resource,
   type UiFunction,
 } from "./generated/ast.js";
+import { isAnyOperation } from "./operation-decl.js";
 import { resolvePageLink } from "./page-link.js";
 import {
   envForNode,
@@ -70,7 +71,7 @@ export function typeBefore(suffix: PostfixSuffix): Ty {
 }
 
 const calledParams = (member: AstNode | undefined): readonly Parameter[] | undefined =>
-  isOperation(member) || isFunctionDecl(member) ? member.params : undefined;
+  isAnyOperation(member) || isFunctionDecl(member) ? member.params : undefined;
 
 /** The parameters of `Name.op(…)`: an operation of a domain service or a port, or the action
  *  of a page's store. */

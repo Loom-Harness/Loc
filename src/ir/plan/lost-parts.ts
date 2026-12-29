@@ -15,17 +15,20 @@ import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-
 import { isPartGet } from "../util/collection-op-site.js";
 import { blockAlwaysReturns } from "../util/if-normal-form.js";
 import { mapExprChildren, walkExprDeep, walkStmtChildren, walkStmtsDeep } from "../util/walk.js";
+import { calledKey } from "./called-operations.js";
 import { letOf, readPlace, sourceOf, writtenPlace } from "./part-places.js";
 import { partWritingBodies } from "./part-writes.js";
 
 export interface LostPartWrite {
   write: StmtIR;
-  /** The local the write goes through, and the field it names. */
+  /** The local the write goes through, and the field it names; of a call, the operation. */
   name: string;
   member: string;
+  calls?: true;
 }
 
-type Host = Pick<AggregateIR, "operations">;
+type Host = Pick<AggregateIR, "operations"> & Partial<Pick<AggregateIR, "parts">>;
+type PartCall = Extract<ExprIR, { kind: "call"; callKind: "part-operation" }>;
 
 interface Scope {
   lets: Map<string, ExprIR>;
@@ -37,8 +40,9 @@ interface Scope {
 
 interface Found {
   lost: LostPartWrite[];
-  /** The writes to check when they run, each with the reference that checks it. */
-  held: Map<StmtIR, ExprIR>;
+  /** The writes and the calls of a part's operation to check when they run, each with the
+   *  reference that checks it. */
+  held: Map<StmtIR | ExprIR, ExprIR>;
   /** The operations that may take a part out of the aggregate. */
   removers: ReadonlySet<string>;
 }
@@ -46,9 +50,12 @@ interface Found {
 export const lostPartWrites = (agg: Host, body: readonly StmtIR[]): LostPartWrite[] =>
   judge(agg, body).lost;
 
-/** The writes of `body` whose part may have left, each with the reference that checks it. */
-export const heldWrites = (agg: Host, body: readonly StmtIR[]): ReadonlyMap<StmtIR, ExprIR> =>
-  judge(agg, body).held;
+/** The writes and part calls of `body` whose part may have left, each with the reference
+ *  that checks it. */
+export const heldWrites = (
+  agg: Host,
+  body: readonly StmtIR[],
+): ReadonlyMap<StmtIR | ExprIR, ExprIR> => judge(agg, body).held;
 
 /** Whether some body of the aggregate checks a write when it runs. */
 export const checksHeldParts = (agg: Host & Parameters<typeof partWritingBodies>[0]): boolean =>
@@ -77,25 +84,35 @@ function isPart(t: TypeIR): boolean {
 }
 
 /** The operations the expressions of `s` itself run, its nested statements left out. */
-function callsOf(s: StmtIR): string[] {
-  const names = s.kind === "call" && s.target === "private-operation" ? [s.name] : [];
+function callsOf(s: StmtIR): { key: string; on?: PartCall }[] {
+  const calls: { key: string; on?: PartCall }[] =
+    s.kind === "call" && s.target === "private-operation" ? [{ key: calledKey(s) }] : [];
   walkStmtChildren(s, (top) =>
     walkExprDeep(top, (e) => {
-      if (e.kind === "call" && e.callKind === "private-operation") names.push(e.name);
+      if (e.kind !== "call") return;
+      if (e.callKind === "private-operation") calls.push({ key: calledKey(e) });
+      if (e.callKind === "part-operation") calls.push({ key: calledKey(e), on: e });
     }),
   );
-  return names;
+  return calls;
 }
 
 /** The operations that take a part out, themselves or through one they call. */
 function removersOf(agg: Host): ReadonlySet<string> {
   const out = new Set<string>();
   const calls = new Map<string, string[]>();
-  for (const o of agg.operations) {
-    if (o.statements.some(removesPart)) out.add(o.name);
+  const declared = [
+    ...agg.operations.map((o) => [calledKey(o), o] as const),
+    ...(agg.parts ?? []).flatMap((p) =>
+      p.operations.map((o) => [calledKey({ part: p.name, name: o.name }), o] as const),
+    ),
+  ];
+  for (const [key, o] of declared) {
+    if (o.statements.some(removesPart)) out.add(key);
     const called: string[] = [];
-    for (const top of o.statements) walkStmtsDeep(top, (s) => called.push(...callsOf(s)));
-    calls.set(o.name, called);
+    for (const top of o.statements)
+      walkStmtsDeep(top, (s) => called.push(...callsOf(s).map((c) => c.key)));
+    calls.set(key, called);
   }
   for (let grew = out.size > 0; grew; ) {
     grew = false;
@@ -134,9 +151,22 @@ function inBody(stmts: readonly StmtIR[], scope: Scope, found: Found): void {
       found.held.set(s, checked(into.ref, into.member, scope.lets));
     return false;
   };
+  /** A call changes the part it is made on, so it is judged as a write of one. */
+  const judgeCall = (s: StmtIR, call: PartCall): void => {
+    const through = letsIn(call.on);
+    const gone = through.find((name) => scope.gone.has(name));
+    if (gone !== undefined)
+      found.lost.push({ write: s, name: gone, member: call.name, calls: true });
+    else if (through.some((name) => scope.doubted.has(name)))
+      found.held.set(call, checked(call.on, call.name, scope.lets));
+  };
   for (const s of stmts) {
-    if (callsOf(s).some((name) => found.removers.has(name)))
-      leave(scope, scope.doubted, () => true);
+    const calls = callsOf(s);
+    const removes = calls.some(({ key }) => found.removers.has(key));
+    // Of several calls in one statement, any may run after the one that removes.
+    if (removes && calls.length > 1) leave(scope, scope.doubted, () => true);
+    for (const { on } of calls) if (on) judgeCall(s, on);
+    if (removes) leave(scope, scope.doubted, () => true);
     switch (s.kind) {
       case "let":
         scope.lets.set(s.name, s.expr);

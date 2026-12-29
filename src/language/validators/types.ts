@@ -50,6 +50,7 @@ import {
   isCriterion,
   isDerivedProp,
   isDestroy,
+  isEntityPart,
   isEnumDecl,
   isFunctionDecl,
   isIfStmt,
@@ -58,7 +59,6 @@ import {
   isMemberSuffix,
   isNameRef,
   isObserveDecl,
-  isOperation,
   isPolicyDecl,
   isPostfixChain,
   isPreconditionStmt,
@@ -73,6 +73,7 @@ import {
   type UnaryExpr,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
@@ -1603,16 +1604,17 @@ function unaddressableIndex(root: AstNode): ReadonlyMap<string, string> {
   return index;
 }
 
-/** The mutating action names declared on the aggregate / value object that owns
+/** The mutating action names declared on the aggregate / part / value object that owns
  *  this rule — `operation` (incl. `private` / `extern`), `create`, `destroy`. */
 function ownerActionNames(from: AstNode): ReadonlySet<string> {
   const owner =
+    AstUtils.getContainerOfType(from, isEntityPart) ??
     AstUtils.getContainerOfType(from, isAggregate) ??
     AstUtils.getContainerOfType(from, isValueObject);
   const out = new Set<string>();
   if (!owner) return out;
   for (const m of owner.members) {
-    if (isOperation(m) || isCreate(m) || isDestroy(m)) {
+    if (isAnyOperation(m) || isCreate(m) || isDestroy(m)) {
       const name = m.name;
       // The canonical (unnamed) `create` / `destroy` have no name to collide on.
       out.add(typeof name === "string" && name.length > 0 ? name : m.$type.toLowerCase());

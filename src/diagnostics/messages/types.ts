@@ -396,6 +396,9 @@ export const messages = {
   "loom.nullable-receiver#write": (p: { path: unknown; holder: unknown; type: unknown }) =>
     `Cannot assign '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
     `Write it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`,
+  "loom.nullable-receiver#call": (p: { path: unknown; holder: unknown; type: unknown }) =>
+    `Cannot call '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
+    `Call it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`,
   "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
     `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +

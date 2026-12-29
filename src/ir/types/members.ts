@@ -332,6 +332,9 @@ export interface EntityPartIR {
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
+  /** Called by a body of the aggregate alone (`callKind: "part-operation"`): none is routed,
+   *  and every write of one goes `into` the part itself. */
+  operations: OperationIR[];
 }
 
 /** One field in an aggregate / part / value object's canonical

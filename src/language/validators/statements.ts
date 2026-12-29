@@ -14,17 +14,17 @@ import type {
   Component,
   Create,
   Destroy,
+  EntityPart,
   Expression,
-  FunctionDecl,
   LValue,
   Model,
-  Operation,
   Statement,
 } from "../generated/ast.js";
 import {
   isAssignOrCallStmt,
   isCallSuffix,
   isDerivedProp,
+  isEntityPart,
   isForStmt,
   isFunctionDecl,
   isIfLetStmt,
@@ -34,8 +34,8 @@ import {
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
-  isOperation,
   isParameter,
+  isPartOperation,
   isPostfixChain,
   isPreconditionStmt,
   isRequiresStmt,
@@ -43,6 +43,7 @@ import {
   isThisRef,
   isVariantStmtArm,
 } from "../generated/ast.js";
+import { type AnyOperation, declaredOutside, isAnyOperation, partOperation } from "../operation-decl.js";
 import { isPartReference } from "../part-reference.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
@@ -66,7 +67,13 @@ import { declaresDataMember } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import { resolveComponent, resolveStoreAction } from "../ui-callees.js";
 import { isWalkerPrimitive } from "../walker-stdlib.js";
-import { canPromoteLiteralTo, checkRuleNaming, envForAggregate, pathString } from "./_shared.js";
+import {
+  canPromoteLiteralTo,
+  checkRuleNaming,
+  envForAggregate,
+  envForPart,
+  pathString,
+} from "./_shared.js";
 import { misfit, notBool } from "./branch-values.js";
 import { resolveRecordDecl } from "./builder-call.js";
 import { modelContents } from "./model-contents.js";
@@ -83,9 +90,16 @@ import {
 /** An aggregate action whose body reuses operation-body statement
  * rules: today's `operation`, plus the lifecycle `create` / `destroy`
  * keywords.  Body type-checking is identical across the three. */
-type ActionLike = Operation | Create | Destroy;
+type ActionLike = AnyOperation | Create | Destroy;
 
-export function checkOperation(op: Operation, agg: Aggregate, accept: ValidationAcceptor): void {
+/** What a body runs on: its bare names and `this` are its members. */
+type Host = Aggregate | EntityPart;
+
+/** `agg` holds `op`, itself or through one of its parts. */
+export function checkOperation(op: AnyOperation, agg: Aggregate, accept: ValidationAcceptor): void {
+  const part = isPartOperation(op) ? op.$container : undefined;
+  const host: Host = part ?? agg;
+  const rowEnv = part ? envForPart(agg, part) : envForAggregate(agg);
   // `when Expr` (canCommand state gate, criterion.md use site 2): a pure
   // bool predicate over the aggregate's OWN state.  It type-checks in the
   // aggregate env — operation parameters are deliberately out of scope
@@ -103,7 +117,7 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
         );
       }
     }
-    const bad = notBool(op.when, envForAggregate(agg));
+    const bad = notBool(op.when, rowEnv);
     if (bad) {
       accept(
         "error",
@@ -115,7 +129,7 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
         },
       );
     }
-    if (op.private) {
+    if (op.private && !part) {
       // The gate itself DOES still run — per D-WHEN-GATE-DOMAIN the
       // `when` predicate is emitted at the domain-method entry on every
       // backend, so an in-system caller (a workflow step, another domain
@@ -133,7 +147,7 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
   // Build env with parameters and walk body
   const bindings = new Map<string, { type: Ty; origin: AstNode }>();
   for (const p of op.params) bindings.set(p.name, { type: paramType(p), origin: p });
-  let env: Env = makeEnv(envForAggregate(agg), bindings, { aggregate: agg });
+  let env: Env = makeEnv(rowEnv, bindings, { aggregate: agg, ...(part ? { part } : {}) });
 
   // `requires Expr` — the authorization gate (authorization.md §11.3): a bool
   // pre-check (403) over `currentUser` + the operation params + the loaded
@@ -160,7 +174,7 @@ export function checkOperation(op: Operation, agg: Aggregate, accept: Validation
   });
 
   for (const stmt of op.body) {
-    env = checkStatement(stmt, agg, op, env, accept);
+    env = checkStatement(stmt, host, op, env, accept);
   }
 }
 
@@ -223,7 +237,7 @@ export function checkDestroy(d: Destroy, agg: Aggregate, accept: ValidationAccep
  *  A nested block's `let`s are scoped to that block. */
 export function checkStatement(
   stmt: Statement,
-  agg: Aggregate,
+  agg: Host,
   op: ActionLike,
   env: Env,
   accept: ValidationAcceptor,
@@ -310,7 +324,7 @@ export function checkStatement(
 
 export function checkAssignOrCall(
   stmt: AssignOrCallStmt,
-  agg: Aggregate,
+  agg: Host,
   op: ActionLike,
   env: Env,
   accept: ValidationAcceptor,
@@ -368,7 +382,7 @@ export function checkAssignOrCall(
  *  refused. */
 function checkAssignThroughLocal(
   stmt: AssignOrCallStmt,
-  agg: Aggregate,
+  agg: Host,
   env: Env,
   accept: ValidationAcceptor,
 ): boolean {
@@ -671,16 +685,8 @@ function checkLocalMemberCallStmt(lv: LValue, accept: ValidationAcceptor, admit?
     checkRowPatch(row, lv, env, accept);
     return;
   }
-  if (!memberNode || (!isOperation(memberNode) && !isFunctionDecl(memberNode))) return;
-  checkCallArgs(
-    (memberNode as Operation | FunctionDecl).params,
-    lv.args,
-    env,
-    `'${methodName}'`,
-    lv,
-    accept,
-    admit,
-  );
+  if (!memberNode || (!isAnyOperation(memberNode) && !isFunctionDecl(memberNode))) return;
+  checkCallArgs(memberNode.params, lv.args, env, `'${methodName}'`, lv, accept, admit);
 }
 
 const PATCH_METHOD = "patch";
@@ -756,7 +762,7 @@ export function checkWorkflowBodyCallStmts(member: AstNode, accept: ValidationAc
 
 export function checkCallStmt(
   stmt: AssignOrCallStmt,
-  agg: Aggregate,
+  agg: Host,
   op: ActionLike,
   env: Env,
   accept: ValidationAcceptor,
@@ -784,6 +790,8 @@ export function checkCallStmt(
       checkCallArgs(target.params, lv.args, env, `Operation '${name}'`, stmt, accept);
       return;
     }
+    // `part-operations.ts` tells of one the aggregate or another part declares.
+    if (isEntityPart(agg) && declaredOutside(agg, name)) return;
     accept("error", diagMessage("loom.unresolved-call", { name, agg: agg.name }), {
       node: stmt,
       code: "loom.unresolved-call",
@@ -806,6 +814,17 @@ export function checkCallStmt(
       if (lv.tail.length === 1)
         checkDeclarationCall(lv.head, lv.tail[0]!, lv.args, env, lv, accept);
       return;
+    }
+    // An operation of a part; that the part may be absent is told of where the call is
+    // judged (`part-operations.ts`).
+    const held = typingFor(lv).lvalueStepsAt(lv)?.[lv.tail.length];
+    const part = held?.kind === "optional" ? held.inner : held;
+    if (part?.kind === "record" && part.shape.of === "part") {
+      const op = partOperation(part.shape.ref, lv.tail.at(-1)!);
+      if (op) {
+        checkCallArgs(op.params, lv.args, env, `'${op.name}'`, lv, accept);
+        return;
+      }
     }
     let recv: Ty = recv0;
     for (let i = 0; i < lv.tail.length - 1; i++) {
@@ -831,21 +850,14 @@ export function checkCallStmt(
       );
       return;
     }
-    if (!isOperation(memberNode) && !isFunctionDecl(memberNode)) {
+    if (!isAnyOperation(memberNode) && !isFunctionDecl(memberNode)) {
       accept("error", diagMessage("loom.member-not-callable", { member: methodName }), {
         node: lv,
         code: "loom.member-not-callable",
       });
       return;
     }
-    checkCallArgs(
-      (memberNode as Operation | FunctionDecl).params,
-      lv.args,
-      env,
-      `'${methodName}'`,
-      lv,
-      accept,
-    );
+    checkCallArgs(memberNode.params, lv.args, env, `'${methodName}'`, lv, accept);
     return;
   }
   accept("error", diagMessage("loom.bare-statement-invalid"), {
@@ -896,7 +908,7 @@ export function lvalueType(lv: LValue, accept: ValidationAcceptor): Ty {
  * type reachable via the path so far.  Derived members are computed
  * from state and cannot be assigned to.
  */
-export function lvalueIsDerived(lv: LValue, agg: Aggregate): boolean {
+export function lvalueIsDerived(lv: LValue, agg: Host): boolean {
   const last = lv.tail.at(-1);
   if (last === undefined) return agg.members.some((m) => isDerivedProp(m) && m.name === lv.head);
   // The holder as the typing pass typed it, whatever the head is: a member or a

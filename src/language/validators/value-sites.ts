@@ -50,6 +50,7 @@ import {
   isDerivedProp,
   isDomainService,
   isEmitStmt,
+  isEntityPart,
   isFunctionDecl,
   isIfStmt,
   isLetStmt,
@@ -57,7 +58,6 @@ import {
   isModel,
   isNameRef,
   isObjectLit,
-  isOperation,
   isParameter,
   isPayloadDecl,
   isPostfixChain,
@@ -86,6 +86,7 @@ import {
   type StateField,
   type WithExpr,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import {
   inPartWritingBody,
@@ -436,7 +437,7 @@ function checkCallChain(
   for (const s of chain.suffixes) {
     if (isMemberSuffix(s) && s.call && curType.kind !== "unknown") {
       const member = stepIntoNode(curType, s.member);
-      if (member && (isFunctionDecl(member) || isOperation(member))) {
+      if (member && (isFunctionDecl(member) || isAnyOperation(member))) {
         checkCallArgs(member.params, s.args, env, `'${s.member}'`, s, accept, admit);
       }
     }
@@ -676,7 +677,9 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
     return false;
   const lv = stmt.target;
   // A head that names a local is `loom.assign-through-local`'s, unless it refers to a part.
-  const owner = AstUtils.getContainerOfType(stmt, isAggregate);
+  const owner =
+    AstUtils.getContainerOfType(stmt, isEntityPart) ??
+    AstUtils.getContainerOfType(stmt, isAggregate);
   if (!lv.thisRef && !(owner && declaresDataMember(owner, lv.head))) {
     const bound = env.resolve(lv.head)?.origin;
     if ((isLetStmt(bound) && !isPartReference(bound)) || isParameter(bound)) return false;
@@ -722,16 +725,25 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
 
 /** An optional part is written only where a test has found it there, as it is
  *  read.  Returns true when it refused. */
-function checkPartPresent(lv: LValue, steps: readonly Ty[], accept: ValidationAcceptor): boolean {
-  const at = steps.slice(1, -1).findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
+export function checkPartPresent(
+  lv: LValue,
+  steps: readonly Ty[],
+  accept: ValidationAcceptor,
+): boolean {
+  // The last step of an assignment is the member it writes.
+  const holders = lv.call ? steps.slice(1) : steps.slice(1, -1);
+  const at = holders.findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
   if (at < 0) return false;
+  const absent = {
+    path: pathString(lv),
+    holder: [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join("."),
+    type: typeToString(steps[at + 1]!),
+  };
   accept(
     "error",
-    diagMessage("loom.nullable-receiver#write", {
-      path: pathString(lv),
-      holder: [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join("."),
-      type: typeToString(steps[at + 1]!),
-    }),
+    lv.call
+      ? diagMessage("loom.nullable-receiver#call", absent)
+      : diagMessage("loom.nullable-receiver#write", absent),
     { node: lv, code: "loom.nullable-receiver" },
   );
   return true;

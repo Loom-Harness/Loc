@@ -48,6 +48,7 @@ export type CallKind =
   | "workflow-fn" // calls a workflow's own `function` helper — emitted as a per-workflow-scoped module helper
   | "value-object-ctor" // calls a value-object constructor
   | "private-operation" // calls a private operation
+  | "part-operation" // calls an operation of a contained part (`l.change(q)`)
   | "resource-op" // a verb call on an ambient resource handle
   | "remote-api-op" // a TYPED call on an in-system api-bound resource (M-T4.8)
   | "page-api-op" // a TYPED call on an api declaration from a page/component body (`SalesApi.shipOrder(…)`)
@@ -634,7 +635,7 @@ export type RefTarget =
       wfScope: string;
     };
 
-/** What a call of a sibling operation owes beside its arguments
+/** What a call of a sibling operation, or of a contained part's, owes beside its arguments
  *  (`src/ir/enrich/called-gates.ts`). */
 export interface CalledOperation {
   /** The called operation's `requires` is judged at this call, before its `when`.  Absent
@@ -661,6 +662,15 @@ export type CallTarget =
        *  _reserve`) must know which one the def-site emitted. A `function` call carries none:
        *  functions are always private. */
       targetPrivate: boolean;
+      called?: CalledOperation;
+    }
+  | {
+      callKind: "part-operation";
+      /** The part it runs on: a reference (`l`), the path of a single part (`bill`), or
+       *  `this` for a call by another operation of that part. */
+      on: ExprIR;
+      /** The part's declaration. */
+      part: string;
       called?: CalledOperation;
     }
   | {

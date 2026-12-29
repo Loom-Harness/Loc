@@ -74,6 +74,7 @@ export { checkObserveJoinPoints } from "./observe.js";
 export { checkPageElements } from "./page-elements.js";
 export { checkPageLinks } from "./page-link.js";
 export { checkPageRoutes } from "./page-route.js";
+export { checkPartOperations } from "./part-operations.js";
 export { checkPayloads } from "./payload.js";
 export { checkPermissionImplies } from "./permissions.js";
 export { checkPolicyFns } from "./policy-fn.js";

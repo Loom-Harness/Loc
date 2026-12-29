@@ -1687,6 +1687,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         .filter((a) => partWritesOf(a).written.size > 0 || selectsPartById(a))
         .map((a) => ({ what: `aggregate '${a.name}'`, source: `${ctx.name}/${a.name}` })),
   },
+  "member:operation@entityPart": {
+    label: "an operation declared on an entity part",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        a.parts.flatMap((p) =>
+          p.operations.map((o) => ({
+            what: `'${p.name}.${o.name}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: o.origin,
+          })),
+        ),
+      ),
+  },
   "stmt:patch@operationBody": {
     label:
       "`n.patch(cmd)`, an `update` that does more than gate and `patch(…)`, or an `update(cmd)` with a command other than the operation's own request",

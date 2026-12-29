@@ -161,6 +161,7 @@ import {
   isOperation,
   isPage,
   isParenExpr,
+  isPartOperation,
   isPayloadDecl,
   isPolicyDecl,
   isPolicyReadRule,
@@ -204,6 +205,7 @@ import {
 } from "../generated/ast.js";
 import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
@@ -572,12 +574,17 @@ export class Elaborator {
     // (TS2322 / CS0029).  An explicit `this.` already skips the lexical scope.
     const owner = scope.frame.owner;
     const headIsMember =
-      !lv.call && owner !== undefined && isAggregate(owner) && declaresDataMember(owner, lv.head);
+      !lv.call &&
+      owner !== undefined &&
+      (isAggregate(owner) || isEntityPart(owner)) &&
+      declaresDataMember(owner, lv.head);
     data.forEach((seg, i) => {
       cur =
         i === 0 && !lv.thisRef && !headIsMember ? this.synthName(seg, scope, lv) : step(cur, seg);
       // What the path goes through is read, so a test before the write narrows it.
-      if (i < data.length - 1 && cur.kind === "optional") {
+      const through =
+        i < data.length - 1 || (lv.call && cur.kind === "optional" && isPartTy(cur.inner));
+      if (through && cur.kind === "optional") {
         const key = [...(lv.thisRef ? ["this"] : []), ...data.slice(0, i + 1)].join(".");
         if (isNarrowedNonNull(lv, key)) cur = cur.inner;
       }
@@ -723,7 +730,7 @@ export class Elaborator {
       return s;
     }
     if (
-      isOperation(node) ||
+      isAnyOperation(node) ||
       isCreate(node) ||
       isDestroy(node) ||
       isFunctionDecl(node) ||
@@ -2310,7 +2317,7 @@ export class Elaborator {
       for (const o of ownerChain(owner)) {
         for (const m of o.members as AstNode[]) {
           if (isFunctionDecl(m) && m.name === name) return this.resolveType(m.returnType, scope);
-          if (isOperation(m) && m.name === name) {
+          if (isAnyOperation(m) && m.name === name) {
             return m.returnType ? this.resolveType(m.returnType, scope) : Ty.never;
           }
         }
@@ -2665,7 +2672,7 @@ export class Elaborator {
           if (ms.call) this.synthArgs(ms.args, scope);
           return ms.call ? this.resolveType(m.returnType, scope) : Ty.unknown("no-rule");
         }
-        if (isOperation(m)) {
+        if (isAnyOperation(m)) {
           if (ms.call) this.synthArgs(ms.args, scope);
           const op = m as Operation;
           return op.returnType ? this.resolveType(op.returnType, scope) : Ty.never;
@@ -2878,9 +2885,9 @@ function ownerChain(
   return out;
 }
 
-/** True when `agg` (or a base it extends) declares a property, containment
- *  or derived member named `name`. */
-export function declaresDataMember(agg: Aggregate, name: string): boolean {
+/** True when `agg` (a part, or an aggregate with the bases it extends) declares a
+ *  property, containment or derived member named `name`. */
+export function declaresDataMember(agg: Aggregate | EntityPart, name: string): boolean {
   return ownerChain(agg).some((o) =>
     (o.members as AstNode[]).some(
       (m) => (isProperty(m) || isContainment(m) || isDerivedProp(m)) && m.name === name,
@@ -3136,14 +3143,17 @@ function narrowedInChain(chain: BinaryChain, child: AstNode, key: string): boole
   return false;
 }
 
-/** The operations a bare or `this.` call in `at` can reach: those of the
- *  enclosing aggregate and part, the aggregate's inherited ones included. */
+/** The operations a call in `at` can reach: those of the enclosing aggregate, the
+ *  inherited ones included, and of its parts. */
 function reachableOperations(at: AstNode): Set<string> {
   const names = new Set<string>();
   for (let c: AstNode | undefined = at; c; c = c.$container) {
     if (!isAggregate(c) && !isEntityPart(c)) continue;
     for (const o of ownerChain(c))
-      for (const m of o.members as AstNode[]) if (isOperation(m)) names.add(m.name);
+      for (const m of o.members as AstNode[]) {
+        if (isAnyOperation(m)) names.add(m.name);
+        if (isEntityPart(m)) for (const p of m.members.filter(isPartOperation)) names.add(p.name);
+      }
   }
   return names;
 }
@@ -3307,7 +3317,8 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode, use:
     const n = stack.pop()!;
     if (isAssignOrCallStmt(n)) {
       const t = n.target;
-      if (t.call && state) return false;
+      // The receiver and the arguments of a call are read before it runs.
+      if (t.call && state && (again || t !== use)) return false;
       if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
         if (target === written || target.startsWith(`${written}.`)) return false;
