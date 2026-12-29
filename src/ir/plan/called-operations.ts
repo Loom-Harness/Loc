@@ -8,7 +8,13 @@ import type {
   OperationIR,
   StmtIR,
 } from "../types/loom-ir.js";
-import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
+import { readsRepository } from "../util/in-app-exists.js";
+import {
+  gateReadsParam,
+  operationBody,
+  operationGates,
+  type RequiresStmtIR,
+} from "../util/op-gates.js";
 import { callsOf, mayEnd } from "../util/operation-calls.js";
 import { partWritingBodies } from "./part-writes.js";
 
@@ -40,6 +46,14 @@ function calledOperation(agg: Operations, key: string): OperationIR | undefined 
 /** The body `key` names. */
 export const calledBody = (agg: Operations, key: string): readonly StmtIR[] =>
   calledOperation(agg, key)?.statements ?? [];
+
+/** Whether `can` of `caller` leaves out a gate that leads it for its call of `key`
+ *  (`calledKey`): one that reads an argument or asks for a row, neither of which the
+ *  query is given. */
+export const canLeavesOutCalled = (caller: OperationIR, key: string): boolean =>
+  operationGates(caller).some(
+    (g) => g.calledOp === key && (gateReadsParam(g) || readsRepository(g.expr)),
+  );
 
 /** Every call of an operation of the aggregate or a part in `body`, at any depth. */
 export const operationCallsIn = (body: readonly StmtIR[]): OperationCall[] =>

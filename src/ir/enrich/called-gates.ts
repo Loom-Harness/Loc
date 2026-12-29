@@ -376,7 +376,7 @@ function handingCaller(
 }
 
 /** `agg` with the `requires` of every operation a body of it calls judged. */
-export function applyCalledGates<A extends AggregateIR>(agg: A): A {
+function applyCalledGates<A extends AggregateIR>(agg: A): A {
   const declared = [
     ...agg.operations.map((op) => [op.name, op] as const),
     ...agg.parts.flatMap((p) =>

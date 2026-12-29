@@ -527,6 +527,26 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "call:gatedOperation@body": {
+    label: "a call of an operation that has a `requires` or reads the caller",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind !== "operation" && b.kind !== "create") return;
+        if (b.form !== "stmts" || !b.aggregate) return;
+        if (
+          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
+          operationCallsIn(b.stmts).some((c) => c.called !== undefined)
+        )
+          uses.push({
+            what: `'${b.aggregate.name}.${b.decl.name}'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.decl.origin,
+          });
+      });
+      return uses;
+    },
+  },
   "call:guardedOp@body": {
     label: "a call to an operation whose gate reads a repository through `exists`",
     backend: (ctx) =>
@@ -1059,6 +1079,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           source: aggregate ? `${ctx.name}/${aggregate.name}` : ctx.name,
           origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
         })),
+  },
+  "member:operation@entityPart": {
+    label: "an operation declared on an entity part",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        a.parts.flatMap((p) =>
+          p.operations.map((o) => ({
+            what: `'${p.name}.${o.name}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: o.origin,
+          })),
+        ),
+      ),
   },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
@@ -1629,26 +1662,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
-  "call:gatedOperation@body": {
-    label: "a call of an operation that has a `requires` or reads the caller",
-    backend: (ctx) => {
-      const uses: ConstructUse[] = [];
-      eachContextBody(ctx, {}, (b) => {
-        if (b.kind !== "operation" && b.kind !== "create") return;
-        if (b.form !== "stmts" || !b.aggregate) return;
-        if (
-          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
-          operationCallsIn(b.stmts).some((c) => c.called !== undefined)
-        )
-          uses.push({
-            what: `'${b.aggregate.name}.${b.decl.name}'`,
-            source: `${ctx.name}/${b.aggregate.name}`,
-            origin: b.decl.origin,
-          });
-      });
-      return uses;
-    },
-  },
   "stmt:for@body": {
     label: "`for` over a held list",
     backend: (ctx) => {
@@ -1689,19 +1702,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ctx.aggregates
         .filter((a) => partWritesOf(a).written.size > 0 || selectsPartById(a))
         .map((a) => ({ what: `aggregate '${a.name}'`, source: `${ctx.name}/${a.name}` })),
-  },
-  "member:operation@entityPart": {
-    label: "an operation declared on an entity part",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
-        a.parts.flatMap((p) =>
-          p.operations.map((o) => ({
-            what: `'${p.name}.${o.name}'`,
-            source: `${ctx.name}/${a.name}`,
-            origin: o.origin,
-          })),
-        ),
-      ),
   },
   "stmt:patch@operationBody": {
     label:

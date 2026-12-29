@@ -52,15 +52,15 @@ const SORTED = [
    *  declares parameters: the call binds to the action's parameters and runs
    *  the action (`declaredCreateParams`, `src/language/factory-call.ts`). */
   "call:createAction@eventLog",
+  /** An operation or `create` calling an operation of its own aggregate that has a
+   *  `requires` or reads the caller: the gate is judged ahead of the body or at the
+   *  call (`src/ir/enrich/called-gates.ts`). */
+  "call:gatedOperation@body",
   /** A command handler or workflow body calling an operation whose `requires`
    *  or `when` holds an in-app `exists`: the call evaluates the gate through
    *  the quantified aggregate's repository (`guardedOpCalls`,
    *  `src/ir/validate/checks/exists-checks.ts`). */
   "call:guardedOp@body",
-  /** An operation or `create` calling an operation of its own aggregate that has a
-   *  `requires` or reads the caller: the gate is judged ahead of the body or at the
-   *  call (`src/ir/enrich/called-gates.ts`). */
-  "call:gatedOperation@body",
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",

@@ -144,6 +144,10 @@ export const ROWS_E: Record<string, SlotRow> = {
   "PortDecl.name": {
     declares: "names the PortDecl it declares; a declaration introduces a name, nothing to resolve",
   },
+  "PartOperation.name": {
+    declares:
+      "names the PartOperation it declares; a declaration introduces a name, nothing to resolve",
+  },
   "PortOperation.name": {
     declares:
       "names the PortOperation it declares; a declaration introduces a name, nothing to resolve",

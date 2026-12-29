@@ -21,11 +21,10 @@
 //       a gate judged at the call, or one that reads an argument, is not part of what `can` answers
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { calledKey, operationCallsIn } from "../../plan/called-operations.js";
+import { calledKey, canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { readsRepository } from "../../util/in-app-exists.js";
-import { gateReadsParam, isPermissionQueryOp, operationGates } from "../../util/op-gates.js";
+import { isPermissionQueryOp, operationGates } from "../../util/op-gates.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -118,49 +117,40 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
       const looksUp = (e: ExprIR | undefined): boolean => part === undefined && asksForRow(e);
       if (looksUp(callee.when)) {
         told.add(name);
-        const message = diagMessage("loom.called-operation-gate-invalid#lookup-when", {
-          where,
-          called: target,
-        });
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
-          message,
+          message: diagMessage("loom.called-operation-gate-invalid#lookup-when", {
+            where,
+            called: target,
+          }),
           ...from,
         });
       } else if (judged && operationGates(callee).some((g) => looksUp(g.expr))) {
         told.add(name);
-        const message = creates
-          ? diagMessage("loom.called-operation-gate-invalid#lookup-create", {
-              where,
-              called: target,
-            })
-          : diagMessage("loom.called-operation-gate-invalid#lookup", { where, called: target });
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
-          message,
+          message: creates
+            ? diagMessage("loom.called-operation-gate-invalid#lookup-create", {
+                where,
+                called: target,
+              })
+            : diagMessage("loom.called-operation-gate-invalid#lookup", { where, called: target }),
           ...from,
         });
       } else if (eventSourced && creates && called?.readsCaller === true) {
         told.add(name);
-        const message = diagMessage("loom.called-operation-gate-invalid#event-sourced-create", {
-          where,
-          called: target,
-        });
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
-          message,
+          message: diagMessage("loom.called-operation-gate-invalid#event-sourced-create", {
+            where,
+            called: target,
+          }),
           ...from,
         });
-      } else if (
-        isPermissionQueryOp(caller) &&
-        (judged ||
-          operationGates(caller).some(
-            (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
-          ))
-      ) {
+      } else if (isPermissionQueryOp(caller) && (judged || canLeavesOutCalled(caller, name))) {
         told.add(name);
         diags.push({
           severity: "warning",
