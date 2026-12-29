@@ -3,5 +3,12 @@
   "doc": "inheritance",
   "backends": [
     "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (a list plus an item)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
   ]
 }

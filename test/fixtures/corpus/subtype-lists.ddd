@@ -6,7 +6,10 @@ system Garage {
     context Fleet has handlers {
       aggregate Mark has crud { name: string }
       abstract aggregate Vehicle { plate: string }
-      aggregate Car extends Vehicle has crud { marks: Mark id[] }
+      aggregate Car extends Vehicle has crud {
+        marks: Mark id[]
+        operation tag(mark: Mark id) { marks := marks + mark }
+      }
       aggregate Van extends Vehicle has crud { marks: string  extras: Mark id[] }
     }
   }
@@ -28,6 +31,9 @@ system Garage {
     expect(FleetApi.getCarById(id: car.id).marks.count()).toBe(1)
     expect(FleetApi.getVanById(id: van.id).marks).toBe("dented")
     expect(FleetApi.getVanById(id: van.id).extras.count()).toBe(1)
+    let blue = FleetApi.createMark(name: "blue")
+    FleetApi.tagCar(id: car.id, mark: blue.id)
+    expect(FleetApi.getCarById(id: car.id).marks.count()).toBe(2)
     FleetApi.updateCar(id: car.id, marks: [])
     expect(FleetApi.getCarById(id: car.id).marks.count()).toBe(0)
     FleetApi.updateVan(id: van.id, marks: "clean", extras: [red.id])
@@ -38,9 +44,9 @@ system Garage {
     expect(FleetApi.getVehicleById(id: van.id).plate).toBe("V")
     FleetApi.destroyCar(id: car.id)
     FleetApi.destroyVan(id: van.id)
-    expect(FleetApi.listMarks().total).toBe(1)
+    expect(FleetApi.listMarks().total).toBe(2)
     expect(FleetApi.getMarkById(id: red.id).name).toBe("red")
-    FleetApi.updateMark(id: red.id, name: "blue")
+    FleetApi.updateMark(id: red.id, name: "green")
     FleetApi.destroyMark(id: red.id)
   }
 }

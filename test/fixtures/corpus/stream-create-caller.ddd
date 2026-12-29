@@ -1,5 +1,6 @@
 // The `create` of an event-sourced aggregate reads its caller: the event it raises
-// carries the caller's tenant and name.
+// carries the caller's tenant and name.  `heading` is no field: the create is an
+// action, which `apply` turns into the row.
 system StreamCreateCaller {
   user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
@@ -14,14 +15,21 @@ system StreamCreateCaller {
       aggregate Entry persistedAs: eventLog {
         title: string
         openedBy: string
-        create(title: string) {
-          emit Opened { entry: id, title: title, org: currentTenant, by: currentUser.id }
+        create(heading: string) {
+          emit Opened { entry: id, title: heading, org: currentTenant, by: currentUser.id }
         }
         apply(e: Opened) { title := e.title  openedBy := e.by }
       }
+      command OpenFor { heading: string }
+      commandHandler OpenFor(cmd: OpenFor): Entry id {
+        let e = Entry.create(cmd.heading)
+        return e.id
+      }
     }
   }
-  api ShopApi has routes(of: Shop)
+  api ShopApi has routes(of: Shop) {
+    route POST "/open-for/{heading}" send Sales.OpenFor
+  }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource salesLog { for: Sales, kind: eventLog, use: primary }
@@ -37,11 +45,13 @@ system StreamCreateCaller {
 
   test e2e "the opening event names the caller" against d {
     as { id: "sue", tenantId: "00000000-0000-4000-8000-0000000000a1" }
-    let e = ShopApi.createEntry(title: "first")
+    let e = ShopApi.createEntry(heading: "first")
     let read = ShopApi.getEntryById(id: e.id)
     expect(read.title).toBe("first")
     expect(read.openedBy).toBe("sue")
-    expect(ShopApi.listEntries().length).toBe(1)
+    let other = ShopApi.openFor(heading: "second")
+    expect(ShopApi.getEntryById(id: other.id).openedBy).toBe("sue")
+    expect(ShopApi.listEntries().length).toBe(2)
     expect(ShopApi.entryEvents(id: e.id).total).toBe(1)
   }
 }

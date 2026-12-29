@@ -4,6 +4,13 @@
   "backends": [
     "node"
   ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:createAction@eventLog`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
   "behavioural": {
     "xfail": {
       "mikroorm": {

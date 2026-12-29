@@ -73,12 +73,42 @@
     {
       "seq": 6,
       "method": "POST",
+      "path": "/api/marks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/cars/{id}/tag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/cars/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "marks": [
+          "<uuid>",
+          "<uuid>"
+        ],
+        "plate": "C"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
       "path": "/api/cars/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "GET",
       "path": "/api/cars/{id}",
       "status": 200,
@@ -89,14 +119,14 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "POST",
       "path": "/api/vans/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 9,
+      "seq": 12,
       "method": "GET",
       "path": "/api/vans/{id}",
       "status": 200,
@@ -110,7 +140,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 13,
       "method": "GET",
       "path": "/api/cars",
       "status": 200,
@@ -129,7 +159,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 14,
       "method": "GET",
       "path": "/api/vans",
       "status": 200,
@@ -151,7 +181,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 15,
       "method": "GET",
       "path": "/api/vehicles",
       "status": 200,
@@ -180,7 +210,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 16,
       "method": "GET",
       "path": "/api/vehicles/{id}",
       "status": 200,
@@ -195,21 +225,21 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/cars/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 18,
       "method": "DELETE",
       "path": "/api/vans/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 19,
       "method": "GET",
       "path": "/api/marks",
       "status": 200,
@@ -218,16 +248,20 @@
           {
             "id": "<volatile:key>",
             "name": "red"
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "blue"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 1,
+        "total": 2,
         "totalPages": 1
       }
     },
     {
-      "seq": 17,
+      "seq": 20,
       "method": "GET",
       "path": "/api/marks/{id}",
       "status": 200,
@@ -237,21 +271,21 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 21,
       "method": "POST",
       "path": "/api/marks/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 19,
+      "seq": 22,
       "method": "DELETE",
       "path": "/api/marks/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 20,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/marks",
       "status": 405,
@@ -265,7 +299,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -279,7 +313,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 25,
       "method": "POST",
       "path": "/api/marks",
       "status": 400,
@@ -293,19 +327,23 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 26,
       "method": "POST",
-      "path": "/api/cars/{id}/update",
-      "status": 404,
+      "path": "/api/cars/{id}/tag",
+      "status": 422,
       "body": {
-        "code": "problem.not-found",
-        "detail": "Car {id} not found",
-        "instance": "/api/cars/{id}/update",
-        "params": {
-          "type": "Fleet.Car"
-        },
-        "status": 404,
-        "title": "Not Found",
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "mark is required",
+            "pointer": "/mark"
+          }
+        ],
+        "instance": "/api/cars/{id}/tag",
+        "status": 422,
+        "title": "Validation failed",
         "type": "about:blank"
       }
     }
