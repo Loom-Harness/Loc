@@ -6,7 +6,7 @@ Coordinator above: session_01EvP37HAbdKrW2bDePDi5Tt. Nothing here is uncommitted
 
 - #8998 (min/max over an id or bool column): worker session_01EvP37Fz3bzsk9jabiKVMjY, branch `claude/8998-minmax-id-bool`, on top of `claude/8967-datetime-minmax`. It was told to report to the coordinator. Archive it after checking the branch is on origin.
 
-## With TRAIN-13 (session_01EvP37K3NyHfZ9sB6oJ4JUb)
+## With TRAIN-13 (session_01EvP37JtP8DSJtvkfJUYykd)
 
 | Branch (`claude/…`) | Head | Issue |
 |---|---|---|
