@@ -1190,6 +1190,25 @@ system P {
     'operation p() requires name == "a" { total := 1 }\n' +
       "      operation q(n: int) when total > 0 { if n > 1 { p() } }",
   ),
+  // A listener's command runs an operation that may call one gated on a role.
+  "loom.called-operation-gate-refuses": `
+system P {
+  roles { chief }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D { context C has handlers {
+    event Ping { o: Order id }
+    aggregate Order has crud {
+      n: int
+      operation lift(to: int) requires currentUser.role == chief { n := to }
+      operation maybe(to: int) { if to > 5 { lift(to) } }
+      operation ping() { emit Ping { o: id } }
+    }
+    command Mk { o: Order id }
+    commandHandler DoMk(c: Mk) { let x = Order.get(c.o)  x.maybe(7) }
+    workflow W { o: Order id  create(e: Ping) by e.o { send Mk { o: e.o } } }
+  } }
+}`,
   "loom.can-args": `
 system S {
   subdomain D { context Orders has handlers {

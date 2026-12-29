@@ -50,9 +50,9 @@ import {
   createBodyUsesCurrentUser,
   createBodyWrites,
   operationBody,
-  operationBodyUsesCurrentUser,
   operationGates,
 } from "../../../ir/util/op-gates.js";
+import { operationTakesCaller } from "../../../ir/util/operation-calls.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { gateForAnyPrincipal } from "../../../ir/util/row-scope.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
@@ -129,22 +129,28 @@ export interface OpFragment {
 
 /** The operation as a body of its own row calls it, where the gates are judged at the call.
  *  A route and a handler judge them in the gates module instead. */
-function calledMethod(op: OperationIR, ctx: BoundedContextIR): string[] {
+function calledMethod(
+  op: OperationIR,
+  ctx: BoundedContextIR,
+  /** The aggregate has a hand-written operation, which calls it too. */
+  open: boolean,
+  /** The operation itself is handed the caller. */
+  takesCaller: boolean,
+): string[] {
   const gates = operationGates(op).map((g) => ({ ...g, expr: gateForAnyPrincipal(g.expr) }));
-  const readsUser =
-    operationBodyUsesCurrentUser(op) || gates.some((g) => exprUsesCurrentUser(g.expr));
+  const readsUser = takesCaller || gates.some((g) => exprUsesCurrentUser(g.expr));
   const names = op.params.map((p) => DOMAIN_NAMES.ts.binding(p.name));
   const params = [
     ...op.params.map((p, i) => `${names[i]}: ${renderModuleType(p.type)}`),
     ...(readsUser ? [`currentUser: ${TT.User}`] : []),
   ];
-  const call = `this.${siblingCall(op.name, names.join(", "), operationBodyUsesCurrentUser(op) ? { readsCaller: true } : {})}`;
+  const call = `this.${siblingCall(op.name, names.join(", "), takesCaller ? { readsCaller: true } : {})}`;
   const returns = op.returnType
     ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
     : "void";
   return [
     `  /** \`${op.name}\` as a body of this row calls it: its gates are judged first. */`,
-    `  private ${judgedMethod(op.name)}(${params.join(", ")}): ${returns} {`,
+    `  ${open ? "protected" : "private"} ${judgedMethod(op.name)}(${params.join(", ")}): ${returns} {`,
     // Widened: a refused claim would narrow the principal, and a later gate that compares the
     // claim to another literal would not compile (TS2367).
     ...gates.map(
@@ -819,7 +825,7 @@ function renderEntity(
   // file imports the User type from auth/.  Per-op signatures still
   // get the parameter conditionally so a non-auth op stays
   // un-burdened with a User param.
-  const _anyOpUsesCurrentUser = e.operations.some(operationBodyUsesCurrentUser);
+  const _anyOpUsesCurrentUser = e.operations.some((op) => operationTakesCaller(op, e));
   // The `when` state gate (canCommand, criterion.md) rendered at the DOMAIN
   // method entry.  The route emits the same check pre-load so the HTTP answer
   // (409 + problem envelope) is produced before the aggregate is touched; this
@@ -837,11 +843,12 @@ function renderEntity(
       : null;
   const judgedAtCall = operationsJudgedAtCall(e);
   for (const op of e.operations) {
-    if (judgedAtCall.has(op.name)) ops.push(...calledMethod(op, ctx));
+    if (judgedAtCall.has(op.name) || (isExternRoot && operationGates(op).length > 0))
+      ops.push(...calledMethod(op, ctx, isExternRoot, operationTakesCaller(op, e)));
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
     const visibility = op.visibility === "public" || op.patch ? "public" : "private";
-    const usesUser = operationBodyUsesCurrentUser(op);
+    const usesUser = operationTakesCaller(op, e);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
     const opBody = operationBody(op);

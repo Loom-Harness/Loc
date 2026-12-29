@@ -33,25 +33,16 @@ import type {
 } from "../types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../types/queries.js";
 import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
-import { rebindThis } from "../util/rebind-this.js";
 import {
-  mapExprChildren,
-  walkExprChildren,
-  walkExprDeep,
-  walkStmtChildren,
-  walkStmtExprsDeep,
-  walkStmtsDeep,
-} from "../util/walk.js";
+  callsOf,
+  isOpCallExpr,
+  isOpCallStmt,
+  mayEnd,
+  operationTakesCaller,
+} from "../util/operation-calls.js";
+import { rebindThis } from "../util/rebind-this.js";
+import { mapExprChildren, walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { exprKey } from "./mask-flow.js";
-
-type CallStmt = Extract<StmtIR, { kind: "call" }>;
-type CallExpr = Extract<ExprIR, { kind: "call"; callKind: "private-operation" }>;
-type OpCall = CallStmt | CallExpr;
-
-const isOpCallStmt = (s: StmtIR): s is CallStmt =>
-  s.kind === "call" && s.target === "private-operation";
-const isOpCallExpr = (e: ExprIR): e is CallExpr =>
-  e.kind === "call" && e.callKind === "private-operation";
 
 /** Members of the row by name, or every one. */
 type Members = ReadonlySet<string> | "all";
@@ -125,14 +116,27 @@ const MOVABLE: ReadonlySet<ExprIR["kind"]> = new Set([
 ]);
 const isClockRead = (e: ExprIR): boolean => e.kind === "literal" && e.lit === "now";
 
-/** The names `e` binds: a lambda's parameter, the row of an `exists`. */
-function binders(e: ExprIR): Set<string> {
-  const out = new Set<string>();
-  walkExprDeep(e, (n) => {
-    if (n.kind === "lambda") out.add(n.param);
-    if (n.kind === "exists") out.add(n.binding);
-  });
-  return out;
+/** `e` with every name it binds (a lambda's parameter, the row of an `exists`) called by
+ *  `name` instead. */
+function renameBound(e: ExprIR, name: (bound: string) => string): ExprIR {
+  const mapped = mapExprChildren(e, (c) => renameBound(c, name));
+  if (mapped.kind === "lambda") return { ...mapped, param: name(mapped.param) };
+  if (mapped.kind === "exists") return { ...mapped, binding: name(mapped.binding) };
+  if (mapped.kind === "ref" && (mapped.refKind === "lambda" || mapped.refKind === "row"))
+    return { ...mapped, name: name(mapped.name) };
+  return mapped;
+}
+
+/** Two gates with one key ask the same, whatever they call the rows they look at. */
+function gateKey(e: ExprIR): string {
+  const order = new Map<string, string>();
+  return exprKey(
+    renameBound(e, (n) => {
+      const known = order.get(n) ?? `$${order.size}`;
+      order.set(n, known);
+      return known;
+    }),
+  );
 }
 
 const PLAIN: ReadonlySet<ExprIR["kind"]> = new Set(["literal", "ref", "id", "this", "member"]);
@@ -141,10 +145,21 @@ const PLAIN: ReadonlySet<ExprIR["kind"]> = new Set(["literal", "ref", "id", "thi
 function replaceRefs(e: ExprIR, value: (name: string, kind: string) => ExprIR | undefined): ExprIR {
   if (e.kind === "ref") {
     const v = value(e.name, e.refKind);
-    if (v) return PLAIN.has(v.kind) ? v : { kind: "paren", inner: v };
+    if (v) return PLAIN.has(v.kind) || v.kind === "paren" ? v : { kind: "paren", inner: v };
   }
   return mapExprChildren(e, (c) => replaceRefs(c, value));
 }
+
+/** `value` in the place of a parameter of type `type`: a comparison sees the parameter's type,
+ *  never the one value a literal has. */
+const as = (value: ExprIR, type: TypeIR): ExprIR =>
+  (value.kind === "ref" && value.refKind !== "enum-value") ||
+  value.kind === "member" ||
+  value.kind === "id"
+    ? value
+    : { kind: "paren", inner: value, typed: type.kind === "optional" ? type.inner : type };
+
+const isNull = (e: ExprIR): boolean => e.kind === "literal" && e.lit === "null";
 
 /** What the body has done by the statement being read. */
 interface Before {
@@ -178,64 +193,34 @@ function ahead(
   caller: OperationIR,
   before: Before,
 ): RequiresStmtIR | undefined {
-  const bound = binders(gate.expr);
   let sound = true;
-  const expr = replaceRefs(gate.expr, (name, kind) => {
+  const taken = new Set<string>();
+  for (const a of [...args, ...before.lets.values()])
+    walkExprDeep(a, (n) => {
+      if (n.kind === "ref") taken.add(n.name);
+    });
+  // A name the gate binds must not catch one of the arguments.
+  const clear = (n: string): string => (taken.has(n) ? clear(`${n}_`) : n);
+  const expr = replaceRefs(renameBound(gate.expr, clear), (name, kind) => {
     if (kind !== "param") return undefined;
     const at = op.params.findIndex((p) => p.name === name);
     const arg = args[at];
     const value = arg && replaceRefs(arg, (n, k) => (k === "let" ? before.lets.get(n) : undefined));
     // A `let` with no value earlier is left standing, which `movable` refuses.
     const absent = value && mayBeAbsent(value, caller.params);
-    if (!value || !movable(value) || (absent && op.params[at]!.type.kind !== "optional")) {
+    if (
+      !value ||
+      isNull(value) ||
+      !movable(value) ||
+      (absent && op.params[at]!.type.kind !== "optional")
+    ) {
       sound = false;
       return undefined;
     }
-    walkExprDeep(value, (n) => {
-      if (n.kind === "ref" && bound.has(n.name)) sound = false;
-    });
-    return value;
+    return as(value, op.params[at]!.type);
   });
   if (!sound || meet(membersRead(expr), before.written)) return undefined;
   return { ...gate, expr: structuredClone(expr) };
-}
-
-/** Whether `s` may end the body it stands in. */
-function mayEnd(s: StmtIR): boolean {
-  let ends = false;
-  walkStmtsDeep(s, (n) => {
-    if (n.kind === "return") ends = true;
-  });
-  return ends;
-}
-
-/** The operation calls of `s`, each with whether it runs whenever `s` does. */
-function callsOf(s: StmtIR): { call: OpCall; always: boolean }[] {
-  const out: { call: OpCall; always: boolean }[] = [];
-  const inExpr = (e: ExprIR, always: boolean): void => {
-    if (isOpCallExpr(e)) out.push({ call: e, always });
-    const choice =
-      e.kind === "ternary" ||
-      e.kind === "match" ||
-      e.kind === "coalesce" ||
-      e.kind === "lambda" ||
-      (e.kind === "binary" && (e.op === "&&" || e.op === "||"));
-    walkExprChildren(e, {
-      expr: (c) => inExpr(c, always && !choice),
-      stmt: (n) => inStmt(n, false),
-    });
-  };
-  const inStmt = (n: StmtIR, always: boolean): void => {
-    if (isOpCallStmt(n)) out.push({ call: n, always });
-    // The iterable, the condition and the subject of a nested body run as the statement does.
-    walkStmtChildren(
-      n,
-      (e) => inExpr(e, always),
-      (inner) => inStmt(inner, false),
-    );
-  };
-  inStmt(s, true);
-  return out;
 }
 
 /** `s` with `called` answered for each operation call of it, in the order of {@link callsOf}. */
@@ -260,7 +245,7 @@ function placed(
   },
 ): OperationIR {
   const lead = opts.leads ? [...operationGates(op)] : [];
-  const keys = new Set(lead.map((g) => exprKey(g.expr)));
+  const keys = new Set(lead.map((g) => gateKey(g.expr)));
   const before: Before = {
     eventSourced: opts.eventSourced,
     lets: new Map(),
@@ -270,6 +255,7 @@ function placed(
   let changed = false;
   const body = (opts.leads ? operationBody(op) : op.statements).map((s) => {
     const calls = callsOf(s);
+    const writes = membersWritten(s, opts.eventSourced);
     const called = calls.map(({ call, always }): CalledOperation | undefined => {
       if (call.called) return undefined;
       const callee = calleeOf(call.name);
@@ -281,14 +267,18 @@ function placed(
       if (!callee || gates.length === 0) return undefined;
       // What another call of the statement does first is not followed.
       const alone = calls.length === 1 && always && !before.mayEnd;
-      const moved = opts.leads ? gates.map((g) => ahead(g, callee, call.args, op, before)) : [];
+      // A gate the caller leads with holds for a call that may not happen, or not first, only
+      // while nothing it reads can have changed: by an earlier turn of a loop or another call
+      // of the same statement too.
+      const at = alone ? before : { ...before, written: join(before.written, writes) };
+      const moved = opts.leads ? gates.map((g) => ahead(g, callee, call.args, op, at)) : [];
       const judged = (g: RequiresStmtIR | undefined): boolean =>
-        g !== undefined && (alone || keys.has(exprKey(g.expr)));
+        g !== undefined && (alone || keys.has(gateKey(g.expr)));
       changed = true;
       if (moved.length < gates.length || !moved.every(judged)) return { judged: true };
       for (const g of moved) {
-        if (keys.has(exprKey(g!.expr))) continue;
-        keys.add(exprKey(g!.expr));
+        if (keys.has(gateKey(g!.expr))) continue;
+        keys.add(gateKey(g!.expr));
         lead.push({ ...g!, calledOp: g!.calledOp ?? callee.name });
       }
       return undefined;
@@ -298,7 +288,7 @@ function placed(
       const says = movable(value) && !meet(membersRead(value), before.written);
       before.lets.set(s.name, says ? value : undefined);
     }
-    before.written = join(before.written, membersWritten(s, opts.eventSourced));
+    before.written = join(before.written, writes);
     before.mayEnd ||= mayEnd(s);
     return withCalled(s, called);
   });
@@ -381,7 +371,10 @@ export function applyCalledGates<A extends AggregateIR>(agg: A): A {
   for (let grew = true; grew; ) {
     grew = false;
     for (const op of done.values()) {
-      if (reads.has(op.name) || !readsCaller(op, reads, calleeOf)) continue;
+      const hands =
+        readsCaller(op, reads, calleeOf) ||
+        operationTakesCaller(op, { operations: [...done.values()] });
+      if (reads.has(op.name) || !hands) continue;
       reads.add(op.name);
       grew = true;
     }

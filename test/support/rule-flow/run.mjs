@@ -217,7 +217,7 @@ export const anyGroup = (i, seed) => (i % 3 === 0 ? bodyGroup : chainGroup)(i, s
 export async function runBodies(kit, options) {
   const { seed = 1, count = 0, trials = 12, from = 0, log = () => {} } = options;
   const of = options.of ?? BODIES;
-  const make = of === BODIES ? anyGroup : anyRequest;
+  const make = of.group ?? (of === BODIES ? anyGroup : anyRequest);
   const batch = options.batch ?? of.batch;
   const all =
     options.groups ??

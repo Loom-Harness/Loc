@@ -1,26 +1,49 @@
 // Which operations of an aggregate are called where their `requires` is judged at
 // the call (`CalledOperation.judged`, placed by `src/ir/enrich/called-gates.ts`).
 
-import type { AggregateIR, CalledOperation, ExprIR, StmtIR } from "../types/loom-ir.js";
-import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
-
-export interface OperationCall {
-  readonly name: string;
-  readonly args: readonly ExprIR[];
-  readonly called?: CalledOperation | undefined;
-}
+import type { AggregateIR, OperationIR, StmtIR } from "../types/loom-ir.js";
+import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
+import { callsOf, mayEnd, type OpCall } from "../util/operation-calls.js";
 
 /** Every call of a sibling operation in `body`, at any depth. */
-export function operationCallsIn(body: readonly StmtIR[]): OperationCall[] {
-  const out: OperationCall[] = [];
-  for (const s of body) {
-    walkStmtsDeep(s, (n) => {
-      if (n.kind === "call" && n.target === "private-operation") out.push(n);
-    });
-    walkStmtExprsDeep(s, (e) => {
-      if (e.kind === "call" && e.callKind === "private-operation") out.push(e);
-    });
-  }
+export const operationCallsIn = (body: readonly StmtIR[]): OpCall[] =>
+  body.flatMap((s) => callsOf(s).map((c) => c.call));
+
+/** A gate judged at a call inside a body. */
+export interface GateAtCall {
+  readonly gate: RequiresStmtIR;
+  /** The operation that has it. */
+  readonly of: string;
+  /** The call happens whenever the body runs to its end, so a caller the gate refuses is
+   *  always refused. */
+  readonly certain: boolean;
+}
+
+type Operations = Pick<AggregateIR, "operations">;
+
+/** The gates judged at the calls of `op`, an operation or a `create` of `agg`, and at those of
+ *  what it calls.  The gates that lead `op` are not among them. */
+export function gatesAtCalls(agg: Operations, op: OperationIR): GateAtCall[] {
+  const out: GateAtCall[] = [];
+  const seen = new Set<string>();
+  const visit = (body: OperationIR, always: boolean): void => {
+    let ended = false;
+    for (const s of operationBody(body)) {
+      for (const { call, always: whole } of callsOf(s)) {
+        const callee = agg.operations.find((o) => o.name === call.name);
+        if (!callee) continue;
+        const certain = always && whole && !ended;
+        if (call.called?.judged)
+          for (const gate of operationGates(callee)) out.push({ gate, of: callee.name, certain });
+        const key = `${callee.name}/${certain}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        visit(callee, certain);
+      }
+      ended ||= mayEnd(s);
+    }
+  };
+  visit(op, true);
   return out;
 }
 

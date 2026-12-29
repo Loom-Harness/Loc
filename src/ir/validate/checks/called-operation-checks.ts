@@ -85,22 +85,27 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
         const callee = agg.operations.find((o) => o.name === name);
         if (!callee || told.has(name)) continue;
         const judged = called?.judged === true;
-        const looksUp =
-          readsRepository(callee.when) ||
-          (judged && operationGates(callee).some((g) => readsRepository(g.expr)));
         const at = { where, called: `${agg.name}.${name}` };
-        const untold = eventSourced && caller.kind === "create" && called?.readsCaller === true;
-        if (looksUp || untold) {
+        const creates = caller.kind === "create";
+        const code = "loom.called-operation-gate-invalid";
+        const from = { source, origin: caller.origin };
+        if (readsRepository(callee.when)) {
           told.add(name);
-          diags.push({
-            severity: "error",
-            code: "loom.called-operation-gate-invalid",
-            message: looksUp
-              ? diagMessage("loom.called-operation-gate-invalid#lookup", at)
-              : diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at),
-            source,
-            origin: caller.origin,
-          });
+          const message = diagMessage("loom.called-operation-gate-invalid#lookup-when", at);
+          diags.push({ severity: "error", code, message, ...from });
+        } else if (judged && operationGates(callee).some((g) => readsRepository(g.expr))) {
+          told.add(name);
+          const message = creates
+            ? diagMessage("loom.called-operation-gate-invalid#lookup-create", at)
+            : diagMessage("loom.called-operation-gate-invalid#lookup", at);
+          diags.push({ severity: "error", code, message, ...from });
+        } else if (eventSourced && creates && called?.readsCaller === true) {
+          told.add(name);
+          const message = diagMessage(
+            "loom.called-operation-gate-invalid#event-sourced-create",
+            at,
+          );
+          diags.push({ severity: "error", code, message, ...from });
         } else if (
           isPermissionQueryOp(caller) &&
           (judged ||

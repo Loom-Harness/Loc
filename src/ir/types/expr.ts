@@ -317,6 +317,10 @@ export type ExprIR =
           /** The gates of what the operation calls are in (`src/ir/enrich/called-gates.ts`). */
           readonly called?: true;
         };
+        /** An argument put in the place of a parameter of this type
+         *  (`src/ir/enrich/called-gates.ts`).  A target that tells a literal's type from
+         *  its parameter's spells the type out. */
+        typed?: TypeIR;
         /** Written `exposed(…)`: the author accepts that a masked value inside
          *  leaves by this exit.  Read by the label flow only
          *  (`src/ir/enrich/mask-flow.ts`); every target renders the grouping. */

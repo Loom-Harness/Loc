@@ -22,6 +22,8 @@ import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
+  gatesInside,
+  hintRefusedInside,
   type ReactorReach,
   refusedReferences,
   sentGates,
@@ -43,7 +45,7 @@ function doorOf(b: Body): CallDoor | undefined {
   }
 }
 
-function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
+export function knownPrincipals(sys: SystemIR): ReadonlyMap<string, KnownPrincipal> {
   const unknown = new Set(
     [sys.user && principalIdField(sys.user), sys.tenancy?.claimField, "operatingTenant"].filter(
       (c): c is string => typeof c === "string",
@@ -120,15 +122,25 @@ export function validateServicePrincipalGates(
         });
       }
     };
+    const hint = (statements: readonly WorkflowStmtIR[], service: string): void => {
+      const p = known.get(service);
+      if (!p) return;
+      const refuses = (gate: ExprIR): boolean => serviceRefuses(gate, p);
+      const as = { entry: entryName(b), principal: `'${service}'`, refuses };
+      hintRefusedInside(statements, ctx, as, seen, diags);
+    };
     const entry = b.kind === "query-handler" ? "query" : "command";
     for (const g of bodyRequires(b.stmts, ctx, door, entry))
       if (g.service !== undefined) judge(g, g.service, g.at);
     walkStmtsRunAsDeep(b.stmts, (s, service) => {
       if (service === undefined) return;
       judgeReferences(s, service, s);
+      for (const { gate, certain } of gatesInside(s, ctx)) if (certain) judge(gate, service, s);
+      hint([s], service);
       if (s.kind !== "send" || s.context !== ctx.name) return;
       for (const g of sentGates(s.record, ctx)) judge(g, service, s);
       for (const sent of sentStatements(s.record, ctx)) judgeReferences(sent, service, s);
+      hint(sentStatements(s.record, ctx), service);
     });
   });
 }

@@ -726,6 +726,14 @@ row as the body has left it: in a branch, a loop or a lambda, after a write the 
 reads, and in a `create`.  `can` does not know such a gate, and Loom says so where the
 caller has a `can` query (`loom.called-operation-gate-not-in-can`, a suggestion).
 
+Hand-written code of an `extern` operation is the exception: `this.lift(to)` there runs
+`lift` without its `requires`.  Call `this.lift$called(to, currentUser)`, which asks first
+([extern.md](extern.md#hono-typescript)).
+
+A gate that never admits a listener, a seed row or a service principal is reported where the
+call always happens, as the gate of the operation itself is; where it may happen,
+`loom.called-operation-gate-refuses` is a suggestion.
+
 Two shapes are refused (`loom.called-operation-gate-invalid`): a gate judged at the
 call, or a called operation's `when`, that asks for a row (`exists`), since a body of a
 row reads no database; and the `create` of an event-sourced aggregate that calls an

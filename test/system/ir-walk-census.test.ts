@@ -847,6 +847,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "spells a default isConstantDefault admitted, so only those kinds reach it; no traversal",
   },
+  "src/ir/enrich/called-gates.ts#renameBound": {
+    standing:
+      "renames the three kinds that hold a bound name and rebuilds every kind through `mapExprChildren` first, so no child is skipped",
+  },
   "src/ir/enrich/exists-reads.ts#go": {
     standing:
       "a rewrite that replaces `this`, bare fields, the key and the deny sentinel and recurses into every other kind through `mapExprChildren`, which is exhaustive and never-checked — no child is skipped",

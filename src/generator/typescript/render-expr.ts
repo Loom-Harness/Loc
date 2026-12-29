@@ -303,6 +303,8 @@ const DEFAULT: TsRenderContext = { thisName: "this" };
 const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // `can o.op()`: the operation's gates, then the write scope its load applies.
   intercept: (e, ctx) => {
+    if (e.kind === "paren" && e.typed)
+      return `(${renderModuleExpr(e.inner, ctx)} as ${renderModuleType(e.typed)})`;
     const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
     return e.kind === "paren" && probe
       ? `(${renderModuleExpr(e.inner, ctx)} && ${probe})`

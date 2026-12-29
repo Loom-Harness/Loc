@@ -46,11 +46,8 @@ import { disallowedDetail } from "../../ir/util/denial-detail.js";
 import { errorTags } from "../../ir/util/entry-result.js";
 import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
-import {
-  createBodyUsesCurrentUser,
-  operationBodyUsesCurrentUser,
-  type RequiresStmtIR,
-} from "../../ir/util/op-gates.js";
+import { createBodyUsesCurrentUser, type RequiresStmtIR } from "../../ir/util/op-gates.js";
+import { operationTakesCaller } from "../../ir/util/operation-calls.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
@@ -392,7 +389,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
     const patch = isMergePatchUpdate(op);
-    const passesUser = operationBodyUsesCurrentUser(op);
+    const passesUser = operationTakesCaller(op, agg);
     const carried = patch ? provenancedPatchFields(op) : [];
     const params = op.params.map((p) => `${local(p.name)}: ${renderModuleType(p.type)}`);
     rung(own.may, gates.early, op);

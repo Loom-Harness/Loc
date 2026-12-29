@@ -53,6 +53,7 @@ loom.call-arg-unknown
 loom.callable-modifier-not-allowed-here
 loom.called-operation-gate-invalid
 loom.called-operation-gate-not-in-can
+loom.called-operation-gate-refuses
 loom.can-args
 loom.can-operation
 loom.can-receiver

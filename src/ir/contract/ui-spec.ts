@@ -227,7 +227,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },
-  paren: { inner: expr, can: drop, exposed: drop, origin: drop },
+  paren: { inner: expr, can: drop, typed: drop, exposed: drop, origin: drop },
   unary: { op: keep, operand: expr, origin: drop },
   binary: {
     op: keep,
