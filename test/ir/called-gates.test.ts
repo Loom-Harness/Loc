@@ -191,6 +191,19 @@ describe("a gate that leads the caller", () => {
     });
   });
 
+  it("holds an argument in a slot of a wider parameter's type, also what is only read", async () => {
+    const far = "operation far(k: long?) requires k == null || k != 5 { n := 1 }";
+    expect(await gateOf(`${far}  operation x(q: int) { far(q) }`)).toMatchObject({
+      left: {
+        left: {
+          kind: "paren",
+          inner: { refKind: "param", name: "q" },
+          typed: { kind: "optional", inner: { kind: "primitive", name: "long" } },
+        },
+      },
+    });
+  });
+
   it("asks a `null` argument at the call, where the test for it narrows", async () => {
     const opt = "operation opt(k: int?) requires k == null || k < 5 { n := 1 }";
     expect(await placed("() { opt(null) }", opt)).toEqual({ leads: [], atCall: ["opt"] });
@@ -331,6 +344,12 @@ describe("what no place can judge", () => {
     it("a seed row whose create always asks it", async () => {
       const seed = 'seed default { Order { name: "s" } }';
       expect(await found(`${ORDER(CREATES)}  ${seed}`)).toEqual(["loom.seed-gate-unsatisfiable"]);
+    });
+    it("a hint for a seed row whose create may ask it", async () => {
+      const creates = 'create(name: string) { n := 0  open := true  if name != "o" { lift(3) } }';
+      expect(await found(`${ORDER(creates)}  seed default { Order { name: "s" } }`)).toEqual([
+        "loom.called-operation-gate-refuses",
+      ]);
     });
     it("a listener whose command's create always asks it", async () => {
       expect(await found(`${EVENT}  ${ORDER(CREATES)}  ${LISTENS}  ${MAKES}`)).toEqual([

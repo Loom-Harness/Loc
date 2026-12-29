@@ -155,6 +155,7 @@ import type {
 } from "../types/loom-ir.js";
 import { lit, type UnresolvedTypeSite } from "../types/loom-ir.js";
 import { type ApiOperationIR, operationCallName } from "../util/api-surface.js";
+import { asArgument } from "../util/argument.js";
 import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { rebindThis } from "../util/rebind-this.js";
@@ -2805,7 +2806,9 @@ function lowerCanExpr(expr: CanExpr, env: Env): ExprIR {
   const argMap = new Map<string, ExprIR>();
   op.params.forEach((p, i) => {
     const a = expr.args[byParam[i] ?? -1];
-    if (a) argMap.set(p.name, lowerExpr(a.value, env));
+    if (!a) return;
+    const type = lowerType(p.type, env);
+    argMap.set(p.name, asArgument(lowerExprInContext(a.value, type, env), type));
   });
   const opEnv: Env = {
     ...inAggregate(

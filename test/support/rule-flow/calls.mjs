@@ -6,7 +6,7 @@
 // inside expressions, in branches, loops and lambdas, before and after writes of what those
 // gates read.  `outcome` runs the same tree with no compiler: a call asks its gate each time,
 // against the row as it is then, and one refusal refuses the request (403) and stores nothing.
-// The app must answer the same and hold the same row.
+// The app must answer the same and hold the same row, and what is generated must type-check.
 //
 // Seeded: the same seed writes the same bodies on every machine.
 
@@ -15,7 +15,7 @@ import { rng } from "./bodies.mjs";
 /** What each kind writes, so a run can say that all of them were tried. */
 export const CALL_KINDS = [
   "assign", "add", "let", "if", "else", "for", "early-return", "own-gate", "call-statement",
-  "call-expression", "call-condition", "ternary", "lambda", "nested", "literal-argument",
+  "call-expression", "call-condition", "wider-parameter", "ternary", "lambda", "nested", "literal-argument",
 ];
 
 const FIELDS = ["a", "b", "c"];
@@ -45,6 +45,16 @@ const CALLED = {
     },
   },
 };
+/** Those whose parameter is wider than the numbers a body has: a call converts what it is
+ *  given, and so does a gate asked before the call. */
+const WIDER = {
+  longOf: { asks: (_, k) => k !== 3, runs: (s, k) => void (s.w = k) },
+  longSum: { asks: (_, k) => k + 1 < 8, runs: (s, k) => void (s.w = k) },
+  longMaybe: { asks: (_, k) => k !== 4, runs: (s, k) => void (s.w = k) },
+  longOn: { asks: () => true, runs: (s, k) => call(s, "longOf", k) },
+  decimalOf: { asks: (_, k) => k !== 5, runs: (s, k) => void (s.d = k) },
+};
+Object.assign(CALLED, WIDER);
 const STATEMENTS = ["setA", "addB", "boss", "both", "wide", "deep"];
 
 const DECLARED = `
@@ -53,6 +63,11 @@ const DECLARED = `
         operation addB(k: int) requires k < 6 { b := b + k }
         operation boss(k: int) requires currentUser.role == hr { c := k }
         operation both(k: int) requires currentUser.role == hr requires b < 7 { a := a + k }
+        operation longOf(k: long) requires k != 3 { w := k }
+        operation longSum(k: long) requires k + 1 < 8 { w := k }
+        operation longMaybe(k: long?) requires k == null || k != 4 { w := k ?? 0 }
+        operation longOn(k: long) { longOf(k) }
+        operation decimalOf(k: decimal) requires k != 5 { d := k }
         private operation wide(k: int) requires sumAB() < 9 { b := 0 }
         private operation deep(k: int) { if k > 2 { setA(k) }  b := b + 1 }
         private operation val(k: int): int requires c < 6 { c := c + k  return c }`;
@@ -127,14 +142,15 @@ function run(stmts, s, env) {
 
 /** What a call of `group` must answer, and the row after it. */
 export function outcome(group, row, args, role) {
-  const s = { ...row, role };
-  const left = () => ({ a: s.a, b: s.b, c: s.c });
+  const before = { ...row, w: 0, d: 0 };
+  const s = { ...before, role };
+  const left = () => ({ a: s.a, b: s.b, c: s.c, w: s.w, d: s.d });
   try {
     for (const g of group.own) if (!OWN[g](s)) throw new Refused();
     run(group.body, s, { ...args });
     throw new Error("a body answers");
   } catch (e) {
-    if (e instanceof Refused) return { status: 403, row };
+    if (e instanceof Refused) return { status: 403, row: before };
     if (e instanceof Answered) return { status: 200, value: e.value, row: left() };
     throw e;
   }
@@ -225,7 +241,11 @@ export function callGroup(i, seed) {
     const here = [...scope];
     for (let j = 0; j < n; j++) {
       const r = next();
-      if (r < 0.4) {
+      if (r < 0.14) {
+        used.add("wider-parameter");
+        const x = chance(0.25) ? { k: "name", n: "g" } : chance(0.6) ? leaf(here) : expr(here, 1);
+        out.push({ k: "call", n: pick(Object.keys(WIDER)), x });
+      } else if (r < 0.4) {
         used.add("call-statement");
         const x = chance(0.7) ? leaf(here) : expr(here, 1);
         if (x.k === "lit") used.add("literal-argument");
@@ -269,7 +289,7 @@ export function callGroup(i, seed) {
     own,
     body,
     kinds: [...used],
-    text: `operation o${i}(q: int, s: int, es: int[]): int${header} {
+    text: `operation o${i}(q: int, s: int, g: long, es: int[]): int${header} {
           ${lines(body)}
         }`,
   };
@@ -287,6 +307,8 @@ export function callModel(groups) {
         a: int
         b: int
         c: int
+        w: long managed = 0
+        d: decimal managed = 0
 //#groups
 ${DECLARED}
 ${groups.map((g) => `//#${g.i}\n        ${g.text}`).join("\n")}
@@ -320,15 +342,15 @@ function suite(groups, trials, seed, out, { HR, STAFF }) {
     const int = (n) => Math.floor(next() * n);
     return Array.from({ length: trials }, () => {
       const row = { a: int(6), b: int(5), c: int(4) };
-      const args = { q: int(8), s: int(8), es: Array.from({ length: int(4) }, () => int(6)) };
+      const args = { q: int(8), s: int(8), g: int(8), es: Array.from({ length: int(4) }, () => int(6)) };
       const role = next() < 0.8 ? "hr" : "staff";
       return { i: g.i, seed: g.seed, row, args, role, want: outcome(g, row, args, role) };
     });
   });
   return `
 import { writeFileSync } from "node:fs";
-type Row = { a: number; b: number; c: number };
-type Case = { i: number; seed: number; row: Row; args: { q: number; s: number; es: number[] }; role: string; want: { status: number; value?: number; row: Row } };
+type Row = { a: number; b: number; c: number; w?: number; d?: number };
+type Case = { i: number; seed: number; row: Row; args: { q: number; s: number; g: number; es: number[] }; role: string; want: { status: number; value?: number; row: Row } };
 const CASES: Case[] = ${JSON.stringify(cases)};
 describe("RuleFlow e2e", () => { it("seed against d", async () => {
   const base = ENDPOINTS.d + "/api/emp";
@@ -349,9 +371,9 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
     const made = await req("hr", "POST", "", c.row);
     if (made.status >= 300) throw new Error("set-up: " + JSON.stringify(made));
     const at = "/" + made.json.id;
-    const r = await req(c.role, "POST", at + "/o" + c.i, c.args);
-    const { a, b, c: third } = (await req("hr", "GET", at)).json;
-    const got = { status: r.status, ...(r.status === 200 ? { value: r.json } : {}), row: { a, b, c: third } };
+    const r = await req(c.role, "POST", at + "/o" + c.i, { ...c.args, g: String(c.args.g) });
+    const { a, b, c: third, w, d } = (await req("hr", "GET", at)).json;
+    const got = { status: r.status, ...(r.status === 200 ? { value: r.json } : {}), row: { a, b, c: third, w: Number(w), d: Number(d) } };
     counts[r.status === 403 ? "forbidden" : "accepted"]++;
     if (JSON.stringify(got) !== JSON.stringify(c.want)) found.push({ kind: "calls", ...c, got });
   }
@@ -364,6 +386,7 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
 export const CALLS = {
   batch: 60,
   group: callGroup,
+  types: "d/c/",
   model: callModel,
   suite,
   named: (message) => {

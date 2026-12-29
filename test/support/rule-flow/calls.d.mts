@@ -11,6 +11,6 @@ export function callModel(groups: readonly CallGroup[]): string;
 export function outcome(
   group: CallGroup,
   row: Record<string, number>,
-  args: { q: number; s: number; es: number[] },
+  args: { q: number; s: number; g: number; es: number[] },
   role: string,
 ): { status: number; value?: number; row: Record<string, number> };

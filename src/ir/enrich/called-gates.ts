@@ -32,6 +32,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../types/queries.js";
+import { asArgument } from "../util/argument.js";
 import { operationBody, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import {
   callsOf,
@@ -150,15 +151,6 @@ function replaceRefs(e: ExprIR, value: (name: string, kind: string) => ExprIR | 
   return mapExprChildren(e, (c) => replaceRefs(c, value));
 }
 
-/** `value` in the place of a parameter of type `type`: a comparison sees the parameter's type,
- *  never the one value a literal has. */
-const as = (value: ExprIR, type: TypeIR): ExprIR =>
-  (value.kind === "ref" && value.refKind !== "enum-value") ||
-  value.kind === "member" ||
-  value.kind === "id"
-    ? value
-    : { kind: "paren", inner: value, typed: type.kind === "optional" ? type.inner : type };
-
 const isNull = (e: ExprIR): boolean => e.kind === "literal" && e.lit === "null";
 
 /** What the body has done by the statement being read. */
@@ -217,7 +209,7 @@ function ahead(
       sound = false;
       return undefined;
     }
-    return as(value, op.params[at]!.type);
+    return asArgument(value, op.params[at]!.type);
   });
   if (!sound || meet(membersRead(expr), before.written)) return undefined;
   return { ...gate, expr: structuredClone(expr) };

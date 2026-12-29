@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { bodyGroup, modelOf } from "./bodies.mjs";
 import { chainGroup } from "./chains.mjs";
 import { anyRequest } from "./request-shapes.mjs";
+import { typeErrors } from "./type-check.mjs";
 
 const STAFF = '{ id: "00000000-0000-0000-0000-000000000002", role: "staff" }';
 const HR = '{ id: "00000000-0000-0000-0000-000000000001", role: "hr" }';
@@ -232,6 +233,10 @@ export async function runBodies(kit, options) {
       if (left.length === 0) continue;
       const emission = await kit.emit(source, loaded.loom);
       const files = new Map(emission.files);
+      if (of.types) {
+        const wrong = typeErrors(files, of.types);
+        if (wrong.length > 0) throw new Error(`the app does not type-check:\n${wrong.slice(0, 8).join("\n")}`);
+      }
       const path = [...files.keys()].find((f) => f.endsWith(".e2e.test.ts"));
       const out = join(tmpdir(), `rule-flow-${process.pid}-${b}.json`);
       const text = files.get(path);

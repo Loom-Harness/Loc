@@ -74,6 +74,7 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type OperationIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -95,8 +96,7 @@ function gateExcludesSystem(e: ExprIR): boolean {
 /** The gate of `agg`'s `create` that never admits the system principal, if any.  An
  *  event-sourced aggregate's `create` is its first. */
 function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
-  const create =
-    canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+  const create = createOf(agg);
   if (!create) return undefined;
   return [
     ...ladderGates(createLadder(create), "requires"),
@@ -104,14 +104,14 @@ function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
   ].find((g) => gateExcludesSystem(g.expr));
 }
 
+const createOf = (agg: AggregateIR | undefined): OperationIR | undefined =>
+  canonicalCreate(agg) ?? (agg?.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+
 /** The gates judged at the calls inside the operation or `create` that `s` runs. */
 export function gatesInside(s: WorkflowStmtIR, ctx: BoundedContextIR): GateAtCall[] {
   if (s.kind !== "op-call" && s.kind !== "factory-let") return [];
   const agg = ctx.aggregates.find((a) => a.name === s.aggName);
-  const body =
-    s.kind === "op-call"
-      ? agg?.operations.find((o) => o.name === s.op)
-      : (canonicalCreate(agg) ?? (agg?.persistedAs === "eventLog" ? agg.creates?.[0] : undefined));
+  const body = s.kind === "op-call" ? agg?.operations.find((o) => o.name === s.op) : createOf(agg);
   return agg && body ? gatesAtCalls(agg, body) : [];
 }
 
@@ -124,29 +124,48 @@ const actName = (s: WorkflowStmtIR): string =>
 export function hintRefusedInside(
   statements: readonly WorkflowStmtIR[],
   ctx: BoundedContextIR,
-  as: { entry: string; principal: string; refuses: (gate: ExprIR) => boolean },
+  as: Runner,
   seen: Set<string>,
   diags: LoomDiagnostic[],
 ): void {
-  for (const s of statements) {
-    for (const { gate, of, certain } of gatesInside(s, ctx)) {
-      const key = `inside/${as.principal}/${actName(s)}/${of}`;
-      if (certain || seen.has(key) || !as.refuses(gate.expr)) continue;
-      seen.add(key);
-      diags.push({
-        severity: "warning",
-        code: "loom.called-operation-gate-refuses",
-        message: diagMessage("loom.called-operation-gate-refuses", {
-          entry: as.entry,
-          act: actName(s),
-          called: of,
-          gate: gate.source,
-          principal: as.principal,
-        }),
-        source: `${ctx.name}/${as.entry}`,
-        origin: s.origin ?? ctx.origin,
-      });
-    }
+  for (const s of statements)
+    hintRefused(gatesInside(s, ctx), actName(s), as, seen, diags, {
+      source: `${ctx.name}/${as.entry}`,
+      origin: s.origin ?? ctx.origin,
+    });
+}
+
+/** Who runs an act, and what refuses them. */
+interface Runner {
+  entry: string;
+  principal: string;
+  refuses: (gate: ExprIR) => boolean;
+}
+
+function hintRefused(
+  gates: readonly GateAtCall[],
+  act: string,
+  as: Runner,
+  seen: Set<string>,
+  diags: LoomDiagnostic[],
+  at: Pick<LoomDiagnostic, "source" | "origin">,
+): void {
+  for (const { gate, of, certain } of gates) {
+    const key = `inside/${as.principal}/${act}/${of}`;
+    if (certain || seen.has(key) || !as.refuses(gate.expr)) continue;
+    seen.add(key);
+    diags.push({
+      severity: "warning",
+      code: "loom.called-operation-gate-refuses",
+      message: diagMessage("loom.called-operation-gate-refuses", {
+        entry: as.entry,
+        act,
+        called: of,
+        gate: gate.source,
+        principal: as.principal,
+      }),
+      ...at,
+    });
   }
 }
 
@@ -305,8 +324,19 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       const agg = ctx.aggregates.find((a) => a.name === aggregate);
       if (!agg || seen.has(key)) continue;
       seen.add(key);
+      const at = { source: `${ctx.name}/seed ${seed.dataset}`, origin: ctx.origin };
       const refused = createRefusingSystem(agg);
-      if (!refused) continue;
+      if (!refused) {
+        const create = createOf(agg);
+        const as = {
+          entry: `seed ${seed.dataset}`,
+          principal: "the system principal",
+          refuses: gateExcludesSystem,
+        };
+        if (create)
+          hintRefused(gatesAtCalls(agg, create), `${aggregate}.create()`, as, seen, diags, at);
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.seed-gate-unsatisfiable",
@@ -315,8 +345,7 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           aggregate,
           gate: refused.source,
         }),
-        source: `${ctx.name}/seed ${seed.dataset}`,
-        origin: ctx.origin,
+        ...at,
       });
     }
   }
