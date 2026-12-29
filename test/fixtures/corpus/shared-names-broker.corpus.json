@@ -1,0 +1,7 @@
+{
+  "title": "two events of one name, each on its own context's broker channel, reach the listeners that name them",
+  "doc": "channels",
+  "backends": ["node"],
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "note": "a frozen target gives a name to one declaration only"
+}

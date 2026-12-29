@@ -1,0 +1,91 @@
+// Two events of one name, each carried to the broker by its own context's
+// channel, and a third context that hears both.  On the broker an event's type is
+// `<Context>.<Event>`, so what one channel delivers reaches the handler of that
+// event only, and a context that hears one never gets the other.
+system SharedNamesBroker {
+  subdomain Trade {
+    context Billing has handlers {
+      published event Placed { bill: Bill id, cents: int }
+      aggregate Bill is optimisticallyConcurrent has crud {
+        cents: int
+        operation place() { emit Placed { bill: id, cents: cents } }
+      }
+      channel BillBus { carries: Placed  delivery: queue  retention: work }
+    }
+    context Sales has handlers {
+      published event Placed { deal: Deal id, pays: Billing.Bill id, title: string }
+      aggregate Deal is optimisticallyConcurrent has crud {
+        pays: Billing.Bill id unchecked
+        title: string
+        operation place() { emit Placed { deal: id, pays: pays, title: title } }
+      }
+      channel DealBus { carries: Placed  delivery: queue  retention: work }
+      projection PlacedDeals key: deal {
+        deal: Deal id
+        times: int
+        on(e: Placed) { times += 1 }
+      }
+    }
+    context Ledger has handlers {
+      aggregate Entry is optimisticallyConcurrent has crud { what: string  bill: Billing.Bill id? unchecked  deal: Sales.Deal id? unchecked }
+      command WriteEntry { what: string  bill: Billing.Bill id?  deal: Sales.Deal id? }
+      commandHandler WriteEntry(cmd: WriteEntry) {
+        let entry = Entry.create(what: cmd.what, bill: cmd.bill, deal: cmd.deal)
+      }
+      workflow Books {
+        deal: Sales.Deal id
+        create(d: Sales.Placed) by d.deal { send WriteEntry { what: d.title, bill: null, deal: d.deal } }
+      }
+      workflow BillBooks {
+        bill: Billing.Bill id
+        create(b: Billing.Placed) by b.bill { send WriteEntry { what: "a bill", bill: b.bill, deal: null } }
+      }
+      projection Paid key: bill {
+        bill: Billing.Bill id
+        cents: int
+        paidBy: string
+        on(b: Billing.Placed) by b.bill { cents := b.cents }
+        on(d: Sales.Placed) by d.pays { paidBy := d.title }
+      }
+    }
+  }
+  api TradeApi has routes(of: Trade)
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource sales { for: Sales, kind: state, use: pg }
+  resource ledger { for: Ledger, kind: state, use: pg }
+  channelSource bills { for: BillBus, use: bus }
+  channelSource deals { for: DealBus, use: bus }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing, Sales, Ledger]
+    dataSources: [billing, sales, ledger]
+    channels: [bills, deals]
+    serves: TradeApi
+    port: 3000
+  }
+
+  test e2e "each event reaches the listeners that name it" against d {
+    let bill = TradeApi.createBill(cents: 7)
+    let deal = TradeApi.createDeal(pays: bill.id, title: "a deal")
+    TradeApi.placeBill(id: bill.id)
+    settle
+    let one = TradeApi.listEntries().items
+    expect(one.length).toBe(1)
+    expect(one.first().what).toBe("a bill")
+    expect(one.first().bill).toBe(bill.id)
+    expect(TradeApi.listPlacedDeals().items.length).toBe(0)
+    let unpaid = TradeApi.getPaid(key: bill.id)
+    expect(unpaid.cents).toBe(7)
+    expect(unpaid.paidBy).toBe("")
+    TradeApi.placeDeal(id: deal.id)
+    settle
+    expect(TradeApi.listEntries().items.length).toBe(2)
+    expect(TradeApi.getPlacedDeals(key: deal.id).times).toBe(1)
+    let paid = TradeApi.getPaid(key: bill.id)
+    expect(paid.cents).toBe(7)
+    expect(paid.paidBy).toBe("a deal")
+  }
+}
+language Domain { term Bill { plural: Bills } term Deal { plural: Deals } term Entry { plural: Entries } }

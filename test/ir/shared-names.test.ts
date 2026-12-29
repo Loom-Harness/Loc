@@ -109,7 +109,7 @@ describe("a union of namesakes", () => {
         valueObject Total { net: int }
         aggregate Row { n: int  operation f(): ${answer} { } }
       }`);
-    cexpect(errors).toEqual([expect.stringContaining(`holds both ${both}`)]);
+    expect(errors).toEqual([expect.stringContaining(`holds both ${both}`)]);
   });
 });
 

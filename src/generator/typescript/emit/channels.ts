@@ -986,11 +986,11 @@ export function renderChannelsModule(
       "// tee; durable (`work`) events pass through to the outbox and publish on",
       "// relay drain (design §5).",
       "export const CHANNEL_ROUTING: Record<string, string> = {",
-      ...[...ephemeralRouting.entries()].map(([ev, addr]) => `  ${ev}: ${JSON.stringify(addr)},`),
+      ...[...ephemeralRouting.entries()].map(([ev, addr]) => `  ${eventAsKey(ev)}: ${JSON.stringify(addr)},`),
       "};",
       "",
       "export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {",
-      ...[...durableRouting.entries()].map(([ev, addr]) => `  ${ev}: ${JSON.stringify(addr)},`),
+      ...[...durableRouting.entries()].map(([ev, addr]) => `  ${eventAsKey(ev)}: ${JSON.stringify(addr)},`),
       "};",
       "",
       ...(carriesOrigin
