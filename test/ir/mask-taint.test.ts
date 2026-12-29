@@ -424,6 +424,17 @@ language Domain { term P { plural: Ps } }
       "loom.field-mask-unique-oracle",
     );
   });
+
+  it("an operation that brings a deleted row back meets the key again", async () => {
+    const sys = (gate: string) =>
+      sinkSys(`unique (ssn)\n      operation reopen() ${gate} { isDeleted := false }`).replace(
+        "aggregate P has crud {",
+        "aggregate P is softDeletable has crud(updateOnly: true) {\n      create(name: string, ssn: string) requires currentUser.role == hr { name := name  ssn := ssn }",
+      );
+    const code = "loom.field-mask-unique-oracle";
+    expect(await codes(sys(""))).toContain(code);
+    expect(await codes(sys("requires currentUser.role == hr"))).not.toContain(code);
+  });
 });
 
 // A contained part's `mask unless` field: the same taint, keyed `<Part>.<field>`

@@ -47,6 +47,10 @@ function hidesSoftDeleted(e: ExprIR): boolean {
   );
 }
 
+/** The flag a soft-deleted row of `agg` carries, read off the filter that hides it. */
+export const softDeleteFlag = (agg: AggregateIR): string | undefined =>
+  loweredAggregate(agg).contextFilters.some(hidesSoftDeleted) ? SOFT_DELETE_FLAG : undefined;
+
 /** The registry whose rows can be closed. */
 export interface ClosableRegistry {
   readonly aggregate: AggregateIR;
@@ -70,8 +74,8 @@ function registryOf(sys: Pick<SystemIR, "subdomains" | "tenancy">): AskedRegistr
     for (const context of sd.contexts) {
       const aggregate = context.aggregates.find((a) => a.name === name);
       if (!aggregate) continue;
-      const closable = loweredAggregate(aggregate).contextFilters.some(hidesSoftDeleted);
-      return { aggregate, context, ...(closable ? { closedField: SOFT_DELETE_FLAG } : {}) };
+      const closedField = softDeleteFlag(aggregate);
+      return { aggregate, context, ...(closedField ? { closedField } : {}) };
     }
   }
   return undefined;

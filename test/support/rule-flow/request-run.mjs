@@ -224,4 +224,6 @@ const named = (message) => {
 };
 
 /** Few to one app: each brings a context of its own, and a big app is slow to bundle. */
-export const REQUESTS = { model: requestModel, suite, named, apart: true, batch: 8 };
+// Reading a model of many groups costs more than the groups apart, booting one costs the same:
+// four is the quickest.
+export const REQUESTS = { model: requestModel, suite, named, apart: true, batch: 4 };
