@@ -42,6 +42,7 @@ import {
 } from "../../util/inheritance.js";
 import { esCreateGateUnsupportedOn } from "../../util/op-gates.js";
 import { aggregateIsEventSourced, resolveDataSourceConfig } from "../../util/resolve-datasource.js";
+import { declaredName } from "../../util/view-names.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep as walkExprsInStmt,
@@ -145,31 +146,33 @@ export function validateWorkspaceUniqueness(
   // silently shadowing.
   for (const c of allContexts(loom)) {
     for (const vo of c.valueObjects) {
-      if (rootVoSeen.has(vo.name)) {
+      const voName = declaredName(vo);
+      if (rootVoSeen.has(voName)) {
         // `c.valueObjects` already includes injected root VOs after
         // enrichment; skip the injected copy (same instance as in
         // `loom.rootValueObjects`).
-        const injected = loom.rootValueObjects.find((r) => r.name === vo.name);
+        const injected = loom.rootValueObjects.find((r) => r.name === voName);
         if (injected && injected === vo) continue;
         diags.push({
           severity: "error",
           code: "loom.valueobject-shadows-root",
-          source: `${c.name}.${vo.name}`,
+          source: `${c.name}.${voName}`,
           origin: vo.origin,
-          message: diagMessage("loom.valueobject-shadows-root", { name: c.name, voName: vo.name }),
+          message: diagMessage("loom.valueobject-shadows-root", { name: c.name, voName }),
         });
       }
     }
     for (const e of c.enums) {
-      if (rootEnumSeen.has(e.name)) {
-        const injected = loom.rootEnums.find((r) => r.name === e.name);
+      const eName = declaredName(e);
+      if (rootEnumSeen.has(eName)) {
+        const injected = loom.rootEnums.find((r) => r.name === eName);
         if (injected && injected === e) continue;
         diags.push({
           severity: "error",
           code: "loom.enum-shadows-root",
-          source: `${c.name}.${e.name}`,
+          source: `${c.name}.${eName}`,
           origin: c.origin,
-          message: diagMessage("loom.enum-shadows-root", { name: c.name, eName: e.name }),
+          message: diagMessage("loom.enum-shadows-root", { name: c.name, eName }),
         });
       }
     }
