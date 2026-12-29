@@ -212,6 +212,25 @@ c.patchAmendCard((cmd.title === undefined ? c.title : cmd.title), (cmd.note === 
 aggregate.update((body.title === undefined ? aggregate.title : body.title), (body.note === undefined ? aggregate.note : (body.note == null ? null : body.note)));
 ```
 
+A request may leave out every field the handler patches, so in that handler such a field is optional, whatever the command declares. A use that needs the value tests for `null` first; without the test the compiler refuses it (*Argument 1 of 'renamed' expects 'string' but got 'string?'*):
+
+```ddd
+command RenameCard { card: Card id, title: string, note: string? }
+commandHandler RenameCard(cmd: RenameCard) {
+  let c = Card.get(cmd.card)
+  c.patch(cmd)
+  if cmd.title != null { c.renamed(cmd.title) }
+}
+```
+
+```ts
+// generated (Hono)
+if (cmd.title != null) {
+  const changedC2 = await renamedCard(work, c, cmd.title);
+  await cards.save(changedC2);
+}
+```
+
 On a merge-patch update the parameter gates and the `mask unless` write gates run after the row is loaded. A parameter gate reads the merged value (the sent one, else the stored one); a mask gate applies when the request names that field.
 
 ## Guards — `requires` (403) vs `when` (409) vs `precondition` (422)

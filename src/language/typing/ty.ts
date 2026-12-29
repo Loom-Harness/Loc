@@ -45,8 +45,15 @@ export type RecordShape =
   | { of: "part"; ref: EntityPart }
   | { of: "event"; ref: EventDecl }
   /** `fields` answers the record's field types, for the structural fit
-   *  (`isAssignable`); absent on records the runtime builds itself. */
-  | { of: "payload"; ref: PayloadDecl; fields?: () => Readonly<Record<string, Ty>> }
+   *  (`isAssignable`); absent on records the runtime builds itself.  `unsent`
+   *  names the fields its request may leave out though the record requires
+   *  them: the handler applies the command as a merge patch. */
+  | {
+      of: "payload";
+      ref: PayloadDecl;
+      fields?: () => Readonly<Record<string, Ty>>;
+      unsent?: ReadonlySet<string>;
+    }
   | { of: "workflow"; ref: Workflow }
   | { of: "projection"; ref: Projection }
   /** The authentication principal (`currentUser`). `ref` is undefined when the
