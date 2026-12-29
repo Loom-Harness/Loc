@@ -1462,7 +1462,7 @@ class Sweep {
     route: string,
     where: string,
   ): void {
-    for (const [field, ways] of Object.entries(table.writes?.fields ?? {})) {
+    for (const [field, ways] of Object.entries(table.fieldWays ?? {})) {
       const column = table.columns[field];
       if (column === undefined || column in c.before! === false) continue;
       if (JSON.stringify(c.before![column]) === JSON.stringify(c.after![column])) continue;

@@ -122,13 +122,14 @@ export interface WriteGates {
   readonly insert: readonly (readonly ExprIR[])[];
   readonly update: readonly (readonly ExprIR[])[];
   readonly delete: readonly (readonly ExprIR[])[];
-  /** Per field of the row, the ways of the operations that write it, a private one
-   *  included: an operation that reaches the field by calling another has the other's
-   *  way.  A gate over the row or an argument is left out: a body may change the row
-   *  before the call, and computes the argument.  A field an operation out of sight, or one run
-   *  for another principal, may write has no entry. */
-  readonly fields: Readonly<Record<string, readonly (readonly ExprIR[])[]>>;
 }
+
+/** Per field of a row, the ways of the operations that write it, a private one and one
+ *  of a part included: an operation that reaches the field by calling another has the
+ *  other's way.  A gate over the row or an argument is left out: a body may change the row
+ *  before the call, and computes the argument.  A field an operation out of sight, or one run
+ *  for another principal, may write has no entry. */
+export type FieldWays = Readonly<Record<string, readonly (readonly ExprIR[])[]>>;
 
 export interface TableFacts {
   /** `Invoice`, or `workflow PayInvoice`. */
@@ -158,6 +159,9 @@ export interface TableFacts {
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
   readonly writes?: WriteGates;
+  /** Who may change each field of a row that is there, of an aggregate or a part.  Absent
+   *  where an event-driven body writes the rows too. */
+  readonly fieldWays?: FieldWays;
   /** An event writes the rows too, some time after the request that set it off:
    *  a fold, or an aggregate or a run an event-driven body changes. */
   readonly byEvents?: true;
@@ -231,7 +235,8 @@ export function hasSomethingToProtect(f: SweepFacts): boolean {
       t.reach !== undefined ||
       t.hidden.length > 0 ||
       (t.writes !== undefined &&
-        [...t.writes.insert, ...t.writes.update, ...t.writes.delete].some((w) => w.length > 0)),
+        [...t.writes.insert, ...t.writes.update, ...t.writes.delete].some((w) => w.length > 0)) ||
+      Object.values(t.fieldWays ?? {}).some((ways) => ways.every((w) => w.length > 0)),
   );
 }
 
@@ -257,9 +262,10 @@ export function sweepFacts(
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
       const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
       const trail = trailOf(ctx, agg);
-      const declared = writeGates(ctx, agg);
-      const writes = asOther.has(agg.name) ? { ...declared, fields: {} } : declared;
+      const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
+      const waysOf = (part?: string): { fieldWays?: FieldWays } =>
+        bySystem || asOther.has(agg.name) ? {} : { fieldWays: fieldWays(agg, part) };
       if (bySystem && gated(writes)) {
         notJudged.push(`${agg.name}: write gates, because an event-driven body writes it too`);
       }
@@ -284,6 +290,7 @@ export function sweepFacts(
         columns: columnsOf(agg.fields),
         ...(trail ? { trail } : {}),
         ...(bySystem ? { byEvents: true as const } : { writes }),
+        ...waysOf(),
       });
       for (const part of agg.parts) {
         tables.push({
@@ -297,6 +304,7 @@ export function sweepFacts(
           hidden: hiddenColumns(part.fields, sys, ctx.valueObjects),
           columns: columnsOf(part.fields),
           ...(trail ? { trail } : {}),
+          ...waysOf(part.name),
         });
       }
       predicates.push(
@@ -308,6 +316,7 @@ export function sweepFacts(
         ...(trail ?? []),
         ...hidden.flatMap((h) => (h.unless ? [h.unless] : [])),
         ...[...writes.insert, ...writes.update, ...writes.delete].flat(),
+        ...agg.parts.flatMap((p) => p.operations.flatMap((o) => requiresOf(o.statements))),
       );
     }
     for (const wf of ctx.workflows) {
@@ -635,22 +644,26 @@ function writeGates(ctx: BoundedContextIR, agg: AggregateIR): WriteGates {
     // A write that addresses a row passes the row's read gate first.
     update: ways(agg.operations, [...write, ...read]),
     delete: ways(agg.destroys, write),
-    fields: fieldWays(agg),
   };
 }
 
-/** {@link WriteGates.fields} of `agg`. */
-function fieldWays(agg: AggregateIR): Record<string, ExprIR[][]> {
+/** The {@link FieldWays} of the aggregate's own row, or of its part `part`. */
+function fieldWays(agg: AggregateIR, part?: string): FieldWays {
   const out: Record<string, ExprIR[][]> = {};
   if (agg.persistedAs === "eventLog" || agg.operations.some((o) => o.extern)) return out;
   const stamped = new Set(
-    (agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field)),
+    part === undefined
+      ? (agg.contextStamps ?? []).flatMap((s) => s.assignments.map((a) => a.field))
+      : [],
   );
-  for (const op of agg.operations) {
+  for (const op of [...agg.operations, ...agg.parts.flatMap((p) => p.operations)]) {
     const written = new Set<string>();
     for (const s of op.statements)
       walkStmtsDeep(s, (n) => {
-        if ("target" in n && typeof n.target === "object") written.add(n.target.segments[0]!);
+        if (!("target" in n) || typeof n.target !== "object") return;
+        const { into, segments } = n.target;
+        if (into?.part !== part) return;
+        written.add(into ? into.member : segments[0]!);
       });
     const gates = requiresOf(op.statements).filter((g) => !readsCall(g));
     for (const f of written) if (!stamped.has(f)) out[f] = [...(out[f] ?? []), gates];

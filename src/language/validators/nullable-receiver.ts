@@ -73,12 +73,14 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
         // A member that does not exist at all is reported by the member and
         // intrinsic checks; that outranks its receiver's nullability.
         if (own?.kind === "unknown" && own.cause === "unresolved-member") break;
+        const ended = path === undefined ? undefined : endedNullTest(chain, path);
         accept(
           "error",
           diagMessage("loom.nullable-receiver", {
             member: suffix.call ? `.${suffix.member}()` : `.${suffix.member}`,
             recv: typeToString(recv),
-            ended: path === undefined ? undefined : endedNullTest(chain, path),
+            ended: ended?.path,
+            endedBy: ended?.by,
           }),
           { node: suffix, property: "member", code: "loom.nullable-receiver" },
         );

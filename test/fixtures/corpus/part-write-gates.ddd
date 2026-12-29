@@ -21,11 +21,13 @@ system PartWriteGates {
           note: string
           qty: int
           sal: int mask unless currentUser.role == hr
+          grade: int managed = 0
           operation count(q: int) { qty := q }
           operation pay(s: int) { sal := s }
           operation clear() { sal := 0 }
           operation carry() { pay(qty) }
           operation noted(): string { return note }
+          operation regrade(to: int) requires currentUser.role == hr { grade := to }
         }
         entity Pick { line: Line id mask unless currentUser.role == hr }
         operation fill(note: string) {
@@ -61,6 +63,12 @@ system PartWriteGates {
         operation carry(qty: int) {
           for l in lines { l.carry()  for k in lines { k.count(qty) } }
           for l in lines { l.count(0) }
+        }
+
+        // The gate of an operation of the part, judged at the call.
+        operation gradeOver(line: Line id, to: int) {
+          let l = lines.get(line)
+          if to > 10 { l.regrade(to) }
         }
 
         // The part a masked id names.
@@ -135,6 +143,22 @@ system PartWriteGates {
     expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 3).count).toBe(1)
     A.payAll(id: t.id, sal: 6)
     expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 6).count).toBe(2)
+  }
+
+  test e2e "a gate of a part operation is judged where it is called" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada", budget: 100)
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+
+    as { id: "s", role: "staff" }
+    A.gradeOver(id: t.id, line: line.id, to: 5)
+    expect(A.gradeOver(id: t.id, line: line.id, to: 20)).toThrow(403)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.grade == 0).count).toBe(2)
+
+    as { id: "h", role: "hr" }
+    A.gradeOver(id: t.id, line: line.id, to: 20)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.grade == 20).count).toBe(1)
   }
 
   test e2e "a loop in an operation takes the gates of what every turn of it writes" against d {

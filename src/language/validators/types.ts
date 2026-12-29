@@ -1228,6 +1228,10 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
               ? ` Numeric arithmetic requires both operands in the int / long / decimal chain; ` +
                 `string concatenation requires both operands 'string'.`
               : ` Numeric arithmetic requires both operands in the int / long / decimal chain.`;
+      const ended =
+        (lt.kind === "optional" && endedNullTest(leftExprForPromotion)) ||
+        (rt.kind === "optional" && endedNullTest(rhsExpr)) ||
+        undefined;
       accept(
         "error",
         diagMessage("loom.operator-operand-mismatch", {
@@ -1235,10 +1239,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
           left: typeToString(lt),
           right: typeToString(rt),
           hint: moneyHint,
-          ended:
-            (lt.kind === "optional" && endedNullTest(leftExprForPromotion)) ||
-            (rt.kind === "optional" && endedNullTest(rhsExpr)) ||
-            undefined,
+          ended: ended?.path,
+          endedBy: ended?.by,
         }),
         { ...info, code: "loom.operator-operand-mismatch" },
       );

@@ -227,10 +227,23 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     ],
   },
   {
+    name: "a part operation's gate skipped at the call",
+    model: "part-write-gates",
+    app: "d",
+    finding: "gate write Team.Line.grade POST /api/teams/{id}/grade_over",
+    edits: [
+      {
+        file: "c/team.ts",
+        find: "l[regrade$called](to, currentUser);",
+        replace: "l[regrade$](to);",
+      },
+    ],
+  },
+  {
     name: "a called operation's gate skipped at the call",
     model: "called-operation-gates",
     app: "d",
-    finding: "gate write Order.total POST /api/order/{id}/maybe",
+    finding: "gate write Order.total POST /api/orders/{id}/maybe",
     edits: [
       {
         file: "c/order.ts",
@@ -243,7 +256,7 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     name: "a called operation's gate missing ahead of its caller",
     model: "called-operation-gates",
     app: "d",
-    finding: "gate write Order.total POST /api/order/{id}/always",
+    finding: "gate write Order.total POST /api/orders/{id}/always",
     edits: [
       {
         file: "c/order.gates.ts",

@@ -118,7 +118,8 @@ function checkCall(
   accept: ValidationAcceptor,
 ): boolean {
   const agg = aggregateOf(op);
-  const at = { name: op.name, part: op.$container.name, agg: agg?.name };
+  const { name } = op;
+  const part = op.$container.name;
   const refuse = (message: string): false => {
     accept("error", message, { node: site, code: "loom.part-operation-call" });
     return false;
@@ -128,8 +129,11 @@ function checkCall(
     (n): n is AstNode => isAnyOperation(n) || isCreate(n),
   );
   if (!body || aggregateOf(site) !== agg)
-    return refuse(diagMessage("loom.part-operation-call#outside", at));
-  return named || refuse(diagMessage("loom.part-operation-call#receiver", at));
+    return refuse(diagMessage("loom.part-operation-call#outside", { name, part, agg: agg?.name }));
+  return (
+    named ||
+    refuse(diagMessage("loom.part-operation-call#receiver", { name, part, agg: agg?.name }))
+  );
 }
 
 /** `name(…)` in the body of a part's operation, where only the aggregate declares it. */

@@ -258,6 +258,16 @@ export interface FunctionIR {
  * carries the lifecycle asymmetry; bodies are identical across kinds. */
 export type OperationKind = "create" | "mutate" | "destroy";
 
+/** What a call of a sibling operation, or of a contained part's, owes beside its arguments
+ *  (`src/ir/enrich/called-gates.ts`). */
+export interface CalledOperation {
+  /** The called operation's `requires` is judged at this call, before its `when`.  Absent
+   *  where it has none, or the caller's own gates hold it. */
+  judged?: true;
+  /** The called operation, or its gate judged here, reads the caller. */
+  readsCaller?: true;
+}
+
 export interface OperationIR extends Sourced, Returns {
   /** The `rateLimited(…)` clause of its header, or its aggregate's (then one
    *  bucket shared by the aggregate's operations).  The key reads the caller

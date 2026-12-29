@@ -3,6 +3,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type { DurationUnit } from "../../util/temporal.js";
 import type { Bypassing, BypassReadIR, KeyLookupIR } from "./context.js";
 import type { DataSourceKind, LoomInterface } from "./deployment.js";
+import type { CalledOperation } from "./members.js";
 import type { OriginRef, Written } from "./origin.js";
 import type { PageApiOpIR } from "./page-api.js";
 import type { StmtIR } from "./stmt.js";
@@ -638,16 +639,6 @@ export type RefTarget =
        *  `<wf><fn>` (workflows share a file, so helpers are namespaced by workflow). */
       wfScope: string;
     };
-
-/** What a call of a sibling operation, or of a contained part's, owes beside its arguments
- *  (`src/ir/enrich/called-gates.ts`). */
-export interface CalledOperation {
-  /** The called operation's `requires` is judged at this call, before its `when`.  Absent
-   *  where it has none, or the caller's own gates hold it. */
-  judged?: true;
-  /** The called operation, or its gate judged here, reads the caller. */
-  readsCaller?: true;
-}
 
 export type CallTarget =
   | { callKind: "function" | "value-object-ctor" | "action" | "free" }

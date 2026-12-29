@@ -28,12 +28,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 1,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -90,12 +92,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 5,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -124,12 +128,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 5,
             "sal": 0
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -167,12 +173,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 1,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -264,12 +272,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 5,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -298,12 +308,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 5,
             "sal": 8
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -332,12 +344,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 5,
             "sal": 0
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -366,12 +380,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 0,
             "sal": 5
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 0,
@@ -400,12 +416,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 0,
             "sal": 6
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 0,
@@ -435,6 +453,137 @@
     },
     {
       "seq": 29,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "grade": 0,
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": 50
+          },
+          {
+            "grade": 0,
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/teams/{id}/grade_over",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/teams/{id}/grade_over",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/teams/{id}/grade_over",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": null,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "grade": 0,
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": null
+          },
+          {
+            "grade": 0,
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": null
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 3
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/teams/{id}/grade_over",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/teams/{id}",
+      "status": 200,
+      "body": {
+        "budget": 100,
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "grade": 20,
+            "id": "<volatile:key>",
+            "note": "mine",
+            "qty": 1,
+            "sal": 50
+          },
+          {
+            "grade": 0,
+            "id": "<volatile:key>",
+            "note": "other",
+            "qty": 2,
+            "sal": 60
+          }
+        ],
+        "name": "Ada",
+        "picks": [],
+        "rowVersion": 4
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/teams",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/teams/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 37,
       "method": "POST",
       "path": "/api/teams/{id}/set_all",
       "status": 403,
@@ -448,7 +597,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 38,
       "method": "POST",
       "path": "/api/teams/{id}/shift",
       "status": 403,
@@ -462,7 +611,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 39,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 403,
@@ -476,7 +625,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 40,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 403,
@@ -490,14 +639,14 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 41,
       "method": "POST",
       "path": "/api/teams/{id}/count_all",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 34,
+      "seq": 42,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -506,12 +655,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 4,
             "sal": null
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 4,
@@ -524,7 +675,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 43,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -533,12 +684,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 4,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 4,
@@ -551,14 +704,14 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 44,
       "method": "POST",
       "path": "/api/teams/{id}/shift",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
+      "seq": 45,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -567,12 +720,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 8,
             "sal": 4
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 8,
@@ -585,14 +740,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 46,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 200,
       "body": "kept"
     },
     {
-      "seq": 39,
+      "seq": 47,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -601,12 +756,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 8,
             "sal": 4
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 8,
@@ -619,14 +776,14 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 48,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 200,
       "body": "cut"
     },
     {
-      "seq": 41,
+      "seq": 49,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -635,12 +792,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 8,
             "sal": 4
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 8,
@@ -653,14 +812,14 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 50,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 43,
+      "seq": 51,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -669,12 +828,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 8,
             "sal": 0
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 8,
@@ -687,7 +848,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 52,
       "method": "POST",
       "path": "/api/teams",
       "status": 201,
@@ -696,14 +857,14 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 53,
       "method": "POST",
       "path": "/api/teams/{id}/fill",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 46,
+      "seq": 54,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -712,12 +873,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 1,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -730,7 +893,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 55,
       "method": "POST",
       "path": "/api/teams",
       "status": 201,
@@ -739,21 +902,21 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 56,
       "method": "POST",
       "path": "/api/teams/{id}/choose",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 49,
+      "seq": 57,
       "method": "POST",
       "path": "/api/teams/{id}/choose",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 58,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -762,12 +925,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 1,
             "sal": 50
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -785,7 +950,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 59,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -804,7 +969,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 60,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -813,12 +978,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 1,
             "sal": null
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -836,7 +1003,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 61,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 403,
@@ -850,7 +1017,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 62,
       "method": "POST",
       "path": "/api/teams/{id}/recount",
       "status": 404,
@@ -867,21 +1034,21 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 63,
       "method": "POST",
       "path": "/api/teams/{id}/recount",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 56,
+      "seq": 64,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 57,
+      "seq": 65,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 404,
@@ -898,7 +1065,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 66,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -907,12 +1074,14 @@
         "id": "<volatile:key>",
         "lines": [
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "mine",
             "qty": 9,
             "sal": 7
           },
           {
+            "grade": 0,
             "id": "<volatile:key>",
             "note": "other",
             "qty": 2,
@@ -930,7 +1099,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 67,
       "method": "POST",
       "path": "/api/teams",
       "status": 201,
@@ -939,7 +1108,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 68,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 200,
@@ -953,14 +1122,14 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 69,
       "method": "POST",
       "path": "/api/teams/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 62,
+      "seq": 70,
       "method": "GET",
       "path": "/api/teams",
       "status": 200,
@@ -971,12 +1140,14 @@
             "id": "<volatile:key>",
             "lines": [
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "mine",
                 "qty": 5,
                 "sal": 0
               },
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "other",
                 "qty": 2,
@@ -992,12 +1163,14 @@
             "id": "<volatile:key>",
             "lines": [
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "mine",
                 "qty": 0,
                 "sal": 6
               },
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "other",
                 "qty": 0,
@@ -1009,16 +1182,41 @@
             "rowVersion": 8
           },
           {
+            "budget": 100,
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "grade": 20,
+                "id": "<volatile:key>",
+                "note": "mine",
+                "qty": 1,
+                "sal": 50
+              },
+              {
+                "grade": 0,
+                "id": "<volatile:key>",
+                "note": "other",
+                "qty": 2,
+                "sal": 60
+              }
+            ],
+            "name": "Ada",
+            "picks": [],
+            "rowVersion": 4
+          },
+          {
             "budget": 0,
             "id": "<volatile:key>",
             "lines": [
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "mine",
                 "qty": 8,
                 "sal": 0
               },
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "other",
                 "qty": 8,
@@ -1034,12 +1232,14 @@
             "id": "<volatile:key>",
             "lines": [
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "mine",
                 "qty": 9,
                 "sal": 7
               },
               {
+                "grade": 0,
                 "id": "<volatile:key>",
                 "note": "other",
                 "qty": 2,
@@ -1079,19 +1279,19 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 6,
+        "total": 7,
         "totalPages": 1
       }
     },
     {
-      "seq": 63,
+      "seq": 71,
       "method": "DELETE",
       "path": "/api/teams/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 64,
+      "seq": 72,
       "method": "GET",
       "path": "/api/teams/{id}",
       "status": 404,
@@ -1108,7 +1308,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 73,
       "method": "PATCH",
       "path": "/api/teams",
       "status": 405,
@@ -1122,7 +1322,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 74,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1136,7 +1336,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 75,
       "method": "POST",
       "path": "/api/teams",
       "status": 400,
@@ -1150,7 +1350,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 76,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -1164,7 +1364,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 77,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -1174,7 +1374,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 78,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -1191,7 +1391,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 79,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -1208,7 +1408,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 80,
       "method": "POST",
       "path": "/api/teams/{id}/clear_all",
       "status": 404,
@@ -1225,7 +1425,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 81,
       "method": "POST",
       "path": "/api/teams/{id}/fill",
       "status": 422,
@@ -1246,7 +1446,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 82,
       "method": "POST",
       "path": "/api/teams",
       "status": 201,
@@ -1255,7 +1455,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 83,
       "method": "POST",
       "path": "/api/teams/{id}/choose",
       "status": 401,
@@ -1269,7 +1469,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 84,
       "method": "POST",
       "path": "/api/teams/{id}/choose",
       "status": 403,
@@ -1283,7 +1483,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 85,
       "method": "POST",
       "path": "/api/teams/{id}/choose",
       "status": 403,
@@ -1297,7 +1497,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 86,
       "method": "POST",
       "path": "/api/teams/{id}/set",
       "status": 401,
@@ -1311,7 +1511,7 @@
       }
     },
     {
-      "seq": 79,
+      "seq": 87,
       "method": "POST",
       "path": "/api/teams/{id}/set",
       "status": 403,
@@ -1325,7 +1525,7 @@
       }
     },
     {
-      "seq": 80,
+      "seq": 88,
       "method": "POST",
       "path": "/api/teams/{id}/set",
       "status": 403,
@@ -1339,7 +1539,7 @@
       }
     },
     {
-      "seq": 81,
+      "seq": 89,
       "method": "POST",
       "path": "/api/teams/{id}/clear",
       "status": 401,
@@ -1353,7 +1553,7 @@
       }
     },
     {
-      "seq": 82,
+      "seq": 90,
       "method": "POST",
       "path": "/api/teams/{id}/clear",
       "status": 403,
@@ -1367,7 +1567,7 @@
       }
     },
     {
-      "seq": 83,
+      "seq": 91,
       "method": "POST",
       "path": "/api/teams/{id}/clear",
       "status": 403,
@@ -1381,7 +1581,7 @@
       }
     },
     {
-      "seq": 84,
+      "seq": 92,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 401,
@@ -1395,7 +1595,7 @@
       }
     },
     {
-      "seq": 85,
+      "seq": 93,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 403,
@@ -1409,7 +1609,7 @@
       }
     },
     {
-      "seq": 86,
+      "seq": 94,
       "method": "POST",
       "path": "/api/teams/{id}/follow",
       "status": 403,
@@ -1423,7 +1623,7 @@
       }
     },
     {
-      "seq": 87,
+      "seq": 95,
       "method": "POST",
       "path": "/api/teams/{id}/set_all",
       "status": 401,
@@ -1437,7 +1637,7 @@
       }
     },
     {
-      "seq": 88,
+      "seq": 96,
       "method": "POST",
       "path": "/api/teams/{id}/set_all",
       "status": 403,
@@ -1451,7 +1651,7 @@
       }
     },
     {
-      "seq": 89,
+      "seq": 97,
       "method": "POST",
       "path": "/api/teams/{id}/set_all",
       "status": 403,
@@ -1465,7 +1665,7 @@
       }
     },
     {
-      "seq": 90,
+      "seq": 98,
       "method": "POST",
       "path": "/api/teams/{id}/shift",
       "status": 401,
@@ -1479,7 +1679,7 @@
       }
     },
     {
-      "seq": 91,
+      "seq": 99,
       "method": "POST",
       "path": "/api/teams/{id}/shift",
       "status": 403,
@@ -1493,7 +1693,7 @@
       }
     },
     {
-      "seq": 92,
+      "seq": 100,
       "method": "POST",
       "path": "/api/teams/{id}/shift",
       "status": 403,
@@ -1507,7 +1707,7 @@
       }
     },
     {
-      "seq": 93,
+      "seq": 101,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 401,
@@ -1521,7 +1721,7 @@
       }
     },
     {
-      "seq": 94,
+      "seq": 102,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 403,
@@ -1535,7 +1735,7 @@
       }
     },
     {
-      "seq": 95,
+      "seq": 103,
       "method": "POST",
       "path": "/api/teams/{id}/cut",
       "status": 403,
@@ -1549,7 +1749,7 @@
       }
     },
     {
-      "seq": 96,
+      "seq": 104,
       "method": "POST",
       "path": "/api/teams/{id}/pay",
       "status": 401,
@@ -1563,7 +1763,7 @@
       }
     },
     {
-      "seq": 97,
+      "seq": 105,
       "method": "POST",
       "path": "/api/teams/{id}/pay",
       "status": 403,
@@ -1577,7 +1777,7 @@
       }
     },
     {
-      "seq": 98,
+      "seq": 106,
       "method": "POST",
       "path": "/api/teams/{id}/pay",
       "status": 403,
@@ -1591,7 +1791,7 @@
       }
     },
     {
-      "seq": 99,
+      "seq": 107,
       "method": "POST",
       "path": "/api/teams/{id}/wipe",
       "status": 401,
@@ -1605,7 +1805,7 @@
       }
     },
     {
-      "seq": 100,
+      "seq": 108,
       "method": "POST",
       "path": "/api/teams/{id}/wipe",
       "status": 403,
@@ -1619,7 +1819,7 @@
       }
     },
     {
-      "seq": 101,
+      "seq": 109,
       "method": "POST",
       "path": "/api/teams/{id}/wipe",
       "status": 403,
@@ -1633,7 +1833,7 @@
       }
     },
     {
-      "seq": 102,
+      "seq": 110,
       "method": "POST",
       "path": "/api/teams/{id}/pay_all",
       "status": 401,
@@ -1647,7 +1847,7 @@
       }
     },
     {
-      "seq": 103,
+      "seq": 111,
       "method": "POST",
       "path": "/api/teams/{id}/pay_all",
       "status": 403,
@@ -1661,7 +1861,7 @@
       }
     },
     {
-      "seq": 104,
+      "seq": 112,
       "method": "POST",
       "path": "/api/teams/{id}/pay_all",
       "status": 403,
@@ -1675,7 +1875,7 @@
       }
     },
     {
-      "seq": 105,
+      "seq": 113,
       "method": "POST",
       "path": "/api/teams/{id}/carry",
       "status": 401,
@@ -1689,7 +1889,7 @@
       }
     },
     {
-      "seq": 106,
+      "seq": 114,
       "method": "POST",
       "path": "/api/teams/{id}/carry",
       "status": 403,
@@ -1703,7 +1903,7 @@
       }
     },
     {
-      "seq": 107,
+      "seq": 115,
       "method": "POST",
       "path": "/api/teams/{id}/carry",
       "status": 403,
@@ -1717,7 +1917,7 @@
       }
     },
     {
-      "seq": 108,
+      "seq": 116,
       "method": "POST",
       "path": "/api/teams/{id}/update",
       "status": 401,
@@ -1731,7 +1931,7 @@
       }
     },
     {
-      "seq": 109,
+      "seq": 117,
       "method": "POST",
       "path": "/api/teams/{id}/update",
       "status": 403,
@@ -1745,7 +1945,7 @@
       }
     },
     {
-      "seq": 110,
+      "seq": 118,
       "method": "POST",
       "path": "/api/teams/{id}/update",
       "status": 403,

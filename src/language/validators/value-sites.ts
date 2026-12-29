@@ -228,6 +228,7 @@ function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?:
   const type = typeOf(expr.value, env);
   if (type.kind === "unknown") return;
   const value = expr.value.$cstNode?.text ?? "x";
+  const ended = endedNullTest(expr.value);
   const info = { node: expr, property: "value" as const };
   if (type.kind === "optional") {
     accept(
@@ -235,7 +236,8 @@ function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?:
       diagMessage("loom.nullable-receiver#with", {
         value,
         recv: typeToString(type),
-        ended: endedNullTest(expr.value),
+        ended: ended?.path,
+        endedBy: ended?.by,
       }),
       {
         ...info,
@@ -739,17 +741,15 @@ export function checkPartPresent(
   const at = holders.findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
   if (at < 0) return false;
   const holder = [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join(".");
-  const absent = {
-    path: pathString(lv),
-    holder,
-    type: typeToString(steps[at + 1]!),
-    ended: endedNullTest(lv, holder),
-  };
+  const path = pathString(lv);
+  const type = typeToString(steps[at + 1]!);
+  const test = endedNullTest(lv, holder);
+  const [ended, endedBy] = [test?.path, test?.by];
   accept(
     "error",
     lv.call
-      ? diagMessage("loom.nullable-receiver#call", absent)
-      : diagMessage("loom.nullable-receiver#write", absent),
+      ? diagMessage("loom.nullable-receiver#call", { path, holder, type, ended, endedBy })
+      : diagMessage("loom.nullable-receiver#write", { path, holder, type, ended, endedBy }),
     { node: lv, code: "loom.nullable-receiver" },
   );
   return true;

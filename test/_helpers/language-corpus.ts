@@ -57,6 +57,7 @@ export const BOOTED_FIXTURES: readonly string[] = [
   "test/fixtures/corpus/exists-read-gate.ddd", // `exists … as … where`
   "test/fixtures/corpus/handler-aggregate-ops.ddd", // `route DELETE`
   "test/fixtures/corpus/paged-history.ddd", // `AuditEntry` as a type
+  "test/fixtures/corpus/part-operations.ddd", // `operation` of an `entity`
   "test/fixtures/corpus/projection-abstract-base.ddd", // `join`, `group by`, `ignoring`
   "test/fixtures/corpus/route-redirect.ddd", // `reply { url: header … }`, `origins:`
   "test/fixtures/corpus/route-reply.ddd", // `raw body`, `attachment`

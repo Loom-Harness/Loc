@@ -53,8 +53,15 @@ export const segments = [
   "copy",
 ] as const;
 
-/** An optional part that is written or called; `ended` when a test of it no longer holds. */
-type AbsentPart = { path: unknown; holder: unknown; type: unknown; ended?: unknown };
+/** An optional part that is written or called; `ended` names a test of it that no longer holds, and
+ *  `endedBy` what ended it. */
+type AbsentPart = {
+  path: unknown;
+  holder: unknown;
+  type: unknown;
+  ended?: unknown;
+  endedBy?: unknown;
+};
 
 export const messages = {
   // ----------------------------------------------------------------------
@@ -362,8 +369,9 @@ export const messages = {
     right: unknown;
     hint: unknown;
     ended?: unknown;
+    endedBy?: unknown;
   }) =>
-    `Operator '${p.op}' has incompatible operand types: left is '${p.left}', right is '${p.right}'.${p.ended ? endedNullTest(p.ended) : p.hint}`,
+    `Operator '${p.op}' has incompatible operand types: left is '${p.left}', right is '${p.right}'.${p.ended ? endedNullTest(p.ended, p.endedBy) : p.hint}`,
   "loom.convert-aggregate-no-display": (p: { name: unknown; lower: unknown }) =>
     `Aggregate '${p.name}' has no display form — ` +
     `declare \`derived display: string = ...\` on '${p.name}' ` +
@@ -406,23 +414,33 @@ export const messages = {
   "loom.nullable-receiver#write": (p: AbsentPart) =>
     `Cannot assign '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
     (p.ended
-      ? endedPartTest(p.ended).trim()
+      ? endedPartTest(p.ended, p.endedBy).trim()
       : `Write it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`),
   "loom.nullable-receiver#call": (p: AbsentPart) =>
     `Cannot call '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
     (p.ended
-      ? endedPartTest(p.ended).trim()
+      ? endedPartTest(p.ended, p.endedBy).trim()
       : `Call it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`),
-  "loom.nullable-receiver": (p: { member: unknown; recv: unknown; ended?: unknown }) =>
+  "loom.nullable-receiver": (p: {
+    member: unknown;
+    recv: unknown;
+    ended?: unknown;
+    endedBy?: unknown;
+  }) =>
     `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference.` +
     (p.ended
-      ? endedNullTest(p.ended)
+      ? endedNullTest(p.ended, p.endedBy)
       : ` Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
         `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`),
-  "loom.nullable-receiver#with": (p: { value: unknown; recv: unknown; ended?: unknown }) =>
+  "loom.nullable-receiver#with": (p: {
+    value: unknown;
+    recv: unknown;
+    ended?: unknown;
+    endedBy?: unknown;
+  }) =>
     `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null.` +
     (p.ended
-      ? endedNullTest(p.ended)
+      ? endedNullTest(p.ended, p.endedBy)
       : ` Guard it with a null test first, or build the value from its type.`),
   "loom.copy-not-a-value": (p: { value: unknown; actual: unknown }) =>
     `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}'.`,
