@@ -548,7 +548,7 @@
     {
       "seq": 49,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 2,
@@ -560,7 +560,7 @@
     {
       "seq": 50,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 2,
@@ -648,7 +648,7 @@
     {
       "seq": 59,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 0,
@@ -660,7 +660,7 @@
     {
       "seq": 60,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 0,
@@ -672,7 +672,7 @@
     {
       "seq": 61,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 0,
@@ -684,7 +684,7 @@
     {
       "seq": 62,
       "method": "GET",
-      "path": "/api/counted",
+      "path": "/api/deeds/counted",
       "status": 200,
       "body": {
         "maybe": 0,
