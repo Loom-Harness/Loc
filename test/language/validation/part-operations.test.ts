@@ -170,7 +170,7 @@ describe("a call of a part operation", () => {
   it.each<[string, Parts, string]>([
     ["an operation of the aggregate", { line: "operation y() { rootOp(1) }" }, "Order"],
     ["an operation of another part", { line: 'operation y() { move("a") }' }, "Bill"],
-  ])("from a part operation reaches no %s", async (_, parts, owner) => {
+  ])("from a part operation does not reach %s", async (_, parts, owner) => {
     const found = await errors(parts);
     expect(found.map((e) => e.code)).toEqual(["loom.part-operation-call"]);
     expect(found[0]!.message).toContain(`belongs to '${owner}'`);

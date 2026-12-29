@@ -23,13 +23,14 @@ export const CALL_KINDS = [
 
 const FIELDS = ["a", "b", "c"];
 
-/** The operations of a part, `box` and each of `lines`.  `p` is the part, `s` the row. */
+/** The operations of a part, `box` and each of `lines`.  `p` is the part, `s` the row.  `wide`
+ *  and `both` ask other things than the operations of the row with those names. */
 const PART = {
   setN: { asks: (p) => p.n < 5, runs: (p, k) => void (p.n = k) },
   few: { asks: (_, k) => k < 6, runs: (p, k) => void (p.g += k) },
   lead: { asks: (_p, _k, s) => s.role === "hr", runs: (p, k) => void (p.n = k) },
-  pair: { asks: (p, _, s) => s.role === "hr" && p.g < 7, runs: (p, k) => void (p.n += k) },
-  viaFunction: { asks: (p) => p.n + p.g < 9, runs: (p) => void (p.g = 0) },
+  both: { asks: (p, _, s) => s.role === "hr" && p.g < 7, runs: (p, k) => void (p.n += k) },
+  wide: { asks: (p) => p.n + p.g < 9, runs: (p) => void (p.g = 0) },
   viaDerived: { asks: (p) => p.n + p.g < 9, runs: (p) => void (p.n += 1) },
   twice: {
     asks: () => true,
@@ -55,9 +56,10 @@ const PART = {
     },
   },
 };
+/** The row declares none of the same name, which would hide a call resolved against it. */
 const PART_WIDER = {
-  longOf: { asks: (_, k) => k !== 3, runs: (p, k) => void (p.w = k) },
-  longOn: { asks: () => true, runs: (p, k, s) => callPart(p, "longOf", k, s) },
+  widened: { asks: (_, k) => k !== 3, runs: (p, k) => void (p.w = k) },
+  widenedOn: { asks: () => true, runs: (p, k, s) => callPart(p, "widened", k, s) },
 };
 /** Of a line alone: they call the parts inside it. */
 const LINE = {
@@ -74,15 +76,15 @@ const PART_DECLARED = `
           operation setN(k: int) requires n < 5 { n := k }
           operation few(k: int) requires k < 6 { g := g + k }
           operation lead(k: int) requires currentUser.role == hr { n := k }
-          operation pair(k: int) requires currentUser.role == hr requires g < 7 { n := n + k }
-          operation viaFunction(k: int) requires sumNG() < 9 { g := 0 }
+          operation both(k: int) requires currentUser.role == hr requires g < 7 { n := n + k }
+          operation wide(k: int) requires sumNG() < 9 { g := 0 }
           operation viaDerived(k: int) requires total < 9 { n := n + 1 }
           operation twice(k: int) { setN(k)  setN(k)  g := g + 1 }
           operation maybe(k: int) { if k > 2 { setN(k) }  g := g + 1 }
           operation open(k: int) when n != 4 { n := k }
           operation take(k: int): int requires g < 6 { g := g + k  return g }
-          operation longOf(k: long) requires k != 3 { w := k }
-          operation longOn(k: long) { longOf(k) }`;
+          operation widened(k: long) requires k != 3 { w := k }
+          operation widenedOn(k: long) { widened(k) }`;
 
 /** The operations a body calls.  `asks` and `runs` read `s`, the row, the caller and `k`. */
 const CALLED = {

@@ -219,6 +219,8 @@ function callSig(
     }
     case "page-api-op":
       return e.pageApiOp.params.map((p) => p.type);
+    case "part-operation":
+      return scope.params(e.part, e.name);
     default:
       return scope.params(owner, e.name);
   }

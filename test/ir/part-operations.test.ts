@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { operationCallsIn } from "../../src/ir/plan/called-operations.js";
+import { withLongWidenings } from "../../src/ir/plan/long-widening.js";
 import { heldWrites } from "../../src/ir/plan/lost-parts.js";
 import { copiedParts } from "../../src/ir/plan/part-copies.js";
 import { partWritesOf } from "../../src/ir/plan/part-writes.js";
@@ -206,6 +207,19 @@ describe("the gate of a part operation", () => {
       line: line.replace("== name", '== "a"'),
     });
     expect(codesOf(m)).toEqual(["loom.exists-outside-query"]);
+  });
+
+  it("converts what a call gives a wider parameter", async () => {
+    const line = "operation far(k: long) { qty := 1 }";
+    const m = await modelOf(
+      "operation x(l: Line id, q: int) { let k = lines.get(l)  k.far(q) }  operation far(k: int) { open := true }",
+      { line },
+    );
+    const x = opOf(orderIn({ ...m, systems: [withLongWidenings(m.systems[0]!)] }), "x");
+    expect(operationCallsIn(x.statements)[0]!.args[0]).toMatchObject({
+      kind: "convert",
+      target: "long",
+    });
   });
 
   describe("that never admits who runs the call", () => {
