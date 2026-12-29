@@ -64,6 +64,10 @@ export const REQUEST_SHAPES = {
   "rows an earlier loop brings into a criterion": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "let xs = Row@.all(In@(cmd.tag, 0, \"a\"))  for w in xs { w.setN(cmd.q) }  let bs = Row@.all(Big@())  for b in bs { b.hi() }" },
   "how many rows a request made": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Pin")}  send Back@ { row: row }`, back: "let ms = Note@.all(Many@())  if ms.count > 0 { e.hi() }" },
   "whether a request's row is there": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, back: "if let w = Row@.find(Big@()) { e.hi() } else { e.lo() }" },
+  "the row a request brings into a criterion": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, back: "if let w = Row@.find(Big@()) { w.hi() }" },
+  "the row a request brings into a criterion, held first": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, back: "let b = Row@.find(Big@())  if let w = b { w.hi() }" },
+  "the row a request picks by what it sends": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "if let w = Row@.find(In@(cmd.tag, cmd.q, cmd.g)) { w.hi() }" },
+  "the row a request names": { verdict: "open", doing: "handler", go: "let b = Row@.find(cmd.row)  if let w = b { w.hi() }  if let v = Row@.find(cmd.row) { v.copyN() }" },
   "a criterion on what the request leaves alone": { verdict: "open", doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, big: "this.m > 5", back: "let bs = Row@.all(Big@())  for w in bs { w.hi() }" },
   "rows read before the request writes": { verdict: "open", doing: "handler", go: "let bs = Row@.all(Big@())  for w in bs { w.hi() }  e.setN(cmd.q)" },
 
@@ -72,6 +76,13 @@ export const REQUEST_SHAPES = {
   "a partial update that writes the field too": { verdict: gate("Row@.update<paz"), doing: "update", update: "paz := n" },
   "a partial update that writes it by a call": { verdict: gate("Row@.update<paz"), doing: "update", update: "copyN()" },
   "a partial update after another write": { verdict: gate("Row@.update<paz?", "Go@<Row@.pay"), doing: "handler", update: "operation update(n: int, paz: int) { patch(n, paz)  pay := m }", go: "e.setM(cmd.q)  e.update(cmd.s, cmd.s)" },
+
+  "a field a partial update leaves out, copied": { verdict: refused, doing: "update", update: "n := paz", hidden: ["paz"] },
+  "a field a partial update leaves out, in its rule": { verdict: refused, doing: "update", update: "precondition paz > n", hidden: ["paz"] },
+  "a field a partial update leaves out, in its gate": { verdict: refused, doing: "update", updateGate: "requires paz > n", hidden: ["paz"] },
+  "a field a partial update leaves out, in an event": { verdict: refused, doing: "update", update: "emit Ev@ { row: id, tag: tag, x: paz, h: 1 }", hidden: ["paz"] },
+  "a field a partial update leaves out, given on": { verdict: refused, doing: "update", update: "let k = paz + 1  setM(k)", hidden: ["paz"] },
+  "a field a partial update leaves out, in an event's hidden field": { verdict: gate("Row@.update<paz?"), doing: "update", update: "emit Ev@ { row: id, tag: tag, x: n, h: paz }", hidden: ["paz"] },
 
   // References and keys.
   "a reference a request sends, copied": { verdict: gate("Go@<Row@.boss"), doing: "handler", go: "e.setNear(cmd.other)  e.copyNear()" },

@@ -31,6 +31,7 @@ import {
   conditionLabel,
   type FlowScope,
   heldBy,
+  heldWrites,
   type Label,
   labelOf,
   NOBODY,
@@ -79,6 +80,20 @@ export interface MaskedRefusals {
   found: MaskedRefusal[];
   /** Every `exposed(…)` a refusal is decided by, with what it accepts. */
   waived: ReadonlyMap<ExprIR, readonly string[]>;
+  /** What the requests of the context save for another principal than their caller. */
+  forOthers: SavedForOther[];
+}
+
+/** A save a request makes for another principal than its caller. */
+export interface SavedForOther {
+  /** The handler or the workflow start the caller runs. */
+  unit: string;
+  aggregate: AggregateIR;
+  in: BoundedContextIR;
+  /** The operation called; absent where the row is created. */
+  op?: OperationIR;
+  /** The gates the caller itself has passed. */
+  held: ReadonlySet<string>;
 }
 
 const NONE: Label = new Map();
@@ -220,6 +235,27 @@ export function savedFields(agg: AggregateIR, op: OperationIR, scope: BodyScope)
   ];
 }
 
+/** The same writes, each with the gates and the conditions its caller has passed there. */
+export function heldSaves(
+  agg: AggregateIR,
+  op: OperationIR,
+  scope: BodyScope,
+): { field: string; held: ReadonlySet<string> }[] {
+  const names = { ...scope, ...partNames(agg) };
+  const own = heldWrites(op, agg.name, agg.appliers ?? [], names).map(({ owner, field, held }) => ({
+    field: maskWriteKey(agg, partMemberKey(owner ?? agg.name, field)),
+    held,
+  }));
+  const after = stampedFields(agg).map((f) => ({
+    field: maskWriteKey(agg, f),
+    held: new Set<string>(),
+  }));
+  return [...own, ...after].map(({ field, held }) => ({
+    field,
+    held: new Set([...held, ...passedAt(op, field)]),
+  }));
+}
+
 /** `<Entity>.<field>` as `maskWriteOf` names it: a field of the root alone. */
 export const maskWriteKey = (agg: AggregateIR, key: string): string =>
   key.startsWith(`${agg.name}.`) ? key.slice(agg.name.length + 1) : key;
@@ -240,6 +276,7 @@ export function maskedRefusals(
   };
   const found = new Map<string, MaskedRefusal>();
   const waived = new Map<ExprIR, readonly string[]>();
+  const forOthers: SavedForOther[] = [];
   const accept = (e: ExprIR, l: Label): void => {
     const vias = masked(l);
     if (vias.length > 0) waived.set(e, vias);
@@ -334,8 +371,11 @@ export function maskedRefusals(
       // The called operation's own gates admitted the other principal.
       forOther(owner, name, held) {
         const agg = at.aggregates.find((a) => a.name === owner);
-        const op = scope.operationOf(owner, name);
-        if (agg && op) save(unit, at, agg, op, "other", () => held);
+        if (!agg) return;
+        const op = name === undefined ? undefined : scope.operationOf(owner, name);
+        if (op || name === undefined)
+          forOthers.push({ unit, aggregate: agg, in: at, ...(op ? { op } : {}), held });
+        if (op) save(unit, at, agg, op, "other", () => held);
       },
       sent(context, record, from) {
         const target = contexts.find((c) => c.name === context);
@@ -392,5 +432,5 @@ export function maskedRefusals(
     const units = through.split(" ").map((key) => key.replace(/\(\)$/, ""));
     if (!units.some((unit) => found.has(keyOf({ ...refusal, unit })))) add(refusal);
   }
-  return { found: [...found.values()], waived };
+  return { found: [...found.values()], waived, forOthers };
 }
