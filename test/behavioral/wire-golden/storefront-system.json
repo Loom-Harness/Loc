@@ -323,7 +323,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "25.0000",
+          "amount": "10.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -344,7 +344,7 @@
       "body": [
         {
           "balance": {
-            "amount": "25.0000",
+            "amount": "10.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -366,7 +366,7 @@
       "body": [
         {
           "balance": {
-            "amount": "25.0000",
+            "amount": "10.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -394,7 +394,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "20.0000",
+          "amount": "5.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -421,7 +421,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "20.0000",
+          "amount": "5.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -442,7 +442,7 @@
       "body": [
         {
           "balance": {
-            "amount": "20.0000",
+            "amount": "5.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -499,11 +499,7 @@
           {
             "id": "<volatile:key>",
             "productId": "<volatile:key>",
-            "quantity": 2,
-            "unitPrice": {
-              "amount": "7.5000",
-              "currency": "USD"
-            }
+            "quantity": 2
           }
         ],
         "placedAt": "<timestamp>",
@@ -531,16 +527,12 @@
           {
             "id": "<volatile:key>",
             "productId": "<volatile:key>",
-            "quantity": 2,
-            "unitPrice": {
-              "amount": "7.5000",
-              "currency": "USD"
-            }
+            "quantity": 2
           }
         ],
         "placedAt": "<timestamp>",
         "rowVersion": 4,
-        "status": "Shipped"
+        "status": "Confirmed"
       }
     },
     {
@@ -566,7 +558,7 @@
           },
           {
             "balance": {
-              "amount": "20.0000",
+              "amount": "5.0000",
               "currency": "USD"
             },
             "closedAt": null,
@@ -659,16 +651,12 @@
               {
                 "id": "<volatile:key>",
                 "productId": "<volatile:key>",
-                "quantity": 2,
-                "unitPrice": {
-                  "amount": "7.5000",
-                  "currency": "USD"
-                }
+                "quantity": 2
               }
             ],
             "placedAt": "<timestamp>",
             "rowVersion": 4,
-            "status": "Shipped"
+            "status": "Confirmed"
           }
         ],
         "page": 1,

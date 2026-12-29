@@ -167,7 +167,7 @@
         "lines": [],
         "placedAt": "<timestamp>",
         "rowVersion": 2,
-        "status": "Cancelled"
+        "status": "Draft"
       }
     },
     {
@@ -183,7 +183,7 @@
             "lines": [],
             "placedAt": "<timestamp>",
             "rowVersion": 2,
-            "status": "Cancelled"
+            "status": "Draft"
           }
         ],
         "page": 1,

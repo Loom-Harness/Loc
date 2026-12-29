@@ -65,8 +65,8 @@ system BankingSystem {
         // What a person picks the account by in the Transfer Funds form.
         name: string check nameIsRequired: name.trim().length > 0
         holder: Customer id
-        status: AccountStatus
-        balance: Money
+        status: AccountStatus immutable
+        balance: Money immutable
         openedAt: datetime
         closedAt: datetime?
         contains transactions: AccountTransaction[]

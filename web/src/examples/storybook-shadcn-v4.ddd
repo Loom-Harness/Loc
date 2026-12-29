@@ -82,7 +82,7 @@ system Storybook {
       // ---------------------------------------------------------
       aggregate StatusItem is optimisticallyConcurrent, has crud {
         label: string check labelIsRequired: label.trim().length > 0
-        status: TaskStatus
+        status: TaskStatus immutable
         derived display: string = label
       }
 
@@ -130,7 +130,7 @@ system Storybook {
       // ---------------------------------------------------------
       aggregate Task is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
-        status: TaskStatus
+        status: TaskStatus immutable
 
         operation start() {
           status := Active

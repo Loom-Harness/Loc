@@ -29,7 +29,7 @@ system ExternShowcase {
 
       aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
-        status: OrderStatus
+        status: OrderStatus immutable
         riskScore: int check riskScoreMustBeFromZeroToOneHundred: riskScore >= 0 && riskScore <= 100
 
         invariant referenceIsRequired: reference.trim().length > 0

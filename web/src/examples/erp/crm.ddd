@@ -38,7 +38,7 @@ subdomain Crm {
     aggregate Lead is optimisticallyConcurrent, has crud {
       name: string
       company: string check companyIsRequired: company.trim().length > 0
-      status: LeadStatus = New
+      status: LeadStatus immutable = New
       source: string
       score: int = 0 check scoreCannotExceedOneHundred: score <= 100
       invariant nameIsRequired: name.length > 0
@@ -78,7 +78,7 @@ subdomain Crm {
     aggregate Opportunity is optimisticallyConcurrent, has crud {
       name: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
-      stage: OpportunityStage = Prospecting
+      stage: OpportunityStage immutable = Prospecting
       amount: Money
       probability: Percentage
       expectedClose: datetime

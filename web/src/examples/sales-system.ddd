@@ -75,7 +75,7 @@ system SalesSystem {
 
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
-        status: OrderStatus
+        status: OrderStatus immutable
         placedAt: datetime
         contains lines: OrderLine[]
 
@@ -221,9 +221,10 @@ system SalesSystem {
     expect(readCust.email).toBe("up2@acme.test")
 
     let ord = SalesApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.updateOrder(id: ord.id, customerId: cust.id, status: Cancelled, placedAt: "2024-02-02T12:30:00Z")
+    SalesApi.updateOrder(id: ord.id, customerId: cust.id, placedAt: "2024-02-02T12:30:00Z")
     let readOrd = SalesApi.getOrderById(id: ord.id)
-    expect(readOrd.status).toBe(Cancelled)
+    // The update cannot move the status; only `confirm` does.
+    expect(readOrd.status).toBe(Draft)
     expect(readOrd.customerId).toBe(cust.id)
 
     // The list and delete paths of the two remaining aggregates, in the order

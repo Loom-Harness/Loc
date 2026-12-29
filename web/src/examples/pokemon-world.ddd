@@ -170,7 +170,7 @@ system PokemonWorld {
                 opponent: Trainers.Trainer id
                 challengerPokemon: Creatures.Pokemon id
                 opponentPokemon: Creatures.Pokemon id
-                status: BattleStatus
+                status: BattleStatus immutable
                 contains rounds: BattleRound[]
 
                 invariant trainerCannotBattleThemselves: challenger != opponent

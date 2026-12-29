@@ -26,7 +26,7 @@ context Banking has handlers {
   aggregate Account is optimisticallyConcurrent, has crud {
     holder: Customer id
     status: AccountStatus immutable
-    balance: Money
+    balance: Money immutable
     openedAt: datetime
     closedAt: datetime?
     contains transactions: AccountTransaction[]
