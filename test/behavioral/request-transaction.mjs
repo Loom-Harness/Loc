@@ -316,6 +316,12 @@ const checkCalls = (databaseUrl, persistence) =>
     const { key } = said(put.answers[0]);
     const get = await during(() => fetch(`${files}/${key}`, { headers }).then(async (res) => ({ status: res.status, body: await res.text() })));
     check("outside: nor for a download", get.open === 0 && get.answers.every((r) => r.status === 200 && r.body === "hello"), { get, log: log() });
+    const left = await during(() => {
+      const leaving = new AbortController();
+      setTimeout(() => leaving.abort(), SLOW / 4);
+      return fetch(`${files}/${key}`, { headers, signal: leaving.signal }).then((res) => res.status, (e) => e.name);
+    }, async () => (await send("GET", "/rows")).status);
+    check("outside: nor for a download whose client has left", left.open === 0 && left.found === 200 && left.answers.every((r) => r === "AbortError"), { left, log: log() });
     const slow = await during(() => send("GET", "/slow"));
     check("outside, caught: nor for a hand-written query, which may catch a failed read and go on", slow.open === 0 && slow.answers.every((r) => r.status === 200), { slow, log: log() });
 
