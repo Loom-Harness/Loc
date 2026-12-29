@@ -36,6 +36,7 @@ export const runNamesakeRowChecks = (databaseUrl, port, persistence) =>
     const store = async (event, listener, messageId = randomUUID()) => {
       // A MikroORM row's id is its message id.
       const [id, ref] = [drizzle ? randomUUID() : messageId, randomUUID()];
+      await q("insert into billing.bill (id, n, row_version) values ($1, 0, 1)", [ref]);
       const payload = JSON.stringify({ type: event, ref });
       await (drizzle
         ? q(
@@ -62,6 +63,18 @@ export const runNamesakeRowChecks = (databaseUrl, port, persistence) =>
     const again = await store(event, `Billing/fold/Bills.${event}`, messageId);
     const row = await settled(again.id);
     check("claimed: a claim under the old key still counts", row.dispatched_at !== null && (await bills(again.ref)) === undefined, { row, bills: await bills(again.ref) });
+
+    // The same for a workflow, whose claim is made on another path.
+    const marks = async (claimed) => {
+      const messageId = randomUUID();
+      if (claimed) await q("insert into d.__inbox (consumer, event_id, received_at) values ('Billing/create/Marks.Voided', $1, now())", [messageId]);
+      const { id, ref } = await store("Voided", "Billing/create/Marks.Voided", messageId);
+      const done = await settled(id);
+      return { type: done.type, dispatched: done.dispatched_at !== null, n: (await q("select n from billing.bill where id = $1", [ref]))[0].n };
+    };
+    const [fresh, taken] = [await marks(false), await marks(true)];
+    check("claimed: a workflow's claim under the old key too",
+      JSON.stringify([fresh, taken]) === JSON.stringify([{ type: "Billing.Voided", dispatched: true, n: 1 }, { type: "Billing.Voided", dispatched: true, n: 0 }]), { fresh, taken });
 
     const two = await store("Placed", "Sales/fold/Both.Placed");
     const parked = await settled(two.id);

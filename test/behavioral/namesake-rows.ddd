@@ -1,4 +1,5 @@
 // Two contexts each raise a `Placed` and a `Voided`.  `Bills` hears one `Placed`,
+// `Marks` one `Voided`,
 // `Both` hears the two, and nothing hears or carries `Sales.Voided`, so it is
 // never stored.  `namesake-rows.mjs` stores rows as the app wrote them before the
 // second context declared its events.
@@ -10,7 +11,17 @@ system NamesakeRows {
       channel Bus { carries: [Placed, Voided]  delivery: queue  retention: work }
       aggregate Bill has crud, is optimisticallyConcurrent {
         n: int
+        operation mark() { n := n + 1 }
         operation place() { emit Placed { ref: id }  emit Voided { ref: id } }
+      }
+      command Mark { bill: Bill id }
+      commandHandler Mark(cmd: Mark) {
+        let bill = Bill.get(cmd.bill)
+        bill.mark()
+      }
+      workflow Marks {
+        bill: Bill id
+        create(e: Voided) by e.ref { send Mark { bill: e.ref } }
       }
       projection Bills key: ref {
         ref: Bill id  placed: int  voided: int
