@@ -12,6 +12,8 @@ system SharedNames {
 
   subdomain Past {
     context Archive has handlers {
+      published valueObject Grade { rank: int  code: string secret }
+      published valueObject Slot { shelf: string  grade: Grade }
       aggregate Order is optimisticallyConcurrent has crud { box: string }
     }
   }
@@ -57,6 +59,7 @@ system SharedNames {
         note: string?
         invariant netNotNegative: net >= 0
       }
+      valueObject Grade { code: string }
       published event Placed { deal: Deal id, kind: Kind, total: Total }
       aggregate Deal is optimisticallyConcurrent has crud {
         title: string
@@ -65,6 +68,8 @@ system SharedNames {
         billKind: Billing.Kind?
         billTotal: Billing.Total?
         shelved: Archive.Order id unchecked
+        grade: Grade?
+        slot: Archive.Slot?
         heard: int = 0
         operation place() {
           kind := offer
@@ -171,6 +176,15 @@ system SharedNames {
     expect(TradeApi.getDealById(id: deal.id).heard).toBe(4)
     expect(TradeApi.ordersOfKind(kind: paid).length).toBe(1)
     expect(TradeApi.paidOrders().length).toBe(1)
+  }
+
+  test e2e "a nested value object is found by its context" against d {
+    as { id: "a", role: "clerk" }
+    let deal = TradeApi.createDeal(title: "n1", shelved: "00000000-0000-4000-8000-00000000000b", total: { net: 3 }, grade: { code: "own" }, slot: { shelf: "s", grade: { rank: 2, code: "theirs" } })
+    let r = TradeApi.getDealById(id: deal.id)
+    expect(r.grade.code).toBe("own")
+    expect(r.slot.shelf).toBe("s")
+    expect(r.slot.grade.rank).toBe(2)
   }
 
   test e2e "a union's tag is the declared name" against d {

@@ -67,11 +67,13 @@
           "cents": 9,
           "currency": "USD"
         },
+        "grade": null,
         "heard": 0,
         "id": "<volatile:key>",
         "kind": "quote",
         "rowVersion": 1,
         "shelved": "<uuid>",
+        "slot": null,
         "title": "d1",
         "total": {
           "net": 3,
@@ -184,11 +186,13 @@
               "cents": 9,
               "currency": "USD"
             },
+            "grade": null,
             "heard": 0,
             "id": "<volatile:key>",
             "kind": "quote",
             "rowVersion": 1,
             "shelved": "<uuid>",
+            "slot": null,
             "title": "d1",
             "total": {
               "net": 3,
@@ -343,11 +347,13 @@
           "cents": 9,
           "currency": "USD"
         },
+        "grade": null,
         "heard": 4,
         "id": "<volatile:key>",
         "kind": "offer",
         "rowVersion": 3,
         "shelved": "<uuid>",
+        "slot": null,
         "title": "d1",
         "total": {
           "net": 3,
@@ -423,6 +429,63 @@
     },
     {
       "seq": 29,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "billKind": null,
+        "billTotal": null,
+        "grade": {
+          "code": "own"
+        },
+        "heard": 0,
+        "id": "<volatile:key>",
+        "kind": "quote",
+        "rowVersion": 1,
+        "shelved": "<uuid>",
+        "slot": {
+          "grade": {
+            "rank": 2
+          },
+          "shelf": "s"
+        },
+        "title": "n1",
+        "total": {
+          "net": 3,
+          "note": null
+        }
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
       "method": "POST",
       "path": "/api/deals/{id}/appraise",
       "status": 200,
@@ -433,7 +496,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "POST",
       "path": "/api/deals/{id}/appraise",
       "status": 200,
@@ -443,7 +506,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 35,
       "method": "POST",
       "path": "/api/deals/{id}/bill",
       "status": 200,
@@ -454,7 +517,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "POST",
       "path": "/api/deals/{id}/bill",
       "status": 200,
@@ -464,7 +527,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 37,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -473,7 +536,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 38,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -483,7 +546,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 39,
       "method": "POST",
       "path": "/api/deals",
       "status": 201,
@@ -492,7 +555,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 40,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -501,14 +564,14 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 41,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 38,
+      "seq": 42,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -521,81 +584,6 @@
           }
         ],
         "settled": true
-      }
-    },
-    {
-      "seq": 39,
-      "method": "POST",
-      "path": "/__test/settle",
-      "status": 200,
-      "body": {
-        "parked": [],
-        "settled": true
-      }
-    },
-    {
-      "seq": 40,
-      "method": "GET",
-      "path": "/api/dead_letters/sales",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "attempts": 5,
-            "deadAt": "<timestamp>",
-            "destination": "Sales/create/OnDeal.Sales.Placed",
-            "error": "send Sales.Note failed by the test (fail send)",
-            "id": "<volatile:key>",
-            "occurredAt": "<timestamp>",
-            "payload": {
-              "deal": "<uuid>",
-              "kind": "offer",
-              "total": {
-                "net": 7,
-                "note": "placed"
-              },
-              "type": "Sales.Placed"
-            },
-            "type": "Sales.Placed"
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
-      "seq": 41,
-      "method": "GET",
-      "path": "/api/dead_letters/sales/{id}",
-      "status": 200,
-      "body": {
-        "attempts": 5,
-        "deadAt": "<timestamp>",
-        "destination": "Sales/create/OnDeal.Sales.Placed",
-        "error": "send Sales.Note failed by the test (fail send)",
-        "id": "<volatile:key>",
-        "occurredAt": "<timestamp>",
-        "payload": {
-          "deal": "<uuid>",
-          "kind": "offer",
-          "total": {
-            "net": 7,
-            "note": "placed"
-          },
-          "type": "Sales.Placed"
-        },
-        "type": "Sales.Placed"
-      }
-    },
-    {
-      "seq": 42,
-      "method": "POST",
-      "path": "/__test/fail-send",
-      "status": 200,
-      "body": {
-        "status": "ok"
       }
     },
     {
@@ -642,19 +630,35 @@
     },
     {
       "seq": 45,
-      "method": "POST",
-      "path": "/api/dead_letters/sales/{id}/retry",
-      "status": 204,
-      "body": ""
+      "method": "GET",
+      "path": "/api/dead_letters/sales/{id}",
+      "status": 200,
+      "body": {
+        "attempts": 5,
+        "deadAt": "<timestamp>",
+        "destination": "Sales/create/OnDeal.Sales.Placed",
+        "error": "send Sales.Note failed by the test (fail send)",
+        "id": "<volatile:key>",
+        "occurredAt": "<timestamp>",
+        "payload": {
+          "deal": "<uuid>",
+          "kind": "offer",
+          "total": {
+            "net": 7,
+            "note": "placed"
+          },
+          "type": "Sales.Placed"
+        },
+        "type": "Sales.Placed"
+      }
     },
     {
       "seq": 46,
       "method": "POST",
-      "path": "/__test/settle",
+      "path": "/__test/fail-send",
       "status": 200,
       "body": {
-        "parked": [],
-        "settled": true
+        "status": "ok"
       }
     },
     {
@@ -673,79 +677,47 @@
       "path": "/api/dead_letters/sales",
       "status": 200,
       "body": {
-        "items": [],
-        "page": 1,
-        "pageSize": 20,
-        "total": 0,
-        "totalPages": 0
-      }
-    },
-    {
-      "seq": 49,
-      "method": "GET",
-      "path": "/api/deals",
-      "status": 200,
-      "body": {
         "items": [
           {
-            "billKind": "paid",
-            "billTotal": {
-              "cents": 9,
-              "currency": "USD"
+            "attempts": 5,
+            "deadAt": "<timestamp>",
+            "destination": "Sales/create/OnDeal.Sales.Placed",
+            "error": "send Sales.Note failed by the test (fail send)",
+            "id": "<volatile:key>",
+            "occurredAt": "<timestamp>",
+            "payload": {
+              "deal": "<uuid>",
+              "kind": "offer",
+              "total": {
+                "net": 7,
+                "note": "placed"
+              },
+              "type": "Sales.Placed"
             },
-            "heard": 4,
-            "id": "<volatile:key>",
-            "kind": "offer",
-            "rowVersion": 3,
-            "shelved": "<uuid>",
-            "title": "d1",
-            "total": {
-              "net": 3,
-              "note": null
-            }
-          },
-          {
-            "billKind": null,
-            "billTotal": null,
-            "heard": 0,
-            "id": "<volatile:key>",
-            "kind": "quote",
-            "rowVersion": 5,
-            "shelved": "<uuid>",
-            "title": "u1",
-            "total": {
-              "net": 3,
-              "note": null
-            }
-          },
-          {
-            "billKind": null,
-            "billTotal": null,
-            "heard": 7,
-            "id": "<volatile:key>",
-            "kind": "offer",
-            "rowVersion": 3,
-            "shelved": "<uuid>",
-            "title": "d2",
-            "total": {
-              "net": 6,
-              "note": null
-            }
+            "type": "Sales.Placed"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 1,
         "totalPages": 1
       }
     },
     {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/retry",
+      "status": 204,
+      "body": ""
+    },
+    {
       "seq": 50,
       "method": "POST",
-      "path": "/__test/fail-send",
+      "path": "/__test/settle",
       "status": 200,
       "body": {
-        "status": "ok"
+        "parked": [],
+        "settled": true
       }
     },
     {
@@ -760,6 +732,126 @@
     },
     {
       "seq": 52,
+      "method": "GET",
+      "path": "/api/dead_letters/sales",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/deals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "billKind": "paid",
+            "billTotal": {
+              "cents": 9,
+              "currency": "USD"
+            },
+            "grade": null,
+            "heard": 4,
+            "id": "<volatile:key>",
+            "kind": "offer",
+            "rowVersion": 3,
+            "shelved": "<uuid>",
+            "slot": null,
+            "title": "d1",
+            "total": {
+              "net": 3,
+              "note": null
+            }
+          },
+          {
+            "billKind": null,
+            "billTotal": null,
+            "grade": {
+              "code": "own"
+            },
+            "heard": 0,
+            "id": "<volatile:key>",
+            "kind": "quote",
+            "rowVersion": 1,
+            "shelved": "<uuid>",
+            "slot": {
+              "grade": {
+                "rank": 2
+              },
+              "shelf": "s"
+            },
+            "title": "n1",
+            "total": {
+              "net": 3,
+              "note": null
+            }
+          },
+          {
+            "billKind": null,
+            "billTotal": null,
+            "grade": null,
+            "heard": 0,
+            "id": "<volatile:key>",
+            "kind": "quote",
+            "rowVersion": 5,
+            "shelved": "<uuid>",
+            "slot": null,
+            "title": "u1",
+            "total": {
+              "net": 3,
+              "note": null
+            }
+          },
+          {
+            "billKind": null,
+            "billTotal": null,
+            "grade": null,
+            "heard": 7,
+            "id": "<volatile:key>",
+            "kind": "offer",
+            "rowVersion": 3,
+            "shelved": "<uuid>",
+            "slot": null,
+            "title": "d2",
+            "total": {
+              "net": 6,
+              "note": null
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 56,
       "method": "POST",
       "path": "/api/tabs",
       "status": 201,
@@ -768,7 +860,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 57,
       "method": "GET",
       "path": "/api/tabs/{id}",
       "status": 200,
@@ -782,7 +874,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 58,
       "method": "GET",
       "path": "/api/tabs/{id}/events",
       "status": 200,
@@ -807,7 +899,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 59,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -821,7 +913,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 60,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -835,7 +927,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 61,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -849,7 +941,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 62,
       "method": "GET",
       "path": "/api/projections/placed_bills/{id}",
       "status": 404,
@@ -863,7 +955,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 63,
       "method": "GET",
       "path": "/api/projections/placed_deals/{id}",
       "status": 404,
@@ -877,7 +969,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 64,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -891,7 +983,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 65,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -901,7 +993,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 66,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -918,7 +1010,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 67,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -935,7 +1027,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 68,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -952,7 +1044,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 69,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 422,
@@ -973,7 +1065,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 70,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -982,7 +1074,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 71,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 401,
@@ -996,7 +1088,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 72,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 403,
@@ -1010,7 +1102,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 73,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 403,
@@ -1024,7 +1116,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 74,
       "method": "GET",
       "path": "/api/dead_letters/sales/{id}",
       "status": 401,
@@ -1038,7 +1130,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 75,
       "method": "GET",
       "path": "/api/dead_letters/sales/{id}",
       "status": 403,
@@ -1052,7 +1144,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 76,
       "method": "GET",
       "path": "/api/dead_letters/sales/{id}",
       "status": 403,
@@ -1066,7 +1158,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 77,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/retry",
       "status": 401,
@@ -1080,7 +1172,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 78,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/retry",
       "status": 403,
@@ -1094,7 +1186,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 79,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/retry",
       "status": 403,
@@ -1108,7 +1200,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 80,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/discard",
       "status": 401,
@@ -1122,7 +1214,7 @@
       }
     },
     {
-      "seq": 77,
+      "seq": 81,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/discard",
       "status": 403,
@@ -1136,7 +1228,7 @@
       }
     },
     {
-      "seq": 78,
+      "seq": 82,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/discard",
       "status": 403,
