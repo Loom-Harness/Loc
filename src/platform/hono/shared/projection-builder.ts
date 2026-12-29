@@ -60,6 +60,7 @@ import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
@@ -254,9 +255,9 @@ function emitFoldHandler(
       ? ""
       : `{ consumer: ${JSON.stringify(consumerKey)}, id: (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} }, `;
   return [
-    `export async function fold${h.event}Into${T}(`,
+    `export async function fold${eventIdent(h.event)}Into${T}(`,
     `  ${WORK}: ${STORE_WORK},`,
-    `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
+    `  ${N.binding(h.param)}: ${TT.Events}.${eventIdent(h.event)},`,
     announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(scoped
       ? [
@@ -413,8 +414,8 @@ function emitProjectionTee(
   const byEvent = new Map<string, string[]>();
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
-      const fn = `fold${h.event}Into${N.type(p.name)}`;
-      const run = `await ${reacting}(db, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
+      const fn = `fold${eventIdent(h.event)}Into${N.type(p.name)}`;
+      const run = `await ${reacting}(db, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(

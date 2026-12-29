@@ -137,6 +137,7 @@ import {
 } from "./checks/sensitivity-checks.js";
 import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
 import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
+import { validateSharedNames } from "./checks/shared-name-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -396,6 +397,7 @@ function validateLoomModelIn(
     perTenancy(sys, diags, validateTenancyFilterBypass);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateSharedNames(sys, diags);
     validateContractNames(sys, diags);
     validateModelTextOwners(sys, diags);
     validateReservedFieldNames(sys, diags);

@@ -64,6 +64,7 @@ import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import { declaredEvent } from "../../../ir/util/view-names.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
@@ -1940,7 +1941,14 @@ export function generateTypeScriptForContexts(
     if (workflowsDedupe(merged, chPlan.receivesDurable))
       out.set(NODE_FILES.claimDelivery, renderClaimDelivery());
     out.set(NODE_FILES.inboxPurge, renderInboxPurge());
-    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
+    writeStore(
+      NODE_FILES.inboxStore,
+      renderInboxStore(
+        usingMikro,
+        systemTables,
+        merged.events.some((e) => declaredEvent(e.name) !== e.name),
+      ),
+    );
   }
   // What the sends to another database stored: written by `sendOnce`, and purged.
   if (sendResultPurge) {

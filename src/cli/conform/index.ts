@@ -73,7 +73,7 @@ export async function conform(loom: EnrichedLoomModel, opts: ConformOptions): Pr
   // Before the first `await`: names are spelled with the plurals of the model
   // read last, which is this one until another is read.
   const deployable = sys.deployables.find((d) => d.name === target.deployable)!;
-  const view = viewForEmission(deployableView(sys, deployable), deployable);
+  const view = viewForEmission(sys, deployable);
   const contexts = view.subdomains
     .flatMap((s) => s.contexts)
     .filter((c) => deployable.contextNames.includes(c.name));

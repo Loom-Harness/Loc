@@ -22,6 +22,7 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
+import { idTypeName } from "../../ir/util/view-names.js";
 import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
@@ -279,7 +280,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       money: (_t, cx) => numericEncode(TS_NUMERIC, "money", "repo-read", cx.col),
       // A JSONB column, which drizzle types `unknown`.
       File: (t, cx) => `(${cx.col} as ${renderModuleType(t)})`,
-      id: (t, cx) => `${T.Ids}.${t.targetName}Id(${cx.col})`,
+      id: (t, cx) => `${T.Ids}.${idTypeName(t)}Id(${cx.col})`,
       // A VO subfield's pgEnum column already carries the literal-union type,
       // and repositories don't import enum names for VO subfields — casting
       // would reference an unimported type name (tsc TS2304).
@@ -300,7 +301,7 @@ const COLUMN_READ: PositionTable<"columnRead", ColumnRead, string, ((v: string) 
       // `jsonb().array()`: each item is `unknown`, as the plain column is.
       File: (t) => (v) => `${v} as ${renderModuleType(t)}`,
       // A list column of ids is `text().array()`: its items are plain strings.
-      id: (t) => (v) => `${T.Ids}.${t.targetName}Id(${v})`,
+      id: (t) => (v) => `${T.Ids}.${idTypeName(t)}Id(${v})`,
       enum: sameElement,
       valueobject: sameElement,
     },

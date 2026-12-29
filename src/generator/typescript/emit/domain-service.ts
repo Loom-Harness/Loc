@@ -33,6 +33,7 @@ import type {
   DomainServiceOperationIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { walkStmtsDeep } from "../../../ir/util/walk.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
@@ -98,7 +99,7 @@ function serviceType(t: TypeIR, ctx: BoundedContextIR): string {
     if (kind !== "entity") return refType(tsNamed(barrel("value-objects"), name));
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (agg) return readOnlyRow(agg, ctx);
-    return refType(tsNamed(entityModule(name, ctx), name));
+    return refType(tsNamed(entityModule(name, ctx), eventIdent(name)));
   });
 }
 

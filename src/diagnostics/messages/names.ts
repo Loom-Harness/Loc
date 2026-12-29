@@ -22,9 +22,6 @@ export const messages = {
   "loom.foreign-name-clash": (p: { name: unknown; here: unknown; context: unknown }) =>
     `Context '${p.here}' declares its own '${p.name}' and also uses the type '${p.context}.${p.name}'. ` +
     `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
-  "loom.foreign-name-clash#id": (p: { name: unknown; here: unknown; context: unknown }) =>
-    `Context '${p.here}' declares its own '${p.name}' and also refers to '${p.context}.${p.name} id'. ` +
-    `Its foreign key would reference the '${p.name}' of '${p.here}'. Rename one of them.`,
   "loom.foreign-name-clash#two-foreign": (p: {
     name: unknown;
     here: unknown;
@@ -33,46 +30,16 @@ export const messages = {
   }) =>
     `Context '${p.here}' uses both the type '${p.first}.${p.name}' and the type '${p.context}.${p.name}'. ` +
     `Both would be generated as '${p.name}' in '${p.here}'. Rename one of them.`,
-  // The code of a context, and of a deployable, holds one event of a name.
-  "loom.foreign-name-clash#local-event": (p: { name: unknown; here: unknown; context: unknown }) =>
-    `Context '${p.here}' declares its own event '${p.name}' and also subscribes to '${p.context}.${p.name}'. ` +
-    `The code of a context holds one event '${p.name}', so a handler for one would run for the other. ` +
-    `Rename one of the two events.`,
-  "loom.foreign-name-clash#two-events": (p: {
-    name: unknown;
-    here: unknown;
-    first: unknown;
-    context: unknown;
-  }) =>
-    `Context '${p.here}' subscribes to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
-    `The code of a context holds one event '${p.name}', so a handler for one would run for the other. ` +
-    `Rename one of the two events.`,
-  "loom.foreign-name-clash#hosted-events": (
-    p: Record<"name" | "deployable" | "listener" | "context" | "other", unknown>,
+  "loom.foreign-name-clash#prefixed": (
+    p: Record<"deployable" | "decl" | "given" | "taken", unknown>,
   ) =>
-    `Deployable '${p.deployable}' hosts '${p.listener}', which listens to '${p.context}.${p.name}', ` +
-    `and also handles '${p.other}.${p.name}'. The code there holds one event '${p.name}', ` +
-    `so '${p.listener}'s listener would run for both. Rename one of the two events.`,
+    `Deployable '${p.deployable}' holds two declarations of one name, so it generates '${p.decl}' as ` +
+    `'${p.given}', and '${p.taken}' has that name already. Rename '${p.decl}' or '${p.taken}'.`,
   "loom.foreign-name-clash#link-event": (
     p: Record<"name" | "here" | "context" | "aggregate", unknown>,
   ) =>
     `Context '${p.here}' declares its own event '${p.name}', the name of an event the partnership ` +
     `'${p.context}.${p.aggregate}' raises. Rename the event of '${p.here}'.`,
-  "loom.foreign-name-clash#relayed-events": (
-    p: Record<"name" | "ui" | "context" | "relay" | "other", unknown>,
-  ) =>
-    `ui '${p.ui}' listens to '${p.context}.${p.name}' through '${p.relay}', where '${p.name}' is ` +
-    `'${p.other}.${p.name}'. A live event arrives under the bare name '${p.name}', so the handler ` +
-    `would run for the other event. Rename one of the two events.`,
-  "loom.foreign-name-clash#ui-events": (p: {
-    name: unknown;
-    ui: unknown;
-    first: unknown;
-    context: unknown;
-  }) =>
-    `ui '${p.ui}' listens to both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
-    `A live event arrives under the bare name '${p.name}', so each handler would run for both. ` +
-    `Rename one of the two events.`,
   "loom.foreign-name-clash#ui-types": (p: Record<"name" | "ui" | "first" | "context", unknown>) =>
     `ui '${p.ui}' uses both '${p.first}.${p.name}' and '${p.context}.${p.name}'. ` +
     `Both would be generated as '${p.name}' in the frontend. Rename one of them.`,

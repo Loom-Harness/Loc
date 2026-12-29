@@ -149,7 +149,7 @@ import {
 } from "../util/principal.js";
 import { serviceSlug } from "../util/service-slug.js";
 import { routeSegmentFor } from "../util/storage-names.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
+import { contextForEmission, namedView, systemForEmission } from "./deployable-view.js";
 import { operationRules } from "./openapi-rules.js";
 
 type Schema = Record<string, unknown>;
@@ -1504,7 +1504,7 @@ function renderSystemOpenApiIn(sys: EnrichedDeclaredSystemIR): Map<string, strin
   for (const d of sys.deployables) {
     if (d.gathers !== undefined || !descriptorFor(d.platform).needsDb) continue;
     const want = new Set(d.contextNames);
-    const view = deployableView(sys, d);
+    const view = namedView(sys, d);
     const hosted = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))

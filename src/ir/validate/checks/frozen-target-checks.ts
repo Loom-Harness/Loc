@@ -130,6 +130,7 @@ import { commandCreateEntryResult, commandStarts } from "../../util/workflow-com
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { foreignExists, guardedOpCalls } from "./exists-checks.js";
+import { sharedNameUses } from "./shared-name-checks.js";
 import type { ConstructUse } from "./target-capability-checks.js";
 import { mountedUis } from "./ui-framework-checks.js";
 
@@ -611,6 +612,12 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         origin: d.origin,
       }));
     },
+  },
+  "name:shared@deployable": {
+    label: "a declaration whose name another one in the same deployable has too",
+    // The deployable's own fact, reported once.
+    backend: (ctx, sys, d) => (ctx.name === d.contextNames[0] ? sharedNameUses(sys, d) : []),
+    ui: (_ui, sys, d) => sharedNameUses(sys, d),
   },
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",

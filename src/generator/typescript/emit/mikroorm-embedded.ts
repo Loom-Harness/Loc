@@ -19,6 +19,7 @@ import { directParentName } from "../../../ir/util/containment-parent.js";
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
+import { idTypeName } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
@@ -102,7 +103,7 @@ function embeddedHydrateLocals(
   const out: string[] = [];
   for (const f of agg.fields) {
     if (!isRefCollectionType(f.type)) continue;
-    const target = f.type.element.targetName;
+    const target = idTypeName(f.type.element);
     out.push(
       `${indent}const ${storedLocal(f.name)} = ((${rowVar}.${f.name} ?? []) as string[]).map((s) => ${T.Ids}.${target}Id(s));`,
     );

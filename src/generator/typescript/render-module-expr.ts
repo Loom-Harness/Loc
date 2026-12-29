@@ -1,4 +1,5 @@
 import type { BoundedContextIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { eventIdent } from "../../ir/util/view-names.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { readOnlyRow } from "./gates-builder.js";
@@ -42,7 +43,7 @@ export function renderModuleType(
 ): string {
   return renderTsType(t, (kind, name) => {
     const module = kind === "entity" ? entityHome?.(name) : home(name);
-    return module === undefined ? name : refType(tsNamed(module, name));
+    return module === undefined ? eventIdent(name) : refType(tsNamed(module, eventIdent(name)));
   });
 }
 

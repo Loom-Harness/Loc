@@ -4,6 +4,7 @@ import { type DeclaredLayout, layoutOfAggregate } from "../../language/binding-l
 import { builtinsFor, contextMembers } from "../../language/builtin-libraries.js";
 import { setComposedRoles } from "../../language/catalogue.js";
 import { headerCalls } from "../../language/decl-header.js";
+import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
   Api,
@@ -1796,6 +1797,7 @@ function objectLitToVoCtor(obj: ObjectLit, vo: ValueObject, env: Env): ExprIR {
   return {
     kind: "call",
     callKind: "value-object-ctor",
+    ...foreignContextOf(vo, env.ctx),
     name: vo.name,
     args,
     argNames: props.map((p) => p.name),

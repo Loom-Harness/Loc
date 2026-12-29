@@ -3,7 +3,8 @@
 //
 //   - a bare name two contexts declare does not say which is meant (`loom.ambiguous-ui-type`; for
 //     a builder `checkBuilderCallType` says it);
-//   - two of one name in one ui are one name in the generated app (`loom.foreign-name-clash`);
+//   - two of one name in one ui are one name in the generated app (`loom.foreign-name-clash`),
+//     except enums and value objects, which the backend tells apart (`isRenamed`);
 //   - a type of a context no backend of the ui hosts has no declaration there
 //     (`loom.ui-type-not-served`).
 //
@@ -30,6 +31,7 @@ import {
 } from "../generated/ast.js";
 import { uiHosts } from "../ui-hosts.js";
 import { contextValueObjects, inFrontendDecl } from "../ui-value-object.js";
+import { isRenamed } from "./foreign-names.js";
 import { modelContents } from "./model-contents.js";
 
 const isUiType = (n: AstNode): n is AstNode & { name: string } =>
@@ -51,7 +53,7 @@ export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): v
     const use = node.$cstNode && inFrontendDecl(node) ? typeUse(node) : undefined;
     return use ? [use] : [];
   });
-  const clashes = new Map<Ui, Map<string, BoundedContext>>();
+  const clashes = new Map<Ui, Map<string, { context: BoundedContext; renamed: boolean }>>();
   let named: Map<string, Set<string>> | undefined;
   for (const { node, property, target, bare } of uses) {
     const home = homeOf(target);
@@ -95,17 +97,17 @@ export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): v
       continue;
     }
     if (!ui) continue;
-    const held = clashes.get(ui) ?? new Map<string, BoundedContext>();
+    const held = clashes.get(ui) ?? new Map();
     clashes.set(ui, held);
-    const first = held.get(name) ?? home;
+    const first = held.get(name) ?? { context: home, renamed: isRenamed(target) };
     held.set(name, first);
-    if (first.name !== context)
+    if (first.context.name !== context && !(first.renamed && isRenamed(target)))
       report(
         "loom.foreign-name-clash",
         diagMessage("loom.foreign-name-clash#ui-types", {
           name,
           ui: ui.name,
-          first: first.name,
+          first: first.context.name,
           context,
         }),
       );

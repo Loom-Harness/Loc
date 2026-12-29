@@ -2202,7 +2202,10 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
         (slotTypes.get(field)?.kind === "optional" ? lit("null", "null") : undefined)
       );
     };
-    return completeValueObjectArgs(call, fieldNames, omitted);
+    return {
+      ...completeValueObjectArgs(call, fieldNames, omitted),
+      ...foreignContextOf(vo, env.ctx),
+    };
   }
   const ent = findEntityByName(env, name);
   if (ent && isEntityPart(ent)) {
@@ -2314,6 +2317,7 @@ function lowerWithExpr(expr: WithExpr, env: Env): ExprIR {
       ? {
           kind: "call",
           callKind: "value-object-ctor",
+          ...foreignContextOf(decl, contextAround(expr, env)),
           name: decl.name,
           args: built.map((f) => f.value),
           argNames: built.map((f) => f.name),

@@ -33,6 +33,7 @@ import type {
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
 import { valueCollectionsFor } from "../../ir/util/value-collections.js";
+import { targetTypeName } from "../../ir/util/view-names.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
 import { indent, lines } from "../../util/code-builder.js";
 import { refuseOutOfVocabulary } from "../_expr/target.js";
@@ -496,7 +497,7 @@ function txCallbackBody(
     const targetCol = joinColumnName(assoc.targetFk);
     return [
       `      const ${storedLocal(assoc.fieldName)}Rows = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, id)).orderBy(${T.schema}.${joinConst}.${targetCol});`,
-      `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${assoc.targetAgg}Id(r.id));`,
+      `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${targetTypeName(assoc)}Id(r.id));`,
     ];
   });
   return [

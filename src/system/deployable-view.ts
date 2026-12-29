@@ -26,6 +26,7 @@ import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
 } from "../ir/plan/query-projection-reads.js";
+import { withSharedNames } from "../ir/plan/shared-names.js";
 import type {
   ApiIR,
   BoundedContextIR,
@@ -33,7 +34,7 @@ import type {
   EnrichedDeclaredSystemIR,
   EnrichedSystemIR,
 } from "../ir/types/loom-ir.js";
-import { refuseTenancyRead } from "../ir/util/tenancy-view.js";
+import { deployableView, refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import { mountedUis } from "../ir/validate/checks/ui-framework-checks.js";
 import { frozenUiTarget } from "../platform/frozen-ui.js";
 import { factsFor } from "../platform/metadata.js";
@@ -41,13 +42,23 @@ import { factsFor } from "../platform/metadata.js";
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
   factsFor(d.platform)?.frozen === true;
 
-/** A tenancy's view of the system as `d` renders it: a live target reads the
- *  authorization predicates with the absent-claim rule written into them, and
+const rendersFrozen = (sys: EnrichedSystemIR, d: DeployableIR): boolean =>
+  isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
+
+/** `sys` as `d`'s tenancy sees it, each declaration by the name `d`'s code and
+ *  wire contract give it (`src/ir/plan/shared-names.ts`).  A frozen target holds
+ *  no two of a name: `loom.target-frozen-unsupported` refuses the model. */
+export function namedView(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = deployableView(sys, d);
+  return rendersFrozen(view, d) ? view : withSharedNames(view, d);
+}
+
+/** The system as `d` renders it: a live target reads
+ *  the authorization predicates with the absent-claim rule written into them, and
  *  the implicit conversions between `int`, `long` and `decimal` written out. */
-export function viewForEmission(sys: EnrichedSystemIR, d: DeployableIR): EnrichedSystemIR {
-  const frozen =
-    isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
-  return frozen ? sys : withLongWidenings(claimAwareView(sys));
+export function viewForEmission(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = namedView(sys, d);
+  return rendersFrozen(view, d) ? view : withLongWidenings(claimAwareView(view));
 }
 
 /** `ctx` as deployable `d` emits it, `apis` being the system's apis. */

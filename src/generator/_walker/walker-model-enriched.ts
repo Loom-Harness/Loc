@@ -206,6 +206,10 @@ function buildModel(opts: {
     contextOfProjection: (name) =>
       contexts.find((c) => c.projections.some((p) => p.name === name))?.name,
     modelTextOwner: (typeName, home) => modelTextContextOf(typeName, home && bcOf(home), contexts),
+    modelTextType: (typeName, home) => ({
+      ctx: modelTextContextOf(typeName, home && bcOf(home), contexts),
+      type: typeName,
+    }),
     formSpecEnv: (home) =>
       formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),
   };

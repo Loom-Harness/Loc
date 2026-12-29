@@ -44,7 +44,15 @@ export function inboxClaimSql(
   eventId: string,
   returning: boolean,
   tables: SystemTables,
+  /** Some event here is named with its context, beside a namesake: a claim made
+   *  while the event was the only one of its name has the consumer key without it,
+   *  and still counts. */
+  namesakes = false,
 ): string {
+  if (namesakes) {
+    const t = tables.ref("inbox");
+    return `insert into ${t} (consumer, event_id, received_at) select v.c, v.e, now() from (values (${consumer}::text, ${eventId}::text)) v(c, e) where not exists (select 1 from ${t} i where i.event_id = v.e and i.consumer = regexp_replace(v.c, '[.][^./]+([.][^./]+)$', '\\1')) on conflict do nothing${returning ? " returning event_id" : ""}`;
+  }
   return `insert into ${tables.ref("inbox")} (consumer, event_id, received_at) values (${consumer}, ${eventId}, now()) on conflict do nothing${returning ? " returning event_id" : ""}`;
 }
 

@@ -14,6 +14,7 @@
  */
 
 import type { TypeIR } from "../types/loom-ir.js";
+import { declaredEvent, idTypeName } from "../util/view-names.js";
 
 /** The unit variant of an absence: `T?` inside a union contributes `none`. */
 const OPTION_NONE: TypeIR = { kind: "none" };
@@ -70,11 +71,13 @@ export function isScalarVariant(t: TypeIR): boolean {
 export function variantTag(t: TypeIR): string {
   switch (t.kind) {
     case "entity":
+      // An event keeps its declared name wherever it is on the wire.
+      return t.declKind === "event" ? declaredEvent(t.name) : t.name;
     case "valueobject":
     case "enum":
       return t.name;
     case "id":
-      return `${t.targetName}Id`;
+      return `${idTypeName(t)}Id`;
     case "primitive":
       return t.name;
     case "none":

@@ -458,7 +458,7 @@ function emitSystem(
   for (const [path, text] of renderSystemBriefs(sys, documents)) out.set(path, text);
   for (const d of sys.deployables) {
     // The project is rendered from the system as `d`'s tenancy sees it.
-    const view = viewForEmission(deployableView(sys, d), d);
+    const view = viewForEmission(sys, d);
     const dSys = systemForEmission(view, d);
     const hosted = collectContextsFor(d, view.subdomains, view.apis);
     const contexts = descriptorFor(d.platform).isFrontend

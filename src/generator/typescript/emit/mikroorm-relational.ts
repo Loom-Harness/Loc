@@ -30,6 +30,7 @@ import { discriminatorValue, tableOwnerName } from "../../../ir/util/inheritance
 import { isRefCollectionType } from "../../../ir/util/ref-collection.js";
 import { defaultSortOrder, sortableFields } from "../../../ir/util/sortable-fields.js";
 import { isValueCollectionType } from "../../../ir/util/value-collections.js";
+import { targetTypeName } from "../../../ir/util/view-names.js";
 import {
   builtinDescriptor,
   runtimeTableStore,
@@ -133,10 +134,10 @@ function assocMapLoadLines(
     const map = `${storedLocal(a.fieldName)}ByOwner`;
     return [
       `${indent}const ${rows} = ${ids}.length === 0 ? [] : await ${emVar}.find(${jc}, { ${oc}: { $in: ${ids} } }, { orderBy: { ${oc}: "asc", ${tc}: "asc" } });`,
-      `${indent}const ${map} = new Map<string, ${TT.Ids}.${a.targetAgg}Id[]>();`,
+      `${indent}const ${map} = new Map<string, ${TT.Ids}.${targetTypeName(a)}Id[]>();`,
       `${indent}for (const jr of ${rows}) {`,
       `${indent}  const list = ${map}.get(jr.${oc}) ?? [];`,
-      `${indent}  list.push(${T.Ids}.${a.targetAgg}Id(jr.${tc}));`,
+      `${indent}  list.push(${T.Ids}.${targetTypeName(a)}Id(jr.${tc}));`,
       `${indent}  ${map}.set(jr.${oc}, list);`,
       `${indent}}`,
     ];
@@ -165,7 +166,7 @@ function assocInlineLoadLines(
     const jc = rowRef(joinRowClassOf(a));
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
-    return `${indent}const ${storedLocal(a.fieldName)} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${a.targetAgg}Id(jr.${tc}));`;
+    return `${indent}const ${storedLocal(a.fieldName)} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${targetTypeName(a)}Id(jr.${tc}));`;
   });
 }
 

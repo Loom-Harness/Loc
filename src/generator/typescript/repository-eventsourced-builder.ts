@@ -14,6 +14,7 @@ import type {
 import { findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { tenantFieldName } from "../../ir/util/tenant-field.js";
+import { declaredEvent, eventIdent } from "../../ir/util/view-names.js";
 import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -226,7 +227,7 @@ export function buildEventSourcedRepositoryFile(
     `        streamType: "${streamType}",`,
     `        streamId: aggregate.id as string,`,
     `        version: ++version,`,
-    `        type: event.type,`,
+    `        type: ${streamTypeOf(streamEvents)},`,
     `        data: eventToData(event),`,
     ...(tenancy ? [`        ...meta,`] : []),
     `      }));`,
@@ -416,6 +417,13 @@ function eventSourcedFindMethod(
 
 // --- stream (de)serialisers -----------------------------------------------
 
+/** The stream row's \`type\` of the raised \`event\`: a stream is one context's, so it keeps the
+ *  declared name where the deployable tells the event apart by its context. */
+export const streamTypeOf = (events: readonly { readonly name: string }[]): string =>
+  events.some((e) => declaredEvent(e.name) !== e.name)
+    ? `event.type.slice(event.type.lastIndexOf(".") + 1)`
+    : "event.type";
+
 export function eventToDataFn(events: EventIR[], ctx: EnrichedBoundedContextIR): string {
   const arms = events.flatMap((e) => {
     const entries = e.fields.map(
@@ -448,9 +456,9 @@ export function rowToEventFn(events: EventIR[], ctx: EnrichedBoundedContextIR): 
     ];
     const dType = e.fields.map((f) => `${f.name}: ${docFieldType(f.type, ctx)}`).join("; ");
     return [
-      `    case ${JSON.stringify(e.name)}: {`,
+      `    case ${JSON.stringify(declaredEvent(e.name))}: {`,
       `      const d = data as { ${dType} };`,
-      `      return { ${entries.join(", ")} } as ${TT.Events}.${e.name};`,
+      `      return { ${entries.join(", ")} } as ${TT.Events}.${eventIdent(e.name)};`,
       `    }`,
     ];
   });

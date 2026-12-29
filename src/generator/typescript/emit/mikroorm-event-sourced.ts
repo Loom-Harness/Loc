@@ -14,6 +14,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { findUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { canonicalDestroy } from "../../../ir/util/canonical-lifecycle.js";
+import { declaredEvent, eventIdent } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
@@ -33,6 +34,7 @@ import {
   pagedReturnType,
   serializeField,
 } from "../repository-document-builder.js";
+import { streamTypeOf } from "../repository-eventsourced-builder.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
@@ -105,9 +107,9 @@ export function renderMikroEventSourcedRepository(
     ];
     const dType = e.fields.map((f) => `${f.name}: ${docFieldType(f.type, ctx)}`).join("; ");
     return [
-      `    case ${JSON.stringify(e.name)}: {`,
+      `    case ${JSON.stringify(declaredEvent(e.name))}: {`,
       `      const d = data as { ${dType} };`,
-      `      return { ${entries.join(", ")} } as ${TT.Events}.${e.name};`,
+      `      return { ${entries.join(", ")} } as ${TT.Events}.${eventIdent(e.name)};`,
       "    }",
     ];
   });
@@ -216,7 +218,7 @@ export function renderMikroEventSourcedRepository(
         `      r.streamType = "${streamType}";`,
         "      r.streamId = streamId;",
         "      r.version = version;",
-        "      r.type = event.type;",
+        `      r.type = ${streamTypeOf(streamEvents)};`,
         "      r.data = eventToData(event);",
         "      r.occurredAt = new Date();",
         "      em.persist(r);",

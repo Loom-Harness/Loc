@@ -18,6 +18,7 @@
 import { COPY_WITH, LIST_PLUS_ITEM } from "../../util/collection-ops.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { intrinsicFor } from "../../util/intrinsics.js";
+import { variantTag } from "../stdlib/unions.js";
 import type { BoundedContextIR, ExprIR, TypeIR } from "../types/loom-ir.js";
 import { portCallOf } from "./ports.js";
 
@@ -393,7 +394,7 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
       const a = at.answers && present(at.answers);
       const variant =
         a?.kind === "union"
-          ? a.variants.find((v) => "name" in v && v.name === n.variantTag)
+          ? a.variants.find((v) => "name" in v && variantTag(v) === n.variantTag)
           : undefined;
       return value("value", variant ?? at.answers);
     }

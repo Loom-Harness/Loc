@@ -82,6 +82,9 @@ const SORTED = [
    *  `eventHomes` (`src/ir/util/event-key.ts`), and a broker consumer passes over
    *  the other one. */
   "event:namesake@deployable",
+  /** Two enums, value objects, ids or events of one name in one deployable
+   *  (`src/ir/plan/shared-names.ts`). */
+  "name:shared@deployable",
   /** `exists <Agg>` over an aggregate of another context on the same database:
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */

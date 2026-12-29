@@ -34,6 +34,7 @@
 //     will be lost.  No source today exercises that path.
 // ---------------------------------------------------------------------------
 
+import { idTypeName } from "../util/view-names.js";
 import type { EntityDeclKind, TypeIR } from "./loom-ir.js";
 
 /** Which side of the wire contract a field appears on.  `request`
@@ -238,11 +239,11 @@ export function wireTypeInfo(t: TypeIR, dir: WireDirection): WireTypeInfo {
       };
     case "id":
       return {
-        base: cur.targetName,
+        base: idTypeName(cur),
         refKind: "id",
         isCollection: collection,
         isNullable: nullable,
-        idTarget: cur.targetName,
+        idTarget: idTypeName(cur),
         dir,
       };
     case "enum":

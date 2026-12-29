@@ -23,7 +23,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { backendClaimsReplicatedDeliveries, backendListenersDurable } from "../util/channels.js";
-import { carriedKeys, eventKey, listenedEvents } from "../util/event-key.js";
+import { carriedKeys, eventKey, heardIn, heardKey } from "../util/event-key.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -135,9 +135,7 @@ export function ephemeralOnlyEvents(contexts: readonly BoundedContextIR[]): Set<
 /** The names, on this deployable, of the events its listeners hear.  One name is
  *  one event there (`src/ir/util/event-key.ts`). */
 const listenedNames = (contexts: readonly BoundedContextIR[]): Set<string> =>
-  new Set(contexts.flatMap((c) => [...listenedEvents(c)]).map(nameOfKey));
-
-const nameOfKey = (key: string): string => key.slice(key.indexOf(".") + 1);
+  new Set(contexts.flatMap(heardIn).map((h) => h.event));
 
 /** The events delivered through the outbox for no reason but a listener: every
  *  event a hosted in-process listener consumes that no wired binding carries
@@ -162,9 +160,13 @@ export function listenerDurableEvents(
     ),
   );
   const ephemeralOnly = ephemeralOnlyEvents(system.sys.subdomains.flatMap((d) => d.contexts));
-  const consumed = contexts.flatMap((c) => [...listenedEvents(c)]);
+  const consumed = contexts.flatMap((c) =>
+    heardIn(c).map((h) => ({ name: h.event, key: heardKey(h, c.name) })),
+  );
   return new Set(
-    consumed.filter((key) => !brokerEvents.has(key) && !ephemeralOnly.has(key)).map(nameOfKey),
+    consumed
+      .filter(({ key }) => !brokerEvents.has(key) && !ephemeralOnly.has(key))
+      .map(({ name }) => name),
   );
 }
 

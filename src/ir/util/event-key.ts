@@ -5,10 +5,9 @@
 // broker envelope carries.  A listener's key comes from its reference
 // (`eventContext`, the listener's own context when it names none).
 //
-// Inside one deployable a bare name is enough: generated code holds one event
-// type per name, and `loom.hosted-type-name-collision` and
-// `loom.foreign-name-clash` refuse a deployable that would need two.
-// `eventHomes` says which declaration that one is.
+// Inside one deployable a name is enough: where it holds two events of one name,
+// its view names both by context (`src/ir/plan/shared-names.ts`).  `eventHomes`
+// says which declaration a name is.
 
 import type {
   BoundedContextIR,
@@ -18,9 +17,10 @@ import type {
   UiIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { qualifiedEvent } from "./view-names.js";
 
 /** `<Context>.<Event>`. */
-export const eventKey = (context: string, event: string): string => `${context}.${event}`;
+export const eventKey = qualifiedEvent;
 
 /** An event as a listener names it. */
 export interface HeardEvent {
@@ -45,17 +45,23 @@ function heardByWorkflow(wf: WorkflowIR): HeardEvent[] {
   ];
 }
 
+const reacted = (ctx: BoundedContextIR): HeardEvent[] =>
+  (ctx.workflows ?? []).flatMap(heardByWorkflow);
+
+/** Every event a listener of `ctx` hears, as it names it: reactors, event-started
+ *  `create`s and projection folds. */
+export const heardIn = (ctx: BoundedContextIR): HeardEvent[] => [
+  ...reacted(ctx),
+  ...(ctx.projections ?? []).flatMap((p) => p.handlers),
+];
+
 /** The keys of the events `ctx`'s workflows react to or start on. */
 export const reactedEvents = (ctx: BoundedContextIR): Set<string> =>
-  new Set((ctx.workflows ?? []).flatMap(heardByWorkflow).map((h) => heardKey(h, ctx.name)));
+  new Set(reacted(ctx).map((h) => heardKey(h, ctx.name)));
 
-/** The keys of every event a listener of `ctx` hears: reactors, event-started
- *  `create`s and projection folds. */
+/** The keys of every event a listener of `ctx` hears. */
 export const listenedEvents = (ctx: BoundedContextIR): Set<string> =>
-  new Set([
-    ...reactedEvents(ctx),
-    ...(ctx.projections ?? []).flatMap((p) => p.handlers.map((h) => heardKey(h, ctx.name))),
-  ]);
+  new Set(heardIn(ctx).map((h) => heardKey(h, ctx.name)));
 
 /** The events the channels of `ctx` that `of` picks carry, by key.  A channel carries events of its
  *  own context only. */
@@ -103,11 +109,15 @@ function relayedUis(
 export const relayedEvents = (
   sys: Pick<SystemIR, "deployables" | "uis">,
   dep: Pick<DeployableIR, "name">,
-): Set<string> =>
-  new Set(
-    relayedUis(sys, dep).flatMap((u) =>
-      (u.notifications ?? []).map((n) => eventKey(n.contextName, n.eventType)),
-    ),
+): Set<string> => new Set(relayedTo(sys, dep).map((h) => eventKey(h.eventContext, h.event)));
+
+/** The same events, as the browsers name them. */
+export const relayedTo = (
+  sys: Pick<SystemIR, "deployables" | "uis">,
+  dep: Pick<DeployableIR, "name">,
+): Required<HeardEvent>[] =>
+  relayedUis(sys, dep).flatMap((u) =>
+    (u.notifications ?? []).map((n) => ({ event: n.eventType, eventContext: n.contextName })),
   );
 
 /** The context each event name stands for on the deployable `dep`: the one that
@@ -121,13 +131,11 @@ export function eventHomes(
     .flatMap((s) => s.contexts)
     .filter((c) => dep.contextNames.includes(c.name));
   const homes = new Map<string, string>();
-  const add = (key: string): void => {
-    const dot = key.indexOf(".");
-    const name = key.slice(dot + 1);
-    if (!homes.has(name)) homes.set(name, key.slice(0, dot));
+  const add = (context: string, name: string): void => {
+    if (!homes.has(name)) homes.set(name, context);
   };
-  for (const c of hosted) for (const e of c.events) add(eventKey(c.name, e.name));
-  for (const c of hosted) for (const key of listenedEvents(c)) add(key);
-  for (const key of relayedEvents(sys, dep)) add(key);
+  for (const c of hosted) for (const e of c.events) add(c.name, e.name);
+  for (const c of hosted) for (const h of heardIn(c)) add(h.eventContext ?? c.name, h.event);
+  for (const h of relayedTo(sys, dep)) add(h.eventContext, h.event);
   return homes;
 }

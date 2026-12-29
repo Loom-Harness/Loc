@@ -126,6 +126,8 @@ export interface AssociationIR {
   targetAgg: string;
   /** The context declaring it, where that is not the owner's. */
   targetContext?: string;
+  /** See the `id` type's `typeName`. */
+  targetTypeName?: string;
   /** Join-table name, `snake(owner)_snake(field)` — distinct per
    * field even when several fields target the same aggregate. */
   joinTable: string;

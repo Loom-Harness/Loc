@@ -10,6 +10,9 @@ import { renderModuleExpr } from "../../../../generator/typescript/render-module
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
+  type BareRow,
+  bareEventRows,
+  bareRows,
   DELIVERY_ENVELOPE,
   type DeliveryRow,
   deliveryClaimByIdSql,
@@ -18,12 +21,14 @@ import {
   type ListenerOrderKey,
   parkedCountSql,
   parkUndestinedSql,
+  settleBareRowsSql,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import { eventAsKey, eventIdent } from "../../../../ir/util/view-names.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -51,7 +56,7 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
   // An event with no field names nothing the cast could overlap on, so its tag
   // is written out (TS2352 otherwise).
   const tag = declared.length === 0 ? [`type: ${JSON.stringify(event)}`] : [];
-  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${eventIdent(event)})`;
 }
 
 /** The checks a stored event passes before a listener sees it.  A row of an
@@ -268,7 +273,14 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
+    out.push(
+      ...emitMikroOutboxMachinery(
+        captured,
+        redeliver,
+        settles,
+        bareEventRows(durable).map((r) => settleBareRowsSql(r, tables)),
+      ),
+    );
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
@@ -315,6 +327,7 @@ export function emitOutboxMachinery(
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
       tenantBoundDestinations(delivery, contexts),
+      bareRows(delivery),
     ),
   );
   return out;
@@ -357,7 +370,7 @@ function emitDeliveryTable(
     out.push(`const ${name}: Readonly<Record<string, readonly DeliveryTarget[]>> = {`);
     for (const [event, rows] of all) {
       if (rows.length === 0) continue;
-      out.push(`  ${event}: [`);
+      out.push(`  ${eventAsKey(event)}: [`);
       for (const r of rows) {
         const key = r.orderKey ? `, key: ${renderDeliveryKey(r.orderKey, event)}` : "";
         out.push(
@@ -379,7 +392,7 @@ function emitDeliveryTable(
   out.push(`const FRAME_DESTINATION: Readonly<Record<string, string>> = {`);
   for (const [event, rows] of raisedRows) {
     const frame = frameDestination(rows);
-    if (frame !== undefined) out.push(`  ${event}: ${JSON.stringify(frame)},`);
+    if (frame !== undefined) out.push(`  ${eventAsKey(event)}: ${JSON.stringify(frame)},`);
   }
   out.push(`};`);
   out.push(``);
@@ -436,7 +449,7 @@ function renderDeliveryKey(key: ListenerOrderKey, event: string): string {
   const body =
     key.kind === "field" ? `${param}.${key.field}` : renderExprWithParams(key.expr, new Map());
   const bound = key.kind === "expr" ? exprParamNames(key.expr) : [param];
-  return `(__e) => { ${bound.map((b) => `const ${b} = __e as ${TT.Events}.${event};`).join(" ")} return ${body}; }`;
+  return `(__e) => { ${bound.map((b) => `const ${b} = __e as ${TT.Events}.${eventIdent(event)};`).join(" ")} return ${body}; }`;
 }
 
 /** The parameter names an order-key expression reads (the listener's event
@@ -495,6 +508,7 @@ function emitDeliveryRelay(
   entersTenants: boolean,
   /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
   tenantBound: ReadonlyMap<string, string>,
+  bare: readonly BareRow[],
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -508,6 +522,11 @@ function emitDeliveryRelay(
   out.push(``);
   out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1", tables))};`);
   out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql(tables))};`);
+  if (bare.length > 0)
+    out.push(
+      `/** Rows written before an event here had a namesake. */`,
+      `const SETTLE_BARE_ROWS = ${JSON.stringify(bare.map((r) => settleBareRowsSql(r, tables)))};`,
+    );
   const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
   if (pinned.length > 0) {
     out.push(
@@ -632,6 +651,10 @@ function emitDeliveryRelay(
     ),
   );
   out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
+  if (bare.length > 0)
+    out.push(
+      `      for (const settle of SETTLE_BARE_ROWS) await db.execute(${T.sql}.raw(settle));`,
+    );
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
@@ -710,6 +733,8 @@ function emitMikroOutboxMachinery(
   captured: string,
   redeliver: (indent: string) => string[],
   settles: boolean,
+  /** The statements for rows written before an event here had a namesake. */
+  bare: readonly string[],
 ): string[] {
   const ROW = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
   const [settle, settled] = settlingUnit(settles);
@@ -762,6 +787,13 @@ function emitMikroOutboxMachinery(
     `  };`,
     `}`,
     ``,
+    ...(bare.length === 0
+      ? []
+      : [
+          `/** Rows written before an event here had a namesake. */`,
+          `const SETTLE_BARE_ROWS = ${JSON.stringify(bare)};`,
+          ``,
+        ]),
     `export function startOutboxRelay(`,
     `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
@@ -779,6 +811,9 @@ function emitMikroOutboxMachinery(
     `    try {`,
     `      const em = db.fork();`,
     ...outboxPurgeStep(`em.nativeDelete(${ROW}, { dispatchedAt: { $lt: cutoff } })`),
+    ...(bare.length === 0
+      ? []
+      : [`      for (const settle of SETTLE_BARE_ROWS) await em.getConnection().execute(settle);`]),
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,

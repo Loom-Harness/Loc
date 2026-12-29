@@ -29,6 +29,7 @@ import { authModule, barrel, obsModule } from "../../../generator/typescript/lay
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import type { EventIR, FieldIR, TimerSourceIR } from "../../../ir/types/loom-ir.js";
+import { idTypeName } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
 
@@ -39,7 +40,7 @@ import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
  *  type-safe zero. */
 function tickFieldValue(field: FieldIR, at: string): string {
   const t = field.type;
-  if (t.kind === "id") return `${T.Ids}.new${t.targetName}Id()`;
+  if (t.kind === "id") return `${T.Ids}.new${idTypeName(t)}Id()`;
   if (t.kind === "primitive") {
     switch (t.name) {
       case "datetime":

@@ -13,6 +13,7 @@ import {
 import {
   eventToDataFn,
   rowToEventFn,
+  streamTypeOf,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
@@ -30,6 +31,7 @@ import type {
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Hono (workflow-and-applier.md A2-S5b) — the saga
@@ -219,7 +221,9 @@ export function emitWorkflowFoldHelpers(
   out.push(`  switch (ev.type) {`);
   for (const ap of wf.appliers ?? []) {
     out.push(`    case ${JSON.stringify(ap.event)}: {`);
-    out.push(`      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as ${TT.Events}.${ap.event};`);
+    out.push(
+      `      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as ${TT.Events}.${eventIdent(ap.event)};`,
+    );
     out.push(`      void ${DOMAIN_NAMES.ts.binding(ap.param)};`);
     for (const s of ap.statements) out.push(renderApplierStmt(s, "      "));
     out.push(`      break;`);
@@ -356,7 +360,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`    streamType: "${streamType}",`);
   out.push(`    streamId: ${streamId},`);
   out.push(`    version: ++version,`);
-  out.push(`    type: event.type,`);
+  out.push(`    type: ${streamTypeOf(wf.appliers.map((a) => ({ name: a.event })))},`);
   out.push(`    data: eventToData(event),`);
   if (rowScope) out.push(`    ${rowScope.field}: tenant,`);
   out.push(`  }));`);

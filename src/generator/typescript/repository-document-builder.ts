@@ -17,6 +17,7 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
+import { idTypeName } from "../../ir/util/view-names.js";
 import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
@@ -803,7 +804,7 @@ export function deserializeField(
     if (t.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-read", accessor);
     return accessor;
   }
-  if (t.kind === "id") return `${T.Ids}.${t.targetName}Id(${accessor})`;
+  if (t.kind === "id") return `${T.Ids}.${idTypeName(t)}Id(${accessor})`;
   if (t.kind === "enum") return `${accessor} as ${renderModuleType(t)}`;
   if (t.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, t.name);
@@ -815,7 +816,7 @@ export function deserializeField(
   }
   if (t.kind === "array") {
     if (t.element.kind === "id") {
-      return `(${accessor} ?? []).map((s: string) => ${T.Ids}.${t.element.targetName}Id(s))`;
+      return `(${accessor} ?? []).map((s: string) => ${T.Ids}.${idTypeName(t.element)}Id(s))`;
     }
     return `(${accessor} ?? []).map((x) => ${deserializeField(t.element, "x", ctx)})`;
   }

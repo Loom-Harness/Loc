@@ -34,6 +34,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { declaredEvent } from "../util/view-names.js";
 import type { BrokerBinding } from "./channel-bindings.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
@@ -316,6 +317,70 @@ export function deliveryClaimByIdSql(tables: SystemTables): string {
  *  they surface as dead letters instead of waiting forever. */
 export function parkUndestinedSql(tables: SystemTables): string {
   return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
+}
+
+/** What becomes of an undelivered row an event wrote while it was the only one of
+ *  its name, now that the deployable names it with its context: `move` gives the
+ *  row the name (and the destination that holds it), where its destination hears
+ *  one event of the name; where it hears two, nothing says which the row is, so
+ *  it is parked. */
+export interface BareRow {
+  readonly event: string;
+  /** Absent where a row names no destination (one row per event). */
+  readonly destination?: string;
+  /** The events the row may be, with the destination of each. */
+  readonly to: readonly { readonly event: string; readonly destination?: string }[];
+}
+
+/** The bare rows `delivery` can meet, by event and destination. */
+export function bareRows(delivery: ReadonlyMap<string, readonly DeliveryRow[]>): BareRow[] {
+  const out = new Map<string, BareRow>();
+  for (const [event, rows] of delivery) {
+    const bare = declaredEvent(event);
+    if (bare === event) continue;
+    for (const { kind, destination } of rows) {
+      const was =
+        kind === "channel" ? destination : destination.replace(`.${event}`, () => `.${bare}`);
+      const key = `${bare} ${was}`;
+      const to = out.get(key)?.to ?? [];
+      if (to.some((x) => x.event === event && x.destination === destination)) continue;
+      out.set(key, { event: bare, destination: was, to: [...to, { event, destination }] });
+    }
+  }
+  return [...out.values()];
+}
+
+/** The same for a store that writes one row per event. */
+export function bareEventRows(events: Iterable<string>): BareRow[] {
+  const out = new Map<string, BareRow>();
+  for (const event of events) {
+    const bare = declaredEvent(event);
+    if (bare !== event)
+      out.set(bare, { event: bare, to: [...(out.get(bare)?.to ?? []), { event }] });
+  }
+  return [...out.values()];
+}
+
+const sqlText = (s: string): string => `'${s.replaceAll("'", "''")}'`;
+
+/** The statement that settles `row`'s undelivered rows, run before a pick. */
+export function settleBareRowsSql(row: BareRow, tables: SystemTables): string {
+  const owed = [
+    `type = ${sqlText(row.event)}`,
+    ...(row.destination === undefined ? [] : [`destination = ${sqlText(row.destination)}`]),
+    "dispatched_at is null",
+  ];
+  const [to, other] = row.to;
+  if (to && !other) {
+    const set = [
+      `type = ${sqlText(to.event)}`,
+      `payload = jsonb_set(payload, '{type}', to_jsonb(${sqlText(to.event)}::text))`,
+      ...(to.destination === undefined ? [] : [`destination = ${sqlText(to.destination)}`]),
+    ];
+    return `update ${tables.ref("outbox")} set ${set.join(", ")} where ${owed.join(" and ")}`;
+  }
+  const names = row.to.map((x) => x.event).join(" or ");
+  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(`'${row.event}' is ${names} here`)} where ${owed.join(" and ")} and dead_at is null`;
 }
 
 /** The parked rows of each listener, for the parked-count metric.  Across

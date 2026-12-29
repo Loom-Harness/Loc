@@ -28,7 +28,7 @@ function backendProbeSetsIn(sys: EnrichedDeclaredSystemIR): BackendProbes[] {
     const doc = docs.get(serviceSlug(d.name));
     if (doc === undefined) return [];
     const openapi = JSON.parse(doc) as OpenApiDoc;
-    const view = viewForEmission(deployableView(sys, d), d);
+    const view = viewForEmission(sys, d);
     const contexts = view.subdomains
       .flatMap((s) => s.contexts)
       .filter((c) => d.contextNames.includes(c.name));
