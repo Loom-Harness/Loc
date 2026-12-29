@@ -32,8 +32,8 @@ system PokemonWorld {
                 species: string check speciesIsRequired: species.trim().length > 0
                 nickname: string
                 element: PokemonType
-                level: int
-                experience: int check experienceCannotBeNegative: experience >= 0
+                level: int immutable
+                experience: int immutable check experienceCannotBeNegative: experience >= 0
                 maxHp: int check maxHpMustBePositive: maxHp > 0
                 currentHp: int
                 attack: int
