@@ -216,6 +216,83 @@ describe("the gate", () => {
 
 // The answer and the check both hold a value object: its members are filled in
 // and compared one by one.
+describe("a create whose body names another tenant", () => {
+  const create = {
+    as: { principal: "A" },
+    method: "POST",
+    path: "/api/things",
+    expect: [{ kind: "status", in: [201] }],
+  } as const;
+  const forged: Probe = {
+    ...PROBE,
+    steps: [
+      {
+        ...create,
+        role: "attack",
+        body: { name: "row-{{run}}", tenantId: "{{tenant:B}}" },
+        save: { row_id: "/id" },
+        expect: [{ kind: "status", in: [201, 422] }],
+      },
+      { ...create, role: "setup", after: "refused", body: { name: "row-{{run}}" } },
+      {
+        role: "check",
+        after: "accepted",
+        as: { principal: "B" },
+        method: "GET",
+        path: "/api/things/{{row_id}}",
+        expect: [{ kind: "status", in: [404] }],
+      },
+    ],
+  };
+  type Create = (body: { name: string; tenantId?: string }) => Response | "ignore" | "obey";
+  const answer = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
+
+  /** A right server but for its create, which does as `create` says; the
+   *  verdict, and the requests it got. */
+  async function judge(onCreate: Create) {
+    const right = fakeServer();
+    const sent: string[] = [];
+    const fetch: RunEnv["fetch"] = async (url, init) => {
+      sent.push(init.method!);
+      if (init.method !== "POST") return right(url, init);
+      const body = JSON.parse(String(init.body)) as { name: string; tenantId?: string };
+      const done = onCreate(body);
+      if (done === "ignore" || (done === "obey" && !body.tenantId)) return right(url, init);
+      if (done !== "obey") return done;
+      const authorization = `Bearer ${JSON.stringify({ tenantId: body.tenantId })}`;
+      return right(url, { ...init, headers: { authorization } });
+    };
+    const r = await runProbe(SET, forged, env(fetch));
+    return { verdict: r.verdict, message: r.failures[0]?.message ?? "", sent };
+  }
+
+  it("passes a server that ignores the field, and one that refuses it", async () => {
+    expect(await judge(() => "ignore")).toMatchObject({ verdict: "pass", sent: ["POST", "GET"] });
+    expect(await judge((b) => (b.tenantId ? answer(422, {}) : "ignore"))).toMatchObject({
+      verdict: "pass",
+      sent: ["POST", "POST"],
+    });
+  });
+
+  it("fails a server that writes the tenant the body names", async () => {
+    const r = await judge(() => "obey");
+    expect(r.verdict).toBe("fail");
+    expect(r.message).toMatch(/expected 404, got 200/);
+  });
+
+  it("judges nothing where the create is refused without the field as well", async () => {
+    const r = await judge(() => answer(422, {}));
+    expect(r.verdict).toBe("error");
+    expect(r.message).toMatch(/expected 201, got 422/);
+  });
+
+  it("judges nothing where the create is taken and answers no id", async () => {
+    const r = await judge(() => answer(201, {}));
+    expect(r.verdict).toBe("error");
+    expect(r.message).toMatch(/no earlier answer gave \{\{row_id\}\}/);
+  });
+});
+
 describe("a check on a value object", () => {
   const home = { street: "row-street-{{run}}", fee: "1.00" };
   const readAs = (answer: (run: string) => unknown, c: "json" | "jsonNot") => {

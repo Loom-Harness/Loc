@@ -6,8 +6,10 @@
 // reuse them without dragging the rest of the walker.
 
 import type { ImportSpec } from "../_packs/loader.js";
-import { PACK_CHROME_T_CALL } from "../_packs/pack-chrome.js";
+import { PACK_CHROME_T_CALLS } from "../_packs/pack-chrome.js";
+import { clauseLocal, clauseRef } from "../_packs/template-references.js";
 import type { FormFieldVM } from "../react/templating/view-models.js";
+import { addImportToMap } from "./name-from.js";
 import { fieldTemplate } from "./render-form-field.js";
 import type { ImportMap, WalkContext } from "./walker-core.js";
 
@@ -60,17 +62,13 @@ export function takeDecimalImport(imports: ImportMap): boolean {
   return imports.delete(DECIMAL_MODULE);
 }
 
+export { addImportToMap };
+
 /** Register the `t` import on the page's import map.  Chrome rendered straight
  *  INTO THE PAGE resolves `t` against the page's own import block and must ask
  *  for it; the hoisted-child helpers in `i18n-emit.ts` deliberately do not. */
 export function registerI18nImport(ctx: WalkContext): void {
   addImport(ctx, I18N_MODULE, "t");
-}
-
-/** Register the `tRich` import — the rich-text sentence twin of `t` on the four
- *  JS frontends. */
-export function registerI18nRichImport(ctx: WalkContext): void {
-  addImport(ctx, I18N_MODULE, "tRich");
 }
 
 /** True when `rendered` carries a PACK-DECLARED chrome binding, i.e. the file
@@ -79,18 +77,7 @@ export function registerI18nRichImport(ctx: WalkContext): void {
  *  fragment (an operation-form module) outside the walk and therefore holds an
  *  import map rather than a walk context. */
 export function needsPackChromeT(rendered: string): boolean {
-  return rendered.includes(PACK_CHROME_T_CALL);
-}
-
-/** Add a named import straight to an import MAP — for the same page-shell
- *  callers that have no walk context. */
-export function addImportToMap(imports: ImportMap, from: string, ...names: string[]): void {
-  let s = imports.get(from);
-  if (!s) {
-    s = new Set();
-    imports.set(from, s);
-  }
-  for (const n of names) s.add(n);
+  return PACK_CHROME_T_CALLS.some((call) => rendered.includes(call));
 }
 
 /** Wire `t` into the page for PACK-DECLARED chrome (`pack.json`'s `chrome`
@@ -99,12 +86,11 @@ export function addImportToMap(imports: ImportMap, from: string, ...names: strin
  *  Nothing in the walk can answer that question up front: the string lives in a
  *  `.hbs`, behind the pack's own conditionals — a `{{#if rowFields}}` branch, a
  *  pack that renders no empty-picker option at all.  So this greps for the
- *  binding's literal prefix, the same honest question the hoisted-`DataGrid`-
- *  child renderers ask of their own bodies with `CHROME_T_CALL`.
+ *  binding's literal prefix.
  *
  *  Returns `rendered` unchanged so a call site can wrap an expression. */
 export function wirePackChromeImport(ctx: WalkContext, rendered: string): string {
-  if (rendered.includes(PACK_CHROME_T_CALL)) registerI18nImport(ctx);
+  if (needsPackChromeT(rendered)) registerI18nImport(ctx);
   return rendered;
 }
 
@@ -112,27 +98,6 @@ export function wirePackChromeImport(ctx: WalkContext, rendered: string): string
  *  Idempotent — duplicate names dedupe inside the Set per source. */
 export function addImport(ctx: WalkContext, from: string, ...names: string[]): void {
   addImportToMap(ctx.imports, from, ...names);
-}
-
-/** Register a TYPE-ONLY named import: the map stores the inline
- *  `type X` import SPECIFIER, so every frontend's import-line renderer
- *  emits `import { type X, ... }` with no renderer change.  Required
- *  for a name that exists only in the type layer (the `<Action>FormState`
- *  aliases): SvelteKit's generated tsconfig turns `verbatimModuleSyntax`
- *  on, and under it a plain value import of a type is a hard
- *  svelte-check error (TS1484).  The inline form is what
- *  `verbatimModuleSyntax` prescribes, and is byte-inert everywhere a
- *  plain import already type-checked. */
-export function addTypeImport(ctx: WalkContext, from: string, name: string): void {
-  addImport(ctx, from, `type ${name}`);
-}
-
-/** Convenience for the (still many) emit functions that haven't been
- *  ported to the pack contract yet — they all want named imports
- *  from `@mantine/core`.  Keeps call sites compact and grep-able
- *  while the migration finishes. */
-export function addMantineImport(ctx: WalkContext, ...names: string[]): void {
-  addImport(ctx, "@mantine/core", ...names);
 }
 
 /** Register the imports a non-rendered primitive needs.  Used by
@@ -145,6 +110,17 @@ export function addMantineImport(ctx: WalkContext, ...names: string[]): void {
 export function addImportsForPrimitive(ctx: WalkContext, name: string): void {
   const specs: ImportSpec[] = ctx.pack.manifest.imports?.[name] ?? [];
   for (const spec of specs) addImport(ctx, spec.from, ...spec.named);
+}
+
+/** The text of `local`, a name the pack declares for `template`, for emitter code
+ *  that writes a part of the pack itself: a reference where the pack's templates
+ *  hold references. */
+export function packName(ctx: WalkContext, template: string, local: string): string {
+  if (!ctx.pack.references) return local;
+  for (const spec of ctx.pack.manifest.imports?.[template] ?? [])
+    for (const clause of spec.named)
+      if (clauseLocal(clause) === local) return clauseRef(spec.from, clause);
+  throw new Error(`design pack: "${template}" declares no import of "${local}"`);
 }
 
 /** Walk a `FormFieldVM` tree and register each
@@ -172,7 +148,6 @@ export function registerFormFieldImports(ctx: WalkContext, vm: FormFieldVM): voi
  *  (e.g. shadcn's primitives that emit only `<div className=…>`
  *  need no imports). */
 export function renderPrimitive(ctx: WalkContext, name: string, templateCtx: unknown): string {
-  const specs: ImportSpec[] = ctx.pack.manifest.imports?.[name] ?? [];
-  for (const spec of specs) addImport(ctx, spec.from, ...spec.named);
+  addImportsForPrimitive(ctx, name);
   return ctx.pack.render(name, templateCtx);
 }

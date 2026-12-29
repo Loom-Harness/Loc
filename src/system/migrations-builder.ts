@@ -169,6 +169,12 @@ import {
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
+import {
+  type PendingRename,
+  pendingRenames,
+  renamedColumn,
+  renameKey,
+} from "./declared-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
   enumJsonPlaces,
@@ -1472,6 +1478,14 @@ export function diffSchema(
     (t): MigrationStep => ({ op: "createTable", table: t }),
   );
 
+  // A created table names its indexes inline, so an index a renamed table took
+  // along gives up its old name first when the new table uses it.
+  const createdIndexes = new Set(
+    created.flatMap((t) => t.indexes.map((i) => qkey(t.schema, i.name))),
+  );
+  const freesName = (s: MigrationStep): boolean =>
+    s.op === "renameIndex" && createdIndexes.has(qkey(s.schema, s.from));
+
   // FK-safe global order:
   //   rename tables → drop indexes/columns (unblocks table drops) → drop
   //   tables (child-first) → create tables (parent-first) → rename columns
@@ -1496,12 +1510,13 @@ export function diffSchema(
     ...buckets.dropCheck,
     ...buckets.dropColumn,
     ...dropTableSteps,
+    ...buckets.renameIndex.filter(freesName),
     ...createTableSteps,
     ...buckets.rename,
     ...buckets.addColumn,
     ...buckets.alter,
     ...rekeySteps,
-    ...buckets.renameIndex,
+    ...buckets.renameIndex.filter((s) => !freesName(s)),
     ...buckets.addIndex,
     ...buckets.addForeignKey,
     ...buckets.addCheck,
@@ -1600,11 +1615,26 @@ function diffTable(
   const colRenameMap = new Map<string, string>();
   if (renames.length > 0) {
     const edge = new Map<string, string>();
+    const kept = new Set<string>();
     for (const r of expandValueObjectRenames(renames, prevColumns, nextColumns)) {
       edge.set(r.from, r.to);
+      if (r.kept) kept.add(r.from);
     }
-    for (const c of prevColumns) {
-      if (nextCols.has(c.name) || !edge.has(c.name)) continue; // persisted, or not renamed
+    // A column whose name the model still declares moves only by a step resolved
+    // as `kept`; the name then belongs to a new column.  Those go first, and one
+    // whose target another still has to vacate goes after it, so each target is
+    // free by the time a column takes it.
+    const free = (name: string): boolean => !prevCols.has(name) || renamedPrev.has(name);
+    const byTarget = prevColumns.filter((c) => nextCols.has(c.name) && kept.has(c.name));
+    const inOrder: ColumnShape[] = [];
+    while (byTarget.length > 0) {
+      const waiting = new Set(byTarget.map((c) => c.name));
+      const at = byTarget.findIndex((c) => !waiting.has(edge.get(c.name)!));
+      if (at === -1) break; // names traded in a circle: no order frees one
+      inOrder.push(...byTarget.splice(at, 1));
+    }
+    for (const c of [...inOrder, ...prevColumns.filter((p) => !nextCols.has(p.name))]) {
+      if (!edge.has(c.name)) continue; // not renamed
       // Follow the rename chain (qty → quantity → amount) to the first hop
       // that is a real column of `next` — the actual target after any
       // intermediate renames the user stacked before regenerating.
@@ -1621,8 +1651,8 @@ function diffTable(
           break;
         }
       }
-      // Target must be a genuine ADD (in next, absent from prev, unclaimed).
-      if (!target || renamedNext.has(target) || prevCols.has(target)) continue;
+      // Target must be a genuine ADD (in next, free of a stored column, unclaimed).
+      if (!target || renamedNext.has(target) || !free(target)) continue;
       const nextCol = nextCols.get(target)!;
       buckets.rename.push({
         op: "renameColumn",
@@ -1671,6 +1701,15 @@ function diffTable(
     }
   }
 
+  // A name a rename vacated and `next` still declares is a NEW column: from
+  // here on the old column is not one of this table's.
+  const vacated = [...renamedPrev].filter((name) => nextCols.has(name) && !renamedNext.has(name));
+  const persists = (name: string): boolean => prevCols.has(name) && !renamedPrev.has(name);
+  // Postgres carries an index and a CHECK along with the column they name, so
+  // one that keeps its name for the new column is built again.
+  const followedOldColumn = (sql: string | undefined): boolean =>
+    sql !== undefined && vacated.some((name) => new RegExp(`\\b${name}\\b`).test(sql));
+
   // Drops — iterate prev order so the op stream reads source-faithful.
   for (const c of prevColumns) {
     if (!nextCols.has(c.name) && !renamedPrev.has(c.name)) {
@@ -1679,7 +1718,7 @@ function diffTable(
   }
   // Adds — iterate next order; attach FK if present.
   for (const c of nextColumns) {
-    if (!prevCols.has(c.name) && !renamedNext.has(c.name)) {
+    if (!persists(c.name) && !renamedNext.has(c.name)) {
       const fk = next.foreignKeys.find((f) => f.column === c.name);
       buckets.addColumn.push(
         fk
@@ -1692,7 +1731,7 @@ function diffTable(
   }
   // Type / nullable alters — only for columns present on both sides.
   for (const c of nextColumns) {
-    const p = prevCols.get(c.name);
+    const p = persists(c.name) ? prevCols.get(c.name) : undefined;
     if (!p) continue;
     if (p.nullable !== c.nullable) {
       buckets.alter.push({
@@ -1770,7 +1809,7 @@ function diffTable(
   // `uniqueOnExistingTableWarnings` instead.
   for (const ni of next.indexes) {
     const pi = prevIdx.get(ni.name);
-    if (!pi || indexRenamed(pi, ni, colRenameMap)) continue;
+    if (!pi || (indexRenamed(pi, ni, colRenameMap) && !followedOldColumn(pi.predicate))) continue;
     buckets.dropIndex.push({ op: "dropIndex", table: next.name, schema, name: pi.name });
     buckets.addIndex.push({ op: "addIndex", index: ni, schema });
   }
@@ -1779,7 +1818,9 @@ function diffTable(
   // `addColumn`; under an existing column the key changes when the reference
   // becomes checked or `unchecked`, or names another aggregate.  A baseline
   // recorded before the plan gave cross-context references a constraint reads
-  // as none, so the first regen after it ADDS them.
+  // as none, so the first regen after it ADDS them.  A key that would follow its
+  // column away from a name the new column takes is dropped and added again: the
+  // constraint is named after the column, and the new column's needs that name.
   const sameFk = (a: FKShape, b: FKShape): boolean =>
     a.refTable === b.refTable && a.refSchema === b.refSchema && a.onDelete === b.onDelete;
   for (const pf of prev.foreignKeys) {
@@ -1787,7 +1828,7 @@ function diffTable(
     const nf = next.foreignKeys.find((f) => f.column === column);
     if (!nextCols.has(column)) continue; // dropped with its column
     // The drop runs ahead of the column renames, so it names the old column.
-    if (!(nf && sameFk(pf, nf)))
+    if (!(nf && sameFk(pf, nf) && !vacated.includes(pf.column)))
       buckets.dropForeignKey.push({
         op: "dropForeignKey",
         table: next.name,
@@ -1796,9 +1837,9 @@ function diffTable(
       });
   }
   for (const nf of next.foreignKeys) {
-    if (!prevCols.has(nf.column) && !renamedNext.has(nf.column)) continue; // added with its column
+    if (!persists(nf.column) && !renamedNext.has(nf.column)) continue; // added with its column
     const pf = prev.foreignKeys.find((f) => (colRenameMap.get(f.column) ?? f.column) === nf.column);
-    if (!(pf && sameFk(pf, nf))) {
+    if (!(pf && sameFk(pf, nf) && !vacated.includes(pf.column))) {
       buckets.addForeignKey.push({ op: "addForeignKey", table: next.name, schema, fk: nf });
     }
   }
@@ -1815,7 +1856,7 @@ function diffTable(
   const nextChecks = new Map((next.checks ?? []).map((c) => [c.name, c] as const));
   for (const c of prevChecks.values()) {
     const n = nextChecks.get(c.name);
-    if (!n || n.expression !== c.expression) {
+    if (!n || n.expression !== c.expression || followedOldColumn(c.expression)) {
       buckets.dropCheck.push({
         op: "dropCheck",
         table: next.name,
@@ -1827,7 +1868,7 @@ function diffTable(
   }
   for (const c of nextChecks.values()) {
     const p = prevChecks.get(c.name);
-    if (!p || p.expression !== c.expression) {
+    if (!p || p.expression !== c.expression || followedOldColumn(p.expression)) {
       buckets.addCheck.push({ op: "addCheck", check: c, schema });
     }
   }
@@ -2696,6 +2737,28 @@ function isBlockingNotNullAdd(s: MigrationStep): boolean {
   );
 }
 
+/** Whether an added key only takes back what its column was checked against
+ *  under the name this generation renames it from: every stored value already
+ *  names a row of the same table. */
+function keyHeldBeforeRename(
+  s: Extract<MigrationStep, { op: "addForeignKey" }>,
+  steps: readonly MigrationStep[],
+  baseline: SchemaSnapshot,
+): boolean {
+  const from = steps.find(
+    (r): r is Extract<MigrationStep, { op: "renameColumn" }> =>
+      r.op === "renameColumn" &&
+      r.table === s.table &&
+      r.schema === s.schema &&
+      r.to === s.fk.column,
+  )?.from;
+  const before = tableBefore(baseline, steps, s.schema, s.table);
+  const held = before?.foreignKeys.find((f) => f.column === from);
+  if (!before || !held) return false;
+  const target = tableBefore(baseline, steps, s.fk.refSchema ?? s.schema, s.fk.refTable);
+  return held.refTable === target?.name && (held.refSchema ?? before.schema) === target.schema;
+}
+
 /** Classify the raw diff, collapse unambiguous renames, weave declared
  *  backfills (M-T2.3), and enforce the destructive-change policy.  A NOT-NULL
  *  add or a NULL→NOT-NULL flip WITH a matching backfill becomes the safe
@@ -3137,7 +3200,7 @@ export function applyDestructivePolicy(
       (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
       // A foreign key on stored rows fails the migration at the first one
       // naming a row that does not exist.
-      s.op === "addForeignKey" ||
+      (s.op === "addForeignKey" && !keyHeldBeforeRename(s, steps, baseline)) ||
       (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)),
   );
   if (destructive.length > 0 && !opts.allowDestructive) {
@@ -3559,6 +3622,8 @@ export interface TableColumnRename {
    *  spelled.  Absent on a rename no step declares. */
   fromField?: string;
   toField?: string;
+  /** The model still declares the old name: its column is a new one. */
+  kept?: true;
 }
 
 /** One resolved table rename (M-T2.1) — the bare (unqualified) old + new table
@@ -3797,6 +3862,7 @@ function buildMigrationsIn(
     const frozen = factsFor(host.platform)?.frozen !== false;
     return fileIndexes(ctx, { sys: deployableView(sys, host), host, frozen });
   };
+  const recordedRenames = snapshots.columnRenames?.() ?? [];
   const baselineOf = new Map<string, SchemaSnapshot | null>();
   const nextOf = new Map<string, SchemaSnapshot>();
   for (const u of chains) {
@@ -4074,11 +4140,37 @@ function buildMigrationsIn(
         tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
       };
     }
+    const placeRenames = [
+      ...tableStepPlans.get(key)!.tableRenames,
+      ...respelledTableRenames(diffBaseline, next),
+    ];
+    const declared = pendingRenames(options.renameIntents ?? [], {
+      contexts: m.contexts,
+      baseline: diffBaseline,
+      next,
+      tableOf: (agg, ctx) => ({
+        schema: schemaOf(agg, ctx),
+        name: aggregateTableName(agg, ctx.aggregates),
+      }),
+      before: (t) => {
+        const tr = placeRenames.find(
+          (r) =>
+            r.to === t.name &&
+            r.schema === t.schema &&
+            !holds(diffBaseline, t.schema, t.name) &&
+            holds(diffBaseline, renamedFromSchema(r), r.from),
+        );
+        return tr ? { schema: renamedFromSchema(tr), name: tr.from } : t;
+      },
+      tableRenameIntents: options.tableRenameIntents ?? [],
+      recorded: recordedRenames,
+    });
+    const renameIntents = declared.pending.filter((r) => r.sharedWith === undefined);
     // Resolve this module's rename intents to per-table column renames, keyed
     // by the table's schema-qualified key so the diff can fold them in.  A
     // rename whose aggregate/context isn't in THIS module is skipped here and
     // picked up on its owning module's iteration.
-    const renames = resolveRenames(m, options.renameIntents ?? [], schemaOf);
+    const renames = resolveRenames(m, renameIntents, schemaOf);
     // Table steps (renames and moves): a `renameTable` for each of the
     // target's tables, plus the FK-column renames the cascade implies.  The
     // column renames join the column-rename list; the table renames feed
@@ -4098,7 +4190,7 @@ function buildMigrationsIn(
       diffSchema(diffBaseline, next, allRenames, [
         ...tableRenamePlan.tableRenames,
         ...reshapeTableRenames,
-        ...listFieldTableRenames(m, options.renameIntents ?? [], schemaOf),
+        ...listFieldTableRenames(m, renameIntents, schemaOf),
         ...partRenames.tableRenames,
         ...namingFixTableRenames(m, next),
         ...respelledTableRenames(diffBaseline, next),
@@ -4297,7 +4389,7 @@ function buildMigrationsIn(
       diffBaseline,
       next,
       structuralSteps,
-      resolveRenames(m, options.renameIntents ?? [], schemaOf),
+      renames,
       enumRenames.map((r) => r.intent),
       pendingSql,
     );
@@ -4357,6 +4449,7 @@ function buildMigrationsIn(
         ...(baseline?.appliedDataMigrations ?? []),
         ...newData.map((d) => d.key),
         ...enumKeys,
+        ...(unit.kind === "context" ? declared.settled : []),
         ...callerCopies.settled,
       ]),
     ];
@@ -4387,7 +4480,18 @@ function buildMigrationsIn(
       options.destructiveRefusals.push(refusal);
     };
     refuse("loom.migration-stored-json", jsonPlan.refusals);
-    refuse("loom.migration-shared-table-rows", sharedPlan.refusals);
+    refuse("loom.migration-shared-table-rows", [
+      ...sharedPlan.refusals,
+      ...sharedColumnRefusals(
+        m,
+        declared.pending,
+        diffBaseline,
+        structuralSteps,
+        next,
+        schemaOf,
+        pendingSql,
+      ),
+    ]);
     const stored = recordedStoredEvents(storedWas, storedNow);
     const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
     const stamped: SchemaSnapshot = {
@@ -4605,6 +4709,7 @@ function storedJsonPlan(
   for (const now of next.storedJson ?? []) {
     if (!baseline) break;
     const table = tableBefore(baseline, structural, now.schema, now.table);
+    if (vacatedColumn(structural, now, now.column)) continue; // a new, empty column
     const column = structural.find(
       (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
         s.op === "renameColumn" &&
@@ -4669,6 +4774,66 @@ function renamedEnumValues(
   return { ...shape, type: visit(shape.type) };
 }
 
+/** Whether this generation renames `column` away and adds a new one under its
+ *  name. */
+function vacatedColumn(
+  structural: readonly MigrationStep[],
+  at: { schema?: string; table: string },
+  column: string,
+): boolean {
+  const here = structural.filter(
+    (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
+      s.op === "renameColumn" && s.table === at.table && s.schema === at.schema,
+  );
+  return here.some((s) => s.from === column) && !here.some((s) => s.to === column);
+}
+
+/** The declared renames that would take another subtype's values along: the
+ *  step names one subtype's field, and the shared table's column also stores a
+ *  field of a subtype that keeps the old name.  Only that subtype's rows move,
+ *  which is a statement over its `kind`, not a column rename. */
+function sharedColumnRefusals(
+  module: EnrichedSubdomainIR,
+  pending: readonly PendingRename[],
+  baseline: SchemaSnapshot | null,
+  structural: readonly MigrationStep[],
+  next: SchemaSnapshot,
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+  pendingSql: readonly string[],
+): string[] {
+  if (!baseline) return [];
+  return pending.flatMap((r) => {
+    if (r.sharedWith === undefined) return [];
+    const [resolved] = resolveRenames(module, [r], schemaOf);
+    if (!resolved) return [];
+    const { schema, table } = resolved;
+    const before = tableBefore(baseline, structural, schema, table);
+    const now = next.tables.find((t) => t.name === table && t.schema === schema);
+    if (!before || !now) return [];
+    const moves = expandValueObjectRenames([resolved], before.columns, now.columns).flatMap((c) => {
+      const old = before.columns.find((x) => x.name === c.from);
+      return old && now.columns.some((x) => x.name === c.to) ? [{ ...c, old }] : [];
+    });
+    if (moves.length === 0) return [];
+    const answered = (column: string): boolean =>
+      pendingSql.some((sql) => namesColumn(sql, table, column));
+    if (moves.every((c) => answered(c.to))) return [];
+    const at = qualifiedName(schema, table);
+    const keepsField = module.contexts
+      .find((c) => c.name === r.context)
+      ?.aggregates.find((a) => a.name === r.aggregate)
+      ?.fields.some((f) => f.name === r.from);
+    const set = moves.flatMap((c) => [
+      `${c.to} = ${c.from}`,
+      ...(c.old.nullable && !keepsField ? [`${c.from} = NULL`] : []),
+    ]);
+    return [
+      `  - ${r.aggregate}.${r.from} -> ${r.to}: ${at} also stores ${r.sharedWith.map((n) => `${n}.${r.from}`).join(", ")} in that column, so renaming it would move those values too. Move the rows of ${r.aggregate} alone:`,
+      `    migration "move-…" { sql "UPDATE ${at} SET ${set.join(", ")} WHERE kind = '${r.aggregate}'" }`,
+    ];
+  });
+}
+
 /** What a shared (`sharedTable`) hierarchy's change asks of its rows, which the
  *  table's own columns do not show: a concrete that is gone leaves rows no
  *  reader selects, and a column a concrete newly requires is null in its rows. */
@@ -4705,14 +4870,20 @@ function sharedTablePlan(
     for (const c of now) {
       const old = were.find((w) => nameNow(w.name) === c.name);
       if (!old) continue;
-      const columnBefore = (name: string): string =>
-        structural.find(
-          (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
-            s.op === "renameColumn" && s.table === t.name && s.schema === t.schema && s.to === name,
-        )?.from ?? name;
+      const columnBefore = (name: string): string | undefined =>
+        vacatedColumn(structural, { schema: t.schema, table: t.name }, name)
+          ? undefined
+          : (structural.find(
+              (s): s is Extract<MigrationStep, { op: "renameColumn" }> =>
+                s.op === "renameColumn" &&
+                s.table === t.name &&
+                s.schema === t.schema &&
+                s.to === name,
+            )?.from ?? name);
       for (const column of c.required) {
-        if (old.required.includes(columnBefore(column))) continue;
-        const held = before.columns.find((x) => x.name === columnBefore(column));
+        const from = columnBefore(column);
+        if (from !== undefined && old.required.includes(from)) continue;
+        const held = before.columns.find((x) => x.name === from);
         // A column every row had to carry already has its value.
         if (held && !held.nullable) continue;
         const own = (s: { table: string; schema?: string; column: string }): boolean =>
@@ -4852,7 +5023,8 @@ function stampMembershipTimes(steps: readonly MigrationStep[]): MigrationStep[] 
  *
  *   - a raw `sql` step / TPH fix-up — its key is in `appliedDataMigrations`,
  *     the ledger that stops it re-running;
- *   - a column rename — the table has the new column and not the old one;
+ *   - a column rename — the table has the new column and not the old one, or
+ *     the ledger has its key (a model may declare the old name again);
  *   - a table rename — the new relation exists and the old one does not;
  *   - a backfill — the column is already in the table and this generation
  *     emits no UPDATE for it (the add or flip it rode is behind us, so the
@@ -4887,7 +5059,11 @@ function judgeBlocksAgainstBaseline(
   // the baseline already has) is live until the NEXT generation.
   const runningNow = new Set(
     structuralSteps.flatMap((st) =>
-      st.op === "backfillColumn" ? [`${qkey(st.schema, st.table)}.${st.column}`] : [],
+      st.op === "backfillColumn"
+        ? [`${qkey(st.schema, st.table)}.${st.column}`]
+        : st.op === "addColumn"
+          ? [`${qkey(st.schema, st.table)}.${st.column.name}`]
+          : [],
     ),
   );
   // A value-object field rename names the field's group of leaf columns, not
@@ -4914,8 +5090,11 @@ function judgeBlocksAgainstBaseline(
     }
     const ofBlock = <T extends { migration: string }>(xs: readonly T[] | undefined): T[] =>
       (xs ?? []).filter((x) => x.migration === block);
-    for (const r of resolveRenames(m, ofBlock(options.renameIntents), resolvers.schemaOf)) {
-      mark(block, columnRenameSpent(r));
+    for (const intent of ofBlock(options.renameIntents)) {
+      const ran = applied.has(renameKey(intent, intent.aggregate));
+      for (const r of resolveRenames(m, [intent], resolvers.schemaOf)) {
+        mark(block, ran || columnRenameSpent(r));
+      }
     }
     const plan = resolveTableRenames(
       m,
@@ -4949,7 +5128,7 @@ function judgeBlocksAgainstBaseline(
  *  by relation internally. */
 function resolveRenames(
   module: EnrichedSubdomainIR,
-  intents: readonly RenameIntentIR[],
+  intents: readonly PendingRename[],
   schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
 ): TableColumnRename[] {
   const out: TableColumnRename[] = [];
@@ -4961,11 +5140,6 @@ function resolveRenames(
     if (!ctx) continue; // aggregate's context is in another module
     const agg = ctx.aggregates.find((a) => a.name === ri.aggregate);
     if (!agg) continue;
-    // Either name is a field of the model: the new one, or, in a step a later one
-    // has undone, the old.  Of a field that is gone only its name is left.
-    const field = agg.fields.find((f) => f.name === ri.to || f.name === ri.from);
-    const column = (name: string) =>
-      field ? columnOf({ name, type: field.type }) : valueColumn(name);
     out.push({
       // A TPH concrete owns NO table of its own — its columns live on the TPH
       // root's shared table.  Route through `tableOwnerName` (as resolveBackfills
@@ -4975,11 +5149,23 @@ function resolveRenames(
       // declared rename would silently degrade to a drop+add (data loss).
       table: aggregateTableName(agg, ctx.aggregates),
       schema: schemaOf(agg, ctx),
-      from: column(ri.from),
-      to: column(ri.to),
+      from: renamedColumn(agg, ri, ri.from),
+      to: renamedColumn(agg, ri, ri.to),
       fromField: ri.from,
       toField: ri.to,
+      ...(ri.kept ? { kept: true as const } : {}),
     });
+    // The lineage of the old value goes with it: the column that keeps the old
+    // name's lineage column belongs to a field with no history yet.
+    if (ri.kept && agg.fields.some((f) => f.name === ri.to && f.provenanced)) {
+      out.push({
+        table: aggregateTableName(agg, ctx.aggregates),
+        schema: schemaOf(agg, ctx),
+        from: `${valueColumn(ri.from)}_provenance`,
+        to: `${valueColumn(ri.to)}_provenance`,
+        kept: true,
+      });
+    }
   }
   return out;
 }
@@ -6741,7 +6927,7 @@ function columnToPascal(name: string): string {
 
 /** The schema a `renameTable` step's table is in BEFORE it runs: its own, or
  *  the old one on a move. */
-function renamedFromSchema(s: Extract<MigrationStep, { op: "renameTable" }>): string | undefined {
+function renamedFromSchema(s: { schema?: string; fromSchema?: string | null }): string | undefined {
   return s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
 }
 

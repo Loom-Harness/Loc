@@ -45,6 +45,39 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     ],
   },
   {
+    name: "tenant taken from the body",
+    breaks: "an Invoice create stores the tenant its body names",
+    rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`: the tenant is stamped from the principal, never the body",
+    edits: [
+      {
+        file: "billing-api/invoice.routes.ts",
+        find: "export const CreateInvoiceRequest = z.object({",
+        replace: "export const CreateInvoiceRequest = z.object({ tenantId: z.string().optional(),",
+      },
+      {
+        file: "billing-api/routes.ts",
+        find: "const cmd = { number: requestBody.number, amountDue: requestBody.amountDue };",
+        replace: "const cmd = requestBody;",
+      },
+      {
+        file: "billing/dispatch.ts",
+        find: "newInvoice(work, { number: cmd.number, amountDue: cmd.amountDue })",
+        replace: "newInvoice(work, cmd)",
+      },
+      {
+        file: "billing/invoice.ts",
+        find: 'tenantId: "",',
+        replace: 'tenantId: (input as { tenantId?: string }).tenantId ?? "",',
+      },
+      {
+        file: "platform/audit-stamp.ts",
+        find: "tenantId: currentUser.operatingTenant }",
+        replace: "tenantId: row.tenantId || currentUser.operatingTenant }",
+        everywhere: true,
+      },
+    ],
+  },
+  {
     name: "missing requires",
     breaks: "Invoice.writeOff no longer checks its gate",
     rule: 'requires: Invoice.writeOff requires currentUser.role == "agent"',
@@ -177,8 +210,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/invoice.gates.ts",
-        find: "patch.amountDue === undefined ? writable(invoice).amountDue : patch.amountDue",
-        replace: "patch.amountDue ?? 0",
+        find: "amountDue = writable(invoice).amountDue",
+        replace: "amountDue = 0",
       },
     ],
   },

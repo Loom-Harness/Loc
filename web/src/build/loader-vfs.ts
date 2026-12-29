@@ -190,5 +190,6 @@ export function loadPack(packDir: VfsPath): LoadedPack {
     sources,
     (f) => joinPosix(packDir, f),
     sharedSources,
+    { builtin: m !== null },
   );
 }

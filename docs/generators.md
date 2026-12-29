@@ -376,7 +376,7 @@ web_app/
     │                                # runtime image stays slim — @playwright/test isn't pulled into prod)
     ├── package.json                 # @playwright/test, @types/node
     ├── tsconfig.json                # includes ../src/api/**/*.ts so page objects can use response types
-    ├── playwright.config.ts         # baseURL = http://localhost:3001 (override via E2E_BASE_URL)
+    ├── playwright.config.ts         # baseURL = http://localhost:<port> (override via E2E_BASE_URL)
     ├── smoke.spec.ts                # auto-generated: every aggregate's list page loads
     └── pages/                       # auto-generated page-object classes
         ├── order.ts                 # OrderListPage / OrderNewPage / OrderDetailPage

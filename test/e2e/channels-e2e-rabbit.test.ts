@@ -30,6 +30,7 @@ import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
@@ -380,6 +381,14 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     }).reduce((a, b) => a + b, 0);
     expect(consumedAfter).toBe(ORDERS);
   }, 150_000);
+
+  databaseOutageWitness({
+    producer: `http://localhost:${SALES_PORT}`,
+    consumer: `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: PG_NAME,
+    logs: () =>
+      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship_api-${p}.log`), "utf8")).join(""),
+  });
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),

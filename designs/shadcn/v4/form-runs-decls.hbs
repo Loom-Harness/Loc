@@ -1,7 +1,7 @@
-  const run = useFormWrite(use{{workflowPascal}}Workflow());
-{{#each idTargets}}  const {{this.hookVar}} = use{{this.name}}Options();
+  const run = useFormWrite({{mutationHook}}());
+{{#each idTargets}}  const {{this.hookVar}} = {{this.optionsHook}}();
 {{/each}}  const form = useForm<{{{formGenerics}}}>({
-    resolver: zodResolver({{workflowPascal}}Request),
+    resolver: zodResolver({{requestSchema}}),
     defaultValues: {{{defaultValuesTs}}},
   });{{#each fieldArrays}}
   const { fields: {{this.name}}Fields, append: append{{this.pascal}}, remove: remove{{this.pascal}} } = useFieldArray({ control: form.control, name: "{{this.name}}" });{{/each}}

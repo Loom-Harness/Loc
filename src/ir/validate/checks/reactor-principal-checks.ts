@@ -201,6 +201,47 @@ export function reactorReach(sys: DeclaredSystemIR | undefined): ReactorReach {
   };
 }
 
+/** A reference a save checks with a by-id read that never admits its writer. */
+export interface RefusedReference {
+  /** `Aggregate.field`. */
+  field: string;
+  /** `Context.Aggregate`. */
+  target: string;
+  /** The read gate's predicate, as its author wrote it. */
+  gate: string;
+}
+
+/** The references `s`, a call of `saver`, saves whose read gate `refuses` the
+ *  principal it runs as. */
+export function refusedReferences(
+  s: WorkflowStmtIR,
+  saver: BoundedContextIR,
+  reach: ReactorReach,
+  refuses: (gate: ExprIR) => boolean,
+): RefusedReference[] {
+  if (s.kind !== "factory-let" && s.kind !== "op-call") return [];
+  const agg = saver.aggregates.find((a) => a.name === s.aggName);
+  if (!agg) return [];
+  return writtenReferences(s, agg, reach.gatedReferences(agg, saver))
+    .filter((r) => r.gate !== undefined && refuses(r.gate))
+    .map((r) => ({
+      field: `${agg.name}.${r.field}`,
+      target: `${r.context}.${r.target}`,
+      gate: readGateSource(reach.contextOf(r.context), r.target) ?? `read ${r.target}`,
+    }));
+}
+
+/** The statements the handler of `record` runs as its sender. */
+export function sentStatements(record: string, ctx: BoundedContextIR): WorkflowStmtIR[] {
+  const statements = sentBody(ctx, record)?.statements ?? [];
+  const asUser = sentAsUser(statements);
+  const own: WorkflowStmtIR[] = [];
+  eachStmt(statements, (s) => {
+    if (!asUser.has(s)) own.push(s);
+  });
+  return own;
+}
+
 export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   for (const seed of ctx.seeds ?? []) {
@@ -324,24 +365,18 @@ export function validateReactorGates(
       /** The references `s` saves, as the system principal, that another
        *  context's read gate refuses. */
       const reportReferences = (s: WorkflowStmtIR, saver: BoundedContextIR): void => {
-        if (s.kind !== "factory-let" && s.kind !== "op-call") return;
-        const agg = saver.aggregates.find((a) => a.name === s.aggName);
-        if (!agg) return;
-        for (const r of writtenReferences(s, agg, reach.gatedReferences(agg, saver))) {
-          if (!r.gate || !gateExcludesSystem(r.gate)) continue;
-          const target = `${r.context}.${r.target}`;
-          const field = `${agg.name}.${r.field}`;
-          report(
-            `the save of '${field}', which reads '${target}',`,
-            readGateSource(reach.contextOf(r.context), r.target) ?? `read ${r.target}`,
-            true,
-            { field, target },
-          );
+        for (const { field, target, gate } of refusedReferences(
+          s,
+          saver,
+          reach,
+          gateExcludesSystem,
+        )) {
+          report(`the save of '${field}', which reads '${target}',`, gate, true, { field, target });
         }
       };
       walkStmtsRunAsDeep(body.statements, (s, service) => {
-        // A gate in a block that runs as a service principal is judged for that one
-        // (`loom.service-gate-unsatisfiable`).
+        // A gate or a saved reference in a block that runs as a service principal is
+        // judged for that one (`loom.service-gate-unsatisfiable`).
         if (service !== undefined) return;
         if (!asUser.has(s)) reportReferences(s, ctx);
         if (s.kind === "requires") {
@@ -365,11 +400,7 @@ export function validateReactorGates(
                   true,
                 );
             }
-            const inner = sentBody(target, s.record)?.statements ?? [];
-            const innerUser = sentAsUser(inner);
-            eachStmt(inner, (b) => {
-              if (!innerUser.has(b)) reportReferences(b, target);
-            });
+            for (const b of sentStatements(s.record, target)) reportReferences(b, target);
           }
           if (asCause.has(s) && s.context === ctx.name) {
             for (const gate of sentGates(s.record, ctx)) {

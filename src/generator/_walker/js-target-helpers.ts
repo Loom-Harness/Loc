@@ -19,7 +19,7 @@ export function jsRichTranslateCall(spec: TranslateSpec): string {
   if (spec.values && spec.values.length > 0) {
     args.push(`{ ${spec.values.map((v) => `${v.name}: ${v.expr}`).join(", ")} }`);
   }
-  return `tRich(${args.join(", ")})`;
+  return `${spec.fn ?? "tRich"}(${args.join(", ")})`;
 }
 
 /** Hook local-variable name: `customerList`, `orderCreate`. */
@@ -241,6 +241,7 @@ export function referencesIdent(code: string, ident: string): boolean {
 export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): string {
   const resultType = spec.resultType ?? "{ type: string }";
   const errs = spec.errorVariants ?? [];
+  const { apiError = "ApiError" } = spec;
   const lines: string[] = [];
   if (spec.okBody) {
     // Nothing is answered, so the outcome is whether the write was refused.
@@ -253,7 +254,7 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
       "  try {",
       `    await ${mutate};`,
       "  } catch (e) {",
-      "    if (!(e instanceof ApiError)) throw e;",
+      `    if (!(e instanceof ${apiError})) throw e;`,
       "    refused = true;",
       "  }",
       "  if (refused) {",
@@ -270,7 +271,7 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
     lines.push(`  try {`);
     lines.push(`    result = await ${mutate};`);
     lines.push(`  } catch (e) {`);
-    lines.push(`    if (e instanceof ApiError) {`);
+    lines.push(`    if (e instanceof ${apiError}) {`);
     if (errs.length === 1) {
       lines.push(
         `      result = { ...(e.body as Record<string, unknown>), type: ${JSON.stringify(errs[0]!.tag)} } as ${resultType};`,
@@ -320,12 +321,17 @@ export function renderJsVariantMatch(spec: VariantMatchSpec, mutate: string): st
  *  such a failure shows the message a refused button shows, and no arm runs. */
 export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): string {
   const errs = spec.errorVariants ?? [];
-  const unnamed = spec.elseBody ? [] : ["    showRefusalToast(e);"];
+  const {
+    apiError = "ApiError",
+    refusalToast = "showRefusalToast",
+    earlierSave = "EarlierSave",
+  } = spec;
+  const unnamed = spec.elseBody ? [] : [`    ${refusalToast}(e);`];
   // An earlier press was saved, or may have been: that is no refusal of this one,
   // so no arm runs.  What follows the match runs, as after any unnamed failure.
   const noteEarlier = [
-    "    earlier = e instanceof EarlierSave;",
-    "    if (earlier) showRefusalToast(e);",
+    `    earlier = e instanceof ${earlierSave};`,
+    `    if (earlier) ${refusalToast}(e);`,
   ];
   const earlierFlag = spec.elseBody ? ["  let earlier = false;"] : [];
   if (spec.okBody) {
@@ -369,7 +375,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
     lines.push(
       "  } catch (e) {",
       ...(spec.elseBody ? noteEarlier : []),
-      "    const problem = (e instanceof ApiError ? e.body : undefined) as Record<string, unknown> | undefined;",
+      `    const problem = (e instanceof ${apiError} ? e.body : undefined) as Record<string, unknown> | undefined;`,
     );
     errs.forEach((v, i) => {
       lines.push(
@@ -377,7 +383,7 @@ export function renderLiveVariantMatch(spec: VariantMatchSpec, mutate: string): 
         `      result = { ...problem, type: ${JSON.stringify(v.tag)} } as ${resultType};`,
       );
     });
-    if (!spec.elseBody) lines.push("    } else {", "      showRefusalToast(e);");
+    if (!spec.elseBody) lines.push("    } else {", `      ${refusalToast}(e);`);
     lines.push("    }");
   } else if (spec.elseBody) {
     lines.push("  } catch (e) {", ...noteEarlier);

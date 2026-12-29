@@ -229,7 +229,7 @@ export function tsDeclSlot(decls: readonly TsDeclaration[], after: readonly stri
 
 const SLOT_OPEN = "\uE002";
 const SLOT_CLOSE = "\uE003";
-const SLOT_RE = /^\uE002([^|]*)\|([^|]*)\|([a-z]*)\|([^|]*)\uE003$/;
+const SLOT_RE = /^\uE002([^|]*)\|([^|]*)\|([a-z]*)\uE003$/;
 
 export interface TsImportSlotOptions {
   /** Specifier order: the listed names first (those referenced), the rest
@@ -241,9 +241,6 @@ export interface TsImportSlotOptions {
   /** Spell type-only names `{ type A }` even when every name is type-only
    *  (instead of `import type { A }`). */
   readonly inlineType?: boolean;
-  /** Import clauses (`Card`, `type Row`, `Link as RouterLink`) of names a design
-   *  pack's template spells as plain text, which no reference stands for. */
-  readonly plain?: readonly string[];
 }
 
 /** The line an emitter places in a module's import header where the import
@@ -251,7 +248,7 @@ export interface TsImportSlotOptions {
  *  it when nothing from `module` is referenced. */
 export function tsImportSlot(module: string, opts: TsImportSlotOptions = {}): string {
   const flags = `${opts.exclusive ? "x" : ""}${opts.inlineType ? "i" : ""}`;
-  return `${SLOT_OPEN}${module}|${(opts.order ?? []).join(",")}|${flags}|${(opts.plain ?? []).join(",")}${SLOT_CLOSE}`;
+  return `${SLOT_OPEN}${module}|${(opts.order ?? []).join(",")}|${flags}${SLOT_CLOSE}`;
 }
 
 /** True when the text still carries a slot. */
@@ -264,7 +261,6 @@ interface Slot {
   readonly order: readonly string[];
   readonly exclusive: boolean;
   readonly inlineType: boolean;
-  readonly plain: readonly ImportSymbol[];
 }
 
 function parseSlot(line: string): Slot | null {
@@ -275,12 +271,11 @@ function parseSlot(line: string): Slot | null {
     order: m[2] === "" ? [] : m[2]!.split(","),
     exclusive: m[3]!.includes("x"),
     inlineType: m[3]!.includes("i"),
-    plain: m[4] === "" ? [] : m[4]!.split(",").map((clause) => plainSymbol(m[1]!, clause)),
   };
 }
 
-/** The symbol one clause of a slot's `plain` names. */
-function plainSymbol(module: string, clause: string): ImportSymbol {
+/** The symbol an import clause (`Card`, `type Row`, `Link as RouterLink`) names. */
+export function tsClause(module: string, clause: string): ImportSymbol {
   const [, type, name, alias] = /^(type )?([\w$]+)(?: as ([\w$]+))?$/.exec(clause) ?? [];
   if (name === undefined) throw new Error(`ts import: '${clause}' is no import clause`);
   return { ...tsNamed(module, name, alias), ...(type ? { typeOnly: true as const } : {}) };
@@ -321,6 +316,14 @@ function relativizeHandSpecifiers(text: string, path: string | undefined): strin
 
 /** One imported binding, whatever position (value or type) references it. */
 const bindingKey = (s: ImportSymbol): string => `${s.module}|${s.name ?? ""}|${s.alias ?? ""}`;
+
+/** The import statement of `clauses` (`Card`, `type Row`, `Link as RouterLink`),
+ *  or of the default export under `clauses`, written out by an emitter whose text
+ *  spells the names itself. */
+export const tsImportLine = (module: string, clauses: readonly string[] | string): string =>
+  typeof clauses === "string"
+    ? `import ${clauses} from "${module}";`
+    : braced("import", clauses, module, true);
 
 /** Every local name a hand-written top-level import statement binds, with the
  *  specifier(s) it binds it from. */
@@ -729,20 +732,9 @@ function resolveTsModule(input: string, opts: FinalizeTsOptions): string {
   }
   const lines = spelled.split("\n");
   const slots = lines.map(parseSlot);
-  const plain = new Set<string>();
-  for (const sym of slots.flatMap((slot) => slot?.plain ?? [])) {
-    plain.add(bindingKey(sym));
-    const prior = bindings.get(bindingKey(sym));
-    if (prior) prior.typeOnly &&= sym.typeOnly === true;
-    else bindings.set(bindingKey(sym), { sym, typeOnly: sym.typeOnly === true });
-  }
   const pending = new Map<string, Binding[]>();
   for (const b of bindings.values()) {
-    const from = hand.get(spelling(b.sym));
-    // A plain name another module's import takes is written all the same: it
-    // cannot move aside, so whoever imports the other must see the clash.
-    if (from && (!plain.has(bindingKey(b.sym)) || from.has(tsSpecifier(b.sym.module, opts.path))))
-      continue;
+    if (hand.has(spelling(b.sym))) continue;
     const list = pending.get(b.sym.module) ?? [];
     list.push(b);
     pending.set(b.sym.module, list);

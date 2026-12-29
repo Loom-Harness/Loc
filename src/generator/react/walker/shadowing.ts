@@ -7,7 +7,7 @@
 // where the two actually meet — a file with no clash is returned as it is.
 
 import { mapMarkers, ref } from "../../_imports/symbol.js";
-import { R } from "../react-symbols.js";
+import { enumLabelRef, enumLabelsIn, R } from "../react-symbols.js";
 
 /** Every name the module binds at its top level, imports and declarations, one
  *  entry per binding. */
@@ -48,20 +48,27 @@ export function componentTags(
   return new Map(components.map((c) => [c, names.has(c) ? `${c}View` : c]));
 }
 
-/** The view effects a model name can hide, with the name each takes then. */
-const EFFECTS = [
-  { effect: R.toast, name: "toast", as: "showToast" },
-  { effect: R.signOut, name: "signOut", as: "endSession" },
-  { effect: R.signIn, name: "signIn", as: "startSignIn" },
+/** The imported functions a model name can hide, with the name each takes then. */
+const FUNCTIONS = [
+  { symbol: R.toast, name: "toast", as: "showToast" },
+  { symbol: R.signOut, name: "signOut", as: "endSession" },
+  { symbol: R.signIn, name: "signIn", as: "startSignIn" },
+  { symbol: R.t, name: "t", as: "translate" },
+  { symbol: R.ariaSort, name: "ariaSort", as: "ariaSortOf" },
 ] as const;
 
-/** `code`, not yet finalized, with each effect the model hides under its other
- *  name. */
-export function aliasEffects(code: string, model: ModelNames): string {
-  return EFFECTS.reduce((text, { effect, name, as }) => {
-    if (!namesIt(model, name) || !text.includes(effect)) return text;
+/** `code`, not yet finalized, with each imported function the model hides under
+ *  its other name. */
+export function aliasImports(code: string, model: ModelNames): string {
+  const labels = enumLabelsIn(code).map((name) => ({
+    symbol: enumLabelRef(name),
+    name,
+    as: `${name}Of`,
+  }));
+  return [...FUNCTIONS, ...labels].reduce((text, { symbol, name, as }) => {
+    if (!namesIt(model, name) || !text.includes(symbol)) return text;
     const local = freeName(as, model);
-    return mapMarkers(text, (sym) => ref(ref(sym) === effect ? { ...sym, alias: local } : sym));
+    return mapMarkers(text, (sym) => ref(ref(sym) === symbol ? { ...sym, alias: local } : sym));
   }, code);
 }
 
@@ -73,14 +80,6 @@ function freeName(name: string, model: ModelNames): string {
   while (namesIt(model, free)) free = `${free}_`;
   return free;
 }
-
-/** The shell functions a model name can hide, with the import or declaration
- *  that binds each and the spelling it takes when hidden. */
-const SHELL_FUNCTIONS = [
-  { name: "t", as: "translate", from: /i18n"$/ },
-  { name: "navigate", as: "goTo", from: undefined },
-  { name: "ariaSort", as: "ariaSortOf", from: /lib\/sort-header"$/ },
-] as const;
 
 export interface ModelNames {
   /** Parameters, state cells, derived values and the names bound inside the body
@@ -101,37 +100,14 @@ export function unshadowShell(source: string, moduleName: string, model: ModelNa
       `export default function ${moduleName}View(`,
     );
   }
-  // The enum label functions the page imports (`lib/enums.ts`).
-  const enumLabels = [...out.matchAll(/^import \{ (.*) \} from "[^"]*lib\/enums";$/gm)]
-    .flatMap(([, list]) => list!.split(", "))
-    .filter((name) => name.endsWith("Label"));
-  const shellNames = [
-    ...SHELL_FUNCTIONS,
-    ...enumLabels.map((name) => ({ name, as: `${name}Of`, from: /lib\/enums"$/ })),
-  ];
-  for (const fn of shellNames) {
-    if (!namesIt(model, fn.name)) continue;
-    const next = freeName(fn.as, model);
-    let renamed = out;
-    if (fn.from) {
-      renamed = out.replace(/^import \{ (.*) \} from ("[^"]*");$/gm, (line, list, path) =>
-        fn.from.test(path)
-          ? `import { ${String(list)
-              .split(", ")
-              .map((n) => (n === fn.name ? `${n} as ${next}` : n))
-              .join(", ")} } from ${path};`
-          : line,
-      );
-    } else {
-      renamed = out.replace(`const ${fn.name} = useNavigate();`, `const ${next} = useNavigate();`);
-    }
-    if (renamed === out) continue;
-    // An action of the same name is called too; the shell's call is the one
-    // whose argument is a literal (a key, a path).
-    const call = model.actions.has(fn.name) ? `(?=["\`])` : "";
-    out = renamed.replace(new RegExp(`(?<![\\w$.])${fn.name}\\(${call}`, "g"), `${next}(`);
-  }
-  return out;
+  if (!namesIt(model, "navigate")) return out;
+  const next = freeName("goTo", model);
+  const renamed = out.replace("const navigate = useNavigate();", `const ${next} = useNavigate();`);
+  if (renamed === out) return out;
+  // An action of the same name is called too; the shell's call is the one whose
+  // argument is a literal path.
+  const call = model.actions.has("navigate") ? `(?=["\`])` : "";
+  return renamed.replace(new RegExp(`(?<![\\w$.])navigate\\(${call}`, "g"), `${next}(`);
 }
 
 /** `App.tsx` imports each page by its name; a page named like one of the

@@ -46,7 +46,7 @@ function changes(query: unknown): boolean {
 type Taken = (err: unknown, client: unknown, release: unknown) => void;
 interface Client {
   query(...args: unknown[]): unknown;
-  on(event: "error" | "drain" | "end", listener: () => void): unknown;
+  on(event: "error" | "drain" | "end", listener: (err?: unknown) => void): unknown;
   connect(): Promise<unknown>;
   end(): Promise<void>;
   /** The server process behind the connection, as the server named it. */
@@ -152,8 +152,11 @@ export function watchDatabase<P extends object>(watched: P): P {
   pool.on("connect", (client) => {
     // `pg-pool` listens on idle connections only.  One that drops while its
     // transaction waits for something else would end the process; the
-    // transaction's next statement fails instead.
-    client.on("error", () => undefined);
+    // transaction's next statement fails instead.  The statement it was running
+    // fails with this same error.
+    client.on("error", (err) => {
+      if (err instanceof Error) Object.assign(err, { connectionLost: true });
+    });
     unanswered(client);
     const query = client.query.bind(client);
     client.query = (...args) => {
@@ -182,6 +185,24 @@ export function watchDatabase<P extends object>(watched: P): P {
 function unavailableIn(err: unknown): Error | undefined {
   for (let e: unknown = err; e instanceof Error; e = e.cause) {
     if ((e as Partial<DatabaseUnavailable>).databaseUnavailable) return e;
+  }
+  return undefined;
+}
+
+/** The SQLSTATEs of a connection the server ended: class 08, and a server that shuts
+ *  down, crashed or starts up. */
+const ENDED = /^(?:08...|57P0[123])$/;
+/** `pg`'s words for a connection that ended, which carry no code. */
+const TERMINATED = /Connection terminated|connection error and is not queryable/;
+
+/** Whether `err` comes of a database that is away: `away` got no connection, so
+ *  nothing was run on it; `lost` had one that ended under its work. */
+export function databaseTrouble(err: unknown): "away" | "lost" | undefined {
+  if (unavailableIn(err)) return "away";
+  for (let e: unknown = err; e instanceof Error; e = e.cause) {
+    const { code, connectionLost } = e as { code?: unknown; connectionLost?: unknown };
+    if (connectionLost === true || (typeof code === "string" && ENDED.test(code))) return "lost";
+    if (TERMINATED.test(e.message)) return "lost";
   }
   return undefined;
 }
