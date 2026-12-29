@@ -1213,6 +1213,12 @@ export function renderMikroEntities(
         schemaNames.push(partSchema);
         blocks.push(block);
       }
+      // …and its `X id[]` fields their pivot rows.
+      for (const assoc of agg.associations ?? []) {
+        const { block, schemaName: s } = renderJoinRowEntity(assoc, childTenantColumns(agg));
+        schemaNames.push(s);
+        blocks.push(block);
+      }
       // …and its value-object collections, inherited ones included, keep their
       // child tables, FK'd to the shared base row like the parts.
       for (const owned of [agg, ...(agg.parts ?? [])]) {

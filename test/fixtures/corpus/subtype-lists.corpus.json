@@ -1,0 +1,7 @@
+{
+  "title": "an `X id[]` on a shared-table subtype has its join table, and shares no column with a sibling's field of the same name",
+  "doc": "inheritance",
+  "backends": [
+    "node"
+  ]
+}

@@ -1,0 +1,53 @@
+// The lists of a shared-table subtype.  `Car` and `Van` share the table of
+// `Vehicle`, and each `X id[]` has a join table of its own.  A list takes no column,
+// so `marks` is a list in one subtype and a text column in the other.
+system Garage {
+  subdomain Core {
+    context Fleet has handlers {
+      aggregate Mark has crud { name: string }
+      abstract aggregate Vehicle { plate: string }
+      aggregate Car extends Vehicle has crud { marks: Mark id[] }
+      aggregate Van extends Vehicle has crud { marks: string  extras: Mark id[] }
+    }
+  }
+  api FleetApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource fleetState { for: Fleet, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Fleet]
+    dataSources: [fleetState]
+    serves: FleetApi
+    port: 4000
+  }
+
+  test e2e "each subtype keeps its own list" against d {
+    let red = FleetApi.createMark(name: "red")
+    let car = FleetApi.createCar(plate: "C", marks: [red.id])
+    let van = FleetApi.createVan(plate: "V", marks: "dented", extras: [red.id])
+    expect(FleetApi.getCarById(id: car.id).marks.count()).toBe(1)
+    expect(FleetApi.getVanById(id: van.id).marks).toBe("dented")
+    expect(FleetApi.getVanById(id: van.id).extras.count()).toBe(1)
+    FleetApi.updateCar(id: car.id, marks: [])
+    expect(FleetApi.getCarById(id: car.id).marks.count()).toBe(0)
+    FleetApi.updateVan(id: van.id, marks: "clean", extras: [red.id])
+    expect(FleetApi.getVanById(id: van.id).marks).toBe("clean")
+    expect(FleetApi.listCars().total).toBe(1)
+    expect(FleetApi.listVans().total).toBe(1)
+    expect(FleetApi.listVehicles().total).toBe(2)
+    expect(FleetApi.getVehicleById(id: van.id).plate).toBe("V")
+    FleetApi.destroyCar(id: car.id)
+    FleetApi.destroyVan(id: van.id)
+    expect(FleetApi.listMarks().total).toBe(1)
+    expect(FleetApi.getMarkById(id: red.id).name).toBe("red")
+    FleetApi.updateMark(id: red.id, name: "blue")
+    FleetApi.destroyMark(id: red.id)
+  }
+}
+
+language Domain {
+  term Mark { plural: Marks }
+  term Vehicle { plural: Vehicles }
+  term Car { plural: Cars }
+  term Van { plural: Vans }
+}
