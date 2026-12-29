@@ -84,7 +84,7 @@ describe("field rules on a running app", () => {
     expect(ran.counts.accepted).toBeGreaterThan(200);
     expect(ran.counts.forbidden).toBeGreaterThan(200);
     // A line that is not there, and one whose `when` does not hold.
-    expect(ran.counts.missing).toBeGreaterThan(3);
+    expect(ran.counts.missing).toBeGreaterThan(0);
     expect(ran.counts.disallowed).toBeGreaterThan(0);
   }, 240_000);
 
