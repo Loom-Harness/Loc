@@ -1,91 +1,78 @@
-# HOME-4 hand-over (29 December): #8924 d) with #8063, two declarations of one name in one deployable
+# HOME-5 hand-over (29 December): #8063, two declarations of one name in one deployable
 
-Branch `claude/8063-shared-names`, on top of `claude/8924-foreign-names` @ `21bc1e441`. No PR. The core of d) is built
-and runs on node with both adapters; the list under "Left" is not done, the attack review included.
+Branch `claude/8063-shared-names` @ `8ab5aa775`. Its base landed with bug train 14, and main @ `18a2b1d85` is merged in
+(`exists-reads.ts` is main's version). No PR. The "not done" list of HOME-4 is done up to the wide runs; the
+part after the coordinator's message is not started (see "Not started"). HOME-4's description of the design
+(`git show origin/claude/handover-home4:HANDOVER.md`) still holds, except for what follows.
 
-## How it is built
+## What changed
 
-- `src/ir/plan/shared-names.ts` decides the names (`sharedNames`, `withSharedNames`);
-  `src/ir/util/renamed-declarations.ts` renames declarations and references. `namedView` (`src/system/deployable-view.ts`) puts it on `deployableView`;
-  `viewForEmission`, `renderSystemOpenApi` and `systemBriefs` read it. A frontend takes the names of the backend it targets.
-- Enum, value object: renamed (`SalesKind`), `declaredAs` keeps the model's name for message ids
-  (`modelTextType`, the frontend contract's `declaredAs`).
-- Id: only the type is renamed (`typeName`, read through `idTypeName`); tables, foreign keys and lookups go by
-  `targetName` and `context`.
-- Event: its NAME in the view is `Sales.Placed`, so every stored or shown text is right as it stands. `eventIdent` is the
-  one place it becomes an identifier. A place that forgets it fails generation or `tsc`; it does not store wrong text.
-  Event-sourced streams write `declaredEvent`. `eventKey` leaves a qualified name alone.
-- Before a deployable is chosen (enrichment, validation, schema) types were looked up by bare name. `withUniqueValues`
-  gives namesakes `Billing$Total` for those three phases and `withDeclaredValues` takes it back. Anything that writes such
-  a name into a string there needs `bareValueName`; I found three (the two `inspect` texts, `enumOf` in migration
-  steps, which is hashed into the applied-migration ledger).
-- Rows written before a clash: `bareRows` / `settleBareRowsSql` (`src/ir/plan/delivery.ts`), run at the start of every
-  relay pass. One event of the name for that listener: the row is renamed. Two: it is parked. An inbox claim under the
-  old consumer key still counts (`inboxClaimSql`, `namesakes`).
-- Refusals: `shared-name-checks.ts` (`loom.foreign-name-clash#prefixed`), frozen targets by `name:shared@deployable`.
-
-## Where it differs from the rule sent, for the coordinator to accept or change
-
-1. An event keeps its DECLARED name as a union tag (`variantTag`), in the stream and in any other union. Rule 3 says
-   tags follow the generated name, but the stream element must keep `Placed`, and one function writes both.
-2. Rule 1 says accepted models keep their output. A model where context A declares `Kind` and hosted context B uses
-   `C.Kind` was accepted and generated B against A's `Kind`. It now gets `CKind`. No corpus model has this shape. For
-   the same reason a frozen target now refuses that shape.
-3. On MikroORM an outbox row names no listener, so a bare row is parked as soon as the deployable raises two events of
-   the name durably, even if only one is heard.
-4. A parked ambiguous row has the bare type, so neither context's `DeadLetter` page lists it (each lists its own event
-   names). The operator's command does. Nothing tells whose masks would apply.
-5. Two messages of `loom.foreign-name-clash` stay for records (`checkNameClash`). I could not write a
-   model that reaches them: a foreign payload record is an unknown type in a field.
+- **Union tags are declared names.** `variantTag` reads `declaredAs`, now on the enum and value-object TYPES too;
+  `unionInstanceName` uses the generated names. The tag rewriting in `renamed-declarations.ts` is gone. Two members of one
+  declared name: `loom.union-duplicate-variant#namesake`.
+- **Events have one name each before a deployable is chosen.** `withUniqueNames` (enrichment, validation) names two of one
+  name `Billing.Placed`; `withDeclaredNames` takes it back. The schema keeps `withUniqueValues` (no events: a stream
+  stores the bare name). Without it a projection could not hear both, and masks were looked up by the bare name.
+  **The price:** a check that compares a name with a constant, a root name or a contract name must use `declaredName` /
+  `declaredEvent`. Six lost their diagnostic and are repaired: partnership link events, contract names, root names, page
+  elements, a frozen broker consumer, a timer's namesake. A model with a timer whose event two hosted contexts declare is
+  still refused.
+- **`ddd diff`** follows components through references: `schema-renamed`, compatible, also for a swap.
+- **Stored bare rows:** the relay logs `event_dead_lettered` for a row it parks. HOME-4 said the operator's command listed
+  them; it listed only rows with no tenant, and did not exist on MikroORM or without tenancy. It now lists them, names
+  the candidates, and `retry <id> --as=<Context>.<Event>` delivers one.
+- **A value object in a union** is its stored fields: found through other contexts (#9023), without derived members (#9024),
+  and the server typechecks. Both are broken on main.
+- **Broker and live stream:** three object keys were written unquoted (`Billing.Placed:`). The new fixtures found it.
+- **React:** the scaffolded `match` spells `Sales.Total`. A bare `Price(…)` in a page is refused where the backend hosts two.
+- `test/behavioral/ui-stack.mjs` passes an event stream through; it buffered the whole answer before.
 
 ## Shown
 
-- `test/fixtures/corpus/shared-names.ddd`: both contexts hosted, an unhosted third one's id beside an own aggregate,
-  folds, a reaction, dead letters, retry, an event-sourced stream. Golden from drizzle; MikroORM matches it with the
-  known waiver for a dead letter's destination. The served document matches the reference, the mapped columns match
-  the migrations.
-- `namesake-contexts` matches its golden on both adapters, `namesake-event-tenancy`, `dead-letters-two-contexts` and
-  `channels-broker-relay-fold` on drizzle (run on the first commit, not repeated after the second).
-- `test/ir/shared-names.test.ts`: names, order, the prefix refusal, the frozen refusals, the bare-row statements (their
-  text only, never run against a database).
-- Comparison of 1,098 cells and the wider unit suites: see "Last run".
+- `corpus/shared-names`, `corpus/shared-names-broker`: goldens from drizzle, MikroORM matches (known waiver #6867).
+- `namesake-rows.mjs` (in `run-mikroorm.mjs`): old rows and old claims on real Postgres, both adapters.
+- `shared-names-ui` (in `run-ui.mjs`): forms, page state, `match`, one notice per event, in a browser.
+- `test/ir/shared-names`, `test/system/namesake-columns`, `openapi-diff`, and the firing census, which raises 127
+  diagnostics a second time beside an unrelated context of namesakes.
+- `namesake-gen.mjs` (this branch): each corpus model generated with and without such a context: 260 the same, one
+  differs: `vo-root-kernel`, a real refusal.
+- Mutations, each undone alone and caught: tag, instance name, duplicate variant, unique events, both diff rules, columns,
+  prefixed refusal, frozen refusal, order, parking, settling of rows, the fold's and the workflow's old claim.
+- `corpus/shared-names` also holds the wire test the coordinator asked for (a nested value object is found by its context);
+  it fails when the plan stops at the outer value object.
+- By reading generated code only: a mask on one `Placed` stays with it in the wire, live frame and fold.
 
 ## Last run
 
-- Comparison at `93765c9c8`: no cell differs from `21bc1e441` (1,098 cells, 40 of them refused). After it I moved the
-  rename engine to `src/ir/util/renamed-declarations.ts` (enrichment may not import `plan/`); since then only
-  `namesake-contexts` was compared (same) and `shared-names` run on drizzle (golden matches). Repeat the comparison.
-- Unit: the whole of test/ir, test/language, test/platform and test/system did NOT finish: I stopped it after ten
-  minutes and re-ran only the parts below. What it had reported and I fixed: layering, the ambiguous text owner, the
-  module-global list, the optional-member lists (check the reasons).
-- Still failing, known: `api-caller-census` and `authz-gate-census` for `corpus/shared-names` (the sidecar needs its
-  `authzLadder`, and rows for calls the fixture does not make; `dead-letters-two-contexts.corpus.json` is the model),
-  `diagnostic-firing-census` "loom.foreign-name-clash fires" (its model was a lifted form; use the prefixed one from
-  `test/ir/shared-names.test.ts`). test/generator, test/conformance and test/e2e were not run at all.
+On the merge `8ab5aa775`: 1,098 cells generate the same as main; lint and the typecheck; 110 targeted tests; the firing
+census and frozen lock 1; five corpus fixtures against their goldens; emission-sink 2 and 3, generated-name-uniqueness,
+openapi-rules, contract-names-served.
 
-## Left
+On earlier commits of the branch:
+- drizzle corpus at `c56ea39e6` and `c91fc7403`: no case failed. 416 cases errored first,
+  because I edited `src/` during the run and the CLI refused the stale build; they were run again.
+- MikroORM corpus at `cebeed739`: 2,958 passed, 0 failed, 37 tracked expected failures.
+- Leak sweep at `cebeed739`, both adapters: only known findings; all planted defects caught (drizzle).
+- Unit project, mostly at `0fb91d4b2`, split over several runs. Tests in 18 files failed;
+  each file is fixed and passed when run again.
+- Typing differential, entry surface, corpus storage names at `ec6156e32`: pass.
 
-1. The bare-row migration case on a real database, both adapters: a stored `Placed` row before the clash, one listener
-   and two; the inbox claim under the old key.
-2. A fixture through the loopback broker (`channels-broker-*` are the models to copy): two namesakes on two channels,
-   and a consumer that hears both. The envelope code in `emit/channels.ts` (`qualified`) has not run.
-3. React: a ui that uses both types and listens to both events; the contract, the zod schemas, the frame
-   switch and `declaredAs` message ids have not run with a renamed type.
-4. `ddd diff`: a union tag that changes because `contexts:` was reordered is breaking, with a test. Docs: the order of
-   `contexts:` decides (`02-systems-and-topology.md` "Foreign names" and its ui table, `target-language.md` row 38).
-5. `loom.foreign-name-clash#link-event`: still refused. `linkEvents` exempts by bare name; key it by context first.
-6. Each change shown to fail when reverted: not done for any of it. Then the corpus suite, the leak sweep
-   (`npm run test:leaks`, `-mikroorm`), and the attack review.
-7. Census lists the new members touch: `ir-types-optional` (`declaredAs`, `typeName`, `targetTypeName`,
-   `sharedByTenants` for `foldSharedEvents`), the unsupported register and `diagnostic-firing-table-keys.txt`.
-8. From the original order, not started: registry, membership and partnership by context with the comparison test;
-   two hosted projections of one name in `delivery.ts`; `OrgFounded`; the rest of the census lists; `homesOf` once
-   `claude/field-rules-everywhere` is on main.
-9. Two anonymous unions that differ only in which namesake they hold share one synthesized payload name in enrichment
-   (`monomorphizeUnions`). Not looked at.
+NOT run here: the rest of vitest's `corpus` project (stopped: two heavy runs at once only gave timeouts and dead
+workers), and `compile-sweep`, which is off by default. CI has to show those.
 
-## Tools
+## Not started
 
-`corpus-gen.mjs <root> <out.json>` and `corpus-cmp.mjs a b` as in the HOME-3 hand-over (`MODELS_ROOT` = a worktree of the
-base with its own `out/`, `N` = workers). `dump.mjs <file.ddd> <deployable> [Context out.json]` prints the names and one
-context of the view. A local Postgres 16 is enough for the MikroORM leg (`DATABASE_URL`).
+1. Registry, membership and partnership by context, with the comparison test. `loom.foreign-name-clash#link-event` is
+   still refused: `linkEvents` exempts by declared name, so lifting it needs the context of the emit.
+2. Two hosted projections of one name in `delivery.ts`; `OrgFounded`; `homesOf` once `claude/field-rules-everywhere` is on main.
+
+## For the attack review
+
+- Any other check that compares a name with something outside the view (see "The price").
+- A name put into a string during enrichment: it would keep `Billing$Kind` or `Billing.Placed`.
+- The settling statements run at every relay pass, one per old name and listener.
+
+## Issues filed
+
+#9022 migrations (the branch fixes it), #9023 and #9024 unions (fixed), #9026 a timer takes the first of two events.
+One finding was sent to the coordinator by message only.
