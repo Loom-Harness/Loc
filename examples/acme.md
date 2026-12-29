@@ -79,7 +79,7 @@ context Orders has handlers {
 
     aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
-        status: OrderStatus
+        status: OrderStatus immutable
         placedAt: datetime
         contains lines: OrderLine[]
 

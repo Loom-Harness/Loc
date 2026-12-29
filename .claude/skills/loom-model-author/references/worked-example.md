@@ -16,7 +16,7 @@ What it shows:
 - Operations with header `requires` and `when`, a `precondition`, an `emit` with backtick
   interpolation, and a whole-list replacement with `map` (on `Basket`).
 - A value the caller must not choose: `AddProduct` reads the price from the catalog, and
-  the api lists its routes by hand because `addLine` takes a price.
+  its route takes the place of the one `addLine` would get, because `addLine` takes a price.
 - A read through the aggregate's name, a criterion over the caller's rows, and a query handler.
 - A `shape: document` aggregate (it holds a SKU, not a cross-context `Product id`, until #5565).
 - `policy { read … }` lines answering default-deny, and the storage/resource/api/deployable wiring
@@ -79,7 +79,7 @@ system Shop {
         create(buyer: string, placedOn: date) requires buyer == currentUser.id {
         }
 
-        // No route: the caller must not choose the price. `AddProduct` calls it.
+        // The caller must not choose the price: `AddProduct` calls this and owns its route.
         operation addLine(product: Catalog.Product id, units: int, unitPrice: money)
             requires buyer == currentUser.id when status == Draft {
           precondition someUnits: units > 0
@@ -99,10 +99,10 @@ system Shop {
 
       event OrderSubmitted { order: Order id, summary: string }
 
-      command AddProduct { order: Order id, product: Catalog.Product id, units: int }
+      command AddProduct { id: Order id, product: Catalog.Product id, units: int }
       commandHandler AddProduct(cmd: AddProduct) requires currentUser.id != "" {
         let price = send Catalog.PriceOf { product: cmd.product }
-        let o = Order.get(cmd.order)
+        let o = Order.get(cmd.id)
         o.addLine(cmd.product, cmd.units, price)
       }
 
@@ -134,19 +134,10 @@ system Shop {
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
   resource orderingState { for: Ordering, kind: state, use: pg, index: [Order.buyer], shape: { Basket: document } }
-  api ShopApi {
-    route GET "/products" send Catalog.ListProducts
-    route POST "/products" send Catalog.CreateProduct
+  api ShopApi has routes(of: Sales) {
     route GET "/orders/mine" send Ordering.MyOrders
-    route GET "/orders/{id}" send Ordering.GetOrderById
-    route POST "/orders" send Ordering.CreateOrder
-    route POST "/orders/{order}/products" send Ordering.AddProduct
-    route POST "/orders/{id}/submit" send Ordering.SubmitOrder
-    route POST "/orders/{id}/cancel" send Ordering.CancelOrder
-    route POST "/baskets" send Ordering.CreateBasket
-    route GET "/baskets/{id}" send Ordering.GetBasketById
-    route POST "/baskets/{id}/items" send Ordering.SetItems
-    route POST "/baskets/{id}/clear" send Ordering.ClearBasket
+    // Takes the place of `Order.addLine`'s own route, which would accept a price.
+    route POST "/orders/{id}/add_line" send Ordering.AddProduct
   }
   deployable api {
     platform: node

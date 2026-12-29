@@ -131,24 +131,40 @@ An empty list usually means the pass was skipped.
 
 ### A value the caller must not choose
 
-`has routes(of: …)` gives every public operation a route that takes all its parameters,
-so an operation with a `unitPrice` parameter lets the caller set the price. A second,
-safe handler beside it does not close that route, and nothing warns. Write a handler that
-looks the value up, and list the api's routes by hand without the operation's own:
+Two generated doors are open by default, and usually nothing warns about either:
+
+**An operation's parameters.** `has routes(of: …)` gives every public operation a route that
+takes all of them, so `addLine(…, unitPrice: money)` lets the caller set the price. A safe
+handler on a route of its own leaves that door open. Route the handler **at the operation's
+own path** (`/<plural>/{id}/<operation>`): a route you write replaces the generated one.
 
 ```ddd
-command AddProduct { order: Order id, product: Catalog.Product id, units: int }
+command AddProduct { id: Order id, product: Catalog.Product id, units: int }
 commandHandler AddProduct(cmd: AddProduct) requires currentUser.id != "" {
   let price = send Catalog.PriceOf { product: cmd.product }
-  let o = Order.get(cmd.order)
+  let o = Order.get(cmd.id)
   o.addLine(cmd.product, cmd.units, price)
+}
+api ShopApi has routes(of: Sales) {
+  route POST "/orders/{id}/add_line" send Ordering.AddProduct
 }
 ```
 
+In one context the handler reads it directly: `Product.get(cmd.product).price`. An operation
+body cannot load another aggregate, and a handler cannot call a `private` operation. With
+`has pages` the generated Detail page breaks on the replaced route (#9062); there, start a
+workflow that reads the price, or do not store it on the line. `internal operation` (#3844)
+will replace all of this.
+
+**The fields of `has crud`.** Its `update` writes every plain field, so a client can set
+`status: Confirmed` or a `balance` without going through `confirm()` or `debit()`. For each
+field an operation guards, write one word: `status: OrderStatus managed = Draft` (the server
+sets it on create too) or `status: OrderStatus immutable` (the client picks the first value
+only). The warning for this does not see a rule behind a helper function (#9061).
+
 Then **check the contract**: read the request schemas in `out/contracts/<deployable>.openapi.json`
 and look for a field the caller should not send. The full model is in
-`references/worked-example.md`. #3844 (`internal operation`) will make the hand-written
-route list unnecessary.
+`references/worked-example.md`.
 
 ## Two writers at once
 
