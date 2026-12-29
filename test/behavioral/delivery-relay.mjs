@@ -38,22 +38,47 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
-function entrySource(deplDir) {
-  return `
+/** How each adapter opens the database, as source of the bundled entry. */
+const DRIZZLE = (dir) => ({
+  imports: `
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
-import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import * as schema from ${J(join(dir, "host/schema.ts"))};`,
+  open: `
+  const pglite = new PGlite();
+  const db = drizzle(pglite, { schema });
+  const q = async (sql) => (await pglite.query(sql)).rows;
+  const close = () => pglite.close();`,
+  migrate: applyMigrationsStmt(dir),
+});
+const MIKROORM = (dir) => ({
+  imports: `
+import { MikroORM } from "@mikro-orm/postgresql";
+import config from ${J(join(dir, "mikro-orm.config.ts"))};
+import { migrate } from ${J(join(dir, "platform/migrate.ts"))};`,
+  open: `
+  const orm = await MikroORM.init(config);
+  const db = orm.em;
+  const q = async (sql) => db.getConnection().execute(sql);
+  const close = () => orm.close(true);`,
+  migrate: 'await migrate(db, { migrationsFolder: "./migrations" });',
+});
+
+function entrySource(deplDir, adapter) {
+  return `
+${adapter.imports}
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
 import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
 import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
@@ -62,12 +87,11 @@ import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function run() {
-  const pglite = new PGlite();
+  ${adapter.open}
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
-    const db = drizzle(pglite, { schema });
-    ${applyMigrationsStmt(deplDir)}
+    ${adapter.migrate}
     const app = createApp(db);
     const call = async (method, path, body) => {
       const r = await app.fetch(new Request("http://x" + path, {
@@ -79,7 +103,6 @@ export async function run() {
       if (r.status >= 300) throw new Error(method + " " + path + " → " + r.status + " " + text);
       return text ? JSON.parse(text) : null;
     };
-    const q = async (sql) => (await pglite.query(sql)).rows;
     const relays = [];
     let noQueueFor;
     const chain = (h) => {
@@ -250,7 +273,7 @@ export async function run() {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
     await sleep(50);
-    await pglite.close();
+    await close();
   }
   return checks;
 }
@@ -258,27 +281,51 @@ export async function run() {
 }
 
 /** Generate the model, bundle the entry, run the checks; returns the checks. */
-export async function runDeliveryChecks() {
+async function runChecks(usingMikro) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-delivery-"));
-  const workDir = join(HERE, ".work", "delivery-relay");
-  mkdirSync(workDir, { recursive: true });
+  const drizzleWork = join(HERE, ".work", "delivery-relay");
+  mkdirSync(drizzleWork, { recursive: true });
   try {
-    const src = join(HERE, "delivery-relay.ddd");
+    const src = join(genDir, "system.ddd");
+    const model = readFileSync(join(HERE, "delivery-relay.ddd"), "utf8");
+    writeFileSync(src, usingMikro ? model.replace("platform: node ", "platform: node { persistence: mikroorm } ") : model);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
+    // The harness installs drizzle and PGlite; MikroORM is the generated project's.
+    if (usingMikro) execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
+    const workDir = usingMikro ? deplDir : drizzleWork;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(deplDir));
+    writeFileSync(entry, entrySource(deplDir, (usingMikro ? MIKROORM : DRIZZLE)(deplDir)));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
-    return await run();
+    // The migration runner reads `migrations/` from the working directory.
+    const cwd = process.cwd();
+    if (usingMikro) process.chdir(deplDir);
+    try {
+      return await run();
+    } finally {
+      process.chdir(cwd);
+    }
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }
 }
 
+export const runDeliveryChecks = () => runChecks(false);
+
+/** The checks on MikroORM, over the Postgres at `databaseUrl`, whose schemas are
+ *  dropped first. */
+export async function runDeliveryChecksOnMikroorm({ databaseUrl }) {
+  await resetDatabase(databaseUrl);
+  process.env.DATABASE_URL = databaseUrl;
+  return runChecks(true);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const checks = await runDeliveryChecks();
+  const checks = process.argv.includes("--mikroorm")
+    ? await runDeliveryChecksOnMikroorm({ databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app" })
+    : await runDeliveryChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
   console.log(`${checks.length - failed}/${checks.length} delivery checks passed`);

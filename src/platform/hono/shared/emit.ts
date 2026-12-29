@@ -1617,17 +1617,15 @@ export function generateTypeScriptForContexts(
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
-  // this one table.  Drizzle only: the mikroorm relay delivers per event.
+  // this one table.
   const delivery = new Map(
-    usingMikro
-      ? []
-      : [...chPlan.outboxEvents].map(
-          (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
-        ),
+    [...chPlan.outboxEvents].map(
+      (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
+    ),
   );
   // Plus the listener rows the broker consumer writes: the listeners' guards
   // and the outbox module read the one table.
-  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+  for (const ev of chPlan.queuedFromBroker) {
     delivery.set(ev, [
       ...(delivery.get(ev) ?? []),
       ...listenerRows(chPlan, contexts, system.sys, ev),
@@ -1900,11 +1898,10 @@ export function generateTypeScriptForContexts(
       })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
-  if (chPlan.hostedDurable.size > 0) {
+  if (chPlan.hasOutbox) {
     out.set(
       NODE_FILES.outbox,
       renderOutbox({
-        usingMikro,
         durable: chPlan.hostedDurable,
         carriesOrigin: authRequired,
         delivery,
@@ -2951,9 +2948,7 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    // MikroORM keeps one outbox row per event and no tenant on it.
-    const parkedIn =
-      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    const parkedIn = system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
     if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
@@ -3185,7 +3180,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys, merged.events),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
-        usingMikro ? undefined : chPlan.queuedFromBroker,
+        chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
       ),
@@ -3306,7 +3301,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
-    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
+    queuesConsumed: chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -4088,17 +4083,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // when there are reactors to isolate, else the shared instance.
   const requestEventsVar = withInProcess ? "requestEvents" : "inProcessEvents";
   // The shared instance is declared only where something reads it: the
-  // request path without a twin, the broker consumers, the timers, or the
-  // mikroorm relay (the drizzle relay builds its own chain per handle).
+  // request path without a twin, the broker consumers, or the timers (the relay
+  // builds its own chain over each delivery's transaction).
   // A consumed message whose fold failed is retried and parked, so the broker
   // consumer's instance lets the failure through (the request path isolates it).
   const consumerTwin = hasChannelConsumers && projectionTeeEmitted;
   const consumerEventsVar = consumerTwin ? "consumedEvents" : "inProcessEvents";
   const readsInProcessEvents =
-    !withInProcess ||
-    (hasChannelConsumers && !consumerTwin) ||
-    hasTimers ||
-    (outboxRelay && usingMikro);
+    !withInProcess || (hasChannelConsumers && !consumerTwin) || hasTimers;
   // A reactor's own events leave it as a command's do: published to their
   // channel, captured in the outbox, streamed and folded.
   const raises =
@@ -4226,33 +4218,19 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-          usingMikro
-            ? guarded(
-                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
-              )
-            : `(work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")}`
-        });
+const stopOutboxRelay = ${T.startOutboxRelay}(db, ${`(work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")}`});
 `
       : cfg.databases
         ? `// One relay per database, each draining that database's outbox.  A
 // relayed event reaches a context of another database on that context's own
 // connection (\`onDatabase\`).
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${
-    usingMikro
-      ? // The mikroorm relay dispatches after its pass commits, on the
-        // database's own connection.
-        `${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))}, { database: name })`
-      : `${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name })`
-  },
+  ${`${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name })`},
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
-        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro ? "inProcessEvents" : `(work) => ${guarded(inProcessChain("work"), "work")}`
-          });\n`
+        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${`(work) => ${guarded(inProcessChain("work"), "work")}`});\n`
     : ""
 }${
   hasTimers

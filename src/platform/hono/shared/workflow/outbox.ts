@@ -121,10 +121,9 @@ function durableEventsHoldFractions(
  *  consumer must tolerate a second delivery.
  *
  *  The rows are read and written by `platform/outbox.store.ts`; this says what a row
- *  holds, whom it is sent to and what a failure costs it.  On MikroORM a row is one
- *  event for every listener of its type, on drizzle one event for one listener. */
+ *  holds, whom it is sent to and what a failure costs it.  A row is one event for one
+ *  listener or channel, on either persistence adapter. */
 export function renderOutbox(args: {
-  readonly usingMikro: boolean;
   /** The events recorded (`channelPlan(...).hostedDurable`). */
   readonly durable: ReadonlySet<string>;
   /** The deployable signs callers in: a row keeps the origin of its event. */
@@ -137,7 +136,7 @@ export function renderOutbox(args: {
    *  (`channelPlan(...).queuedFromBroker`). */
   readonly queued?: ReadonlySet<string>;
 }): string {
-  const { usingMikro, durable, carriesOrigin, delivery, contexts, sys } = args;
+  const { durable, carriesOrigin, delivery, contexts, sys } = args;
   const queued = args.queued ?? new Set<string>();
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -162,9 +161,6 @@ export function renderOutbox(args: {
   // Checked while the write is open, so the caller of an event that cannot be
   // stored is refused.
   const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
-  const captured = carriesOrigin
-    ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
-    : event;
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   // A queued event this deployable does not raise durably is still revived.
   const revived = [...new Set([...durable, ...queued])];
@@ -196,17 +192,11 @@ export function renderOutbox(args: {
   out.push(``);
   out.push(...emitOutboxRetention());
   out.push(``);
-  if (!usingMikro)
-    out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued), ``);
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued), ``);
   out.push(
-    ...emitOutboxDispatcher(
-      usingMikro
-        ? `map((event) => ({ type: event.type, payload: ${captured} }))`
-        : "flatMap((event) => deliveryRowsOf(event))",
-    ),
+    ...emitOutboxDispatcher(),
     ``,
     ...emitRelay(
-      usingMikro,
       carriesOrigin,
       relayIsolations(delivery, contexts, sys),
       // The delivery plan's rows name their listeners, so the plan says which of
@@ -219,7 +209,7 @@ export function renderOutbox(args: {
 
 /** The dispatcher that captures the durable events: the rows they owe are written in
  *  the transaction of the write that raised them, so they commit and roll back with it. */
-function emitOutboxDispatcher(rows: string): string[] {
+function emitOutboxDispatcher(): string[] {
   return [
     `export function createOutboxDispatcher(inner: ${TT.DomainEventDispatcher}): ${TT.DomainEventDispatcher} {`,
     `  return {`,
@@ -229,7 +219,7 @@ function emitOutboxDispatcher(rows: string): string[] {
     `      await inner.dispatch(event);`,
     `    },`,
     `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
-    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).${rows});`,
+    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event)));`,
     `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
     `    },`,
     `  };`,
@@ -393,18 +383,16 @@ const store = (name: string): string => ref(tsNamed(NODE_MODULES.outboxStore, na
 
 /** The relay: what `platform/outbox.store.ts` delivers, at this app's policy.
  *
- *  On drizzle a message goes to the one listener or channel it names, in the
+ *  A message goes to the one listener or channel it names, in the
  *  transaction that marks it done, so a listener's effects, its inbox claim and the
  *  done mark commit together; `chain` builds the in-process dispatcher over the `work`
- *  of that transaction.  On MikroORM a pass claims its batch in one transaction, and
- *  every listener of the event writes beside it, so `chain` is one dispatcher.
+ *  of that transaction.
  *
  *  A failure takes the effects back, spends an attempt and backs the message off; at
  *  `maxAttempts` it parks (`dead_at`), which holds back the later ones of its key for
  *  that destination only.  An unreachable broker is no fault of the message: the pass
  *  ends there, spends no attempt, and backs the relay off. */
 function emitRelay(
-  usingMikro: boolean,
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
   /** Under a tenancy, where a delivery can be refused entry to a tenant: the
@@ -413,16 +401,14 @@ function emitRelay(
 ): string[] {
   const stamps = tenantBound !== undefined && tenantBound.size > 0;
   const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
-  const pinned = usingMikro ? [] : [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
-  const marks = usingMikro
-    ? `${DELIVERY_ENVELOPE.eventIdKey}: message.id`
-    : [
-        `${DELIVERY_ENVELOPE.eventIdKey}: message.messageId`,
-        `${DELIVERY_ENVELOPE.destinationKey}: message.destination`,
-        `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[message.type] === message.destination`,
-      ].join(", ");
+  const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+  const marks = [
+    `${DELIVERY_ENVELOPE.eventIdKey}: message.messageId`,
+    `${DELIVERY_ENVELOPE.destinationKey}: message.destination`,
+    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[message.type] === message.destination`,
+  ].join(", ");
   const dispatched = (payload: string): string =>
-    `${usingMikro ? "chain" : "chain(work)"}.dispatch({ ...reviveRelayed(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
+    `chain(work).dispatch({ ...reviveRelayed(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
   return [
     ...(pinned.length > 0
       ? [
@@ -443,9 +429,7 @@ function emitRelay(
       : []),
     `export function startOutboxRelay(`,
     `  connections: ${refType(tsNamed(NODE_MODULES.work, "Connections"))},`,
-    usingMikro
-      ? `  chain: ${TT.DomainEventDispatcher},`
-      : `  chain: (work: ${work}) => ${TT.DomainEventDispatcher},`,
+    `  chain: (work: ${work}) => ${TT.DomainEventDispatcher},`,
     `  /** \`database\`: the one whose outbox it drains, in an app with several. */`,
     `  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number; database?: string } = {},`,
     `): () => void {`,
@@ -458,7 +442,7 @@ function emitRelay(
     `      body(${store("openOutbox")}(opts.database === undefined ? work : work.on(opts.database))),`,
     `    );`,
     `  const relay: ${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))} = {`,
-    `    async send(message${usingMikro ? "" : ", work"}) {`,
+    `    async send(message, work) {`,
     ...(carriesOrigin
       ? [
           `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,
@@ -480,7 +464,7 @@ function emitRelay(
     `      }`,
     `      const attempts = message.attempts + 1;`,
     `      const retryAt = attempts >= maxAttempts ? null : new Date(Date.now() + ${T.backoffMs}(intervalMs, attempts));`,
-    ...(tenantBound === undefined || usingMikro
+    ...(tenantBound === undefined
       ? [`      return { attempts, error, retryAt };`]
       : [
           `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
@@ -500,9 +484,9 @@ function emitRelay(
           `      return { attempts, error: named, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
         ]),
     `    },`,
-    `    parked(message, { attempts, error${tenantBound === undefined || usingMikro ? "" : ", refusedTenant"} }) {`,
-    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, ${usingMikro ? "" : "destination: message.destination, "}attempts, error });`,
-    ...(tenantBound === undefined || usingMikro
+    `    parked(message, { attempts, error${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
+    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error });`,
+    ...(tenantBound === undefined
       ? []
       : [
           `      if (refusedTenant !== undefined) ${T.baseLogger}.${LogEvents.deliveryTenantBlocked.level}({ event: "${LogEvents.deliveryTenantBlocked.event}", tenant_context: refusedTenant, delivery_id: message.id, event_type: message.type });`,
@@ -530,7 +514,7 @@ function emitRelay(
     `    draining = true;`,
     `    try {`,
     `      await purge();`,
-    ...(usingMikro ? [] : [`      await outbox((outbox) => outbox.parkUndestined());`]),
+    `      await outbox((outbox) => outbox.parkUndestined());`,
     `      await outbox((outbox) => outbox.deliver(batchSize, relay));`,
     `      return true;`,
     `    } catch (err) {`,
@@ -540,17 +524,13 @@ function emitRelay(
     `      draining = false;`,
     `    }`,
     `  };`,
-    ...(usingMikro
-      ? [`  return ${T.startRelayLoop}(drain, intervalMs);`]
-      : [
-          // While the relay runs, its parked rows are counted on each scrape.
-          `  const untrackParked = ${T.trackParkedDeliveries}(() => outbox((outbox) => outbox.parkedCounts()));`,
-          `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
-          `  return () => {`,
-          `    untrackParked();`,
-          `    stop();`,
-          `  };`,
-        ]),
+    // While the relay runs, its parked rows are counted on each scrape.
+    `  const untrackParked = ${T.trackParkedDeliveries}(() => outbox((outbox) => outbox.parkedCounts()));`,
+    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
+    `  return () => {`,
+    `    untrackParked();`,
+    `    stop();`,
+    `  };`,
     `}`,
   ];
 }

@@ -220,10 +220,9 @@ export async function run() {
 
     // --- the outbox
     let seq = 0;
-    const message = (label, destination = "one", orderKey = null) => MIKRO
-      ? { type: "Charged", payload: { label } }
-      : { type: "Charged", payload: { label }, messageId: "d0000000-0000-4000-8000-" + String(++seq).padStart(12, "0"), kind: "listener", destination, orderKey };
-    const box = Object.fromEntries(["prune", "deliver", ...(MIKRO ? [] : ["parkUndestined", "parkedCounts"])].map((member) =>
+    const message = (label, destination = "one", orderKey = null) =>
+      ({ type: "Charged", payload: { label }, messageId: "d0000000-0000-4000-8000-" + String(++seq).padStart(12, "0"), kind: "listener", destination, orderKey });
+    const box = Object.fromEntries(["prune", "deliver", "parkUndestined", "parkedCounts"].map((member) =>
       [member, (...args) => withWork(db, systemScope("a check"), quiet, (work) => openOutbox(work)[member](...args))]));
     const stored = async (label) => (await q("select id, attempts, dispatched_at, dead_at from d.__outbox where payload->>'label' = '" + label + "'"))[0];
     // One relay pass: the labels it sent, and what became of them.
@@ -266,60 +265,61 @@ export async function run() {
     check("outbox: a prune drops what was delivered before the cutoff, never a parked message",
       (await stored("a")) === undefined && (await stored("b")) !== undefined && (await stored("f")) !== undefined);
 
+    const effect = (work, total) => Stores.openTabRun(work.as(reaction("effect"))).save({ billId: BILL, total: new Decimal(total), rate: 1 });
+    const effected = async () => (await W.openTabRun(db, reaction("effect")).load(BILL))?.total?.toString();
+    await recordOutbox(db, [message("e")]);
+    await pass(async (m, work) => { await effect(work, 1); throw new Error("no"); }, { limit: 1 });
+    check("per key: a failed listener's effects go back", (await effected()) === undefined);
+    await pass((m, work) => effect(work, 2));
+    check("per key: a listener writes over the transaction that settles its message", (await effected()) === "2" && (await stored("e")).dispatched_at !== null);
+
+    await recordOutbox(db, [message("k1", "one", "k"), message("k2", "one", "k"), message("k1'", "two", "k"), message("j1", "one", "j")]);
+    const held = await pass(async (m) => { if (m.payload.label === "k1") throw new Error("no"); }, { dead: true });
+    check("per key: a parked message holds back its key for its listener only", same(held.sent, ["k1", "k1'", "j1"]) && same(held.parked, [["k1", 1]]), held);
+    const counts = await box.parkedCounts();
+    check("per key: the parked messages are counted by listener", same(counts, [{ listener: "one", count: 2 }]), counts);
+
+    // What a listener raises goes to its own delivery before the message is settled.
+    const heard = [];
+    const follows = (fails) => ({
+      ...quiet,
+      deliver: async () => { heard.push("follow"); if (fails) throw new Error("no"); },
+      failed: (_, err) => { throw err; },
+    });
+    const raising = (tenant, fails) => (_, work) => work.enter(reaction(tenant), follows(fails), async (work) => {
+      await work.transaction(async (work) => {
+        await Stores.openTabRun(work).save({ billId: BILL, total: new Decimal(1), rate: 1 });
+        await work.raise([{ event: { type: "Followed" }, origin: null }]);
+        heard.push("body");
+      });
+    });
+    const wrote = async (tenant) => (await W.openTabRun(db, reaction(tenant)).load(BILL)) !== undefined;
+    await recordOutbox(db, [message("r1"), message("r2")]);
+    const lostFollow = await pass(raising("lost", true), { limit: 1 });
+    const spentFollow = await stored("r1");
+    await pass(raising("kept", false));
+    check("per key: what a listener raised is delivered with it, and fails it",
+      same(heard.slice(0, 2), ["body", "follow"]) && same(lostFollow.sent, ["r1"]) && !(await wrote("lost")) && spentFollow.attempts === 1 && spentFollow.dispatched_at === null &&
+        (await wrote("kept")) && (await stored("r1")).dispatched_at !== null, { heard, lostFollow, spentFollow });
+
+    await recordOutbox(db, [message("s", "pinned")]);
+    const levels = [];
+    const pinned = await pass(async (m, work) => { const answer = await work.run((h) => h.execute("show transaction_isolation")); levels.push((answer.rows ?? answer)[0].transaction_isolation); }, { isolation: "serializable" });
+    check("per key: a pinned listener runs at its level, once", same(levels, ["serializable"]) && same(pinned.sent, ["s"]) && (await stored("s")).dispatched_at !== null, { levels, pinned });
+
+    await q("insert into d.__outbox (type, payload) values ('Charged', '{\\"label\\": \\"lost\\"}')");
+    const lost = (await pass()).sent;
+    await box.parkUndestined();
+    check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
+
+    await recordOutbox(db, [message("m1"), message("m2")]);
+    const halt = await pass(async (m) => { if (m.payload.label === "m2") throw new Error("no"); }, { down: true }).then(() => "resolved", (e) => e.message);
+    check("outbox: what a halted pass delivered stays delivered",
+      halt === "no" && (await stored("m1")).dispatched_at !== null && (await stored("m2")).dispatched_at === null && (await stored("m2")).attempts === 0, halt);
     if (MIKRO) {
-      await recordOutbox(db, [message("m1"), message("m2")]);
-      const halt = await pass(async (m) => { if (m.payload.label === "m2") throw new Error("no"); }, { down: true }).then(() => "resolved", (e) => e.message);
-      check("outbox: what a halted pass delivered stays delivered",
-        halt === "no" && (await stored("m1")).dispatched_at !== null && (await stored("m2")).dispatched_at === null && (await stored("m2")).attempts === 0, halt);
+      // PGlite has one connection.
       const [slow, beside] = [pass(async () => { await new Promise((r) => setTimeout(r, 300)); }), new Promise((r) => setTimeout(r, 100)).then(() => pass())];
       check("outbox: two relays never take one message", same([(await slow).sent, (await beside).sent], [["m2"], []]));
-    } else {
-      const effect = (work, total) => Stores.openTabRun(work.as(reaction("effect"))).save({ billId: BILL, total: new Decimal(total), rate: 1 });
-      const effected = async () => (await W.openTabRun(db, reaction("effect")).load(BILL))?.total?.toString();
-      await recordOutbox(db, [message("e")]);
-      await pass(async (m, work) => { await effect(work, 1); throw new Error("no"); }, { limit: 1 });
-      check("per key: a failed listener's effects go back", (await effected()) === undefined);
-      await pass((m, work) => effect(work, 2));
-      check("per key: a listener writes over the transaction that settles its message", (await effected()) === "2" && (await stored("e")).dispatched_at !== null);
-
-      await recordOutbox(db, [message("k1", "one", "k"), message("k2", "one", "k"), message("k1'", "two", "k"), message("j1", "one", "j")]);
-      const held = await pass(async (m) => { if (m.payload.label === "k1") throw new Error("no"); }, { dead: true });
-      check("per key: a parked message holds back its key for its listener only", same(held.sent, ["k1", "k1'", "j1"]) && same(held.parked, [["k1", 1]]), held);
-      const counts = await box.parkedCounts();
-      check("per key: the parked messages are counted by listener", same(counts, [{ listener: "one", count: 2 }]), counts);
-
-      // What a listener raises goes to its own delivery before the message is settled.
-      const heard = [];
-      const follows = (fails) => ({
-        ...quiet,
-        deliver: async () => { heard.push("follow"); if (fails) throw new Error("no"); },
-        failed: (_, err) => { throw err; },
-      });
-      const raising = (tenant, fails) => (_, work) => work.enter(reaction(tenant), follows(fails), async (work) => {
-        await work.transaction(async (work) => {
-          await Stores.openTabRun(work).save({ billId: BILL, total: new Decimal(1), rate: 1 });
-          await work.raise([{ event: { type: "Followed" }, origin: null }]);
-          heard.push("body");
-        });
-      });
-      const wrote = async (tenant) => (await W.openTabRun(db, reaction(tenant)).load(BILL)) !== undefined;
-      await recordOutbox(db, [message("r1"), message("r2")]);
-      const lostFollow = await pass(raising("lost", true), { limit: 1 });
-      const spentFollow = await stored("r1");
-      await pass(raising("kept", false));
-      check("per key: what a listener raised is delivered with it, and fails it",
-        same(heard.slice(0, 2), ["body", "follow"]) && same(lostFollow.sent, ["r1"]) && !(await wrote("lost")) && spentFollow.attempts === 1 && spentFollow.dispatched_at === null &&
-          (await wrote("kept")) && (await stored("r1")).dispatched_at !== null, { heard, lostFollow, spentFollow });
-
-      await recordOutbox(db, [message("s", "pinned")]);
-      const levels = [];
-      const pinned = await pass(async (m, work) => { levels.push((await work.run((h) => h.execute("show transaction_isolation"))).rows[0].transaction_isolation); }, { isolation: "serializable" });
-      check("per key: a pinned listener runs at its level, once", same(levels, ["serializable"]) && same(pinned.sent, ["s"]) && (await stored("s")).dispatched_at !== null, { levels, pinned });
-
-      await q("insert into d.__outbox (type, payload) values ('Charged', '{\\"label\\": \\"lost\\"}')");
-      const lost = (await pass()).sent;
-      await box.parkUndestined();
-      check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
     }
 
     // --- the inbox

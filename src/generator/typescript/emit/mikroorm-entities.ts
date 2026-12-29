@@ -16,7 +16,7 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
-import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
+import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -860,19 +860,23 @@ function timerClaimRowEntity(tables: SystemTables): { block: string; schemaName:
   );
 }
 
+/** A nullable delivery column (`DELIVERY_COLUMNS`) as a Row property. */
+function deliveryColumn({ name, type }: DeliveryColumn): MikroColumn {
+  const prop = camelizeSnake(name);
+  if (type === "json") return JSONB(prop, true);
+  return (type === "datetime" ? TIMESTAMPTZ : TEXT)(prop, { nullable: true });
+}
+
 /** Transactional outbox Row (`_outbox`) — the MikroORM edition of the
  *  drizzle `outbox` pgTable (docs/channels.md).  The table
  *  comes from the shared migration chain; the mapping differs from drizzle's
  *  on two properties, because the capture site writes them:
  *    - `id` is a TEXT pk the capture site fills with `randomUUID()`, not a
  *      `uuid DEFAULT gen_random_uuid()` — every other id in the mikro model is
- *      an application-generated text id, and a DB-side default would have to be
- *      threaded as `defaultRaw` purely to be immediately overwritten.
+ *      an application-generated text id.
  *    - `occurredAt` / `attempts` are written by the capture site too, so they
- *      need no DDL default (the drizzle table has `defaultNow()` / `default(0)`
- *      because its INSERT omits them).
- *  `dispatchedAt` and `deadAt` both NULL mark the pending rows the relay drains,
- *  exactly as on drizzle. */
+ *      need no DDL default.
+ *  `position` is left out: the database counts it, and the pick alone reads it. */
 
 function outboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
   return renderRecordRowEntity(
@@ -886,7 +890,7 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       TIMESTAMPTZ("dispatchedAt", { nullable: true }),
       INT("attempts"),
       TIMESTAMPTZ("deadAt", { nullable: true }),
-      TEXT("lastError", { nullable: true }),
+      ...DELIVERY_COLUMNS.filter((c) => c.nullable).map(deliveryColumn),
     ],
     tables.schema,
   );
@@ -931,11 +935,7 @@ function builtinRowEntity(
     .flatMap((op) => (op.effect.kind === "update" ? Object.keys(op.effect.set) : []))
     .filter((column) => !mapped.has(column))
     .map((column): MikroColumn => {
-      const { type } = DELIVERY_COLUMNS.find((c) => c.name === column)!;
-      const prop = camelizeSnake(column);
-      return type === "datetime"
-        ? TIMESTAMPTZ(prop, { nullable: true })
-        : TEXT(prop, { nullable: true });
+      return deliveryColumn(DELIVERY_COLUMNS.find((c) => c.name === column)!);
     });
   return renderRecordRowEntity(
     heldRowClassOf(agg, holder),

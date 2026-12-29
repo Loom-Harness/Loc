@@ -10,9 +10,10 @@
 // (`src/ir/plan/delivery.ts`, `OUTBOX_RELAY`).  A row is a platform row: its
 // `tenant` says whose event it carries, and the relay delivers every tenant's.
 //
-// On drizzle each row is claimed, sent and settled in one transaction, so a
-// listener's effects and the done mark commit together.  On MikroORM a pass
-// claims its batch in one transaction and the listeners write beside it.
+// Each row is claimed, sent and settled in one transaction, so a listener's effects
+// and the done mark commit together, and two relays never wait for each other's rows.
+// The two persistence adapters differ in how they spell a statement (`Spelling`) and in
+// nothing else.
 
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
@@ -36,62 +37,60 @@ export interface OutboxStoreArgs {
   readonly pinned: boolean;
 }
 
-/** `platform/outbox.store.ts`, for a deployable whose outbox is mapped. */
-export function renderOutboxStore(args: OutboxStoreArgs): string {
-  return args.usingMikro ? mikroStore() : drizzleStore(args);
-}
-
 const WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
 
-const HEAD = "// Auto-generated — the events a commit owes, one row per delivery.";
+/** How an adapter spells the store's statements, each an expression over `db`. */
+interface Spelling {
+  /** The type of a row to insert. */
+  readonly rowType: string;
+  /** Insert `rows`. */
+  readonly insert: string;
+  /** The rows `text` answers; `$1` in it is the expression `param`. */
+  select(text: string, param?: string): string;
+  /** Set `columns` (the lines of an object literal) on the row `message.id`. */
+  update(columns: string): string;
+  /** Delete the rows dispatched before `cutoff`. */
+  readonly prune: string;
+}
 
-const FAILURE = [
-  "export interface OutboxFailure {",
-  "  readonly attempts: number;",
-  "  readonly error: string;",
-  "  /** Not before when to try again; null parks the message. */",
-  "  readonly retryAt: Date | null;",
-  "  /** The tenant that refused the delivery. */",
-  "  readonly refusedTenant?: string | undefined;",
-  "  /** Whose dead letter it is once parked, when the message has no tenant. */",
-  "  readonly parksUnder?: string | undefined;",
-  "}",
-  "",
-];
-
-/** The members of `OutboxRelay` both adapters have. */
-const relayMembers = [
-  "  /** What a failed send costs the message, or undefined when it is not at fault",
-  "   *  (the broker is down): the pass ends there with the error, and the message",
-  "   *  keeps its attempts. */",
-  "  failed(message: OutboxMessage, err: unknown): OutboxFailure | undefined;",
-  "  /** The message spent its last attempt and is parked. */",
-  "  parked(message: OutboxMessage, failure: OutboxFailure): void;",
-];
-
-const OPENER = [`export function openOutbox(work: ${WORK}) {`, "  return {"];
-
-/** `recordOutbox`: `insert` writes `rows` on `conn`. */
-const recorder = (handle: string, rows: string, insert: readonly string[]): string[] => [
-  "/** Record what events owe, on `db`: the transaction of the write that raised them. */",
-  `export async function recordOutbox(db: ${TT.Db}, rows: ${rows}): Promise<void> {`,
-  "  if (rows.length === 0) return;",
-  `  const conn = ${T.sqlOf}<${handle}>(db);`,
-  ...insert,
-  "}",
-  "",
-];
-
-const PRUNE_DOC = "    /** Drop the messages delivered before `cutoff`; a parked one stays. */";
-
-function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
+function drizzleSpelling(): Spelling {
   const outbox = ref(tsNamed(barrel("schema"), TS_RUNTIME.outboxTable));
-  const [claimHead, claimTail] = deliveryClaimByIdSql(tables).split("$1") as [string, string];
-  const tx = `${TT.NodePgDatabase}`;
+  const on = `${T.sqlOf}<${TT.NodePgDatabase}>(db)`;
+  const text = (sql: string, param = ""): string =>
+    `${T.sql}\`${sql.replace("$1", () => `\${${param}}`)}\``;
+  return {
+    rowType: `typeof ${outbox}.$inferInsert`,
+    insert: `${on}.insert(${outbox}).values(rows)`,
+    select: (sql, param) => `${on}.execute(${text(sql, param)}).then(({ rows }) => rows)`,
+    update: (columns) =>
+      `${on}.update(${outbox}).set(${columns}).where(${T.eq}(${outbox}.id, message.id))`,
+    prune: `${on}.delete(${outbox}).where(${ref(tsNamed("drizzle-orm", "lt"))}(${outbox}.dispatchedAt, cutoff))`,
+  };
+}
+
+function mikroSpelling(): Spelling {
+  const row = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
+  // A fork: a row of one delivery is not kept for the next, and nothing it reads is
+  // written back.
+  const on = `${T.sqlOf}<${TT.EntityManager}>(db).fork({ keepTransactionContext: true })`;
+  const execute = (sql: string, param?: string): string =>
+    `${on}.execute(${JSON.stringify(sql.replace("$1", "?"))}${param === undefined ? "" : `, [${param}]`})`;
+  return {
+    rowType: `Pick<${row}, "type" | "payload"> & Partial<${row}>`,
+    insert: `${on}.insertMany(${row}, rows.map((row) => ({ id: ${T.randomUUID}(), occurredAt: new Date(), attempts: 0, ...row })))`,
+    select: execute,
+    update: (columns) => `${on}.nativeUpdate(${row}, { id: message.id }, ${columns})`,
+    prune: `${on}.nativeDelete(${row}, { dispatchedAt: { $lt: cutoff } })`,
+  };
+}
+
+/** `platform/outbox.store.ts`, for a deployable whose outbox is mapped. */
+export function renderOutboxStore({ usingMikro, tables, pinned }: OutboxStoreArgs): string {
+  const say = usingMikro ? mikroSpelling() : drizzleSpelling();
   return lines(
-    HEAD,
+    "// Auto-generated — the events a commit owes, one row per delivery.",
     "",
-    `export type OutboxRow = typeof ${outbox}.$inferInsert;`,
+    `export type OutboxRow = ${say.rowType};`,
     "",
     "/** One claimed row: one event for one listener or channel. */",
     "export interface OutboxMessage {",
@@ -106,7 +105,17 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "  readonly attempts: number;",
     "}",
     "",
-    ...FAILURE,
+    "export interface OutboxFailure {",
+    "  readonly attempts: number;",
+    "  readonly error: string;",
+    "  /** Not before when to try again; null parks the message. */",
+    "  readonly retryAt: Date | null;",
+    "  /** The tenant that refused the delivery. */",
+    "  readonly refusedTenant?: string | undefined;",
+    "  /** Whose dead letter it is once parked, when the message has no tenant. */",
+    "  readonly parksUnder?: string | undefined;",
+    "}",
+    "",
     ...(pinned
       ? [
           'export type OutboxIsolation = "read uncommitted" | "read committed" | "repeatable read" | "serializable";',
@@ -117,7 +126,12 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "  /** Run the message's one listener in the transaction that settles the message, so",
     "   *  its effects and the done mark commit together. */",
     `  send(message: OutboxMessage, work: ${WORK}): Promise<void>;`,
-    ...relayMembers,
+    "  /** What a failed send costs the message, or undefined when it is not at fault",
+    "   *  (the broker is down): the pass ends there with the error, and the message",
+    "   *  keeps its attempts. */",
+    "  failed(message: OutboxMessage, err: unknown): OutboxFailure | undefined;",
+    "  /** The message spent its last attempt and is parked. */",
+    "  parked(message: OutboxMessage, failure: OutboxFailure): void;",
     ...(pinned
       ? [
           "  /** The isolation level the listener's workflow pins, if it does. */",
@@ -156,7 +170,7 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "  } catch (err) {",
     "    const failure = relay.failed(message, err);",
     "    if (failure === undefined) return { message, halted: { err } };",
-    `    await work.run((db) => ${T.sqlOf}<${tx}>(db).update(${outbox}).set({`,
+    "    const spent = {",
     "      attempts: failure.attempts,",
     "      lastError: failure.error,",
     "      nextAttemptAt: failure.retryAt,",
@@ -164,35 +178,41 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "      ...(failure.retryAt === null && message.tenant === null && failure.parksUnder !== undefined",
     "        ? { tenant: failure.parksUnder }",
     "        : {}),",
-    `    }).where(${T.eq}(${outbox}.id, message.id)));`,
+    "    };",
+    `    await work.run((db) => ${say.update("spent")});`,
     "    return { message, failure };",
     "  }",
-    `  await work.run((db) => ${T.sqlOf}<${tx}>(db).update(${outbox}).set({ dispatchedAt: new Date() }).where(${T.eq}(${outbox}.id, message.id)));`,
+    `  await work.run((db) => ${say.update("{ dispatchedAt: new Date() }")});`,
     "  return { message };",
     "}",
     "",
-    ...recorder(tx, "OutboxRow[]", [`  await conn.insert(${outbox}).values(rows);`]),
-    ...OPENER,
-    PRUNE_DOC,
+    "/** Record what events owe, on `db`: the transaction of the write that raised them. */",
+    `export async function recordOutbox(db: ${TT.Db}, rows: OutboxRow[]): Promise<void> {`,
+    "  if (rows.length === 0) return;",
+    `  await ${say.insert};`,
+    "}",
+    "",
+    `export function openOutbox(work: ${WORK}) {`,
+    "  return {",
+    "    /** Drop the messages delivered before `cutoff`; a parked one stays. */",
     "    async prune(cutoff: Date): Promise<void> {",
-    `      await work.run((db) => ${T.sqlOf}<${tx}>(db).delete(${outbox}).where(${ref(tsNamed("drizzle-orm", "lt"))}(${outbox}.dispatchedAt, cutoff)));`,
+    `      await work.run((db) => ${say.prune});`,
     "    },",
     "    /** Park the rows that name no destination: no relay can deliver them. */",
     "    async parkUndestined(): Promise<void> {",
-    `      await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${parkUndestinedSql(tables)}\`));`,
+    `      await work.run((db) => ${say.select(parkUndestinedSql(tables))});`,
     "    },",
     "    /** How many messages each destination has parked. */",
     "    async parkedCounts(): Promise<{ listener: string; count: number }[]> {",
-    `      const { rows } = await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${parkedCountSql(tables)}\`));`,
-    "      return rows as { listener: string; count: number }[];",
+    `      return (await work.run((db) => ${say.select(parkedCountSql(tables))})) as { listener: string; count: number }[];`,
     "    },",
     "    /** Deliver up to `limit` messages, each in a transaction of its own.  A keyed",
     "     *  listener gets a key's messages in commit order: one that waits or is parked",
     "     *  holds back the later ones. */",
     "    async deliver(limit: number, relay: OutboxRelay): Promise<void> {",
     "      for (let taken = 0; taken < limit; taken++) {",
-    `        ${pinned ? "let" : "const"} settled = await work.transaction(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
-    `          const message = messageOf((await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${deliveryPickSql("1", tables)}\`))).rows);`,
+    `        ${pinned ? "let" : "const"} settled = await work.join(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
+    `          const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql("1", tables))}));`,
     "          if (message === undefined) return undefined;",
     ...(pinned
       ? [
@@ -209,8 +229,8 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
           "        const { message } = settled;",
           "        const level = relay.isolation(message.destination);",
           "        if (level !== undefined) {",
-          "          settled = await work.transaction(async (work) => {",
-          `            const again = messageOf((await work.run((db) => ${T.sqlOf}<${tx}>(db).execute(${T.sql}\`${claimHead}\${message.id}${claimTail}\`))).rows);`,
+          "          settled = await work.join(async (work) => {",
+          `            const again = messageOf(await work.run((db) => ${say.select(deliveryClaimByIdSql(tables), "message.id")}));`,
           "            // Another relay has it meanwhile.",
           "            return again === undefined ? { message } : settle(work, again, relay);",
           "          }, level);",
@@ -221,77 +241,6 @@ function drizzleStore({ tables, pinned }: OutboxStoreArgs): string {
     "        if (halted) throw halted.err;",
     "        if (failure?.retryAt === null) relay.parked(settled.message, failure);",
     "      }",
-    "    },",
-    "  };",
-    "}",
-    "",
-  );
-}
-
-function mikroStore(): string {
-  const row = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
-  return lines(
-    HEAD,
-    "",
-    "/** One event for every listener of its type. */",
-    "export interface OutboxRow {",
-    "  readonly type: string;",
-    "  readonly payload: object;",
-    "}",
-    "",
-    "export interface OutboxMessage {",
-    "  readonly id: string;",
-    "  readonly type: string;",
-    "  readonly payload: Record<string, unknown>;",
-    "  readonly attempts: number;",
-    "}",
-    "",
-    ...FAILURE,
-    "export interface OutboxRelay {",
-    "  send(message: OutboxMessage): Promise<void>;",
-    ...relayMembers,
-    "}",
-    "",
-    ...recorder(TT.EntityManager, "readonly OutboxRow[]", [
-      "  const em = conn.fork({ keepTransactionContext: true });",
-      "  for (const { type, payload } of rows) {",
-      `    await em.insert(${row}, { id: ${T.randomUUID}(), occurredAt: new Date(), type, payload, dispatchedAt: null, attempts: 0, deadAt: null });`,
-      "  }",
-    ]),
-    ...OPENER,
-    PRUNE_DOC,
-    "    async prune(cutoff: Date): Promise<void> {",
-    `      await work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).fork().nativeDelete(${row}, { dispatchedAt: { $lt: cutoff } }));`,
-    "    },",
-    "    /** Deliver up to `limit` messages, oldest first.  No other relay takes one of",
-    "     *  them meanwhile. */",
-    "    async deliver(limit: number, relay: OutboxRelay): Promise<void> {",
-    "      const parked: [OutboxMessage, OutboxFailure][] = [];",
-    "      const halted = await work.transaction(async (work) => {",
-    `        const rows = await work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).find(`,
-    `          ${row},`,
-    "          { dispatchedAt: null, deadAt: null },",
-    `          { orderBy: { occurredAt: "asc" }, limit, lockMode: ${ref(tsNamed("@mikro-orm/postgresql", "LockMode"))}.PESSIMISTIC_PARTIAL_WRITE },`,
-    "        ));",
-    "        const mark = (id: string, now: object) =>",
-    `          work.run((db) => ${T.sqlOf}<${TT.EntityManager}>(db).nativeUpdate(${row}, { id }, now));`,
-    "        for (const { id, type, payload, attempts } of rows) {",
-    "          const message: OutboxMessage = { id, type, payload: payload as Record<string, unknown>, attempts };",
-    "          try {",
-    "            await relay.send(message);",
-    "            await mark(id, { dispatchedAt: new Date() });",
-    "          } catch (err) {",
-    "            const failure = relay.failed(message, err);",
-    "            // What the pass delivered so far stays marked.",
-    "            if (failure === undefined) return { err };",
-    "            await mark(id, { attempts: failure.attempts, lastError: failure.error, deadAt: failure.retryAt === null ? new Date() : null });",
-    "            if (failure.retryAt === null) parked.push([message, failure]);",
-    "          }",
-    "        }",
-    "        return undefined;",
-    "      });",
-    "      for (const [message, failure] of parked) relay.parked(message, failure);",
-    "      if (halted) throw halted.err;",
     "    },",
     "  };",
     "}",

@@ -779,10 +779,10 @@ function emitSubscriptionHandlers(
       whys,
       delivery.size > 0 ? destinations : undefined,
       // Every reactor the dispatcher runs inline runs as the system principal.
-      // On drizzle a durable event reaches it only from the relay, which
+      // A durable event reaches it only from the relay, which
       // already opened that frame; an event carried only by ephemeral
       // channels is dispatched inline and needs its own.
-      carriesOrigin ? (event) => usingMikro || !durable.has(event) : () => false,
+      carriesOrigin ? (event) => !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys, ctx.events) : new Set(),
     ),
