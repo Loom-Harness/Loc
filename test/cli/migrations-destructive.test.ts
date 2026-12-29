@@ -3,8 +3,12 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { asRoot } from "../_helpers/versioned.js";
+
+// A case starts the CLI several times, a whole toolchain each time, and a loaded runner takes
+// about twice as long for it as an idle one.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 // ---------------------------------------------------------------------------
 // CLI gate for the destructive-change policy (A8.3 / audit finding 19).
@@ -127,8 +131,6 @@ describe("migrate add — destructive-change gate", () => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  // Its own case: each `runCli` starts a toolchain, so one test holding both
-  // scenarios outruns the timeout on a loaded runner.
   it("aborts a drop until the flag", () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "loom-destructive-drop-"));
     const dddPath = path.join(tmp, "main.ddd");
@@ -146,6 +148,5 @@ describe("migrate add — destructive-change gate", () => {
     ).toBe(true);
 
     fs.rmSync(tmp, { recursive: true, force: true });
-    // Eight CLI processes: about 12s alone, past the 30s default on a loaded shard.
-  }, 120_000);
+  });
 });
