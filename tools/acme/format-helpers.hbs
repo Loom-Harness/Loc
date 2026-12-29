@@ -1,0 +1,128 @@
+// Auto-generated.  Do not edit by hand.
+{{{chromeImport "../i18n"}}}{{#if i18nEnabled}}import { getLocale } from "../i18n";
+{{/if}}//
+// shadcn-flavoured runtime formatting helpers.  Same exported
+// surface as the Mantine variant (IdValue / DateTimeValue /
+// BoolValue / NumberValue / EmptyValue / PlainValue / KeyValueRow)
+// so generated pages can swap packs without changing import call
+// sites — only the rendered DOM differs.
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import type { ReactNode } from "react";
+
+/** Empty placeholder for null / undefined / "" values. */
+export function EmptyValue({ "data-testid": testid }: { "data-testid"?: string } = {}) {
+  return <span className="text-muted-foreground" data-testid={testid}>—</span>;
+}
+
+/** True when the value should render as EmptyValue. */
+export function isEmpty(v: unknown): boolean {
+  return v === null || v === undefined || v === "";
+}
+
+/** Short id display: first 8 chars + ellipsis, full id in tooltip. */
+export function IdValue({ id }: { id: string | null | undefined }) {
+  if (isEmpty(id)) return <EmptyValue />;
+  const text = String(id);
+  return (
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">{text.slice(0, 8)}…</code>
+        </TooltipTrigger>
+        <TooltipContent>{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** Locale-formatted datetime; raw ISO surfaced in tooltip.  A calendar day
+ *  (`2027-01-05`) has no time and is the same day in every zone. */
+export function DateTimeValue({ iso, "data-testid": testid }: { iso: string | null | undefined; "data-testid"?: string }) {
+  if (isEmpty(iso)) return <EmptyValue data-testid={testid} />;
+  const text = String(iso);
+  let pretty = text;
+  try {
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(text);
+    const date = new Date(text);
+    if (!Number.isNaN(date.getTime())) {
+      pretty = date.toLocaleString({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
+        year: "numeric",
+        month: "short",
+        day: "2-digit",
+        ...(day ? { timeZone: "UTC" } : { hour: "2-digit", minute: "2-digit" }),
+      });
+    }
+  } catch {
+    // fall through with raw string
+  }
+  return (
+    <TooltipProvider delayDuration={200}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span data-testid={testid}>{pretty}</span>
+        </TooltipTrigger>
+        <TooltipContent>{text}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+/** Boolean value as Yes / No, dimmed when false. */
+export function BoolValue({ value }: { value: boolean | null | undefined }) {
+  if (isEmpty(value)) return <EmptyValue />;
+  return value
+    ? <span className="font-medium">{{{chrome "boolTrue"}}}</span>
+    : <span className="text-muted-foreground">{{{chrome "boolFalse"}}}</span>;
+}
+
+/** Locale-aware numeric value. */
+export function NumberValue({ value, decimals = 0 }: { value: number | string | null | undefined; decimals?: number }) {
+  if (isEmpty(value)) return <EmptyValue />;
+  const number = typeof value === "number" ? value : Number(value);
+  if (Number.isNaN(number)) return <span>{String(value)}</span>;
+  const formatter = new Intl.NumberFormat({{#if i18nEnabled}}getLocale(){{else}}undefined{{/if}}, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: Math.max(decimals, 2),
+  });
+  return <span className="tabular-nums">{formatter.format(number)}</span>;
+}
+
+/** Money value, rendered VERBATIM: the wire's own digits,
+ *  locale-neutral — no Number() coercion, no locale grouping, no
+ *  currency symbol, no re-scaling.  `currency` prefixes the CODE the
+ *  page source declared (`Money(x, currency: "EUR")`); `decimals`
+ *  re-scales the digit string.  Neither is invented here — money
+ *  has no currency dimension.  Semantics live in `moneyText` below. */
+export function MoneyValue({ value, currency, decimals, localized, "data-testid": testid }: { value: number | string | { toString(): string } | null | undefined; currency?: string; decimals?: number; localized?: boolean; "data-testid"?: string }) {
+  if (isEmpty(value)) return <EmptyValue data-testid={testid} />;
+  return <span className="tabular-nums" data-testid={testid}>{moneyText(value as number | string | { toString(): string }, currency, decimals, localized, {{#if i18nEnabled}}localized ? getLocale() : undefined{{else}}undefined{{/if}})}</span>;
+}
+
+/** Generic value display with empty-state handling. */
+export function PlainValue({ value }: { value: unknown }) {
+  if (isEmpty(value)) return <EmptyValue />;
+  return <span>{String(value)}</span>;
+}
+
+/** Two-column key/value row for detail cards. */
+export function KeyValueRow({
+  label,
+  children,
+  className,
+  "data-testid": testid,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+  "data-testid"?: string;
+}) {
+  return (
+    <div className={cn("flex items-start gap-2", className)}>
+      <span className="min-w-[140px] font-medium text-muted-foreground">{label}</span>
+      <div className="flex flex-1 flex-col gap-0.5 min-w-0" data-testid={testid}>{children}</div>
+    </div>
+  );
+}
+
+{{{moneySource}}}
