@@ -37,7 +37,7 @@ import {
 import { USER_VISIBLE_SLOTS, type UserVisibleSlot } from "../../util/user-visible-slots.js";
 import { isWalkerPrimitive, WALKER_PRIMITIVE_SLOTS } from "../../util/walker-primitive-names.js";
 import { frameKeyPrefix, subframeKeyPrefix } from "../_frontend/frame-key.js";
-import { componentKeyPrefix, messageKey, pageKeyPrefix } from "./i18n-extract.js";
+import { componentKeyPrefix, handlerKeyPrefix, messageKey, pageKeyPrefix } from "./i18n-extract.js";
 import { OPTION_LABELS_ARG } from "./model-text-sites.js";
 import { namedArgValue } from "./shared/args.js";
 
@@ -478,7 +478,11 @@ export function withScreenTexts(ui: UiIR): {
   }
   for (const n of [...(ui.notifications ?? []), ...(ui.readModelListeners ?? [])]) {
     const event = "eventType" in n ? n.eventType : n.source;
-    const site = { scope: nothingInScope, prefix: `${ui.name}.on.${event}`, where: `on ${event}` };
+    const site = {
+      scope: nothingInScope,
+      prefix: handlerKeyPrefix(ui, event),
+      where: `on ${event}`,
+    };
     for (const message of n.toasts) shown(message, site, TOAST_ROLE);
   }
 
