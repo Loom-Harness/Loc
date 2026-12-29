@@ -9,7 +9,8 @@ import {
   type DeliveryRow,
   settleBareRowsSql,
 } from "../../src/ir/plan/delivery.js";
-import { sharedNames } from "../../src/ir/plan/shared-names.js";
+import { sharedNames, withSharedNames } from "../../src/ir/plan/shared-names.js";
+import { unionReturn, variantTag } from "../../src/ir/stdlib/unions.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -43,6 +44,7 @@ async function model(
     values: Object.fromEntries(names.values),
     ids: Object.fromEntries(names.ids),
     events: Object.fromEntries(names.events),
+    view: withSharedNames(sys, sys.deployables[0]!),
     refused: validateLoomModel(loom).filter((d) => d.severity === "error"),
   };
 }
@@ -71,6 +73,62 @@ describe("the names a deployable gives", () => {
     const m = await model({ a: `${KIND.A}  enum BKind { q }` });
     expect(m.refused.map((d) => d.code)).toEqual(["loom.foreign-name-clash"]);
     expect(m.refused[0]!.message).toContain("'B.Kind' as 'BKind', and 'A.BKind' has that name");
+  });
+});
+
+describe("a union of namesakes", () => {
+  const UNION = {
+    far: "published valueObject Total { cents: int }",
+    a: "valueObject Total { net: int }",
+    b: `enum Sort { y }  aggregate Row is optimisticallyConcurrent {
+      n: int
+      operation theirs(s: Far.Total): Far.Total or string { return match { s.cents > 0 => s, else => "no" } }
+    }`,
+  };
+
+  it("tags a variant with its declared name, whichever context comes first", async () => {
+    for (const hosts of ["A, B", "B, A"]) {
+      const m = await model({ ...UNION, hosts });
+      expect(m.values).toEqual({ "Far.Total": "FarTotal" });
+      const theirs = m.view.subdomains[0]!.contexts.find(
+        (c) => c.name === "B",
+      )!.aggregates[0]!.operations.find((o) => o.name === "theirs")!;
+      const { name, variants } = unionReturn(theirs.returnType!)!;
+      expect(name).toBe("FarTotalOrstring");
+      expect(variants.map(variantTag)).toEqual(["Total", "string"]);
+    }
+  });
+
+  it.each([
+    ["value objects", "Total or Far.Total", "'C.Total' and 'Far.Total'"],
+    ["ids", "Row id or Far.Row id", "'C.Row' and 'Far.Row'"],
+  ])("refuses two %s of one name, naming both", async (_, answer, both) => {
+    const { errors } = await parseString(`
+      context Far { published valueObject Total { cents: int }  aggregate Row { n: int } }
+      context C {
+        valueObject Total { net: int }
+        aggregate Row { n: int  operation f(): ${answer} { } }
+      }`);
+    cexpect(errors).toEqual([expect.stringContaining(`holds both ${both}`)]);
+  });
+});
+
+describe("a listener of two events of one name", () => {
+  const both = (second: string) => ({
+    a: "aggregate Row { n: int }  published event Done { row: Row id }",
+    b: `published event Done { row: A.Row id }
+      projection Seen key: row {
+        row: A.Row id  mine: int  theirs: int
+        on(e: Done) by e.row { mine += 1 }
+        on(e: ${second}) by e.row { theirs += 1 }
+      }`,
+  });
+
+  it("hears each, and one of them only once", async () => {
+    expect((await model(both("A.Done"))).refused).toEqual([]);
+    expect((await model(both("Done"))).refused.map((d) => d.code)).toEqual([
+      "loom.projection-duplicate-on",
+    ]);
   });
 });
 

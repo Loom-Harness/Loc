@@ -71,6 +71,7 @@
         "id": "<volatile:key>",
         "kind": "quote",
         "rowVersion": 1,
+        "shelved": "<uuid>",
         "title": "d1",
         "total": {
           "net": 3,
@@ -187,6 +188,7 @@
             "id": "<volatile:key>",
             "kind": "quote",
             "rowVersion": 1,
+            "shelved": "<uuid>",
             "title": "d1",
             "total": {
               "net": 3,
@@ -345,6 +347,7 @@
         "id": "<volatile:key>",
         "kind": "offer",
         "rowVersion": 3,
+        "shelved": "<uuid>",
         "title": "d1",
         "total": {
           "net": 3,
@@ -421,6 +424,48 @@
     {
       "seq": 29,
       "method": "POST",
+      "path": "/api/deals/{id}/appraise",
+      "status": 200,
+      "body": {
+        "net": 5,
+        "note": "bonus",
+        "type": "Total"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/deals/{id}/appraise",
+      "status": 200,
+      "body": {
+        "type": "Kind",
+        "value": "offer"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 200,
+      "body": {
+        "cents": 4,
+        "currency": "EUR",
+        "type": "Total"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 200,
+      "body": {
+        "type": "OrderId",
+        "value": "<uuid>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
       "body": {
@@ -428,14 +473,42 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/__test/fail-send",
+      "status": 200,
+      "body": {
+        "status": "ok"
+      }
+    },
+    {
+      "seq": 37,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 31,
+      "seq": 38,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -451,7 +524,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 39,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -461,7 +534,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 40,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 200,
@@ -493,7 +566,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 41,
       "method": "GET",
       "path": "/api/dead_letters/sales/{id}",
       "status": 200,
@@ -517,7 +590,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 42,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -526,7 +599,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 43,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -536,7 +609,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 44,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 200,
@@ -568,14 +641,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 45,
       "method": "POST",
       "path": "/api/dead_letters/sales/{id}/retry",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 46,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -585,7 +658,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 47,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -595,7 +668,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 48,
       "method": "GET",
       "path": "/api/dead_letters/sales",
       "status": 200,
@@ -608,7 +681,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 49,
       "method": "GET",
       "path": "/api/deals",
       "status": 200,
@@ -624,7 +697,22 @@
             "id": "<volatile:key>",
             "kind": "offer",
             "rowVersion": 3,
+            "shelved": "<uuid>",
             "title": "d1",
+            "total": {
+              "net": 3,
+              "note": null
+            }
+          },
+          {
+            "billKind": null,
+            "billTotal": null,
+            "heard": 0,
+            "id": "<volatile:key>",
+            "kind": "quote",
+            "rowVersion": 5,
+            "shelved": "<uuid>",
+            "title": "u1",
             "total": {
               "net": 3,
               "note": null
@@ -637,6 +725,7 @@
             "id": "<volatile:key>",
             "kind": "offer",
             "rowVersion": 3,
+            "shelved": "<uuid>",
             "title": "d2",
             "total": {
               "net": 6,
@@ -646,12 +735,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 2,
+        "total": 3,
         "totalPages": 1
       }
     },
     {
-      "seq": 43,
+      "seq": 50,
       "method": "POST",
       "path": "/__test/fail-send",
       "status": 200,
@@ -660,7 +749,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 51,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -670,7 +759,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 52,
       "method": "POST",
       "path": "/api/tabs",
       "status": 201,
@@ -679,7 +768,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 53,
       "method": "GET",
       "path": "/api/tabs/{id}",
       "status": 200,
@@ -693,7 +782,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 54,
       "method": "GET",
       "path": "/api/tabs/{id}/events",
       "status": 200,
@@ -718,7 +807,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 55,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -732,7 +821,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 56,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -746,7 +835,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 57,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -760,7 +849,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 58,
       "method": "GET",
       "path": "/api/projections/placed_bills/{id}",
       "status": 404,
@@ -774,7 +863,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 59,
       "method": "GET",
       "path": "/api/projections/placed_deals/{id}",
       "status": 404,
@@ -788,7 +877,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 60,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -802,7 +891,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 61,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -812,7 +901,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 62,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -829,7 +918,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 63,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -846,7 +935,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 64,
       "method": "POST",
       "path": "/api/deals/{id}/place",
       "status": 404,
@@ -863,7 +952,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 65,
       "method": "POST",
       "path": "/api/orders/{id}/place",
       "status": 422,
@@ -880,6 +969,183 @@
         "instance": "/api/orders/{id}/place",
         "status": 422,
         "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/dead_letters/sales",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/sales",
+        "instance": "/api/dead_letters/sales",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/dead_letters/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/dead_letters/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "GET",
+      "path": "/api/dead_letters/sales/{id}",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/dead_letters/sales/{id}",
+        "instance": "/api/dead_letters/sales/{id}",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/dead_letters/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 72,
+      "method": "GET",
+      "path": "/api/dead_letters/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/retry",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/sales/{id}/retry",
+        "instance": "/api/dead_letters/sales/{id}/retry",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 75,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/retry",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}/retry",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/discard",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/dead_letters/sales/{id}/discard",
+        "instance": "/api/dead_letters/sales/{id}/discard",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/dead_letters/sales/{id}/discard",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/dead_letters/sales/{id}/discard",
+        "status": 403,
+        "title": "Forbidden",
         "type": "about:blank"
       }
     }

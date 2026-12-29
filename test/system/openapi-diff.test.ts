@@ -357,3 +357,78 @@ describe("diffOpenApi", () => {
 });
 
 type Json = Record<string, unknown>;
+
+describe("a component that only changed its name", () => {
+  const ref = (name: string) => ({ $ref: `#/components/schemas/${name}` });
+  const enumOf = (...values: string[]) => ({ type: "string", enum: values });
+  const get = (record: string) => ({
+    get: { responses: { 200: { content: { "application/json": { schema: ref(record) } } } } },
+  });
+  /** Two operations, each answering its own context's `Kind`, by the names given. */
+  const named = (
+    billing: string,
+    sales: string,
+    values: { billing: object; sales: object } = {
+      billing: enumOf("draft", "paid"),
+      sales: enumOf("quote", "offer"),
+    },
+  ): OpenApiDocument => {
+    const record = (kind: string) => ({ type: "object", properties: { kind: ref(kind) } });
+    return {
+      paths: { "/api/bill": get("BillResponse"), "/api/deal": get("DealResponse") },
+      components: {
+        schemas: {
+          BillResponse: record(billing),
+          DealResponse: record(sales),
+          [billing]: values.billing,
+          [sales]: values.sales,
+        },
+      },
+    };
+  };
+
+  it("is compatible, and the change is named", () => {
+    const d = diffOpenApi(named("Kind", "SalesKind"), named("Kind", "DealKind"));
+    expect(d.changes.map((c) => [c.kind, c.breaking, c.from, c.to])).toEqual([
+      ["schema-renamed", false, "SalesKind", "DealKind"],
+    ]);
+  });
+
+  it("is compatible where the bare name goes to the other context's", () => {
+    const d = diffOpenApi(named("Kind", "SalesKind"), named("BillingKind", "Kind"));
+    expect(d.breaking).toBe(false);
+    expect(d.changes.map((c) => [c.kind, c.from, c.to])).toEqual([
+      ["schema-renamed", "Kind", "BillingKind"],
+      ["schema-renamed", "SalesKind", "Kind"],
+    ]);
+  });
+
+  it("is breaking where a value goes with the name", () => {
+    const next = named("BillingKind", "Kind", {
+      billing: enumOf("draft", "paid"),
+      sales: enumOf("quote"),
+    });
+    const d = diffOpenApi(named("Kind", "SalesKind"), next);
+    expect(d.changes.filter((c) => c.breaking).map((c) => [c.kind, c.subject, c.field])).toEqual([
+      ["property-type-changed", "DealResponse", "kind"],
+      ["schema-removed", "SalesKind", undefined],
+    ]);
+  });
+
+  it("is breaking where a field takes the other one's values", () => {
+    const next = named("Kind", "SalesKind");
+    const bill = next.components!.schemas!.BillResponse as { properties: object };
+    bill.properties = { kind: ref("SalesKind") };
+    expect(diffOpenApi(named("Kind", "SalesKind"), next).breaking).toBe(true);
+  });
+
+  it("ends on a component that refers to itself", () => {
+    const tree = (name: string): OpenApiDocument => ({
+      paths: { "/api/tree": get(name) },
+      components: { schemas: { [name]: { type: "object", properties: { child: ref(name) } } } },
+    });
+    expect(diffOpenApi(tree("Node"), tree("TreeNode")).changes.map((c) => c.kind)).toEqual([
+      "schema-renamed",
+    ]);
+  });
+});

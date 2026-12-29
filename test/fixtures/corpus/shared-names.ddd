@@ -55,7 +55,6 @@ system SharedNames {
       published valueObject Total {
         net: int
         note: string?
-        derived doubled: int = net * 2
         invariant netNotNegative: net >= 0
       }
       published event Placed { deal: Deal id, kind: Kind, total: Total }
