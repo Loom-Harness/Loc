@@ -155,6 +155,7 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
       corpus("tenant-with"),
       corpus("tenant-closed"),
       corpus("provenance"),
+      corpus("read-audit-dead-letter"),
       SIGNED_IN_BROKER,
       corpus("tenant-membership"),
       corpus("tenant-links-sharing", mikro),
@@ -172,7 +173,7 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(AMBIENT_READERS).toHaveLength(14);
+    expect(AMBIENT_READERS).toHaveLength(15);
   });
 
   it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {

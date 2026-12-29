@@ -19,6 +19,10 @@ export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: s
     file: /^(?!host\/|platform\/)[^/]+\/(?!(?:routes|dispatch|bus)\.ts$)\w+\.ts$/,
     asks: "a rule's params, a stamp and an observer's entry in an aggregate",
   },
+  {
+    file: /^[^/]+\/deadLetter\.wire\.ts$/,
+    asks: "the masks of a dead letter a read is recorded with, as its row's own read does",
+  },
   { file: /^[^/]+\/read-scopes\.ts$/, asks: "the user of a row scope opened without a caller" },
   { file: /^[^/]+\/history\.store\.ts$/, asks: "the audit entry, and the lineage's trace" },
   { file: /^host\/entities\.ts$/, asks: "the user of a MikroORM row filter read without a caller" },
