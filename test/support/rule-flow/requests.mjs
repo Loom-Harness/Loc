@@ -16,7 +16,7 @@ export const REQUEST_KINDS = [
   "create-body", "create-gate", "create-emit", "service", "observer-guard", "observer-body", "stamp", "event",
   "fold", "view-where", "view-select", "view-group", "criterion", "row-rule", "whole-value",
   "secret", "document", "loop", "branch", "chain", "second-row", "sort", "early-return",
-  "read-back", "count-back", "if-let", "match", "reference", "update",
+  "read-back", "count-back", "if-let", "found-row", "match", "reference", "update",
 ];
 
 const MASK = `mask unless ${HR}`;
@@ -230,6 +230,13 @@ export function requestGroup(i, seed, fixed) {
                   [0.9, () => kind("read-back", `let ${fresh("r")} = ${N("Row")}.all(${N("Big")}())  for w in ${lastName()} { ${act("w", at)} }`)],
                   [0.5, () => kind("count-back", `let ${fresh("r")} = ${N("Note")}.all(${N("Many")}())  if ${lastName()}.count > ${pick(["0", "1"])} { ${act("e", at)} }`)],
                   [0.6, () => kind("if-let", `if let ${fresh("r")} = ${N("Row")}.find(${pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`])}) { ${act("e", at)} } else { ${act("e", at)} }`)],
+                  [0.6, () => {
+                    const w = fresh("r");
+                    const by = pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`, "cmd.other"]);
+                    return kind("found-row", chance(0.7)
+                      ? `if let ${w} = ${N("Row")}.find(${by}) { ${act(w, at)} }`
+                      : `let ${w}o = ${N("Row")}.find(${by})  if let ${w} = ${w}o { ${act(w, at)} }`);
+                  }],
                   [0.7, () => kind("loop", `let ${names > 0 ? "" : ""}all${fresh("r")} = ${N("Row")}.all(${N("In")}(cmd.tag, ${leaf(at)}, cmd.g))  for w in all${lastName()} { ${act("w", { ...at, rows: [...at.rows, { p: "w.", self: "w" }] })} }`)],
                 ]
               : []),
@@ -321,9 +328,13 @@ export function requestGroup(i, seed, fixed) {
     [0.6, () => "delete"],
     [0.8, () => "update"],
   ]);
-  // A partial update: what it writes beside its `patch(…)` it writes whatever was sent.
+  // A partial update: what it writes beside its `patch(…)` it writes whatever was sent, and
+  // `paz`, which no request sends, holds what is stored.
+  const left = { ...self, ints: ["n", "paz"], strs: [] };
   const update = doing === "update"
-    ? `operation update(n: int, paz: int) { patch(n, paz)  ${slot("update", "", () => pick(["", "copyN()", "m := n", `paz := ${num({ ...self, ints: ["n"], strs: [] })}`, `if (${cond({ ...self, ints: ["n"], strs: [] })}) { hi() }`]))} }`
+    ? `operation update(n: int, paz: int) ${slot("updateGate", "", () => (chance(0.1) ? `requires (${cond(left)})` : ""))} { patch(n, paz)  ${slot("update", "", () => pick(["", "copyN()", "m := n", `paz := ${num({ ...self, ints: ["n"], strs: [] })}`, `if (${cond({ ...self, ints: ["n"], strs: [] })}) { hi() }`,
+        `m := ${num(left)}`, `precondition ${cond(left)}`, `if (${cond(left)}) { m := 1 }`,
+        `let k = ${num(left)}  setM(k)`, `emit ${N("Ev")} { row: id, tag: tag, x: ${num(left)}, h: ${num(left)} }`]))} }`
     : slot("update", "", () => "");
   used.add(doing === "pin" ? "handler" : doing);
   const sent = { row: "$row", other: "$other", q: "$q", s: "$s", g: "$g", tag: "$tag" };
@@ -403,6 +414,7 @@ export function requestGroup(i, seed, fixed) {
       `let bs = ${N("Row")}.all(${N("Big")}())  for w in bs { w.${pick(["hi", "copyN"])}() }`,
       `let ms = ${N("Note")}.all(${N("Many")}())  if ms.count > ${pick(["0", "1"])} { e.hi() }`,
       `if let w = ${N("Row")}.find(${N("Big")}()) { e.hi() } else { e.lo() }`,
+      `if let w = ${N("Row")}.find(${N("Big")}()) { w.${pick(["hi", "copyN"])}() }`,
     ]))} }
     ${makes("Pin", "Note", true)}
     ${flow()}

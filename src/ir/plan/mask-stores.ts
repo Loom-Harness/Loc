@@ -226,8 +226,10 @@ function follow(ctx: BoundedContextIR, scope: MaskScope) {
         scope,
         sinks,
       );
-    else if (b.form === "stmts") followStores({ stmts: b.stmts }, owner, scope, sinks);
-    else if (b.form === "workflow") {
+    else if (b.form === "stmts") {
+      const op = b.kind === "operation" ? { op: b.decl } : {};
+      followStores({ stmts: b.stmts, ...op }, owner, scope, sinks);
+    } else if (b.form === "workflow") {
       const answers = "returnValue" in b.decl ? b.decl.returnValue : undefined;
       const body = { workflow: b.stmts, ...(answers ? { answers } : {}) };
       followStores(body, owner, scope, sinks);

@@ -313,6 +313,46 @@ language Domain { term P { plural: Ps } }`);
     expect(await ifSent("", "stamp onCreate { total := 7 }")).toEqual(["total"]);
   });
 
+  // Refused models: nothing is generated that a booted tier could ask.
+  it("what a partial update leaves out is as hidden for the caller of a block for another principal", async () => {
+    const HR = "currentUser.role == hr";
+    const sys = (body: string, call: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  user Bot { role: hr }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers {
+    aggregate P {
+      name: int  total: int mask unless ${HR}
+      create(name: int) { total := 1 }
+      operation update(name: int, total: int) requires ${HR} { patch(name, total)  ${body} }
+    }
+    command Edit { p: P id  name: int  total: int }
+    commandHandler Edit(c: Edit) { let p = P.get(c.p)  ${call} }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+}
+language Domain { term P { plural: Ps } }`;
+    const rule = "precondition total > name";
+    const block = "with currentUser = Bot { p.update(c) }";
+    expect(await errorCodes(sys(rule, "p.update(c)"))).toEqual([]);
+    expect(await errorCodes(sys("", block))).toEqual([]);
+    expect(await errorCodes(sys(rule, block))).toEqual(["loom.mask-flow"]);
+    // With no gate: refused where a caller asks, and where it is left for others.  The
+    // `params` of a rule with a name are answered by the operation and by its own handler.
+    const alone = (body: string) =>
+      errorCodes(sys(body, "").replace(`requires ${HR} { patch`, "{ patch"));
+    const flow = "loom.mask-flow";
+    expect(await alone("")).toEqual([]);
+    expect(await alone(rule)).toEqual([flow]);
+    expect(await alone("precondition high: total > name")).toEqual([flow, flow, flow]);
+    expect(await alone("name := total")).toEqual([flow]);
+    // No gate stands for whoever reads the clear field later.
+    expect(await errorCodes(sys("name := total", "p.update(c)"))).toEqual(["loom.mask-flow"]);
+  });
+
   it("the write gate is the mask predicate alone — no comparison with the stored value", async () => {
     const { agg } = await enriched(sys(""));
     const update = agg.operations.find((o) => o.name === "update")!;
@@ -473,6 +513,59 @@ language Domain { term P { plural: Ps } }
     const code = "loom.field-mask-unique-oracle";
     expect(await codes(sys(""))).toContain(code);
     expect(await codes(sys("requires currentUser.role == hr"))).not.toContain(code);
+  });
+
+  // A `unique` rule refuses the model, so nothing is generated to send a request to.
+  describe("whose right a write of a key's member counts for", () => {
+    const code = "loom.field-mask-unique-oracle";
+    const HR = "currentUser.role == hr";
+    const sys = (move: string, handler = "") =>
+      sinkSys(`unique (name, ssn)\n      operation move(v: string) ${move}`)
+        .replace(
+          "aggregate P has crud {",
+          `${handler}\n    aggregate P {
+      create(name: string, ssn: string) requires ${HR} { }`,
+        )
+        .replace("auth {", "user Bot { role: hr }\n  auth {");
+    const gated = `requires ${HR} { name := v }`;
+    const go = (body: string, gate = "") =>
+      `command Go { p: P id  v: string }
+    commandHandler Go(c: Go) ${gate} { ${body} }`;
+
+    it.each([
+      ["a branch on the mask", `{ if ${HR} { name := v } }`],
+      ["a gate", gated],
+      ["another member outside the key", "{ let k = v }"],
+    ])("%s admits it", async (_, move) => {
+      expect(await errorCodes(sys(move))).toEqual([]);
+    });
+
+    it.each([
+      ["the other branch", `{ if ${HR} { name := v } else { name := "x" } }`],
+      ["a branch on something else", '{ if v == "x" { name := v } }'],
+      ["a write after the branch", `{ if ${HR} { name := v }  name := "x" }`],
+    ])("%s does not", async (_, move) => {
+      expect(await codes(sys(move))).toContain(code);
+    });
+
+    const block = (body: string) => `with currentUser = Bot { ${body} }`;
+    it.each([
+      ["a call", go(`let p = P.get(c.p)  ${block("p.move(c.v)")}`)],
+      ["a create", go(block("let p = P.create(name: c.v, ssn: c.v)"))],
+    ])("a block for another principal does not admit its caller: %s", async (_, handler) => {
+      expect(await errorCodes(sys(gated, handler))).toEqual([code]);
+      const own = handler.replace("(c: Go)", `(c: Go) requires ${HR}`);
+      expect(await errorCodes(sys(gated, own))).toEqual([]);
+    });
+
+    it("nor a workflow's, where it sends the command that calls it", async () => {
+      const inner = go("let p = P.get(c.p)  p.move(c.v)");
+      const flow = (body: string) =>
+        `${inner}\n    workflow Out { create(p: P id, v: string) { ${body} } }`;
+      const send = "send Go { p: p, v: v }";
+      expect(await errorCodes(sys(gated, flow(send)))).toEqual([]);
+      expect(await errorCodes(sys(gated, flow(block(send))))).toEqual([code]);
+    });
   });
 });
 
