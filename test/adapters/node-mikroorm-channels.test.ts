@@ -166,12 +166,12 @@ describe("MikroORM broker channels", () => {
       "const stopOutboxRelay = startOutboxRelay(db, channelPublishTee(channelTransports, inProcessEvents, { fromRelay: true }));",
     );
     expect(boot).toContain(
-      "const app = createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(db, requestEvents)));",
+      "const app = createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(requestEvents)));",
     );
-    // The workflow-less producer file carries the mikro outbox machinery.
-    const wf = files.get("api/host/workflows.ts") as string;
-    expect(wf).toContain('import { LoomOutboxRow } from "./entities";');
-    expect(wf).toContain("export function startOutboxRelay(\n  db: EntityManager,");
+    // A producer without a workflow has the relay and the outbox's store all the same.
+    expect(files.has("api/host/outbox.ts")).toBe(true);
+    const wf = files.get("api/platform/outbox.store.ts") as string;
+    expect(wf).toContain('import { LoomOutboxRow } from "../host/entities";');
     expect(wf).not.toContain('from "drizzle-orm"');
     // Import hygiene (no compile tier builds this producer-only shape): every
     // mikro-orm name the relay uses is imported, the claim's LockMode included.

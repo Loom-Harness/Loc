@@ -80,6 +80,19 @@ describe("the table", () => {
       line: 'import { reactionTo } from "../platform/auth/callers";',
       admits: ["host/scheduler.ts"],
     },
+    "the caller is the `work`'s": {
+      line: 'import { requestContext } from "../platform/obs/als";',
+      admits: [
+        "sales/order.ts",
+        "platform/auth/middleware.ts",
+        "platform/obs/command.ts",
+        "platform/ambient-work.ts",
+      ],
+    },
+    "a module takes its caller from its `work`": {
+      line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
+      admits: ["sales/read-scopes.ts", "platform/ambient-work.ts"],
+    },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
       admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
@@ -116,17 +129,9 @@ describe("the table", () => {
       line: 'import { onceSettled } from "~/platform/gate";',
       admits: ["platform/cache/by-id-cache.ts"],
     },
-    "only a context's history store": {
-      line: 'import { afterSettled } from "../platform/settled-writes";',
-      admits: ["sales/history.store.ts"],
-    },
     "a new module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',
       admits: ["sales/dispatch.ts", "sales/restock.workflow.ts", "sales/order.test.ts"],
-    },
-    "only the host app and the event relay": {
-      line: 'import { settling } from "../platform/settled-writes";',
-      admits: ["host/app.ts", "host/workflows.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
@@ -135,7 +140,6 @@ describe("the table", () => {
         "sales/read-scopes.ts",
         "host/index.ts",
         "sales/order.test.ts",
-        "host/workflows.ts",
       ],
     },
   };
@@ -250,26 +254,6 @@ describe("a door that takes any string", () => {
   });
 });
 
-describe("a write that survives a rollback", () => {
-  // One queued from a body would outlive the transaction the body rolled back.
-  it.each([
-    "sales-api/order.routes.ts",
-    "sales/place-order-handler-impl.ts",
-    "sales/place-order.workflow.ts",
-    "sales/order.repository.ts",
-    "sales/totals.store.ts",
-    "host/workflows.ts",
-  ])("is queued by no body and no other store: %s", (file) => {
-    const line = 'import { afterSettled } from "../platform/settled-writes";';
-    expect(write(file, line)).toThrow(/imports 'afterSettled'.*only a context's history store/);
-  });
-
-  it("opens no unit from the history store", () => {
-    const line = 'import { settling } from "../platform/settled-writes";';
-    expect(write("sales/history.store.ts", line)).toThrow(/only the host app and the event relay/);
-  });
-});
-
 describe("a restricted name", () => {
   it.each([
     ['import { wire } from "../platform/wire.js";'],
@@ -368,7 +352,7 @@ describe("a restricted name", () => {
   it("is a table: handed on by the barrels of the tables only", () => {
     const line = 'export * from "../sales/schema";';
     expect(write("host/schema.ts", line)).not.toThrow();
-    for (const file of ["sales/order.repository.ts", "host/index.ts", "host/workflows.ts"])
+    for (const file of ["sales/order.repository.ts", "host/index.ts"])
       expect(write(file, line), file).toThrow(/hands '\*' from 'sales\/schema' on/);
   });
 });

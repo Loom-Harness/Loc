@@ -55,7 +55,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
 import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

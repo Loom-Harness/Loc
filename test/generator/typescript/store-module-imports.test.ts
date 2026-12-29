@@ -1,22 +1,21 @@
 // Holds D-STORES (docs/decisions/D-STORES.md).
 // The node output map refuses a table, and the handle that queries it, outside a
-// store module.  `UNCONVERTED` names the modules still waiting for their store
-// (#7878); it only shrinks, so an entry no generated app needs fails here.
+// store module.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { ref } from "../../../src/generator/_imports/symbol.js";
 import { tsNamed } from "../../../src/generator/_imports/ts.js";
-import { ON_THE_BRIDGE, UNCONVERTED } from "../../../src/generator/typescript/store-imports.js";
+import { AMBIENT_READERS, ON_THE_BRIDGE } from "../../../src/generator/typescript/store-imports.js";
 import { TsOutputMap } from "../../../src/generator/typescript/ts-output.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const write = (file: string, text: string) => () => new TsOutputMap("t").set(file, `${text}\n`);
 const refused = /only a store module/;
-const corpus = (name: string): string =>
+const corpus = (name: string, platform = "node"): string =>
   fs
     .readFileSync(path.resolve(__dirname, `../../fixtures/corpus/${name}.ddd`), "utf8")
-    .replaceAll("__PLATFORM__", "node");
+    .replaceAll("__PLATFORM__", platform);
 
 describe("the database handle", () => {
   const opened = `const x = ${ref(tsNamed("~/platform/store", "sqlOf"))};`;
@@ -75,29 +74,6 @@ describe("the tables", () => {
   });
 });
 
-describe("the modules not converted yet", async () => {
-  // Between them these apps need every entry.
-  const apps = await Promise.all(
-    ["multitenancy", "tenant-links", "projection-aggregation", "provenance", "change-audited"].map(
-      (name) => generateSystemFiles(corpus(name)),
-    ),
-  );
-  const naming = apps.flatMap((files) =>
-    [...files]
-      .filter(([, text]) => /^import (?!type\b)[^;"]*from "[^"]*\/(schema|entities)"/m.test(text))
-      .map(([file]) => file.split("/").slice(1).join("/")),
-  );
-
-  it.each(
-    UNCONVERTED.map((u) => [String(u.file), u] as const),
-  )("%s still names a table", (_, u) => {
-    expect(
-      naming.some((file) => u.file.test(file)),
-      `no app needs it: delete the entry for ${u.rows}`,
-    ).toBe(true);
-  });
-});
-
 // The bridge stays for as long as this list has an entry, so nothing joins it without
 // a reviewer seeing the number go up.
 describe("the shrinking list of modules on the bridge", async () => {
@@ -125,7 +101,7 @@ describe("the shrinking list of modules on the bridge", async () => {
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(ON_THE_BRIDGE).toHaveLength(4);
+    expect(ON_THE_BRIDGE).toHaveLength(2);
   });
 
   it.each(
@@ -142,5 +118,66 @@ describe("the shrinking list of modules on the bridge", async () => {
     expect(write("sales/dispatch.ts", line)).not.toThrow();
     for (const file of ["sales/order.repository.ts", "sales/order.hatch.ts", "host/scheduler.ts"])
       expect(write(file, line), file).toThrow(/takes the `work` of its entry/);
+  });
+});
+
+/** A deployable that signs callers in and publishes over a broker: the corpus has none. */
+const SIGNED_IN_BROKER = `
+system Acme {
+  user { id: string }
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order has crud {
+        placed: bool
+        operation place() { placed := true  emit OrderPlaced { order: id } }
+      }
+      published event OrderPlaced { order: Order id }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: rabbitmq }
+  resource state { for: Orders, kind: state, use: primary }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable salesApi {
+    platform: node  contexts: [Orders]  dataSources: [state]  channels: [lifecycleBus]
+    port: 3000  auth: required  serves: none
+  }
+}
+language Domain { term Order { plural: Orders } }`;
+
+// What is left before a `with` block can stop opening the ambient frame.
+describe("the shrinking list of modules that ask the ambient frame", async () => {
+  const mikro = "node { persistence: mikroorm }";
+  const apps = await Promise.all(
+    [
+      corpus("tenant-with"),
+      corpus("tenant-closed"),
+      corpus("provenance"),
+      SIGNED_IN_BROKER,
+      corpus("tenant-membership"),
+      corpus("tenant-links-sharing", mikro),
+      fs.readFileSync(path.resolve(__dirname, "../../behavioral/file-link.ddd"), "utf8"),
+    ].map((model) => generateSystemFiles(model)),
+  );
+  const asking = apps.flatMap((files) =>
+    [...files]
+      .filter(([, text]) =>
+        /^(?:import .*| {2})\b(?:requestContext|requireCurrentUser|currentEventOrigin)\b/m.test(
+          text,
+        ),
+      )
+      .map(([file]) => file.split("/").slice(1).join("/")),
+  );
+
+  it("is this long, and only gets shorter", () => {
+    expect(AMBIENT_READERS).toHaveLength(14);
+  });
+
+  it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {
+    expect(
+      asking.some((file) => m.file.test(file)),
+      `no app needs it: delete the entry for ${m.asks}`,
+    ).toBe(true);
   });
 });

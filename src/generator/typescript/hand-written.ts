@@ -67,6 +67,10 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   asPrincipal: "caller",
   requestCaller: "caller",
   reactionTo: "caller",
+  callerOf: "caller",
+  requestContext: "caller",
+  requireCurrentUser: "caller",
+  currentEventOrigin: "caller",
   gatedAsync: "act",
   pass: "act",
   change: "act",
@@ -86,11 +90,8 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   answerText: "answer",
   answerReplay: "answer",
   storedAnswer: "answer",
-  afterSettled: "settled",
   afterwards: "settled",
   onceSettled: "settled",
-  settling: "settled",
-  settledWrites: "settled",
 };
 
 /** The modules that say who a request runs for.  Generated modules of any kind read them,
