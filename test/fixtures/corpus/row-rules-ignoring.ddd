@@ -16,7 +16,7 @@
 // The deployable platform is substituted per leg.
 system RowRulesIgnoring {
   roles { buyer  admin  guest }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -39,6 +39,21 @@ system RowRulesIgnoring {
       criterion AnyOrder of Order = this.note != ""
       criterion AnyMemo of Memo = this.body != ""
       criterion Known of Refund = exists Order as o where o.id == this.order
+
+      // A caller's filter over the very column the tenant floor names, alone and
+      // beside an `or`: it narrows the caller's scope and never stands in for it.
+      criterion OrdersOf(tenant: Directory.Org id) of Order = this.tenant == tenant
+      criterion OrdersOfOr(tenant: Directory.Org id, text: string) of Order = this.tenant == tenant || this.note == text
+      query ListOrdersOf { tenant: Directory.Org id }
+      queryHandler ListOrdersOf(q: ListOrdersOf): Order[] {
+        let xs = Order.all(OrdersOf(q.tenant))
+        return xs
+      }
+      query ListOrdersOfOr { tenant: Directory.Org id, text: string }
+      queryHandler ListOrdersOfOr(q: ListOrdersOfOr): Order[] {
+        let xs = Order.all(OrdersOfOr(q.tenant, q.text))
+        return xs
+      }
 
       query OrdersAnywhere { }
       queryHandler OrdersAnywhere(q: OrdersAnywhere): Order[] {
@@ -85,6 +100,8 @@ system RowRulesIgnoring {
     }
   }
   api ShopApi has routes(of: Shop) {
+    route GET "/orders/of/{tenant}" send Sales.ListOrdersOf
+    route GET "/orders/of/{tenant}/or/{text}" send Sales.ListOrdersOfOr
     route GET "/orders/anywhere" send Sales.OrdersAnywhere
     route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
     route GET "/memos/anywhere" send Sales.MemosAnywhere
@@ -104,22 +121,22 @@ system RowRulesIgnoring {
   }
 
   test e2e "ignoring drops the tenant floor and keeps the rules, on a table" against d {
-    as { id: "ann", tenantId: "acme", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     let a = ShopApi.createOrder(note: "ann in acme")
-    as { id: "bob", tenantId: "acme", role: "buyer" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     ShopApi.createOrder(note: "bob in acme")
-    as { id: "ann", tenantId: "globex", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     ShopApi.createOrder(note: "ann in globex")
 
     expect(ShopApi.listOrders().total).toBe(1)
     expect(ShopApi.ordersAnywhere().length).toBe(2)
     expect(ShopApi.ordersUnfiltered().length).toBe(2)
     expect(ShopApi.getOrderCount().orders).toBe(2)
-    as { id: "ada", tenantId: "acme", role: "admin" }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     expect(ShopApi.listOrders().total).toBe(2)
     expect(ShopApi.ordersAnywhere().length).toBe(3)
     expect(ShopApi.getOrderCount().orders).toBe(3)
-    as { id: "gus", tenantId: "acme", role: "guest" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "guest" }
     expect(ShopApi.listOrders().total).toBe(0)
     expect(ShopApi.ordersAnywhere().length).toBe(0)
     expect(ShopApi.ordersUnfiltered().length).toBe(0)
@@ -128,30 +145,41 @@ system RowRulesIgnoring {
     expect(ShopApi.updateOrder(id: a.id, note: "mine")).toThrow(404)
   }
 
+  test e2e "a filter on the tenant column never widens the scope" against d {
+    as { id: "nora", tenantId: "00000000-0000-4000-8000-0000000000d4", role: "admin" }
+    ShopApi.createOrder(note: "umbrella only")
+    expect(ShopApi.listOrdersOf(tenant: "00000000-0000-4000-8000-0000000000d4").length).toBe(1)
+    expect(ShopApi.listOrdersOfOr(tenant: "00000000-0000-4000-8000-0000000000d4", text: "none").length).toBe(1)
+    // Another tenant's admin asks for exactly that row.
+    as { id: "otto", tenantId: "00000000-0000-4000-8000-0000000000f6", role: "admin" }
+    expect(ShopApi.listOrdersOf(tenant: "00000000-0000-4000-8000-0000000000d4").length).toBe(0)
+    expect(ShopApi.listOrdersOfOr(tenant: "00000000-0000-4000-8000-0000000000d4", text: "umbrella only").length).toBe(0)
+  }
+
   test e2e "and on a document" against d {
-    as { id: "ann", tenantId: "acme", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     ShopApi.createMemo(body: "ann in acme")
-    as { id: "bob", tenantId: "globex", role: "buyer" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     ShopApi.createMemo(body: "bob in globex")
     expect(ShopApi.memosAnywhere().total).toBe(1)
-    as { id: "ada", tenantId: "acme", role: "admin" }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     expect(ShopApi.listMemos().length).toBe(1)
     expect(ShopApi.memosAnywhere().total).toBe(2)
   }
 
   test e2e "a listener reads and changes any row of its event's tenant, and no other" against d {
-    as { id: "ann", tenantId: "acme", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     let o = ShopApi.createOrder(note: "open")
-    as { id: "bob", tenantId: "globex", role: "buyer" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     let far = ShopApi.createRefund(order: o.id)
     ShopApi.fileRefund(id: far.id)
-    as { id: "ann", tenantId: "acme", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     expect(ShopApi.getOrderById(id: o.id).note).toBe("open")
-    as { id: "bob", tenantId: "acme", role: "buyer" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     let near = ShopApi.createRefund(order: o.id)
     expect(ShopApi.knownRefunds().length).toBe(0)
     ShopApi.fileRefund(id: near.id)
-    as { id: "ann", tenantId: "acme", role: "buyer" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "buyer" }
     expect(ShopApi.getOrderById(id: o.id).note).toBe("settled")
     expect(ShopApi.knownRefunds().length).toBe(1)
   }

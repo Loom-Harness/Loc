@@ -53,7 +53,7 @@
 // applied on its document repository.
 system PolicyDocument {
   roles { admin }
-  user { id: guid  role: string  tenantId: string }
+  user { id: guid  role: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

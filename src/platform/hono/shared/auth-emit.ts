@@ -53,6 +53,7 @@ import type {
   AuthValueIR,
   FieldIR,
   SystemIR,
+  TenancyIR,
   TenantSourceIR,
   TypeIR,
   UserIR,
@@ -149,8 +150,8 @@ export function emitAuthFiles(
   // the operating scope (a `tenantOwned` floor does).  Otherwise the header is
   // never consulted and the principal is exactly the declared claims.
   const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
-  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership));
-  out.set(authFile("verifier"), renderVerifier(optional));
+  out.set(authFile("user-types"), renderUserTypes(sys.user, plan, membership, sys.tenancy));
+  out.set(authFile("verifier"), renderVerifier(optional, idClaims(sys.user, sys.auth)));
   out.set(authFile("principal-copy"), renderPrincipalCopyModule(principalCopy(sys) ?? []));
   // What admits a tenant other than the caller's own, and whether it is recorded.
   const admission = orgAdmission(sys, hostedContextNames, tenantSource);
@@ -374,8 +375,13 @@ function envOverridableExpr(envVar: string, v: AuthValueIR | undefined): string 
   return `process.env.${envVar} ?? ${authValueExpr(v)}`;
 }
 
-function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: boolean): string {
-  const tenantContext = plan.gate;
+function renderUserTypes(
+  user: UserIR,
+  plan: TenantContextPlan,
+  membership: boolean,
+  tenancy: TenancyIR | undefined,
+): string {
+  const tenantContext = plan.gate && tenancy !== undefined;
   // User shape lives in its own module so any per-aggregate file (or
   // workflow route) can `import type { User }` without
   // pulling the verifier registry alongside.
@@ -427,8 +433,9 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
           "  /** The request's OPERATING org (`currentTenant`) — the",
           `   *  caller's home tenant (the tenancy claim), or the tenant a \`${CURRENT_TENANT_HEADER}\``,
           "   *  header names when the caller can read that registry row.  Set once,",
-          "   *  by the auth middleware's fail-closed switch gate; never read off the token. */",
-          "  readonly operatingTenant: string;",
+          "   *  by the auth middleware's fail-closed switch gate; never read off the token.",
+          "   *  Null in a frame that works for no tenant, where it equals no row's tenant. */",
+          `  readonly operatingTenant: ${renderModuleType({ kind: "id", targetName: tenancy.registryName })};`,
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
@@ -460,9 +467,32 @@ function renderUserTypes(user: UserIR, plan: TenantContextPlan, membership: bool
   );
 }
 
+/** The claims that hold ids. */
+const idClaims = (user: UserIR, auth: AuthIR | undefined): readonly ClaimShape[] =>
+  claimShapes(user.fields, { claims: auth?.claims ?? [] }).filter((s) => s.format === "uuid");
+
+/** `claims` with every id read as the rest of the edge reads one.  It is done here and not
+ *  in a verifier, so that a hand-written one is covered too. */
+function readIdClaims(ids: readonly ClaimShape[]): string {
+  const fields = ids.map(({ field: { name }, list }) => {
+    const value = `claims.${name}`;
+    const type = `UserClaims["${name}"]`;
+    if (list)
+      return `  ${name}: (${value}?.map((id) => ${T.readUuid}(id) ?? id) ?? ${value}) as ${type},`;
+    return `  ${name}: ${value} == null ? ${value} : ((${T.readUuid}(${value}) ?? ${value}) as ${type}),`;
+  });
+  return `/** An id is one text however the token spells it. */
+const withReadIds = (claims: UserClaims): UserClaims => ({
+  ...claims,
+${fields.join("\n")}
+});
+
+`;
+}
+
 /** `optional`: some route answers with or without sign-in, so the middleware asks
  *  whether a request presents a credential before it verifies one. */
-function renderVerifier(optional: boolean): string {
+function renderVerifier(optional: boolean, ids: readonly ClaimShape[]): string {
   return `// Auto-generated.
 import type { UserClaims } from "${authModule("user-types")}";
 
@@ -506,7 +536,7 @@ export function registerUserVerifier(fn: UserVerifier): void {
 }
 `
 }
-/** Internal — called by the middleware on every authenticated request. */
+${ids.length > 0 ? readIdClaims(ids) : ""}/** Internal — called by the middleware on every authenticated request. */
 export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (!registered) {
     throw new Error(
@@ -519,7 +549,7 @@ export async function verifyUserOrThrow(req: Request): Promise<UserClaims> {
   if (result === null || result === undefined) {
     throw new Error("unauthorized");
   }
-  return result;
+  return ${ids.length > 0 ? "withReadIds(result)" : "result"};
 }
 
 /** Verify the verifier was registered.  The HTTP composer calls this
@@ -625,11 +655,14 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
   }
   if (route === "GET ${AUTH_BASE_PATH}/me") c.header("${RUNTIME_HEADERS.sessionUser}", sessionUser(claims));`
     : "";
-  // The caller's home tenant: the tenancy claim value, "" when absent.  Read only
+  // The caller's home tenant: the tenancy claim value, null when absent.  Read only
   // by the operating-scope switch gate.
   // A header or path source names the tenant and has no home tenant.
   const named = plan.named;
-  const homeTenantExpr = !named && tenantClaim ? `String(claims.${tenantClaim} ?? "")` : `""`;
+  const homeTenantExpr =
+    !named && tenantClaim ? `claims.${tenantClaim} ? String(claims.${tenantClaim}) : null` : "null";
+  const asOperating = (tenant: string): string =>
+    `${tenant.includes(" ") ? `(${tenant})` : tenant} as unknown as User["operatingTenant"]`;
   // A link-only route names its tenant in the query when no header did.
   const links = tenantContext ? linkPaths : [];
   const requestedHeader = `c.req.header(${JSON.stringify(
@@ -677,14 +710,16 @@ function linkTenant(c: Context): string | undefined {
   // own read scope), so it is bound to the ambient frame first.
   const buildUser = tenantContext
     ? [
-        `const homeTenant = ${homeTenantExpr};`,
+        `const homeTenant: string | null = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
-        `  const homeUser: User = { ${claimsSpread}, operatingTenant: homeTenant };`,
+        `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
         "  const frame = requestContext();",
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${admitsMember ? `, String(claims.${idField ?? "id"}), homeUser` : ""});`,
-        ...(optional ? ["  if (operatingTenant === null && open) return asVisitor(c, next);"] : []),
-        '  if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
+        ...(optional
+          ? ["  if (operatingTenant === undefined && open) return asVisitor(c, next);"]
+          : []),
+        '  if (operatingTenant === undefined) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);',
         ...refuseClosed("operatingTenant"),
         ...(recordsAccess
           ? [
@@ -695,10 +730,10 @@ function linkTenant(c: Context): string | undefined {
               ...(admitsMember
                 ? [
                     "  let viaAccess = false;",
-                    `  if (operatingTenant !== homeTenant && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
+                    `  if (operatingTenant !== null && operatingTenant !== homeTenant && !(orgRegistry !== null && (await orgRegistry.isMember(String(claims.${idField ?? "id"}), operatingTenant)))) {`,
                     "    viaAccess = true;",
                   ]
-                : ["  if (operatingTenant !== homeTenant) {"]),
+                : ["  if (operatingTenant !== null && operatingTenant !== homeTenant) {"]),
               ...orVisitor("    "),
               `    const reason = (c.req.header("${ACCESS_REASON_HEADER}") ?? "").trim();`,
               '    if (reason === "" || reason.length > ACCESS_REASON_MAX_LENGTH) return accessReasonRefused(c);',
@@ -706,7 +741,7 @@ function linkTenant(c: Context): string | undefined {
               "  }",
             ]
           : []),
-        "  const user: User = { ...homeUser, operatingTenant };",
+        `  const user: User = { ...homeUser, operatingTenant: ${asOperating("operatingTenant")} };`,
         ...(recordsAccess && admitsMember ? ['  if (viaAccess) c.set("accessEntry", true);'] : []),
       ].join("\n")
     : [
@@ -724,7 +759,7 @@ function linkTenant(c: Context): string | undefined {
   // The same derivation for a principal built OUTSIDE a request (a context
   // integration test): no header, so the operating tenant is the home tenant.
   const buildPrincipal = tenantContext
-    ? `const user: User = { ${claimsSpread}, operatingTenant: ${homeTenantExpr} };`
+    ? `const user: User = { ${claimsSpread}, operatingTenant: ${asOperating(homeTenantExpr)} };`
     : arrayClaimDefaults.length > 0
       ? `const user: User = { ${claimsSpread} };`
       : `const user: User = { ...claims };`;
@@ -828,26 +863,29 @@ export function registerOrgRegistry(registry: OrgRegistry): void {
        : "the requested tenant when the caller can read that registry row,"
      : "no other tenant (this deployable does not host the registry),"
 }
- *  and \`null\` (refuse) otherwise — fail-closed. */
-async function tenantContextFor(homeTenant: string, requested: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeTenant;
-  ${named ? "" : 'if (homeTenant === "") return null;'}
+ *  and \`undefined\` (refuse) otherwise — fail-closed.  \`null\` is no tenant. */
+async function tenantContextFor(homeTenant: string | null, header: string | undefined${admitsMember ? ", userId: string, principal: User" : ""}): Promise<string | null | undefined> {
+  if (header === undefined || header === "") return homeTenant;
+  ${named ? "" : "if (homeTenant === null) return undefined;"}
+  // A text that is no id names no tenant.
+  const requested = ${T.readUuid}(header);
+  if (requested === null) return undefined;
   if (requested === homeTenant) return requested;
   ${
     !admission
-      ? "return null;"
+      ? "return undefined;"
       : [
-          "if (orgRegistry === null) return null;",
+          "if (orgRegistry === null) return undefined;",
           ...admission.by.flatMap(admittedBy),
-          "return null;",
+          "return undefined;",
         ].join("\n  ")
   }
 }
 
 /** RFC 7807 403 for a refused operating-scope switch — answered before the
  *  principal is attached, so no handler runs and nothing is written. */
-function tenantContextForbidden(c: Context, requested: string, homeTenant: string) {
-  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeTenant === "" ? "no_principal_scope" : "outside_scope", status: 403')}
+function tenantContextForbidden(c: Context, requested: string, homeTenant: string | null) {
+  ${renderHonoStoreLogCall("tenantContextDenied", 'tenant_context: requested, reason: homeTenant === null ? "no_principal_scope" : "outside_scope", status: 403')}
   return answerProblem(
     c,
     403,
@@ -879,10 +917,10 @@ function tenantContextForbidden(c: Context, requested: string, homeTenant: strin
     ? `user.${bindPlan.nameClaim} == null ? null : String(user.${bindPlan.nameClaim})`
     : "null";
   const membershipOrgExpr = tenantContext
-    ? "user.operatingTenant"
+    ? "(user.operatingTenant ?? null)"
     : tenantClaim
-      ? `String(user.${tenantClaim} ?? "")`
-      : `""`;
+      ? `(user.${tenantClaim} == null ? null : String(user.${tenantClaim}))`
+      : "null";
   const membershipMiddleware = `
 /** The routes that admit a caller with no membership, reading their role as
  *  null: the registry's create route (the founder has no membership yet and the
@@ -932,15 +970,15 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       await next();
       return;
     }
-    const org = ${membershipOrgExpr};
-    let role = user.isSystem === true || org === "" ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    const org: string | null = ${membershipOrgExpr};
+    let role = user.isSystem === true || org === null ? null : await roles.roleOf(String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
     const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
-      if (org !== "") role = await roles.roleOf(String(user.${membershipIdField}), org);
+      if (org !== null) role = await roles.roleOf(String(user.${membershipIdField}), org);
     }
     if (role === null) {${
       optional
@@ -1196,13 +1234,13 @@ const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.
 /** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
  *  transaction of the body that asks, when there is one.  No tenant is never closed. */
 export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
-  if (org === null || org === "") return false;
+  if (org === null) return false;
   return (await tenantState(org, handle)) === "closed";
 }
 
 /** RFC 7807 403 for a request into a closed tenant — answered before the principal
  *  is attached, so no handler runs and nothing is written. */
-function orgClosedForbidden(c: Context, org: string) {
+function orgClosedForbidden(c: Context, org: string | null) {
   ${renderHonoStoreLogCall("orgClosedDenied", "tenant_context: org, status: 403", T.requestLog)}
   return answerProblem(
     c,
@@ -1263,7 +1301,7 @@ ${fn} withRole(user: User, role: string | null): User {
  *  inside it), and `causedBy` is
  *  that request's user id (or its own `causedBy` when the dispatcher is itself
  *  a reactor).  With no dispatching principal (a timer tick) the tenant is
- *  empty, which matches no tenant-owned row. */
+ *  null, which matches no tenant-owned row. */
 function renderSystemPrincipal(
   user: UserIR,
   tenantClaim: string | undefined,
@@ -1282,11 +1320,15 @@ function renderSystemPrincipal(
   const entries = user.fields.map((f) => {
     const v =
       f.name === tenantClaim
-        ? `(origin?.tenant ?? "") as unknown as UserClaims["${f.name}"]`
+        ? `(origin?.tenant ?? null) as unknown as UserClaims["${f.name}"]`
         : systemValueFor(f);
     return `    ${f.name}: ${v},`;
   });
-  const tenantSlots = [...(tenantContext ? ['    operatingTenant: origin?.tenant ?? "",'] : [])];
+  const tenantSlots = [
+    ...(tenantContext
+      ? ['    operatingTenant: (origin?.tenant ?? null) as unknown as User["operatingTenant"],']
+      : []),
+  ];
   // The event's tenant is the OPERATING tenant of the raising request: a reactor
   // runs in the tenant the triggering write happened in, switched or not.
   const tenantOf = tenantOfUser(tenantClaim, tenantContext);
@@ -1417,7 +1459,7 @@ function renderSystemPrincipal(
     " *  system and the sending org: no user id (`causedBy`), no copy of the",
     " *  raiser or of the cause, and `sentFrom` names the sending org. */",
     "export function deliveredInto(origin: EventOrigin | null, from: string | null, to: string): EventOrigin {",
-    '  if (from === null || from === "" || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };',
+    "  if (from === null || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };",
     "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
     "}",
     "",
@@ -1472,7 +1514,7 @@ function renderSystemPrincipal(
       ? `    next = systemPrincipalFor({ tenant: target, ...${copyFn("enteringCause")}(before, before?.tenant ?? null, target) });`
       : "    next = systemPrincipalFor({ tenant: target, causedBy, cause: before?.cause ?? null });",
     "  } else {",
-    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ", operatingTenant: target" : ""} };`,
+    `    next = { ...user${tenantClaim ? `, ${tenantClaim}: target as unknown as UserClaims["${tenantClaim}"]` : ""}${tenantContext ? ', operatingTenant: target as unknown as User["operatingTenant"]' : ""} };`,
     ...(idField
       ? [
           principals.list.length > 0
@@ -1542,10 +1584,8 @@ function renderSystemPrincipal(
 /** The tenant the principal `user` works in, as an expression over it; null when it
  *  has none. */
 function tenantOfUser(tenantClaim: string | undefined, operating: boolean): string {
-  if (operating) return `user.operatingTenant === "" ? null : user.operatingTenant`;
-  return tenantClaim
-    ? `user.${tenantClaim} == null || String(user.${tenantClaim}) === "" ? null : String(user.${tenantClaim})`
-    : "null";
+  if (operating) return "user.operatingTenant ?? null";
+  return tenantClaim ? `user.${tenantClaim} == null ? null : String(user.${tenantClaim})` : "null";
 }
 
 function callersPlan(
@@ -1570,7 +1610,14 @@ function callersPlan(
             },
           ]
         : []),
-      ...(plan.gate ? [{ name: "operatingTenant", cast: "" }] : []),
+      ...(plan.gate
+        ? [
+            {
+              name: "operatingTenant",
+              cast: ` as unknown as ${refType(tsNamed(authModule("user-types"), "User"))}["operatingTenant"]`,
+            },
+          ]
+        : []),
     ],
     idField: id === null ? null : id,
     membership: membershipRole(sys) !== undefined,
@@ -1596,10 +1643,9 @@ function systemValueFor(f: FieldIR): string {
   if (f.optional) return "null";
   const t = f.type;
   if (t.kind === "primitive" && t.name === "string") return `""`;
-  // An id claim is a branded string: the empty id, cast to the claim's own
-  // type — `middleware.ts` has no `Ids` import, and any real-looking id would
-  // not say "no claim".
-  if (t.kind === "id") return `"" as UserClaims["${f.name}"]`;
+  // No id says "no claim", so an id claim is null, cast to the claim's own type: a
+  // comparison with it is false, in a query as in a body.
+  if (t.kind === "id") return `null as unknown as UserClaims["${f.name}"]`;
   // The declared enum has no null member, so the null is cast; a gate comparing
   // the claim to a member never matches it.
   if (t.kind === "enum") return `null as unknown as UserClaims["${f.name}"]`;
@@ -2569,7 +2615,7 @@ function renderCauseRecheck(
     "async function causeAdmittedByRule(origin: EventOrigin, handle?: unknown): Promise<Record<string, unknown>> {",
     "  const org = String(origin.tenant);",
     "  const copy = origin.cause ?? null;",
-    '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
+    "  const homeTenant = copy === null || copy.homeTenant == null ? null : String(copy.homeTenant);",
     "  const refuse = (): never => {",
     "    (requestContext()?.log ?? baseLogger).warn(",
     '      { event: "cause-not-admitted", org, causedBy: origin.causedBy ?? null },',
@@ -2585,7 +2631,7 @@ function renderCauseRecheck(
           ...slot(registry.tenantClaim, "homeTenant"),
           ...slot(PRINCIPAL_ROLE, "copy.role ?? null"),
           ...slot("permissions", "Array.isArray(copy.permissions) ? [...copy.permissions] : []"),
-          "  (home as { operatingTenant?: string }).operatingTenant = homeTenant;",
+          "  (home as { operatingTenant: string | null }).operatingTenant = homeTenant;",
           "  const frame = requestContext();",
           "  const registryRead = orgRegistry;",
           "  const admitted = frame",

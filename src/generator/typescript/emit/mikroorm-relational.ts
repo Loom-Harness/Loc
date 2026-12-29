@@ -14,6 +14,7 @@ import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
+import { rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   ContainmentIR,
@@ -38,11 +39,13 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { type ChildTable, type ChildTableWrites, childTableWrites } from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
+import { OWN_MAY_WRITE } from "../open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
@@ -63,14 +66,15 @@ import {
   projectionObject,
   provColumnEntries,
 } from "../repository-save-builder.js";
+import { childTenantProjection, mikroChildTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
+import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
@@ -286,6 +290,7 @@ function mikroHydrateEntity(
  *  directly — VOs flattened to plain objects, ids/money to strings). */
 
 function partProjection(
+  agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: EnrichedBoundedContextIR,
@@ -293,6 +298,7 @@ function partProjection(
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
+    ...childTenantProjection(agg),
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
@@ -449,7 +455,10 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
 }
 
 /** The statements of the tables below the root on MikroORM (`child-rows.ts`). */
-function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
+function mikroChildWrites(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): ChildTableWrites {
   const rowOf = (table: ChildTable): string =>
     table.kind === "part"
       ? partRow(table.part.name)
@@ -461,11 +470,11 @@ function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
   const ownerColumn = (table: ChildTable): string =>
     table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId";
   return {
-    partRow: (part, varExpr, parentId) => partProjection(part, varExpr, ctx, parentId),
+    partRow: (part, varExpr, parentId) => partProjection(agg, part, varExpr, ctx, parentId),
     stored: (table, owners) => {
       const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
       const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
-      return `await em.find(${rowOf(table)}, { ${ownerColumn(table)}: ${owner} }${order})`;
+      return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${ownerColumn(table)}: ${owner} }${order})`;
     },
     remove: (table, ids) => {
       const where =
@@ -474,10 +483,10 @@ function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
           : table.kind === "part"
             ? "id"
             : "parentId";
-      return `await em.nativeDelete(${rowOf(table)}, { ${where}: { $in: ${ids} } });`;
+      return `await em.nativeDelete(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${where}: { $in: ${ids} } });`;
     },
     write: (table, rows) =>
-      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows});`,
+      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
   };
 }
 
@@ -513,13 +522,15 @@ function containCascade(
     if (!part) return [];
     const prow = partRow(part.name);
     if (part.contains.length === 0) {
-      return [`${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`];
+      return [
+        `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
+      ];
     }
     const idsVar = `__${N.stem(part.name)}Ids__${numbers.next++}`;
     return [
-      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { parentId: ${parentIdValue} })).map((r) => r.id);`,
+      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} })).map((r) => r.id);`,
       ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, numbers),
-      `${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`,
+      `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
     ];
   });
 }
@@ -568,9 +579,10 @@ export function mikroRetrievalMethod(
   // Only the first path segment (a direct column) is used in v1 — nested /
   // collection sort paths are gated by validateRetrievals, same as drizzle.
   const orderBy = `, ${mikroOrderBy(agg, readOrderFor(r.sort), codePointSortFields(agg.fields))}`;
-  // MikroORM takes a pessimistic lock only inside a transaction.
+  // MikroORM refuses a pessimistic lock outside a transaction, and the database in one
+  // that only reads.
   const claim = claimsReadRows(agg)
-    ? `, lockMode: ${L.em}.isInTransaction() ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
+    ? `, lockMode: ${OWN_MAY_WRITE} ? ${T.MikroLockMode}.PESSIMISTIC_PARTIAL_WRITE : undefined`
     : "";
   return lines(
     `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
@@ -727,7 +739,7 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
     `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
@@ -738,7 +750,7 @@ export function renderMikroRepository(
   // name-gated `versioned` guard above steps aside on such an aggregate.
   const guarded = hasSavePreconditions(agg);
   const guardedSaveLines = guarded
-    ? mikroPreconditionGuardedWrite(agg, {
+    ? mikroPreconditionGuardedWrite(agg, ctx, {
         row,
         tableRow,
         insertValues: audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection,
@@ -762,8 +774,8 @@ export function renderMikroRepository(
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { id: aggregate.id as string }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
-    rowGone("      ", "affected === 0", agg.name),
+    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
+    rowLost("      ", "affected === 0", agg, ctx),
     `    }`,
   ];
 
@@ -939,7 +951,7 @@ export function renderMikroRepository(
   const deleteCleanup = (): string[] => [
     ...(agg.associations ?? []).map(
       (a) =>
-        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${mikroChildTenant(agg, "delete")}${joinColumnName(a.ownerFk)}: id as string });`,
     ),
     ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ") : []),
   ];
@@ -947,7 +959,7 @@ export function renderMikroRepository(
   const deleteMethod = canonicalDestroy(agg)
     ? guarded
       ? lines(
-          ...mikroPreconditionDeleteMethod(agg, {
+          ...mikroPreconditionDeleteMethod(agg, ctx, {
             idType: `${TT.Ids}.${agg.name}Id`,
             row,
             cleanup: deleteCleanup(),
@@ -955,7 +967,7 @@ export function renderMikroRepository(
         )
       : deletesByRowVersion(agg)
         ? lines(
-            ...mikroRowVersionDeleteMethod(agg, {
+            ...mikroRowVersionDeleteMethod(agg, ctx, {
               idType: `${TT.Ids}.${agg.name}Id`,
               row,
               cleanup: deleteCleanup(),
@@ -963,21 +975,31 @@ export function renderMikroRepository(
           )
         : hasChildren
           ? lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
               ...deleteLines(
                 [
                   // The root goes first, as a save locks it first: the other order
                   // deadlocks with a save that is writing the parts.
-                  `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                  ...mikroDeleteLines(
+                    "    ",
+                    agg,
+                    ctx,
+                    `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
+                  ),
                 ],
                 deleteCleanup(),
               ),
               `  }`,
             )
           : lines(
-              `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
+              `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
               ...queryLines([
-                `    await em.nativeDelete(${row}, { id: id as string }, { filters: false });`,
+                ...mikroDeleteLines(
+                  "    ",
+                  agg,
+                  ctx,
+                  `await em.nativeDelete(${row}, { ${mikroStoredRow(agg, ctx, "delete")} }, { filters: false })`,
+                ),
               ]),
               `  }`,
             )
@@ -999,7 +1021,7 @@ export function renderMikroRepository(
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
-      ...childTableWrites(agg, ctx, mikroChildWrites(ctx), "    "),
+      ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
     ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,

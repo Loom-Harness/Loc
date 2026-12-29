@@ -22,7 +22,7 @@ const model = (opts: {
   serves?: string;
 }) =>
   bindUiApis(`system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Core {

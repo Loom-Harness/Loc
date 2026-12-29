@@ -8,7 +8,6 @@
 // not a query that ignores its scope, nor a store that stopped asking for one.
 
 import ts from "typescript";
-import { INSTANCE_UNKNOWN_TENANT } from "../../src/ir/plan/route-scope.js";
 import { type Body, calledName, isFunction, type NodeCalls } from "./node-calls.js";
 
 const isStore = (file: string): boolean => /\.(?:store|repository)\.ts$/.test(file);
@@ -56,7 +55,7 @@ const hasTenant = (table: ts.Node, calls: NodeCalls): boolean =>
   calls
     .declarationsOf(table)
     .some(
-      (d) => ts.isVariableDeclaration(d) && /\btenantId\b/.test(d.initializer?.getText() ?? ""),
+      (d) => ts.isVariableDeclaration(d) && /\btenant(Id)?: /.test(d.initializer?.getText() ?? ""),
     );
 
 /** The names in `body` whose value comes from `param`, of a `work` from its caller. */
@@ -91,6 +90,8 @@ function derivedFrom(
         // A function, or a handle queried through, is not a value of the scope.
         if (!isFunction(n.initializer) && uses(n.initializer, from, calls)) {
           from.add(n);
+          // `const { tenant } = caller`: the names it takes out are declared by the elements.
+          if (ts.isObjectBindingPattern(n.name)) for (const e of n.name.elements) from.add(e);
           grew = true;
         }
       }
@@ -153,14 +154,14 @@ const behindReadScope = (q: Query, calls: NodeCalls): boolean =>
         ),
   );
 
-/** `eq(<table>.tenantId, …)` somewhere in `scope`. */
+/** `eq(<table>.tenant, …)` somewhere in `scope`; a runtime table spells it `tenantId`. */
 function comparesTenantOf(scope: ts.Node, table: ReadonlySet<ts.Node>, calls: NodeCalls): boolean {
   if (ts.isCallExpression(scope) && scope.expression.getText() === "eq") {
     const column = scope.arguments[0];
     if (
       column &&
       ts.isPropertyAccessExpression(column) &&
-      column.name.text === "tenantId" &&
+      (column.name.text === "tenant" || column.name.text === "tenantId") &&
       calls
         .declarationsOf(
           ts.isPropertyAccessExpression(column.expression)
@@ -173,20 +174,6 @@ function comparesTenantOf(scope: ts.Node, table: ReadonlySet<ts.Node>, calls: No
   }
   return ts.forEachChild(scope, (c) => comparesTenantOf(c, table, calls) || undefined) ?? false;
 }
-
-/** Only the workflow instances from before instances had a tenant: they carry a
- *  marker no caller's tenant equals. */
-const readsUnownedInstances = (chain: ts.Node): boolean =>
-  conditionedBy(chain, (e) => {
-    const [column, value] = e.arguments;
-    return (
-      e.expression.getText() === "eq" &&
-      /\.tenantId$/.test(column?.getText() ?? "") &&
-      !!value &&
-      ts.isStringLiteral(value) &&
-      value.text === INSTANCE_UNKNOWN_TENANT
-    );
-  });
 
 /** A row only a repository or a gated function answers: a marked type of a gates module.
  *  The class, or the read-only row without its mark, is no proof that a read admitted it. */
@@ -288,7 +275,7 @@ export function storeScopes(
     if (unscoped.has(body.label) || answersOfScope(body.node, from, calls)) continue;
     for (const q of queries) {
       const chain = chainOf(q.at);
-      if (!uses(chain, from, calls) && !readsUnownedInstances(chain) && !narrowed(q))
+      if (!uses(chain, from, calls) && !narrowed(q))
         findings.add(`${at}: a query of ${q.table.getText()} does not use the scope`);
     }
   }

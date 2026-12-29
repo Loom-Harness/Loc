@@ -45,7 +45,7 @@ describe("money — invalid arithmetic is a validation error", () => {
     expect(errors.join("\n")).toMatch(/incompatible operand types/);
   });
 
-  it("`money * money` errors (only scaling × scalar is allowed)", async () => {
+  it("`money * money` is a product of two exact decimals", async () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo {
@@ -55,10 +55,10 @@ describe("money — invalid arithmetic is a validation error", () => {
         }
       }
     `);
-    expect(errors.join("\n")).toMatch(/incompatible operand types/);
+    expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  it("`money / money` errors", async () => {
+  it("`money / money` is their quotient", async () => {
     const { errors } = await parseString(`
       context X {
         aggregate Foo {
@@ -68,7 +68,7 @@ describe("money — invalid arithmetic is a validation error", () => {
         }
       }
     `);
-    expect(errors.join("\n")).toMatch(/incompatible operand types/);
+    expect(errors, errors.join("\n")).toEqual([]);
   });
 
   it("`decimal / money` errors (closed: only money / scalar allowed)", async () => {

@@ -34,7 +34,7 @@ system TenantNamedGatePath {
       }
 
       seed default raw {
-        Note { id: "00000000-0000-4000-8000-000000000011", tenantId: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
+        Note { id: "00000000-0000-4000-8000-000000000011", tenant: "00000000-0000-4000-8000-0000000000b2", text: "globex only" }
       }
 
       policy {
@@ -58,7 +58,7 @@ system TenantNamedGatePath {
   }
 
   test e2e "a signed-in caller who only names a tenant is refused on every read" against d {
-    as { id: "ann", tenantId: "none", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-00000000014b", role: "clerk" }
     in { tenant: globex }
     expect(BooksApi.listNotes()).toThrow(403)
     expect(BooksApi.getNoteById(id: "00000000-0000-4000-8000-000000000011")).toThrow(403)
@@ -70,7 +70,7 @@ system TenantNamedGatePath {
   }
 
   test e2e "nor on any write, with a reason or without one" against d {
-    as { id: "ann", tenantId: "none", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-00000000014b", role: "clerk" }
     in { tenant: globex, reason: "curious" }
     expect(BooksApi.createNote(text: "planted")).toThrow(403)
     expect(BooksApi.updateNote(id: "00000000-0000-4000-8000-000000000011", text: "taken")).toThrow(403)
@@ -78,7 +78,7 @@ system TenantNamedGatePath {
     expect(BooksApi.updateOrg(id: "00000000-0000-4000-8000-0000000000b2", name: "Taken")).toThrow(403)
     expect(BooksApi.createOrg(name: "Mine")).toThrow(403)
     expect(BooksApi.destroyOrg(id: "00000000-0000-4000-8000-0000000000b2")).toThrow(403)
-    as { id: "sam", tenantId: "none", role: "support" }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000014b", role: "support" }
     in { tenant: globex, reason: "ticket 8104" }
     expect(BooksApi.getNoteById(id: "00000000-0000-4000-8000-000000000011").text).toBe("globex only")
     expect(BooksApi.listNotes().total).toBe(1)
@@ -86,7 +86,7 @@ system TenantNamedGatePath {
   }
 
   test e2e "a caller the registry rung admits enters the named tenant" against d {
-    as { id: "sam", tenantId: "none", role: "support" }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000014b", role: "support" }
     in { tenant: globex, reason: "ticket 8104" }
     let n = BooksApi.createNote(text: "checked")
     BooksApi.updateNote(id: n.id, text: "checked twice")
@@ -102,7 +102,7 @@ system TenantNamedGatePath {
   }
 
   test e2e "the admitted caller reads the history of the named tenant's row" against d {
-    as { id: "sam", tenantId: "none", role: "support" }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000014b", role: "support" }
     in { tenant: globex, reason: "ticket 8104" }
     let n = BooksApi.createNote(text: "checked")
     BooksApi.updateNote(id: n.id, text: "checked twice")

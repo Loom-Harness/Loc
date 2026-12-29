@@ -122,18 +122,17 @@ function renderValue(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[] {
 /** The rows the opened scope's principal may read, as a drizzle condition or
  *  MikroORM filter entries. */
 function visibleRows(t: FoldTenancy, table: string, usingMikro: boolean): string {
-  // Every term of a fold's floor compares the row's tenant (`foldFloorTerms`); no
-  // tenant is the empty name, which is on no row.
-  const org = `within.tenant ?? ""`;
+  // Every term of a fold's floor compares the row's tenant (`foldFloorTerms`); a
+  // caller without one reads no row.
   const terms = foldFloorTerms(t).map((f) =>
-    usingMikro ? `${f.field}: ${org}` : `${TS.eq}(${table}.${f.field}, ${org})`,
+    usingMikro ? `${f.field}: { $in: tenants }` : `${TS.inArray}(${table}.${f.field}, tenants)`,
   );
   const floor = usingMikro
     ? `{ ${terms.join(", ")} }`
     : terms.length === 1
       ? terms[0]!
       : `${TS.and}(${terms.join(", ")})`;
-  return `  const visible = ${floor};`;
+  return `  const tenants = within.tenant === null ? [] : [within.tenant];\n  const visible = ${floor};`;
 }
 
 /** How one stored part of a projection is named and typed. */
@@ -426,7 +425,7 @@ function renderFold(a: {
     ...(tenantCol
       ? [`  const tenant = ${TS.stampedTenant}(work.caller, "a fold needs a tenant");`]
       : []),
-    `  ${a.answers ? "return " : ""}await ${a.there}.transaction((work) => work.run(async (db) => {`,
+    `  ${a.answers ? "return " : ""}await ${a.there}.join((work) => work.run(async (db) => {`,
     `    const tx = ${TS.sqlOf}<${a.real}>(db);`,
     ...(a.dedupe ? claimed : []),
     ...body.map((l) => `    ${l}`),

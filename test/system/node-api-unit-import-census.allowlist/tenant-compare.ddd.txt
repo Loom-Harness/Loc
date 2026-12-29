@@ -1,0 +1,5 @@
+tenant-compare.ddd d/office-api/routes.ts repository office/card.repository
+tenant-compare.ddd d/office-api/routes.ts repository office/deadLetter.repository
+tenant-compare.ddd d/office-api/routes.ts repository office/entry.repository
+tenant-compare.ddd d/office-api/routes.ts repository office/org.repository
+tenant-compare.ddd d/office-api/routes.ts repository office/paper.repository

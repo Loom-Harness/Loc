@@ -110,7 +110,7 @@ language Domain { term Account { plural: Accounts } }
     // the first-vs-all distinction was invisible to all of them.
     const twoCaps = `
 system PS {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

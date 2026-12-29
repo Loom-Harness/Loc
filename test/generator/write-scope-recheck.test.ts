@@ -23,7 +23,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const system = (platform: string, policy = "deny write on Ledger") => `
 system F3 {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -172,9 +172,9 @@ function guardsBefore(text: string, guard: string, mutation: string): boolean {
 describe("node (Hono)", () => {
   it("the gated act re-checks, on the `work` of the handler's transaction", async () => {
     const h = await fileEnding("node", "books/dispatch.ts");
-    expect(
-      guardsBefore(h, "await work.transaction(async (work) => {", "await touchLedger(work, l"),
-    ).toBe(true);
+    expect(guardsBefore(h, "await work.join(async (work) => {", "await touchLedger(work, l")).toBe(
+      true,
+    );
     const gates = await fileEnding("node", "ledger.gates.ts");
     expect(
       guardsBefore(

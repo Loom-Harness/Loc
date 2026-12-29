@@ -21,6 +21,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Actor",
     "AggregateModel",
     "AggregateNotFoundError",
+    "Blocker",
     "Changed",
     "CreateInput",
     "DomainError",
@@ -35,6 +36,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "ResultOf",
     "StoredAnswer",
     "TenantScope",
+    "UndoneWork",
     "UuidString",
     "Wire",
     // The kit's request context, logger and tracing wiring (`kit/node/platform/obs`);
@@ -198,6 +200,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",
+    "LostRow",
     "PostgreSqlPlatform",
     "PgTimestamp",
     "Element",

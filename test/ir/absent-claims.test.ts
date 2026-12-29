@@ -216,6 +216,66 @@ describe("what a predicate admits", () => {
   });
 });
 
+describe("a compare with the caller's tenant", () => {
+  const org = { kind: "id", targetName: "Org", valueType: "guid" } as const;
+  const maybe = { kind: "optional", inner: org } as const;
+  const tenant = { ...claim("operatingTenant"), memberType: org } as ExprIR;
+  const read = (name: string): ExprIR => ({ kind: "ref", name, refKind: "param" }) as ExprIR;
+  const local = (name: string): ExprIR => ({ kind: "ref", name, refKind: "let" }) as ExprIR;
+  const compare = (op: string, left: ExprIR, right: ExprIR, leftType: unknown = maybe): ExprIR =>
+    ({ ...bin(op, left, right), leftType, rightType: org }) as ExprIR;
+  /** `e` as a body of a system with a tenancy holds it, after `let mine = currentTenant`. */
+  const inBody = (e: ExprIR): ExprIR => {
+    const body = [
+      { kind: "let", name: "mine", expr: tenant },
+      { kind: "assign", value: e },
+    ];
+    const tenanted = {
+      tenancy: { registryName: "Org", claimField: "tenantId" },
+      subdomains: [{ contexts: [{ aggregates: [], valueObjects: [], workflows: [{ body }] }] }],
+      uis: [],
+    } as unknown as SystemIR;
+    const view = claimAwareView(tenanted) as unknown as {
+      subdomains: { contexts: { workflows: { body: { value: ExprIR }[] }[] }[] }[];
+    };
+    return view.subdomains[0]!.contexts[0]!.workflows[0]!.body[1]!.value;
+  };
+  /** The evaluator has no locals: `mine` reads as what it was bound to. */
+  const theLocal = (_key: string, v: unknown): unknown =>
+    (v as { refKind?: string } | null)?.refKind === "let" ? tenant : v;
+  const answer = (e: ExprIR, row: string | null, mine: string | null): unknown =>
+    holds(
+      JSON.parse(JSON.stringify(inBody(e)), theLocal) as ExprIR,
+      {
+        user: { operatingTenant: mine },
+        params: { row, given: mine },
+      } as unknown as Parameters<typeof holds>[1],
+    );
+
+  it.each([
+    ["currentTenant", tenant],
+    ["a local bound to it", local("mine")],
+    ["an argument", read("given")],
+  ])("is false without a tenant, and its opposite true: %s", (_name, mine) => {
+    for (const [row, caller] of [
+      [null, null],
+      ["a", null],
+      [null, "a"],
+      ["b", "a"],
+    ] as const) {
+      expect(answer(compare("==", read("row"), mine), row, caller)).toBe(false);
+      expect(answer(compare("!=", read("row"), mine), row, caller)).toBe(true);
+    }
+    expect(answer(compare("==", read("row"), mine), "a", "a")).toBe(true);
+    expect(answer(compare("!=", read("row"), mine), "a", "a")).toBe(false);
+  });
+
+  it("is written once where a condition beside it asks already", () => {
+    const asked = bin("&&", bin("!=", tenant, nothing), compare("==", read("row"), tenant));
+    expect(inBody(asked)).toBe(asked);
+  });
+});
+
 const CORPUS = path.join(__dirname, "../fixtures/corpus");
 
 /** Where a claim read is a value or a filter and not a grant.  The keys are
@@ -227,9 +287,9 @@ const NOT_A_GRANT: Readonly<Record<string, string>> = {
   returnValue: "the answer of a handler",
   retrievalArgs: "an argument of a read",
   "precondition:expr": "a rule of the domain, answered 422",
+  "let:expr": "the same, in an operation",
   "expr-let:expr": "the value of a local; the predicate that reads the local is a grant",
   "selects.expr": "a value a read shows",
-  "query.filter": "the rows a read asks for, inside those its read rules grant",
 };
 
 /** Slots the scan must have seen rewritten, so that it cannot pass by reading

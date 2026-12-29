@@ -97,7 +97,7 @@ const pages = {
         published event InvoicePaid is tenantOwned { invoice: Invoice id }
         channel Payments { carries: InvoicePaid  delivery: broadcast  retention: ephemeral }
         projection Paid key: invoice { invoice: Invoice id  n: int  on(e: InvoicePaid) { n := n + 1 } }
-        policy { write Organization requires currentUser.tenantId != "" }
+        policy { write Organization requires currentUser.tenantId != null }
       }
     }`,
   reactors: `
@@ -116,7 +116,7 @@ const pages = {
       }
     }`,
   deploy: `
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     storage pg { type: postgres }
     resource s1 { for: Accounts, kind: state, use: pg }
@@ -165,7 +165,7 @@ const authorization = {
     deployable d { platform: node contexts: [People, Sweeps] dataSources: [s1, s2] serves: CoreApi port: 3000
       auth: required tenant: user.tenantId }`,
   inSystem: `roles { admin grants [membersManage] }
-    user { id: string  tenantId: string  role: string  permissions: string[] }
+    user { id: string  tenantId: Organization id  role: string  permissions: string[] }
     auth { provider: keycloak  enforcement: opt }
     user Janitor { role: admin }`,
 };
@@ -433,7 +433,7 @@ describe("a second declaration of a name outside the import closure", () => {
   });
 
   it("states nothing about the model's tenancy", async () => {
-    const org = `system T { user { id: string  tenantId: string  permissions: string[] }
+    const org = `system T { user { id: string  tenantId: Org id  permissions: string[] }
       subdomain Core { context People { aggregate Org { name: string } } } }`;
     const tenanted = org.replace("context People", "tenancy using Org context People");
     const own = await buildBoth(tenanted, org);

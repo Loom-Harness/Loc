@@ -34,6 +34,7 @@ import {
   untestedPrincipalReadsInWorkflowStmt,
 } from "../util/principal-presence.js";
 import { callerStatements } from "../util/run-as.js";
+import { tenantField } from "../util/tenant-field.js";
 import { classifyTenantStance } from "../util/tenant-stance.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
@@ -143,6 +144,8 @@ class RouteReads {
         if (a.value.kind === "ref" || !readsUser(a.value)) continue;
         const field = agg.fields.find((f) => f.name === a.field);
         if (!field || field.optional || !isIdType(field.type)) continue;
+        // `loom.anonymous-route-tenant-data` names the write itself.
+        if (field === tenantField(agg)) continue;
         this.note(`the onCreate stamp of '${agg.name}.${a.field}'`);
       }
     }

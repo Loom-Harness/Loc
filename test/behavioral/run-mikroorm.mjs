@@ -43,8 +43,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { AUTHZ_LADDERS, declaresE2e, featureCases, fileProbesOf, resetDatabase, awaitOutboxDrained, sharedSystemCases } from "./cases.mjs";
 import { copyHatches, writeCaseSource } from "./case-source.mjs";
-import { reportKeyedIsolation } from "./keyed-isolation.mjs";
+import { limitMikroPool, reportKeyedIsolation } from "./keyed-isolation.mjs";
 import { reportLateStoreCalls } from "./late-store-calls.mjs";
+import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
@@ -83,8 +84,20 @@ const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // LOOM_BH_MIKRO_BASE: dispatch against an ALREADY-running node/mikroorm backend
 // instead of booting one (skips npm install + tsx boot). The obs-style external
 // hook — used to run the tier against a manually-booted server.
+// LOOM_BH_MIKRO_POOL caps the connections of each booted app.  With 1, a request that waits
+// for a second connection while it holds one hangs, and its case fails.  Such an app starts
+// without the boot lock, which holds a connection of its own beside the start-up's.
+const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
+
+/** Start the app without waiting for other replicas: it is the only one here. */
+function dropBootLock(deplDir) {
+  const door = "function underBootLock<T>(run: () => Promise<T>): Promise<T> {\n";
+  const file = walk(deplDir, (f) => f.endsWith(".ts") && readFileSync(f, "utf8").includes(door))[0];
+  if (!file) throw new Error("expected underBootLock in the generated boot entry");
+  writeFileSync(file, readFileSync(file, "utf8").replace(door, `${door}  return run();\n`));
+}
 
 /** Recursively collect files under `dir` matching `pred`. */
 function walk(dir, pred, out = []) {
@@ -357,6 +370,8 @@ async function runCase(c) {
     if (!EXTERNAL_BASE) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
       installDeps(deplDir);
+      if (POOL > 0) limitMikroPool(deplDir, POOL);
+      if (POOL === 1) dropBootLock(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
@@ -609,6 +624,9 @@ const lateBad = only.length === 0 ? await reportLateStoreCalls(DATABASE_URL) : 0
 // Two requests at once that change the same rows, on both adapters.
 const saveOrderBad =
   !EXTERNAL_BASE && (only.length === 0 || only.includes("save-order")) ? await reportSaveOrder(DATABASE_URL) : 0;
+// What one transaction per request keeps, on both adapters.
+const requestsBad =
+  !EXTERNAL_BASE && (only.length === 0 || only.includes("request-transaction")) ? await reportRequestTransaction(DATABASE_URL) : 0;
 // The statements a save of many parts sends, on both adapters.
 const partsBad = !EXTERNAL_BASE && (only.length === 0 || only.includes("part-batches")) ? await reportPartBatches(DATABASE_URL) : 0;
 // The operator jobs (ops-jobs.mjs), on both adapters: this leg has the Postgres
@@ -652,7 +670,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

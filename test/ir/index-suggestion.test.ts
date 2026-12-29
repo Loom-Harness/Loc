@@ -125,13 +125,13 @@ describe("loom.index-suggestion", () => {
   it("does NOT suggest tenant_id on a tenantOwned aggregate (derived index)", async () => {
     const d = await suggestions(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain Billing {
           tenancy using Org
           context Accounts has handlers {
             aggregate Org is optimisticallyConcurrent, has crud { name: string }
             aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud { number: string }
-            criterion ForTenant(t: string) of Invoice = this.tenantId == t
+            criterion ForTenant(t: string) of Invoice = this.tenant == t
             query ListForTenant { t: string }
             queryHandler ListForTenant(q: ListForTenant): Invoice[] {
               let r = Invoice.all(ForTenant(q.t))

@@ -1,0 +1,3 @@
+shared-audit-no-tenant.ddd d/rates-api/routes.ts repository directory/org.repository
+shared-audit-no-tenant.ddd d/rates-api/routes.ts repository pricing/auditEntry.repository
+shared-audit-no-tenant.ddd d/rates-api/routes.ts repository pricing/rate.repository

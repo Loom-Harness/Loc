@@ -4,4 +4,3 @@ isolationLevel
 readonly
 schema
 shapes
-tablePrefix

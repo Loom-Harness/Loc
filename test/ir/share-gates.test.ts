@@ -12,7 +12,7 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const system = (policy: string) => `
 system S {
   roles { manager }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C {
@@ -87,7 +87,7 @@ describe("allow share on X", () => {
       .filter((f) => f.name.startsWith("findWritable"));
     // Both gates ask the same question.  The share rule nested in Doc's write scope is part of
     // that read's filter, never a read of its own.
-    expect(reads.map((f) => f.name)).toEqual(["findWritableByIdAndTenantId"]);
+    expect(reads.map((f) => f.name)).toEqual(["findWritableByIdAndTenant"]);
     const gateRead = (op: "create" | "revoke") => {
       const action = op === "create" ? s.creates[0]! : s.operations.find((o) => o.name === op)!;
       const req = action.statements[1]!;

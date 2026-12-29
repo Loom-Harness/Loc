@@ -52,7 +52,7 @@ import {
   repositoryModule,
 } from "../../../generator/typescript/layout.js";
 import { wirePageCall } from "../../../generator/typescript/list-page.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "../../../generator/typescript/numeric-codec.js";
 import { openOnWork, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { synthProjectionFinds } from "../../../generator/typescript/projection-finds.js";
 import {
@@ -89,6 +89,7 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { sizeOf } from "../../../ir/enrich/codec.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
   type GatheredRecord,
@@ -152,10 +153,10 @@ import { routeSegmentFor } from "../../../util/storage-names.js";
 import { currentUserLine, names, WORK } from "./body-frame.js";
 import { problemResponseLines } from "./problem-responses.js";
 import {
-  RESPONSE_PRIMITIVE,
   RESPONSE_UUID,
   requiredParam,
   responseKeyZod,
+  responsePrimitive,
   wireToDomainExpr,
   zodFor,
 } from "./routes-builder.js";
@@ -1819,8 +1820,8 @@ function coerceAggregate(sel: AggregateSelect, expr: string, usingMikro: boolean
   // `Decimal` (not `Number`) because money can exceed float64's exact range.
   if (c.isMoney) {
     return c.optional
-      ? `${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "projection-read", expr)}`
-      : numericEncode(TS_NUMERIC, "money", "projection-read", `${expr} ?? 0`);
+      ? `${expr} == null ? null : ${tsExact(sizeOf(sel.type), "projection-read", expr, sel.field)}`
+      : tsExact(sizeOf(sel.type), "projection-read", `${expr} ?? 0`, sel.field);
   }
   return c.optional ? `${expr} == null ? null : Number(${expr})` : `Number(${expr} ?? 0)`;
 }
@@ -1986,7 +1987,7 @@ function groupKeyWireExpr(inner: TypeIR, expr: string): string {
       // shipped whatever scale the row was written at; java and .NET already
       // routed their key through the money renderer, so this closes the last
       // three.
-      return numericEncode(TS_NUMERIC, "money", "projection-read", expr);
+      return tsExact(sizeOf(inner), "projection-read", expr);
     case "datetime":
       // Same canonical trim the aggregate wire applies (RS-4) — a projection
       // row and an aggregate read must spell the same instant identically.
@@ -2102,7 +2103,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
         case "bool":
         case "date":
         case "datetime":
-          return RESPONSE_PRIMITIVE[t.name];
+          return responsePrimitive(t, t.name);
         case "json":
           return "z.unknown()";
         case "AuditEntry":

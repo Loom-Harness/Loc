@@ -17,7 +17,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const SRC = `
 system C {
   roles { manager clerk admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -29,7 +29,7 @@ system C {
         secret: string mask unless currentUser.role == manager
       }
       aggregate Doc is tenantOwned, softDeletable, optimisticallyConcurrent has crud { title: string }
-      aggregate Share is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate Share is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: Org id }
       aggregate Shared is tenantOwned, optimisticallyConcurrent has crud { title: string }
       policy {
         allow own on Note when currentUser.role == clerk

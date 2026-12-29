@@ -1,0 +1,503 @@
+{
+  "case": "exact-decimal",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/rates/{id}",
+      "status": 200,
+      "body": {
+        "back": "0.0010000000",
+        "cap": null,
+        "code": "eur",
+        "cost": "0.0010",
+        "fx": "1.0000000001",
+        "history": "0.0000000000",
+        "id": "<volatile:key>",
+        "price": "0.0010",
+        "rest": "1.0000000000",
+        "rowVersion": 1,
+        "share": 0.25,
+        "spread": {
+          "high": "0.0000000001",
+          "low": 1.234567
+        },
+        "square": "0.00000100",
+        "steps": [
+          0.1,
+          0.000001
+        ]
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/rates/{id}/reprice",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/rates/{id}",
+      "status": 200,
+      "body": {
+        "back": "0.0000000000",
+        "cap": null,
+        "code": "eur",
+        "cost": "123456789024691.3570",
+        "fx": "123456789024691357.0246913569",
+        "history": "1.0000000001",
+        "id": "<volatile:key>",
+        "price": "0.0010",
+        "rest": "123456789024691357.0246913568",
+        "rowVersion": 2,
+        "share": 0.25,
+        "spread": {
+          "high": "0.0000000001",
+          "low": 1.234567
+        },
+        "square": "0.00000100",
+        "steps": [
+          0.1,
+          0.000001
+        ]
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/rates",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "back": "0.0000000000",
+            "cap": null,
+            "code": "eur",
+            "cost": "123456789024691.3570",
+            "fx": "123456789024691357.0246913569",
+            "history": "1.0000000001",
+            "id": "<volatile:key>",
+            "price": "0.0010",
+            "rest": "123456789024691357.0246913568",
+            "rowVersion": 2,
+            "share": 0.25,
+            "spread": {
+              "high": "0.0000000001",
+              "low": 1.234567
+            },
+            "square": "0.00000100",
+            "steps": [
+              0.1,
+              0.000001
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/rate_totals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "eur",
+            "fx": "123456789024691357.0246913569",
+            "share": 0.25
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/projections/last_fx/{id}",
+      "status": 200,
+      "body": {
+        "fx": "123456789024691357.0246913569",
+        "rate": "<uuid>",
+        "shares": 0.25
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/projections/last_fx",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "fx": "123456789024691357.0246913569",
+            "rate": "<uuid>",
+            "shares": 0.25
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/rates-above?floor=123456789024691357.0246913568&share=0.5",
+      "status": 200,
+      "body": [
+        {
+          "back": "0.0000000000",
+          "cap": null,
+          "code": "eur",
+          "cost": "123456789024691.3570",
+          "fx": "123456789024691357.0246913569",
+          "history": "1.0000000001",
+          "id": "<volatile:key>",
+          "price": "0.0010",
+          "rest": "123456789024691357.0246913568",
+          "rowVersion": 2,
+          "share": 0.25,
+          "spread": {
+            "high": "0.0000000001",
+            "low": 1.234567
+          },
+          "square": "0.00000100",
+          "steps": [
+            0.1,
+            0.000001
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/rates-above?floor=123456789024691357.0246913569&share=0.5",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.decimal-scale",
+            "message": "Too many digits after the point: \"1.00000000001\"",
+            "params": {
+              "scale": 10,
+              "value": "1.00000000001"
+            },
+            "pointer": "/fx"
+          }
+        ],
+        "instance": "/api/rates",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.decimal-range",
+            "message": "Decimal out of range: \"1234567890123456789.0\"",
+            "params": {
+              "value": "1234567890123456789.0"
+            },
+            "pointer": "/fx"
+          }
+        ],
+        "instance": "/api/rates",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.decimal-scale",
+            "message": "Too many digits after the point: \"0.215\"",
+            "params": {
+              "scale": 2,
+              "value": "0.215"
+            },
+            "pointer": "/share"
+          }
+        ],
+        "instance": "/api/rates",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.decimal-scale",
+            "message": "Too many digits after the point: \"1.23456\"",
+            "params": {
+              "scale": 4,
+              "value": "1.23456"
+            },
+            "pointer": "/price"
+          }
+        ],
+        "instance": "/api/rates",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/rates/{id}/reprice",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/rates/{id}/reprice",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/rates/{id}/update",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.decimal-scale",
+            "message": "Too many digits after the point: \"1.00000000001\"",
+            "params": {
+              "scale": 10,
+              "value": "1.00000000001"
+            },
+            "pointer": "/fx"
+          }
+        ],
+        "instance": "/api/rates/{id}/update",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/rates/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/rates/{id}",
+      "status": 200,
+      "body": {
+        "back": "0.9999999999",
+        "cap": null,
+        "code": "b",
+        "cost": "1.0000",
+        "fx": "1.0000000001",
+        "history": "0.0000000000",
+        "id": "<volatile:key>",
+        "price": "1.0000",
+        "rest": "1.0000000000",
+        "rowVersion": 2,
+        "share": 0.25,
+        "spread": {
+          "high": null,
+          "low": 0
+        },
+        "square": "1.00000000",
+        "steps": []
+      }
+    },
+    {
+      "seq": 23,
+      "method": "DELETE",
+      "path": "/api/rates/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "PATCH",
+      "path": "/api/rates",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/rates",
+        "instance": "/api/rates",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/rates",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/rates",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/projections/last_fx/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "LastFx {id} not found",
+        "instance": "/api/projections/last_fx/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/rates/{id}/reprice",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/rates/{id}/reprice",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -191,7 +191,7 @@ describe("a caller", async () => {
     const c = (u: unknown) => ({ get: () => u });
     const abroad = { ...user("ann", "acme"), operatingTenant: "globex" };
     expect(m.requestCaller(c(abroad))).toMatchObject({ kind: "principal", tenant: "globex" });
-    expect(m.requestCaller(c({ ...abroad, operatingTenant: "" })).tenant).toBeNull();
+    expect(m.requestCaller(c({ ...abroad, operatingTenant: null })).tenant).toBeNull();
     expect(m.requestCaller(c(undefined))).toEqual({ kind: "anonymous" });
     // Nobody gets the request's work too: what they may not do, the stores refuse.
     const nobodys = workOf(m.anonymousScope());
@@ -264,7 +264,7 @@ describe("a caller", async () => {
     expect(there.caller.user.isSystem).toBe(true);
     // A timer's tick has no tenant; the one it enters is no crossing.
     const tick = m.reactionTo(null, "every night");
-    expect([tick.tenant, tick.user.tenantId]).toEqual([null, ""]);
+    expect([tick.tenant, tick.user.tenantId]).toEqual([null, null]);
     expect(sent((await enter(workOf(tick), "globex")).caller)).toMatchObject({ tenant: "globex" });
   });
 

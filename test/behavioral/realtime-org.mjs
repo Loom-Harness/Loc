@@ -45,7 +45,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** The sign-in of a caller: both callers carry the SAME tenant claim. */
 const claimsOf = (id) =>
-  bearer({ id, tenantId: "shared", email: `${id}@x.test` });
+  bearer({ id, tenantId: "00000000-0000-4000-8000-00000000017e", email: `${id}@x.test` });
 
 /** A browser of `tenant` on the stream: counts the frames it reads per event type. */
 async function browser(app, user, org) {

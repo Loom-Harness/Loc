@@ -63,7 +63,7 @@ describe("a manual index in the Drizzle schema and in the migration", () => {
       "lines_sku_idx",
       "memos_title_idx",
       "parties_email_idx",
-      "parties_home_idx",
+      "parties_home_id_idx",
       "parties_name_idx",
       "plains_code_idx",
     ]);

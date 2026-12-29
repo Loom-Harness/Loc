@@ -2,3 +2,5 @@
 [entity].createAnswer
 [id].unchecked
 [primitive].max
+[primitive].precision
+[primitive].scale

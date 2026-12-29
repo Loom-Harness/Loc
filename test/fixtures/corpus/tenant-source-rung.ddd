@@ -26,14 +26,14 @@ system TenantSourceRung {
       seed default raw {
         Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "ivy@example.com", role: "admin", name: "Ivy", status: "invited", invitedAt: now() }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: "admin", name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000b2", user: "gil", role: "admin", name: "Gil", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000a1", email: "ivy@example.com", role: "admin", name: "Ivy", status: "invited", invitedAt: now() }
       }
 
       policy {
-        allow on Org when currentUser.tenantId == "support"
-        write Org requires currentUser.tenantId == "root"
+        allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-00000000013a"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
       }
     }
   }
@@ -51,7 +51,7 @@ system TenantSourceRung {
   }
 
   test e2e "a member enters by the membership, giving no reason" against d {
-    as { id: "ann", tenantId: "none" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: acme }
     let n = PeopleApi.createNote(text: "hello")
     expect(PeopleApi.getNoteById(id: n.id).text).toBe("hello")
@@ -60,7 +60,7 @@ system TenantSourceRung {
   }
 
   test e2e "a rung caller who is a member of nothing enters with a reason" against d {
-    as { id: "sam", tenantId: "support" }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-00000000013a" }
     in { tenant: acme, reason: "ticket 42" }
     let n = PeopleApi.createNote(text: "from support")
     expect(PeopleApi.getNoteById(id: n.id).text).toBe("from support")
@@ -69,17 +69,17 @@ system TenantSourceRung {
   }
 
   test e2e "an invited person enters with a verified e-mail, and not without one" against d {
-    as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: false }
+    as { id: "ivy", tenantId: "00000000-0000-4000-8000-00000000014b", email: "ivy@example.com", emailVerified: false }
     in { tenant: acme }
     expect(PeopleApi.createNote(text: "too early")).toThrow(403)
-    as { id: "ivy", tenantId: "none", email: "ivy@example.com", emailVerified: true }
+    as { id: "ivy", tenantId: "00000000-0000-4000-8000-00000000014b", email: "ivy@example.com", emailVerified: true }
     in { tenant: acme }
     let n = PeopleApi.createNote(text: "first note")
     expect(PeopleApi.getNoteById(id: n.id).text).toBe("first note")
   }
 
   test e2e "a caller with neither enters no tenant, with a reason or without" against d {
-    as { id: "eve", tenantId: "none" }
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-00000000014b" }
     in { tenant: acme }
     expect(PeopleApi.createNote(text: "nope")).toThrow(403)
     in { tenant: acme, reason: "ticket 43" }

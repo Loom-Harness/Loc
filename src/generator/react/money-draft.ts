@@ -35,3 +35,38 @@ export function MoneyDraft<Empty>({
   });
 }
 `;
+
+/** `src/lib/typed-amount.ts` — which amounts a user typed.  A page sends one as it is,
+ *  so the server refuses digits its type does not hold; only an amount the page computed
+ *  is rounded (`sentDecimal`).  A computed amount is a new `Decimal`, so it is never one. */
+export const TYPED_AMOUNT_TS = `// Auto-generated.  Do not edit by hand.
+import Decimal from "decimal.js";
+
+const typed = new WeakSet<Decimal>();
+
+/** The amount a user typed. */
+export function typedAmount(text: string): Decimal {
+  const amount = new Decimal(text);
+  typed.add(amount);
+  return amount;
+}
+
+export const isTypedAmount = (amount: Decimal): boolean => typed.has(amount);
+`;
+
+/** The money input of a project that sends exact decimals: it marks what the user typed,
+ *  and spells a small amount in digits, where decimal.js writes `1e-10`. */
+export const EXACT_DRAFT_MODULE_TSX = MONEY_DRAFT_MODULE_TSX.replace(
+  'import Decimal from "decimal.js";',
+  'import type Decimal from "decimal.js";\nimport { typedAmount } from "./typed-amount";',
+)
+  .replace("new Decimal(text)", "typedAmount(text)")
+  .replace('value == null ? "" : String(value)', 'value == null ? "" : digits(value)')
+  .replace('typed == null ? "" : String(typed)', 'typed == null ? "" : digits(typed as Decimal)')
+  .replace(
+    "export function MoneyDraft",
+    `/** A value's own text, in digits. */
+const digits = (d: Decimal): string => (/e/i.test(String(d)) ? d.toFixed() : String(d));
+
+export function MoneyDraft`,
+  );

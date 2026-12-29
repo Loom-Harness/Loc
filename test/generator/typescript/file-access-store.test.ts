@@ -8,7 +8,7 @@ import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SOURCE = `system Vault {
   roles { hr }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

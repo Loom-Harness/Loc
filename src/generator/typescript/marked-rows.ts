@@ -32,6 +32,7 @@ import { openOnWork } from "./open-repository.js";
 import { domainClassType } from "./render-module-expr.js";
 import { deletesByRowVersion } from "./repository-guarded-write.js";
 import { EXPECTED_PARAM, expectedParam } from "./save-precondition-repo.js";
+import { tenantOfDelete } from "./stored-row.js";
 import { T } from "./ts-symbols.js";
 
 const rowType = (
@@ -129,7 +130,7 @@ export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): s
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
-    `    await this.#delete(row.id${version});`,
+    `    await this.#delete(row.id${tenantOfDelete(agg, ctx).arg}${version});`,
     `  }`,
   ].join("\n");
 }
@@ -152,7 +153,7 @@ export function insertAllMember(
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,
     `   *  none is looked up${tenanted ? "; its tenant is the one whose row it is about" : ""}. */`,
-    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string" : ""} }[]): Promise<void> {`,
+    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string | null" : ""} }[]): Promise<void> {`,
     "    if (rows.length === 0) return;",
     `    const entries = rows.map(({ row${tenanted ? ", tenant" : ""} }) => ${entry("row")}${tenanted ? "._heldBy(tenant)" : ""});`,
     `    await ${write.replace("ROWS", `entries.map((entry) => (${row}))`)};`,

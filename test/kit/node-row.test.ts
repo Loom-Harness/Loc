@@ -8,6 +8,7 @@ import {
   assertPassed,
   change,
   gatedAsync,
+  loadedTenant,
   pass,
   readingAside,
   saved,
@@ -281,6 +282,18 @@ describe("a row that belongs to a tenant", () => {
     await gatedAsync(home, row, "stampMemo", run);
     const kept = asLoaded(home, memo(acme), "tenantId", true);
     expect(() => gatedAsync(inGlobex, kept, "stampMemo", run)).toThrow(another);
+  });
+
+  it("is updated in the tenant it was stored in, whatever it names by now", async () => {
+    const row = asLoaded(home, memo(), "tenantId");
+    row.tenantId = globex;
+    expect(loadedTenant(row)).toBe(acme);
+    // A new one is stored in the tenant its insert gave it.
+    const made = pass(home, memo(""), "new", "tenantId");
+    made.tenantId = globex;
+    stored(made);
+    made.tenantId = acme;
+    expect(loadedTenant(made)).toBe(globex);
   });
 });
 

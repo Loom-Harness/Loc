@@ -17,7 +17,6 @@ import { isMoneyZeroCall } from "../../util/money-algebra.js";
 import { PRINCIPAL_COPY_MEMBER } from "../../util/observe-ambient.js";
 import { parseMethod } from "../../util/parse-methods.js";
 import { CURRENT_TENANT_ACCESSOR } from "../../util/principal.js";
-import { TENANT_FIELD } from "../../util/tenant-names.js";
 import {
   isValueObjectEqualsIntrinsic,
   valueObjectEqualsSignature,
@@ -79,7 +78,6 @@ import {
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
 import { isAnyOperation } from "../operation-decl.js";
-import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -105,6 +103,8 @@ import {
   checkRuleNaming,
   envForAggregate,
   envForPart,
+  isIdLiteralFor,
+  isIdTy,
   isInfallibleConversion,
 } from "./_shared.js";
 import { type Misfit, misfit, notBool } from "./branch-values.js";
@@ -1002,35 +1002,6 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
  *  more than one name.  A suffix-less chain is admitted too: the grammar
  *  leaves a no-suffix head as a plain `NameRef`, but callers that build one
  *  by hand may not. */
-/** `currentTenant` — the operating tenant's id, typed as the tenancy
- *  claim (`string`) so it compares with the `tenantOwned` floor's `tenantId`.
- *  It also names a registry row, so `==` / `!=` against a `<Registry> id`
- *  (a share's grantee tenant) is admitted: every query renderer compares that
- *  pair as text, so a claim that is not an id matches nothing. */
-export function isCurrentTenantRead(e: Expression | undefined): boolean {
-  if (!e) return false;
-  if (isPostfixChain(e))
-    return e.suffixes.length === 0 && isNameRef(e.head) && e.head.name === CURRENT_TENANT_ACCESSOR;
-  return isNameRef(e) && e.name === CURRENT_TENANT_ACCESSOR;
-}
-
-/** `<row>.tenantId` — a tenant-owned row's tenant, the tenancy claim's text.  Like
- *  `currentTenant` it names a registry row, so `==` / `!=` against a
- *  `<Registry> id` (a link row's `other`) is admitted and compared as text. */
-export function isRowTenantId(e: Expression | undefined): boolean {
-  if (!e || !isPostfixChain(e) || e.suffixes.length === 0) return false;
-  const last = e.suffixes[e.suffixes.length - 1]!;
-  return isMemberSuffix(last) && !last.call && last.member === TENANT_FIELD;
-}
-
-/** Is `t` (optionally) the `id` of the `tenancy using <Registry>` aggregate? */
-export function isRegistryIdTy(t: Ty, from: AstNode): boolean {
-  const inner = t.kind === "optional" ? t.inner : t;
-  if (inner.kind !== "id") return false;
-  const root = AstUtils.findRootNode(from) as Model;
-  return tenancyAt(from, tenancyDecls(root.members))?.registry === inner.name;
-}
-
 function bareOperandName(e: Expression | undefined): string | undefined {
   if (!e) return undefined;
   if (isNameRef(e)) return e.name;
@@ -1165,11 +1136,9 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
       continue;
     }
     if (op === "==" || op === "!=" || op === "<" || op === "<=" || op === ">" || op === ">=") {
-      const orgBridge =
+      const idText =
         (op === "==" || op === "!=") &&
-        (((isCurrentTenantRead(rhsExpr) || isRowTenantId(rhsExpr)) && isRegistryIdTy(lt, chain)) ||
-          ((isCurrentTenantRead(leftExprForPromotion) || isRowTenantId(leftExprForPromotion)) &&
-            isRegistryIdTy(rt, chain)));
+        (isIdLiteralFor(rhsExpr, lt) || isIdLiteralFor(leftExprForPromotion, rt));
       const isNull = (t: Ty) => t.kind === "optional" && t.inner.kind === "never";
       if (op !== "==" && op !== "!=" && (isNull(lt) || isNull(rt))) {
         accept("error", diagMessage("loom.compare-type-mismatch#null-order", { op }), {
@@ -1189,7 +1158,20 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
         leftExprForPromotion = undefined;
         continue;
       }
-      if (!orgBridge && !comparable(lt, rt)) {
+      const text = isIdTy(lt) ? rhsExpr : isIdTy(rt) ? leftExprForPromotion : undefined;
+      if (!idText && isStringLit(text)) {
+        accept(
+          "error",
+          diagMessage("loom.compare-type-mismatch#id-text", {
+            id: typeToString(isIdTy(lt) ? lt : rt),
+            text: text.value,
+          }),
+          { ...info, code: "loom.compare-type-mismatch" },
+        );
+        leftExprForPromotion = undefined;
+        continue;
+      }
+      if (!idText && !comparable(lt, rt)) {
         // The shadowed-enum-case case (finding F13).  `status == Open` reads
         // as an enum comparison, but a same-named criterion / policy function
         // / helper in scope resolves `Open` to a BOOLEAN and wins — so the
@@ -1262,7 +1244,7 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
       const isDate = (t: typeof lt) => t.kind === "primitive" && t.name === "date";
       const moneyHint =
         isMoney(lt) || isMoney(rt)
-          ? ` Allowed for money: money ± money, money × {int|long|decimal}, money ÷ {int|long|decimal}.`
+          ? ` Allowed for money and decimal(p, s): + - × ÷ between two of them, × ÷ by an int, a long or a decimal.`
           : isDate(lt) && (op === "+" || op === "-")
             ? ` A date moves by calendar methods: \`addDays(n)\`, \`addMonths(n)\`, \`addYears(n)\` (a negative \`n\` steps back); \`daysUntil\` / \`monthsUntil\` measure between two dates.`
             : op === "+"

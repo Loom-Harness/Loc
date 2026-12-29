@@ -45,8 +45,8 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 1,
-      "why": "the `null` a `send` writes into an optional field (`note: null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
+      "n": 2,
+      "why": "the `null` a `send` writes into an optional field (`note: null`) and the one a handler tests a field against (`cmd.title != null`): the pass types them never?, the IR's untyped null literal carries the string placeholder"
     }
   }
 }

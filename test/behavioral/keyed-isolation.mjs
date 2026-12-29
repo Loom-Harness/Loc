@@ -31,12 +31,13 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus, so the MikroORM leg gates it.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import pg from "pg";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { bearer } from "../support/bearer.mjs";
@@ -58,11 +59,15 @@ const probePort = () =>
     });
   });
 
-export async function query(url, text) {
+/** Not the synchronous one: two apps are tested in one process, and building the second
+ *  would hold up the requests of the first until they time out. */
+const execute = promisify(execFile);
+
+export async function query(url, text, values) {
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
-    return (await client.query(text)).rows;
+    return (await client.query(text, values)).rows;
   } finally {
     await client.end();
   }
@@ -80,12 +85,14 @@ async function freshDatabase(url, name) {
 /** Generate `source` for `persistence`, boot its deployable on an empty
  *  database (and an empty one for each variable in `extra`) and run `body`
  *  with a client for it, signed in with `claims`.  `write` puts the hand-written files
- *  beside the generated ones, `pool` caps its connections, `vars` joins the environment. */
-export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars }, body) {
+ *  beside the generated ones, `pool` caps its connections, `vars` joins the environment,
+ *  `ownRole` runs the app as a role that owns nothing, which an app with an audit trail asks for. */
+export async function booted(databaseUrl, persistence, source, { dir, name, extra = [], claims, write, pool, vars, ownRole }, body) {
   const results = [];
   const check = (label, ok, detail) => results.push({ name: `${persistence}: ${label}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), `loom-${name}-`));
   let server;
+  let log = "";
   try {
     const src = join(genDir, "system.ddd");
     writeFileSync(
@@ -93,21 +100,27 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
       withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
     );
     const out = join(genDir, "out");
-    if (write) execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out], { stdio: "pipe" });
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
+    if (write) await execute("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out]);
+    await execute("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out]);
     const deployable = join(out, dir);
     write?.(deployable);
     if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
-    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
+    await execute("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
     const env = { ...process.env, DATABASE_URL: url, SCRAPE_TOKEN: "scrape", LOG_LEVEL: "info", ...vars };
+    if (ownRole) {
+      const role = `${name}_${persistence}`;
+      await query(url, `drop role if exists ${role}`);
+      await query(url, `create role ${role} login password '${role}'`);
+      const app = Object.assign(new URL(url), { username: role, password: role });
+      Object.assign(env, { DATABASE_URL: app.toString(), MIGRATOR_DATABASE_URL: url, RUNTIME_DB_ROLE: role });
+    }
     if (pool) env.DATABASE_POOL_MAX = String(pool);
     for (const variable of extra)
       env[variable] = await freshDatabase(databaseUrl, `${name}_${persistence}_${variable.toLowerCase()}`);
     const port = await probePort();
     env.PORT = String(port);
     server = spawn("npm", ["run", "dev"], { cwd: deployable, stdio: "pipe", detached: true, env });
-    let log = "";
     const ended = new Promise((done) => server.once("exit", done));
     server.stdout.on("data", (d) => { log += d; });
     server.stderr.on("data", (d) => { log += d; });
@@ -130,7 +143,7 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
     const post = (path, body, key) => send("POST", path, body, key);
     await body({ url, env, post, send, check, ended, log: (last = 1500) => log.slice(-last) });
   } catch (err) {
-    check("harness", false, err instanceof Error ? err.stack : String(err));
+    check("harness", false, `${err instanceof Error ? err.stack : String(err)}\n${log.slice(-1500)}`);
   } finally {
     if (server) await stopServer(server);
     rmSync(genDir, { recursive: true, force: true });
@@ -140,12 +153,12 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
 
 /** Cap the MikroORM deployable's pool at `max`.  (The drizzle host reads
  *  `DATABASE_POOL_MAX`.) */
-function limitMikroPool(deployable, max) {
+export function limitMikroPool(deployable, max) {
   const config = join(deployable, "mikro-orm.config.ts");
-  const find = "clientUrl: process.env.DATABASE_URL,";
+  const find = /^( *)clientUrl: (process\.env\.DATABASE_URL|url),$/m;
   const source = readFileSync(config, "utf8");
-  if (!source.includes(find)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
-  writeFileSync(config, source.replace(find, `${find}\n  pool: { min: 0, max: ${max} },`));
+  if (!find.test(source)) throw new Error("expected the pool's clientUrl in mikro-orm.config.ts");
+  writeFileSync(config, source.replace(find, `$&\n  pool: { min: 0, max: ${max} },`));
 }
 
 export const idOf = (res) => JSON.parse(res.body).id;
@@ -336,7 +349,7 @@ const checkPool = (databaseUrl, persistence) =>
     databaseUrl,
     persistence,
     readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8"),
-    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" } },
     async ({ env, post, check, log }) => {
       const customer = idOf(await post("/customers", { name: "Ada" }));
       const save = (i) =>

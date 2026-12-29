@@ -19,7 +19,7 @@
 // write gate first), so the fixture runs on node alone.
 system PolicyReadBeforeWrite {
   roles { agent clerk }
-  user { id: string  role: string  tenantId: string }
+  user { id: string  role: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -80,12 +80,12 @@ system PolicyReadBeforeWrite {
   }
 
   test e2e "a caller the read gate refuses is refused every write of the row, before the write gates" against d {
-    as { id: "mia", tenantId: "acme", role: "agent" }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     let item = DirectApi.createItem(name: "tick", hits: 0)
 
     // A clerk passes bump's own gate and fails the read gate: the by-id read's
     // 403 answers the operation, the generic update and the destroy.
-    as { id: "carl", tenantId: "acme", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(DirectApi.getItemById(id: item.id)).toThrow(403)
     expect(DirectApi.bumpItem(id: item.id)).toThrow(403)
     expect(DirectApi.updateItem(id: item.id, name: "changed", hits: 9)).toThrow(403)
@@ -93,7 +93,7 @@ system PolicyReadBeforeWrite {
     expect(DirectApi.listItems()).toThrow(403)
 
     // The row is unchanged, and the agent may bump it.
-    as { id: "mia", tenantId: "acme", role: "agent" }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     expect(DirectApi.getItemById(id: item.id).hits).toBe(0)
     expect(DirectApi.getItemById(id: item.id).name).toBe("tick")
     DirectApi.bumpItem(id: item.id)
@@ -104,12 +104,12 @@ system PolicyReadBeforeWrite {
     let spare = DirectApi.createItem(name: "spare", hits: 0)
     DirectApi.destroyItem(id: spare.id)
     expect(DirectApi.bumpItem(id: spare.id)).toThrow(404)
-    as { id: "carl", tenantId: "acme", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(DirectApi.bumpItem(id: spare.id)).toThrow(403)
   }
 
   test e2e "a row outside the caller's read rule is a 404 for its writes" against d {
-    as { id: "mia", tenantId: "acme", role: "agent" }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     let item = DirectApi.createItem(name: "tick", hits: 0)
     DirectApi.updateItem(id: item.id, name: "hidden", hits: 0)
     expect(DirectApi.getItemById(id: item.id)).toThrow(404)
@@ -119,17 +119,17 @@ system PolicyReadBeforeWrite {
   }
 
   test e2e "the same order through scaffolded handlers" against d {
-    as { id: "mia", tenantId: "acme", role: "agent" }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     let task = HandledApi.createTask(name: "tick", hits: 0)
 
-    as { id: "carl", tenantId: "acme", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(HandledApi.getTaskById(id: task.id)).toThrow(403)
     expect(HandledApi.bumpTask(id: task.id)).toThrow(403)
     expect(HandledApi.updateTask(id: task.id, name: "changed", hits: 9)).toThrow(403)
     expect(HandledApi.destroyTask(id: task.id)).toThrow(403)
     expect(HandledApi.listTasks()).toThrow(403)
 
-    as { id: "mia", tenantId: "acme", role: "agent" }
+    as { id: "mia", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
     expect(HandledApi.getTaskById(id: task.id).hits).toBe(0)
     expect(HandledApi.canBumpTask(id: task.id).allowed).toBe(true)
     HandledApi.bumpTask(id: task.id)

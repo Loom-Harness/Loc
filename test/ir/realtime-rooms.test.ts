@@ -111,7 +111,7 @@ function tenantSys(backendPlatform: string): string {
   const dataSources = backendPlatform === "elixir" ? "" : " dataSources: [coreSt, acctSt]";
   return bindUiApis(`
 system TenantRt {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization
@@ -163,7 +163,7 @@ describe("realtime rooms parity (`loom.realtime-tenant-broadcast` retired)", () 
 
 const CLASSIFY_SYS = `
 system Classify {
-  user { id: guid  orgId: string }
+  user { id: guid  orgId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization

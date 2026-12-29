@@ -11,6 +11,7 @@ import {
   rowColumnName,
 } from "../../../src/generator/typescript/emit/mikroorm-shared.js";
 import type { FieldIR } from "../../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 
 const text = (name: string): FieldIR =>
   ({ name, type: { kind: "primitive", name: "string" }, optional: false }) as FieldIR;
@@ -18,22 +19,29 @@ const text = (name: string): FieldIR =>
 const letter: RowOwner = {
   name: "DeadLetter",
   builtin: true,
-  fields: [text("error"), text("tenantId")],
+  fields: [text("error"), text("tenant")],
+  capabilities: ["tenantOwned"],
 };
-const authored: RowOwner = { name: "Job", fields: [text("error"), text("tenantId")] };
+const authored: RowOwner = {
+  name: "Job",
+  fields: [text("error"), text("tenant")],
+  capabilities: ["tenantOwned"],
+};
+const columnName = (owner: RowOwner | undefined, field: FieldIR): string =>
+  withColumnNaming("reference-id", () => rowColumnName(owner, field));
 
 describe("a raw fragment names the column of the row's property", () => {
   it("takes a built-in's column from its descriptor", () => {
-    expect(rowColumnName(letter, text("error"))).toBe("last_error");
-    expect(rowColumnName(letter, text("tenantId"))).toBe("tenant");
-    expect(rowColumnName(letter, text("occurredAt"))).toBe("occurred_at");
-    expect(rowColumnName(letter, text("id"))).toBe("id");
+    expect(columnName(letter, text("error"))).toBe("last_error");
+    expect(columnName(letter, text("tenant"))).toBe("tenant_id");
+    expect(columnName(letter, text("occurredAt"))).toBe("occurred_at");
+    expect(columnName(letter, text("id"))).toBe("id");
   });
 
   it("snake-cases the property of an authored aggregate and of a read-model row", () => {
-    expect(rowColumnName(authored, text("error"))).toBe("error");
-    expect(rowColumnName(authored, text("tenantId"))).toBe("tenant_id");
-    expect(rowColumnName(undefined, text("tenantId"))).toBe("tenant_id");
+    expect(columnName(authored, text("error"))).toBe("error");
+    expect(columnName(authored, text("tenant"))).toBe("tenant");
+    expect(columnName(undefined, text("tenant"))).toBe("tenant");
   });
 
   it("orders by the column in a collated sort", () => {

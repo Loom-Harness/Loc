@@ -1,0 +1,3 @@
+{
+  "test/behavioral/leaks/extern-aggregate-result.ddd :: ir-differs": {"n": 1, "why": "a bare `null` literal compared with an id: the pass types it never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}

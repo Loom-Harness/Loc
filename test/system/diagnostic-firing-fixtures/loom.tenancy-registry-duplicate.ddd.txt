@@ -1,6 +1,6 @@
 // Two subdomains that both name one tenant registry.
 system S {
-  user { id: string  clinicId: string  labId: string  permissions: string[] }
+  user { id: string  clinicId: Clinic id  labId: Clinic id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Clinics {
     permissions { manage }

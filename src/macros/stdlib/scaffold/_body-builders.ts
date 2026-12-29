@@ -36,6 +36,7 @@ import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
+import { exactDecimalType } from "../../../util/exact-decimal.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import {
@@ -1626,7 +1627,7 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     return { tag: "id", targetName: base.target.ref?.name ?? base.target.$refText };
   }
   if (base.$type === "PrimitiveType") {
-    switch (base.name) {
+    switch (exactDecimalType(base).name) {
       case "datetime":
         return { tag: "datetime" };
       case "bool":

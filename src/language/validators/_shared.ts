@@ -19,10 +19,12 @@ import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { aggregateServesHistory } from "../../util/audit-ast.js";
 import { AUDIT_HISTORY_FIND } from "../../util/audit-names.js";
+import { isIdText } from "../../util/uuid-wire.js";
 import {
   type Aggregate,
   type DerivedProp,
   type EntityPart,
+  type Expression,
   type FunctionDecl,
   type Invariant,
   isBoundedContext,
@@ -39,6 +41,7 @@ import {
   isProperty,
   isQueryHandler,
   isRetrieval,
+  isStringLit,
   isUnaryExpr,
   type LValue,
   type Subdomain,
@@ -148,6 +151,17 @@ export function canPromoteLiteralTo(
   return canPromoteAstLitTo(expr, target.name);
 }
 
+/** A string literal that is a well-formed id, compared with an `X id`: the one
+ *  text an id compares with. */
+export function isIdLiteralFor(expr: Expression | undefined, target: Ty): boolean {
+  return isStringLit(expr) && isIdText(expr.value) && isIdTy(target);
+}
+
+/** `X id` or `X id?`. */
+export function isIdTy(t: Ty): boolean {
+  return (t.kind === "optional" ? t.inner : t).kind === "id";
+}
+
 /** Inner gate used by both `canPromoteLiteralTo` (top-level checks)
  *  and `checkSingleBinaryOperands` (per-operand checks).  Takes a
  *  bare target name (not a wrapped `Ty`) so the caller doesn't
@@ -169,14 +183,10 @@ function canPromoteAstLitTo(
  *  side promotes against.  int isn't an anchor — every IntLit
  *  already types as int.
  *
- *  `money` anchors only the operators money is CLOSED under — `+`, `-`
- *  and the comparisons.  Scaling (`*`, `/`) is money × SCALAR by
- *  definition (the typing pass's `arithmetic`: money × money and
- *  money ÷ money are both rejected), so promoting the scalar literal to
- *  money there manufactures the very `money × money` the type-system
- *  refuses — and the refusal then printed the hint that says the form is
- *  allowed.  `derived half: money = price / 2` is legal source; it must
- *  reach the pass's arithmetic as `money ÷ int`, not `money ÷ money`. */
+ *  `money` anchors only `+`, `-` and the comparisons.  Under `*` / `/` a
+ *  literal keeps its own type: `price / 2` is a division by a number, which
+ *  every backend renders, where `money ÷ money` is a quotient of two exact
+ *  decimals. */
 export function literalPromotionAnchor(t: Ty, op: string): "long" | "decimal" | "money" | null {
   if (t.kind !== "primitive") return null;
   if (t.name === "money") return op === "*" || op === "/" ? null : "money";

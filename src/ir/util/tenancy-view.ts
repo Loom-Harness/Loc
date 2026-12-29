@@ -149,7 +149,16 @@ function viewOf(sys: DeclaredSystemIR, tenancy: TenancyIR | undefined): SystemIR
   const channels = new Set(
     subdomains.flatMap((s) => s.contexts.flatMap((c) => c.channels.map((ch) => ch.name))),
   );
-  const { registry: _registry, ...user } = sys.user ?? { fields: [] };
+  const { registry: _registry, ...principal } = sys.user ?? { fields: [] };
+  // A claim that is an id of another tenancy's row is none of this one's: a token for
+  // this tenancy need not carry it, and no body here may read it.
+  const user = {
+    ...principal,
+    fields: principal.fields.filter((f) => {
+      const t = f.type.kind === "optional" ? f.type.inner : f.type;
+      return t.kind !== "id" || t.context === undefined || contexts.has(t.context);
+    }),
+  };
   return {
     // `e2eTests` stay whole: one suite drives the system, and the test hooks a
     // backend serves (`advance`, `settle`) answer to all of it.  A reader that

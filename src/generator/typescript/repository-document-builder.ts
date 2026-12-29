@@ -1,5 +1,8 @@
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { type ReadRestriction, rowScopeWriteGuard } from "../../ir/plan/row-scope.js";
+import { tenantFilterOf } from "../../ir/plan/tenant-compare.js";
+import { rowTenantField } from "../../ir/plan/tenant-tables.js";
 import { pagedReturn } from "../../ir/stdlib/generics.js";
 import type {
   AggregateIR,
@@ -17,6 +20,7 @@ import { canonicalDestroy } from "../../ir/util/canonical-lifecycle.js";
 import { directParentName } from "../../ir/util/containment-parent.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
+import { tenantField } from "../../ir/util/tenant-field.js";
 import { lines } from "../../util/code-builder.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { desugarAuthzFilterInApp } from "../_expr/authz-filter-inapp.js";
@@ -42,7 +46,7 @@ import {
   saveOpening,
   storedRowType,
 } from "./marked-rows.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { queryMember, STORE_WORK, WORK_USER, workMember } from "./open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "./paged-locals.js";
 import { synthProjectionFinds } from "./projection-finds.js";
@@ -65,11 +69,17 @@ import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP, saveTransaction } from "./repository-save-builder.js";
 import {
   applySavedVersion,
-  rowGone,
   savedVersionDecl,
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
+import {
+  allOf,
+  drizzleDeleteLines,
+  drizzleStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T, TT } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -107,6 +117,7 @@ export function buildDocumentRepositoryFile(
   attach: readonly string[] = [],
 ): string {
   const tableName = tsTableConst(agg.name);
+  const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // A principal-referencing (tenancy) capability filter evaluates the user
   // IN-APP over the rehydrated document: each read binds the user of the repository's
@@ -122,16 +133,14 @@ export function buildDocumentRepositoryFile(
   // Lifecycle stamps land on the doc payload at INSERT — see the save()
   // comment below for why only the insert branch stamps.
   const audited = aggregateIsAudited(agg);
-  const updateData = stampsOnUpdate(agg)
-    ? `data: ${stampDocumentUpdateData(agg, "data", STAMP)}`
-    : "data";
+  const updateData = documentUpdate(
+    agg,
+    stampsOnUpdate(agg) ? stampDocumentUpdateData(agg, "data", STAMP) : "data",
+  );
   const emitsDelete = !!canonicalDestroy(agg);
   // Root rehydrate call — a versioned root takes the authoritative `version`
   // COLUMN (`<rowVar>.version`), not the stale blob copy (see entityFromDocFn).
-  const fromDocOf = (rowVar: string): string =>
-    versioned
-      ? `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)}, ${rowVar}.${ROW_VERSION_FIELD})`
-      : `${N.stem(agg.name)}FromDoc(this.#work, ${rowVar}.data as ${docType(agg.name)})`;
+  const fromDocOf = (rowVar: string): string => documentFromRow(agg, rowVar);
 
   // Declared finds PLUS the query-time projections sourced from this aggregate.
   // A query-time projection route calls `repo.<projName>()` by name, and it does
@@ -152,11 +161,21 @@ export function buildDocumentRepositoryFile(
   // find paths above.
   const capRec = documentCapabilityBody(agg, ctx, "rec");
   const capX = documentCapabilityBody(agg, ctx, "x");
+  const inTenant = drizzleTenant(agg, documentTenant(agg, ctx));
+  const byTenant = inTenant.length > 0 ? `.where(${inTenant[0]})` : "";
+  /** `id` beside the tenant. */
+  const inTenantToo = (id: string): string =>
+    inTenant.length > 0 ? `${T.and}(${id}, ${inTenant[0]})` : id;
   const runMethods = documentRunMethods(
     agg,
     ctx,
-    ({ all, rows }) => [
-      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
+    ({ all, rows }, bypass) => [
+      `    const ${rows} = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${drizzleTenant(
+        agg,
+        documentTenant(agg, ctx, bypass),
+      )
+        .map((c) => `.where(${c})`)
+        .join("")}.orderBy(${T.schema}.${tableName}.id));`,
       `    const ${all} = ${rows}.map((r) => ${fromDocOf("r")});`,
     ],
     WORK_USER,
@@ -170,7 +189,8 @@ export function buildDocumentRepositoryFile(
     "",
     QUERY_SLOT,
     `  async findById(id: ${idVar}): Promise<${storedRowType(agg, ctx)} | null> {`,
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
+    ...(principalBind && capRec ? [principalBind] : []),
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.eq}(${T.schema}.${tableName}.id, id)`)}));`,
     `    const row = rows[0];`,
     `    ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: !!row`)}`,
     `    if (!row) return null;`,
@@ -178,7 +198,6 @@ export function buildDocumentRepositoryFile(
     // to the pre-DEBT-02 emission); with one, bind it and gate by the predicate.
     ...(capRec
       ? [
-          ...(principalBind ? [principalBind] : []),
           `    const rec = ${fromDocOf("row")};`,
           `    if (!(${capRec})) return null;`,
           `    return rec;`,
@@ -191,14 +210,14 @@ export function buildDocumentRepositoryFile(
     `  async findManyByIds(ids: ${idVar}[]): Promise<${storedRowType(agg, ctx)}[]> {`,
     `    if (ids.length === 0) return [];`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${T.inArray}(${T.schema}.${tableName}.id, ids)).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).where(${inTenantToo(`${T.inArray}(${T.schema}.${tableName}.id, ids)`)}).orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
     // The unbounded list read: every row, capability-filtered like the by-id reads.
     `  async findAll(): Promise<${storedRowType(agg, ctx)}[]> {`,
     ...(principalBind && capX ? [principalBind] : []),
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${drizzleOrderBy(tableName)}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${drizzleOrderBy(tableName)}));`,
     `    return rows.map((r) => ${fromDocOf("r")})${capX ? `.filter((x) => ${capX})` : ""};`,
     `  }`,
     "",
@@ -233,19 +252,19 @@ export function buildDocumentRepositoryFile(
       // tenant and was invisible to every principal INCLUDING ITS CREATOR — the
       // read filter is correct, and `"" === currentUser.tenantId` is false, so a
       // 201 create was followed by a 404 on every read, update and destroy.
-      `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${audited ? `data: ${stampInsertCall(agg, "data", STAMP)}` : "data"}, ${ROW_VERSION_FIELD}: 1 });`,
+      `        await tx.insert(${T.schema}.${tableName}).values({ id: aggregate.id as string, ${documentInsert(agg, audited ? stampInsertCall(agg, "data", STAMP) : "data")}, ${ROW_VERSION_FIELD}: 1 });`,
       versioned && savedVersionOnInsert("        "),
       `      } else {`,
       ...(versioned
         ? [
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${T.eq}(${T.schema}.${tableName}.id, aggregate.id), ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: expected + 1 }).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected))).returning({ id: ${T.schema}.${tableName}.id });`,
             `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
             savedVersionOnUpdate("        "),
           ]
         : [
             `        const existing = await tx.select({ ${ROW_VERSION_FIELD}: ${T.schema}.${tableName}.${ROW_VERSION_FIELD} }).from(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id));`,
-            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${T.eq}(${T.schema}.${tableName}.id, aggregate.id)).returning({ id: ${T.schema}.${tableName}.id });`,
-            rowGone("        ", "updated.length === 0", agg.name),
+            `        const updated = await tx.update(${T.schema}.${tableName}).set({ ${updateData}, ${ROW_VERSION_FIELD}: (existing[0]?.${ROW_VERSION_FIELD} ?? 0) + 1 }).where(${allOf(stored)}).returning({ id: ${T.schema}.${tableName}.id });`,
+            rowLost("        ", "updated.length === 0", agg, ctx),
           ]),
       `      }`,
     ]),
@@ -258,10 +277,17 @@ export function buildDocumentRepositoryFile(
     // `destroy` (the routes only call `repo.delete` then).
     ...(emitsDelete
       ? deletesByRowVersion(agg)
-        ? [...rowVersionDeleteMethod(agg, { idType: idVar, tableName }), ""]
+        ? [...rowVersionDeleteMethod(agg, ctx, { idType: idVar, tableName }), ""]
         : [
-            `  async #delete(id: ${idVar}): Promise<void> {`,
-            `    await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${T.eq}(${T.schema}.${tableName}.id, id)));`,
+            `  async #delete(id: ${idVar}${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+            ...drizzleDeleteLines(
+              "    ",
+              agg,
+              ctx,
+              `${T.schema}.${tableName}`,
+              (rest) =>
+                `await this.#query((__conn) => __conn.delete(${T.schema}.${tableName}).where(${allOf(drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "delete"))})${rest})`,
+            ),
             `  }`,
             "",
           ]
@@ -279,6 +305,7 @@ export function buildDocumentRepositoryFile(
     ...agg.parts.flatMap((p) => [docTypeAlias(p, false, agg.name, ctx), ""]),
     entityToDocFn(agg, agg, ctx),
     "",
+    ...storedDocumentFn(agg),
     ...agg.parts.flatMap((p) => [entityToDocFn(agg, p, ctx), ""]),
     entityFromDocFn(agg, agg, agg.name, ctx),
     "",
@@ -306,23 +333,62 @@ export function buildDocumentRepositoryFile(
 
 // --- find methods (in-memory over rehydrated documents) -------------------
 
+/** The aggregate of a stored row: its document, with the tenant and the version its
+ *  own columns hold. */
+export function documentFromRow(agg: EnrichedAggregateIR, row: string): string {
+  const type = docType(agg.name);
+  const tenant = tenantField(agg)?.name;
+  const data = tenant
+    ? `{ ...(${row}.data as Omit<${type}, ${JSON.stringify(tenant)}>), ${tenant}: ${row}.${tenant} } as ${type}`
+    : `${row}.data as ${type}`;
+  const version = rowVersionGuarded(agg) ? `, ${row}.${ROW_VERSION_FIELD}` : "";
+  return `${N.stem(agg.name)}FromDoc(this.#work, ${data}${version})`;
+}
+
+const storedDocument = (agg: AggregateIR): string => `${N.stem(agg.name)}StoredDoc`;
+
+/** The members an insert writes for the document `data`: the tenant of the row
+ *  goes to its own column and is not repeated in the document. */
+export function documentInsert(agg: AggregateIR, data: string): string {
+  if (tenantField(agg)) return `...${storedDocument(agg)}(${data})`;
+  return data === "data" ? "data" : `data: ${data}`;
+}
+
+/** The members an update writes: a row never changes its tenant. */
+export function documentUpdate(agg: AggregateIR, data: string): string {
+  if (tenantField(agg)) return `data: ${storedDocument(agg)}(${data}).data`;
+  return data === "data" ? "data" : `data: ${data}`;
+}
+
+/** `<agg>StoredDoc`: the tenant and the document as the row stores them. */
+export function storedDocumentFn(agg: AggregateIR): string[] {
+  const tenant = tenantField(agg)?.name;
+  if (!tenant) return [];
+  return [
+    `function ${storedDocument(agg)}({ ${tenant}, ...data }: ${docType(agg.name)}) {`,
+    `  return { ${tenant}, data };`,
+    "}",
+    "",
+  ];
+}
+
 /** One `run<Retrieval>` per context retrieval over a `shape: document`
  *  aggregate, on either adapter — `loadLines` is the adapter's id-ordered
  *  whole-table load binding the rehydrated documents to `all`.  The load is
- *  RAW: the runner re-applies the capability conjunct itself, minus what the
+ *  RAW but for the tenant: the runner re-applies the capability conjunct itself, minus what the
  *  retrieval's call sites name in their `ignoring` clauses (one method serves
  *  every call site, so it takes their union — `run-bypass.ts`). */
 export function documentRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
-  loadLines: (names: RunLocals) => readonly string[],
+  loadLines: (names: RunLocals, bypass?: FilterBypass) => readonly string[],
   /** The user a predicate reads, as an expression. */
   caller?: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) =>
     inMemoryRunMethod(agg, ctx, r, {
-      loadLines,
+      loadLines: (names) => loadLines(names, bypasses.get(r.name)),
       capability: documentCapabilityBody(agg, ctx, "x", bypasses.get(r.name)),
       ...(caller ? { caller } : {}),
     }),
@@ -377,6 +443,33 @@ export function documentCapabilityBody(
   );
   return preds.length > 0 ? preds.join(" && ") : null;
 }
+
+/** The tenant filter of a read as its query asks it: the row's tenant column and the
+ *  caller's tenant.  A document's other fields are inside `data`, so the predicate over
+ *  the rehydrated aggregate still decides; the query keeps the other tenants' rows out of
+ *  the process.  Undefined for a read that drops the filter (`ignoring`), and where a
+ *  policy opens rows of another tenant, whose filter is no plain compare. */
+export function documentTenant(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  bypass?: FilterBypass,
+): { field: string; value: string } | undefined {
+  const field = rowTenantField(agg);
+  if (field === undefined) return undefined;
+  for (const { predicate } of allContextFilterEntries(agg, ctx, bypass)) {
+    const caller = tenantFilterOf(predicate, field.name);
+    if (caller) return { field: field.name, value: `${renderModuleExpr(caller)} as string` };
+  }
+  return undefined;
+}
+
+/** Its Drizzle conjunct, and its MikroORM member. */
+const drizzleTenant = (agg: AggregateIR, t: ReturnType<typeof documentTenant>): string[] =>
+  t ? [`${T.eq}(${T.schema}.${tsTableConst(agg.name)}.${t.field}, ${t.value})`] : [];
+export const mikroWhere = (members: readonly string[]): string =>
+  members.length > 0 ? `{ ${members.join(", ")} }` : "{}";
+export const mikroTenant = (t: ReturnType<typeof documentTenant>): string[] =>
+  t ? [`${t.field}: ${t.value}`] : [];
 
 /** The aggregate's write guard (authorization — the WRITE
  *  scope is strictly narrower than the read scope) as an IN-APP boolean over a
@@ -580,6 +673,11 @@ function documentFindMethod(
     bypassAll: find.bypassAll,
     bypassCaps: find.bypassCaps,
   });
+  const [inTenant] = drizzleTenant(
+    agg,
+    documentTenant(agg, ctx, { bypassAll: find.bypassAll, bypassCaps: find.bypassCaps }),
+  );
+  const byTenant = inTenant ? `.where(${inTenant})` : "";
   const allExpr = cap ? `all.filter((x) => ${cap})` : "all";
   const selector = isArray
     ? pred
@@ -602,8 +700,8 @@ function documentFindMethod(
     // did not, so the same fixture answered one order on java and another
     // everywhere else — caught by the wire golden, not by any assertion.  `id`
     // is the primary key, so this is an index scan, not a sort.
-    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName}).orderBy(${T.schema}.${tableName}.id));`,
-    `    const all = rows.map((r) => ${N.stem(agg.name)}FromDoc(this.#work, r.data as ${docType(agg.name)}${rowVersionGuarded(agg) ? `, r.${ROW_VERSION_FIELD}` : ""}));`,
+    `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${tableName})${byTenant}.orderBy(${T.schema}.${tableName}.id));`,
+    `    const all = rows.map((r) => ${documentFromRow(agg, "r")});`,
   ];
   // `find … paged` — the route is built for the paged contract, so the
   // repository has to answer it (F2-CB-C1).  The match set is the same
@@ -747,13 +845,14 @@ function isPart(e: AggregateIR | EntityPartIR): e is EntityPartIR {
   return "parentName" in e;
 }
 
-export function serializeField(t: TypeIR, accessor: string, ctx: EnrichedBoundedContextIR): string {
+export function serializeField(t: TypeIR, accessor: string, ctx: BoundedContextIR): string {
   if (t.kind === "optional") {
     return `(${accessor} == null ? null : ${serializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
+    // The size holds in JSON as in a column; it is JSON that would not check it.
+    if (t.name === "money") return tsExact(sizeOf(t), "repo-write", accessor);
     // JSON has no form for a number that is not finite, so it is refused.
-    if (t.name === "money") return `${T.finite}(${accessor}).toString()`;
     if (t.name === "decimal") return `${T.finite}(${accessor})`;
     if (t.name === "datetime") return `${accessor}.toISOString()`;
     if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "dto-map", accessor);
@@ -797,7 +896,7 @@ export function deserializeField(
     return `(${accessor} == null ? null : ${deserializeField(t.inner, accessor, ctx)})`;
   }
   if (t.kind === "primitive") {
-    if (t.name === "money") return numericEncode(TS_NUMERIC, "money", "repo-read", accessor);
+    if (t.name === "money") return tsExact(sizeOf(t), "repo-read", accessor);
     if (t.name === "datetime") return `new Date(${accessor})`;
     if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "repo-read", accessor);
     if (t.name === "decimal") return numericEncode(TS_NUMERIC, "decimal", "repo-read", accessor);

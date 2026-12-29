@@ -31,7 +31,7 @@ const model = (leases: string, ledgers: string, migration = "", secondDb = false
   withPlurals(`${migration}
 system Mv {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -123,20 +123,20 @@ describe("ddd diff — a context move that changes tenancy", SPAWNING, () => {
     expect(sqlOf(report, "Ledgers")).toContain('ADD COLUMN "tenant_id"');
   });
 
-  it("the same move with a tenantId backfill is compatible", () => {
+  it("the same move with a tenant backfill is compatible", () => {
     const { status, report } = diffJson(
       model(LEASE, ""),
       model(
         "",
         LEASE,
-        'migration "split" { Leases.Lease -> Ledgers.Lease\n  Lease.tenantId := "acme" }',
+        'migration "split" { Leases.Lease -> Ledgers.Lease\n  Lease.tenant := "00000000-0000-4000-8000-0000000000a1" }',
       ),
     );
     expect(status).toBe(0);
     expect(report.breakingForData).toBe(false);
     expect(report.migrations.every((m) => m.class === "compatible")).toBe(true);
     expect(sqlOf(report, "Ledgers")).toContain(
-      `ALTER TABLE "ledgers"."leases" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT 'acme'`,
+      `ALTER TABLE "ledgers"."leases" ADD COLUMN "tenant_id" UUID NOT NULL DEFAULT '00000000-0000-4000-8000-0000000000a1'`,
     );
   });
 

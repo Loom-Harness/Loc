@@ -29,10 +29,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "notes.file"
               ],
@@ -54,10 +54,10 @@
             "action": "edit",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "notes.file"
               ],
@@ -213,10 +213,10 @@
             "action": "create",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "notes.file"
               ],
@@ -238,10 +238,10 @@
             "action": "dial",
             "actor": {
               "causedBy": null,
-              "homeTenant": "acme",
+              "homeTenant": "<uuid>",
               "id": "<volatile:key>",
               "isSystem": false,
-              "operatingTenant": "acme",
+              "operatingTenant": "<uuid>",
               "permissions": [
                 "notes.file"
               ],

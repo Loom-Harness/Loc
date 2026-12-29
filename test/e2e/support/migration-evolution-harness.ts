@@ -50,7 +50,11 @@ export function readFixture(
     | "evolved"
     | "vo-collection-base"
     | "vo-collection-evolved"
+    | "child-tenant-base"
+    | "child-tenant-owned"
     | "childless-tph-base"
+    | "instance-tenant-base"
+    | "instance-tenant-owned"
     | "childless-tph-evolved"
     | "field-default-base"
     | "field-default-evolved"
@@ -1237,8 +1241,8 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."owners" ("id", "name") VALUES ('${owner}', 'Ann'); ` +
-        `INSERT INTO "ord"."carts" ("id", "label", "owner", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "row_version") ` +
+        `INSERT INTO "ord"."carts" ("id", "label", "owner_id", "row_version") VALUES ('${oldCart}', 'old', '${owner}', 1); ` +
+        `INSERT INTO "ord"."orders" ("id", "code", "cart_id", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'O-1', '${oldCart}', 1)`,
     );
 
@@ -1276,7 +1280,7 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") VALUES ('${newCart}', '{"label":"new"}', 1); ` +
-        `INSERT INTO "ord"."orders" ("id", "code", "cart", "spare", "row_version") ` +
+        `INSERT INTO "ord"."orders" ("id", "code", "cart_id", "spare_id", "row_version") ` +
         `VALUES ('44444444-4444-4444-8444-444444444444', 'O-2', '${newCart}', '${newCart}', 1)`,
     );
     expect(psql(pg, "reshapefk", `SELECT count(*) FROM "ord"."orders"`)).toBe("2");
@@ -1295,7 +1299,7 @@ export async function runReshapeFkGate(): Promise<void> {
       pg,
       "reshapefk",
       `INSERT INTO "ord"."carts" ("id", "data", "row_version") ` +
-        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner"), "row_version" FROM "ord"."carts__pre_reshape"`,
+        `SELECT "id", jsonb_build_object('label', "label", 'owner', "owner_id"), "row_version" FROM "ord"."carts__pre_reshape"`,
     );
     release(v2, "drop-backup");
     expect(psql(pg, "reshapefk", `SELECT to_regclass('"ord"."carts__pre_reshape"') IS NULL`)).toBe(
@@ -1312,6 +1316,174 @@ export async function runReshapeFkGate(): Promise<void> {
   }
 }
 
+/** A model takes a tenancy while a workflow keeps instances.  Whose they are is
+ *  unknown, and a null tenant says "of no tenant", which every tenant may read: so
+ *  the migration that adds the column fails on a stored row or stream, and applies
+ *  where none is stored. */
+export async function runInstanceTenantGate(): Promise<void> {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-instance-tenant-"));
+  let server: PgServer | undefined;
+  const db = "instancetenant";
+  try {
+    generate(readFixture("instance-tenant-base"), "node", tree);
+    const migDir = path.join(tree, "d", "migrations");
+    const sqlFiles = (): string[] =>
+      contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort();
+    const first = sqlFiles();
+    const ddd = path.join(tree, "app.ddd");
+    fs.writeFileSync(ddd, asRoot(readFixture("instance-tenant-owned")));
+    for (const command of [`migrate add tenancy ${ddd}`, `generate system ${ddd} -o ${tree}`])
+      execSync(`node ${cli} ${command}`, { stdio: "pipe", cwd: repoRoot });
+    const second = sqlFiles().filter((f) => !first.includes(f));
+    expect(second.length).toBeGreaterThan(0);
+
+    const pg = await startPgServer();
+    server = pg;
+    const apply = (files: readonly string[]): void => {
+      for (const f of files) {
+        const sql = fs.readFileSync(path.join(migDir, f), "utf8");
+        // A concurrent index build runs a statement at a time, outside a transaction.
+        const statements = sql.startsWith("-- migrate:no-transaction")
+          ? sql.replace("-- migrate:no-transaction", "").split("--> statement-breakpoint")
+          : [sql];
+        for (const statement of statements) if (statement.trim()) psql(pg, db, statement);
+      }
+    };
+    const job = "11111111-1111-4111-8111-111111111111";
+    const stored = [
+      `INSERT INTO "work"."follows" ("job_id") VALUES ('${job}')`,
+      `INSERT INTO "work"."work_events" ("stream_type", "stream_id", "version", "type", "data") VALUES ('Trail', '${job}', 1, 'Went', '{}')`,
+    ];
+    for (const row of stored) {
+      resetDatabase(pg, db);
+      apply(first);
+      psql(pg, db, row);
+      expect(() => apply(second), row).toThrow(/tenant_id_known/);
+    }
+    resetDatabase(pg, db);
+    apply(first);
+    apply(second);
+    expect(
+      psql(
+        pg,
+        db,
+        `SELECT string_agg(table_name || ' ' || data_type || ' ' || is_nullable, ', ' ORDER BY table_name) ` +
+          `FROM information_schema.columns WHERE column_name = 'tenant_id' AND table_schema = 'work'`,
+      ),
+    ).toBe("follows uuid YES, work_events uuid YES");
+    const unowned = `INSERT INTO "work"."follows" ("job_id") VALUES ('${job}')`;
+    psql(pg, db, unowned);
+    expect(() => psql(pg, db, unowned)).toThrow(/follows_key/);
+  } finally {
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
+/** An aggregate with parts, a value list and a join becomes tenant data: each stored
+ *  child row takes the tenant of its owner's row, the keys that name the tenant hold, and
+ *  the schema is the one a fresh database gets. */
+export async function runChildTenantGate(): Promise<void> {
+  const tree = fs.mkdtempSync(path.join(os.tmpdir(), "loom-mev-child-tenant-"));
+  let server: PgServer | undefined;
+  const db = "childtenant";
+  const ddd = path.join(tree, "app.ddd");
+  const run = (command: string): string =>
+    execSync(`node ${cli} ${command}`, { stdio: "pipe", cwd: repoRoot }).toString();
+  try {
+    const out = path.join(tree, "out");
+    const migDir = path.join(out, "d", "migrations");
+    const sqlFiles = (): string[] =>
+      contextEntries(migDir)
+        .filter((f) => f.endsWith(".sql"))
+        .sort((a, b) => a.replace(".sql", "").localeCompare(b.replace(".sql", "")));
+    fs.writeFileSync(ddd, asRoot(readFixture("child-tenant-base")));
+    run(`migrate add initial ${ddd}`);
+    run(`generate system ${ddd} -o ${out}`);
+    const first = sqlFiles();
+    fs.writeFileSync(ddd, asRoot(readFixture("child-tenant-owned")));
+    // No flag: nothing stored is lost and nothing can fail.
+    run(`migrate add own ${ddd}`);
+    run(`generate system ${ddd} -o ${out}`);
+    const second = sqlFiles().filter((f) => !first.includes(f));
+    expect(second.length).toBe(2);
+
+    const pg = await startPgServer();
+    server = pg;
+    const apply = (files: readonly string[], dir = migDir): void => {
+      for (const f of files) {
+        const sql = fs.readFileSync(path.join(dir, f), "utf8");
+        const statements = sql.startsWith("-- migrate:no-transaction")
+          ? sql.replace("-- migrate:no-transaction", "").split("--> statement-breakpoint")
+          : [`BEGIN;${sql};COMMIT;`];
+        for (const statement of statements) if (statement.trim()) psql(pg, db, statement);
+      }
+    };
+    const [a, b] = ["a1", "b2"].map((x) => `00000000-0000-4000-8000-0000000000${x}`);
+    const id = (n: number): string => `11111111-1111-4111-8111-1111111111${n}`;
+    resetDatabase(pg, db);
+    apply(first);
+    psql(
+      pg,
+      db,
+      `INSERT INTO work.orgs (id, name) VALUES ('${a}', 'a'), ('${b}', 'b');
+       INSERT INTO work.tags (id, name) VALUES ('${id(10)}', 't');
+       INSERT INTO work.docs (id, title) VALUES ('${id(20)}', 'd');
+       INSERT INTO work.doc_marks (doc_id, ordinal, label, weight) VALUES ('${id(20)}', 0, 'm', 1);
+       INSERT INTO work.doc_tags (doc_id, tag_id) VALUES ('${id(20)}', '${id(10)}');
+       INSERT INTO work.line (id, doc_id, text) VALUES ('${id(30)}', '${id(20)}', 'l');
+       INSERT INTO work.sub (id, line_id, word) VALUES ('${id(40)}', '${id(30)}', 's');
+       INSERT INTO work.cases (id, org_id) VALUES ('${id(50)}', '${a}'), ('${id(51)}', '${b}');
+       INSERT INTO work.act (id, case_id, text) VALUES ('${id(60)}', '${id(50)}', 'x'), ('${id(61)}', '${id(51)}', 'y');
+       INSERT INTO work.memos (id, text) VALUES ('${id(70)}', 'm');`,
+    );
+    apply(second);
+    const tenantsOf = (table: string): string =>
+      psql(
+        pg,
+        db,
+        `SELECT string_agg(right(tenant_id::text, 2), ',' ORDER BY id) FROM work.${table}`,
+      );
+    for (const table of ["docs", "line", "sub"]) expect(tenantsOf(table), table).toBe("a1");
+    for (const table of ["cases", "act"]) expect(tenantsOf(table), table).toBe("a1,b2");
+    for (const table of ["doc_marks", "doc_tags"])
+      expect(psql(pg, db, `SELECT right(tenant_id::text, 2) FROM work.${table}`), table).toBe("a1");
+    // The key of a child names its owner's tenant, on the tables that were there and the new one.
+    const other = "violates foreign key constraint";
+    expect(() => psql(pg, db, `UPDATE work.sub SET tenant_id = '${b}'`)).toThrow(other);
+    expect(() =>
+      psql(
+        pg,
+        db,
+        `INSERT INTO work.note (id, tenant_id, memo_id, text) VALUES ('${id(80)}', '${a}', '${id(70)}', 'n')`,
+      ),
+    ).toThrow(other);
+    const chain = fingerprintSchema(pg, db);
+
+    const fresh = path.join(tree, "fresh");
+    fs.mkdirSync(fresh);
+    const alone = path.join(fresh, "app.ddd");
+    fs.writeFileSync(
+      alone,
+      fs.readFileSync(ddd, "utf8").replace(/\nmigration "own" \{[^}]*\}/, ""),
+    );
+    run(`migrate add initial ${alone}`);
+    run(`generate system ${alone} -o ${fresh}/out`);
+    const freshDir = path.join(fresh, "out", "d", "migrations");
+    resetDatabase(pg, db);
+    apply(
+      contextEntries(freshDir).filter((f) => f.endsWith(".sql")),
+      freshDir,
+    );
+    assertSchemaEquivalent(chain, fingerprintSchema(pg, db));
+  } finally {
+    server?.stop();
+    fs.rmSync(tree, { recursive: true, force: true });
+  }
+}
+
 /** A cross-context reference toggles between checked and `unchecked`: the
  *  recorded chain drops the foreign key (rows stay, a dangling id is then
  *  accepted) and adds it back (refused over a dangling row, applied once the
@@ -1325,7 +1497,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_fkey', 'orders_depot_fkey')`,
+      `SELECT count(*) FROM pg_constraint WHERE conname IN ('orders_product_id_fkey', 'orders_depot_id_fkey')`,
     );
   const record = (name: string, src: string, flags = ""): string => {
     const dddPath = path.join(tree, "app.ddd");
@@ -1371,7 +1543,7 @@ export async function runFkToggleGate(): Promise<void> {
       "fktoggle",
       `INSERT INTO "catalog"."products" ("id", "name", "row_version") VALUES ('${lamp}', 'Lamp', 1); ` +
         `INSERT INTO "ordering"."depots" ("id", "name", "row_version") VALUES ('${lamp}', 'Hull', 1); ` +
-        `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") ` +
+        `INSERT INTO "ordering"."orders" ("id", "item", "product_id", "depot_id", "row_version") ` +
         `VALUES ('22222222-2222-4222-8222-222222222222', 'o1', '${lamp}', '${lamp}', 1)`,
     );
 
@@ -1388,7 +1560,7 @@ export async function runFkToggleGate(): Promise<void> {
     psql(
       pg,
       "fktoggle",
-      `INSERT INTO "ordering"."orders" ("id", "item", "product", "depot", "row_version") VALUES ` +
+      `INSERT INTO "ordering"."orders" ("id", "item", "product_id", "depot_id", "row_version") VALUES ` +
         `('33333333-3333-4333-8333-333333333333', 'o2', '99999999-9999-4999-8999-999999999999', '${lamp}', 1), ` +
         `('44444444-4444-4444-8444-444444444444', 'o3', '${lamp}', '99999999-9999-4999-8999-999999999999', 1)`,
     );

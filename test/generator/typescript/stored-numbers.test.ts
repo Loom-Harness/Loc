@@ -11,7 +11,7 @@ import {
   storedNumberFunctions,
 } from "../../../src/generator/typescript/numeric-codec.js";
 
-const ALL = new Set(["storedMoney", "storedDecimal", "finite", "storable"]);
+const ALL = new Set(["storedMoney", "storedDecimal", "finite", "sentExact", "sentNumber"]);
 
 class DomainError extends Error {
   static arithmeticOverflow(): DomainError {
@@ -23,7 +23,8 @@ interface Emitted {
   storedMoney(v: Decimal): string;
   storedDecimal(v: number): string;
   finite<T>(v: T): T;
-  storable<T extends object>(event: T): T;
+  sentExact(v: Decimal, precision: number, scale: number, field: string): string;
+  sentNumber(v: Decimal, precision: number, scale: number, field: string): number;
 }
 
 function emitted(): Emitted {
@@ -58,17 +59,18 @@ describe("the text a stored number takes (RS-49)", () => {
       expect(() => m.storedMoney(new Decimal(v)), v).toThrow(refused);
   });
 
-  it("refuses an event that holds one, at any depth, and answers any other as it is", () => {
-    const event = { type: "Rated", at: new Date(0), by: 1.5, none: null, all: [new Decimal("2")] };
-    expect(m.storable(event)).toBe(event);
-    for (const held of [
-      { by: Number.NaN },
-      { by: Number.POSITIVE_INFINITY },
-      { all: [1, Number.NEGATIVE_INFINITY] },
-      { rate: { by: Number.NaN } },
-      { pay: new Decimal("Infinity") },
-    ])
-      expect(() => m.storable({ type: "Rated", ...held })).toThrow(refused);
+  it("answers a number in its declared size, and none outside it", () => {
+    expect(m.sentExact(new Decimal("12.5"), 19, 4, "price")).toBe("12.5000");
+    expect(m.sentNumber(new Decimal("0.125"), 5, 2, "share")).toBe(0.12);
+    expect(m.sentNumber(new Decimal("-999.99"), 5, 2, "share")).toBe(-999.99);
+    for (const v of ["999.995", "-1000", "Infinity", "NaN"])
+      expect(() => m.sentNumber(new Decimal(v), 5, 2, "share"), v).toThrow(
+        /field 'share': .*5 digits/,
+      );
+    // The JSON number would be 19999999999999.98 only by luck of its last digit.
+    expect(() => m.sentNumber(new Decimal("19999999999999.98"), 15, 2, "sum")).toThrow(
+      "field 'sum'",
+    );
   });
 
   it("refuses a decimal that is not finite, and no finite one", () => {

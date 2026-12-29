@@ -59,16 +59,16 @@ describe("node (drizzle): tenant-scoped fold", async () => {
       .map(([, v]) => v)
       .join("\n");
     const totals = between(sql, `"totalses"`, ");");
-    expect(totals).toContain(`"tenant_id" TEXT NOT NULL`);
+    expect(totals).toContain(`"tenant_id" UUID NOT NULL`);
     // Absence check: tenancy is flat, the row carries no hierarchy-path column.
     expect(totals).not.toContain("data_key");
-    expect(totals).toMatch(/PRIMARY KEY \("tenant_id", "acct"\)/);
+    expect(totals).toMatch(/PRIMARY KEY \("tenant_id", "acct_id"\)/);
     expect(between(sql, `"bookingses"`, ");")).not.toContain("tenant_id");
   });
 
   it("the drizzle table carries the tenant column under a composite key", () => {
     const totals = between(schema, "export const totalses", "}));");
-    expect(totals).toContain(`tenantId: text("tenant_id").notNull(),`);
+    expect(totals).toContain(`tenantId: uuid("tenant_id").notNull(),`);
     expect(totals).toContain("primaryKey({ columns: [table.tenantId, table.acct] })");
     expect(between(schema, "export const bookingses", "});")).not.toContain("tenantId");
   });

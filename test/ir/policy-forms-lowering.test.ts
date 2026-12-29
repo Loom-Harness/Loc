@@ -17,7 +17,7 @@ const FOUNDED = `
 const system = (policy: string, founded = false) => `
 system S {
   roles { admin boss }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -99,7 +99,7 @@ describe("a delete is a write", () => {
   const guarded = (policy: string) => `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { enforcement: denyByDefault  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain M {
     tenancy using Org

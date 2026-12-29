@@ -97,7 +97,7 @@
   },
   "typing": {
     "unknown{no-rule}": {
-      "n": 1,
+      "n": 2,
       "why": "the seed row (`Org`): the pass has no rule for a seed row",
       "issue": "#6425"
     }

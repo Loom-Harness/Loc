@@ -163,6 +163,8 @@ function bootOptions(options) {
 
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
 function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, caller, authzLadder, seedFile, fileProbes, channelBoot, outboxDrain, inProcessInfra }) {
+  const decimalSetup = join(deplDir, "platform/lib/decimal-setup.ts");
+  const unitSetup = existsSync(decimalSetup) ? `import ${JSON.stringify(decimalSetup)};` : "";
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -326,7 +328,9 @@ export async function run() {
   }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
-    const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
+    // The project's vitest config loads the decimal setup before every suite.
+    const contents = ${J(unitSetup)} + "import " + JSON.stringify(uf) + ";";
+    const built = await esbuildBuild({ stdin: { contents, resolveDir: ${J(deplDir)}, loader: "ts" }, bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
     const harness = createHarness();
     globalThis.__loomUnit = harness;
     const mod = { exports: {} };

@@ -52,13 +52,13 @@ system S {
 /** A tenant system with one backend deployable whose `tenant:` clause and whose `test e2e` body are the slot under test. */
 const tenantSys = (tenant: string, e2e = ""): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D { tenancy using Org context C has handlers {
     aggregate Org has crud { name: string }
     aggregate Note is tenantOwned has crud { text: string }
     seed default raw { Org acme { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" } }
-    policy { write Org requires currentUser.tenantId == "root"  allow on Org when currentUser.tenantId == "root" }
+    policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1"  allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }
   } }
   api A has routes(of: D)
   storage pg { type: postgres }
@@ -346,7 +346,7 @@ system S {
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { friendship using T() } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
+      `system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org { friendship using T() } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
       "friendship",
     ),
   },

@@ -47,6 +47,7 @@ import {
   emitAuditEntrySchemas,
   emitObjectWithRefines,
   emitValueObjectSchema,
+  exactValueZod,
   isOptionalRequest,
   NO_RECORD_SCHEMAS,
   provenancedZod,
@@ -969,7 +970,7 @@ function zodForResponseInner(t: TypeIR): string {
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t))})`;
   switch (info.refKind) {
     case "primitive":
-      return RESPONSE_PRIMITIVE[info.primitive!];
+      return exactValueZod(t) ?? RESPONSE_PRIMITIVE[info.primitive!];
     case "id":
       return "z.string()";
     case "enum":

@@ -83,7 +83,7 @@ describe("node hand-written handler wrapper", () => {
       at("export type Quote"),
     );
     const order = [
-      "work.transaction(async (work) =>",
+      "work.calling(async (work) =>",
       "await placeOrderImpl(cmd, ctx)",
       "await work.raise(raisedBy(work.caller, workflowEvents));",
       "\n  });",
@@ -164,7 +164,7 @@ describe("node hand-written handler wrapper", () => {
     expect(gateAt).toBeGreaterThan(-1);
     expect(gateAt).toBeLessThan(callAt);
     // Before the unit of work: a denied caller opens no transaction.
-    expect(gateAt).toBeLessThan(text.indexOf(".transaction("));
+    expect(gateAt).toBeLessThan(text.indexOf(".calling("));
     // The plan's own (empty) gate list renders no gate.
     const plain = renderHatchWrapper(hatch, ctx, {
       handler: h,

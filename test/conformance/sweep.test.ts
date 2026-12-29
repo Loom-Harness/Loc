@@ -28,7 +28,7 @@ const BEHAVIORAL = join(__dirname, "..", "behavioral");
 const MODEL = `
 system Fake {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -352,7 +352,9 @@ describe("the attack sweep", () => {
     expect(r.notReached).toEqual([]);
     expect(r.unmarked).toEqual([]);
     expect(r.unlisted).toEqual(["GET /events"]);
-    expect(r.callers).toHaveLength(6);
+    expect(r.callers).toHaveLength(7);
+    // A signed-in user of no tenant asks too.
+    expect(r.callers.at(-1)).toMatch(/^nowhere/);
   });
 
   const PLANTS: readonly [Leak, string][] = [
@@ -880,7 +882,7 @@ describe("the attack sweep", () => {
     // gate, so a user who may not create a line can cause one (D-GATED-WRITES).
     // Six are the service-principal fixtures: public routes whose author runs the block
     // as a principal the gate admits.
-    { list: "known-leaks.json", leaks: 0, declared: 33 },
+    { list: "known-leaks.json", leaks: 0, declared: 34 },
     { list: "known-leaks.mikroorm.json", leaks: 0, declared: 26 },
   ])("$list may only shrink, and every leak in it names its issue", ({ list, ...ceiling }) => {
     const known = JSON.parse(readFileSync(join(BEHAVIORAL, list), "utf8")) as {
@@ -909,6 +911,15 @@ describe("the attack sweep", () => {
       table: "emps",
       segment: "emps",
     });
+  });
+
+  // The share's `partner: Org id?` is not a row of `aggregate Partner`, and `other`
+  // names no aggregate at all.
+  it("fills a reference whose name does not say its target with a row of it", async () => {
+    const source = join(__dirname, "../fixtures/corpus/tenant-links-sharing.ddd");
+    const f = await facts(readFileSync(source, "utf8").replace("__PLATFORM__", "node"));
+    const orgs = f.tables.find((t) => t.owner === "Org")!.table;
+    expect(f.misleading).toEqual({ tenant: orgs, other: orgs, partner: orgs });
   });
 
   it("says which answer came closest on a route nobody got into", async () => {

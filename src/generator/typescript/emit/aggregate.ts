@@ -58,6 +58,7 @@ import { gateForAnyPrincipal } from "../../../ir/util/row-scope.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
+import { MONEY_SIZE } from "../../../util/exact-decimal.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { isLong } from "../../_expr/js-long.js";
@@ -67,13 +68,12 @@ import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot, tsPrivate } from "../../_imports/ts.js";
-import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
-import { TS_NUMERIC } from "../numeric-codec.js";
+import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
   CALL_PART,
@@ -95,6 +95,7 @@ import {
   statementExprMarks,
   statementSubRegions,
   type TraceCtx,
+  tracedRule,
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
@@ -520,7 +521,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
 const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   int: () => "0",
   decimal: () => "0",
-  money: () => numericEncode(TS_NUMERIC, "money", "repo-read", "0"),
+  money: () => tsExact(MONEY_SIZE, "repo-read", "0"),
   bool: () => "false",
   string: () => '""',
   list: () => "[]",
@@ -1166,13 +1167,12 @@ function renderEntity(
   }
   if (tracked) fieldDecls.push("  private _touched$ = false;");
 
-  // When `--trace` is on, each invariant binds its boolean to a temp so
-  // both pass and fail outcomes log before the conditional throw fires
-  // off the same temp.  A guarded invariant logs only when its guard
+  // When `--trace` is on, each invariant logs its result, passed or
+  // failed (`tracedRule`).  A guarded invariant logs only when its guard
   // applies (so an inapplicable invariant doesn't pollute the stream).
   // Op context comes from the implicit `__op` parameter on the trace-on
   // signature of `_assertInvariants`.
-  const invariants = e.invariants.map((inv, i) => {
+  const invariants = e.invariants.map((inv) => {
     // The rule's floor text (`floorRuleText`) is the domain-floor detail — never its
     // source expression.
     const text = JSON.stringify(floorRuleText(inv));
@@ -1190,22 +1190,14 @@ function renderEntity(
         : `if (${tsNot(renderModuleExpr(inv.expr))})`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
-    const ok = `__holds_${i}`;
-    const traceLine = `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${ok} });`;
-    if (inv.guard) {
-      return [
-        `    if (${renderModuleExpr(inv.guard)}) {`,
-        `      const ${ok} = (${renderModuleExpr(inv.expr)});`,
-        `      ${traceLine}`,
-        `      if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
-        `    }`,
-      ].join("\n");
-    }
-    return [
-      `    const ${ok} = (${renderModuleExpr(inv.expr)});`,
-      `    ${traceLine}`,
-      `    if (!${ok}) throw new ${T.DomainError}(${exprSrc});`,
-    ].join("\n");
+    const check = tracedRule(
+      inv.guard ? "      " : "    ",
+      renderModuleExpr(inv.expr),
+      (passed) =>
+        `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${passed} });`,
+      `throw new ${T.DomainError}(${exprSrc})`,
+    );
+    return inv.guard ? `    if (${renderModuleExpr(inv.guard)}) {\n${check}\n    }` : check;
   });
 
   // Create-factory input — the create-input contract (`createInputFields`,
@@ -1271,9 +1263,8 @@ function renderEntity(
   // A principal-valued `onCreate` stamp is known before the create body runs,
   // and the body (and the events it emits) reads the field, so the factory
   // seeds it from the request principal.  Persist-time stamping writes the
-  // same value.  Without a create body the seed only matters for a field an
-  // invariant reads, or one with no type-correct placeholder of its own (a
-  // non-optional `X id`).
+  // same value, so without a create body only a field an invariant reads needs
+  // the seed.
   const stampsToCheck = e.isRoot && e.hasCreate && !e.eventSourced ? (e.checkedStamps ?? []) : [];
   const checkedFields = new Set(stampsToCheck.map((s) => s.field));
   const principalInit = new Map<string, string>();
@@ -1281,9 +1272,7 @@ function renderEntity(
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
-      const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
-      const needed = checkedFields.has(f.name) || (placeholder === "null" && !f.optional);
-      if (e.createBody.length === 0 && !needed) continue;
+      if (e.createBody.length === 0 && !checkedFields.has(f.name)) continue;
       principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
   }
@@ -1644,7 +1633,8 @@ function renderEntity(
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
                 `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
                 ...e.streamTenant.map(
-                  (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
+                  (m) =>
+                    `    this.${tsBackingSlot(m.field)} = meta.${m.field} as ${renderModuleType(e.fields.find((f) => f.name === m.field)!.type)};`,
                 ),
                 "  }",
                 "",

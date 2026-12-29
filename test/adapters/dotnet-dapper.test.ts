@@ -1249,7 +1249,7 @@ describe("dapper capability filters", () => {
 describe("dapper principal stamps + filters (auth)", () => {
   const AUTH_SRC = `
 system D {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     tenancy using Org
@@ -1462,7 +1462,7 @@ language Domain { term Customer { plural: Customers } }
 describe("dapper — authorization read scope", () => {
   const scoped = `
 system H {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   api A has routes(of: S)
   subdomain S {

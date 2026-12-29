@@ -1,7 +1,7 @@
 // TypeRef → `.ddd` source, shared by the structural printer (field and
 // parameter types) and the statement printer (`let x: T = e`).
 
-import type { TypeAtom, TypeRef } from "../generated/ast.js";
+import type { PrimitiveType, TypeAtom, TypeRef } from "../generated/ast.js";
 
 export function printTypeRef(node: TypeRef): string {
   // The head atom plus any anonymous `or`-union alternatives (P4).  A
@@ -10,6 +10,18 @@ export function printTypeRef(node: TypeRef): string {
   const alts = node.alternatives ?? [];
   if (alts.length === 0) return head;
   return [head, ...alts.map(printTypeAtom)].join(" or ");
+}
+
+/** A primitive with the arguments it was written with. */
+export function printPrimitive(base: PrimitiveType): string {
+  const args =
+    base.name === "bytes"
+      ? base.max === undefined
+        ? []
+        : [{ name: base.argName, value: base.max }]
+      : base.size;
+  if (args.length === 0) return base.name;
+  return `${base.name}(${args.map((a) => (a.name ? `${a.name}: ${a.value}` : `${a.value}`)).join(", ")})`;
 }
 
 /** Print one type atom — `base` plus the postfix generic carriers (P3:
@@ -21,10 +33,7 @@ export function printTypeAtom(node: TypeRef | TypeAtom): string {
   let s: string;
   switch (base.$type) {
     case "PrimitiveType":
-      s =
-        base.max === undefined
-          ? base.name
-          : `${base.name}(${base.argName ? `${base.argName}: ` : ""}${base.max})`;
+      s = printPrimitive(base);
       break;
     case "SlotType":
       s = "slot";

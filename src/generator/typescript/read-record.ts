@@ -676,7 +676,7 @@ export function renderReadRecorder(
   const owner = ctx.aggregates.some(
     (a) => a.name === AUDIT_ENTRY_AGGREGATE && tenantField(a) !== undefined,
   )
-    ? `row.tenant ?? work.caller.tenant ?? ""`
+    ? `row.tenant ?? work.caller.tenant ?? null`
     : undefined;
   const rowType = appendedRowsType(targets, ctx);
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
@@ -754,9 +754,8 @@ function observerLines(
 
 const guardOf = (e: ExprIR): string => renderModuleExpr(e, { thisName: "this" });
 
-/** The write of what the observers left.  Audit entries alone are one INSERT.
- *  Any other row is an insert of its own, and an event goes with the rows, so
- *  those share a transaction. */
+/** The write of what the observers left, and the events that go with it.  The request
+ *  that read may only read, so it is not written in its transaction. */
 function writeLines(
   targets: readonly string[],
   raises: boolean,
@@ -766,10 +765,8 @@ function writeLines(
     targets.length === 0
       ? []
       : appendedWriteLines(targets, ctx, `read observer of ${ctx.name}`, OBSERVER_APPENDED);
-  if (!raises && targets.every((t) => t === AUDIT_ENTRY_AGGREGATE))
-    return rows.map((l) => `    ${l}`);
   return [
-    "    await work.transaction(async (work) => {",
+    "    await work.recording(async (work) => {",
     ...rows.map((l) => `      ${l}`),
     ...(raises ? [`      await work.raise(${T.raisedBy}(work.caller, ${RAISED}));`] : []),
     "    });",

@@ -1,3 +1,5 @@
+// An answer read from a snapshot older than its mark is not stored (D-REQUEST-TX).
+
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { IN_MEMORY_CACHE_MAX_ENTRIES } from "../../../src/ir/plan/cache.js";
@@ -26,6 +28,8 @@ type Module = {
   read(
     id: string,
     scope: string,
+    /** "open": a `work` whose transaction is. */
+    work?: string,
   ): Promise<{ answer: { wire: unknown } | undefined; mark: string | undefined }>;
   write(
     id: string,
@@ -64,7 +68,7 @@ async function loadThingCache(
   // wraps) are stubbed: the store and the cache are what is under test.
   const body = source.replace(/^import [^;]*;$/gm, "");
   const stubs =
-    "const requestLog = () => ({ warn() {} });\nlet minted = 0; const randomUUID = () => `m${++minted}`;\n";
+    "const requestLog = () => ({ warn() {} });\nlet minted = 0; const randomUUID = () => `m${++minted}`;\nconst hasOpened = (work) => work === 'open';\n";
   const js = ts.transpileModule(stubs + body, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
@@ -145,6 +149,21 @@ describe.each([
   beforeEach(() => {
     FakeRedis.values.clear();
     FakeRedis.down = false;
+  });
+
+  it("keeps out the answer of a request whose transaction was open before the lookup", async () => {
+    const { module } = await loadThingCache(src, FakeRedis);
+    // Its snapshot is of before this write, the mark of after it.
+    await module.evict("a");
+    const late = await module.read("a", "[]", "open");
+    await module.write("a", "[]", late.mark, `{"n":"old"}`, null);
+    expect((await module.read("a", "[]")).answer).toBeUndefined();
+    // An answer stored already is as good for it as for any other request.
+    await module.write("a", "[]", (await module.read("a", "[]")).mark, `{"n":"new"}`, null);
+    expect((await module.read("a", "[]", "open")).answer).toEqual({
+      wire: { n: "new" },
+      etag: null,
+    });
   });
 
   it("keeps out the answer of a read that loaded the row before it", async () => {

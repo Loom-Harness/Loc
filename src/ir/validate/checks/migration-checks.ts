@@ -242,60 +242,9 @@ function sqlExprFamily(e: ExprIR): string | undefined {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Table placement on the unqualified-SQL adapters.
-//
-// Every persistence adapter applies the phase-⑨ migration chain, which routes
-// a context's tables into its binding's Postgres schema (`snake(<context>)` by
-// default, or the binding's `schema:`).  Dapper and MikroORM name their tables
-// UNQUALIFIED and reach them through the connection's `search_path`, which
-// places a schema but cannot apply a `tablePrefix:` — a rename their SQL never
-// applies, so the migrations would create prefixed tables no statement reads.
-// That one request is refused, scoped to the adapter: `persistence: efcore` /
-// `drizzle` on the same platform honour it.
-// ---------------------------------------------------------------------------
-
-/** The adapters whose repositories name tables unqualified and unprefixed. */
+/** The adapters whose repositories name tables without their schema; the
+ *  connection's `search_path` reaches it. */
 export const UNQUALIFIED_SQL_ADAPTERS = new Set(["dapper", "mikroorm"]);
-
-export function validateTablePrefixSupport(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
-  for (const sys of loom.systems) {
-    for (const dep of sys.deployables) {
-      if (!dep.persistence || !UNQUALIFIED_SQL_ADAPTERS.has(dep.persistence)) continue;
-      // Bindings that put tables on disk: a `cache` / `replica` binding
-      // carries no aggregate tables.
-      const asking = sys.dataSources.find(
-        (d) =>
-          (d.kind === "state" || d.kind === "eventLog") &&
-          dep.dataSourceNames.includes(d.name) &&
-          dep.contextNames.includes(d.contextName) &&
-          d.tablePrefix !== undefined,
-      );
-      if (!asking) continue;
-      const params = {
-        name: dep.name,
-        binding: asking.name,
-        asked: `tablePrefix: "${asking.tablePrefix}"`,
-      };
-      const source = `${sys.name}/${dep.name}`;
-      if (dep.persistence === "dapper") {
-        diags.push({
-          severity: "error",
-          code: "loom.dapper-unsupported",
-          message: diagMessage("loom.dapper-unsupported#schema-ignored", params),
-          source,
-        });
-      } else {
-        diags.push({
-          severity: "error",
-          code: "loom.mikroorm-unsupported",
-          message: diagMessage("loom.mikroorm-unsupported#schema-ignored", params),
-          source,
-        });
-      }
-    }
-  }
-}
 
 /** The optional sibling fields whose NULL a backfill expression can return
  *  unchanged — empty when the expression always yields a value.  Mirrors the

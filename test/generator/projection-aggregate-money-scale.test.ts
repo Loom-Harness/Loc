@@ -90,14 +90,14 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
     // `"0"` for the empty table where money's zero is `"0.0000"`.
     expect(src).not.toContain(`String(row?.revenue`);
     expect(src).toContain(
-      `new Decimal(row?.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+      `sentExact(new Decimal(row?.revenue ?? 0), 19, ${MONEY_WIRE_SCALE}, "revenue")`,
     );
     expect(src).toContain(
-      `new Decimal(row?.biggest ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+      `sentExact(new Decimal(row?.biggest ?? 0), 19, ${MONEY_WIRE_SCALE}, "biggest")`,
     );
     // Grouped arm — same treatment off the per-group row.
     expect(src).toContain(
-      `new Decimal(r.revenue ?? 0).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+      `sentExact(new Decimal(r.revenue ?? 0), 19, ${MONEY_WIRE_SCALE}, "revenue")`,
     );
     // Emitting the call without the import is a TS2304.
     expect(src).toContain(`import Decimal from "decimal.js";`);
@@ -159,7 +159,7 @@ describe("money aggregate — the fixed wire scale, all five backends (#2549)", 
   it("pins a money grouping KEY at the same scale on all five backends", async () => {
     const node = file(await build("node"), "host/query-projections.wire.ts");
     expect(node).toContain(
-      `total: new Decimal(r.total).toFixed(${MONEY_WIRE_SCALE}, Decimal.ROUND_HALF_EVEN)`,
+      `total: sentExact(new Decimal(r.total), 19, ${MONEY_WIRE_SCALE}, "total")`,
     );
     expect(node).not.toContain("total: String(r.total)");
 

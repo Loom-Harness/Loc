@@ -59,7 +59,7 @@ export const STREAM_TENANT_METADATA = metadataIn(RUNTIME_ROW_TENANT);
  *  carries, under the aggregate's own field name: the tenancy read restriction
  *  lowers over the log unchanged. */
 export function streamTenantMetadata(
-  agg: Pick<AggregateIR, "name" | "fields">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities">,
 ): readonly StreamTenantMetadataField[] {
   return metadataIn(tenantFieldName(agg));
 }

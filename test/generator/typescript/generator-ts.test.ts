@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { NodeFileSystem } from "langium/node";
 import { describe, expect, it } from "vitest";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
@@ -255,19 +256,15 @@ language Domain { term Cart { plural: Carts } }
       // first op should appear (defensive: the example may rename
       // operations, but at minimum one literal label must be threaded).
       expect(orderDomain).toMatch(/this\._assertInvariants\("[a-zA-Z][a-zA-Z0-9]*"\);/);
-      // Invariant body: boolean bound, traced, then conditional throw.
-      expect(orderDomain).toMatch(/const holds\d* = \(/);
+      // Invariant body: both outcomes log, the failed one before the throw.
       expect(orderDomain).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "invariant_evaluated", aggregate: "Order(Line)?", op: operation, expr: "[^"]+", passed: holds\d* \}\)/,
+        /requestLog\(\)\.trace\(\{ event: "invariant_evaluated", aggregate: "Order(Line)?", op: operation, expr: "[^"]+", passed: false \}\);\n\s+throw new DomainError\(.+\n\s+\}\n\s+requestLog\(\)\.trace\(\{ event: "invariant_evaluated", .+ passed: true \}\)/,
       );
-      expect(orderDomain).toMatch(/if \(!holds\d*\) throw new DomainError\(/);
       // A GUARDED invariant logs ONLY when the guard applies — the
-      // `if (this._status === …) {` body wraps the const+trace+throw
+      // `if (this._status === …) {` body wraps the check+trace+throw
       // (so an inapplicable invariant doesn't pollute the stream).
       // sales.ddd's Order has `invariant lines.count > 0 when status == Confirmed`.
-      expect(orderDomain).toMatch(
-        /if \(this\._status === OrderStatus\.Confirmed\) \{\n\s+const holds\d* =/,
-      );
+      expect(orderDomain).toMatch(/if \(this\._status === OrderStatus\.Confirmed\) \{\n\s+if \(!/);
     });
 
     it("--trace on: success responses bind the payload + emit wire_out before the answer", async () => {
@@ -396,14 +393,11 @@ language Domain { term Cart { plural: Carts } }
       expect(orderDomain).toMatch(
         /requestLog\(\)\.trace\(\{ event: "value_computed", aggregate: "Order", field: "[a-z]+", value: this\._[a-z]+ \}\)/,
       );
-      // precondition_evaluated — boolean bound to a temp so BOTH pass
-      // and fail outcomes log, then the conditional throw fires off the
-      // same temp.
-      expect(orderDomain).toMatch(/const holds\d* = \(/);
+      // precondition_evaluated — both outcomes log, the failed one before
+      // the throw.
       expect(orderDomain).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "precondition_evaluated", aggregate: "Order", op: "[a-zA-Z]+", expr: "[^"]+", passed: holds\d* \}\)/,
+        /if \(.+\) \{\n\s+requestLog\(\)\.trace\(\{ event: "precondition_evaluated", aggregate: "Order", op: "[a-zA-Z]+", expr: "[^"]+", passed: false \}\);\n\s+throw new DomainError\(.+\n\s+\}\n\s+requestLog\(\)\.trace\(\{ event: "precondition_evaluated", .+ passed: true \}\)/,
       );
-      expect(orderDomain).toMatch(/if \(!holds\d*\) throw new DomainError\(/);
     });
 
     it("health + ready probes emit health_ok / db_error / health_degraded via the request logger", async () => {
@@ -944,7 +938,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     );
     expect(wf).toMatch(/await work\.raise\(raisedBy\(work\.caller, workflowEvents\)\);/);
     // The transaction opens at the first send, after the precondition.
-    expect(wf.indexOf("work.transaction(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
+    expect(wf.indexOf("work.join(")).toBeGreaterThan(wf.indexOf("if (!(amount > 0))"));
 
     // http/index.ts mounts /workflows.
     const httpIndex = files.get("host/app.ts")!;
@@ -976,10 +970,10 @@ language Domain { term Customer { plural: Customers } }
 `;
     const files = await generateBackendFromSource(src, "node");
     const wf = workflowText(files);
-    expect(wf).toMatch(/await work\.transaction\(async \(work\) => \{/);
+    expect(wf).toMatch(/await work\.join\(async \(work\) => \{/);
     // The command runs on the transaction.
     const send = wf.indexOf("dispatchAddCredit(work,");
-    expect(send).toBeGreaterThan(wf.indexOf("work.transaction(async"));
+    expect(send).toBeGreaterThan(wf.indexOf("work.join(async"));
   });
   it("emits <Vo>Schema / <Enum>Schema declarations for value-object + enum workflow params", async () => {
     // Regression for the Banking-system "Bundle import failed:
@@ -1101,7 +1095,7 @@ language Domain { term Customer { plural: Customers } }
     expect(wf.match(/\}, "(serializable|re[^"]*)"\);/g)?.length).toBe(4);
     // The `plain` route still has the transaction wrapper, just without the option.
     expect(wf).toMatch(/operationId: "startPlain"/);
-    expect(wf).toMatch(/await work\.transaction\(async \(work\) =>/);
+    expect(wf).toMatch(/await work\.join\(async \(work\) =>/);
   });
 
   it("Drizzle schema emits the migration's FK indexes, not find-filter ones", async () => {
@@ -1143,7 +1137,9 @@ language Domain { term Customer { plural: Customers } }
       const sys = theSystem(loom);
       const dep = sys.deployables.find((d) => d.platform === "node")!;
       const contexts = sys.subdomains.flatMap((m) => m.contexts);
-      return generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys });
+      return withColumnNaming("reference-id", () =>
+        generateTypeScriptForContexts(contexts, HONO_PINS, { deployable: dep, sys }),
+      );
     }
 
     const SRC_AUTH_REQUIRED = `

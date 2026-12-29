@@ -1,0 +1,456 @@
+{
+  "case": "number-widths-in-queries",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/meters/big-is?q=2",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        }
+      ]
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/meters/big-over?q=1.5",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        }
+      ]
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/meters/big-over?q=0.5",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        },
+        {
+          "big": "1",
+          "id": "<volatile:key>",
+          "name": "b",
+          "share": null,
+          "small": 7,
+          "wide": null
+        }
+      ]
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/meters/small-is?q=7",
+      "status": 200,
+      "body": [
+        {
+          "big": "1",
+          "id": "<volatile:key>",
+          "name": "b",
+          "share": null,
+          "small": 7,
+          "wide": null
+        }
+      ]
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/meters/small-is?q=3000000000",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/meters/small-is-not?q=3000000000",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        },
+        {
+          "big": "1",
+          "id": "<volatile:key>",
+          "name": "b",
+          "share": null,
+          "small": 7,
+          "wide": null
+        }
+      ]
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/meters/wide-is?q=5",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        }
+      ]
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/meters/wide-is?q=5.5",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/meters/wide-is",
+      "status": 200,
+      "body": [
+        {
+          "big": "1",
+          "id": "<volatile:key>",
+          "name": "b",
+          "share": null,
+          "small": 7,
+          "wide": null
+        }
+      ]
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/meters/constants",
+      "status": 200,
+      "body": [
+        {
+          "big": "2",
+          "id": "<volatile:key>",
+          "name": "a",
+          "share": 2,
+          "small": 2,
+          "wide": "5"
+        }
+      ]
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/checks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/checks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/checks/metered?q=1.5",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "name": "a",
+          "passed": 0
+        }
+      ]
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_int",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_int",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/checks/{id}/match_int",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_long",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_long",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/checks/{id}/match_long",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_decimal",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_decimal",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/checks/{id}/match_decimal",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/checks/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "name": "a",
+        "passed": 3
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/meters/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/meters/{id}",
+      "status": 200,
+      "body": {
+        "big": "4",
+        "id": "<volatile:key>",
+        "name": "b",
+        "share": null,
+        "small": 7,
+        "wide": null
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/meters/big-over?q=2.5",
+      "status": 200,
+      "body": [
+        {
+          "big": "4",
+          "id": "<volatile:key>",
+          "name": "b",
+          "share": null,
+          "small": 7,
+          "wide": null
+        }
+      ]
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/checks/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/checks/metered?q=2.5",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 27,
+      "method": "DELETE",
+      "path": "/api/meters/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/meters",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "big": "4",
+            "id": "<volatile:key>",
+            "name": "b",
+            "share": null,
+            "small": 7,
+            "wide": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 29,
+      "method": "DELETE",
+      "path": "/api/checks/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/checks",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "a",
+            "passed": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 31,
+      "method": "PATCH",
+      "path": "/api/meters",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/meters",
+        "instance": "/api/meters",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/meters",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/meters",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/checks/{id}/match_int",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "q is required",
+            "pointer": "/q"
+          }
+        ],
+        "instance": "/api/checks/{id}/match_int",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

@@ -13,7 +13,7 @@
 // The deployable platform is substituted per leg.
 system RegistryRung {
   roles { admin agent clerk support }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Ops {
@@ -72,41 +72,41 @@ system RegistryRung {
   }
 
   test e2e "support reads every tenant's registry row; a clerk reads none" against d {
-    as { id: "root", tenantId: "acme", role: "admin", permissions: [] }
+    as { id: "root", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin", permissions: [] }
     let acme = SalesApi.createOrg(name: "Acme")
     let globex = SalesApi.createOrg(name: "Globex")
     expect(SalesApi.listOrgs().total).toBe(0)
     expect(SalesApi.getOrgById(id: globex.id)).toThrow(404)
 
-    as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support", permissions: ["ops.manage"] }
     expect(SalesApi.listOrgs().total).toBe(2)
     expect(SalesApi.getOrgById(id: globex.id).name).toBe("Globex")
 
     // The write rung: support renames another tenant's row; a clerk cannot.
     SalesApi.updateOrg(id: acme.id, name: "Acme Ltd")
     expect(SalesApi.getOrgById(id: acme.id).name).toBe("Acme Ltd")
-    as { id: "cleo", tenantId: "acme", role: "clerk", permissions: [] }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     expect(SalesApi.updateOrg(id: acme.id, name: "Hijack")).toThrow(403)
     // A support caller reads every tenant's registry row through the rung, not
     // the permission: without the role the rung admits nothing.
-    as { id: "pat", tenantId: "acme", role: "clerk", permissions: ["ops.manage"] }
+    as { id: "pat", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["ops.manage"] }
     expect(SalesApi.listOrgs().total).toBe(0)
     // The rung also asks for a permission: it opens the reads, not the write.
-    as { id: "tess", tenantId: "acme", role: "clerk", permissions: ["ops.tenantsRead"] }
+    as { id: "tess", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: ["ops.tenantsRead"] }
     expect(SalesApi.listOrgs().total).toBe(2)
     expect(SalesApi.getOrgById(id: globex.id).name).toBe("Globex")
     expect(SalesApi.updateOrg(id: acme.id, name: "Hijack")).toThrow(403)
 
     // The access records are the agent's to read: support is refused.
     expect(SalesApi.accesses()).toThrow(403)
-    as { id: "ada", tenantId: "acme", role: "agent", permissions: [] }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent", permissions: [] }
     expect(SalesApi.accesses().total).toBe(0)
   }
 
   test e2e "every tenant's customers are read in code, behind the permission" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk", permissions: [] }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let a1 = SalesApi.createCustomer(name: "Ann")
-    as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
     let g1 = SalesApi.createCustomer(name: "Gus")
 
     // Each clerk reads only its own tenant's customers, and not the handler.
@@ -116,7 +116,7 @@ system RegistryRung {
 
     // Support reads every tenant's customers through the handler only: the
     // scaffolded reads keep the floor.
-    as { id: "sam", tenantId: "acme", role: "support", permissions: ["ops.manage"] }
+    as { id: "sam", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "support", permissions: ["ops.manage"] }
     expect(SalesApi.everyOrgCustomers().length).toBe(2)
     expect(SalesApi.listCustomers().total).toBe(1)
     expect(SalesApi.getCustomerById(id: g1.id)).toThrow(404)
@@ -124,7 +124,7 @@ system RegistryRung {
     // Writes keep the floor for support too: only the owning tenant changes a row.
     expect(SalesApi.updateCustomer(id: g1.id, name: "Gail")).toThrow(404)
     expect(SalesApi.destroyCustomer(id: g1.id)).toThrow(404)
-    as { id: "bob", tenantId: "globex", role: "clerk", permissions: [] }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
     SalesApi.updateCustomer(id: g1.id, name: "Gail")
     expect(SalesApi.getCustomerById(id: g1.id).name).toBe("Gail")
     SalesApi.destroyCustomer(id: g1.id)

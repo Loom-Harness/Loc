@@ -51,6 +51,8 @@ interface Client {
   end(): Promise<void>;
   /** The server process behind the connection, as the server named it. */
   processID?: number | null;
+  /** Gives it back to the pool.  Set for as long as somebody holds it. */
+  release?: (err?: unknown) => void;
 }
 interface PoolOptions {
   keepAlive?: boolean;
@@ -141,6 +143,30 @@ function watchUnanswered(pool: Pool): (client: Client) => void {
   };
 }
 
+/** Give each connection that ends back to the pool, whether or not its holder does.
+ *  MikroORM's transaction (kysely's) gives one back only once its COMMIT or ROLLBACK has
+ *  succeeded, and on a connection that is gone neither does: the pool would count it for
+ *  good, and hand out none once it had lost as many as it holds. */
+function givesBackLost(): { held(client: Client | undefined): void; ended(client: Client): void } {
+  const holders = new WeakMap<Client, () => void>();
+  return {
+    held(client) {
+      const release = client?.release;
+      if (client === undefined || release === undefined) return;
+      let gone = false;
+      client.release = (err) => {
+        holders.delete(client);
+        if (!gone) release(err);
+      };
+      holders.set(client, () => {
+        client.release!(true);
+        gone = true;
+      });
+    },
+    ended: (client) => holders.get(client)?.(),
+  };
+}
+
 /** Watch a `pg` pool: a connection it cannot give out fails as
  *  `DatabaseUnavailable`, each changing statement is noted on its request, and a
  *  connection that is lost fails the work on it, and only that. */
@@ -149,6 +175,7 @@ export function watchDatabase<P extends object>(watched: P): P {
   pool.options.keepAlive = true;
   pool.options.keepAliveInitialDelayMillis = KEEP_ALIVE_MS;
   const unanswered = watchUnanswered(pool);
+  const lost = givesBackLost();
   pool.on("connect", (client) => {
     // `pg-pool` listens on idle connections only.  One that drops while its
     // transaction waits for something else would end the process; the
@@ -157,6 +184,7 @@ export function watchDatabase<P extends object>(watched: P): P {
     client.on("error", (err) => {
       if (err instanceof Error) Object.assign(err, { connectionLost: true });
     });
+    client.on("end", () => lost.ended(client));
     unanswered(client);
     const query = client.query.bind(client);
     client.query = (...args) => {
@@ -168,9 +196,15 @@ export function watchDatabase<P extends object>(watched: P): P {
   const connect = pool.connect.bind(pool);
   pool.connect = (taken) => {
     if (taken === undefined) {
-      return connect()?.catch((err: unknown) => {
-        throw new DatabaseUnavailable(err);
-      });
+      return connect()?.then(
+        (client) => {
+          lost.held(client as Client | undefined);
+          return client;
+        },
+        (err: unknown) => {
+          throw new DatabaseUnavailable(err);
+        },
+      );
     }
     // A caller that waited is called back from the request that gave its
     // connection back, so it is put into its own request again.

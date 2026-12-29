@@ -286,8 +286,8 @@ export function sourceTypesForSurfaceKind(kind: DataSourceKind): string[] {
 }
 
 /** A relational store is one offering the `database` kind over the
- *  `sql` interface — the set the `schema` / `tablePrefix` /
- *  `isolationLevel` knobs apply to. */
+ *  `sql` interface — the set the `schema` / `isolationLevel`
+ *  knobs apply to. */
 export function isRelational(sourceType: string): boolean {
   return REGISTRY.get(sourceType)?.supports.database?.interfaces.has("sql") ?? false;
 }

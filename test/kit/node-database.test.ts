@@ -15,13 +15,17 @@ class FakePool {
   up = true;
   wait = false;
   readonly parked: (() => void)[] = [];
+  release?: (err?: unknown) => void;
   options: { keepAlive?: boolean; keepAliveInitialDelayMillis?: number } = {};
   private readonly listeners: ((client: unknown) => void)[] = [];
   on(_event: "connect", listener: (client: unknown) => void) {
     this.listeners.push(listener);
   }
   connect(taken?: Taken): Promise<{ query(text: unknown): Promise<string> }> | undefined {
-    const client = Object.assign(new EventEmitter(), { query: async () => "ok" });
+    const client = Object.assign(new EventEmitter(), {
+      query: async () => "ok",
+      release: this.release,
+    });
     const failure = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
     if (this.up) for (const listen of this.listeners) listen(client);
     if (!taken) return this.up ? Promise.resolve(client) : Promise.reject(failure);
@@ -128,6 +132,34 @@ describe("node kit: a database connection that is lost", () => {
     expect(() =>
       client.emit("error", new Error("Connection terminated unexpectedly")),
     ).not.toThrow();
+  });
+
+  it("goes back to the pool when its holder never gives it back, and once", async () => {
+    const pool = watchDatabase(new FakePool());
+    type Held = EventEmitter & { release(err?: unknown): void };
+    const taken = async (): Promise<[Held, unknown[]]> => {
+      const back: unknown[] = [];
+      pool.release = (err) => {
+        // As `pg-pool` does for a second release.
+        if (back.length > 0) throw new Error("already released");
+        back.push(err);
+      };
+      return [(await pool.connect()) as unknown as Held, back];
+    };
+    // A transaction whose COMMIT failed on it: nobody releases it.
+    const [dropped, back] = await taken();
+    dropped.emit("end");
+    expect(back).toEqual([true]);
+    // A holder that does release it afterwards is not told off for it.
+    dropped.release();
+    expect(back).toEqual([true]);
+    // One given back earlier, which ends while it is idle, is not its holder's any more.
+    const [idle, given] = await taken();
+    idle.release();
+    idle.emit("end");
+    expect(given).toEqual([undefined]);
+    // The pool's own refusal of a second release still reaches a holder.
+    expect(() => idle.release()).toThrow("already released");
   });
 
   it("is asked for when it is silent, so a host that vanished is noticed", () => {

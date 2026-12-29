@@ -100,14 +100,15 @@ function overrideLines(
     tsNamed(repositoryModule(AUDIT_ENTRY_AGGREGATE), `${AUDIT_ENTRY_AGGREGATE}Repository`),
   );
   const handle = usingMikro
-    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork()`
+    ? `${kit("sqlOf")}<${TT.EntityManager}>(db).fork({ keepTransactionContext: true })`
     : `${kit("sqlOf")}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(db)`;
   const held = tenantField(store) !== undefined;
   return [
     "/** Record that the running command entered the tenant of the current frame.  The",
     " *  entry is kept when the command rolls back. */",
     `export function ${RECORD_OVERRIDE}(): void {`,
-    `  const tenant = ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? "";`,
+    `  const tenant = ${ref(tsNamed(authModule("middleware"), "currentEventOrigin"))}()?.tenant ?? null;`,
+    "  if (tenant === null) return;",
     `  const { name, id } = ${command("currentCommand")}();`,
     `  const input = {`,
     `    ...${command("auditFrame")}(),`,

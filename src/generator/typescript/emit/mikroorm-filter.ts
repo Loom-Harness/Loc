@@ -16,16 +16,11 @@ import type {
   EnrichedBoundedContextIR,
   ExprIR,
 } from "../../../ir/types/loom-ir.js";
-import { orientComparison } from "../../../ir/util/comparison-operands.js";
-import {
-  idColumnVsOperatingTenant,
-  idColumnVsTenantColumn,
-} from "../../../ir/util/current-tenant.js";
+import { type OrientedComparison, orientComparison } from "../../../ir/util/comparison-operands.js";
 import { type ListMembership, listMembership } from "../../../ir/util/list-membership.js";
 import { isParamTerm } from "../../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../../ir/util/principal-term.js";
 import { refCollectionFieldName } from "../../../ir/util/ref-collection.js";
-import { guidFromStringSelfScope } from "../../../ir/util/tenant-stance.js";
 import { intrinsicFor, intrinsicKey, isQueryableBoolIntrinsic } from "../../../util/intrinsics.js";
 import { nestedKey, snake } from "../../../util/naming.js";
 import { jsLongLiteral } from "../../_expr/js-long.js";
@@ -36,21 +31,17 @@ import { QueryEmissionRefusal, refuseOutOfVocabulary } from "../../_expr/target.
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { isReservedIdent } from "../../sql-reserved.js";
 import {
+  castOperand,
+  columnOperand,
   columnTypeOf,
   filterListOperand,
-  filterOperand,
-  integerOperand,
-  isTextOperandColumn,
   mayBeNull,
+  wideningCast,
 } from "../filter-operand.js";
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import {
-  GUID_CLAIM_RE_LITERAL,
-  hostedAggregatesWith,
-  renderParamTerm,
-} from "../repository-find-predicate.js";
+import { hostedAggregatesWith, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
@@ -389,6 +380,8 @@ function comparisonEntry(
   const oriented = orientComparison(e.op, e.left, e.right, isColumnSide);
   if (oriented === null)
     throw new Error("mikroorm: unsupported find predicate (neither operand is this.<field>)");
+  const cast = castEntry(oriented, acc, root);
+  if (cast !== null) return cast;
   const col = thisFieldColumn(oriented.column);
   if (col === null || orderingCollatesByCodePoint(e)) {
     // …unless the column side is an intrinsic over a column, or a collated
@@ -411,21 +404,38 @@ function comparisonEntry(
   return `${col}: { ${op}: ${rhs} }`;
 }
 
+/** `column <op> value` where the value is the wider number (`wideningCast`): a
+ *  raw entry, because a FilterQuery value has no place for the cast. */
+function castEntry(
+  { op, column, value }: OrientedComparison<ExprIR>,
+  acc: string,
+  root: FilterRoot | undefined,
+): string | null {
+  const cast = wideningCast(column, value);
+  const rawOp = RAW_COMPARE_OP[op];
+  const params: string[] = [];
+  const sql = cast && rawOp ? mikroColumnSql(column, params, acc, root) : null;
+  if (!cast || sql === null) return null;
+  const bare = filterValue(value, acc);
+  const given =
+    value.kind === "literal" ? JSON.stringify(value.value) : castOperand(cast, bare, false);
+  const entry = rawEntry({ sql: `${sql} ${rawOp} ?::${cast}`, params: [...params, given] }, "[]");
+  if (!mayBeNull(value)) return entry;
+  // A null value is `IS [NOT] NULL` under an equality; ordered against null no row matches.
+  const onNull = rawEntry(
+    { sql: op === "==" ? `${sql} is null` : op === "!=" ? `${sql} is not null` : "1 = 0", params },
+    "[]",
+  );
+  return `...(${bare} == null ? { ${onNull} } : { ${entry} })`;
+}
+
 /** A value compared with a column, in the form the row's property takes
  *  (`../filter-operand.ts`).  A literal is spelled as the column holds it, and
  *  `null` / an absent optional stays null (`IS NULL`). */
 function boundValue(value: ExprIR, rendered: string, column: ExprIR): string {
   if (value.kind === "paren") return boundValue(value.inner, rendered, column);
   const type = columnTypeOf(column);
-  if (!type) return rendered;
-  const integer = integerOperand(type, value, rendered, mayBeNull(value));
-  if (integer) return integer;
-  if (!isTextOperandColumn(type)) return rendered;
-  if (value.kind === "literal") {
-    // A `money` / `decimal` literal is spelled as a bare number.
-    return value.lit === "null" ? rendered : JSON.stringify(value.value);
-  }
-  return filterOperand(type, rendered, mayBeNull(value));
+  return type ? columnOperand(type, value, rendered, mayBeNull(value)) : rendered;
 }
 
 /** The list of a membership test, each value in the form the column takes. */
@@ -563,12 +573,6 @@ function predicateEntry(
   aggs: readonly EnrichedAggregateIR[],
 ): string {
   const inner = e.kind === "paren" ? e.inner : e;
-  // Registry self-scope against a `string` tenancy claim (M-T3.7(c)) — the
-  // MikroORM twin of the drizzle guard.  Binding the raw claim to a `uuid`
-  // column makes Postgres reject the statement (`invalid input syntax for type
-  // uuid`), so a malformed claim answers an ordinary bad token with a 500.
-  // `{ id: null }` is MikroORM's `id IS NULL`, which no NOT NULL primary key
-  // matches — the same empty read a foreign-but-well-formed claim gives.
   // Authorization/tenancy filter sentinels (M-T9.9).  A DISCRIMINATED node, so
   // a missing arm here is a `tsc` error rather than a fall-through to the
   // `unsupported find predicate` throw at the bottom of this function — which
@@ -576,14 +580,6 @@ function predicateEntry(
   // the whole point of giving the sentinel its own `ExprIR.kind`.
   if (inner.kind === "authz-filter") return authzFilterEntry(inner);
   if (inner.kind === "exists") return existsEntry(inner, acc, aggs, root);
-  if (idColumnVsOperatingTenant(inner) || idColumnVsTenantColumn(inner)) {
-    return rawPredicateEntry(inner, acc, aggs, root);
-  }
-  const selfScope = guidFromStringSelfScope(inner);
-  if (selfScope) {
-    const claim = `${acc}.${selfScope.claim}`;
-    return `id: ${GUID_CLAIM_RE_LITERAL}.test(${claim}) ? ${claim} : null`;
-  }
   const boolCol = booleanColumnName(inner);
   if (boolCol) return `${boolCol}: true`;
   if (inner.kind === "unary" && inner.op === "!") {
@@ -823,21 +819,6 @@ function existsEntry(
   return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
 }
 
-/** A predicate with no FilterQuery spelling, as one raw fragment over the
- *  root alias (see `existsEntry`). */
-function rawPredicateEntry(
-  e: ExprIR,
-  acc: string,
-  aggs: readonly EnrichedAggregateIR[],
-  root: FilterRoot | undefined,
-): string {
-  const scope: ExistsSqlScope = { outer: "${a}", root, rows: new Map(), acc, aggs, params: [] };
-  const sql = rawPredicateSql(e, scope);
-  if (sql === null) throw new Error(`mikroorm: unsupported '${e.kind}' predicate`);
-  const body = sql.replace(/`/g, "\\`");
-  return `[${T.raw}((a: string) => \`${body}\`, [${scope.params.join(", ")}])]: []`;
-}
-
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
   // The enclosing context's aggregate, else another hosted context's: MikroORM
   // maps every context's tables into one schema, so the table name is enough.
@@ -898,16 +879,19 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
   return null;
 }
 
-/** A column or a bound value (`?`, its TS expression pushed onto `params`). */
-function rawOperandSql(e: ExprIR, sc: ExistsSqlScope): string | null {
+/** A column or a bound value (`?`, its TS expression pushed onto `params`), cast
+ *  where it is a wider number than the column it is compared with. */
+function rawOperandSql(e: ExprIR, sc: ExistsSqlScope, comparedWith?: ExprIR): string | null {
   const col = rawColumnSql(e, sc);
   if (col !== null) return col;
+  const cast = comparedWith && wideningCast(comparedWith, e);
   try {
-    sc.params.push(filterValue(e, sc.acc));
+    const value = filterValue(e, sc.acc);
+    sc.params.push(cast ? castOperand(cast, value, mayBeNull(e)) : value);
   } catch {
     return null;
   }
-  return "?";
+  return cast ? `?::${cast}` : "?";
 }
 
 function isBoolTyped(e: ExprIR): boolean {
@@ -949,24 +933,6 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         });
         return test === null ? null : `\${(${test}) ? "1 = 1" : "1 = 0"}`;
       }
-      // An id column against the operating tenant compares as text (see
-      // `idColumnVsOperatingTenant`).
-      const orgCmp = idColumnVsOperatingTenant(e);
-      if (orgCmp) {
-        const col = rawColumnSql(orgCmp.column, sc);
-        if (col === null) return null;
-        sc.params.push(filterValue(orgCmp.org, sc.acc));
-        return `cast(${col} as text) ${orgCmp.negated ? "<>" : "="} ?`;
-      }
-      // An id column against a row's `tenantId` compares as text too (see
-      // `idColumnVsTenantColumn`).
-      const tenantCmp = idColumnVsTenantColumn(e);
-      if (tenantCmp) {
-        const col = rawColumnSql(tenantCmp.column, sc);
-        const tenant = rawColumnSql(tenantCmp.tenant, sc);
-        if (col === null || tenant === null) return null;
-        return `cast(${col} as text) ${tenantCmp.negated ? "<>" : "="} ${tenant}`;
-      }
       const op = RAW_COMPARE_OP[e.op];
       if (!op) return null;
       const isNull = (x: ExprIR) => x.kind === "literal" && x.lit === "null";
@@ -975,9 +941,9 @@ function rawPredicateSql(e: ExprIR, sc: ExistsSqlScope): string | null {
         if (side === null || (e.op !== "==" && e.op !== "!=")) return null;
         return `${side} ${e.op === "==" ? "is null" : "is not null"}`;
       }
-      const l = rawOperandSql(e.left, sc);
+      const l = rawOperandSql(e.left, sc, e.right);
       if (l === null) return null;
-      const r = rawOperandSql(e.right, sc);
+      const r = rawOperandSql(e.right, sc, e.left);
       if (r === null) return null;
       return `${collated(e, l)} ${op} ${r}`;
     }

@@ -121,6 +121,14 @@ describe("builder lossless edits — page state fields", () => {
     expectCommentsIntact(out);
   });
 
+  it("a change beside the type keeps the size of a `decimal(p, s)`", () => {
+    const src = SRC.replace("step: int = 0", "step: decimal(precision: 28, scale: 10)");
+    const field = listStateFields(findPage(src, "P"))[0]!;
+    expect(field.baseLabel).toBe("decimal(precision: 28, scale: 10)");
+    const out = retypeStateField(src, "P", 0, { base: field.base, array: false, optional: true });
+    expect(out).toContain("step: decimal(precision: 28, scale: 10)?");
+  });
+
   it("setStateDefault sets a default without disturbing the rest of the block", () => {
     const out = setStateDefault(SRC, "P", 1, '"basic"');
     expectHunk(SRC, out, ["        plan: string"], ['        plan: string = "basic"']);

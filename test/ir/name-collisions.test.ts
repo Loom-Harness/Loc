@@ -296,7 +296,7 @@ ${body("B")}
   it("a built-in enum or value object two contexts see is one declaration", async () => {
     const shared = `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain O {
     tenancy using Org
@@ -376,7 +376,7 @@ system S {
   it("reports two colliding shared aggregates once, not their `has sharing` types", async () => {
     const src = `
 system S {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain O {
     tenancy using Org

@@ -11,7 +11,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 
 const tenancySystem = (aggregates: string) => `
   system Shop {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Sales {
       tenancy using Organization
@@ -42,7 +42,7 @@ const sqlOf = (files: Map<string, string>): string =>
     .join("\n");
 
 describe("tenantOwned → derived tenant_id index DDL", () => {
-  it("derives a non-unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
+  it("derives a unique `(tenant_id, id)` index on a tenantOwned aggregate", async () => {
     const files = await generateSystemFiles(
       withPlurals(tenancySystem(`aggregate Invoice is tenantOwned { number: string }`)),
     );
@@ -50,9 +50,8 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     // Ordered on the primary key behind the tenant: a tenant's page
     // (`WHERE tenant_id = $1 ORDER BY id`) is an index range scan.
     expect(sql).toMatch(
-      /CREATE INDEX "?invoices_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
+      /CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
     );
-    expect(sql).not.toMatch(/CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"?/);
   });
 
   it("derives none for the registry or a crossTenant aggregate (no tenant_id column)", async () => {
@@ -67,6 +66,26 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     const sql = sqlOf(files);
     expect(sql).not.toMatch(/organizations_tenant_id/);
     expect(sql).not.toMatch(/plans_tenant_id/);
+  });
+
+  it("derives nothing from a tenant field an author wrote by hand", async () => {
+    const files = await generateSystemFiles(
+      withPlurals(
+        tenancySystem(
+          `aggregate Invoice {
+            number: string
+            tenant: Organization id
+            filter this.tenant == currentTenant
+            unique (number)
+          }`,
+        ),
+      ),
+    );
+    const sql = sqlOf(files);
+    expect(sql).toMatch(/"invoices"[^;]*"tenant_id" UUID NOT NULL/);
+    expect(sql).not.toMatch(/invoices_tenant_id_id_idx/);
+    // The key is the author's: unique across tenants.
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "?invoices_number_uq"? ON \S+ \("?number"?\)/);
   });
 
   it("rides MigrationsIR into the Ecto migration on the elixir backend", async () => {
@@ -85,7 +104,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(exs).toMatch(/create index\(:invoices, \[:tenant_id, :id\]/);
   });
 
-  // Absence: rows carry `tenantId` only, so no materialized-path index exists.
+  // Absence: rows carry `tenant` only, so no materialized-path index exists.
   it("derives no `data_key` index on any table", async () => {
     const files = await generateSystemFiles(
       withPlurals(
@@ -98,16 +117,15 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
     expect(sqlOf(files)).not.toMatch(/data_key/);
   });
 
-  it("does not duplicate a hand-declared single-column unique (tenantId) index", async () => {
+  it("keeps it beside a hand-declared unique (tenant): a child row's key points at both columns", async () => {
     const files = await generateSystemFiles(
       withPlurals(
-        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenantId) }`),
+        tenancySystem(`aggregate Invoice is tenantOwned { number: string  unique (tenant) }`),
       ),
     );
     const sql = sqlOf(files);
-    // The unique index covers the prefix; no extra plain index derived.
     expect(sql).toMatch(/invoices_tenant_id_uq/);
-    expect(sql).not.toMatch(/invoices_tenant_id_id_idx/);
+    expect(sql).toMatch(/CREATE UNIQUE INDEX "?invoices_tenant_id_id_idx"?/);
   });
 
   it("derives the index on a TPH shared table whose tenantOwned stance is only on a subtype", async () => {
@@ -120,7 +138,7 @@ describe("tenantOwned → derived tenant_id index DDL", () => {
       ),
     );
     expect(sqlOf(files)).toMatch(
-      /CREATE INDEX "?assets_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
+      /CREATE UNIQUE INDEX "?assets_tenant_id_id_idx"? ON \S+ \("?tenant_id"?, "?id"?\)/,
     );
   });
 });

@@ -72,7 +72,7 @@ describe("dashboard — the projection half", () => {
     // whatever scale SQL returned (RS-12 / #2549), so the dashboard tile reads
     // the same value the aggregate's own route sends.
     expect(files.get("api/host/query-projections.wire.ts")).toContain(
-      "totalSum: new Decimal(row?.totalSum ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
+      'totalSum: sentExact(new Decimal(row?.totalSum ?? 0), 19, 4, "totalSum"),',
     );
   });
 

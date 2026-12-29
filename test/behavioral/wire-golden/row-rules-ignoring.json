@@ -242,7 +242,7 @@
     {
       "seq": 16,
       "method": "POST",
-      "path": "/api/memos",
+      "path": "/api/orders",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -250,6 +250,50 @@
     },
     {
       "seq": 17,
+      "method": "GET",
+      "path": "/api/orders/of/{id}",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "nora",
+          "id": "<volatile:key>",
+          "note": "umbrella only",
+          "rowVersion": 1,
+          "updatedBy": "nora"
+        }
+      ]
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/orders/of/{id}/or/none",
+      "status": 200,
+      "body": [
+        {
+          "createdBy": "nora",
+          "id": "<volatile:key>",
+          "note": "umbrella only",
+          "rowVersion": 1,
+          "updatedBy": "nora"
+        }
+      ]
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/orders/of/{id}",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/orders/of/{id}/or/umbrella%20only",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 21,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -258,7 +302,16 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
       "method": "GET",
       "path": "/api/memos/anywhere",
       "status": 200,
@@ -279,7 +332,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 24,
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
@@ -294,7 +347,7 @@
       ]
     },
     {
-      "seq": 20,
+      "seq": 25,
       "method": "GET",
       "path": "/api/memos/anywhere",
       "status": 200,
@@ -322,7 +375,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -331,7 +384,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 27,
       "method": "POST",
       "path": "/api/refunds",
       "status": 201,
@@ -340,14 +393,14 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 28,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 24,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -360,7 +413,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 30,
       "method": "POST",
       "path": "/api/refunds",
       "status": 201,
@@ -369,21 +422,21 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 31,
       "method": "GET",
       "path": "/api/refunds/known",
       "status": 200,
       "body": []
     },
     {
-      "seq": 27,
+      "seq": 32,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 33,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -396,7 +449,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 34,
       "method": "GET",
       "path": "/api/refunds/known",
       "status": 200,
@@ -409,7 +462,7 @@
       ]
     },
     {
-      "seq": 30,
+      "seq": 35,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -423,7 +476,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 36,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -437,7 +490,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 37,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -451,7 +504,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 38,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -465,7 +518,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 39,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -476,7 +529,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 40,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,
@@ -493,7 +546,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 41,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,
@@ -510,7 +563,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 42,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,

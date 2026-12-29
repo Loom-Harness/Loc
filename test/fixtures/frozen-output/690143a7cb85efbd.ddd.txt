@@ -9,7 +9,7 @@
 //   * `Category`      — `exists` row rules over a share record: a category is
 //                       also readable by the tenant a share names, and writable
 //                       when the share says so.  The share counts only in the
-//                       category's own tenant (`s.tenantId == c.tenantId`), and
+//                       category's own tenant (`s.tenant == c.tenant`), and
 //                       the share's own read scope applies inside the EXISTS.
 //   * `CategoryShare` — the share record, written only by its own tenant: a
 //                       grantee tenant reads the shares addressed to it (a share
@@ -29,7 +29,7 @@
 // product and still cannot update it.
 system PolicyRowRules {
   roles { manager agent clerk reviewer intern }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -43,9 +43,9 @@ system PolicyRowRules {
       }
       aggregate CategoryShare is tenantOwned, optimisticallyConcurrent has crud(updateOnly: true) {
         category: Category id
-        grantee: string
+        grantee: Org id
         write: bool
-        create(category: Category id, grantee: string, write: bool) requires exists Category for write as c where c.id == category {
+        create(category: Category id, grantee: Org id, write: bool) requires exists Category for write as c where c.id == category {
           category := category
           grantee := grantee
           write := write
@@ -60,14 +60,14 @@ system PolicyRowRules {
         body: string
       }
 
-      policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
+      policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentTenant
       policy SharedWithMe(p: Product): bool =
-        exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+        exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
 
       policy {
         allow read on CategoryShare as s where GranteeIsMe(s)
-        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId
-        allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentTenant
+        allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentTenant && s.write
         allow on Product as p where SharedWithMe(p)
         allow local on Note when currentUser.role == manager
         allow write local on Note when currentUser.role == manager
@@ -77,6 +77,12 @@ system PolicyRowRules {
         allow write own on Note when currentUser.role == clerk
         allow local on Note as n when currentUser.role == reviewer where n.body != "draft"
         write Product requires currentUser.role != intern
+      }
+      // A share names its grantee tenant, so those tenants are registered.
+      seed default raw {
+        Org globex { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex", rowVersion: 1 }
+        Org initech { id: "00000000-0000-4000-8000-0000000000c3", name: "Initech", rowVersion: 1 }
+        Org wayne { id: "00000000-0000-4000-8000-0000000000e5", name: "Wayne", rowVersion: 1 }
       }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.role == manager }

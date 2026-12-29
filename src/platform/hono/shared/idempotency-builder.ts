@@ -32,6 +32,7 @@ import {
   REQUEST_RUNNING,
 } from "../../../ir/plan/effect-key.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 
 /** A query: literal SQL chunks and the parameters between them. */
 type Query = readonly (string | { readonly p: string })[];
@@ -83,12 +84,14 @@ export function renderIdempotencyStore(
     `    },`,
     `    /** Take \`key\` for this request, or take over a claim whose request died.`,
     `     *  Answers the claim's token, the time it was taken, or nothing. */`,
-    `    async claim(scope: string, key: string, requestHash: string): Promise<string | undefined> {`,
+    `    async claim(scope: string, key: string, tenant: string | null, requestHash: string): Promise<string | undefined> {`,
     `      const claimed = ${rows([
-      `insert into ${t} (scope, key, request_hash, locked_until) values (`,
+      `insert into ${t} (scope, key, ${TENANT_COLUMN}, request_hash, locked_until) values (`,
       { p: "scope" },
       `, `,
       { p: "key" },
+      `, `,
+      { p: "tenant" },
       `, `,
       { p: "requestHash" },
       `, now() + interval '${IDEMPOTENCY_CLAIM_MS} milliseconds') on conflict (scope, key) do update set locked_until = excluded.locked_until, created_at = excluded.created_at where ${t}.status is null and ${t}.locked_until < now() and ${t}.request_hash = excluded.request_hash returning created_at::text as token`,
@@ -138,7 +141,7 @@ export function renderIdempotencyModule(
     `// The request runs in one transaction that also stores its answer, so a`,
     `// process that dies leaves both the effect and the answer, or neither.`,
     `import { createHash } from "node:crypto";`,
-    `import type { Context } from "hono";`,
+    `import type { Context, MiddlewareHandler } from "hono";`,
     `import { createMiddleware } from "hono/factory";`,
     `import { matchedRoutes } from "hono/route";`,
     `import { findTargetHandler } from "hono/utils/handler";`,
@@ -153,12 +156,13 @@ export function renderIdempotencyModule(
     `  return answerProblem(c, status, { ...fields, code: code ?? fields.code });`,
     `}`,
     ``,
-    `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}) {`,
+    `/** \`unkeyed\` runs a request without a key. */`,
+    `export function idempotencyKeys(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}, unkeyed: MiddlewareHandler) {`,
     `  const keys = ${ref(tsNamed(NODE_MODULES.idempotencyStore, "openRequestKeys"))}(db, ${store("systemScope")}("request keys"));`,
     `  let purgeAt = 0;`,
     `  return createMiddleware(async (c, next) => {`,
     `    const key = c.req.header(${JSON.stringify(EFFECT_KEY_HEADER)});`,
-    `    if (!key || !MUTATING.has(c.req.method)) return next();`,
+    `    if (!key || !MUTATING.has(c.req.method)) return unkeyed(c, next);`,
     `    const scope = ${T.callerDigest}(c);`,
     `    const url = new URL(c.req.url);`,
     `    const requestHash = createHash("sha256")`,
@@ -171,7 +175,7 @@ export function renderIdempotencyModule(
     `    }`,
     `    if (await keys.heldByAnother(scope, key))`,
     `      return problem(c, ${REQUEST_KEY_TAKEN.status}, ${JSON.stringify(REQUEST_KEY_TAKEN.detail)}, ${JSON.stringify(REQUEST_KEY_TAKEN.code)});`,
-    `    const token = await keys.claim(scope, key, requestHash);`,
+    `    const token = await keys.claim(scope, key, ${T.callerTenant}(c), requestHash);`,
     `    if (token === undefined) {`,
     `      const row = await keys.find(scope, key);`,
     `      if (row !== undefined && row.request_hash !== requestHash)`,

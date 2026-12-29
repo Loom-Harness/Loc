@@ -113,9 +113,14 @@ export function withoutUnread(text: readonly string[]): string[] {
   });
 }
 
+/** How a body gets its transaction (`kit/node/platform/work.ts`): in the open one, in a
+ *  savepoint of it because the lines around it catch its failure, or for hand-written code,
+ *  which may catch one. */
+type Opens = "join" | "transaction" | "calling";
+
 /** The line that opens a transaction of the body's `work`, and the one that closes it. */
-export const openTransaction = (pad: string, head = ""): string =>
-  `${pad}${head}await ${WORK}.transaction(async (${WORK}) => {`;
+export const openTransaction = (pad: string, head = "", how: Opens = "join"): string =>
+  `${pad}${head}await ${WORK}.${how}(async (${WORK}) => {`;
 export const closeTransaction = (pad: string, level: OpenedAt, tail = ";"): string =>
   `${pad}}${openedAt(level)})${tail}`;
 
@@ -127,8 +132,9 @@ export const inTransaction = (at: {
   readonly body: readonly string[];
   readonly level: OpenedAt;
   readonly tail?: string;
+  readonly how?: Opens;
 }): string[] => [
-  openTransaction(at.pad, at.head),
+  openTransaction(at.pad, at.head, at.how),
   ...withoutUnread(at.body),
   closeTransaction(at.pad, at.level, at.tail),
 ];

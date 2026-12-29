@@ -224,7 +224,7 @@ Under an `auth: required` deployable the repositories read the request principal
 
 ```ddd
 system P {
-  user { id: guid  tenantId: string  roles: string[] }
+  user { id: guid  tenantId: Org id  roles: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain S { tenancy using Org  context C has handlers {
     aggregate Org has crud { name: string }
@@ -235,9 +235,9 @@ system P {
       let r = Note.get(n.id)
       expect(r.text).toBe("hi")
     }
-    test "beta cannot read acme's note" as { tenantId: "acme", roles: ["agent"] } {
+    test "beta cannot read acme's note" as { tenantId: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"] } {
       let n = Note.create(text: "acme only")
-      as { tenantId: "beta" }                        // the lines below run as beta
+      as { tenantId: "00000000-0000-4000-8000-0000000000b1" }                        // the lines below run as beta
       let r = Note.find(n.id)
       expect(r).toBeNull()
     }
@@ -253,10 +253,10 @@ Each backend binds the principal through the seam its own auth middleware binds 
 // node — test/c.integration.test.ts: runAsUser opens an ambient request frame, built from the
 // claims the way auth/middleware.ts builds a request's
 it("beta cannot read acme's note", () =>
-  runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "acme", roles: ["agent"] }, async () => {
+  runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {
     const n = Note.create({ text: "acme only" });
     await repos.note.save(n);
-    await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: "beta", roles: ["roles"] });
+    await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000b1"), roles: ["roles"] });
     const r = (await repos.note.findById(n.id))!;
     expect(r).toBeNull();
   }));
@@ -266,44 +266,44 @@ it("beta cannot read acme's note", () =>
 # python — tests/test_c_integration.py: the ContextVar the auth middleware sets per request
 async def test_beta_cannot_read_acme_s_note(session: AsyncSession) -> None:
     …
-    _act_as(User(id="00000000-0000-0000-0000-000000000001", tenant_id="acme", roles=["agent"]))
+    _act_as(User(id="00000000-0000-0000-0000-000000000001", tenant_id="00000000-0000-4000-8000-0000000000a1", roles=["agent"]))
     n = Note.create(text="acme only")
     if (__principal := ambient_principal()) is not None:
         n._stamp_on_create(__principal)
     await note_repo.save(n)
     await session.flush()
-    _act_as(User(id="00000000-0000-0000-0000-000000000001", tenant_id="beta", roles=["roles"]))
+    _act_as(User(id="00000000-0000-0000-0000-000000000001", tenant_id="00000000-0000-4000-8000-0000000000b1", roles=["roles"]))
     r = await note_repo.find_by_id(n.id)
     assert r is None
 ```
 
 ```csharp
 // .NET — a RequestContext frame + the accessor AppDbContext's tenancy filters read
-using var __principal = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "acme", Roles: new System.Collections.Generic.List<string> { "agent" }));
+using var __principal = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "00000000-0000-4000-8000-0000000000a1", Roles: new System.Collections.Generic.List<string> { "agent" }));
 var opts = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(ConnString()).AddInterceptors(new AuditableInterceptor()).Options;
 await using var db = new AppDbContext(opts, new HttpContextCurrentUserAccessor());
 …
-using var __principal1 = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "beta", Roles: new System.Collections.Generic.List<string> { "roles" }));
+using var __principal1 = ActAs(new User(Id: System.Guid.Parse("00000000-0000-0000-0000-000000000001"), TenantId: "00000000-0000-4000-8000-0000000000b1", Roles: new System.Collections.Generic.List<string> { "roles" }));
 var r = await noteRepo.GetByIdAsync(n.Id);
 r.Should().BeNull();
 ```
 
 ```java
 // java — the thread's CurrentUserAccessor principal (cleared @AfterEach)
-CurrentUserAccessor.actAs(new User(UUID.fromString("00000000-0000-0000-0000-000000000001"), "acme", List.of("agent")));
+CurrentUserAccessor.actAs(new User(UUID.fromString("00000000-0000-0000-0000-000000000001"), "00000000-0000-4000-8000-0000000000a1", List.of("agent")));
 var n = Note.create("acme only");
 noteRepository.save(n);
-CurrentUserAccessor.actAs(new User(UUID.fromString("00000000-0000-0000-0000-000000000001"), "beta", List.of("roles")));
+CurrentUserAccessor.actAs(new User(UUID.fromString("00000000-0000-0000-0000-000000000001"), "00000000-0000-4000-8000-0000000000b1", List.of("roles")));
 var r = noteRepository.findById(n.id()).orElse(null);
 assertNull(r);
 ```
 
 ```elixir
 # elixir — the actor every scoped context function takes
-current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "acme", roles: ["agent"]})
+current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "00000000-0000-4000-8000-0000000000a1", roles: ["agent"]})
 Process.put(:current_principal, current_user)
 {:ok, n} = E.C.create_note(%{text: "acme only"}, current_user)
-current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "beta", roles: ["roles"]})
+current_user = EWeb.Platform.Auth.as_principal(%{id: "00000000-0000-0000-0000-000000000001", tenant_id: "00000000-0000-4000-8000-0000000000b1", roles: ["roles"]})
 …
 assert is_nil(r)
 ```
@@ -445,18 +445,18 @@ The clause's claims replace those of the default principal, so it names only wha
 **Seating a member — `as { …, role: clerk }`.** Where the tenancy binds a membership (`membership using …`), `currentUser.role` is the caller's membership row, not a claim. A clause that names a `role` therefore gives the person one active membership with that role in the tenant it names, before the block's next request:
 
 ```ddd
-test e2e "a clerk cannot archive" against d as { id: "cleo", tenantId: "acme", role: clerk } {
+test e2e "a clerk cannot archive" against d as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: clerk } {
   let o = ShopApi.createOrder(title: "Chair")
   expect(ShopApi.archiveOrder(id: o.id)).toThrow(403)
-  as { id: "cleo", tenantId: "acme", role: admin }     // the same person, another role
+  as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: admin }     // the same person, another role
   ShopApi.archiveOrder(id: o.id)
 }
 ```
 
 ```ts
-principal = { id: "cleo", tenantId: "acme" };         // the token carries no role
+principal = { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1" };         // the token carries no role
 await resetState(base);
-await seatMember({ user: "cleo", tenant: "acme", role: "clerk", email: null });
+await seatMember({ user: "cleo", tenant: "00000000-0000-4000-8000-0000000000a1", role: "clerk", email: null });
 ```
 
 - The role is one of the `roles { }` catalogue, as a bare name or a string (`loom.role-unknown`), and the clause also names `id` and the tenant claim (`loom.e2e-principal-member`). The role's grants apply, as for any member.
