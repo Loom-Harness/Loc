@@ -44,6 +44,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { eachContextBody, entryName, type Body as ListedBody } from "../../util/bodies.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { declaredEvent } from "../../util/view-names.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -91,12 +92,12 @@ function checkLinkEventNames(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const exempt = linkEvents(sys);
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
     if (ctx.name === link.context.name) continue;
-    for (const event of ctx.events.filter((e) => exempt.has(e.name)))
+    for (const event of ctx.events.filter((e) => exempt.has(declaredEvent(e.name))))
       diags.push({
         severity: "error",
         code: "loom.foreign-name-clash",
         message: diagMessage("loom.foreign-name-clash#link-event", {
-          name: event.name,
+          name: declaredEvent(event.name),
           here: ctx.name,
           context: link.context.name,
           aggregate: link.aggregate.name,

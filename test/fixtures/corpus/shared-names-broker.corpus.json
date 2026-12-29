@@ -1,7 +1,21 @@
 {
   "title": "two events of one name, each on its own context's broker channel, reach the listeners that name them",
   "doc": "channels",
-  "backends": ["node"],
-  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
-  "note": "a frozen target gives a name to one declaration only"
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target gives a name to one declaration only",
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "the `null` a workflow writes for the id its entry has none of: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  }
 }
