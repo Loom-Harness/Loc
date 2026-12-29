@@ -965,7 +965,7 @@ event PlanNoted is tenantOwned { plan: Plan id }   // a tenant event: the raiser
 Two rules decide what becomes of an event's delivery when a tenant is closed:
 
 - **An event raised in a closed tenant is dropped.** It is logged (`delivery_dropped`) and no listener gets it.
-- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. After its retries the delivery parks and is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
+- **A delivery that is refused entry to a tenant parks.** A reaction's `with currentTenant = x` block refuses a tenant that is closed or has no registry row. The delivery to a closed tenant parks at once, one to a tenant with no registry row after its retries, and it is logged (`delivery_tenant_blocked`: tenant id, delivery id, event name).
 
 A parked delivery that had a tenant keeps it. One that had none (its event is shared) becomes a tenant's dead letter only when `x` is **closed** and the reaction is that tenant's alone: its whole body is one `with currentTenant = <field of the event> { … }` block, and the tenant refused is the one that field names (not one a block or a command inside it entered). Otherwise it stays without a tenant, so a payload reaches only a tenant it was meant for.
 

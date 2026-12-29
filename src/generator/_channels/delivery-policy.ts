@@ -54,7 +54,7 @@ export const OUTBOX_RELAY = {
  *    outlast an ordinary outage of a service a listener calls: about half an hour in all.
  *    `OUTBOX_MAX_ATTEMPTS` is a deployment's own number.
  *  - A delivery its own rule refuses (a `precondition`, an `invariant`), or whose stored
- *    event does not decode, would be refused again, so it parks at once and does not hold
+ *    event does not decode, or that enters a closed tenant, would be refused again, so it parks at once and does not hold
  *    back its key.
  *  - An unreachable broker is not the message's fault: it spends no attempt, and its
  *    destination alone rests.

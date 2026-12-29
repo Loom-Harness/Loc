@@ -70,7 +70,7 @@ export async function run() {
       if (n === 0) break;
       await sleep(20);
     }
-    const dead = await q("select tenant, destination, payload->>'to' as \\"to\\" from d.__outbox where dead_at is not null");
+    const dead = await q("select tenant, attempts, destination, payload->>'to' as \\"to\\" from d.__outbox where dead_at is not null");
     const parked = (to, listener) => dead.filter((r) => r.to === to && r.destination.includes("/" + listener + "."));
     const untenanted = (rows) => rows.length === 1 && rows[0].tenant === null;
     for (const [label, to] of [["a tenant with no registry row", "ghost"], ["the empty string", ""]])
@@ -80,6 +80,8 @@ export async function run() {
     check("a refusal from a block inside the block leaves the letter without a tenant", untenanted(nested), dead);
     const one = parked("${CLOSED}", "deliver");
     check("a closed tenant takes the letter that is its alone", one.length === 1 && one[0].tenant === "${CLOSED}", dead);
+
+    check("a closed tenant is not tried again, one with no registry row is", one[0]?.attempts === 1 && parked("ghost", "deliver")[0]?.attempts > 1, dead);
 
     // The operator job (\`dead-letters.js\`) reaches the ones no tenant sees.
     const listed = await listParked(db);

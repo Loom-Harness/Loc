@@ -369,13 +369,14 @@ longer than a mail server or another service takes to restart.
 `OUTBOX_MAX_ATTEMPTS` sets another number for a deployment (`1` never retries;
 a missing, non-numeric or non-positive value is 12).
 
-Two kinds of failure park the row at its first try, because the next one would
+Three kinds of failure park the row at its first try, because the next one would
 fail as well, and the row would hold back its key meanwhile:
 
 - the listener's own rule refuses it: a `precondition` or an `invariant` does
   not hold;
 - the stored event does not decode: it was written in an older shape, or its
-  type is no longer declared.
+  type is no longer declared;
+- it enters a tenant that is closed. A tenant with no registry row is retried.
 
 ```ddd
 workflow Fulfil {

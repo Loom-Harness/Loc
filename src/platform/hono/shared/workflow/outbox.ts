@@ -401,7 +401,7 @@ const store = (name: string): string => ref(tsNamed(NODE_MODULES.outboxStore, na
  *  A failure takes the effects back, spends an attempt and backs the message off; at
  *  `maxAttempts` it parks (`dead_at`), which holds back the later ones of its key for
  *  that destination only.  One its own rule refuses, or whose event does not decode, would
- *  be refused again: it parks at once.  An unreachable broker is no fault of the message:
+ *  be refused again, and so would one to a closed tenant: it parks at once.  An unreachable broker is no fault of the message:
  *  it spends no attempt, and its destination rests. */
 function emitRelay(
   carriesOrigin: boolean,
@@ -482,7 +482,7 @@ function emitRelay(
     `        return { attempts: message.attempts, error, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
     `      }`,
     `      const attempts = message.attempts + 1;`,
-    `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent;`,
+    `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent${tenantBound === undefined ? "" : ' || (err as { refusedState?: string } | null)?.refusedState === "closed"'};`,
     `      const retryAt = forGood || attempts >= maxAttempts ? null : new Date(Date.now() + ${T.retryDelayMs}(attempts, opts.retryMs));`,
     ...(tenantBound === undefined
       ? [`      return { attempts, error, retryAt };`]
