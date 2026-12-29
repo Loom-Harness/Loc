@@ -1,0 +1,1 @@
+node: a value object named `Response` stops the generator with an internal error

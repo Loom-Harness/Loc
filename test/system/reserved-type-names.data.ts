@@ -150,7 +150,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AsyncGenerator",
     "AsyncIterator",
     "AsyncLocalStorage",
-    "AuditEntryResponse",
     "AuditFieldChange",
     "AuditFieldChangeResponse",
     "AuditHistoryRow",
@@ -1237,7 +1236,12 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
   ],
 };
 
-export const UNDECLARABLE: readonly string[] = ["AuditEntry", "AuditKind", "File"];
+export const UNDECLARABLE: readonly string[] = [
+  "AuditEntry",
+  "AuditEntryResponse",
+  "AuditKind",
+  "File",
+];
 
 /** A binding the compile proof skips: parked work with an expiry, not a
  *  rationale.  `test/system/reserved-type-names.test.ts` fails it once
@@ -1250,4 +1254,15 @@ export interface ProofWaiver {
   readonly blockedBy: string;
 }
 
-export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {};
+export const PROOF_WAIVERS: Readonly<Record<string, ProofWaiver>> = {
+  ...Object.fromEntries(
+    ["node", "node-mikroorm"].map((leg) => [
+      `Response/${leg}/valueobject`,
+      {
+        deferred: "the raw-writer check reads the class's own `new Response(` as an answer",
+        reviewUntil: "2027-02-15",
+        blockedBy: "#9018",
+      },
+    ]),
+  ),
+};

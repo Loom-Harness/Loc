@@ -18,7 +18,7 @@ async function codes(read: string): Promise<string[]> {
   } } }`);
   return diagnostics
     .filter((d) => String(d.code).startsWith("loom.repo-"))
-    .map((d) => `${d.code}: ${d.message.slice(0, 60)}`);
+    .map((d) => `${d.code}: ${String(d.message).slice(0, 60)}`);
 }
 
 describe("the repository verbs on a built-in aggregate", () => {
