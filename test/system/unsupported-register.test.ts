@@ -543,7 +543,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  15 -> 14: `loom.mikroorm-unsupported` left.  Its last refusal was a table
  *  prefix, which the language no longer has.
  */
-const MAX_OPEN_GAPS = 14;
+const MAX_OPEN_GAPS = 13;
 
 /** Exact count of `seam` rows.  Changes only for a reviewed reason: a gate
  *  deleted (down), a new target registered that turns a seam back into a live
