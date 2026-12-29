@@ -507,6 +507,10 @@ class Work<out Caller> extends Handed<Caller> {
       const own = unit(entry, database, db);
       try {
         await new Work(this.#connections, this.caller, this.#delivery, own).transaction(body);
+      } catch (cause) {
+        // Not the caller's fault, whatever refused it: never a 4xx.  The read that asked
+        // for the record has returned by now, so it cannot say so.
+        throw new Error("a read was not recorded", { cause });
       } finally {
         own.ended = true;
       }

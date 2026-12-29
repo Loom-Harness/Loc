@@ -994,11 +994,13 @@ describe("the transaction of a request", () => {
     const other: string[] = [];
     await request(other, writes, (work) => work.recording((work) => sql(work, "record")));
     expect(other).toEqual(["1:begin", "1:record", "1:commit"]);
-    // A record that cannot be stored is the answer.
-    const failing = request([], reads, (work) =>
-      work.recording(() => Promise.reject(new Error("no record"))),
+    // A record that cannot be stored is the answer, and never as the error that refused it:
+    // a unique key of the record is no conflict of the caller's.
+    const cause = Object.assign(new Error("taken"), { code: "23505" });
+    const failing = request([], reads, (work) => work.recording(() => Promise.reject(cause)));
+    await expect(failing).rejects.toSatisfy(
+      (error: Error & { code?: string }) => error.code === undefined && error.cause === cause,
     );
-    await expect(failing).rejects.toThrow("no record");
     // A read that failed answered no rows.
     const failed: string[] = [];
     const answer = request(failed, reads, async (work) => {
