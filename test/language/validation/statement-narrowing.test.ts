@@ -237,6 +237,7 @@ describe("a null test that ended says why, and what to write", () => {
           must: string  note: string?
           contains box: Box?
           derived firstNote: string? = note
+          derived boxLabel: string? = box != null ? box.label : null
           operation wipe() { note := null }
           operation go(o: Line) { ${body} }
         }
@@ -285,6 +286,14 @@ describe("a null test that ended says why, and what to write", () => {
     );
     expect(found).toHaveLength(1);
     expect(found[0]).toContain(ended("box.label", "box.widen(1)"));
+  });
+
+  it("an operation of a part changes what a derived member reads out of it", async () => {
+    const found = await inLine(
+      "if box != null { if boxLabel != null { box.widen(1)  must := boxLabel } }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("boxLabel", "box.widen(1)"));
   });
 
   it("says nothing of a test where there was none", async () => {
