@@ -1,6 +1,8 @@
 // `loom.projection-select-optional`: a per-row `select` of a value that may be
 // absent cannot fill a required row field, whose published schema is never null.
-// Silent for an optional field, a fallback, a joined column and an aggregate.
+// The same holds for a `min` / `max` that has no value and no zero to answer.
+// Silent for an optional field, a fallback, a joined column and a number's
+// aggregate.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -61,7 +63,7 @@ describe(CODE, () => {
     ).toEqual([]);
   });
 
-  it("is silent for a joined column and an aggregate", async () => {
+  it("is silent for a joined column and a number's aggregate", async () => {
     expect(
       await hits(
         "projection J { motto: string  from Employee as e  join Team as t on e.team  select motto = t.motto }",
@@ -70,5 +72,29 @@ describe(CODE, () => {
     expect(
       await hits("projection A { most: money  from Employee as e  select most = max(e.pay) }"),
     ).toEqual([]);
+  });
+
+  it("fires for an extremum with no zero, over a table that may have no rows", async () => {
+    const found = await hits(
+      "projection A { last: datetime  who: string  from Employee as e  select last = max(e.left), who = min(e.name) }",
+    );
+    expect(found).toHaveLength(2);
+    expect(found[0]).toContain("over no rows");
+    expect(found[1]).toContain("Declare 'who: string?'");
+    // A row that declares no fields publishes each select as required.
+    expect(
+      await hits("projection A { from Employee as e  select who = min(e.name) }"),
+    ).toHaveLength(1);
+    expect(
+      await hits("projection A { who: string?  from Employee as e  select who = min(e.name) }"),
+    ).toEqual([]);
+  });
+
+  it("fires in a group only over an optional column", async () => {
+    const found = await hits(
+      "projection G { team: Team id  last: datetime  who: string  from Employee as e  group by e.team  select team = e.team, last = max(e.left), who = min(e.name) }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("over a group with no value");
   });
 });

@@ -207,7 +207,9 @@ function toAggregateSelect(
  *  `count` is the one operator with a meaningful zero: counting no rows is 0,
  *  not absent.  `sum` over no rows is SQL `NULL`; the row's declared type
  *  decides whether that surfaces as a zero or as null, and a non-optional
- *  declared field means zero. */
+ *  declared field means zero.  A type with no zero (`aggregateHasZero`) is
+ *  declared optional wherever its aggregate can be `NULL`
+ *  (`loom.projection-select-optional#aggregate`). */
 export interface AggregateCoercion {
   /** The result is carried on the wire as a string (`money`, `guid`). */
   asString: boolean;
@@ -232,6 +234,15 @@ export interface AggregateCoercion {
   /** `count` — always a number, always zero-defaulted. */
   isCount: boolean;
 }
+
+/** Whether an aggregate of this type has a zero to answer over no rows.  A
+ *  number does; no instant, text, enum member or id stands for "none". */
+export function aggregateHasZero(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  return inner.kind === "primitive" && NUMBERS.has(inner.name);
+}
+
+const NUMBERS: ReadonlySet<string> = new Set(["int", "long", "decimal", "money"]);
 
 export function aggregateCoercion(s: AggregateSelect): AggregateCoercion {
   const inner = s.type.kind === "optional" ? s.type.inner : s.type;

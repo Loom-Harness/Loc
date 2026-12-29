@@ -1,0 +1,141 @@
+// `min()` / `max()` in a query-time projection over a column that is not a
+// number: an instant, a text, an enum member.  Such an answer is one of the
+// column's own values, so it leaves in the form any other answer of that type
+// has.  The driver gives an instant as a date object or as text, depending on
+// the persistence adapter.
+//
+// `Span` is the whole-table read, `ByTier` the grouped one.  Each reads a
+// required and an optional column.  Over no rows, or over a group with no value,
+// SQL answers NULL and no instant, text or enum member stands for "none": those
+// fields are declared optional and answer null.  A number declared required
+// answers zero.
+//
+// `Window` reads an extremum in a handler and compares it, which needs the
+// instant itself and not only its text.
+system ProjectionMinMaxValues {
+  subdomain Sales {
+    context Orders has handlers {
+      enum Tier { Silver Gold }
+
+      aggregate Order has crud {
+        code: string
+        placedAt: datetime
+        paidAt: datetime?
+        tier: Tier
+        lines: int
+      }
+
+      projection Span {
+        first: datetime?
+        last: datetime?
+        paid: datetime?
+        code: string?
+        tier: Tier?
+        lines: int
+        from Order as o
+        select first = min(o.placedAt),
+               last = max(o.placedAt),
+               paid = max(o.paidAt),
+               code = max(o.code),
+               tier = min(o.tier),
+               lines = max(o.lines)
+      }
+
+      projection ByTier {
+        tier: Tier
+        first: datetime
+        last: datetime
+        paid: datetime?
+        code: string
+        from Order as o
+        group by o.tier
+        select tier = o.tier,
+               first = min(o.placedAt),
+               last = max(o.placedAt),
+               paid = max(o.paidAt),
+               code = min(o.code)
+      }
+
+      payload WindowResult { last: datetime?, open: bool }
+      query Window { since: datetime }
+      queryHandler WindowHandler(q: Window): WindowResult {
+        let s = Span.get()
+        return WindowResult { last: s.last, open: s.last == null ? false : s.last > q.since }
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales) {
+    route GET "/orders-window" send Orders.Window
+  }
+
+  storage pg { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    dataSources: [ordersState]
+    serves: SalesApi
+    port: 4000
+  }
+
+  test e2e "the smallest and largest value of a column keep the column's form" against d {
+    // No rows: nothing to answer, and a number still answers zero.
+    let empty = SalesApi.getSpan()
+    expect(empty.first).toBe(null)
+    expect(empty.last).toBe(null)
+    expect(empty.paid).toBe(null)
+    expect(empty.code).toBe(null)
+    expect(empty.tier).toBe(null)
+    expect(empty.lines).toBe(0)
+    expect(SalesApi.listByTier().items.count()).toBe(0)
+    let closed = SalesApi.windowHandler(since: "2026-08-02T00:00:00Z")
+    expect(closed.last).toBe(null)
+    expect(closed.open).toBe(false)
+
+    // One group with a paid order, one without.
+    let a = SalesApi.createOrder(code: "O-1", placedAt: "2026-08-01T09:00:00Z", paidAt: "2026-08-05T10:00:00Z", tier: Gold, lines: 2)
+    let b = SalesApi.createOrder(code: "O-2", placedAt: "2026-08-03T18:30:00.250Z", tier: Gold, lines: 4)
+    let c = SalesApi.createOrder(code: "O-3", placedAt: "2026-08-02T05:00:00Z", tier: Silver, lines: 1)
+
+    let span = SalesApi.getSpan()
+    expect(span.first).toBe("2026-08-01T09:00:00Z")
+    expect(span.last).toBe(SalesApi.getOrderById(id: b.id).placedAt)
+    expect(span.paid).toBe("2026-08-05T10:00:00Z")
+    expect(span.code).toBe("O-3")
+    expect(span.tier).toBe(Gold)
+    expect(span.lines).toBe(4)
+
+    let groups = SalesApi.listByTier()
+    expect(groups.items.count()).toBe(2)
+    let gold = groups.items.where(r => r.tier == Gold).first()
+    expect(gold.first).toBe("2026-08-01T09:00:00Z")
+    expect(gold.last).toBe(span.last)
+    expect(gold.paid).toBe("2026-08-05T10:00:00Z")
+    expect(gold.code).toBe("O-1")
+    let silver = groups.items.where(r => r.tier == Silver).first()
+    expect(silver.first).toBe("2026-08-02T05:00:00Z")
+    expect(silver.last).toBe("2026-08-02T05:00:00Z")
+    expect(silver.paid).toBe(null)
+
+    let open = SalesApi.windowHandler(since: "2026-08-02T00:00:00Z")
+    expect(open.last).toBe(span.last)
+    expect(open.open).toBe(true)
+    expect(SalesApi.windowHandler(since: "2026-08-04T00:00:00Z").open).toBe(false)
+
+    // The aggregate's own routes; the read follows each write.
+    SalesApi.updateOrder(id: b.id, code: "O-2", placedAt: "2026-08-06T00:00:00Z", paidAt: null, tier: Gold, lines: 4)
+    expect(SalesApi.getSpan().last).toBe("2026-08-06T00:00:00Z")
+    expect(SalesApi.listOrders().total).toBe(3)
+    SalesApi.destroyOrder(id: a.id)
+    SalesApi.destroyOrder(id: b.id)
+    SalesApi.destroyOrder(id: c.id)
+    expect(SalesApi.getSpan().last).toBe(null)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Span { plural: Spans }
+  term ByTier { plural: ByTiers }
+}
