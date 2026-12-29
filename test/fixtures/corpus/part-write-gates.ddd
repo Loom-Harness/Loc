@@ -17,7 +17,15 @@ system PartWriteGates {
         budget: int mask unless currentUser.role == hr
         contains lines: Line[]
         contains picks: Pick[]
-        entity Line { note: string  qty: int  sal: int mask unless currentUser.role == hr }
+        entity Line {
+          note: string
+          qty: int
+          sal: int mask unless currentUser.role == hr
+          operation count(q: int) { qty := q }
+          operation pay(s: int) { sal := s }
+          operation clear() { sal := 0 }
+          operation carry() { pay(qty) }
+        }
         entity Pick { line: Line id mask unless currentUser.role == hr }
         operation fill(note: string) {
           lines += Line { note: note, qty: 1, sal: 50 }
@@ -42,6 +50,13 @@ system PartWriteGates {
           budget := 0
           return "cut"
         }
+
+        // The same writes, made by operations of the part.
+        operation countBy(line: Line id, qty: int) { let l = lines.get(line)  l.count(qty) }
+        operation pay(line: Line id, sal: int) { let l = lines.get(line)  l.pay(sal) }
+        operation wipe(line: Line id) { let l = lines.get(line)  l.clear() }
+        operation payAll(sal: int) { for l in lines { l.pay(sal) } }
+        operation carry(qty: int) { for l in lines { l.carry()  for k in lines { k.count(qty) } } }
 
         // The part a masked id names.
         operation follow(pick: Pick id) requires currentUser.role == hr {
@@ -87,6 +102,33 @@ system PartWriteGates {
     expect(read.sal).toBe(50)
     A.clearTeam(id: t.id, line: line.id)
     expect(A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first().sal).toBe(0)
+  }
+
+  test e2e "an operation of the part takes the same gates" against d {
+    as { id: "h", role: "hr" }
+    let t = A.createTeam(name: "Ada", budget: 100)
+    A.fillTeam(id: t.id, note: "mine")
+    let line = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+
+    as { id: "s", role: "staff" }
+    A.countBy(id: t.id, line: line.id, qty: 5)
+    expect(A.payTeam(id: t.id, line: line.id, sal: 1)).toThrow(403)
+    expect(A.wipeTeam(id: t.id, line: line.id)).toThrow(403)
+    expect(A.payAll(id: t.id, sal: 1)).toThrow(403)
+    expect(A.carryTeam(id: t.id, qty: 1)).toThrow(403)
+
+    as { id: "h", role: "hr" }
+    let read = A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first()
+    expect(read.qty).toBe(5)
+    expect(read.sal).toBe(50)
+    A.payTeam(id: t.id, line: line.id, sal: 8)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first().sal).toBe(8)
+    A.wipeTeam(id: t.id, line: line.id)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.note == "mine").first().sal).toBe(0)
+    A.carryTeam(id: t.id, qty: 3)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 3).count).toBe(1)
+    A.payAll(id: t.id, sal: 6)
+    expect(A.getTeamById(id: t.id).lines.where(l => l.sal == 6).count).toBe(2)
   }
 
   test e2e "a loop in an operation takes the gates of what every turn of it writes" against d {

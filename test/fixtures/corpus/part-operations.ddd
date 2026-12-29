@@ -1,0 +1,641 @@
+// Operations declared on an entity part (docs/language-reference/06-behavior-and-statements.md
+// → "Operations of a part"): only a body of the aggregate calls one, on a reference to the part
+// (`let l = lines.get(line)  l.change(q)`) or on a single part's path (`bill.move(to)`).  The part
+// keeps its id, its `requires`, `when` and preconditions are judged, and the rules hold once, when
+// the aggregate's body is done.  In the relational, embedded and document shapes.
+// The deployable platform is substituted per leg.
+system PartOperations {
+  roles { clerk staff }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain D {
+    context C has handlers {
+      error TooFew { left: int }
+      event ShippedRel { order: Rel id  line: RelLine id }
+      event ShippedEmb { order: Emb id  line: EmbLine id }
+      event ShippedDoc { order: Doc id  line: DocLine id }
+
+      aggregate Rel is optimisticallyConcurrent has crud {
+        name: string
+        open: bool
+        contains lines: RelLine[]
+        contains bill: RelBill
+        contains spare: RelSpare?
+
+        create(name: string, open: bool, city: string) {
+          bill := RelBill { city: city, locked: false }
+          bill.move(city + "!")
+        }
+
+        entity RelBill {
+          city: string
+          locked: bool
+          operation move(to: string) requires !locked { city := to }
+          operation lock() { locked := true }
+        }
+        entity RelSpare { city: string  operation move(to: string) { city := to } }
+        entity RelMark { text: string  operation rename(s: string) { text := s } }
+        entity RelBox { width: int  operation widen(by: int) { width += by } }
+        entity RelLine {
+          sku: string
+          qty: int
+          shipped: bool
+          contains marks: RelMark[]
+          contains box: RelBox?
+          invariant qtyPositive: qty > 0
+
+          operation change(q: int) requires currentUser.role == clerk when !shipped {
+            precondition small: q < 100
+            qty := q
+          }
+          operation add(n: int) { qty += n }
+          // Another operation of the part, by its bare name.
+          operation twice(n: int) { add(n)  this.add(n) }
+          operation ship() { shipped := true }
+          operation take(n: int): int or TooFew {
+            if n > qty { fail TooFew { left: qty } }
+            qty := qty - n
+            return qty
+          }
+          // Parts inside the part: a list by its id, a single one by its path.
+          operation mark(text: string) { marks += RelMark { text: text } }
+          operation relabel(mark: RelMark id, s: string) { let m = marks.get(mark)  m.rename(s) }
+          operation unmark(mark: RelMark id) { marks := marks.where(m => m.id != mark) }
+          operation boxed(by: int) { if box != null { box.widen(by) } else { box := RelBox { width: by } } }
+          operation shout() { for m in marks { m.rename(m.text + "!") } }
+          // Another line, read and not written.
+          operation level(other: RelLine) { qty := other.qty }
+        }
+
+        operation fill() {
+          lines += RelLine { sku: "a", qty: 1, shipped: false }
+          lines += RelLine { sku: "b", qty: 2, shipped: false }
+        }
+        operation changeQty(line: RelLine id, q: int) when open { let l = lines.get(line)  l.change(q) }
+        // Judged at the call: the caller's gate does not lead.
+        operation changeIf(line: RelLine id, q: int) {
+          name := "touched"
+          let l = lines.get(line)
+          if q > 0 { l.change(q) }
+        }
+        // Out of range between two calls: the rules hold once, at the end.
+        operation swing(line: RelLine id, down: int, up: int) {
+          let l = lines.get(line)
+          l.add(0 - down)
+          l.twice(up)
+        }
+        operation ship(line: RelLine id) {
+          let l = lines.get(line)
+          l.ship()
+          emit ShippedRel { order: id, line: l.id }
+        }
+        operation shipAll() { for l in lines { l.ship()  emit ShippedRel { order: id, line: l.id } } }
+        operation takeFrom(line: RelLine id, n: int): int or TooFew {
+          let l = lines.get(line)
+          let r = l.take(n)
+          match r { int left => { return left }  TooFew e => { fail e } }
+        }
+        operation mark(line: RelLine id, text: string) { let l = lines.get(line)  l.mark(text)  l.shout() }
+        operation relabel(line: RelLine id, mark: RelMark id, s: string) { let l = lines.get(line)  l.relabel(mark, s) }
+        operation boxed(line: RelLine id, by: int) {
+          let l = lines.get(line)
+          l.boxed(by)
+          if l.box != null { l.box.widen(1) }
+        }
+        operation level(line: RelLine id, other: RelLine id) {
+          let l = lines.get(line)
+          let o = lines.get(other)
+          l.level(o)
+        }
+        // The gate of a part the row always has leads this one's.
+        operation moveBill(to: string) { bill.move(to) }
+        operation lockBill() { bill.lock() }
+        operation moveSpare(to: string) { if spare != null { spare.move(to) } else { spare := RelSpare { city: to } } }
+        // A line that may have left is asked for first; a part operation may take one out.
+        operation keepOver(line: RelLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.add(1)
+        }
+        operation markAfter(line: RelLine id, mark: RelMark id, gone: RelMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          l.unmark(gone)
+          m.rename("late")
+        }
+      }
+
+      aggregate Emb is optimisticallyConcurrent has crud {
+        name: string
+        open: bool
+        contains lines: EmbLine[]
+        contains bill: EmbBill
+        contains spare: EmbSpare?
+
+        create(name: string, open: bool, city: string) {
+          bill := EmbBill { city: city, locked: false }
+          bill.move(city + "!")
+        }
+
+        entity EmbBill {
+          city: string
+          locked: bool
+          operation move(to: string) requires !locked { city := to }
+          operation lock() { locked := true }
+        }
+        entity EmbSpare { city: string  operation move(to: string) { city := to } }
+        entity EmbMark { text: string  operation rename(s: string) { text := s } }
+        entity EmbBox { width: int  operation widen(by: int) { width += by } }
+        entity EmbLine {
+          sku: string
+          qty: int
+          shipped: bool
+          contains marks: EmbMark[]
+          contains box: EmbBox?
+          invariant qtyPositive: qty > 0
+
+          operation change(q: int) requires currentUser.role == clerk when !shipped {
+            precondition small: q < 100
+            qty := q
+          }
+          operation add(n: int) { qty += n }
+          // Another operation of the part, by its bare name.
+          operation twice(n: int) { add(n)  this.add(n) }
+          operation ship() { shipped := true }
+          operation take(n: int): int or TooFew {
+            if n > qty { fail TooFew { left: qty } }
+            qty := qty - n
+            return qty
+          }
+          // Parts inside the part: a list by its id, a single one by its path.
+          operation mark(text: string) { marks += EmbMark { text: text } }
+          operation relabel(mark: EmbMark id, s: string) { let m = marks.get(mark)  m.rename(s) }
+          operation unmark(mark: EmbMark id) { marks := marks.where(m => m.id != mark) }
+          operation boxed(by: int) { if box != null { box.widen(by) } else { box := EmbBox { width: by } } }
+          operation shout() { for m in marks { m.rename(m.text + "!") } }
+          // Another line, read and not written.
+          operation level(other: EmbLine) { qty := other.qty }
+        }
+
+        operation fill() {
+          lines += EmbLine { sku: "a", qty: 1, shipped: false }
+          lines += EmbLine { sku: "b", qty: 2, shipped: false }
+        }
+        operation changeQty(line: EmbLine id, q: int) when open { let l = lines.get(line)  l.change(q) }
+        // Judged at the call: the caller's gate does not lead.
+        operation changeIf(line: EmbLine id, q: int) {
+          name := "touched"
+          let l = lines.get(line)
+          if q > 0 { l.change(q) }
+        }
+        // Out of range between two calls: the rules hold once, at the end.
+        operation swing(line: EmbLine id, down: int, up: int) {
+          let l = lines.get(line)
+          l.add(0 - down)
+          l.twice(up)
+        }
+        operation ship(line: EmbLine id) {
+          let l = lines.get(line)
+          l.ship()
+          emit ShippedEmb { order: id, line: l.id }
+        }
+        operation shipAll() { for l in lines { l.ship()  emit ShippedEmb { order: id, line: l.id } } }
+        operation takeFrom(line: EmbLine id, n: int): int or TooFew {
+          let l = lines.get(line)
+          let r = l.take(n)
+          match r { int left => { return left }  TooFew e => { fail e } }
+        }
+        operation mark(line: EmbLine id, text: string) { let l = lines.get(line)  l.mark(text)  l.shout() }
+        operation relabel(line: EmbLine id, mark: EmbMark id, s: string) { let l = lines.get(line)  l.relabel(mark, s) }
+        operation boxed(line: EmbLine id, by: int) {
+          let l = lines.get(line)
+          l.boxed(by)
+          if l.box != null { l.box.widen(1) }
+        }
+        operation level(line: EmbLine id, other: EmbLine id) {
+          let l = lines.get(line)
+          let o = lines.get(other)
+          l.level(o)
+        }
+        // The gate of a part the row always has leads this one's.
+        operation moveBill(to: string) { bill.move(to) }
+        operation lockBill() { bill.lock() }
+        operation moveSpare(to: string) { if spare != null { spare.move(to) } else { spare := EmbSpare { city: to } } }
+        // A line that may have left is asked for first; a part operation may take one out.
+        operation keepOver(line: EmbLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.add(1)
+        }
+        operation markAfter(line: EmbLine id, mark: EmbMark id, gone: EmbMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          l.unmark(gone)
+          m.rename("late")
+        }
+      }
+
+      aggregate Doc is optimisticallyConcurrent has crud {
+        name: string
+        open: bool
+        contains lines: DocLine[]
+        contains bill: DocBill
+        contains spare: DocSpare?
+
+        create(name: string, open: bool, city: string) {
+          bill := DocBill { city: city, locked: false }
+          bill.move(city + "!")
+        }
+
+        entity DocBill {
+          city: string
+          locked: bool
+          operation move(to: string) requires !locked { city := to }
+          operation lock() { locked := true }
+        }
+        entity DocSpare { city: string  operation move(to: string) { city := to } }
+        entity DocMark { text: string  operation rename(s: string) { text := s } }
+        entity DocBox { width: int  operation widen(by: int) { width += by } }
+        entity DocLine {
+          sku: string
+          qty: int
+          shipped: bool
+          contains marks: DocMark[]
+          contains box: DocBox?
+          invariant qtyPositive: qty > 0
+
+          operation change(q: int) requires currentUser.role == clerk when !shipped {
+            precondition small: q < 100
+            qty := q
+          }
+          operation add(n: int) { qty += n }
+          // Another operation of the part, by its bare name.
+          operation twice(n: int) { add(n)  this.add(n) }
+          operation ship() { shipped := true }
+          operation take(n: int): int or TooFew {
+            if n > qty { fail TooFew { left: qty } }
+            qty := qty - n
+            return qty
+          }
+          // Parts inside the part: a list by its id, a single one by its path.
+          operation mark(text: string) { marks += DocMark { text: text } }
+          operation relabel(mark: DocMark id, s: string) { let m = marks.get(mark)  m.rename(s) }
+          operation unmark(mark: DocMark id) { marks := marks.where(m => m.id != mark) }
+          operation boxed(by: int) { if box != null { box.widen(by) } else { box := DocBox { width: by } } }
+          operation shout() { for m in marks { m.rename(m.text + "!") } }
+          // Another line, read and not written.
+          operation level(other: DocLine) { qty := other.qty }
+        }
+
+        operation fill() {
+          lines += DocLine { sku: "a", qty: 1, shipped: false }
+          lines += DocLine { sku: "b", qty: 2, shipped: false }
+        }
+        operation changeQty(line: DocLine id, q: int) when open { let l = lines.get(line)  l.change(q) }
+        // Judged at the call: the caller's gate does not lead.
+        operation changeIf(line: DocLine id, q: int) {
+          name := "touched"
+          let l = lines.get(line)
+          if q > 0 { l.change(q) }
+        }
+        // Out of range between two calls: the rules hold once, at the end.
+        operation swing(line: DocLine id, down: int, up: int) {
+          let l = lines.get(line)
+          l.add(0 - down)
+          l.twice(up)
+        }
+        operation ship(line: DocLine id) {
+          let l = lines.get(line)
+          l.ship()
+          emit ShippedDoc { order: id, line: l.id }
+        }
+        operation shipAll() { for l in lines { l.ship()  emit ShippedDoc { order: id, line: l.id } } }
+        operation takeFrom(line: DocLine id, n: int): int or TooFew {
+          let l = lines.get(line)
+          let r = l.take(n)
+          match r { int left => { return left }  TooFew e => { fail e } }
+        }
+        operation mark(line: DocLine id, text: string) { let l = lines.get(line)  l.mark(text)  l.shout() }
+        operation relabel(line: DocLine id, mark: DocMark id, s: string) { let l = lines.get(line)  l.relabel(mark, s) }
+        operation boxed(line: DocLine id, by: int) {
+          let l = lines.get(line)
+          l.boxed(by)
+          if l.box != null { l.box.widen(1) }
+        }
+        operation level(line: DocLine id, other: DocLine id) {
+          let l = lines.get(line)
+          let o = lines.get(other)
+          l.level(o)
+        }
+        // The gate of a part the row always has leads this one's.
+        operation moveBill(to: string) { bill.move(to) }
+        operation lockBill() { bill.lock() }
+        operation moveSpare(to: string) { if spare != null { spare.move(to) } else { spare := DocSpare { city: to } } }
+        // A line that may have left is asked for first; a part operation may take one out.
+        operation keepOver(line: DocLine id, min: int) {
+          let l = lines.get(line)
+          lines := lines.where(x => x.qty > min)
+          l.add(1)
+        }
+        operation markAfter(line: DocLine id, mark: DocMark id, gone: DocMark id) {
+          let l = lines.get(line)
+          let m = l.marks.get(mark)
+          l.unmark(gone)
+          m.rename("late")
+        }
+      }
+    }
+  }
+
+  api A has routes(of: D) { httpStatus TooFew -> 422 }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "relational: a part operation changes the part, which keeps its id" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createRel(name: "N", open: true, city: "Rome")
+    A.fillRel(id: e.id)
+    let b = A.getRelById(id: e.id)
+    let line = b.lines.first()
+    expect(b.bill.city).toBe("Rome!")
+
+    A.changeQtyRel(id: e.id, line: line.id, q: 9)
+    A.levelRel(id: e.id, line: b.lines.where(x => x.sku == "b").first().id, other: line.id)
+    A.markRel(id: e.id, line: line.id, text: "x")
+    A.markRel(id: e.id, line: line.id, text: "y")
+    A.boxedRel(id: e.id, line: line.id, by: 4)
+    let box = A.getRelById(id: e.id).lines.first().box
+    A.boxedRel(id: e.id, line: line.id, by: 4)
+    A.moveBillRel(id: e.id, to: "Oslo")
+    A.moveSpareRel(id: e.id, to: "Bonn")
+    let spare = A.getRelById(id: e.id).spare
+    A.moveSpareRel(id: e.id, to: "Kyiv")
+
+    let r = A.getRelById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|9")
+    expect(r.lines.first().marks.map(m => m.text).join("|")).toBe("x!!|y!")
+    expect(box.width).toBe(5)
+    expect(r.lines.first().box.id).toBe(box.id)
+    expect(r.lines.first().box.width).toBe(10)
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.spare.id).toBe(spare.id)
+    expect(r.spare.city).toBe("Kyiv")
+
+    let mark = r.lines.first().marks.first()
+    let other = r.lines.first().marks.where(m => m.text == "y!").first()
+    A.relabelRel(id: e.id, line: line.id, mark: mark.id, s: "z")
+    A.markAfterRel(id: e.id, line: line.id, mark: mark.id, gone: other.id)
+    let marks = A.getRelById(id: e.id).lines.first().marks
+    expect(marks.map(m => m.text).join("|")).toBe("late")
+    expect(marks.first().id).toBe(mark.id)
+  }
+
+  test e2e "relational: each refusal of a part operation is the request's, and nothing is stored" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createRel(name: "N", open: true, city: "Rome")
+    A.fillRel(id: e.id)
+    let b = A.getRelById(id: e.id)
+    let line = b.lines.first()
+    let last = b.lines.where(x => x.sku == "b").first()
+
+    // Out of range in between is no refusal; at the end it is the body's own bug.
+    A.swingRel(id: e.id, line: line.id, down: 5, up: 3)
+    expect(A.getRelById(id: e.id).lines.first().qty).toBe(2)
+    expect(A.swingRel(id: e.id, line: line.id, down: 9, up: 1)).toThrow(500)
+
+    // `precondition`, an id nobody has, a declared error.
+    expect(A.changeQtyRel(id: e.id, line: line.id, q: 100)).toThrow(422)
+    expect(A.changeQtyRel(id: e.id, line: b.id, q: 3)).toThrow(404)
+    expect(A.relabelRel(id: e.id, line: line.id, mark: b.id, s: "z")).toThrow(404)
+    expect(A.takeFromRel(id: e.id, line: line.id, n: 9)).toThrow(422)
+    let left = A.takeFromRel(id: e.id, line: line.id, n: 1)
+    expect(left.value).toBe(1)
+
+    // `requires`, ahead of the body and at the call.
+    as { id: "s", role: "staff" }
+    expect(A.changeQtyRel(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.changeQtyRel(id: e.id, line: b.id, q: 3)).toThrow(403)
+    expect(A.changeIfRel(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.getRelById(id: e.id).name).toBe("N")
+    A.changeIfRel(id: e.id, line: line.id, q: 0)
+    expect(A.getRelById(id: e.id).name).toBe("touched")
+
+    as { id: "c", role: "clerk" }
+    A.changeIfRel(id: e.id, line: line.id, q: 4)
+    A.lockBillRel(id: e.id)
+    expect(A.moveBillRel(id: e.id, to: "Oslo")).toThrow(403)
+
+    // `when`, on the part as it is now.
+    A.shipRel(id: e.id, line: line.id)
+    expect(A.changeQtyRel(id: e.id, line: line.id, q: 5)).toThrow(409)
+    A.changeQtyRel(id: e.id, line: last.id, q: 7)
+
+    // The line left the aggregate before the call: nothing would store what it changes.
+    expect(A.keepOverRel(id: e.id, line: line.id, min: 5)).toThrow(500)
+    let r = A.getRelById(id: e.id)
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("4|7")
+    expect(r.bill.city).toBe("Rome!")
+    A.keepOverRel(id: e.id, line: last.id, min: 5)
+    expect(A.getRelById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("8")
+
+    A.shipAllRel(id: e.id)
+    expect(A.getRelById(id: e.id).lines.all(x => x.shipped)).toBe(true)
+  }
+
+  test e2e "embedded: a part operation changes the part, which keeps its id" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createEmb(name: "N", open: true, city: "Rome")
+    A.fillEmb(id: e.id)
+    let b = A.getEmbById(id: e.id)
+    let line = b.lines.first()
+    expect(b.bill.city).toBe("Rome!")
+
+    A.changeQtyEmb(id: e.id, line: line.id, q: 9)
+    A.levelEmb(id: e.id, line: b.lines.where(x => x.sku == "b").first().id, other: line.id)
+    A.markEmb(id: e.id, line: line.id, text: "x")
+    A.markEmb(id: e.id, line: line.id, text: "y")
+    A.boxedEmb(id: e.id, line: line.id, by: 4)
+    let box = A.getEmbById(id: e.id).lines.first().box
+    A.boxedEmb(id: e.id, line: line.id, by: 4)
+    A.moveBillEmb(id: e.id, to: "Oslo")
+    A.moveSpareEmb(id: e.id, to: "Bonn")
+    let spare = A.getEmbById(id: e.id).spare
+    A.moveSpareEmb(id: e.id, to: "Kyiv")
+
+    let r = A.getEmbById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|9")
+    expect(r.lines.first().marks.map(m => m.text).join("|")).toBe("x!!|y!")
+    expect(box.width).toBe(5)
+    expect(r.lines.first().box.id).toBe(box.id)
+    expect(r.lines.first().box.width).toBe(10)
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.spare.id).toBe(spare.id)
+    expect(r.spare.city).toBe("Kyiv")
+
+    let mark = r.lines.first().marks.first()
+    let other = r.lines.first().marks.where(m => m.text == "y!").first()
+    A.relabelEmb(id: e.id, line: line.id, mark: mark.id, s: "z")
+    A.markAfterEmb(id: e.id, line: line.id, mark: mark.id, gone: other.id)
+    let marks = A.getEmbById(id: e.id).lines.first().marks
+    expect(marks.map(m => m.text).join("|")).toBe("late")
+    expect(marks.first().id).toBe(mark.id)
+  }
+
+  test e2e "embedded: each refusal of a part operation is the request's, and nothing is stored" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createEmb(name: "N", open: true, city: "Rome")
+    A.fillEmb(id: e.id)
+    let b = A.getEmbById(id: e.id)
+    let line = b.lines.first()
+    let last = b.lines.where(x => x.sku == "b").first()
+
+    // Out of range in between is no refusal; at the end it is the body's own bug.
+    A.swingEmb(id: e.id, line: line.id, down: 5, up: 3)
+    expect(A.getEmbById(id: e.id).lines.first().qty).toBe(2)
+    expect(A.swingEmb(id: e.id, line: line.id, down: 9, up: 1)).toThrow(500)
+
+    // `precondition`, an id nobody has, a declared error.
+    expect(A.changeQtyEmb(id: e.id, line: line.id, q: 100)).toThrow(422)
+    expect(A.changeQtyEmb(id: e.id, line: b.id, q: 3)).toThrow(404)
+    expect(A.relabelEmb(id: e.id, line: line.id, mark: b.id, s: "z")).toThrow(404)
+    expect(A.takeFromEmb(id: e.id, line: line.id, n: 9)).toThrow(422)
+    let left = A.takeFromEmb(id: e.id, line: line.id, n: 1)
+    expect(left.value).toBe(1)
+
+    // `requires`, ahead of the body and at the call.
+    as { id: "s", role: "staff" }
+    expect(A.changeQtyEmb(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.changeQtyEmb(id: e.id, line: b.id, q: 3)).toThrow(403)
+    expect(A.changeIfEmb(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.getEmbById(id: e.id).name).toBe("N")
+    A.changeIfEmb(id: e.id, line: line.id, q: 0)
+    expect(A.getEmbById(id: e.id).name).toBe("touched")
+
+    as { id: "c", role: "clerk" }
+    A.changeIfEmb(id: e.id, line: line.id, q: 4)
+    A.lockBillEmb(id: e.id)
+    expect(A.moveBillEmb(id: e.id, to: "Oslo")).toThrow(403)
+
+    // `when`, on the part as it is now.
+    A.shipEmb(id: e.id, line: line.id)
+    expect(A.changeQtyEmb(id: e.id, line: line.id, q: 5)).toThrow(409)
+    A.changeQtyEmb(id: e.id, line: last.id, q: 7)
+
+    // The line left the aggregate before the call: nothing would store what it changes.
+    expect(A.keepOverEmb(id: e.id, line: line.id, min: 5)).toThrow(500)
+    let r = A.getEmbById(id: e.id)
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("4|7")
+    expect(r.bill.city).toBe("Rome!")
+    A.keepOverEmb(id: e.id, line: last.id, min: 5)
+    expect(A.getEmbById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("8")
+
+    A.shipAllEmb(id: e.id)
+    expect(A.getEmbById(id: e.id).lines.all(x => x.shipped)).toBe(true)
+  }
+
+  test e2e "document: a part operation changes the part, which keeps its id" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createDoc(name: "N", open: true, city: "Rome")
+    A.fillDoc(id: e.id)
+    let b = A.getDocById(id: e.id)
+    let line = b.lines.first()
+    expect(b.bill.city).toBe("Rome!")
+
+    A.changeQtyDoc(id: e.id, line: line.id, q: 9)
+    A.levelDoc(id: e.id, line: b.lines.where(x => x.sku == "b").first().id, other: line.id)
+    A.markDoc(id: e.id, line: line.id, text: "x")
+    A.markDoc(id: e.id, line: line.id, text: "y")
+    A.boxedDoc(id: e.id, line: line.id, by: 4)
+    let box = A.getDocById(id: e.id).lines.first().box
+    A.boxedDoc(id: e.id, line: line.id, by: 4)
+    A.moveBillDoc(id: e.id, to: "Oslo")
+    A.moveSpareDoc(id: e.id, to: "Bonn")
+    let spare = A.getDocById(id: e.id).spare
+    A.moveSpareDoc(id: e.id, to: "Kyiv")
+
+    let r = A.getDocById(id: e.id)
+    expect(r.lines.map(x => x.id).join("|")).toBe(b.lines.map(x => x.id).join("|"))
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("9|9")
+    expect(r.lines.first().marks.map(m => m.text).join("|")).toBe("x!!|y!")
+    expect(box.width).toBe(5)
+    expect(r.lines.first().box.id).toBe(box.id)
+    expect(r.lines.first().box.width).toBe(10)
+    expect(r.bill.id).toBe(b.bill.id)
+    expect(r.bill.city).toBe("Oslo")
+    expect(r.spare.id).toBe(spare.id)
+    expect(r.spare.city).toBe("Kyiv")
+
+    let mark = r.lines.first().marks.first()
+    let other = r.lines.first().marks.where(m => m.text == "y!").first()
+    A.relabelDoc(id: e.id, line: line.id, mark: mark.id, s: "z")
+    A.markAfterDoc(id: e.id, line: line.id, mark: mark.id, gone: other.id)
+    let marks = A.getDocById(id: e.id).lines.first().marks
+    expect(marks.map(m => m.text).join("|")).toBe("late")
+    expect(marks.first().id).toBe(mark.id)
+  }
+
+  test e2e "document: each refusal of a part operation is the request's, and nothing is stored" against d {
+    as { id: "c", role: "clerk" }
+    let e = A.createDoc(name: "N", open: true, city: "Rome")
+    A.fillDoc(id: e.id)
+    let b = A.getDocById(id: e.id)
+    let line = b.lines.first()
+    let last = b.lines.where(x => x.sku == "b").first()
+
+    // Out of range in between is no refusal; at the end it is the body's own bug.
+    A.swingDoc(id: e.id, line: line.id, down: 5, up: 3)
+    expect(A.getDocById(id: e.id).lines.first().qty).toBe(2)
+    expect(A.swingDoc(id: e.id, line: line.id, down: 9, up: 1)).toThrow(500)
+
+    // `precondition`, an id nobody has, a declared error.
+    expect(A.changeQtyDoc(id: e.id, line: line.id, q: 100)).toThrow(422)
+    expect(A.changeQtyDoc(id: e.id, line: b.id, q: 3)).toThrow(404)
+    expect(A.relabelDoc(id: e.id, line: line.id, mark: b.id, s: "z")).toThrow(404)
+    expect(A.takeFromDoc(id: e.id, line: line.id, n: 9)).toThrow(422)
+    let left = A.takeFromDoc(id: e.id, line: line.id, n: 1)
+    expect(left.value).toBe(1)
+
+    // `requires`, ahead of the body and at the call.
+    as { id: "s", role: "staff" }
+    expect(A.changeQtyDoc(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.changeQtyDoc(id: e.id, line: b.id, q: 3)).toThrow(403)
+    expect(A.changeIfDoc(id: e.id, line: line.id, q: 3)).toThrow(403)
+    expect(A.getDocById(id: e.id).name).toBe("N")
+    A.changeIfDoc(id: e.id, line: line.id, q: 0)
+    expect(A.getDocById(id: e.id).name).toBe("touched")
+
+    as { id: "c", role: "clerk" }
+    A.changeIfDoc(id: e.id, line: line.id, q: 4)
+    A.lockBillDoc(id: e.id)
+    expect(A.moveBillDoc(id: e.id, to: "Oslo")).toThrow(403)
+
+    // `when`, on the part as it is now.
+    A.shipDoc(id: e.id, line: line.id)
+    expect(A.changeQtyDoc(id: e.id, line: line.id, q: 5)).toThrow(409)
+    A.changeQtyDoc(id: e.id, line: last.id, q: 7)
+
+    // The line left the aggregate before the call: nothing would store what it changes.
+    expect(A.keepOverDoc(id: e.id, line: line.id, min: 5)).toThrow(500)
+    let r = A.getDocById(id: e.id)
+    expect(r.lines.map(x => `{x.qty}`).join("|")).toBe("4|7")
+    expect(r.bill.city).toBe("Rome!")
+    A.keepOverDoc(id: e.id, line: last.id, min: 5)
+    expect(A.getDocById(id: e.id).lines.map(x => `{x.qty}`).join("|")).toBe("8")
+
+    A.shipAllDoc(id: e.id)
+    expect(A.getDocById(id: e.id).lines.all(x => x.shipped)).toBe(true)
+  }
+}

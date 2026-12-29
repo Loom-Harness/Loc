@@ -1,0 +1,88 @@
+{
+  "title": "Operations declared on an entity part, called by the aggregate's own bodies: the part keeps its id, its `requires`, `when` and preconditions are judged, and the rules hold once at the end, in the relational, embedded and document shapes",
+  "doc": "language-reference/06-behavior-and-statements",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "authzLadder": {
+    "//": [
+      "Neither harness principal is a `clerk`, so both arms are 403; the fixture's own `test e2e` drives the admitted side."
+    ],
+    "seed": [
+      {
+        "path": "/api/rel",
+        "body": {
+          "name": "ladder",
+          "open": true,
+          "city": "Rome"
+        }
+      },
+      {
+        "path": "/api/emb",
+        "body": {
+          "name": "ladder",
+          "open": true,
+          "city": "Rome"
+        }
+      },
+      {
+        "path": "/api/doc",
+        "body": {
+          "name": "ladder",
+          "open": true,
+          "city": "Rome"
+        }
+      }
+    ],
+    "gated": [
+      {
+        "label": "the gate of a part operation leads the caller's own (relational)",
+        "method": "POST",
+        "path": "/api/rel/{id}/change_qty",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "q": 3
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "the gate of a part operation leads the caller's own (embedded)",
+        "method": "POST",
+        "path": "/api/emb/{id}/change_qty",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "q": 3
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "the gate of a part operation leads the caller's own (document)",
+        "method": "POST",
+        "path": "/api/doc/{id}/change_qty",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "q": 3
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  }
+}
