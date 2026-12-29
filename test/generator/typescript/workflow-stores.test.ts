@@ -117,7 +117,10 @@ describe("the outbox's store", () => {
     const store = (usingMikro: boolean, pinned: boolean): string => {
       const out = new TsOutputMap("outbox store", nodeModuleResolver(enrichedContexts(loom)));
       const tables = systemTablesOf(deployable);
-      out.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables, pinned }));
+      out.set(
+        NODE_FILES.outboxStore,
+        renderOutboxStore({ usingMikro, tables, pinned, together: new Map() }),
+      );
       return out.assertFinal().get(NODE_FILES.outboxStore)!;
     };
     const asks = [false, true].flatMap((mikro) => [store(mikro, true), store(mikro, false)]);

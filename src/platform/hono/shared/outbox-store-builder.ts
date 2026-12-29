@@ -37,6 +37,8 @@ export interface OutboxStoreArgs {
   readonly tables: SystemTables;
   /** A listener's workflow pins an isolation level (`relayIsolations`). */
   readonly pinned: boolean;
+  /** `consumerDestinations`. */
+  readonly together: ReadonlyMap<string, readonly string[]>;
 }
 
 const WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
@@ -102,7 +104,12 @@ function mikroSpelling(): Spelling {
 }
 
 /** `platform/outbox.store.ts`, for a deployable whose outbox is mapped. */
-export function renderOutboxStore({ usingMikro, tables, pinned }: OutboxStoreArgs): string {
+export function renderOutboxStore({
+  usingMikro,
+  tables,
+  pinned,
+  together,
+}: OutboxStoreArgs): string {
   const say = usingMikro ? mikroSpelling() : drizzleSpelling();
   return lines(
     "// Auto-generated — the events a commit owes, one row per delivery.",
@@ -228,7 +235,7 @@ export function renderOutboxStore({ usingMikro, tables, pinned }: OutboxStoreArg
     "     *  one that waits, is on its way or is parked holds back the later ones. */",
     "    async deliver(busy: readonly string[], relay: OutboxRelay): Promise<void> {",
     `      ${pinned ? "let" : "const"} settled = await work.join(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
-    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables), "JSON.stringify(busy)")}));`,
+    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables, together), "JSON.stringify(busy)")}));`,
     "        if (message === undefined) return undefined;",
     "        relay.picked(message);",
     ...(pinned

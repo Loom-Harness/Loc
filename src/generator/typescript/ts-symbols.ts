@@ -27,6 +27,7 @@ import {
 const TS_SYM = {
   startRelay: tsNamed(outboxModule("relay-loop"), "startRelay"),
   lanesFor: tsNamed(outboxModule("relay-loop"), "lanesFor"),
+  failureText: tsNamed(outboxModule("relay-loop"), "failureText"),
   RELAY: tsNamed(outboxModule("relay-loop"), "RELAY"),
   poolSize: tsNamed(obsModule("database"), "poolSize"),
   awaitDatabase: tsNamed(NODE_MODULES.awaitDatabase, "awaitDatabase"),

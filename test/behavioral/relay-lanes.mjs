@@ -32,7 +32,7 @@ import * as schema from ${J(join(dir, "host/schema.ts"))};`,
   const migrator = { exec: (q) => pool.query(q) };
   const db = drizzle(pool, { schema });
   const close = () => pool.end();`,
-  migrate: applyMigrationsStmt(dir, "migrator"),
+  migrate: `${applyMigrationsStmt(dir, "migrator")}`,
 });
 const MIKROORM = (dir) => ({
   imports: `
@@ -68,6 +68,8 @@ export async function run(url) {
   const target = new URL(url);
   target.pathname = "/loom_relay_lanes";
   ${adapter.open}
+  const rows = new pg.Client({ connectionString: target.href });
+  await rows.connect();
   const stops = [];
   let release = () => {};
   const gate = new Promise((r) => (release = r));
@@ -95,6 +97,7 @@ export async function run(url) {
 
     // The workflow's delivery of a "hang" label never ends until released:
     // the stand-in for an outside call that does not answer.
+    let failedOnce = false;
     const busy = new Map();
     const most = new Map();
     const chain = (work) => {
@@ -106,6 +109,12 @@ export async function run(url) {
           most.set(destination, Math.max(most.get(destination) ?? 0, busy.get(destination)));
           try {
             if (destination.includes("Audit") && event.label.startsWith("hang")) await gate;
+            // Slower than the second event of its parcel is to arrive.
+            if (event.type === "Placed") await sleep(30);
+            if (destination.includes("Track") && event.type === "Placed" && event.code === "again" && !failedOnce) {
+              failedOnce = true;
+              throw new Error("the first try fails");
+            }
             await inner.dispatch(event);
           } finally {
             busy.set(destination, busy.get(destination) - 1);
@@ -142,10 +151,34 @@ export async function run(url) {
     await until(async () => (await entries()).length >= all.length, 10000);
     await sleep(300);
     check("once released, every reaction has run exactly once", J(await entries()) === J(all), await entries());
+
+    // Two events of one parcel, one right after the other, by four clients at once.
+    const parcel = async (code) => {
+      const { id } = await call("POST", "/api/parcels", { code });
+      await call("POST", "/api/parcels/" + id + "/place", {});
+      await call("POST", "/api/parcels/" + id + "/pay", {});
+      return id;
+    };
+    const parcels = [];
+    await Promise.all([0, 1, 2, 3].map(async (client) => {
+      for (let n = 0; n < 10; n++) parcels.push(await parcel(client + "-" + n));
+    }));
+    const settled = async () => (await call("GET", "/api/tags?pageSize=200")).items.map((t) => t.name);
+    const owed = async () => (await rows.query("select 1 from d.__outbox where dispatched_at is null and dead_at is null limit 1")).rowCount;
+    await until(async () => (await owed()) === 0, 20000);
+    const boards = await Promise.all(parcels.map((id) => call("GET", "/api/projections/parcel_board/" + id).then((b) => b.status, () => null)));
+    const tags = await settled();
+    check("two events of one key are folded in the order they were raised", boards.every((s) => s === "paid"), boards);
+    check("and each is heard by the workflow, the second after the first", tags.length === 80, tags.length);
+    await parcel("again");
+    await until(async () => (await settled()).includes("paid again"), 8000);
+    check("an event waits for the one that starts its instance to be tried again",
+      failedOnce && (await settled()).filter((n) => n.endsWith("again")).sort().join() === "paid again,placed again", (await settled()).filter((n) => n.endsWith("again")));
   } finally {
     release();
     for (const stop of stops) stop();
     await sleep(300);
+    await rows.end();
     await close();
     await admin.query("drop database if exists loom_relay_lanes with (force)");
     await admin.end();

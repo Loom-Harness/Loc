@@ -5,9 +5,11 @@
 import { describe, expect, it } from "vitest";
 import {
   brokerStartPosition,
+  consumerDestinations,
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
   type DeliveryRow,
+  deliveryClaimByIdSql,
   deliveryPickSql,
   deliveryRows,
   listenerOrderKey,
@@ -168,14 +170,55 @@ describe("the claim and the table", () => {
     expect(parkUndestinedSql(TABLES)).toContain("destination is null");
   });
 
-  it("a channel's rows and a fold's go out one at a time, a workflow's do not", () => {
-    const row = (kind: DeliveryRow["kind"], destination: string, projection?: string) =>
-      ({ kind, destination, subscription: { projection } }) as unknown as DeliveryRow;
-    const rows = new Map([
-      ["Posted", [row("listener", "fold", "Trail"), row("listener", "audit")]],
-      ["Opened", [row("channel", "bus"), row("listener", "audit")]],
+  const heard = () => {
+    const row = (kind: DeliveryRow["kind"], destination: string, sub?: object) =>
+      ({ kind, destination, subscription: sub }) as unknown as DeliveryRow;
+    return new Map([
+      [
+        "Placed",
+        [
+          row("listener", "Sales/fold/Board.Placed", { projection: "Board" }),
+          row("listener", "Sales/create/Track.Placed", { workflow: "Track" }),
+          row("listener", "Sales/create/Mail.Placed", { workflow: "Mail" }),
+        ],
+      ],
+      [
+        "Paid",
+        [
+          row("listener", "Sales/fold/Board.Paid", { projection: "Board" }),
+          row("listener", "Sales/on/Track.Paid", { workflow: "Track" }),
+          row("channel", "bus"),
+        ],
+      ],
     ]);
-    expect([...oneAtATimeDestinations(rows)]).toEqual(["fold", "bus"]);
+  };
+
+  it("one consumer's destinations are ordered together, across its events", () => {
+    const track = ["Sales/create/Track.Placed", "Sales/on/Track.Paid"];
+    const board = ["Sales/fold/Board.Paid", "Sales/fold/Board.Placed"];
+    const together = consumerDestinations(heard());
+    expect(Object.fromEntries(together)).toEqual({
+      [track[0]!]: track,
+      [track[1]!]: track,
+      [board[0]!]: board,
+      [board[1]!]: board,
+    });
+    expect(deliveryPickSql(TABLES, together)).toContain(
+      `then array[${track.map((name) => `'${name}'`).join(", ")}]`,
+    );
+  });
+
+  it("a channel's rows and a projection's go out one at a time, a workflow's do not", () => {
+    const board = ["Sales/fold/Board.Paid", "Sales/fold/Board.Placed"];
+    expect(Object.fromEntries(oneAtATimeDestinations(heard()))).toEqual({
+      [board[0]!]: board,
+      [board[1]!]: board,
+      bus: ["bus"],
+    });
+  });
+
+  it("the claim by id leaves a row that was put off since the pick", () => {
+    expect(deliveryClaimByIdSql(TABLES)).toContain("d.next_attempt_at <= now()");
   });
 
   it("a kafka work queue starts at the earliest offset, a log at the latest", () => {

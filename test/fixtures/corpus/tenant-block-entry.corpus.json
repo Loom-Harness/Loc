@@ -10,15 +10,6 @@
     "python",
     "vanilla"
   ],
-  "behavioural": {
-    "xfail": {
-      "mikroorm": {
-        "issue": "#6867",
-        "expect": "wire",
-        "reason": "the mikroorm adapter's outbox keeps one row per event, so a parked delivery names no destination"
-      }
-    }
-  },
   "apiCaller": {
     "//": "The fixture's subject is which tenants a block enters.  The CRUD surface around it is driven elsewhere.",
     "uncalled": {

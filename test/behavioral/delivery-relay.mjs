@@ -20,6 +20,8 @@
 //                 key for its listener only                  → the per-key pick
 //   dedupe        a redelivered row applies once             → the inbox claim
 //   failing fold  a fold that failed leaves its event owed    → the propagated failure
+//   unsayable     a failure whose text a row cannot hold
+//                 parks like any other                       → failureText
 //   unrouted      an event its broker has no queue for waits,
 //                 spending no attempt; later rows of its key
 //                 wait too, everything else goes out         → UnroutedEventError
@@ -62,7 +64,7 @@ import * as schema from ${J(join(dir, "host/schema.ts"))};`,
   const db = drizzle(pglite, { schema });
   const q = async (sql) => (await pglite.query(sql)).rows;
   const close = () => pglite.close();`,
-  migrate: applyMigrationsStmt(dir),
+  migrate: `${applyMigrationsStmt(dir)}`,
 });
 const MIKROORM = (dir) => ({
   imports: `
@@ -109,6 +111,7 @@ export async function run() {
     const chain = (h) => {
       const next = projectionTee(h, createInProcessDispatcher(h));
       return { ...next, dispatch: async (e) => {
+        if (e.label === "unsayable" && e.__destination === "Ledger/create/Audit.Posted") throw new Error("a \\0 byte" + "x".repeat(5000));
         if (e.__destination === noQueueFor) throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
         return next.dispatch(e);
       } };
@@ -203,6 +206,15 @@ export async function run() {
     const folded = await trail(f).catch(() => null);
     check("failing fold: its event is not marked as delivered, and is folded in order later",
       refused[0].attempts > 0 && refused.every((r) => r.dispatched_at === null) && folded === ",f1,f2", { refused, folded });
+
+    // unsayable: a failure whose text no row can hold is recorded all the same.
+    const un = (await call("POST", "/api/accounts", { name: "un" })).id;
+    await post(un, "unsayable");
+    const said = () => q("select attempts, last_error from d.__outbox where destination = '" + AUDIT + "' and order_key = '" + un + "' and dead_at is not null");
+    await until("unsayable parked", async () => (await said()).length === 1, 10000);
+    const [why] = await said();
+    check("unsayable: a failure whose text a row cannot hold spends its attempts and parks",
+      why?.attempts === 3 && why.last_error.startsWith("a  byte") && why.last_error.length === 2000, why && { ...why, last_error: why.last_error.slice(0, 20) });
 
     // unrouted: the fold's rows find no queue; the workflow's of the same events do.
     stopRelays();

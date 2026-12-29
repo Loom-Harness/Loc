@@ -86,7 +86,7 @@ function emitDeploymentNumbers(): string[] {
 }
 
 /** The log line of a failure that is no message's fault: it is tried again. */
-const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`;
+const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: ${T.failureText}(err) });`;
 
 /** Whether a durable event can hold a number that is not finite: a `decimal` or a
  *  `money`, on its own or in a list or value object. */
@@ -410,7 +410,7 @@ function emitRelay(
    *  destinations a closed tenant may be handed (`tenantBoundDestinations`). */
   tenantBound: ReadonlyMap<string, string> | undefined,
   /** `oneAtATimeDestinations`. */
-  oneAtATime: ReadonlySet<string>,
+  oneAtATime: ReadonlyMap<string, readonly string[]>,
 ): string[] {
   const stamps = tenantBound !== undefined && tenantBound.size > 0;
   const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
@@ -442,8 +442,9 @@ function emitRelay(
       : []),
     ...(oneAtATime.size > 0
       ? [
-          `/** The channels and folds: their messages go out one at a time. */`,
-          `const ONE_AT_A_TIME: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify([...oneAtATime].sort())});`,
+          `/** The channels and folds: their messages go out one at a time.  The folds of one`,
+          ` *  projection wait for each other. */`,
+          `const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new ${jsGlobal("Map")}(${JSON.stringify([...oneAtATime].sort(([a], [b]) => (a < b ? -1 : 1)))});`,
           ``,
         ]
       : []),
@@ -475,7 +476,7 @@ function emitRelay(
     `    },`,
     `    failed(message, err) {`,
     `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,
-    `      const error = err instanceof Error ? err.message : String(err);`,
+    `      const error = ${T.failureText}(err);`,
     // The event reached its broker and no queue took it: the message waits.
     `      if (err instanceof Error && err.name === "UnroutedEventError") {`,
     `        ${OUTBOX_RELAY_ERROR_LOG}`,
@@ -533,6 +534,7 @@ function emitRelay(
     `    lanes: opts.lanes ?? ${T.lanesFor}(${T.poolSize}()),`,
     `    intervalMs: opts.intervalMs ?? ${T.RELAY}.intervalMs,`,
     `    atOnce: ${oneAtATime.size > 0 ? `(destination) => ONE_AT_A_TIME.has(destination) ? 1 : ${T.RELAY}.lanesPerDestination` : `() => ${T.RELAY}.lanesPerDestination`},`,
+    `    along: (destination) => ${oneAtATime.size > 0 ? "ONE_AT_A_TIME.get(destination) ?? " : ""}[destination],`,
     `    deliver: (busy, picked) => outbox((outbox) => outbox.deliver(busy, { ...relay, picked: (message) => picked(message.destination) })),`,
     `    async tidy() {`,
     `      await purge();`,

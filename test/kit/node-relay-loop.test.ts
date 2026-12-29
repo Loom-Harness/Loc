@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backoffMs,
+  failureText,
   type Lanes,
   lanesFor,
   RELAY,
@@ -20,6 +21,7 @@ function outbox(messages: string[], over: Partial<Lanes> = {}) {
     lanes: 8,
     intervalMs: 100,
     atOnce: (to) => (to.startsWith("fold") ? 1 : 2),
+    along: (to) => (to.startsWith("fold.") ? ["fold.a", "fold.b"] : [to]),
     async deliver(busy, picked) {
       picks.count++;
       const at = messages.findIndex((to) => !busy.includes(to));
@@ -82,6 +84,22 @@ describe("node kit: relay loop", () => {
     await box.finish("mail");
     expect(box.running()).toEqual(["mail", "other", "fold", "mail"]);
     box.stop();
+  });
+
+  it("runs the folds of one projection one after another, whichever event they are for", async () => {
+    const box = outbox(["fold.a", "fold.b", "other"]);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(box.running()).toEqual(["fold.a", "other"]);
+    await box.finish("fold.a");
+    expect(box.running()).toEqual(["other", "fold.b"]);
+    box.stop();
+  });
+
+  it("says why a delivery failed as text a row can hold, whatever was thrown", () => {
+    expect(failureText(new Error("bad \0byte"))).toBe("bad byte");
+    expect(failureText("x".repeat(9_000))).toHaveLength(2_000);
+    expect(failureText(undefined)).toBe("undefined");
+    expect(failureText(Object.create(null))).toBe("a value that is no text was thrown");
   });
 
   it("never runs more than its lanes", async () => {

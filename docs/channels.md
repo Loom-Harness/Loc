@@ -324,14 +324,17 @@ additive `migrate add`:
 The relay takes one row per transaction with the plan's pick
 (`deliveryPickSql`): the oldest due row that no other delivery holds
 (`FOR UPDATE SKIP LOCKED`), skipping a keyed row while an older undelivered row
-of the same destination and key exists, a parked one included. It delivers the
+of the same consumer and key exists, a parked one included. The consumer is the
+projection or the workflow, across all the events it listens to
+(`consumerDestinations`): an `on` waits while the `create` that starts its
+instance is tried again. It delivers the
 row inside a savepoint to the one listener or channel it names, and marks it
 done (`dispatched_at`) in the same transaction, so the listener's effects, its
 inbox claim and the done mark commit together. A failure rolls the savepoint
 back, increments `attempts`, sets `last_error` and backs the row off
 (`next_attempt_at`, see [Retries on node](#retries-on-node)); when its attempts
 are spent the row parks (`dead_at`). A parked row holds back the later rows of its key for
-its listener only: other keys, and the other listeners of the same event, keep
+its projection or workflow only: other keys, and the other listeners, keep
 flowing. A row written before the delivery columns existed has no destination
 and parks at once, so it shows as a dead letter. The browser frame of a relayed
 event streams once, after its first row's listener succeeded.
@@ -345,8 +348,10 @@ One process delivers up to 8 rows at once, each in a lane and a transaction of i
 and at most 2 of them to one destination. A listener that waits for a slow or
 hanging service holds its own 2 lanes; the other destinations go on. Order
 does not change: a later row of a key is not picked while an older one is on
-its way. A channel's rows and a fold's go out one at a time, because a broker
-keeps the order it is published in and two folds would wait for one row.
+its way. A channel's rows go out one at a time, because a broker keeps the order it is
+published in, and so do the folds of one projection, which would wait for one
+row. The folds of a projection without a key keep their order this way too, as
+long as none fails and one replica runs.
 
 Each lane holds a database connection for as long as its delivery runs, so a
 process has at most two lanes fewer than its pool has connections, and always
@@ -358,7 +363,7 @@ fill all 8 lanes.
 ```ts
 // host/outbox.ts
 /** The channels and folds: their messages go out one at a time. */
-const ONE_AT_A_TIME: ReadonlySet<string> = new Set(["Ledger/fold/Trail.Posted"]);
+const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new Map([["Ledger/fold/Trail.Posted", ["Ledger/fold/Trail.Posted"]]]);
 ```
 
 #### Retries on node

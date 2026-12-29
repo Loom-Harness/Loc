@@ -34,6 +34,22 @@ export function retryDelayMs(attempts: number, firstMs: number = RELAY.retryMs):
   return Math.min(firstMs * 2 ** (attempts - 1), RELAY.maxRetryMs);
 }
 
+/** The most of a failure's text that is kept. */
+const FAILURE_TEXT = 2_000;
+
+/** What `error` says, as text that a row can hold.  Recording a failure must not fail
+ *  itself: PostgreSQL refuses a NUL character, and a thrown value need not be an `Error`
+ *  or turn into a string at all. */
+export function failureText(error: unknown): string {
+  let text: string;
+  try {
+    text = String(error instanceof Error ? error.message : error);
+  } catch {
+    text = "a value that is no text was thrown";
+  }
+  return text.replaceAll("\0", "").slice(0, FAILURE_TEXT);
+}
+
 /** The lanes of a process whose pool holds `connections`, each of which holds one for as
  *  long as its delivery runs.  One where the size is not known: an in-memory database
  *  has a single connection. */
@@ -46,6 +62,8 @@ export interface Lanes {
   readonly intervalMs: number;
   /** The most deliveries to `destination` that run at once. */
   atOnce(destination: string): number;
+  /** `destination`, and those that wait while it has as many as that. */
+  along(destination: string): readonly string[];
   /** Runs one delivery, to a destination that is not `busy`.  It calls `picked` once it
    *  holds a message, and returns without that when there is none.  It rejects when the
    *  message, if it holds one, is as it was: the database or the broker is away. */
@@ -67,10 +85,11 @@ export function startRelay(relay: Lanes): () => void {
   let freed = false;
   let timer: ReturnType<typeof setTimeout>;
 
-  const busy = (): string[] => [
-    ...[...running].filter(([name, n]) => n >= relay.atOnce(name)).map(([name]) => name),
-    ...[...resting].filter(([, { until }]) => until > Date.now()).map(([name]) => name),
-  ];
+  const busy = (): string[] =>
+    [
+      ...[...running].filter(([name, n]) => n >= relay.atOnce(name)),
+      ...[...resting].filter(([, { until }]) => until > Date.now()),
+    ].flatMap(([name]) => relay.along(name));
 
   /** Starts one delivery; resolves, once it is known, to whether there was a message. */
   const start = (): Promise<boolean> =>

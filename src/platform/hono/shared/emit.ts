@@ -19,7 +19,7 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
+import { consumerDestinations, deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -1916,6 +1916,7 @@ export function generateTypeScriptForContexts(
         usingMikro,
         tables: systemTables,
         pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+        together: consumerDestinations(delivery),
       }),
     );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
