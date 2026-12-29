@@ -61,6 +61,11 @@ system CalledOperationGates {
         operation maybeFive(k: long?) requires k == null || k != 5 { seen := k ?? 0 }
         operation passOn(q: int) { maybeFive(q) }
 
+        // So does a gate that looks a row up: an `int` against a `long` column, and the reverse.
+        operation seenBy(q: int) requires exists Order as r where r.seen == q { log += "seen" }
+        operation sizedBy(q: long) requires exists Order as r where r.size < q { log += "sized" }
+        operation seenAfter(q: int) { log += "after"  seenBy(q) }
+
         // Its `can` query answers the called one's gate too.
         operation finish() when open { sign("f")  open := false }
       }
@@ -156,6 +161,13 @@ system CalledOperationGates {
     expect(A.maySee(order: o.id, k: 6)).toBe(true)
     A.nextOrder(id: o.id, q: 5)
     expect(A.getOrderById(id: o.id).seen).toBe(6)
+    expect(A.seenBy(id: o.id, q: 5)).toThrow(403)
+    expect(A.seenAfter(id: o.id, q: 5)).toThrow(403)
+    expect(A.sizedBy(id: o.id, q: 0)).toThrow(403)
+    A.seenBy(id: o.id, q: 6)
+    A.seenAfter(id: o.id, q: 6)
+    A.sizedBy(id: o.id, q: 1)
+    expect(A.getOrderById(id: o.id).log.count).toBe(4)
   }
 
   test e2e "a caller the called operation admits runs all of it" against d {
