@@ -53,7 +53,7 @@ describe("node resource clients", () => {
     for (const kind of ["s3", "localDisk", "rabbitmq", "restApi"]) {
       const text = files.get(`api/platform/resources/${kind}.ts`)!;
       const verbs = text.match(/^export async function \w+\$\w+\(/gm) ?? [];
-      const wrapped = text.match(/return upstreamCall\(/g) ?? [];
+      const wrapped = text.match(/return upstream(Call|Transfer)\(/g) ?? [];
       expect(verbs.length, kind).toBeGreaterThan(0);
       expect(wrapped.length, kind).toBe(verbs.length);
     }

@@ -71,6 +71,7 @@ import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runSeedRefusedChecks } from "./seed-refused.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
+import { runHangingCallChecks } from "./hanging-calls.mjs";
 import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
 import { runTimerPrincipalChecks } from "./timer-principal.mjs";
 import { runMixedDurabilityChecks } from "./mixed-durability.mjs";
@@ -773,6 +774,12 @@ if (runsCheck("delivery-relay")) {
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
   }
   if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// A reaction's call on an outside system that never answers is given up (hanging-calls.mjs).
+if (runsCheck("hanging-calls")) {
+  process.stdout.write("\n▶ hanging-calls\n");
+  if (!reportChecks(await runHangingCallChecks())) deliveryFailed = 1;
 }
 
 // A publish ahead of the broker connection waits for it (redis-publish-ready.mjs).
