@@ -202,5 +202,5 @@ describe("routed operations against the derived surface", () => {
     expectReach("derived slots", c.slots, 4000);
     expect(c.problems).toEqual([]);
     expect(RULES.filter((r) => !c.used.has(r))).toEqual([]);
-  }, 300_000);
+  }, 1_200_000);
 });

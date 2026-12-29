@@ -24,7 +24,11 @@
 // ---------------------------------------------------------------------------
 
 import { dedupeByName } from "../../util/dedupe.js";
-import type { EnrichedBoundedContextIR, EnrichedForeignTypesIR } from "../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  EnrichedBoundedContextIR,
+  EnrichedForeignTypesIR,
+} from "../types/loom-ir.js";
 
 /** A synthetic context standing for several.  The mark lets a fact that holds
  *  of a declaring context alone refuse the merge. */
@@ -34,15 +38,15 @@ export type MergedContextIR = EnrichedBoundedContextIR & {
 };
 
 /** The contexts `ctx` stands for: itself, unless it is a merge. */
-export const mergedFrom = (ctx: EnrichedBoundedContextIR): readonly EnrichedBoundedContextIR[] =>
-  (ctx as Partial<MergedContextIR>).mergedFrom ?? [ctx];
+export const mergedFrom = <C extends BoundedContextIR>(ctx: C): readonly C[] =>
+  (ctx as { readonly mergedFrom?: readonly C[] }).mergedFrom ?? [ctx];
 
 /** The one of them that declares `item`. */
-export function declarerIn(
-  ctx: EnrichedBoundedContextIR,
+export function declarerIn<C extends BoundedContextIR>(
+  ctx: C,
   kind: "aggregates" | "projections" | "workflows",
   item: { readonly name: string },
-): EnrichedBoundedContextIR {
+): C {
   return mergedFrom(ctx).find((c) => c[kind].some((x) => x.name === item.name)) ?? ctx;
 }
 

@@ -1,5 +1,5 @@
 // A model with one more context, which no deployable hosts and which declares the
-// model's own events, aggregates, enums and value objects again, each in another
+// model's own events, aggregates, folds, workflows, enums and value objects again, each in another
 // shape.  Only names clash, so the code of the hosted app may not change.
 
 const blank = (s: string): string =>
@@ -26,6 +26,21 @@ export function withNamesakeContext(source: string, at: "first" | "last"): strin
     (n) => `aggregate ${n} is optimisticallyConcurrent { zz: string }`,
   );
   again(/\benum\s+([A-Z]\w*)/g, (n) => `published enum ${n} { zq, zw }`);
+  // A fold or a workflow of the context, over an event of its own.
+  members.push(
+    "aggregate ZaaRow is optimisticallyConcurrent { zz: string }",
+    "event ZaaMoved { row: ZaaRow id, zz: string }",
+  );
+  again(
+    /\bprojection\s+([A-Z]\w*)[^{]*\bkey:/g,
+    (n) =>
+      `projection ${n} key: ref { ref: ZaaRow id  zz: string?  on(e: ZaaMoved) by e.row { zz := e.zz } }`,
+  );
+  again(
+    /\bworkflow\s+([A-Z]\w*)/g,
+    (n) =>
+      `workflow ${n} { ref: ZaaRow id  zz: string?  create(e: ZaaMoved) by e.row { zz := e.zz } }`,
+  );
   again(/\bvalueObject\s+([A-Z]\w*)/g, (n) => `published valueObject ${n} { zz: int }`);
   if (subdomains.length === 0 || members.length === 0)
     throw new Error("the model has no subdomain, or declares no name to clash with");

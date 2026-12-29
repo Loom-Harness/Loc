@@ -359,6 +359,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     guardedBy: ["loom.design-pack-invalid"],
     note: "compilePack refuses a shellFiles key with no template (pack-defects.ts kind shellfile-not-emitted) before a LoadedPack exists, and phase ⑦ reports the same defect.",
   },
+  "src/generator/_packs/template-references.ts#headerLine": {
+    guardedBy: ["loom.design-pack-invalid"],
+    note: "Every literal module a template's {{importFrom}} names is checked against pack.json's imports (pack-defects.ts kind header-import-undeclared) by the phase-⑦ inspection; built-in packs are inspected clean by test/generator/_packs/pack-defects.test.ts.",
+  },
 
   "src/generator/_persistence/save-precondition-sql.ts#refusal": {
     guardedBy: ["loom.save-precondition-expr-invalid"],

@@ -1098,7 +1098,7 @@ function payloadDecl(
   return node as PayloadDecl & ContextMember;
 }
 
-/** A named union `payload <Name> = A | B | …` over declarations named by
+/** A named union `payload <Name> = A or B or …` over declarations named by
  *  `variants` — each arm a bare named-type reference, re-linked like any other. */
 export function namedUnionPayload(
   name: string,

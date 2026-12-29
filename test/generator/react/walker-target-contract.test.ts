@@ -355,7 +355,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   });
 
   it("renderNavigate diverges: TSX React-Router call, HEEx `push_navigate` + ~p", () => {
-    const tsx = tsxTarget.renderNavigate("/orders", []);
+    const tsx = spellMarkers(tsxTarget.renderNavigate("/orders", []));
     const heex = heexTarget.renderNavigate("/orders", []);
     expect(tsx).toBe('navigate("/orders")');
     expect(heex).toBe('push_navigate(socket, to: ~p"/orders")');
@@ -368,7 +368,7 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
     // as the `state:` value (TSX) and is opaque to HEEx routing
     // (no way to embed an arbitrary expr into a ~p sigil's query
     // string), so HEEx falls back to the args-empty push_navigate.
-    const tsx = tsxTarget.renderNavigate("/orders", [], "myStateObj");
+    const tsx = spellMarkers(tsxTarget.renderNavigate("/orders", [], "myStateObj"));
     const heex = heexTarget.renderNavigate("/orders", [], "myStateObj");
     expect(tsx).toBe('navigate("/orders", { state: myStateObj })');
     expect(heex).toBe('push_navigate(socket, to: ~p"/orders")');
@@ -377,10 +377,8 @@ describe("WalkerTarget — TSX and HEEx diverge per seam (anti-collapse)", () =>
   it("renderNavigate stateExpr takes precedence over args[]", () => {
     // When both are supplied, the contract reserves stateExpr as
     // the escape hatch — it wins.  Callers pick one or the other.
-    const tsx = tsxTarget.renderNavigate(
-      "/orders",
-      [{ name: "ignored", value: "1" }],
-      "overrideState",
+    const tsx = spellMarkers(
+      tsxTarget.renderNavigate("/orders", [{ name: "ignored", value: "1" }], "overrideState"),
     );
     expect(tsx).toBe('navigate("/orders", { state: overrideState })');
   });

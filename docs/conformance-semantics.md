@@ -88,7 +88,7 @@ the conforming backends, and the fix that established it.
 ### RS-2 · Enum values use declared casing on the wire
 - **Guarantee.** An enum value declared `Passed` serializes and casts as
   `"Passed"` — never a backend-idiomatic re-casing (`passed`, `PASSED`).
-- **Trigger.** `enum BuildState = Passed | Failed`; a field of that type on a
+- **Trigger.** `enum BuildState { Passed, Failed }`; a field of that type on a
   create body.
 - **Observable.** `POST {"buildState":"Passed"}` → `201`, reads back
   `"Passed"`. A backend that snake-cases enum storage values returns

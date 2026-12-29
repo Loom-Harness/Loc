@@ -7,6 +7,7 @@ import {
   kindOfJob,
   kindsOfFailure,
   latestPerWorkflow,
+  stacksOf,
   UNWATCHED,
   withTimeouts,
 } from "../../scripts/ci-red-alarm.mjs";
@@ -139,7 +140,12 @@ interface Issue {
 }
 
 /** GitHub as the alarm sees it: `runs` are main's nightlies, `issues` what is open. */
-function repo(runs: Run[], issues: Partial<Issue>[] = [], workflow = "timeout-minutes: 80\n") {
+function repo(
+  runs: Run[],
+  issues: Partial<Issue>[] = [],
+  workflow = "timeout-minutes: 80\n",
+  log = "",
+) {
   const all: Issue[] = issues.map((i, n) => ({
     number: n + 1,
     label: "ci-red",
@@ -169,6 +175,7 @@ function repo(runs: Run[], issues: Partial<Issue>[] = [], workflow = "timeout-mi
       return { workflow_runs: q.get("event") === "schedule" ? runs : [] };
     if (url.pathname.startsWith("/contents/"))
       return { content: Buffer.from(workflow).toString("base64") };
+    if (url.pathname.endsWith("/logs")) return log;
     const run = runs.find((r) => url.pathname === `/actions/runs/${r.id}/jobs`);
     if (!run) throw new Error(`unexpected read ${path}`);
     return { jobs: run.jobs };
@@ -264,6 +271,38 @@ describe("the catch-up", () => {
     await alarm("recovered", green, { call: gh.call, now: NOW });
     expect(UNWATCHED).toContain("pr-gate.yml");
     expect(gh.all).toEqual([]);
+  });
+
+  describe("a job that runs every backend", () => {
+    const fail = (stack: string) =>
+      `2026-12-29T11:30:00Z \u001b[41m FAIL \u001b[49m unit test/e2e/e2e.test.ts > e2e > the ${stack} stack > ${stack}: the UI suites`;
+    const shared = " FAIL  unit test/e2e/e2e.test.ts > e2e > the stacks answer alike";
+
+    it("is split by the stacks its log names; anything else counts as the whole job", () => {
+      expect(stacksOf("full", [fail("dotnet"), fail("dotnet"), fail("node")].join("\n"))).toEqual([
+        "full (dotnet)",
+        "full (node)",
+      ]);
+      expect(stacksOf("full", `${fail("java")}\n${shared}`)).toEqual(["full (java)", "full"]);
+      expect(stacksOf("full", "##[error]The operation was canceled.")).toEqual(["full"]);
+    });
+
+    const night = async (log: string) => {
+      const full = finished("Conformance full (nightly)", "failure", [bad("full")]);
+      const gh = repo([green, full], [], undefined, log);
+      await alarm("recovered", green, { call: gh.call, now: NOW });
+      return gh.all.map((i) => i.label).sort();
+    };
+
+    it("reports frozen stacks on the frozen issue, and node or an unknown failure on the other", async () => {
+      expect(await night([fail("dotnet"), fail("elixir")].join("\n"))).toEqual(["ci-red-frozen"]);
+      expect(await night([fail("dotnet"), fail("node")].join("\n"))).toEqual([
+        "ci-red",
+        "ci-red-frozen",
+      ]);
+      expect(await night(shared)).toEqual(["ci-red"]);
+      expect(await night("")).toEqual(["ci-red"]);
+    });
   });
 
   it("closes each issue that no latest run fails in, and only that one", async () => {

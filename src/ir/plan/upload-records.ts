@@ -12,11 +12,19 @@
 //     is settled: it is never looked at again.  One no row holds is marked, and
 //     deleted when a look `UPLOAD_RECHECK_HOURS` later finds it unheld still.
 //
-// No lock is needed, because every save that could take the file has ended by
-// the look that deletes it.  A save takes a key in one of two ways.  As a fresh
-// upload: refused since long before the first look.  From another row that holds
-// it: at the first look no row did, so such a save had begun before, and it has
-// ended by the second.
+// A save that could take the file must not commit after the look that deletes it.  It
+// takes a key in one of two ways:
+//
+//   - as a fresh upload: refused since long before the first look;
+//   - as a copy, from another row that holds it: one that began before the first look has
+//     ended by the second.  One that began later copied from a row which such a save
+//     wrote, so the upload is marked by then: the save takes the mark off, and the file
+//     has another `UPLOAD_RECHECK_HOURS`.  While that save's transaction is open its
+//     record is locked, and the look passes over a locked record.
+//
+// The look locks the record it deletes by, and asks again who holds the file.  A save that
+// meets that lock waits, then finds no file and is refused.  Only a marked upload is ever
+// locked, so an ordinary save waits for nothing.
 //
 // "A row holds it" is every place that can: `fileTables` for the aggregates and
 // `derivedFileTables` for the rest.

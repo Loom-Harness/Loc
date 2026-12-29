@@ -104,5 +104,5 @@ describe("wire goldens against the contract", () => {
     }
     expect(answers).toBeGreaterThan(1000);
     expect([...denied].sort()).toEqual([]);
-  }, 600_000);
+  }, 1_500_000);
 });

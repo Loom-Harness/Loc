@@ -34,10 +34,19 @@ system DeadLetterError {
         let found = DeadLetter.all(LettersOf(q.type))
         return Mention { letters: found.count, mentioned: found.any(l => l.error != null && l.error.contains(q.text)) }
       }
+      // A read over a criterion takes `sort:`, on the built-in as on any aggregate.
+      query ParkedOrder { type: string }
+      response Order { bySort: bool }
+      queryHandler ParkedOrder(q: ParkedOrder): Order {
+        let up = DeadLetter.all(LettersOf(q.type), sort: [occurredAt])
+        let down = DeadLetter.all(LettersOf(q.type), sort: [occurredAt desc, error])
+        return Order { bySort: up.first().occurredAt < down.first().occurredAt }
+      }
     }
   }
   api HallsApi has routes(of: Ops) {
     route GET "/error-mentions" send Halls.ErrorMentions { type: query "type", text: query "text" }
+    route GET "/parked-order" send Halls.ParkedOrder { type: query "type" }
   }
   storage pg { type: postgres }
   resource hallsState { for: Halls, kind: state, use: pg }
@@ -62,6 +71,12 @@ system DeadLetterError {
     expect(constraint.letters).toBe(1)
     expect(constraint.mentioned).toBe(true)
     expect(HallsApi.errorMentions(type: "Tagged", text: "t-5521").mentioned).toBe(false)
+
+    // A second letter, so the two have an order.
+    let third = HallsApi.createNote(text: "attic")
+    HallsApi.tagNote(id: third.id, code: "t-5521")
+    expect(settle).toPark()
+    expect(HallsApi.parkedOrder(type: "Tagged").bySort).toBe(true)
 
     // The delivery that came first did its work; the parked one did none.
     expect(HallsApi.listTags().items.count()).toBe(1)

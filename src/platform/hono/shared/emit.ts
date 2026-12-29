@@ -2077,7 +2077,7 @@ export function generateTypeScriptForContexts(
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
       out.set(
         NODE_FILES.uploadCleanup,
-        renderUploadCleanup({ ...fileUpload, several: databases !== undefined }),
+        renderUploadCleanup({ ...fileUpload, recordsIn: databases?.[0]?.name }),
       );
     }
   }
