@@ -69,7 +69,6 @@ import type {
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
-import { resolveDataSourceConfig } from "../../../ir/util/resolve-datasource.js";
 import { lines } from "../../../util/code-builder.js";
 import { FILE_REF_TS } from "../../../util/file-ref.js";
 
@@ -149,9 +148,8 @@ function rowHolds(f: StoredFile, key: string): string {
  *  only: the repository read decides who sees it.  An event-sourced aggregate
  *  holds every file its events recorded, because its history keeps them. */
 function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): string[] {
-  const prefix = resolveDataSourceConfig(agg, ctx, sys)?.tablePrefix ?? "";
   const qualified = (table: string, schema: string | undefined): string =>
-    `${schema ? `"${schema}".` : ""}"${prefix}${table}"`;
+    `${schema ? `"${schema}".` : ""}"${table}"`;
   const owner = tableOwnerName(agg, ctx.aggregates);
   return fileTables(agg, ctx, sys).map(({ name, schema, files, rows }) => {
     const from = `from ${qualified(name, schema)} t`;

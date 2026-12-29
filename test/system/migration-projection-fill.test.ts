@@ -22,7 +22,7 @@ const BOARD = `projection OrderBoard key: order {
 const model = (opts: { projection?: string; step?: string; tenancy?: boolean } = {}): string => `
 ${opts.step ? `migration "add-board" { ${opts.step} }` : ""}
 system Shop {
-  ${opts.tenancy ? "user { id: string  tenantId: string }  auth { provider: keycloak  enforcement: opt }" : ""}
+  ${opts.tenancy ? "user { id: string  tenantId: Org id }  auth { provider: keycloak  enforcement: opt }" : ""}
   subdomain Core {
     ${opts.tenancy ? "tenancy using Org\n    context Orgs has handlers { aggregate Org { name: string } }" : ""}
     context Sales has ${opts.tenancy ? "multitenancy, " : ""}handlers {
@@ -68,7 +68,7 @@ describe("a folded projection added to a recorded chain", () => {
   it("is recorded with the copy of the source's rows", async () => {
     const chain = await record(await v1(), model({ projection: BOARD, step: FILL }), "board");
     expect(sqlOf(chain)).toEqual([
-      'INSERT INTO "sales"."order_board" ("order", "total") SELECT "id", ("total" * 2) FROM "sales"."order" WHERE ("total" > 0)',
+      'INSERT INTO "sales"."order_board" ("order_id", "total") SELECT "id", ("total" * 2) FROM "sales"."order" WHERE ("total" > 0)',
     ]);
   });
 
@@ -91,7 +91,7 @@ describe("a folded projection added to a recorded chain", () => {
     const tenant = { tenancy: true } as const;
     const base = await record(EMPTY_CHAIN, model(tenant), "initial");
     const chain = await record(base, model({ ...tenant, projection: BOARD, step: FILL }), "board");
-    expect(sqlOf(chain)[0]).toContain('("order", "total", "tenant_id") SELECT');
+    expect(sqlOf(chain)[0]).toContain('("order_id", "total", "tenant_id") SELECT');
     expect(sqlOf(chain)[0]).toContain('"tenant_id" FROM "sales"."order"');
   });
 });
@@ -185,7 +185,7 @@ describe("a field added to a folded projection a chain already records", () => {
       "OrderBoard := from Order as o where o.total > 0 select order = o.id, total = o.total, label = null, seen = o.total * 2, ref = o.ref, stamped = now(), note = o.ref",
     );
     const from =
-      'FROM "sales"."order" AS "__src" WHERE ("id") = "sales"."order_board"."order" AND (("total" > 0))';
+      'FROM "sales"."order" AS "__src" WHERE ("id") = "sales"."order_board"."order_id" AND (("total" > 0))';
     expect(sql).toContain(
       `UPDATE "sales"."order_board" SET "seen" = (SELECT ("total" * 2) ${from} LIMIT 1) WHERE EXISTS (SELECT 1 ${from})`,
     );
@@ -200,7 +200,7 @@ describe("a fold that also takes shared events", () => {
   const shared = (o: { step?: string; name?: string; events?: string } = {}): string => `
 ${o.step ? `migration "add-board" { ${o.step} }` : ""}
 system Shop {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -255,7 +255,7 @@ system Shop {
     const r = await step(shared(), shared({ name: "Tally", step: FILLED }));
     expect(r.created.sort()).toEqual(["tally", "tally_shared"]);
     expect(r.sql).toEqual([
-      'INSERT INTO "sales"."tally" ("org", "total", "tenant_id") SELECT "org", "total", "tenant_id" FROM "sales"."order"',
+      'INSERT INTO "sales"."tally" ("org_id", "total", "tenant_id") SELECT "org_id", "total", "tenant_id" FROM "sales"."order"',
     ]);
     expect(r.said).toHaveLength(1);
     expect(r.said[0]).toContain("field(s) 'label' of projection 'Tally' are filled by shared");

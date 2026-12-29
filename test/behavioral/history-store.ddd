@@ -7,7 +7,7 @@
 //   - `Rating` writes its provenanced value inside `if` branches only.
 system HistoryStore {
   roles { admin }
-  user { id: string  tenantId: string  role: string  email: string? }
+  user { id: string  tenantId: Org id  role: string  email: string? }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -43,7 +43,7 @@ system HistoryStore {
           }
         }
       }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
   api PeopleApi has routes(of: Core)

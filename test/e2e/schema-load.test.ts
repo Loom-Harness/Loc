@@ -122,6 +122,52 @@ describe.skipIf(!ENABLED)("emitted migration chains load into Postgres", () => {
       }
     }, 180_000);
   }
+
+  it("refuses a row below a tenant's row that names another tenant", async () => {
+    const [chain] = [...(await migrationChains("tenant-child-rows")).values()];
+    const db = "sl_child_tenant";
+    resetDatabase(server, db);
+    const run = (name: string, sql: string): string => {
+      const file = path.join(tmp, `${db}__${name}.sql`);
+      fs.writeFileSync(file, sql);
+      try {
+        loadSql(server, db, file);
+        return "";
+      } catch (e) {
+        return String((e as { stderr?: string }).stderr);
+      }
+    };
+    for (const step of chain!) expect(run(step.name, step.sql)).toBe("");
+    const id = (n: number): string => `'00000000-0000-4000-8000-0000000000${n}'`;
+    const [own, other, order, parcel, truck] = [id(10), id(20), id(30), id(40), id(50)];
+    /** Each table below the order, as a row of `tenant`. */
+    const rows: Record<string, (tenant: string) => string> = {
+      order_marks: (t) =>
+        `(tenant_id, order_id, ordinal, text, weight) values (${t}, ${order}, 0, 'm', 1)`,
+      parcels: (t) => `(id, tenant_id, order_id, name) values (${parcel}, ${t}, ${order}, 'p')`,
+      labels: (t) => `(id, tenant_id, parcel_id, text) values (${id(60)}, ${t}, ${parcel}, 'l')`,
+      parcel_marks: (t) =>
+        `(tenant_id, parcel_id, ordinal, text, weight) values (${t}, ${parcel}, 0, 'm', 1)`,
+      order_trucks: (t) => `(tenant_id, order_id, truck_id) values (${t}, ${order}, ${truck})`,
+    };
+    const roots =
+      `insert into depot.orders (id, code, tenant_id) values (${order}, 'o', ${own});\n` +
+      `insert into depot.trucks (id, plate, tenant_id) values (${truck}, 't', ${own});`;
+    expect(run("roots", roots)).toBe("");
+    for (const [table, row] of Object.entries(rows)) {
+      expect(run(`${table}_other`, `insert into depot.${table} ${row(other)};`), table).toMatch(
+        new RegExp(`violates foreign key constraint "${table}_`),
+      );
+      expect(run(`${table}_none`, `insert into depot.${table} ${row("null")};`), table).toMatch(
+        /null value in column "tenant_id"/,
+      );
+      expect(run(`${table}_own`, `insert into depot.${table} ${row(own)};`), table).toBe("");
+    }
+    // A stored row cannot move to another tenant either.
+    expect(run("moved", `update depot.parcels set tenant_id = ${other};`)).toMatch(
+      /violates foreign key constraint/,
+    );
+  }, 180_000);
 });
 
 // ---------------------------------------------------------------------------

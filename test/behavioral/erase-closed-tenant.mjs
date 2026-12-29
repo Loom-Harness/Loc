@@ -73,7 +73,7 @@ export async function run() {
     };
     const statuses = async () =>
       (await q("select tenant_id, status from people.members where \\"user\\" = 'fay' order by tenant_id")).map((r) => r.status);
-    const dead = () => q("select tenant, type from d.__outbox where dead_at is not null");
+    const dead = () => q("select tenant_id as tenant, type from d.__outbox where dead_at is not null");
 
     await call(as("admin", ${J(TENANT("c3"))}), "POST", "/orgs/${TENANT("c3")}/soft_delete");
     await call(as("fay", ${J(TENANT("a1"))}), "POST", "/member_erasures", { user: "fay" });

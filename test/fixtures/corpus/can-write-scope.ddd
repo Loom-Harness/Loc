@@ -4,7 +4,7 @@
 // The scaffolded query and a hand-written one answer alike.
 system CanWriteScope {
   roles { admin auditor }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     tenancy using Org
@@ -49,13 +49,13 @@ system CanWriteScope {
   }
 
   test e2e "a permission query answers no where the write answers not found" against d {
-    as { id: "ann", tenantId: "acme", role: "admin" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     let c = CareApi.createCase(title: "Leak")
     expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(true)
     expect(CareApi.doorsOf(id: c.id).remark).toBe(true)
     expect(CareApi.doorsOf(id: c.id).close).toBe(true)
 
-    as { id: "bea", tenantId: "acme", role: "auditor" }
+    as { id: "bea", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
     expect(CareApi.getCaseById(id: c.id).title).toBe("Leak")
     expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
     expect(CareApi.doorsOf(id: c.id).remark).toBe(false)
@@ -63,13 +63,13 @@ system CanWriteScope {
     expect(CareApi.remarkCase(id: c.id, text: "Drip")).toThrow(404)
 
     // The gate still counts for a caller who may write the row.
-    as { id: "ann", tenantId: "acme", role: "admin" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     CareApi.closeCase(id: c.id)
     expect(CareApi.canRemarkCase(id: c.id).allowed).toBe(false)
     expect(CareApi.doorsOf(id: c.id).close).toBe(true)
 
     // A row the caller cannot read stays not found.
-    as { id: "cy", tenantId: "globex", role: "admin" }
+    as { id: "cy", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
     expect(CareApi.canRemarkCase(id: c.id)).toThrow(404)
   }
 }

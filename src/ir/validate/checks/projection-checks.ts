@@ -23,7 +23,6 @@ import { nearestName } from "../../../util/edit-distance.js";
 import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
-import { scopeTenant } from "../../plan/tenant-scope.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -217,11 +216,9 @@ function validateJoinKeys(
   ctx: BoundedContextIR,
   proj: ProjectionIR,
   diags: LoomDiagnostic[],
-  sys: SystemIR | undefined,
+  _sys: SystemIR | undefined,
 ): void {
   for (const j of proj.query?.joins ?? []) {
-    // A tenant-owned row's tenant column holds its registry row's id as a string.
-    if (j.aggregate === sys?.tenancy?.registryName && isTenantColumn(j.idRef, ctx, sys)) continue;
     if (!isFieldPath(j.idRef)) {
       diags.push({
         severity: "error",
@@ -261,19 +258,6 @@ function isFieldPath(e: ExprIR): boolean {
   if (e.kind === "paren") return isFieldPath(e.inner);
   if (e.kind === "member") return e.receiver.kind === "this" || isFieldPath(e.receiver);
   return e.kind === "ref";
-}
-
-/** True when `e` reads the tenant column of the aggregate it is read off
- *  (`scopeTenant`): a field an author merely named `tenantId` is not one. */
-function isTenantColumn(e: ExprIR, ctx: BoundedContextIR, sys: SystemIR): boolean {
-  if (e.kind === "paren") return isTenantColumn(e.inner, ctx, sys);
-  if (e.kind !== "member" || e.receiverType.kind !== "entity") return false;
-  const owner = e.receiverType.name;
-  const row = [ctx, ...sys.subdomains.flatMap((s) => s.contexts)]
-    .flatMap((c) => c.aggregates)
-    .find((a) => a.name === owner);
-  const tenant = scopeTenant(row);
-  return tenant?.kind === "column" && tenant.field === e.member;
 }
 
 /** The type of a field reference. */

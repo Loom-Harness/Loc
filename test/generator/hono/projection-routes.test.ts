@@ -62,6 +62,6 @@ describe("hono projection runtime", () => {
     const schema = (await files()).get("orders/schema.ts")!;
     // `order` is the PK; `customer` is a non-key column and must be nullable
     // (a fold upserts partial rows) — i.e. no `.notNull()`.
-    expect(schema).toMatch(/customer: uuid\("customer"\),/);
+    expect(schema).toMatch(/customer: uuid\("customer_id"\),/);
   });
 });

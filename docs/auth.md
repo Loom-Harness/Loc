@@ -241,7 +241,7 @@ system Acme {
     role: string
     permissions: string[]          // populated by the verifier hook from JWT claims
     customerId: Customer id?
-    tenantId: string
+    tenantId: Org id
   }
   auth { provider: keycloak  enforcement: opt }
 
@@ -362,7 +362,7 @@ between tenants carries only the system and the sending tenant: there `causedBy`
 null and `homeTenant` names the tenant the event was sent from.
 
 ```ddd
-user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
+user { id: string  tenantId: Org id  role: string  permissions: string[]  nickname: string? }
 ```
 
 ```ts
@@ -378,7 +378,8 @@ export function principalCopy(user: Record<string, unknown>): Record<string, unk
 ```
 
 Each audit row also records `tenant_id` — the changed row's owner (a registry
-row is its own, a `tenantOwned` row its `tenantId`, null outside tenancy) —
+row is its own, a `tenantOwned` row its `tenant`; a row of shared data takes the
+tenant the command ran in, null when it had none) —
 and `operating_tenant`, the tenant the command ran in. A `sensitive(…)` field's value
 enters the row in clear; the trail is refused (403) until a `policy { read
 AuditEntry requires … }` line names an auditor permission, and only the retention purge removes it. `secret` and
@@ -429,7 +430,7 @@ roles {
   manager grants [ordersClose, ordersRead]
   clerk   grants [ordersRead]
 }
-user { id: string  tenantId: string  permissions: string[] }
+user { id: string  tenantId: Org id  permissions: string[] }
 // …
 operation close() requires currentUser.permissions.contains(ordersClose) { open := false }
 ```
@@ -1120,7 +1121,7 @@ write = the same, over the write rules
 - **Shares** — `allow [write] on X as x where …` — show a row whatever the
   caller's reach. Each share goes through a **share record**: an
   `exists S as s where …` that is tied to the shared row's own tenant
-  (`s.tenantId == x.tenantId`), names the caller (a column of `s` compared with
+  (`s.tenant == x.tenant`), names the caller (a column of `s` compared with
   `currentUser` or `currentTenant`), and whose `S` only its own tenant may
   write (`tenantOwned`, no rule widening who writes it). A rule on `S` itself,
   addressed to the caller, lets a grantee read its grants. Anything else is
@@ -1191,7 +1192,7 @@ dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId
+  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant
     && s.grantee == currentUser.tenantId
 
 policy {
@@ -1239,7 +1240,7 @@ policy { allow share on Category when currentUser.role == manager }
 -- sits in the category's own tenant, read while the grantee operates in that tenant
 WHERE c.tenant_id = $tenant
    OR EXISTS (SELECT 1 FROM category_shares s
-              WHERE s.category = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
+              WHERE s.category_id = c.id AND s.tenant_id = c.tenant_id AND NOT s.revoked
                 AND s.user = $user AND s.tenant_id = $tenant
                 AND <CategoryShare's own read scope>)
 ```
@@ -2155,7 +2156,7 @@ it as the trailing argument to the aggregate method.
 
 ### A caller without an optional claim
 
-A caller may lack an optional claim, and a role outside the `roles { }`
+**A missing claim never grants anything.** A caller may lack an optional claim, and a role outside the `roles { }`
 catalogue counts as absent too. What an authorization predicate asks of a claim
 that is not there is **unknown**, and a grant admits only on **true**: the test
 refuses the caller however it is written. Only `== null` and `!= null` ask
@@ -2163,13 +2164,37 @@ whether the claim is there. This holds in every gate (`requires` on an
 operation, a create, a destroy, a handler, a workflow start or a page), in
 `policy { read X requires … }`, in a rule's `when` and `where`, in
 `mask unless`, and through a policy function, a criterion or a local that is
-given the claim.
+given the claim. The row condition of a read (a find's or a criterion's `where`) follows it
+too: a row the condition cannot decide is not answered.
+
+In a body the caller's tenant is held to the same sentence: `==` with it is false without
+a tenant, and `!=` is true, so `if row.org != currentTenant { … }` still refuses. The rule
+goes by the type, so a parameter, a branch, a local, a list and a domain service follow it,
+and a compare that cannot is refused ([tenancy.md](tenancy.md#comparing-tenants)). Any other optional claim is an ordinary
+optional value in a body, but not as the argument of a read, where it would find the rows that
+hold no value either. That is refused (`loom.current-user-claim-argument`), through a local and a
+domain service too. Read the claim in the criterion, or ask for it first:
 
 ```ddd
-user { id: string  tenantId: string  desk: string? }
+criterion AtDesk(d: string?) of Visit = this.desk == d
+criterion Mine of Visit = this.desk == currentUser.desk
+
+queryHandler Here(q: Here): int { return Visit.all(AtDesk(currentUser.desk)).count() }   // refused
+queryHandler Here(q: Here): int { return Visit.all(Mine).count() }
+queryHandler Here(q: Here): int requires currentUser.desk != null {
+  return Visit.all(AtDesk(currentUser.desk)).count()
+}
+```
+
+The rest of the rule on one model:
+
+```ddd
+user { id: string  tenantId: Org id  desk: string? }
 // …
 operation close() requires currentUser.desk != "north" { }
 policy { allow local on Visit as v where v.desk != currentUser.desk }
+criterion Elsewhere of Visit = this.desk != currentUser.desk      // no row without a desk
+operation tag(row: Org id?) { own := row == currentTenant }       // a body: false without a tenant
 ```
 
 ```ts
@@ -2463,7 +2488,7 @@ the `password` grant, and rotates refresh tokens (each redeems once).
 
 ```ddd
 system Desk {
-  user { id: guid  role: string  permissions: string[]  tenantId: string }
+  user { id: guid  role: string  permissions: string[]  tenantId: Org id }
   auth {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: "desk-api" }

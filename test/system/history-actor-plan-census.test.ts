@@ -44,7 +44,7 @@ const VOCABULARY = new RegExp(
 
 const MODEL = (membership: boolean) => `
 system S {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}
@@ -59,7 +59,7 @@ system S {
           : ""
       }
       aggregate Note is changeAudited, tenantOwned has crud { body: string }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
     }
   }
   storage pg { type: postgres }

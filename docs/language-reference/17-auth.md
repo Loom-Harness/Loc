@@ -11,7 +11,7 @@ The single example below threads every feature in this chapter; each section exc
 ```ddd
 system Helpdesk {
   roles { agent }
-  user { id: string  role: string  permissions: string[]  tenantId: string }
+  user { id: string  role: string  permissions: string[]  tenantId: Organization id }
   auth {
     provider: keycloak
     oidc { issuer: env("OIDC_ISSUER")  clientId: "helpdesk-web"  clientSecret: env("OIDC_CLIENT_SECRET")  scopes: ["openid", "profile"] }
@@ -83,7 +83,7 @@ system Helpdesk {
 `user { field: Type … }` at **system scope** declares the strongly-typed claim record the verifier decodes per request. Exactly one per system (`loom.duplicate-user-block`); a repeated field is `loom.user-duplicate-field`. `id` and `permissions` are admissible field names (the grammar's `UserFieldName` re-admits them, plus `migration`). Every `currentUser.<field>` reference type-checks against this block.
 
 ```ddd
-user { id: string  role: string  permissions: string[]  tenantId: string }
+user { id: string  role: string  permissions: string[]  tenantId: Org id }
 ```
 
 The declared fields are the *claims*, and in a tenant system they are the whole principal: the tenancy claim is the caller's home tenant. Beside them the principal carries only the reactor members `isSystem` / `causedBy` (see [Reactors](#reactors--the-system-principal-currentuserissystem)).
@@ -96,7 +96,7 @@ export interface UserClaims {
   id: string;
   role: string;
   permissions: string[];
-  tenantId: string;
+  tenantId: Ids.OrganizationId;
 }
 export interface User extends UserClaims {
   isSystem?: boolean;
@@ -232,7 +232,7 @@ function toUser(payload: JWTPayload): UserClaims {
     id: claimAs(claim(payload, "sub"), "string") as string,
     role: claimAs(claim(payload, "role"), "string") as string,
     permissions: claimList(payload, "resource_access.helpdesk.roles", "string") as string[],
-    tenantId: claimAs(claim(payload, "tenantId"), "string") as string,
+    tenantId: claimAs(claim(payload, "tenantId"), "uuid") as Ids.OrganizationId,
   };
 }
 ```
@@ -557,7 +557,7 @@ if (!(currentUser.role === "agent" || (currentUser.permissions).includes("suppor
 
 ## `policy { … }` — the `local` floor and `deny`
 
-The **block** form of `policy` is a context member that sets per-aggregate access on top of the tenant floor `is tenantOwned` installs. `allow` carries a `ReadLevel`: `local` — the caller's own tenant, `tenantId == currentUser.<claim>`, which is also **the default** for an aggregate no rule names — or `own` (see [Row rules, `when` and `own`](#row-rules-when-and-own)); the optional `write` verb selects the write access. `deny` is the all-or-nothing carve-out and **wins** over any `allow`.
+The **block** form of `policy` is a context member that sets per-aggregate access on top of the tenant floor `is tenantOwned` installs. `allow` carries a `ReadLevel`: `local` — the caller's own tenant, `tenant == currentTenant`, which is also **the default** for an aggregate no rule names — or `own` (see [Row rules, `when` and `own`](#row-rules-when-and-own)); the optional `write` verb selects the write access. `deny` is the all-or-nothing carve-out and **wins** over any `allow`.
 
 ```ddd
 policy {
@@ -578,13 +578,13 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
 export function ticketScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenantId, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, requireCurrentUser().tenantId),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
 export function secretScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenantId, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, requireCurrentUser().tenantId),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -622,7 +622,7 @@ Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor)
 - `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is attributed`.
 - On an aggregate with **no tenant** the floor is every row: `local` is every row and `own` every row the caller created ([example](../auth.md#rules-without-a-tenant)). Node only; a frozen backend refuses the rule (`loom.target-frozen-unsupported`). In a system with a tenancy such an aggregate is shared data, so a rule on it reads the token's `permissions` or the caller's id, not `currentUser.role` (`loom.tenancy-tenantless-gate`).
-- `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenantId == x.tenantId`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
+- `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenant == x.tenant`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
 - `allow [write] on <Registry> when <cond>` is the **registry rung**: the callers `<cond>` admits read (with `write`, change) every tenant's registry row, and so may switch into any tenant — their arm of the registry's reach stands without its self-scope. `when` is required. The rung only widens (every other caller keeps its own tenant's row). It is valid on the `is tenantRegistry` aggregate only; across tenants, a rule widens access through a share record or this rung and nothing else. A handler that must read every tenant's rows says so in code: `X.all(C) ignoring tenantOwned`, behind a permission.
 - `x` is the row; a predicate is compiled into the query, so it uses field comparisons, `exists <Aggregate> as s where …` and policy functions — which take the row's aggregate or an `X id` and are inlined.
 - A read rule never widens the write scope: a mutation loads its row through the read scope AND the write scope.
@@ -638,11 +638,11 @@ policy { write Org requires currentUser.role == owner }
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenantId == p.tenantId && GranteeIsMe(s)
+  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
 
 policy {
   allow read on CategoryShare as s where GranteeIsMe(s)
-  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenantId == c.tenantId && s.grantee == currentUser.tenantId && s.write
+  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId && s.write
   allow on Product as p where SharedWithMe(p)
   allow local on Note when currentUser.role == manager
   allow own on Note when currentUser.role == clerk
@@ -682,8 +682,8 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 `has sharing` on a `tenantOwned` aggregate X lets its rows be shared with people of their tenant. `sharing` ([capability vs macro](../capabilities.md#relationship-to-macros)) writes `is shareable` on X and emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has sharing`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenantId == currentTenant` — the sharer may write the row, in its own tenant;
-- `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating tenant (`s.tenantId == currentTenant`);
+- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenant == currentTenant` — the sharer may write the row, in its own tenant;
+- `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating tenant (`s.tenant == currentTenant`);
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own tenant**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
@@ -700,14 +700,14 @@ policy { allow share on Category when currentUser.role == manager }
 == node
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
-or(eq(schema.categories.tenantId, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenantId, schema.categories.tenantId)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenantId, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
+or(eq(schema.categories.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(work).findWritableByIdAndTenantId(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenantId == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenant == organizationContext.org");
 ```
 ::: end
 
-`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Org, User }`, `tenant: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Org || exists P as l where l.other == tenant` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenantId`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again. A row's `tenantId` compares with a `<Registry> id` as text, as `currentTenant` does.
+`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Partner, User }`, `partner: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Partner || exists P as l where l.other == partner` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenant`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -752,7 +752,7 @@ if (!((currentUser.isSystem === true || currentUser.permissions.includes("core.m
 
 A tenant holds one membership of a person: a partial unique index on (tenant, user) over active rows. On a database that already holds two active rows of one person in a tenant, the migration that adds the index refuses first, naming up to twenty `(tenant, user)` pairs and the total; no row is changed, so revoke all but one of each and apply it again.
 
-Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and emits `HEraseDue` for the tenant of each, and `workflow HEraseInTenant`, which inside `with currentTenant = e.tenant { … }` sends `HEraseOne` for each of the user's rows there (its handler runs `erase()`). Each tenant is delivered on its own: a tenant that cannot be entered leaves its delivery parked and the others finish. H also carries `derived tenant: string = tenantId` (the row's tenant on the wire), and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `query MyMemberships { }  queryHandler MyMemberships(q: MyMemberships): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" send Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
+Beside H: `enum HStatus { invited active left revoked erased }`, `published event HInvited is tenantOwned` (carries the invited row's tenant; published, so a listener in another context — the registry's — can take it), `aggregate HErasure` (the data subject's request, shared data; its `create` emits `HUserErased`; its reads are refused, under either enforcement, until a `policy { read HErasure requires … }` line opens them), `event HUserErased` (shared: it carries no tenant), `criterion HOfUser`, `workflow HEraseEverywhere`, which reads the user's memberships `ignoring tenantOwned` and emits `HEraseDue` for the tenant of each, and `workflow HEraseInTenant`, which inside `with currentTenant = e.tenant { … }` sends `HEraseOne` for each of the user's rows there (its handler runs `erase()`). Each tenant is delivered on its own: a tenant that cannot be entered leaves its delivery parked and the others finish. H's rows name their `tenant` on the wire, and the context gets `projection My<Registry> { tenant: <Registry> id  name: string?  role: string }` — the caller's own active memberships in every tenant, read `ignoring tenantOwned` and joined to the registry for the name — read by `query MyMemberships { }  queryHandler MyMemberships(q: MyMemberships): My<Registry>[]`: the tenant switcher's "Your tenants" source — which `routes` mounts tenant-less on an api that routes H's subdomain, `route GET "/me/memberships" send Ctx.MyMemberships` (a route the author writes at that path wins); on node a signed-in caller with no membership in the operating tenant still reaches that feed and `GET /api/auth/me` (`currentUser.role` reads null there), and no other route — unless the registry rung admitted their switch into that tenant, an access-recorded entry that needs no membership (`currentUser.role` reads null, so a role gate refuses them).
 
 **Default deny.** Every member the entry writes carries its gate, so under `enforcement: denyByDefault` the author writes only the read policy of their own aggregates:
 
@@ -805,7 +805,7 @@ The one-pending-invite check belongs to the membership table, so it holds for a 
 
 ```ddd
 roles { admin grants [membersManage]  clerk }
-user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
 subdomain People {
   permissions { membersManage }
   tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }
@@ -817,9 +817,9 @@ subdomain People {
 }
 
 test e2e "an invite binds on the first verified request" against api {
-  as { id: "admin", tenantId: "acme" }
+  as { id: "admin", tenantId: "00000000-0000-4000-8000-0000000000a1" }
   let h = PeopleApi.createMember(email: "Hana@X.test", role: "clerk")
-  as { id: "hana", tenantId: "acme", email: "hana@x.test", emailVerified: true }
+  as { id: "hana", tenantId: "00000000-0000-4000-8000-0000000000a1", email: "hana@x.test", emailVerified: true }
   expect(PeopleApi.myMemberships().first().role).toBe("clerk")
 }
 ```
@@ -839,7 +839,7 @@ With `founderRole: F`, the membership also writes the founding listener, `workfl
 
 ```ddd
 system Shop {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles { admin grants [membersManage] }
   subdomain Core {
@@ -856,7 +856,7 @@ system Shop {
       //     let invite = Member.create(email: cmd.email, role: cmd.role)
       //   }
       //   workflow MemberFounding {
-      //     tenant: Org id
+      //     founded: Org id
       //     create(e: OrgFounded) by e.tenant {
       //       if e.owner != null {
       //         with currentTenant = e.tenant {
@@ -1229,11 +1229,11 @@ subdomain Support {
 // deployable api { … auth: required  tenant: user.tenantId }
 ```
 
-`is tenantOwned` splices `tenantId: string internal`, an `onCreate` stamp `tenantId := currentUser.tenantId`, and the filter `this.tenantId == currentUser.tenantId` — `tenantId` is the only column tenancy adds to a row. The tenancy block writes `is tenantRegistry` on the flat registry (`unfold` shows it); it adds no field, so a registry row is visible to its own tenant only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every tenant, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
+`is tenantOwned` splices `tenant: <Registry> id unchecked internal`, an `onCreate` stamp `tenant := currentTenant`, and the filter `this.tenant == currentTenant` — `tenant` is the only field tenancy adds to a row, stored as `tenant_id`. The tenancy block writes `is tenantRegistry` on the flat registry (`unfold` shows it); it adds no field, so a registry row is visible to its own tenant only. `has multitenancy` applies `is tenantOwned` to every aggregate and event of its context; one aggregate or event of another context may be written `is tenantOwned` by hand. An aggregate without `tenantOwned` is shared data, read by every tenant, with no marker (a header takes no shared-data word: `loom.removed-cross-tenant`); a subtype inherits its abstract base's `tenantOwned`.
 
 A `softDeletable` registry closes a tenant by soft-deleting its row: every entry into it then answers 403. Purging a closed tenant's rows and purging old audit entries are generated operator jobs run in the deployable's image, not routes ([`../tenancy.md`](../tenancy.md#closing-a-tenant), node).
 
-The gates: `loom.tenancy-claim-disagreement`, `loom.tenancy-tenant-missing`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-claim-type`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-authored` (`is tenantRegistry` written by hand — the `tenancy using` block writes it), `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each tenant; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-tenant)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
+The gates: `loom.tenancy-claim-disagreement`, `loom.tenancy-tenant-missing`, `loom.tenancy-claim-type-mismatch`, `loom.tenant-owned-without-tenancy`, `loom.tenant-registry-authored` (`is tenantRegistry` written by hand — the `tenancy using` block writes it), `loom.tenancy-registry-duplicate`, `loom.tenancy-registry-marked` (the registry carries `tenantOwned`, e.g. from a `has multitenancy` context — move it to a context of its own), and `loom.unique-ignoring-invalid` (`unique (…) ignoring tenantOwned` on an aggregate that is not tenant-owned). A `unique (…)` on a tenant-owned aggregate is unique inside each tenant; `ignoring tenantOwned` keeps it global ([`tenancy.md`](../tenancy.md#unique-keys-are-per-tenant)). A seed row on a tenant-owned aggregate must use `seed <dataset> raw { … }`, because the domain create path stamps from a principal a first-boot seeder does not have (`loom.seed-tenant-owned-needs-raw`).
 
 Declaration syntax also appears in [Systems & deployables](02-systems-and-topology.md#tenancy-using-registry); the full design — registry bootstrap, per-backend filters, the flat registry — is [`../tenancy.md`](../tenancy.md).
 
@@ -1256,7 +1256,7 @@ policy {
 
 ### The `with` statement
 
-`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenantId` of a tenant-owned row, a string or an id field). An id with no registry row, or of a closed tenant, answers 403 and stores nothing ([`../tenancy.md`](../tenancy.md#writing-to-a-row-inside-a-tenant-block)). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
+`with currentTenant = <tenant id> { … }` runs its body in another tenant, in any workflow or handler body — a request frame included. Inside the block filters, stamps, gates, masks, nested calls and sends read the new tenant; the caller stays the caller (nothing becomes the system principal); a block a reaction enters runs as the system and keeps `causedBy` only when that person worked in the tenant entered; an event the block raises in the named tenant on behalf of another tenant reaches it carrying only the system and the sending tenant, never the user. With a membership aggregate, `currentUser.role` inside the block is the caller's membership role in the named tenant, or absent when they are no member there. The value is a tenant id (`o.id` of a registry row, `o.tenant` of a tenant-owned row, a string or an id field). An id with no registry row, or of a closed tenant, answers 403 and stores nothing ([`../tenancy.md`](../tenancy.md#writing-to-a-row-inside-a-tenant-block)). `with currentUser = …` runs a block as another principal ([Service principals](#service-principals)).
 
 ```ddd
 commandHandler RemindOrgHandler(cmd: RemindOrg): int {
@@ -1298,7 +1298,7 @@ workflow nightly {
   on(t: NightTick) {
     let owing = Invoice.all(Owing) ignoring tenantOwned
     for o in owing {
-      with currentTenant = o.tenantId { send CreateReminder { invoice: o.number } }
+      with currentTenant = o.tenant { send CreateReminder { invoice: o.number } }
     }
   }
 }

@@ -84,6 +84,11 @@ export interface ColumnShape {
    *  Not persisted: `canonicalSnapshot` strips it (the persisted `default`
    *  is what the database holds).  Optional ⇒ `schemaVersion` stays 1. */
   addColumnDefault?: string;
+  /** The condition every stored row must meet once this column exists, set where a
+   *  null would say something no stored row is known to mean (an instance's tenant).
+   *  The add-column diff checks it, so the migration fails on such a row.
+   *  Derivation-only, exactly like `addColumnDefault`. */
+  requiredOfStored?: string;
   /** The built-in capability that contributed this column (`softDeletable`'s
    *  `is_deleted`, `tenantOwned`'s `tenant_id`, `timestamped` / `attributed`'s stamps) — the
    *  author never declared it, so when it arrives on a populated table the
@@ -124,6 +129,10 @@ export interface FKShape {
    *  loses it records a different constraint. */
   refSchema?: string;
   onDelete: "cascade" | "restrict";
+  /** The tenant column of a child table's key to its owner: the key is
+   *  `(tenantColumn, column)` and points at the owner's `(tenantColumn, id)`, so
+   *  the database refuses a child row in another tenant than its owner's. */
+  tenantColumn?: string;
 }
 
 export interface IndexShape {
@@ -143,6 +152,9 @@ export interface IndexShape {
    *  column for the containment operator `@>` alone (`jsonb_path_ops`), the
    *  question the lookup of a file's holders asks (`fileIndexes`). */
   using?: "gin";
+  /** On a unique index over a nullable `tenant_id`: two rows without a tenant and
+   *  with one key are the same row (`NULLS NOT DISTINCT`). */
+  nullsNotDistinct?: true;
 }
 
 /** What a {@link CheckShape} enforces.  The kind decides which backends carry
@@ -486,7 +498,16 @@ export type MigrationStep =
   // already dangles.  Gated as destructive: a referenced row may be missing.
   // `validate: false` leaves the stored rows unchecked: the key points at the
   // fresh table of a reshape, whose rows the operator has yet to copy.
-  | { op: "addForeignKey"; table: string; schema?: string; fk: FKShape; validate?: false }
+  // `outsideTransaction`: the key points at a unique index this generation builds
+  // concurrently, so it is added after that index, in the same unit.
+  | {
+      op: "addForeignKey";
+      table: string;
+      schema?: string;
+      fk: FKShape;
+      validate?: false;
+      outsideTransaction?: true;
+    }
   // Drop the foreign key of `column` (loosens; never gated), found by its
   // column rather than its name.
   | { op: "dropForeignKey"; table: string; schema?: string; column: string }

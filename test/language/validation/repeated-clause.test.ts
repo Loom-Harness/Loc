@@ -61,7 +61,6 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     kind: resource("kind: state"),
     use: resource("use: s"),
     schema: resource(`schema: "a"`),
-    tablePrefix: resource(`tablePrefix: "a"`),
     keyPrefix: resource(`keyPrefix: "a"`),
     ttl: resource("ttl: 5m"),
     isolationLevel: resource("isolationLevel: serializable"),

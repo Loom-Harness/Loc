@@ -26,6 +26,7 @@
 // `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
 
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
+import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -301,7 +302,8 @@ export const DELIVERY_COLUMNS: readonly DeliveryColumn[] = [
   { name: "kind", type: "text", nullable: true },
   { name: "destination", type: "text", nullable: true },
   { name: "order_key", type: "text", nullable: true },
-  { name: "tenant", type: "text", nullable: true },
+  /** The tenant that raised it; null for an event no tenant owns. */
+  { name: TENANT_COLUMN, type: "uuid", nullable: true },
   /** The short principal copy of the raiser. */
   { name: "origin", type: "json", nullable: true },
   { name: "correlation_id", type: "text", nullable: true },

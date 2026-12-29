@@ -23,7 +23,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 const SRC = (persistence: string) => `
   system S {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain D {
       tenancy using Organization
@@ -134,7 +134,7 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     // Each conjunct is guarded by ITS capability: naming `softDeletable` cannot drop the tenant one.
     const scope = scopeFn(await files("node"), "orderScope");
     expect(scope).toContain(
-      'drops(use, "tenantOwned") ? undefined : eq(schema.orders.tenantId, whose(use).operatingTenant)',
+      'drops(use, "tenantOwned") ? undefined : eq(schema.orders.tenant, whose(use).operatingTenant)',
     );
     expect(scope).toContain(
       'drops(use, "softDeletable") ? undefined : not(eq(schema.orders.isDeleted, true))',
@@ -146,7 +146,7 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     const r = await routes("node");
     // The principal predicate renders once, inside the helper both read sites call.
     expect(scopeFn(f, "orderScope")).toContain(
-      "eq(schema.orders.tenantId, whose(use).operatingTenant)",
+      "eq(schema.orders.tenant, whose(use).operatingTenant)",
     );
     // The aggregation and the repository read in the SAME run call the same helper —
     // a divergence here is the leak.

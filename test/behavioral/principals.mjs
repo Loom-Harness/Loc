@@ -17,25 +17,27 @@ import { bearer } from "../support/bearer.mjs";
 const OUT = (p) => import(new URL(`../../out/${p}`, import.meta.url).href);
 const { parseProject } = await OUT("cli/project.js");
 const { claimPathFor } = await OUT("generator/_auth/claim-types.js");
-const { declaredE2ePrincipals, principalClaimObject, testPrincipal, testPrincipalShape } = await OUT("ir/plan/test-principal.js");
+const { e2ePrincipals, principalClaimObject, testPrincipal, testPrincipalShape } = await OUT("ir/plan/test-principal.js");
+const { deployableView } = await OUT("ir/util/tenancy-view.js");
 
 /** The claims the runner's principal sets, where a model's `user { … }` block
- *  declares them as text or a list of text.  A tenancy fixture's own rows are
+ *  declares them as text, a list of text or an id.  A tenancy fixture's own rows are
  *  `acme`'s; `orgId` is the same claim under the name `tenancy-claim-name`
  *  gives it.  `ops.manage` is the permission `lifecycle-guard` asks for. */
-export const RUNNER_CLAIMS = { tenantId: "acme", orgId: "acme", role: "agent", permissions: ["ops.manage"] };
+export const RUNNER_CLAIMS = { tenantId: "00000000-0000-4000-8000-0000000000a1", orgId: "00000000-0000-4000-8000-0000000000a1", role: "agent", permissions: ["ops.manage"] };
 /** Same tenant, and a role and permission no fixture's `requires` accepts: only
  *  the authorization predicate can refuse it. */
 const UNAUTHORIZED_CLAIMS = { ...RUNNER_CLAIMS, role: "visitor", permissions: ["ops.none"] };
 /** The runner's granting claims in another tenant: only the tenant filter can
  *  hide a row from it. */
-const OTHER_TENANT_CLAIMS = { ...RUNNER_CLAIMS, tenantId: "globex", orgId: "globex" };
+const OTHER_TENANT_CLAIMS = { ...RUNNER_CLAIMS, tenantId: "00000000-0000-4000-8000-0000000000b2", orgId: "00000000-0000-4000-8000-0000000000b2" };
 
 const isText = (t) => t.kind === "primitive" && t.name === "string";
 
 /** Whether `field` takes the value a tier principal sets. */
 function takes(field, value) {
   const t = field.type.kind === "optional" ? field.type.inner : field.type;
+  if (t.kind === "id") return !Array.isArray(value);
   return Array.isArray(value) ? t.kind === "array" && isText(t.element) : isText(t);
 }
 
@@ -59,7 +61,8 @@ export async function signIns(srcPath, source, issuer) {
   const tier = (set) =>
     token({ ...base, ...Object.fromEntries(shape.fields.filter((f) => f.name in set && takes(f, set[f.name])).map((f) => [f.name, set[f.name]])) });
   const byPrincipal = {};
-  for (const [key, p] of declaredE2ePrincipals(sys)) byPrincipal[key] = token(principalClaimObject(testPrincipal(shape, p, enums)));
+  const views = sys.deployables.map((d) => deployableView(sys, d));
+  for (const [key, p] of views.flatMap((v) => [...e2ePrincipals(v)])) byPrincipal[key] = token(principalClaimObject(testPrincipal(shape, p, enums)));
 
   const own = /\boidc\s*\{/.test(source);
   const runner = own ? issuer.token : tier(RUNNER_CLAIMS);

@@ -8,7 +8,7 @@
 // of `Led` names an enum, which the store then imports.
 system FileAccess {
   roles { hr staff }
-  user { id: string  tenantId: string  role: string  cleared: bool  standing: Standing? }
+  user { id: string  tenantId: Org id  role: string  cleared: bool  standing: Standing? }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

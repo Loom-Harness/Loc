@@ -17,7 +17,6 @@ import {
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import { byIdLoadScope, isStatelessWorkflow } from "../../../../ir/plan/index.js";
-import { workflowInstanceRowScope } from "../../../../ir/plan/route-scope.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -224,15 +223,6 @@ export function emitHandlerFn(
       `  const __key = ${renderOrderKey(workflowOrderKey(wf, correlation, paramName) as ListenerOrderKey, noParams)};`,
       `  const __run = ${openWorkflowRun(wf)};`,
     );
-    const scoped = workflowInstanceRowScope(wf) !== undefined;
-    // A row stored before instances carried a tenant is never resumed
-    // (`INSTANCE_UNKNOWN_TENANT`); the event that would have continued it says
-    // so.
-    const unresumed = storeLog(
-      "instanceUnresumed",
-      `workflow: "${wf.name}", event_type: "${eventName}", key: __key`,
-    );
-    const legacy = "await __run.predatesTenants(__key)";
     const fresh = allocateLiteral(wf, ctx);
     const stateType = workflowStateType(wf);
     if (trigger === "create") {
@@ -240,7 +230,6 @@ export function emitHandlerFn(
       // continuations.
       out.push(`  const __found = await __run.load(__key);`);
       out.push(...continueInstance("__found", started, wf, eventName, paramName));
-      if (scoped) out.push(`  if (${legacy}) {`, `    ${unresumed}`, `  }`);
       out.push(`  const state: ${stateType} = ${fresh};`);
     } else {
       // Route-to-existing, else drop + log: a continuation needs a started
@@ -248,7 +237,6 @@ export function emitHandlerFn(
       // dispatcher runs inside the request that emitted the event).
       out.push(`  const state = await __run.load(__key);`);
       out.push(`  if (!state) {`);
-      if (scoped) out.push(`    if (${legacy}) {`, `      ${unresumed}`, `    }`);
       out.push(
         `    ${storeLog("eventUnrouted", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
       );
@@ -365,13 +353,6 @@ export function emitEventSourcedHandlerFn(
     `  const __stored = await __run.load(__key as string);`,
     `  const state = __stored.state;`,
   );
-  if (workflowInstanceRowScope(wf)) {
-    out.push(`  if (!__stored.started && (await __run.predatesTenants(__key as string))) {`);
-    out.push(
-      `    ${storeLog("instanceUnresumed", `workflow: "${wf.name}", event_type: "${eventName}", key: __key`)}`,
-    );
-    out.push(`  }`);
-  }
   if (trigger === "on") {
     // A continuation needs a started saga — an empty stream means none exists.
     out.push(`  if (!__stored.started) {`);

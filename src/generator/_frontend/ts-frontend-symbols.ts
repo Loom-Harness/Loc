@@ -30,7 +30,15 @@ const FORM_NUMBER = ["formNumber", "formNumberOpt", "formNumberList"] as const;
 /** What the wire modules share: schemas and their builders, the api client, the
  *  hook of a write that goes out through a draft. */
 export const S = {
-  ...named(LIB_SCHEMAS, ["moneySchema", "provLineageSchema", ...MONEY_TEXT]),
+  ...named(LIB_SCHEMAS, [
+    "moneySchema",
+    "provLineageSchema",
+    ...MONEY_TEXT,
+    "exactText",
+    "exactTextOpt",
+    "exactValue",
+    "sentDecimal",
+  ]),
   ...named(FORM_TEXT, FORM_NUMBER),
   ...named(LONG, LONG_SCHEMAS),
   ...named(WRITE, ["useWrite"]),

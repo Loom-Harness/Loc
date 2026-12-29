@@ -108,12 +108,7 @@ function tsPrincipalClaims(
   if (user.operatingTenantFrom !== undefined) {
     const home = claims.find((c) => c.field.name === user.operatingTenantFrom)?.value;
     const named = home?.kind === "text" || home?.kind === "guid" || home?.kind === "id";
-    claims.push(
-      member(
-        PRINCIPAL_OPERATING_TENANT,
-        named ? home : { kind: "text", value: home?.kind === "int" ? "0" : "" },
-      ),
-    );
+    claims.push(member(PRINCIPAL_OPERATING_TENANT, named ? home : { kind: "absent" }));
   }
   return claims;
 }

@@ -42,6 +42,12 @@ export default function StatePanel({ page, getSource, types, enumCases, onApply 
   );
 }
 
+/** The types to pick from, with the field's own where the list lacks it (a `decimal(p, s)`). */
+const typeLabels = (types: Props["types"], own: string): string[] => {
+  const labels = types.map((t) => t.label);
+  return labels.includes(own) ? labels : [own, ...labels];
+};
+
 function StateFieldRow({ field, index, pageName, getSource, types, enumCases, onApply }: {
   field: StateFieldInfo;
   index: number;
@@ -69,7 +75,7 @@ function StateFieldRow({ field, index, pageName, getSource, types, enumCases, on
         size="xs"
         w={96}
         searchable
-        data={types.map((t) => t.label)}
+        data={typeLabels(types, field.baseLabel)}
         value={field.baseLabel}
         data-testid="c4state-prop-type"
         onChange={(v) => { const opt = types.find((t) => t.label === v); if (opt) retype({ base: opt.base, array: field.array, optional: field.optional }); }}

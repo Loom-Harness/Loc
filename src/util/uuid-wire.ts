@@ -31,6 +31,12 @@
 export const UUID_WIRE_PATTERN =
   "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$";
 
+const UUID_TEXT = new RegExp(UUID_WIRE_PATTERN);
+
+/** Is `text` a well-formed id?  What a model may write as a literal where an
+ *  `X id` stands: a seed, a test, a comparison. */
+export const isIdText = (text: string): boolean => UUID_TEXT.test(text);
+
 /** {@link UUID_WIRE_PATTERN} as a JS/TS regex LITERAL, ready to embed in
  *  emitted TypeScript.  The pattern contains no `/`, so no escaping is
  *  needed — asserted by `uuid-wire.test.ts` rather than assumed. */

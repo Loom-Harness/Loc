@@ -2,7 +2,7 @@
 // shared data and anyone may read them, directly or through `Glance`; `Totals`
 // folds a tenant's event, so its rows are read by that tenant only.
 system LeakFoldShared {
-  user { id: guid  tenantId: string  permissions: string[] }
+  user { id: guid  tenantId: Org id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

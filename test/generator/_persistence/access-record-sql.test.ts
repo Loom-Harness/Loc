@@ -5,6 +5,7 @@ import {
   accessRecordParams,
   accessRecordStatements,
 } from "../../../src/generator/_persistence/access-record-sql.js";
+import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { tenancyViews } from "../../../src/ir/util/tenancy-view.js";
 import { REPO_ROOT } from "../../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
@@ -20,7 +21,9 @@ describe("the access-record write keys one row per tenant, actor, reason and UTC
       "node",
     ),
   );
-  const st = accessRecordStatements(tenancyViews(model.systems[0]!)[0]!)!;
+  const st = withColumnNaming("reference-id", () =>
+    accessRecordStatements(tenancyViews(model.systems[0]!)[0]!),
+  )!;
 
   it("the UPDATE matches the tenant, the actor, the reason and the UTC day of first sight", () => {
     expect(st.update).toContain('"tenant_id" = {org}');

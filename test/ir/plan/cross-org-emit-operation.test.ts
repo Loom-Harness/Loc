@@ -15,7 +15,7 @@ import { validate } from "../../_helpers/versioned.js";
 
 const model = (members: string, extra = "", deployable = "") => `
 system S {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   subdomain Ops {
     permissions { manage }
     tenancy using Org { partnership using Partner(manage: manage) }

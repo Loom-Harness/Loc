@@ -31,6 +31,7 @@ import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type {
   AgedTable,
   InDatabases,
+  ReferenceIntoTenant,
   TableName,
   TenantPurge,
   TenantTable,
@@ -43,20 +44,15 @@ const quoted = (id: string): string => `"${id.replace(/"/g, '""')}"`;
 const tableSql = (t: TableName): string =>
   t.schema === undefined ? quoted(t.name) : `${quoted(t.schema)}.${quoted(t.name)}`;
 
-/** The rows of `t` that belong to `{tenant}`.  A tenant id is compared without
- *  case: a token may spell the uuid in either, and the column stores what the
- *  token said. */
-function tenantPredicate(t: TenantTable): string {
-  const is = (expr: string): string => `lower(${expr}) = lower({tenant}::text)`;
-  switch (t.tenant.kind) {
-    case "column":
-      return is(`${quoted(t.tenant.column)}::text`);
-    case "document":
-      return is(`"data"->>'${t.tenant.field}'`);
-    case "owner":
-      return `${quoted(t.tenant.column)} IN (SELECT "id" FROM ${tableSql(t.tenant.owner)} WHERE ${tenantPredicate(t.tenant.owner)})`;
-  }
-}
+/** The rows of `t` that belong to `{tenant}`. */
+const tenantPredicate = (t: TenantTable): string => `${quoted(t.tenantColumn)} = {tenant}::uuid`;
+
+/** The rows outside `{tenant}` that name one of its rows through `r`. */
+const referringRows = (r: ReferenceIntoTenant): string =>
+  `${quoted(r.column)} IN (SELECT "id" FROM ${tableSql(r.target)} WHERE ${tenantPredicate(r.target)})` +
+  (r.tenantColumn === undefined
+    ? ""
+    : ` AND (${quoted(r.tenantColumn)} = {tenant}::uuid) IS NOT TRUE`);
 
 /** `text` as a template literal. */
 const templateText = (text: string): string => `\`${text.replace(/[\\`$]/g, "\\$&")}\``;
@@ -105,6 +101,15 @@ function perDatabase<X>(
   ];
 }
 
+/** `t` as a message names it. */
+const named = (t: TableName): string => [t.schema, t.name].filter(Boolean).join(".");
+
+const ofReferences = (
+  tenant: TenantPurge,
+  cascades: boolean,
+): readonly InDatabases<ReferenceIntoTenant>[] =>
+  tenant.references.filter((r) => r.table.cascades === cascades);
+
 const tableEntry = (table: TableName, where: string): string =>
   `{ table: ${templateText(tableSql(table))}, where: ${templateText(where)} }`;
 
@@ -137,6 +142,18 @@ export function renderPurgeStore(jobs: OpsJobs): string {
     `  rows: number;`,
     `}`,
     ``,
+    ...(tenant
+      ? [
+          `/** Rows outside a tenant that keep rows of it: how many, through which key, and whose. */`,
+          `export interface Blocker {`,
+          `  key: string;`,
+          `  /** Null for shared data. */`,
+          `  tenant: string | null;`,
+          `  rows: number;`,
+          `}`,
+          ``,
+        ]
+      : []),
     `/** A table and which of its rows a job is about. */`,
     `interface Rows {`,
     `  readonly table: string;`,
@@ -154,6 +171,25 @@ export function renderPurgeStore(jobs: OpsJobs): string {
             "Rows",
             tenant.purged,
             (t) => tableEntry(t, tenantPredicate(t)),
+          ),
+          ...perDatabase(
+            jobs,
+            "Rows of others that go with a row of the tenant they name, by database.",
+            "CASCADED",
+            "Rows",
+            ofReferences(tenant, true),
+            (r) => tableEntry(r, referringRows(r)),
+          ),
+          ...perDatabase(
+            jobs,
+            "Rows of others that keep the row of the tenant they name, by database.",
+            "BLOCKERS",
+            "{ readonly table: string; readonly key: string; readonly tenant: string; readonly where: string }",
+            ofReferences(tenant, false),
+            (r) =>
+              `{ table: ${templateText(tableSql(r))}, key: ${JSON.stringify(`${named(r)}.${r.column} -> ${named(r.target)}`)}, ` +
+              `tenant: ${templateText(r.tenantColumn === undefined ? "NULL" : `${quoted(r.tenantColumn)}::text`)}, ` +
+              `where: ${templateText(referringRows(r))} }`,
           ),
           ...perDatabase(
             jobs,
@@ -197,7 +233,12 @@ export function renderPurgeStore(jobs: OpsJobs): string {
     ...run,
     `}`,
     ``,
-    `const nonZero = (rows: TableRows[]): TableRows[] => rows.filter((r) => r.rows > 0);`,
+    `/** One count per table, without the empty ones: two lists can name one table. */`,
+    `function nonZero(rows: TableRows[]): TableRows[] {`,
+    `  const byTable = new ${jsGlobal("Map")}<string, number>();`,
+    `  for (const r of rows) byTable.set(r.table, (byTable.get(r.table) ?? 0) + r.rows);`,
+    `  return [...byTable].flatMap(([table, rows]) => (rows > 0 ? [{ table, rows }] : []));`,
+    `}`,
     `const label = (table: string): string => \`'\${table.replaceAll('"', "").replaceAll("'", "''")}'\`;`,
     ``,
     `/** Delete \`rows\` in one statement. */`,
@@ -254,9 +295,21 @@ export function renderPurgeStore(jobs: OpsJobs): string {
           `export function openTenantRows(db: ${type("Db")}, _within: ${type("SystemScope")}, database: string) {`,
           `  const conn = ${sqlOf}<Conn>(db);`,
           `  const own = TENANT_ROWS[database] ?? [];`,
+          `  // Deleted by name as well as by their key, so that they are counted.`,
+          `  const leaving = [...own, ...(CASCADED[database] ?? [])];`,
           `  return {`,
           `    /** How many rows the purge would delete, by table. */`,
-          `    count: (tenant: string): Promise<TableRows[]> => count(conn, own, { tenant }),`,
+          `    count: (tenant: string): Promise<TableRows[]> => count(conn, leaving, { tenant }),`,
+          `    /** The rows of others that keep rows of the tenant: while there is one, no purge can run. */`,
+          `    async blockers(tenant: string): Promise<Blocker[]> {`,
+          `      const found = BLOCKERS[database] ?? [];`,
+          `      if (found.length === 0) return [];`,
+          `      const texts = found.map(`,
+          `        (b) =>`,
+          `          \`SELECT '\${b.key.replaceAll("'", "''")}' AS "key", \${b.tenant} AS "tenant", count(*)::int AS "rows" FROM \${b.table} WHERE \${b.where} GROUP BY 2\`,`,
+          `      );`,
+          `      return query<Blocker>(conn, texts.join("\\nUNION ALL "), { tenant });`,
+          `    },`,
           `    /** How many rows the purge leaves that still name the tenant, by table. */`,
           `    kept: (tenant: string): Promise<TableRows[]> =>`,
           `      count(`,
@@ -295,7 +348,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
                   ? `      conn.fork().transactional(async (tx) => {`
                   : `      conn.transaction(async (tx) => {`,
                 `        const files = await filesIn(${mikro ? "tx as Conn" : "tx as unknown as Conn"}, own, tenant);`,
-                `        const rows = await remove(${mikro ? "tx as Conn" : "tx as unknown as Conn"}, own, { tenant });`,
+                `        const rows = await remove(${mikro ? "tx as Conn" : "tx as unknown as Conn"}, leaving, { tenant });`,
                 `        await deleteFiles(files);`,
                 `        return rows;`,
                 mikro
@@ -303,7 +356,7 @@ export function renderPurgeStore(jobs: OpsJobs): string {
                   : `      }, { isolationLevel: "repeatable read" }),`,
               ]
             : [
-                `    purge: (tenant: string): Promise<TableRows[]> => remove(conn, own, { tenant }),`,
+                `    purge: (tenant: string): Promise<TableRows[]> => remove(conn, leaving, { tenant }),`,
               ]),
           `  };`,
           `}`,
@@ -390,6 +443,7 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
   const registry = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const rows = ref(tsNamed(NODE_MODULES.purgeStore, "openTenantRows"));
+  const blocker = refType(tsNamed(NODE_MODULES.purgeStore, "Blocker"));
   const { files } = purge;
   const deleteFile = files
     ? ref(tsNamed(resourceModule(files.sourceType), `${files.resource}$delete`))
@@ -410,6 +464,12 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
     `const NOT_COVERED: readonly string[] = [`,
     ...purge.notCovered.map((n) => `  ${JSON.stringify(n)},`),
     `];`,
+    ``,
+    `/** The rows of others that keep rows of \`tenant\`, one line for each key and tenant. */`,
+    `function refusal(tenant: string, blockers: readonly ${blocker}[]): Error {`,
+    '  const lines = blockers.map((b) => `  ${b.key}: ${b.rows} row(s) of ${b.tenant === null ? "no tenant" : `tenant ${b.tenant}`}`);',
+    '  return new Error(`tenant ${tenant} cannot be purged: rows outside it refer to its rows.  Nothing was deleted.\\n${lines.join("\\n")}`);',
+    `}`,
     ``,
     `async function main(): Promise<void> {`,
     `  const args = process.argv.slice(2);`,
@@ -433,12 +493,21 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
           `    };`,
         ]
       : []),
+    `    // Every database is asked before one row goes from any.`,
+    `    const blockers = async (): Promise<${blocker}[]> => (await Promise.all(stores.map((s) => s.rows.blockers(tenant)))).flat();`,
+    `    const found = await blockers();`,
+    `    // A row written since then fails the delete, and is named the same way.`,
+    `    const late = async (err: unknown): Promise<never> => {`,
+    `      const since = await blockers();`,
+    `      throw since.length > 0 ? refusal(tenant, since) : err;`,
+    `    };`,
+    `    if (confirmed && found.length > 0) throw refusal(tenant, found);`,
     `    for (const { database, rows } of stores) {`,
     `      const kept = await rows.kept(tenant);`,
     `      const unattributed = await rows.unattributed();`,
     `      if (!confirmed) {`,
     ...(files ? [`        const files = await split(await rows.files(tenant));`] : []),
-    `        ${log(LogEvents.tenantPurgePlanned, `rows: await rows.count(tenant), ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, unattributed, not_covered: NOT_COVERED`)}`,
+    `        ${log(LogEvents.tenantPurgePlanned, `rows: await rows.count(tenant), ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, unattributed, blocked_by: found, not_covered: NOT_COVERED`)}`,
     `        continue;`,
     `      }`,
     ...(files
@@ -447,9 +516,9 @@ export function renderPurgeTenantJob(purge: NonNullable<OpsJobs["tenant"]>): str
           `      const purged = await rows.purge(tenant, async (held) => {`,
           `        files = await split(held);`,
           `        for (const key of files.gone) await ${deleteFile}(key);`,
-          `      });`,
+          `      }).catch(late);`,
         ]
-      : [`      const purged = await rows.purge(tenant);`]),
+      : [`      const purged = await rows.purge(tenant).catch(late);`]),
     `      ${log(LogEvents.tenantPurged, `rows: purged, ${files ? "files: files.gone.length, files_kept: files.kept.length" : "files: 0, files_kept: 0"}, kept, unattributed, not_covered: NOT_COVERED`)}`,
     `    }`,
     `  });`,
@@ -493,7 +562,7 @@ export function renderPurgeAuditJob(): string {
 }
 
 /** `platform/parked.store.ts`: the parked deliveries no tenant owns.  Every
- *  statement narrows to `tenant IS NULL`, so a tenant's own dead letters are
+ *  statement narrows to `tenant_id IS NULL`, so a tenant's own dead letters are
  *  never touched here. */
 export function renderParkedStore(outbox: string, persistence: OpsJobs["persistence"]): string {
   const db = refType(tsNamed(NODE_MODULES.store, "Db"));
@@ -529,7 +598,7 @@ export function renderParkedStore(outbox: string, persistence: OpsJobs["persiste
     `  reason: string | null;`,
     `}`,
     ``,
-    `const UNOWNED = "tenant IS NULL AND dead_at IS NOT NULL";`,
+    `const UNOWNED = "tenant_id IS NULL AND dead_at IS NOT NULL";`,
     ``,
     `export async function listParked(conn: ${db}): Promise<Parked[]> {`,
     `  return ${rowsOf(`select ${ROW} from {outbox} where {unowned} order by occurred_at, id`)};`,

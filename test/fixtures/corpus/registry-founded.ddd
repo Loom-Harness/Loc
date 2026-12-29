@@ -27,7 +27,7 @@
 // carried: the new tenant's id and the owner the create request named, or none
 // when the request names no owner.
 system RegistryFounded {
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   roles {
     admin grants [found, membersManage]
@@ -94,9 +94,9 @@ system RegistryFounded {
       }
 
       seed default raw {
-        Member { id: "00000000-0000-4000-8000-000000000001", tenantId: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000002", tenantId: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
-        Member { id: "00000000-0000-4000-8000-000000000003", tenantId: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
+        Member { id: "00000000-0000-4000-8000-000000000001", tenant: "00000000-0000-4000-8000-0000000000a1", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000002", tenant: "00000000-0000-4000-8000-0000000000b2", user: "ann", role: admin, name: "Ann", status: "active" }
+        Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000c3", user: "ann", role: admin, name: "Ann", status: "left" }
       }
     }
   }

@@ -8,7 +8,7 @@
 // tenant reads only its own count.  `Invoice` is tenant data: invisible to another
 // tenant.  The deployable platform is substituted per leg.
 system EventOrg {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   roles { admin }
 
@@ -61,7 +61,7 @@ system EventOrg {
   }
 
   test e2e "a tenant event raised on shared data folds under the raiser's tenant" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let inv = CoreApi.createInvoice(number: "A-1")
     let basic = CoreApi.createPlan(code: "basic")
     CoreApi.notePlan(id: basic.id)
@@ -69,7 +69,7 @@ system EventOrg {
     expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
 
     // Another tenant: the invoice is invisible, the shared plan is not.
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(CoreApi.listInvoices().total).toBe(0)
     expect(CoreApi.getInvoiceById(id: inv.id)).toThrow(404)
     expect(CoreApi.listPlans().total).toBe(1)
@@ -80,7 +80,7 @@ system EventOrg {
     CoreApi.notePlan(id: basic.id)
     expect(CoreApi.getNotes(key: basic.id).count).toBe(1)
 
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(CoreApi.getNotes(key: basic.id).count).toBe(2)
     expect(CoreApi.listNotes().items.length).toBe(1)
     expect(CoreApi.getInvoiceById(id: inv.id).number).toBe("A-1")

@@ -230,9 +230,9 @@ export const VehicleRowSchema = new EntitySchema<VehicleRow>({
   class: VehicleRow, tableName: "vehicles", abstract: true,
   discriminatorColumn: "kind",
   discriminatorMap: { "Car": CarRow, "Truck": TruckRow },
-  properties: { /* id, kind, plate, tenantId … */ },
+  properties: { /* id, kind, plate, tenant … */ },
   filters: {
-    "tenantOwned":  { name: "tenantOwned", cond: () => ({ tenantId: requireCurrentUser().tenantId }), default: true },
+    "tenantOwned":  { name: "tenantOwned", cond: () => ({ tenant: requireCurrentUser().operatingTenant }), default: true },
     "softDeletable": {
       name: "softDeletable", args: false, default: true,
       cond: (_args, _type, _em, _options, entity) => {

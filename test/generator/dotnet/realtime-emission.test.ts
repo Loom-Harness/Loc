@@ -136,7 +136,7 @@ describe("realtime SSE wire — .NET (delivery: broadcast)", () => {
 // (stays global broadcast).
 const TENANT_SYSTEM = `
 system TenantShop {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization

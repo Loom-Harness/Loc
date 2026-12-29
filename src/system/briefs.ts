@@ -28,11 +28,10 @@ import type {
   EnrichedDeclaredSystemIR,
   SystemIR,
 } from "../ir/types/loom-ir.js";
-import { deployableView } from "../ir/util/tenancy-view.js";
 import { emissionSink } from "../util/emission-sink.js";
 import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
-import { contextForEmission, systemForEmission } from "./deployable-view.js";
+import { contextForEmission, systemForEmission, tenancyViewFor } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
 
 /** Where a deployable's briefs live. */
@@ -116,7 +115,7 @@ function systemBriefsIn(
     const text = documents.get(slug);
     if (text === undefined) continue;
     const want = new Set(d.contextNames);
-    const view = deployableView(sys, d);
+    const view = tenancyViewFor(sys, d);
     const contexts = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))
@@ -258,11 +257,6 @@ function whoMayCall(sys: SystemIR, e: Entry, r: EntryRules): string[] {
   }
   if (sys.tenancy && e.tenancy !== "none") {
     out.push(`- Tenancy (${code(e.tenancy)}): ${STANCE[e.tenancy] ?? e.tenancy}`);
-    if (r.floor?.selfScope === "guid-from-string") {
-      out.push(
-        `- The tenant claim ${code(sys.tenancy.claimField)} is a string compared with the registry's id: a claim that is not a well-formed id matches no row (an empty read, never a 500).`,
-      );
-    }
   }
   if (r.tenantContext) {
     out.push(

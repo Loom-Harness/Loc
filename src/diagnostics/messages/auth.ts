@@ -168,6 +168,10 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.current-user-needs-auth-ui": (p: { what: unknown; uiName: unknown; dName: unknown }) =>
     `${p.what} on ui '${p.uiName}' reads 'currentUser', but deployable '${p.dName}' binds no verified session user, so the read emits a dangling reference (react 'undefined.<claim>', invalid Dart on flutter, an unbound match on feliz). Add the auth guard: 'auth: ui' on a frontend deployable (instead of 'auth: required'), or serve the ui as Phoenix LiveView from an 'auth: required' deployable. A ui embedded in a backend binds no session: host it on a frontend deployable with 'auth: ui'.`,
+  "loom.current-user-claim-argument": (p: { where: unknown; argument: unknown }) =>
+    `\`${p.argument}\` in ${p.where} is an argument of a read, and a caller may lack that claim: the read would answer the rows ` +
+    `that hold no value either.  Read the claim in the criterion itself (\`criterion Mine of Card = this.team == ` +
+    `currentUser.team\`), or ask for it first (\`requires currentUser.team != null\`).`,
   "loom.current-user-may-be-absent": (p: { where: unknown; page: unknown }) =>
     `${p.where} reads \`currentUser\`, which is null for a visitor who is not signed in: page '${p.page}' is ` +
     `\`requires true\`, so it shows without sign-in. Test it first, e.g. ` +
@@ -513,14 +517,14 @@ export const messages = {
     `rows says so in code: \`let xs = ${p.target}.all(Every) ignoring tenantOwned\` (\`criterion Every of ${p.target} = true\`), behind a permission.`,
   "loom.policy-cross-tenant-unanchored": (p: { source: unknown; why: unknown }) =>
     `\`${p.source}\`: a row rule outside the caller's level must go through a share record its row's ` +
-    `tenant wrote for this caller (\`exists S as s where s.tenantId == x.tenantId && s.<grantee> == ` +
+    `tenant wrote for this caller (\`exists S as s where s.tenant == x.tenant && s.<grantee> == ` +
     `currentUser.<claim>\`, S \`tenantOwned\`), but ${p.why}.  Every tenant's registry row is reached through the registry rung ` +
     `instead (\`allow on <Registry> when …\`).  To narrow the caller's own rows, write ` +
     `a level rule: \`allow local on X as x where …\`.`,
   "loom.policy-cross-tenant-unanchored#why": (p: { kind: unknown; record: unknown }) =>
     ({
       "no-record": "an alternative opens rows without an `exists` over a share record",
-      unanchored: `the share record '${p.record}' is not tied to the shared row's tenant (add \`s.tenantId == x.tenantId\`)`,
+      unanchored: `the share record '${p.record}' is not tied to the shared row's tenant (add \`s.tenant == x.tenant\`)`,
       unaddressed: `the share record '${p.record}' names no caller, so it opens the row to everyone`,
       "record-writable": `the share record '${p.record}' may be written outside its own tenant, so its grants can be forged`,
     })[String(p.kind)] ?? String(p.kind),

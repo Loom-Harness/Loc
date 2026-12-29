@@ -14,7 +14,7 @@ value that was stored. What does the form show, and what does it send?
 
 - **Which fields.** A field of the create request (`forCreateInput`: never a
   `managed`, `token` or `internal` field, so never a stamped one such as
-  `createdBy` or `tenantId`) whose default `isServerSourcedDefault` classifies
+  `createdBy` or `tenant`) whose default `isServerSourcedDefault` classifies
   as server-sourced: `now()`, or an expression over `currentUser`.
 - **What the form shows.** The default's value, computed when the form opens,
   in an ordinary editable input of the field's kind.

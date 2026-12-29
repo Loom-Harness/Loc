@@ -8,7 +8,7 @@
 // The store holds the statements and the transactions they run in; what a row
 // holds, whom it is sent to and what a failure costs it are the caller's
 // (`src/ir/plan/delivery.ts`, `OUTBOX_RELAY`).  A row is a platform row: its
-// `tenant` says whose event it carries, and the relay delivers every tenant's.
+// `tenant_id` says whose event it carries, and the relay delivers every tenant's.
 //
 // Each row is claimed, sent and settled in one transaction, so a listener's effects
 // and the done mark commit together, and two relays never wait for each other's rows.
@@ -31,6 +31,7 @@ import {
 } from "../../../ir/plan/delivery.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
+import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 
 export interface OutboxStoreArgs {
   readonly usingMikro: boolean;
@@ -75,7 +76,7 @@ function drizzleSpelling(): Spelling {
 /** The delivery columns a captured row names, and those of a deployable that signs callers
  *  in; MikroORM wants a value for each of the others. */
 const CAPTURED = ["messageId", "kind", "destination", "orderKey"];
-const CAPTURED_WITH_ORIGIN = ["tenant", "origin"];
+const CAPTURED_WITH_ORIGIN = [RUNTIME_ROW_TENANT, "origin"];
 
 function mikroSpelling(): Spelling {
   const row = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
@@ -167,7 +168,7 @@ export function renderOutboxStore({
     "}",
     "",
     "const messageOf = (rows: readonly unknown[]): OutboxMessage | undefined => {",
-    '  const row = rows[0] as (Omit<OutboxMessage, "messageId"> & { message_id: string }) | undefined;',
+    `  const row = rows[0] as (Omit<OutboxMessage, "messageId" | "tenant"> & { message_id: string; ${TENANT_COLUMN}: string | null }) | undefined;`,
     "  return (",
     "    row && {",
     "      id: row.id,",
@@ -175,7 +176,7 @@ export function renderOutboxStore({
     "      payload: row.payload,",
     "      messageId: row.message_id,",
     "      destination: row.destination,",
-    "      tenant: row.tenant,",
+    `      tenant: row.${TENANT_COLUMN},`,
     "      attempts: row.attempts,",
     "    }",
     "  );",
@@ -200,7 +201,7 @@ export function renderOutboxStore({
     "      nextAttemptAt: failure.retryAt,",
     "      deadAt: failure.retryAt === null ? new Date() : null,",
     "      ...(failure.retryAt === null && message.tenant === null && failure.parksUnder !== undefined",
-    "        ? { tenant: failure.parksUnder }",
+    `        ? { ${RUNTIME_ROW_TENANT}: failure.parksUnder }`,
     "        : {}),",
     "    };",
     `    await work.run((db) => ${say.update("spent")});`,

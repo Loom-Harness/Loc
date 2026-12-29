@@ -70,7 +70,7 @@ export async function run() {
       if (n === 0) break;
       await sleep(20);
     }
-    const dead = await q("select tenant, attempts, destination, payload->>'to' as \\"to\\" from d.__outbox where dead_at is not null");
+    const dead = await q("select tenant_id as tenant, attempts, destination, payload->>'to' as \\"to\\" from d.__outbox where dead_at is not null");
     const parked = (to, listener) => dead.filter((r) => r.to === to && r.destination.includes("/" + listener + "."));
     const untenanted = (rows) => rows.length === 1 && rows[0].tenant === null;
     for (const [label, to] of [["a tenant with no registry row", "ghost"], ["the empty string", ""]])
@@ -91,7 +91,7 @@ export async function run() {
       listed,
     );
     check("the reason names the tenant that was refused", listed.some((r) => r.reason.includes('(tenant "ghost")')), listed);
-    const [{ owned }] = await q("select id::text as owned from d.__outbox where dead_at is not null and tenant is not null");
+    const [{ owned }] = await q("select id::text as owned from d.__outbox where dead_at is not null and tenant_id is not null");
     check("a tenant's own dead letter is not the operator's to retry or discard", (await retryParked(db, owned)) === undefined && (await discardParked(db, owned)) === undefined, owned);
     const [first, second] = listed;
     check("discard removes the one named", (await discardParked(db, first.id))?.id === first.id && (await listParked(db)).length === listed.length - 1, first);

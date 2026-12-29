@@ -6,7 +6,9 @@ system ListPlusItem {
     context C has handlers {
       enum Kind { small, large }
       valueObject Labels { name: string  tags: string[]  invariant tags.count <= 3 }
-      valueObject Stage { n: int }
+      valueObject Place { town: string  kind: Kind }
+      // A list element may lack a value object of its own.
+      valueObject Stage { n: int  place: Place?  line2Text: string? }
 
       aggregate Friend has crud { name: string }
 
@@ -83,6 +85,18 @@ system ListPlusItem {
     expect(A.listFriends().items.first().name).toBe("Bea")
     expect(A.getFriendById(id: f.id).name).toBe("Bea")
     A.destroyFriend(id: f.id)
+  }
+
+  test e2e "a list element keeps its optional value object, or its absence" against d {
+    let c = A.createCard(labels: { name: "l", tags: [] }, notes: [], amounts: [], rates: [], kinds: [], steps: [{ n: 1 }, { n: 2, place: { town: "Bern", kind: large }, line2Text: "b" }], friends: [])
+    let r = A.getCardById(id: c.id)
+    expect(r.steps.count()).toBe(2)
+    expect(r.steps.first().place).toBe(null)
+    let d = A.createCard(labels: { name: "l", tags: [] }, notes: [], amounts: [], rates: [], kinds: [], steps: [{ n: 2, place: { town: "Bern", kind: large }, line2Text: "b" }], friends: [])
+    let step = A.getCardById(id: d.id).steps.first()
+    expect(step.place.town).toBe("Bern")
+    expect(step.place.kind).toBe(large)
+    expect(step.line2Text).toBe("b")
   }
 }
 

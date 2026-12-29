@@ -1,11 +1,11 @@
 system OrgCtx {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain Core {
     tenancy using Org
     context Books has handlers {
       aggregate Note {
         label: string
-        scope: string?
+        scope: Org id?
         operation stampScope() { scope := currentTenant }
       }
       aggregate Org { name: string }

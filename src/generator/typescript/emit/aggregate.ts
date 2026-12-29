@@ -55,6 +55,7 @@ import { opHasProvSite } from "../../../ir/util/prov-id.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
+import { MONEY_SIZE } from "../../../util/exact-decimal.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { isLong } from "../../_expr/js-long.js";
@@ -64,13 +65,12 @@ import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { spellMarkers } from "../../_imports/symbol.js";
 import { tsImportSlot, tsPrivate } from "../../_imports/ts.js";
-import { numericEncode } from "../../_numeric/target.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
 import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
-import { TS_NUMERIC } from "../numeric-codec.js";
+import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
   holdsDates,
@@ -429,7 +429,7 @@ function foldStartExpr(f: FieldIR): string | undefined {
 const FOLD_ZERO: Readonly<Record<FoldRowZero, () => string>> = {
   int: () => "0",
   decimal: () => "0",
-  money: () => numericEncode(TS_NUMERIC, "money", "repo-read", "0"),
+  money: () => tsExact(MONEY_SIZE, "repo-read", "0"),
   bool: () => "false",
   string: () => '""',
   list: () => "[]",
@@ -1159,9 +1159,8 @@ function renderEntity(
   // A principal-valued `onCreate` stamp is known before the create body runs,
   // and the body (and the events it emits) reads the field, so the factory
   // seeds it from the request principal.  Persist-time stamping writes the
-  // same value.  Without a create body the seed only matters for a field an
-  // invariant reads, or one with no type-correct placeholder of its own (a
-  // non-optional `X id`).
+  // same value, so without a create body only a field an invariant reads needs
+  // the seed.
   const stampsToCheck = e.isRoot && e.hasCreate && !e.eventSourced ? (e.checkedStamps ?? []) : [];
   const checkedFields = new Set(stampsToCheck.map((s) => s.field));
   const principalInit = new Map<string, string>();
@@ -1169,9 +1168,7 @@ function renderEntity(
     for (const s of e.principalSeeds ?? []) {
       const f = e.fields.find((x) => x.name === s.field);
       if (!f || createInputNames.has(f.name)) continue;
-      const placeholder = f.optional ? "null" : serverInitSeedExpr(f.type);
-      const needed = checkedFields.has(f.name) || (placeholder === "null" && !f.optional);
-      if (e.createBody.length === 0 && !needed) continue;
+      if (e.createBody.length === 0 && !checkedFields.has(f.name)) continue;
       principalInit.set(f.name, principalValue(f, s.actorId, s.expr));
     }
   }
@@ -1532,7 +1529,8 @@ function renderEntity(
                 "  /** @internal Adopt the stream's tenant metadata (stored-event metadata, never an event payload). */",
                 `  _adoptStreamTenant(meta: { ${e.streamTenant.map((m) => `${m.field}: string | null`).join("; ")} }): void {`,
                 ...e.streamTenant.map(
-                  (m) => `    this.${tsBackingSlot(m.field)} = meta.${m.field} as string;`,
+                  (m) =>
+                    `    this.${tsBackingSlot(m.field)} = meta.${m.field} as ${renderModuleType(e.fields.find((f) => f.name === m.field)!.type)};`,
                 ),
                 "  }",
                 "",

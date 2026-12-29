@@ -5,7 +5,7 @@
 // is open) or discards it.  The event's masked `note` reaches only a caller
 // its predicate admits.
 system DeadLetterSys {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Organization id?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     tenancy using Organization

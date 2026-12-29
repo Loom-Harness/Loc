@@ -10,8 +10,8 @@ system LeakTwoTenancies {
     email: string
     emailVerified: bool
     permissions: string[]
-    clinicId: string
-    labId: string
+    clinicId: Clinic id?
+    labId: Lab id?
   }
   auth { provider: keycloak  enforcement: opt }
   roles { owner grants [membersManage] }

@@ -23,9 +23,12 @@
 
 import { numericOpPlan } from "../../../ir/plan/numeric-op.js";
 import type { BinOp, ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
+import { sizeOf } from "../../../ir/util/codec.js";
+import { exactOperandText } from "../../../util/exact-decimal.js";
 import { requireFrontendAxes } from "../../../util/frontend-axes.js";
 import { optionalChainedMemberRead } from "../../_frontend/optional-member.js";
 import { routeHookName, routeWriteHookName } from "../../_frontend/routes-module.js";
+import { S } from "../../_frontend/ts-frontend-symbols.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
 import { escapeHtmlAttr } from "../../_walker/a11y-emit.js";
 import type { DetectedApiCall } from "../../_walker/api-hook-detector.js";
@@ -46,6 +49,7 @@ import {
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
 import { nameFrom } from "../../_walker/name-from.js";
+import { isReferencePair } from "../../_walker/reference-pair.js";
 import { addImport } from "../../_walker/render-primitive.js";
 import type {
   ApiCallSite,
@@ -123,7 +127,8 @@ function renderTsxMoneyArithmetic(
   if (method === undefined) return null;
   const plan = numericOpPlan(e);
   if (plan.kind !== "money") return null;
-  const side = (text: string, optional: boolean) => (optional ? `(${text}) ?? "NaN"` : text);
+  const side = (text: string, optional: boolean) =>
+    optional ? `(${text}) ?? "NaN"` : exactOperandText(text);
   return `${R.Decimal}.${method}(${side(left, plan.left.optional)}, ${side(right, plan.right.optional)})`;
 }
 
@@ -138,6 +143,13 @@ export function asExpression(rendered: string): string {
   return rendered.startsWith("{") && rendered.endsWith("}") ? `<>${rendered}</>` : rendered;
 }
 
+/** Whether `t` is an exact decimal of this size. */
+function isSize(t: TypeIR | undefined, precision: number, scale: number): boolean {
+  if (t?.kind === "optional") return isSize(t.inner, precision, scale);
+  if (t?.kind !== "primitive" || t.name !== "money") return false;
+  const own = sizeOf(t);
+  return own.precision === precision && own.scale === scale;
+}
 const LEAVES = reactLeavesFor(R.Decimal);
 
 export const tsxTarget: LiveWalkerTarget = {
@@ -632,9 +644,19 @@ export const tsxTarget: LiveWalkerTarget = {
    *  yet is sent as the cell has it; the server refuses a missing one, and the
    *  refusal reaches the call's error arm. */
   renderRequestArgument(value, e, param, ctx) {
-    if (param.kind === "optional" || e.kind !== "ref" || !e.type || !readsCell(e, ctx))
-      return value;
-    return startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type) ? `${value}!` : value;
+    const emptyCell =
+      param.kind !== "optional" &&
+      e.kind === "ref" &&
+      e.type !== undefined &&
+      readsCell(e, ctx) &&
+      startsEmpty(e.type.kind === "optional" ? e.type.inner : e.type);
+    const given = emptyCell ? `${value}!` : value;
+    const held = param.kind === "optional" ? param.inner : param;
+    if (!isReferencePair(ctx) || held.kind !== "primitive" || held.name !== "money") return given;
+    const { precision, scale } = sizeOf(held);
+    // A record's own value has the digits of its type; any other may have more.
+    if (e.kind === "member" && isSize(e.memberType, precision, scale)) return given;
+    return `${S.sentDecimal}(${given}, ${precision}, ${scale})`;
   },
 
   // --- Type-default seam --------------------------------------------------

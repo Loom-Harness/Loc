@@ -48,6 +48,8 @@ export const fakeBank = (): Sales$Bank => ({
 
 /** What both entries share: requests as a tenant's user, and waiting. */
 const SHARED = `
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
 const claims = (tenant) => bearer({ id: "u-" + tenant, tenantId: tenant, role: "admin", permissions: [] });
 const until = async (pred) => {
   for (let i = 0; i < 600; i += 1) {
@@ -129,27 +131,27 @@ export async function run() {
     const keysOf = (...refs) => calls.filter((c) => refs.includes(c.ref)).map((c) => c.key);
     const forget = () => q("delete from shop.__idempotency_key");
 
-    await call("acme", "/workflows/ask", { ref: "a1" }, "k1");
+    await call(ACME, "/workflows/ask", { ref: "a1" }, "k1");
     await forget();
-    await call("globex", "/workflows/ask", { ref: "b1" }, "k1");
+    await call(GLOBEX, "/workflows/ask", { ref: "b1" }, "k1");
     const owners = keysOf("a1", "b1");
     check("caller: two callers' requests under one key call with two keys", owners.length === 2 && owners[0] !== owners[1], owners);
 
     await forget();
-    await call("acme", "/workflows/ask", { ref: "a1" }, "k1");
+    await call(ACME, "/workflows/ask", { ref: "a1" }, "k1");
     const [first, again] = keysOf("a1");
     check("retry: a caller's request that runs again calls with the same key", first !== null && first === again, { first, again });
 
     await forget();
-    await call("acme", "/workflows/ask_again", { ref: "a2" }, "k1");
+    await call(ACME, "/workflows/ask_again", { ref: "a2" }, "k1");
     check("workflow: one caller's key at two workflows calls with two keys", keysOf("a2").length === 1 && keysOf("a2")[0] !== first, { first, second: keysOf("a2") });
 
     await forget();
-    await call("acme", "/workflows/ask/twice", { ref: "a3" }, "k1");
+    await call(ACME, "/workflows/ask/twice", { ref: "a3" }, "k1");
     check("workflow: one caller's key at two starts of one workflow calls with two keys", keysOf("a3").length === 1 && keysOf("a3")[0] !== first, { first, named: keysOf("a3") });
 
-    const { id } = await call("acme", "/orders", { ref: "o1" });
-    await call("acme", "/orders/" + id + "/place", {});
+    const { id } = await call(ACME, "/orders", { ref: "o1" });
+    await call(ACME, "/orders/" + id + "/place", {});
     await until(delivered(q));
     const reactions = [...keysOf("first"), ...keysOf("second")];
     check("reactions: two workflows on one event call with two keys", reactions.length === 2 && reactions[0] !== reactions[1], reactions);
@@ -157,13 +159,13 @@ export async function run() {
     const payments = globalThis.__payments;
     const paid = (ref) => payments.filter((c) => c.ref === ref).map((c) => c.key);
     await forget();
-    await call("acme", "/pay-one", { ref: "p1" }, "k1");
+    await call(ACME, "/pay-one", { ref: "p1" }, "k1");
     await forget();
-    await call("acme", "/pay-one", { ref: "p1" }, "k1");
+    await call(ACME, "/pay-one", { ref: "p1" }, "k1");
     await forget();
-    await call("globex", "/pay-one", { ref: "p2" }, "k1");
+    await call(GLOBEX, "/pay-one", { ref: "p2" }, "k1");
     await forget();
-    await call("acme", "/pay-two", { ref: "p3" }, "k1");
+    await call(ACME, "/pay-two", { ref: "p3" }, "k1");
     const [own, repeated] = paid("p1");
     check("port: a caller's request that runs again pays under the same key", paid("p1").length === 2 && own === repeated, payments);
     check("port: another caller's request, and another handler, pay under their own", new Set([own, ...paid("p2"), ...paid("p3")]).size === 3, payments);
@@ -172,9 +174,9 @@ export async function run() {
     // A start a send reaches keys under its sender's key, the step that sent it.
     const twiceRun = async (path, body) => {
       await forget();
-      await call("acme", path, body, "k2");
+      await call(ACME, path, body, "k2");
       await forget();
-      await call("acme", path, body, "k2");
+      await call(ACME, path, body, "k2");
     };
     const both = (ref) => [keysOf(ref), paid(ref)];
     const repeats = (keys) => keys.length === 2 && keys[0] === keys[1];
@@ -233,25 +235,25 @@ export async function run() {
     const forget = () => q("delete from shop.__idempotency_key");
     const run = (tenant, ref) => call(tenant, "/workflows/open_only", { ref, amt: 1 }, "k1");
 
-    const mine = await run("acme", "r1");
+    const mine = await run(ACME, "r1");
     await forget();
-    const theirs = await run("globex", "r1");
+    const theirs = await run(GLOBEX, "r1");
     const both = await bills("r1");
     check("caller: two callers' requests under one key each open a bill and get its id",
-      both.length === 2 && both[0].tenant_id === "acme" && both[0].id === mine && both[1].tenant_id === "globex" && both[1].id === theirs, { mine, theirs, both });
+      both.length === 2 && both[0].tenant_id === ACME && both[0].id === mine && both[1].tenant_id === GLOBEX && both[1].id === theirs, { mine, theirs, both });
 
     await forget();
-    const again = await run("acme", "r1");
+    const again = await run(ACME, "r1");
     check("retry: a caller's request that runs again gets the stored result", again === mine && (await bills("r1")).length === 2, { mine, again });
 
-    const { id } = await call("acme", "/orders", { ref: "o1" });
-    await call("acme", "/orders/" + id + "/place", {});
+    const { id } = await call(ACME, "/orders", { ref: "o1" });
+    await call(ACME, "/orders/" + id + "/place", {});
     await until(delivered(q));
     const opened = await bills("first", "second");
     check("reactions: two workflows on one event each open their bill", opened.map((b) => b.ref).join() === "first,second", opened);
 
     await forget();
-    const outer = () => call("acme", "/workflows/outer", { ref: "n1" }, "k2");
+    const outer = () => call(ACME, "/workflows/outer", { ref: "n1" }, "k2");
     await outer();
     await forget();
     await outer();

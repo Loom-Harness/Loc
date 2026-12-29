@@ -47,9 +47,8 @@ describe("a malformed id answers a sentence, not the uuid regex", () => {
   it("node: the shared UuidString (path, query and body ids) carries the message", async () => {
     const files = await generateSystemFiles(src("node"));
     const problem = fileEndingWith(files, "platform/problem-details.ts");
-    expect(problem).toContain(
-      `.regex(/${UUID_WIRE_PATTERN}/, ${JSON.stringify(UUID_WIRE_MESSAGE)})`,
-    );
+    expect(problem).toContain(`.regex(UUID, ${JSON.stringify(UUID_WIRE_MESSAGE)})`);
+    expect(problem).toContain(`const UUID = /${UUID_WIRE_PATTERN}/;`);
     // The body field rides that schema, so it inherits the message.
     expect(fileEndingWith(files, "/ticket.routes.ts")).toMatch(/agent: UuidString/);
   });

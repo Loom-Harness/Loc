@@ -33,7 +33,7 @@ language Domain {
   term Shipment { plural: Shipments }
 }
 system Acme {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
@@ -49,7 +49,7 @@ system Acme {
           emit OrderPlaced { order: id, at: now() }
         }
       }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
       published event OrderPlaced is tenantOwned { order: Order id, at: datetime }
       channel Lifecycle {
         carries: OrderPlaced

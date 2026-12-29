@@ -14,7 +14,7 @@ import { databaseArmLines } from "../../../generator/typescript/database-arms.js
 import { storedWire } from "../../../generator/typescript/instance-wire.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { PAGE_PARAMS, wirePageCall } from "../../../generator/typescript/list-page.js";
-import { TS_NUMERIC } from "../../../generator/typescript/numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "../../../generator/typescript/numeric-codec.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import {
   recordedAnswer,
@@ -28,6 +28,7 @@ import { renderModuleExpr } from "../../../generator/typescript/render-module-ex
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
+import { sizeOf } from "../../../ir/enrich/codec.js";
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
 import {
   DELIVERY_ENVELOPE,
@@ -302,13 +303,13 @@ function foldContext(p: ProjectionIR, decls?: EnrichedBoundedContextIR): TsRende
         prim.element.kind === "primitive" &&
         (prim.element.name === "money" || prim.element.name === "decimal")
       ) {
-        const element = numericEncode(TS_NUMERIC, prim.element.name, "repo-read", "__v");
+        const element = readNumber(prim.element, "__v");
         return `(state.${name} ?? []).map((__v) => ${element})`;
       }
       if (prim?.kind !== "primitive" || (prim.name !== "money" && prim.name !== "decimal"))
         return undefined;
       const column = `state.${name}`;
-      const value = numericEncode(TS_NUMERIC, prim.name, "repo-read", `${column} ?? 0`);
+      const value = readNumber(prim, `${column} ?? 0`);
       return t?.kind === "optional" ? `(${column} == null ? null : ${value})!` : value;
     },
   };
@@ -368,6 +369,12 @@ function renderFoldStep(
   }
 }
 
+/** A `numeric` column's text as the number its type holds. */
+const readNumber = (t: TypeIR, column: string): string =>
+  t.kind === "primitive" && t.name === "money"
+    ? tsExact(sizeOf(t), "repo-read", column)
+    : numericEncode(TS_NUMERIC, "decimal", "repo-read", column);
+
 /** `state.<field> <op>= <value>`, in the column's own representation.  The
  *  column is nullable and a row written before its column was seeded holds
  *  null, so the running total coalesces first.  Money accumulates through decimal.js, never through `+` on the
@@ -377,12 +384,7 @@ function accumulate(t: TypeIR | undefined, field: string, op: "+" | "-", value: 
   const cur = `state.${field}`;
   if (p?.kind === "primitive" && p.name === "money") {
     const verb = op === "+" ? "plus" : "minus";
-    return numericEncode(
-      TS_NUMERIC,
-      "money",
-      "repo-write",
-      `new ${TS.Decimal}(${cur} ?? 0).${verb}(${value})`,
-    );
+    return tsExact(sizeOf(p), "repo-write", `new ${TS.Decimal}(${cur} ?? 0).${verb}(${value})`);
   }
   if (p?.kind === "primitive" && p.name === "decimal") {
     return numericEncode(TS_NUMERIC, "decimal", "repo-write", `Number(${cur} ?? 0) ${op} ${value}`);

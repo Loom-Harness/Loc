@@ -32,7 +32,7 @@ const AWAY = "22222222-2222-4222-8222-222222222222";
 const FORMS = ["Row", "Emb", "Doc", "Ver"];
 const MODEL = `
 system RequestTransaction {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Bank {
     tenancy using Org
@@ -108,6 +108,17 @@ const BELOW = `
   union all select 'tag', text from ledger.tree_tags where tree_id = $1
   order by 1, 2`;
 
+/** Gives the row `id` and the rows below it to `tenant`, on `client` inside its transaction.
+ *  A row below a root names the root's tenant in its key, so they can only go together. */
+async function moveTo(client, tenant, table, id) {
+  await client.query("set local session_replication_role = replica");
+  await client.query(`update ${table} set tenant_id = '${tenant}' where id = '${id}'`);
+  if (table !== "ledger.trees") return;
+  await client.query(`update ledger.line_notes set tenant_id = '${tenant}' where line_id in (select id from ledger.lines where tree_id = '${id}')`);
+  for (const below of ["lines", "tree_mates", "tree_tags"])
+    await client.query(`update ledger.${below} set tenant_id = '${tenant}' where tree_id = '${id}'`);
+}
+
 /** Runs `request` while another transaction holds the row and has moved it to AWAY; that
  *  one commits once the request waits for the row. */
 async function whileMoved(url, table, id, request) {
@@ -115,12 +126,7 @@ async function whileMoved(url, table, id, request) {
   await other.connect();
   try {
     await other.query("begin");
-    const doc = table.endsWith("docs");
-    await other.query(
-      doc
-        ? `update ${table} set data = jsonb_set(data, '{tenantId}', to_jsonb('${AWAY}'::text)) where id = '${id}'`
-        : `update ${table} set tenant_id = '${AWAY}' where id = '${id}'`,
-    );
+    await moveTo(other, AWAY, table, id);
     const answer = request();
     let waits = false;
     for (let i = 0; i < 100 && !waits; i++) {
@@ -147,7 +153,7 @@ const checkRequests = (databaseUrl, persistence) =>
       ]) {
         const id = idOf(await post(path, { bal: 7 }));
         const { waits, answer } = await whileMoved(url, table, id, () => request(id));
-        const [row] = await query(url, form === "Doc" ? `select data->>'bal' as bal, data->>'tenantId' as tenant from ${table} where id = '${id}'` : `select bal::text, tenant_id::text as tenant from ${table} where id = '${id}'`);
+        const [row] = await query(url, `select ${form === "Doc" ? "data->>'bal' as bal" : "bal::text"}, tenant_id::text as tenant from ${table} where id = '${id}'`);
         check(
           `moved: a ${act} of a row that left its tenant answers 409 and writes nothing (${form})`,
           waits && answer.status === 409 && JSON.parse(answer.body).code === code && row?.bal === "7" && row.tenant === AWAY,
@@ -174,7 +180,15 @@ const checkRequests = (databaseUrl, persistence) =>
       );
       if (act === "delete") continue;
       // The same request writes all of them once the row is back, so the check above is not empty.
-      await query(url, `update ledger.trees set tenant_id = '${HOME}' where id = $1`, [id]);
+      const back = new pg.Client({ connectionString: url });
+      await back.connect();
+      try {
+        await back.query("begin");
+        await moveTo(back, HOME, "ledger.trees", id);
+        await back.query("commit");
+      } finally {
+        await back.end();
+      }
       const done = await move();
       const after = JSON.parse(await below(id));
       check(

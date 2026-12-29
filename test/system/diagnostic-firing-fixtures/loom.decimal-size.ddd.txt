@@ -1,0 +1,5 @@
+context Rates {
+  aggregate Rate {
+    fx: decimal(28)
+  }
+}

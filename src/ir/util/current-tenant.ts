@@ -12,7 +12,6 @@
 // can read the switched value) ask the same question through the same walk.
 
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
-import { TENANT_FIELD } from "../../util/tenant-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -35,11 +34,10 @@ export function isCurrentTenantRead(e: ExprIR): boolean {
 }
 
 /** `<column> == currentTenant` (either side, `==` / `!=`) where the
- *  column is an `X id` — a share's grantee tenant.  The operating tenant is the
- *  tenancy CLAIM's text, which need not parse as an id (a claim of "acme" is
- *  legal), so every query renderer compares the pair as TEXT
- *  (`<column>::text = <tenant>`): a claim that is no id matches no row instead of
- *  failing the statement's parameter cast. */
+ *  column is an `X id` — a share's grantee tenant.  Read by the frozen backends
+ *  alone: their operating tenant is the tenancy claim's text, which need not parse
+ *  as an id, so they compare the pair as TEXT (`<column>::text = <tenant>`) and a
+ *  claim that is no id matches no row. */
 export function idColumnVsOperatingTenant(
   e: ExprIR,
 ): { column: ExprIR; org: ExprIR; negated: boolean } | null {
@@ -63,33 +61,6 @@ export function idColumnVsOperatingTenant(
     return { column: inner.left, org: inner.right, negated };
   if (isOrg(inner.left) && isIdColumn(inner.right))
     return { column: inner.right, org: inner.left, negated };
-  return null;
-}
-
-/** `<id column> == <row>.tenantId` (either side, `==` / `!=`): a link row's
- *  `other` against a tenant-owned row's tenant.  The `tenantId` column holds the
- *  tenancy claim's text, so every query renderer compares the pair as TEXT
- *  (`<id column>::text = <tenantId column>`), as it does against the operating
- *  tenant. */
-export function idColumnVsTenantColumn(
-  e: ExprIR,
-): { column: ExprIR; tenant: ExprIR; negated: boolean } | null {
-  const inner = e.kind === "paren" ? e.inner : e;
-  if (inner.kind !== "binary" || (inner.op !== "==" && inner.op !== "!=")) return null;
-  const onRow = (x: ExprIR & { kind: "member" }): boolean =>
-    x.receiver.kind === "this" || (x.receiver.kind === "ref" && x.receiver.refKind === "row");
-  const isIdColumn = (x: ExprIR): boolean => {
-    if (x.kind !== "member") return false;
-    const t = x.memberType.kind === "optional" ? x.memberType.inner : x.memberType;
-    return t.kind === "id" && onRow(x);
-  };
-  const isTenantColumn = (x: ExprIR): boolean =>
-    x.kind === "member" && x.member === TENANT_FIELD && onRow(x);
-  const negated = inner.op === "!=";
-  if (isIdColumn(inner.left) && isTenantColumn(inner.right))
-    return { column: inner.left, tenant: inner.right, negated };
-  if (isIdColumn(inner.right) && isTenantColumn(inner.left))
-    return { column: inner.right, tenant: inner.left, negated };
   return null;
 }
 

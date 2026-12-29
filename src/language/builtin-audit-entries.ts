@@ -74,6 +74,6 @@ export function usesAuditStore(ctx: BoundedContext): boolean {
 }
 
 /** The audit library's declarations, built fresh. */
-export function auditStoreMembers(tenant: boolean): AstNode[] {
-  return [enumDecl(AUDIT_KIND, AUDIT_KINDS), ...builtinAggregateMembers(AUDIT_STORE, tenant)];
+export function auditStoreMembers(registry?: string): AstNode[] {
+  return [enumDecl(AUDIT_KIND, AUDIT_KINDS), ...builtinAggregateMembers(AUDIT_STORE, registry)];
 }

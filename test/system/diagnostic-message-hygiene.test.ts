@@ -133,14 +133,6 @@ const DEAD_PARAMS = new Set(DEAD_PARAM_DEBT.flatMap((d) => d.params));
  *  Pinned by `file :: key` so the rows survive line drift. */
 const VARIABLE_ARG_SITES: { site: string; why: string }[] = [
   {
-    site: "src/ir/validate/checks/migration-checks.ts :: loom.dapper-unsupported#schema-ignored",
-    why: "unhonourable-placement gate: one `params` hoisted above the dapper/mikroorm arms",
-  },
-  {
-    site: "src/ir/validate/checks/migration-checks.ts :: loom.mikroorm-unsupported#schema-ignored",
-    why: "the mikroorm arm of the same hoisted `params` object",
-  },
-  {
     site: "src/ir/validate/checks/default-deny-checks.ts :: loom.default-deny-ungated#denybydefault-handler-extern",
     why: "denyByDefault handler gate: one `params` hoisted above the extern/normal arms, which share one code but two keys",
   },
@@ -188,10 +180,8 @@ const PROSE_SAYS_UNDEFINED = [
  *  than asserted empty: a new variable-arg key joins the list consciously, and
  *  a key that grows a default drops off it. */
 const INTERPOLATES_UNDEFINED_AT_VARIABLE_ARG_SITES = [
-  "loom.dapper-unsupported#schema-ignored",
   "loom.default-deny-ungated#denybydefault-handler",
   "loom.default-deny-ungated#denybydefault-handler-extern",
-  "loom.mikroorm-unsupported#schema-ignored",
 ];
 
 /** Key groups that render the SAME text on purpose.  A group is written as its

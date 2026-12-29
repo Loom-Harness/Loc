@@ -207,3 +207,47 @@ describe("loom.target-frozen-unsupported — an extern frame", () => {
     expect(diags[0]?.message).toContain("ui 'WebApp' (its `frame:`)");
   });
 });
+
+describe("loom.target-frozen-unsupported — an exact decimal of its own size", () => {
+  const RATES = (platform: string, members: string) =>
+    bindUiApis(`
+system S {
+  subdomain D { context C has handlers {
+    aggregate Rate has crud { price: money  ${members} }
+  } }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 ${platform === "elixir" ? "design: coreComponents" : ""} }
+}`);
+
+  const diagsFor = async (platform: string, members: string): Promise<LoomDiagnostic[]> => {
+    const loom = enrichLoomModel(lowerModel(await parseValid(RATES(platform, members))));
+    const diags: LoomDiagnostic[] = [];
+    for (const sys of systemsOf(loom)) {
+      validateFrozenTargets(sys, diags, ["op:exactProduct@body", "type:exactDecimal@model"]);
+    }
+    return diags;
+  };
+  const SIZED = "fx: decimal(28, 10)";
+  const PRODUCT = "derived square: money = price * price";
+  // `money`, its long spelling and money by a scalar are older than the freeze.
+  const OLDER = "total: decimal(19, 4)  derived twice: money = price * 2";
+
+  it("is silent on node", async () => {
+    expect(await diagsFor("node", `${SIZED}  ${PRODUCT}`)).toEqual([]);
+  });
+
+  it.each(["dotnet", "java", "python", "elixir"])("is refused on %s", async (platform) => {
+    const labels = async (members: string) =>
+      (await diagsFor(platform, members)).map((d) => [
+        d.source,
+        /uses (a .*?),/.exec(d.message)?.[1],
+      ]);
+    expect(await labels(SIZED)).toEqual([["C/Rate", "a `decimal(p"]]);
+    expect(await labels(PRODUCT)).toEqual([
+      ["C/Rate", "a product or quotient of two exact decimals (`money`"],
+    ]);
+    expect(await labels(OLDER)).toEqual([]);
+  });
+});

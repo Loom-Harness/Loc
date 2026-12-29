@@ -1,0 +1,39 @@
+// Instance-tenant gate — a model without a tenancy, whose two workflows keep an
+// instance each: `Follow` a row, `Trail` a stream.  `instance-tenant-owned.ddd` is
+// the same model under a tenancy.
+system Instances {
+  user { id: string  org: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Shop {
+    context Orgs has handlers { aggregate Org { name: string } }
+    context Work has handlers {
+      aggregate Job has crud { name: string  operation go() { emit Went { job: this.id } } }
+      event Went { job: Job id }
+      workflow Follow { job: Job id  create(w: Went) by w.job { } }
+      workflow Trail persistedAs: eventLog {
+        job: Job id
+        create(w: Went) by w.job { emit Went { job: w.job } }
+        apply(x: Went) { }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource orgState { for: Orgs, kind: state, use: pg }
+  resource workState { for: Work, kind: state, use: pg }
+  resource workLog { for: Work, kind: eventLog, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Orgs, Work]
+    dataSources: [orgState, workState, workLog]
+    serves: none
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Job { plural: Jobs }
+  term Follow { plural: Follows }
+  term Trail { plural: Trails }
+}

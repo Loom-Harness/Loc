@@ -4,8 +4,10 @@ import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js
 import { ref } from "../../../../generator/_imports/symbol.js";
 import { declareLocals, jsGlobal, refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
+import { holdsFractions } from "../../../../generator/typescript/folded-size.js";
 import { authModule, NODE_FILES, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
+import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -26,6 +28,7 @@ import {
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
 import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
+import { RUNTIME_ROW_TENANT } from "../../../../util/tenant-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { renderExprWithParams } from "./shared.js";
@@ -88,28 +91,38 @@ function emitDeploymentNumbers(): string[] {
 /** The log line of a failure that is no message's fault: it is tried again. */
 const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: ${T.failureText}(err) });`;
 
-/** Whether a durable event can hold a number that is not finite: a `decimal` or a
- *  `money`, on its own or in a list or value object. */
-function durableEventsHoldFractions(
+/** `storedEvent(event)`: the durable events whose numbers a row holds in their declared
+ *  size, as a column would.  Undefined when no durable event has one. */
+function storedEventFn(
   durable: ReadonlySet<string>,
   contexts: readonly BoundedContextIR[],
-): boolean {
-  const valueObjects = contexts.flatMap((c) => c.valueObjects);
-  const entered = new Set<string>();
-  const inside = (t: TypeIR): TypeIR => {
-    const held = "inner" in t ? t.inner : "element" in t ? t.element : undefined;
-    return held ? inside(held) : t;
-  };
-  const holds = (type: TypeIR): boolean => {
-    const t = inside(type);
-    if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
-    if (t.kind !== "valueobject" || entered.has(t.name)) return false;
-    entered.add(t.name);
-    return valueObjects.some((v) => v.name === t.name && v.fields.some((f) => holds(f.type)));
-  };
-  return contexts.some((c) =>
-    c.events.some((e) => durable.has(e.name) && e.fields.some((f) => holds(f.type))),
+): string[] | undefined {
+  // One deployable holds one event type per name (`event-key.ts`), so no case repeats.
+  const cases = contexts.flatMap((c) =>
+    c.events.flatMap((e) => {
+      if (!durable.has(e.name)) return [];
+      const fields = e.fields
+        .filter((f) => holdsFractions(f.type, c))
+        .map((f) => {
+          const type: TypeIR = f.optional ? { kind: "optional", inner: f.type } : f.type;
+          return `${f.name}: ${serializeField(type, `event.${f.name}`, c)}`;
+        });
+      return fields.length === 0
+        ? []
+        : [`    case ${JSON.stringify(e.name)}: return { ...event, ${fields.join(", ")} };`];
+    }),
   );
+  if (cases.length === 0) return undefined;
+  return [
+    `/** \`event\` as its row keeps it: a number is stored in its declared size, and one that`,
+    ` *  does not fit is refused while the write is open. */`,
+    `function storedEvent(event: ${TT.Events}.DomainEvent): object {`,
+    `  switch (event.type) {`,
+    ...cases,
+    `    default: return event;`,
+    `  }`,
+    `}`,
+  ];
 }
 
 /** `host/outbox.ts` (docs/channels.md): what a durable event owes, and the relay that
@@ -157,7 +170,8 @@ export function renderOutbox(args: {
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
   // Checked while the write is open, so the caller of an event that cannot be
   // stored is refused.
-  const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
+  const stored = storedEventFn(durable, contexts);
+  const event = stored ? "storedEvent(event)" : "event";
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   // A queued event this deployable does not raise durably is still revived.
   const revived = [...new Set([...durable, ...queued])];
@@ -166,6 +180,7 @@ export function renderOutbox(args: {
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
   const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
+  if (stored) out.push(...stored);
   out.push(
     ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
@@ -324,7 +339,7 @@ function emitDeliveryTable(
   out.push(`      destination: t.destination,`);
   out.push(`      orderKey: key === undefined || key === null ? null : String(key),`);
   if (carriesOrigin) {
-    out.push(`      tenant: origin?.tenant ?? null,`);
+    out.push(`      ${RUNTIME_ROW_TENANT}: origin?.tenant ?? null,`);
     out.push(`      origin,`);
   }
   out.push(`    };`);

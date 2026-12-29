@@ -6,6 +6,7 @@
 // findById / findManyByIds / findQueryMethod live in
 // repository-find-builder.ts.
 
+import { sizeOf } from "../../ir/enrich/codec.js";
 import { rowVersionGuarded } from "../../ir/enrich/version-check.js";
 import { hasSavePreconditions, observesAt } from "../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../ir/plan/membership-role.js";
@@ -36,7 +37,7 @@ import { camelizeSnake } from "./emit/schema.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { inviteGuardLines } from "./invite-guard.js";
 import { saveOpening } from "./marked-rows.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
@@ -49,7 +50,13 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
-import { crossOrgSaveCheck, rowTenantOf } from "./row-tenant.js";
+import {
+  childTenantProjection,
+  childWhere,
+  conflictKey,
+  crossOrgSaveCheck,
+  rowTenantOf,
+} from "./row-tenant.js";
 import { expectedParam } from "./save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -66,7 +73,7 @@ const N = DOMAIN_NAMES.ts;
 export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
 /** The statements of the tables below the root on Drizzle (`child-rows.ts`). */
-function drizzleChildWrites(ctx: BoundedContextIR): ChildTableWrites {
+function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): ChildTableWrites {
   const tableOf = (table: ChildTable): string =>
     `${T.schema}.${
       table.kind === "part"
@@ -78,26 +85,31 @@ function drizzleChildWrites(ctx: BoundedContextIR): ChildTableWrites {
   const ownerColumn = (table: ChildTable): string =>
     `${tableOf(table)}.${table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId"}`;
   return {
-    partRow: (part, varExpr, parentId) => entityProjection(part, varExpr, ctx, parentId),
+    partRow: (part, varExpr, parentId) => entityProjection(agg, part, varExpr, ctx, parentId),
     stored: (table, owners) => {
       const where = owners
         ? `${T.inArray}(${ownerColumn(table)}, ${owners})`
         : `${T.eq}(${ownerColumn(table)}, aggregate.id)`;
       const order = table.kind === "values" ? `.orderBy(${tableOf(table)}.ordinal)` : "";
-      return `await tx.select().from(${tableOf(table)}).where(${where})${order}`;
+      return `await tx.select().from(${tableOf(table)}).where(${childWhere(agg, tableOf(table), [where])})${order}`;
     },
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
-          ? `${T.and}(${T.eq}(${ownerColumn(table)}, aggregate.id), ${T.inArray}(${tableOf(table)}.${table.by}, ${ids}))`
-          : `${T.inArray}(${tableOf(table)}.${table.kind === "part" ? "id" : "parentId"}, ${ids})`;
-      return `await tx.delete(${tableOf(table)}).where(${where});`;
+          ? [
+              `${T.eq}(${ownerColumn(table)}, aggregate.id)`,
+              `${T.inArray}(${tableOf(table)}.${table.by}, ${ids})`,
+            ]
+          : [
+              `${T.inArray}(${tableOf(table)}.${table.kind === "part" ? "id" : "parentId"}, ${ids})`,
+            ];
+      return `await tx.delete(${tableOf(table)}).where(${childWhere(agg, tableOf(table), where)});`;
     },
     write: (table, rows) => {
       const insert = `await tx.insert(${tableOf(table)}).values(${rows})`;
       if (table.kind === "values") return `${insert};`;
       return table.kind === "part"
-        ? `${insert}.onConflictDoUpdate({ target: ${tableOf(table)}.id, set: ${T.proposed}(${tableOf(table)}, ${rows}[0]!) });`
+        ? `${insert}.onConflictDoUpdate({ target: ${conflictKey(agg, tableOf(table))}, set: ${T.proposed}(${tableOf(table)}, ${rows}[0]!) });`
         : `${insert}.onConflictDoNothing({ target: [${ownerColumn(table)}, ${tableOf(table)}.${table.by}] });`;
     },
   };
@@ -113,7 +125,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const childWrites = childTableWrites(
     agg,
     ctx,
-    drizzleChildWrites(ctx),
+    drizzleChildWrites(agg, ctx),
     "      ",
     emitTrace
       ? (part, row, action) =>
@@ -393,6 +405,7 @@ export function rootProjection(
 }
 
 function entityProjection(
+  agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
@@ -405,6 +418,7 @@ function entityProjection(
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
+    ...childTenantProjection(agg),
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     // A value-object collection lives in its own child table, written after
     // the part row (see `valueCollectionSyncLines`).
@@ -467,7 +481,7 @@ export function projectValueEntries(
       // Persist as a precise-decimal string at the column's scale, quantized
       // half-even here (the `repo-write` leaf) rather than by Postgres's cast.
       // An optional money is `Decimal | null`, so guard the deref (tsc-strict).
-      const write = numericEncode(TS_NUMERIC, "money", "repo-write", valueExpr);
+      const write = tsExact(sizeOf(t), "repo-write", valueExpr);
       return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${write}` : write }];
     }
     return [{ fieldName, expr: valueExpr }];
@@ -491,7 +505,7 @@ export function projectValueEntries(
       const list: TypeIR = optional ? { kind: "optional", inner: t } : t;
       return [{ fieldName, expr: readOnly ? ownValue(valueExpr, list) : valueExpr }];
     }
-    const mapped = `${valueExpr}.map((__v) => ${numericEncode(TS_NUMERIC, money ? "money" : "decimal", "repo-write", "__v")})`;
+    const mapped = `${valueExpr}.map((__v) => ${money ? tsExact(sizeOf(el), "repo-write", "__v") : numericEncode(TS_NUMERIC, "decimal", "repo-write", "__v")})`;
     return [{ fieldName, expr: optional ? `${valueExpr} === null ? null : ${mapped}` : mapped }];
   }
   if (t.kind === "valueobject") {

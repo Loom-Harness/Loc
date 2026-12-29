@@ -14,6 +14,7 @@ import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
 import { PART_COPY, PART_HELD } from "../../util/collection-ops.js";
+import { exactOperandText } from "../../util/exact-decimal.js";
 import { bodyTypeOf } from "../../util/expr-body-type.js";
 import { FILE_REF_TS } from "../../util/file-ref.js";
 import { intrinsicKey } from "../../util/intrinsics.js";
@@ -968,8 +969,16 @@ function renderBinary(
     // receiver; a decimal chain hands over its un-narrowed `Decimal`.
     case "money":
       return plan.lift === "left"
-        ? renderMoneyBinary(e.op, decimalChainOperand(left, e.left) ?? toDecimal(left), right)
-        : renderMoneyBinary(e.op, left, decimalChainOperand(right, e.right) ?? right);
+        ? renderMoneyBinary(
+            e.op,
+            decimalChainOperand(left, e.left) ?? toDecimal(exactOperandText(left)),
+            right,
+          )
+        : renderMoneyBinary(
+            e.op,
+            left,
+            decimalChainOperand(right, e.right) ?? exactOperandText(right),
+          );
     default: {
       const _exhaustive: never = plan;
       return _exhaustive;

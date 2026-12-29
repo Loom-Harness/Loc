@@ -24,20 +24,30 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../ir/types/loom-ir.js";
-import { columnOf, leafColumn, valueColumn } from "../ir/util/column-name.js";
+import {
+  columnNamingOf,
+  columnOf,
+  leafColumn,
+  valueColumn,
+  withColumnNaming,
+} from "../ir/util/column-name.js";
+
 import {
   declaredInstanceReadGates,
   declaredProjectionReadGates,
 } from "../ir/util/declared-read-gates.js";
 import { eventsByKey, heardKey } from "../ir/util/event-key.js";
 import { hasObservers } from "../ir/util/has-observers.js";
+import { collectIdTargets } from "../ir/util/id-targets.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import { tenantField } from "../ir/util/tenant-field.js";
+import { sharedTenantFilter } from "../ir/util/tenant-filter.js";
 import { classifyTenantStance, eventOrg } from "../ir/util/tenant-stance.js";
 import { walkExprChildren, walkWorkflowStmtsDeep } from "../ir/util/walk.js";
 import { API_BASE_PATH } from "../util/api-base.js";
+import { runtimeTableStore } from "../util/builtin-aggregates.js";
 import { ACCESS_RECORD, AUDIT_ENTRY_AGGREGATE } from "../util/builtin-type-names.js";
 import { snake, workflowStateTableName } from "../util/naming.js";
 import { routeSegmentFor, tableNameFor } from "../util/storage-names.js";
@@ -143,6 +153,10 @@ export interface TableFacts {
    *  recorded: who reads the values the trail holds, as recorded
    *  (docs/audit.md).  Absent when the model opens no trail over the rows. */
   readonly trail?: readonly ExprIR[];
+  /** Set where the rows are shared and a filter of the aggregate is
+   *  `this.<field> == currentTenant`: the field.  A row that names no tenant is
+   *  nobody's, and a caller of no tenant has none. */
+  readonly tenantFilter?: string;
   /** Absent on a table whose writes are not judged by gate: an entity part's
    *  (its root's gates decide), a workflow's, and an aggregate an event-driven
    *  body also writes (the system principal passes no caller's gate). */
@@ -174,6 +188,14 @@ export interface AskedRow {
   readonly sent: readonly string[];
 }
 
+/** The parked deliveries of a context, which its `DeadLetter` reads. */
+export interface ParkedRows {
+  /** The runtime table that holds them, by role. */
+  readonly table: string;
+  /** An event the context declares: another's rows are no dead letters of it. */
+  readonly event: string;
+}
+
 export interface UserField {
   readonly name: string;
   readonly kind: "string" | "guid" | "bool" | "number" | "list";
@@ -198,7 +220,12 @@ export interface SweepFacts {
   /** The table of the built-in `AccessRecord`: one row per entry into a tenant
    *  by a caller of another one, stored in the tenant he entered. */
   readonly accessRecords?: string;
+  /** Where the parked deliveries this deployable shows live. */
+  readonly parked?: readonly ParkedRows[];
   readonly tables: readonly TableFacts[];
+  /** By field name, the table a reference whose name does not say it points at
+   *  (`grantee: Org id`, or `partner: Org id` beside `aggregate Partner`). */
+  readonly misleading?: Readonly<Record<string, string>>;
   readonly entering: readonly EnteringRoute[];
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
@@ -227,13 +254,29 @@ export function sweepFacts(
   deployable: DeployableIR,
   contexts: readonly BoundedContextIR[],
 ): SweepFacts {
+  return withColumnNaming(columnNamingOf(deployable), () => factsOf(sys, deployable, contexts));
+}
+
+function factsOf(
+  sys: SystemIR,
+  deployable: DeployableIR,
+  contexts: readonly BoundedContextIR[],
+): SweepFacts {
   const notJudged: string[] = [];
   const pool = contexts.flatMap((c) => c.aggregates);
   const tables: TableFacts[] = [];
   const predicates: ExprIR[] = [];
+  const parked: ParkedRows[] = [];
   for (const ctx of contexts) {
     const system = writtenByEvents(ctx, contexts);
     for (const agg of ctx.aggregates) {
+      const store = agg.builtin ? runtimeTableStore(agg.name) : undefined;
+      if (store && ctx.events[0]) {
+        parked.push({ table: store.table, event: ctx.events[0].name });
+        predicates.push(
+          ...ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate),
+        );
+      }
       if (agg.isAbstract || agg.builtin) continue;
       const ownership = ownershipOf(sys, agg);
       const shares = sharesOf(ctx, agg);
@@ -241,7 +284,7 @@ export function sweepFacts(
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects);
+      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects, tenantField(agg));
       const trail = trailOf(ctx, agg);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
@@ -264,6 +307,7 @@ export function sweepFacts(
         ...(crossTenant ? { crossTenant } : {}),
         ...(reach ? { reach } : {}),
         ...(shares ? { shares } : {}),
+        ...(ownership === "shared" ? sharedTenantFilter(sys, agg) : {}),
         read,
         hidden,
         columns: columnsOf(agg.fields),
@@ -330,11 +374,39 @@ export function sweepFacts(
       : {}),
     ...(entries ? { accessRecords: tableOf(entries, pool) } : {}),
     tables,
+    parked,
+    misleading: misleadingReferences(pool),
     entering: enteringRoutes(sys, contexts),
     asks: contexts.flatMap((c) => asksOf(c, contexts)),
     predicates,
     notJudged,
   };
+}
+
+/** The references whose name does not say what they point at (`grantee: Org id`, or
+ *  `partner: Org id` beside `aggregate Partner`), by field, with the table their ids
+ *  are rows of.  A name that points at two tables is left out: it says nothing. */
+function misleadingReferences(pool: readonly AggregateIR[]): Record<string, string> {
+  const tableNamed = (field: string): string | undefined => {
+    const like = pool.find((a) => snake(a.name) === field);
+    return like && tableOf(like, pool);
+  };
+  const byName = new Map(pool.map((a) => [a.name, a]));
+  const targets = new Map<string, Set<string>>();
+  for (const f of pool.flatMap((a) => [...a.fields, ...a.parts.flatMap((p) => p.fields)])) {
+    const key = snake(f.name).replace(/_id$/, "");
+    const ids = new Set<string>();
+    collectIdTargets(f.type, ids);
+    for (const target of [...ids].map((id) => byName.get(id))) {
+      if (target) targets.set(key, (targets.get(key) ?? new Set()).add(tableOf(target, pool)));
+    }
+  }
+  return Object.fromEntries(
+    [...targets].flatMap(([field, tables]) => {
+      const [table, other] = tables;
+      return table && !other && table !== tableNamed(field) ? [[field, table]] : [];
+    }),
+  );
 }
 
 function enteringRoutes(sys: SystemIR, contexts: readonly BoundedContextIR[]): EnteringRoute[] {
@@ -554,8 +626,8 @@ function hiddenColumns(
   fields: readonly FieldIR[],
   sys: SystemIR,
   valueObjects: readonly ValueObjectIR[],
+  tenant?: FieldIR,
 ): HiddenColumn[] {
-  const tenant = tenantField({ fields });
   return fields.flatMap((f) => {
     if (sys.tenancy && f === tenant) return [];
     const never = f.access === "secret" || f.access === "internal";

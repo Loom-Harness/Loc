@@ -317,7 +317,7 @@ Each of these is one AST-tier rule every backend inherits, raised before any emi
 | A field the aggregate does not declare (`Thing { nme: "a" }`) | `loom.seed-unknown-field` | Every seeder reads a row by the aggregate's own field names, so any other name is dropped. A row may name a field, a containment, an event-sourced `create`'s parameter, and on the `raw` path `id`. |
 | Domain-path row whose `create` gate can never admit the system principal (`requires currentUser.role == admin`) | `loom.seed-gate-unsatisfiable` | A seed has no request user, so the app would refuse its own row at first boot. Admit it in the gate (`requires currentUser.isSystem \|\| …`), or write the row with `seed … raw`. |
 | Row on an `abstract` inheritance base | `loom.seed-abstract-aggregate` | A base has no create factory and no repository, so every backend drops the row (elixir again keeping the marker). Seed a concrete subtype. |
-| Domain-path row on a `tenantOwned` aggregate | `loom.seed-tenant-owned-needs-raw` | The capability keeps `tenantId` `internal` and stamps it **from the principal**; a first-boot seeder has none, so the row lands with an empty/NULL tenant against a `NOT NULL` column and the capability's own read filter (`tenant_id = NULL`) can never match it. Use the `raw` path and spell the tenant column: |
+| Domain-path row on a `tenantOwned` aggregate | `loom.seed-tenant-owned-needs-raw` | The capability keeps `tenant` `internal` and stamps it **from the principal**; a first-boot seeder has none, so the row lands with an empty/NULL tenant against a `NOT NULL` column and the capability's own read filter (`tenant_id = NULL`) can never match it. Use the `raw` path and spell the tenant column: |
 
 A **domain-path row on an event-sourced aggregate that DOES declare a `create`** is accepted — the seed appends the aggregate's creation event through the same command seam an ordinary create request uses, on all five backends:
 
@@ -337,7 +337,7 @@ The row's fields must name the `create` action's own declared parameters (`owner
 
 ```ddd
 seed wired raw {
-  Invoice { id: "11111111-1111-1111-1111-111111111111", tenantId: "acme", label: "Seeded", amount: 5 }
+  Invoice { id: "11111111-1111-1111-1111-111111111111", tenant: "00000000-0000-4000-8000-0000000000a1", label: "Seeded", amount: 5 }
 }
 ```
 

@@ -1007,7 +1007,7 @@ aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenantId == currentTenant)
+  !s.revoked && (s.user == currentUser.id && s.tenant == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
   exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
 ```

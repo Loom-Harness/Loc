@@ -1,6 +1,6 @@
 // The removed spelling is the point of this fixture, so keep it as written.
 system Ctx {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

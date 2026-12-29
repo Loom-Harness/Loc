@@ -9,6 +9,7 @@ import type {
 } from "../generated/ast.js";
 import { isCallSuffix, isMemberSuffix } from "../generated/ast.js";
 import { intLiteralValue } from "../int-literal.js";
+import { printPrimitive } from "./print-type.js";
 
 // ---------------------------------------------------------------------------
 // AST → `.ddd` source printer for expressions.
@@ -409,7 +410,7 @@ function printTypeAtomLite(node: import("../generated/ast.js").TypeAtom): string
   let s: string;
   switch (base.$type) {
     case "PrimitiveType":
-      s = base.name;
+      s = printPrimitive(base);
       break;
     case "SlotType":
       s = "slot";

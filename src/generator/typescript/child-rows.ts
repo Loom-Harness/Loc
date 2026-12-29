@@ -24,6 +24,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { projectValueEntries } from "./repository-save-builder.js";
+import { childTenantEntry } from "./row-tenant.js";
 import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -49,6 +50,7 @@ export interface ChildTableWrites {
 
 /** The elements of one value-object list as rows of its child table. */
 function listRows(
+  agg: EnrichedAggregateIR,
   { list, items, owner }: { list: ValueCollectionIR; items: string; owner: string },
   ctx: BoundedContextIR,
 ): string {
@@ -56,7 +58,7 @@ function listRows(
     projectValueEntries(f.name, f.type, `e.${N.prop(f.name)}`, ctx, f.optional, true),
   );
   const row = [
-    `parentId: ${owner} as string`,
+    `${childTenantEntry(agg)}parentId: ${owner} as string`,
     `ordinal: i`,
     ...entries.map((entry) => `${entry.fieldName}: ${entry.expr}`),
   ].join(", ");
@@ -96,6 +98,7 @@ function childTables(
       },
       ...valueCollectionsFor(part).map((list): Entry => {
         const rows = listRows(
+          agg,
           { list, items: `${at}.${N.prop(list.fieldName)}`, owner: `${at}.id` },
           ctx,
         );
@@ -118,7 +121,7 @@ function childTables(
       return {
         table: { kind: "refs", assoc, by, rows: rowsOf(name) },
         name,
-        rowsExpr: `${ids}.map((id) => ({ ${joinColumnName(assoc.ownerFk)}: aggregate.id as string, ${by}: id as string }))`,
+        rowsExpr: `${ids}.map((id) => ({ ${childTenantEntry(agg)}${joinColumnName(assoc.ownerFk)}: aggregate.id as string, ${by}: id as string }))`,
       };
     }),
     ...valueCollectionsFor(agg).map(
@@ -126,6 +129,7 @@ function childTables(
         table: { kind: "values", list, rows: rowsOf(list.tableConst) },
         name: list.tableConst,
         rowsExpr: listRows(
+          agg,
           { list, items: `aggregate.${list.fieldName}`, owner: "aggregate.id" },
           ctx,
         ),

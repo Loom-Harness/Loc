@@ -143,14 +143,18 @@ Money is the headline divergence axis. The type checker admits exactly:
 
 ```
 money ± money                → money
+money × money                → money   (exact; rounded where it is stored)
+money ÷ money                → money
 money × {int|long|decimal}   → money   (commutative)
 money ÷ {int|long|decimal}   → money
 anything else involving money → rejected
 ```
 
-A money operand beside a numeric literal (`price * 2`) is admitted as money × scalar. (`money × money`, `money ÷ money` and `money % x` are all rejected — `Operator '/' has incompatible operand types: left is 'money', right is 'money'`; plain `decimal ÷ decimal` is ordinary arithmetic and stays admitted.)
+A money operand beside a numeric literal (`price * 2`) is admitted as money × scalar. `money % x` is rejected.
 
-`decimal` and `money` never mix implicitly: `money + decimal`, `money × money` and `decimal ÷ money` are refused. The two bridges are the conversions `money(x)` and `decimal(x)` ([Conversions](#conversions)).
+The same table holds for every exact decimal: a [`decimal(p, s)`](04-type-system.md#exact-decimals--decimalp-s) stands wherever `money` does, and any two sizes combine (`price * fx`). The operation itself is exact; the result is rounded half-even once, to the size of the field that stores it or sends it.
+
+A bare `decimal` and an exact one never mix implicitly: `money + decimal` and `decimal ÷ money` are refused. The two bridges are the conversions `money(x)` and `decimal(x)` ([Conversions](#conversions)).
 
 `round(places?)` on `money` and `decimal` is half-even (banker's rounding) on the exact value: `money("2.5").round()` is `2`, `money("3.5").round()` is `4`, `money("0.125").round(2)` is `0.12`. A `money` value is quantized half-even to scale 4 on the wire. The column types and the wire forms of `money` and `decimal` are in [The type system](04-type-system.md#money--precise-column-string-on-the-wire).
 
@@ -321,6 +325,18 @@ def is_big(self) -> bool:
 ::: end
 
 The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→`and`, and non-money `==`/`>=` stay as native operators on every backend.
+
+An `X id` compares with an `X id`, and with a text literal that is a well-formed id. Any other text is `loom.compare-type-mismatch`: no id equals it, so the comparison would have one answer. Test for a missing id with `null`:
+
+```ddd
+precondition currentTenant == "00000000-0000-4000-8000-0000000000a1"   // ok
+precondition currentTenant != null                                     // ok
+precondition currentTenant != ""                                       // error: "" is not an id
+```
+
+```ts
+work.caller.user.operatingTenant === "00000000-0000-4000-8000-0000000000a1"
+```
 
 Two lists compare with `==` / `!=` element by element, in order: the lengths match and each element equals the one at the same position.
 

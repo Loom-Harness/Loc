@@ -46,6 +46,7 @@ import {
   refineClauseFor,
   takeSingleFieldChain,
 } from "../../../generator/zod-refine.js";
+import { isNumberSized, sizeOf } from "../../../ir/enrich/codec.js";
 import { createInputFields, wireCreateDefault } from "../../../ir/enrich/wire-projection.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
 import {
@@ -101,6 +102,7 @@ import { sortableFields } from "../../../ir/util/sortable-fields.js";
 import { fieldFixedMessage } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
+import { sizeDescription } from "../../../util/exact-decimal.js";
 import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
@@ -853,6 +855,32 @@ export const RESPONSE_PRIMITIVE: Record<WirePrimitive, string> = {
   AuditEntry: T.AuditEntryResponse,
 };
 
+/** The request schema of a `decimal(p, s)` with a size of its own. */
+function exactZod(t: TypeIR, context: "body" | "member" | "query"): string | undefined {
+  if (t.kind !== "primitive" || t.precision === undefined) return undefined;
+  const size = sizeOf(t);
+  const args = `${size.precision}, ${size.scale}`;
+  if (!isNumberSized(size)) return `${T.exactDecimal}(${args})`;
+  switch (context) {
+    case "body":
+      return `${T.exactNumber}(${args})`;
+    case "member":
+      return `${T.exactMember}(${args})`;
+    case "query":
+      return `${T.exactDecimal}(${args}, "number")`;
+  }
+}
+
+/** What the server answers for a primitive. */
+export function responsePrimitive(t: TypeIR, name: WirePrimitive): string {
+  if (t.kind !== "primitive" || t.precision === undefined) return RESPONSE_PRIMITIVE[name];
+  const size = sizeOf(t);
+  const description = JSON.stringify(sizeDescription(size));
+  return isNumberSized(size)
+    ? `z.number().openapi({ description: ${description} })`
+    : `z.string().openapi({ format: "decimal", description: ${description} })`;
+}
+
 /** What the served document calls a parameter whose schema coerces or
  *  preprocesses its text: such a schema accepts `undefined`, so the generator
  *  publishes it as optional and nullable unless told otherwise. */
@@ -871,7 +899,11 @@ export function requiredParam(z: string, t: TypeIR): string {
   return published ? `${z}.openapi({ ${published}, param: { required: true } })` : z;
 }
 
-export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "body"): string {
+/** `member`: a field of a value object or a part, whose schema a response shares. */
+export function zodFor(
+  t: TypeIR,
+  context: "create-body" | "body" | "member" | "query" = "body",
+): string {
   // A `bytes(max: N)` in a JSON body is base64; over its maximum it is a
   // field rejection (422).  A raw body bound to one is read by `readRawBody`.
   const bytes = bytesType(t);
@@ -944,8 +976,9 @@ export function zodFor(t: TypeIR, context: "create-body" | "body" | "query" = "b
         return "z.boolean().default(false)";
       }
       return context === "query"
-        ? QUERY_PRIMITIVE[info.primitive!]
-        : BODY_PRIMITIVE[info.primitive!];
+        ? (exactZod(t, "query") ?? QUERY_PRIMITIVE[info.primitive!])
+        : (exactZod(t, context === "member" ? "member" : "body") ??
+            BODY_PRIMITIVE[info.primitive!]);
     case "id":
       // A REFERENCE (`Customer id`) is a uuid on the wire and a `UUID` column
       // in Postgres, so the wire validator says so: a bare `z.string()` let a
@@ -1008,7 +1041,7 @@ export function zodForResponseInner(
   if (info.isCollection) return `z.array(${zodForResponseInner(peelCollection(t), entitySchema)})`;
   switch (info.refKind) {
     case "primitive":
-      return RESPONSE_PRIMITIVE[info.primitive!];
+      return responsePrimitive(t, info.primitive!);
     case "id":
       return RESPONSE_UUID;
     case "enum":

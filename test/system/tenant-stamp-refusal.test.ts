@@ -22,7 +22,7 @@ import { pyFile, pyPaths } from "../_helpers/python-layout.js";
 
 const SRC = `
 system Multi {
-  user { id: string  email: string  tenantId: string }
+  user { id: string  email: string  tenantId: Org id }
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID") } }
 
   subdomain S {
@@ -70,15 +70,13 @@ async function file(suffix: string): Promise<string> {
 describe("a missing tenancy claim refuses the write (F-018)", () => {
   it("node — the shared stamp helper throws ForbiddenError before building the row", async () => {
     const src = await file("api_node/platform/audit-stamp.ts");
-    expect(src).toContain(
-      'if (currentUser.operatingTenant == null || currentUser.operatingTenant === "") {',
-    );
+    expect(src).toContain("if (currentUser.operatingTenant == null) {");
     expect(src).toContain("throw new ForbiddenError(");
     expect(src).toContain('import { ForbiddenError } from "../kernel/errors";');
     // The refusal must come BEFORE the row is assembled, or the null is already
     // in the values and the guard is decoration.
     expect(src.indexOf("throw new ForbiddenError(")).toBeLessThan(
-      src.indexOf("tenantId: currentUser.operatingTenant"),
+      src.indexOf("tenant: currentUser.operatingTenant"),
     );
   });
 

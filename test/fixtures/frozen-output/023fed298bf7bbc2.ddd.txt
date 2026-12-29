@@ -17,7 +17,7 @@
 // only at request time.
 system TenantClaimName {
   roles { admin }
-  user { id: guid  orgId: string  role: string }
+  user { id: guid  orgId: Organization id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -30,7 +30,7 @@ system TenantClaimName {
       aggregate Invoice is tenantOwned, optimisticallyConcurrent has crud {
         number: string
         amountDue: int
-        unique (tenantId, number)
+        unique (tenant, number)
       }
       query InvoiceAmount { n: string }
       queryHandler InvoiceAmount(q: InvoiceAmount): int {

@@ -111,7 +111,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
     const files = await generateSystemFiles(
       withPlurals(`
       system Fleets {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         auth { provider: keycloak  enforcement: opt }
         subdomain D {
           tenancy using Org
@@ -157,7 +157,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         `${fn}({ by: this.#work.caller })`,
       );
       expect(scopeFn(files, fn), `${fn} scopes by tenant on the shared table`).toContain(
-        "eq(schema.vehicles.tenantId, whose(use).operatingTenant)",
+        "eq(schema.vehicles.tenant, whose(use).operatingTenant)",
       );
       expect(repo, `${file} must not name schema.${table}`).not.toContain(`schema.${table}`);
     }

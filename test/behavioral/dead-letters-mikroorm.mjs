@@ -12,7 +12,8 @@
 //               passes its predicate          → eventPayloadMasks
 //   scope       a parked row of an event the context does not declare, and a
 //               pending row, are not dead letters        → the row filter
-//   tenant      another tenant lists none and gets 404   → the tenant floor
+//   tenant      another tenant and a caller of no tenant list none and get 404,
+//               and a row of no tenant is nobody's      → the tenant floor
 //   retry       the row leaves the list with a fresh budget and is delivered
 //   discard     the row is gone and its listener never ran
 //
@@ -25,6 +26,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bearer } from "../support/bearer.mjs";
 import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
+
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
 
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "dead-letters.ddd");
 
@@ -40,10 +44,11 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
         await sleep(100);
       }
     };
-    const clerk = claims("acme", ["ops.shop"]);
-    const reader = claims("acme", ["ops.opsRead"]);
-    const operator = claims("acme", ["ops.opsRead", "ops.opsRetry"]);
-    const stranger = claims("globex", ["ops.opsRead", "ops.opsRetry"]);
+    const clerk = claims(ACME, ["ops.shop"]);
+    const reader = claims(ACME, ["ops.opsRead"]);
+    const operator = claims(ACME, ["ops.opsRead", "ops.opsRetry"]);
+    const stranger = claims(GLOBEX, ["ops.opsRead", "ops.opsRetry"]);
+    const homeless = bearer({ id: "u-none", permissions: ["ops.opsRead", "ops.opsRetry"] });
 
     /** Place an order at a shut gate and wait until its row parks. */
     const park = async () => {
@@ -56,8 +61,10 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, 'acme', now())");
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, 'acme', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
+
+    const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 5, null, now()) returning id");
 
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
@@ -75,6 +82,12 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
     const other = await send(stranger, "GET", "/api/dead_letters/orders");
     const otherRetry = await send(stranger, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
     check("tenant: another tenant lists none and cannot retry", other.status === 200 && other.body.total === 0 && otherRetry.status === 404, { other, otherRetry });
+
+    const none = await send(homeless, "GET", "/api/dead_letters/orders");
+    const noneRetry = await send(homeless, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
+    const looseRetry = await send(homeless, "POST", `/api/dead_letters/orders/${loose}/retry`, {});
+    check("tenant: a caller of no tenant lists none and cannot retry, a row of no tenant included",
+      none.status === 200 && none.body.total === 0 && noneRetry.status === 404 && looseRetry.status === 404, { none, noneRetry, looseRetry });
 
     await ok(clerk, "POST", `/api/gates/${first.gate}/update`, { open: true });
     await q("update d.__outbox set next_attempt_at = now() + interval '1 day' where id = $1", [first.id]);

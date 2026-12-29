@@ -164,13 +164,14 @@ field :meta,        :map
 
 ### Numeric representation rules
 
-The four numeric types follow one cross-cutting contract (`docs/conformance-semantics.md` RS-12 / RS-24; audited in [`numeric-types-audit-2026-08-23`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/numeric-types-audit-2026-08-23.md)):
+The numeric types follow one cross-cutting contract (`docs/conformance-semantics.md` RS-12 / RS-24; audited in [`numeric-types-audit-2026-08-23`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/numeric-types-audit-2026-08-23.md)):
 
 | Type | Column | JSON wire | Domain representation — node / dotnet / java / python / elixir |
 |---|---|---|---|
 | `int` | `INTEGER` | integer | `number` / `int` / `int` / `int` / integer |
 | `long` | `BIGINT` | **string** of decimal digits (`"120"`) | `bigint` (`bigint(…, { mode: "bigint" })`) / — ; a frozen backend refuses a `long` on the wire |
 | `decimal` | `DECIMAL` | **number** (float64, lossy by design) | `number` / `System.Decimal` (→ `double` on the response) / `BigDecimal` (→ `double` on the response) / `float` (column `Decimal`) / `%Decimal{}` (→ `Decimal.to_float` on the response) |
+| `decimal(p, s)` | `DECIMAL(p, s)` | a number for `p <= 15`, else a **string** with `s` decimals — [exact decimals](#exact-decimals--decimalp-s) | `Decimal` / refused / refused / refused / refused |
 | `money` | `DECIMAL(19, 4)` | **string**, always 4 decimals (`"12.5000"`) | decimal.js `Decimal` / `decimal` / `BigDecimal` / `Decimal` / `%Decimal{}` |
 
 On node a plain `decimal` is narrowed to float64 before it is written, so the stored value equals what the wire carries.
@@ -230,7 +231,7 @@ number and fails the read when the total outgrows int32, a `long` field is a
 string over int64. Declaring `long` for a total over `int` is the widening
 `loom.projection-aggregate-type-mismatch` admits.
 
-**Widening.** `int → long → decimal` is implicit (`isAssignable` in `type-system.ts`); `money` is a closed type that never joins the chain. Integral division widens to `decimal` (`5 / 2` is `2.5` on every backend, so `derived half: int = a / b` is a type error — declare it `decimal` or use `a.divTrunc(b)`); `+ - * %` stay int-preserving. Money arithmetic admits only `money ± money`, `money × {int|long|decimal}` (commutative) and `money ÷ {int|long|decimal}` — `total + rate` with `rate: decimal` is rejected (*Allowed for money: money ± money, money × {int|long|decimal}, money ÷ {int|long|decimal}*). Bare numeric literals promote to the typed position they sit in (`subtotal >= 0` with `subtotal: money`). The operator surface is [Expressions](05-expressions.md#arithmetic--widening).
+**Widening.** `int → long → decimal` is implicit (`isAssignable` in `type-system.ts`); `money` is a closed type that never joins the chain. Integral division widens to `decimal` (`5 / 2` is `2.5` on every backend, so `derived half: int = a / b` is a type error — declare it `decimal` or use `a.divTrunc(b)`); `+ - * %` stay int-preserving. Money arithmetic admits `money ± money`, `money × money`, `money ÷ money`, `money × {int|long|decimal}` (commutative) and `money ÷ {int|long|decimal}`, and a [`decimal(p, s)`](#exact-decimals--decimalp-s) stands wherever a `money` does — `total + rate` with `rate: decimal` is rejected (*Allowed for money and decimal(p, s): + - × ÷ between two of them, × ÷ by an int, a long or a decimal*). Bare numeric literals promote to the typed position they sit in (`subtotal >= 0` with `subtotal: money`). The operator surface is [Expressions](05-expressions.md#arithmetic--widening).
 
 ### `datetime` on the wire
 
@@ -243,7 +244,7 @@ placedAt: (order.placedAt as Date).toISOString().replace(/\.000Z$/, "Z"),
 
 ## `money` — precise column, string on the wire
 
-`money` behaves as a `decimal(19, 4)`, and it is **not** bare `decimal`, which has no fixed scale (the two do not mix: `money + decimal` is a type error). It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, quantized half-even, so `0.12345` reads back as `"0.1234"` and `0.12355` as `"0.1236"`; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
+`money` behaves as a `decimal(19, 4)`, and it is **not** bare `decimal`, which has no fixed scale (the two do not mix: `money + decimal` is a type error). It is a distinct primitive with two guarantees: the **column is `DECIMAL(19, 4)`** (`MONEY_WIRE_SCALE`, `src/generator/money-scale.ts`), and the **wire representation is a string at a fixed scale of 4** (`"12.5"`, `"12.50"` and `"12"` all read back as `"12.5000"`, a computed value is quantized half-even, so `0.12345` is sent as `"0.1234"` and `0.12355` as `"0.1236"`, while an input with more than four decimals is a 422; `round` on `money` and `decimal` is half-even on the exact value on every backend) — never a float, so no JSON-number rounding can corrupt an amount in transit. The matching literal form is `money("10.50")` (a `STRING` argument, never a `DECIMAL`); see [Lexical structure](01-lexical-structure.md). `money` carries no currency. An amount with its currency is the built-in `Money` value object (`{ amount: money, currency: Currency }`, an ISO 4217 enum; both names are reserved) — see its [operators](05-expressions.md#money-and-currency--operators).
 
 ```ddd
 aggregate Invoice {
@@ -357,6 +358,69 @@ total: %OpenApiSpex.Schema{type: :string, format: :decimal},
 On the frontends a money value is displayed **verbatim from the wire** (`moneyText` in `src/lib/format.*` — no invented currency symbol, no 2-decimal truncation), and money form inputs submit the string. A `decimal` field, by contrast, is a JSON number in both directions.
 
 Both halves are normative conformance rules, not emitter happenstance: money's fixed scale is [RS-12](../conformance-semantics.md#rs-12--money-wire-scale-is-consistent-across-backends), and "a plain `decimal` is a JSON number, and the *same* number every other backend sends" is [RS-24](../conformance-semantics.md#rs-24--a-plain-decimal-is-a-json-number-only-money-is-a-string) — which also records why the **request** direction deliberately stays on the wide type (a `double` request field turns an out-of-range 400 into a conversion 500). [Payloads](../payloads.md#numeric-wire-forms--money-is-a-string-decimal-is-a-number) frames the same split as the choice it is when you are declaring a payload field.
+
+## Exact decimals — `decimal(p, s)`
+
+A `decimal` written with a size is an exact number: at most `p` digits, `s` of them behind the point. Nothing narrows it to a float on its way through the app.
+
+```ddd
+aggregate Rate is optimisticallyConcurrent, has crud {
+  fx: decimal(28, 10)
+  share: decimal(precision: 5, scale: 2)
+  price: money
+  derived cost: money = price * fx
+}
+```
+
+```ts
+// node — <context>/schema.ts
+fx: numeric("fx", { precision: 28, scale: 10 }).notNull(),
+share: numeric("share", { precision: 5, scale: 2 }).notNull(),
+
+// node — <context>-api/rate.routes.ts, the create body
+fx: exactDecimal(28, 10),
+share: exactNumber(5, 2),
+
+// node — <context>/rate.ts
+get cost(): Decimal { return this._price.times(this._fx); }
+```
+
+Both numbers are required, by position or by name (`precision`, `scale`), and hold for `1 <= p <= 38` and `0 <= s <= p`; any other size is `loom.decimal-size`. A bare `decimal` stays the loose number, and `money` is the size `decimal(19, 4)`.
+
+| | `p <= 15` | `p > 15` |
+|---|---|---|
+| Column | `DECIMAL(p, s)` | `DECIMAL(p, s)` |
+| JSON wire | a number (`0.25`) | a string with exactly `s` decimals (`"1.0000000001"`) |
+| In the domain (node) | decimal.js `Decimal` | decimal.js `Decimal` |
+
+A value of up to 15 digits is exact in a JSON number, so it is sent as one; a longer one would lose digits there.
+
+**Input is never rounded.** A request value with more decimals than `s`, or more digits before the point than `p - s`, is a 422 at its field. The same holds for `money`: `"1.23456"` is refused.
+
+**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its size is a 422 (`problem.arithmetic-overflow`) and nothing is stored. The size is checked where the value is written, so it holds alike in a column, a document, an embedded part, a list, a value object, an event stream and a parked delivery. A stream stores events, so its save checks the state they fold to. The same check holds for `money`; an `int` and a `long` are checked by the arithmetic itself.
+
+**A read answers no number outside its declared size.** A sum can outgrow the size of what it adds up, and a JSON number would lose its last digits there. So the read fails with an error that names the field, and a sum is declared with a larger size:
+
+```ddd
+projection EntrySum {
+  amount: decimal(20, 2)            // the entries are decimal(15, 2)
+  from Entry as e
+  select amount = sum(e.amount)
+}
+```
+
+```ts
+// node — an answer's encoder
+amount: sentExact(new Decimal(row.amount ?? 0), 20, 2, "amount"),
+```
+
+A query parameter of a size that is a number on the wire takes any JSON number, `1e-7` included.
+
+**Any two exact decimals mix.** Each is assignable to every other, `money` included, and `+ - * /` between them is exact — see [Arithmetic](05-expressions.md#arithmetic--widening). An `int`, a `long` or a bare `decimal` multiplies and divides one (`fx * qty`), and joins in otherwise through a conversion: `fx + money(loose)`. `fx + loose` and `fx: loose` are refused. A numeric literal takes the type of its place digit for digit. A literal past 2^53 is written with a point (`12345678901234567.0`), since a whole-number literal is an `int` or a `long`.
+
+Changing a size is a migration: a size that holds every value of the old one is a safe change, a smaller one is destructive. A change of `p` across 15 also changes the JSON type, so `ddd diff` reports it as breaking for clients.
+
+A frozen target refuses a sized `decimal` (`loom.target-frozen-unsupported`).
 
 ## `date` — a calendar day
 
@@ -626,10 +690,10 @@ aggregate Order is optimisticallyConcurrent {
 The reference is a `UUID` column with an FK constraint and an index:
 
 ```sql
-"customer" UUID NOT NULL,
-FOREIGN KEY ("customer") REFERENCES "orders"."customers" ON DELETE RESTRICT
+"customer_id" UUID NOT NULL,
+FOREIGN KEY ("customer_id") REFERENCES "orders"."customers" ON DELETE RESTRICT
 -- …
-CREATE INDEX "orders_customer_idx" ON "orders"."orders" ("customer");
+CREATE INDEX "orders_customer_id_idx" ON "orders"."orders" ("customer_id");
 ```
 
 The host member is a wrapped id, not a raw `Guid`/`UUID`:
@@ -638,7 +702,7 @@ The host member is a wrapped id, not a raw `Guid`/`UUID`:
 == node
 ```ts
 // <context>/schema.ts — plain uuid column; the id branding lives in the domain layer
-customer: uuid("customer").notNull(),
+customer: uuid("customer_id").notNull(),
 // <context>/order.repository.ts rehydrates it: customer: Ids.CustomerId(root.customer)
 ```
 == dotnet

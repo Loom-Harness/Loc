@@ -19,6 +19,7 @@ import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp, PART_GET } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
+import { exactDecimalType } from "../../util/exact-decimal.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
@@ -207,6 +208,7 @@ import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
+import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
@@ -864,7 +866,9 @@ export class Elaborator {
     // `AuditEntry` is the built-in record a history read answers: it types as
     // that record, so `return Orders.history(id)` checks against `AuditEntry[]`.
     if (isPrimitiveType(base))
-      return base.name === AUDIT_ENTRY_TYPE ? AUDIT_ENTRY : Ty.prim(base.name as PrimitiveName);
+      return base.name === AUDIT_ENTRY_TYPE
+        ? AUDIT_ENTRY
+        : { kind: "primitive", ...exactDecimalType<PrimitiveName>(base) };
     if (isSlotType(base)) return { kind: "slot" };
     if (isActionType(base))
       return base.arg
@@ -1121,7 +1125,7 @@ export class Elaborator {
         };
     }
     if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
-    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
+    if (name === CURRENT_TENANT_ACCESSOR) return tenantTy(node);
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -2527,7 +2531,7 @@ export class Elaborator {
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return tenantTy(ms);
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.
@@ -2946,6 +2950,15 @@ function joinEnums(a: Ty & { kind: "enum" }, b: Ty & { kind: "enum" }): Ty | und
   };
 }
 
+/** The operating tenant's type at `node`: the id of its tenancy's registry.  A model
+ *  without a tenancy has no operating tenant (`loom.tenant-owned-without-tenancy`,
+ *  `loom.tenant-context-surface` refuse the read), and `string` keeps the read from
+ *  a second report. */
+function tenantTy(node: AstNode): Ty {
+  const registry = tenantIdTargetAt(node);
+  return registry ? { kind: "id", target: registry.ref, name: registry.name } : Ty.prim("string");
+}
+
 function declOf(t: Ty): unknown {
   switch (t.kind) {
     case "record":
@@ -2992,7 +3005,7 @@ export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   const bn = b.kind === "primitive" ? b.name : undefined;
   if (an === "money" || bn === "money") {
     if (an === "money" && bn === "money")
-      return op === "+" || op === "-" ? Ty.prim("money") : Ty.unknown("ill-typed-operands");
+      return op === "%" ? Ty.unknown("ill-typed-operands") : Ty.prim("money");
     const other = an === "money" ? bn : an;
     if (other !== "int" && other !== "long" && other !== "decimal")
       return Ty.unknown("ill-typed-operands");

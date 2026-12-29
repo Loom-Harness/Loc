@@ -18,7 +18,7 @@
 // a contained part, and may not put a safe anywhere it is not already held.
 system ForeignIdCheck {
   roles { manager }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
@@ -96,10 +96,10 @@ system ForeignIdCheck {
   }
 
   test e2e "a foreign id is saved only when the caller may read the row it names" against d {
-    as { id: "gina", tenantId: "globex", role: "manager" }
+    as { id: "gina", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "manager" }
     let gamma = SalesApi.createCustomer(name: "Gamma")
 
-    as { id: "mona", tenantId: "acme", role: "manager" }
+    as { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
     let ada = SalesApi.createCustomer(name: "Ada")
     let safe = SalesApi.createVault(code: "V-1")
     let north = SalesApi.createRegion(name: "North")
@@ -120,14 +120,14 @@ system ForeignIdCheck {
     // A clerk of the same tenant: the vault's read gate refuses the clerk, so
     // naming the vault is refused like a missing one; the ungated references
     // still save.
-    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(SalesApi.createOrder(item: "chair", customer: ada.id, vault: safe.id, regions: [])).toThrow(422)
     let chair = SalesApi.createOrder(item: "chair", customer: ada.id, regions: [north.id])
     expect(SalesApi.getOrderById(id: chair.id).item).toBe("chair")
     expect(SalesApi.getVaultById(id: safe.id)).toThrow(403)
 
     // The producer's own reads agree with what the saves admitted.
-    as { id: "mona", tenantId: "acme", role: "manager" }
+    as { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
     expect(SalesApi.getCustomerById(id: ada.id).name).toBe("Ada")
     expect(SalesApi.listCustomers(sortKey: "name", sortDir: "asc").total).toBe(1)
     expect(SalesApi.listVaults().total).toBe(1)
@@ -139,7 +139,7 @@ system ForeignIdCheck {
   }
 
   test e2e "a save checks only the references it changes" against d {
-    as { id: "mona", tenantId: "acme", role: "manager" }
+    as { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" }
     let held = SalesApi.createSafe(label: "held")
     let other = SalesApi.createSafe(label: "other")
     let file = SalesApi.createDossier(note: "new", safe: held.id, spares: [held.id])
@@ -152,7 +152,7 @@ system ForeignIdCheck {
 
     // A clerk reads no safe and no vault, and still edits the rows that name
     // them: the references stay as stored.
-    as { id: "cleo", tenantId: "acme", role: "clerk" }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     SalesApi.annotateDossier(id: file.id, text: "seen")
     SalesApi.spareDossier(id: file.id, extra: held.id)
     SalesApi.slipDossier(id: file.id, into: held.id)

@@ -1,0 +1,7 @@
+// A reference and a text field on one column.
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Customer { name: string }
+    aggregate Order has crud { customer: Customer id  customerId: string }
+  } }
+}

@@ -1,0 +1,20 @@
+{
+  "//": "Gate for D-DECIMAL-SIZE (docs/decisions).",
+  "title": "a number is stored in its declared size in a document, an embedded part, a list, a value object, a stream and a parked delivery, and a read answers none outside its size",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the empty list literal `sizes := []`: the pass types it [never], the IR's untyped literal carries the string placeholder"
+    }
+  }
+}

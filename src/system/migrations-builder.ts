@@ -1,7 +1,8 @@
 import { diagMessage } from "../diagnostics/messages.js";
 import { qIdent, renderDropForeignKey, renderPgType } from "../generator/sql-pg.js";
 import { renderSqlScalarExpr } from "../generator/sql-pg-expr.js";
-import { idColumn, scalarCodec } from "../ir/enrich/codec.js";
+import { onlyFrozenHosted } from "../ir/enrich/builtin-hosting.js";
+import { idColumn } from "../ir/enrich/codec.js";
 import { foldTenancyFor } from "../ir/enrich/fold-tenancy.js";
 import { timerOwner } from "../ir/enrich/hosting-facts.js";
 import {
@@ -11,7 +12,6 @@ import {
   projectionTableName,
   tableNameFor,
 } from "../ir/enrich/storage-names.js";
-import { eventLogCarriesTenant, STREAM_TENANT_METADATA } from "../ir/enrich/stream-tenancy.js";
 import { crossContextForeignKeys } from "../ir/plan/cross-context-fk.js";
 import { DELIVERY_COLUMNS, DELIVERY_KEY_INDEX } from "../ir/plan/delivery.js";
 import {
@@ -31,6 +31,7 @@ import {
   hasStateRow,
   inboxDedupes,
   keepsSendResults,
+  workflowStreamType,
 } from "../ir/plan/index.js";
 import {
   chainKey,
@@ -45,7 +46,14 @@ import {
   RATE_LIMIT_COLUMNS,
   RATE_LIMIT_PRIMARY_KEY,
 } from "../ir/plan/rate-limit.js";
-import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
+import { instanceKeyIndex, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
+import {
+  elementColumns,
+  type ListPlace,
+  lineageColumn,
+  type StoredColumn,
+  storedColumns,
+} from "../ir/plan/stored-columns.js";
 import {
   eventCompatibility,
   eventStreams,
@@ -59,7 +67,8 @@ import {
   type SystemTables,
   systemTablesOfHost,
 } from "../ir/plan/system-tables.js";
-import { tableReadsByTenant } from "../ir/plan/tenant-index.js";
+import { frozenTenantIndexes, tableReadsByTenant } from "../ir/plan/tenant-index.js";
+import { contextTenantTables, eventLogTenantClass } from "../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../ir/plan/unique-key.js";
 import { recordsUploads, UPLOAD_COLUMNS, UPLOAD_PRIMARY_KEY } from "../ir/plan/upload-records.js";
 import type {
@@ -77,7 +86,6 @@ import type {
   ExprIR,
   FieldIR,
   ManualIndexIR,
-  PrimitiveName,
   ProjectionFillIntentIR,
   ProjectionIR,
   RenameIntentIR,
@@ -105,10 +113,14 @@ import type {
 } from "../ir/types/migrations-ir.js";
 import {
   columnNamed,
+  columnNamingInForce,
+  columnNamingOf,
   columnOf,
   leafColumn,
   ownerKeyColumn,
+  tenantColumnType,
   valueColumn,
+  withColumnNaming,
 } from "../ir/util/column-name.js";
 import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
@@ -133,7 +145,7 @@ import {
   MEMBERSHIP_REVOKED_COLUMN,
   MEMBERSHIP_REVOKING_STATUSES,
 } from "../ir/util/membership-aggregate.js";
-import { enumPool, valueObjectPool } from "../ir/util/reachable-types.js";
+import { enumPool, findValueObjectInScope, type TypeScope } from "../ir/util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
@@ -143,6 +155,7 @@ import {
 import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
 import { contextView, deployableView } from "../ir/util/tenancy-view.js";
+import { tenantField } from "../ir/util/tenant-field.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -168,6 +181,7 @@ import {
 } from "../util/naming.js";
 import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
+import { TENANT_COLUMN } from "../util/tenant-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
 import {
   type PendingRename,
@@ -306,23 +320,11 @@ export function schemaFromModule(
   const ctxByAgg = new Map<EnrichedAggregateIR, EnrichedBoundedContextIR>();
   for (const { agg, ctx } of aggPairs) ctxByAgg.set(agg, ctx);
   const ctxFor = (agg: EnrichedAggregateIR): EnrichedBoundedContextIR => ctxByAgg.get(agg)!;
-  // Value-object field list lookup (by VO name), so a value-object field
-  // can be flattened into the parent table's columns — the standard DDD
-  // destructure, matching the Drizzle / EF ORMs.  The migration builder
-  // otherwise only sees a `TypeIR`, and collapsing a VO to one `json` column
-  // mismatches the relational ORMs, which flatten it.
-  const voLookup: VoLookup = new Map(
-    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
-  );
   // Enum member lists, for the `enumValues` CHECKs (see `enumChecksForFields`).
-  // Keyed by name, resolved through `enumPool` for the same reason `voLookup`
-  // uses `valueObjectPool`: migrations are derived per MODULE, but a type
-  // declared in one context is legal to reference from another — and when that
-  // other context lives in a different SUBDOMAIN the declaration was not in
-  // `module.contexts` at all.  A missed VO fell through to one `json` column
-  // while every relational ORM flattened it (the migration created
-  // `"spot" JSONB`, the ORM then queried `spot_value`); a missed enum lost its
-  // CHECK constraint silently.
+  // Keyed by name, resolved through `enumPool`: migrations are derived per
+  // MODULE, but a type declared in one context is legal to reference from
+  // another, also from one in a different SUBDOMAIN, which `module.contexts`
+  // does not hold.  A missed enum loses its CHECK constraint silently.
   const enumLookup: EnumLookup = new Map(
     module.contexts.flatMap((c) => enumPool(c).map((e) => [e.name, e.values] as const)),
   );
@@ -335,6 +337,7 @@ export function schemaFromModule(
     // mirrors the schema emitter (emit/schema.ts).  The TPH base falls through
     // to `tphTableForAggregate` below.
     if (agg.isAbstract && !isTphBase(agg, pool)) return [];
+    const types = ctxFor(agg);
     // TPH (aggregate-inheritance.md, sharedTable): the hierarchy is one
     // shared table named for the abstract base.  A TPH concrete shares it
     // (emits no table); the base emits the shared table (base columns + every
@@ -352,22 +355,20 @@ export function schemaFromModule(
       // Its value-object array fields (`lines: Line[]`) keep their id-less
       // child tables, FK'd to the shared base table for the same reason.
       return [
-        ...agg.parts.map((part) =>
-          tableForPart(part, agg, module.name, voLookup, enumLookup, owner),
-        ),
+        ...agg.parts.map((part) => tableForPart(part, agg, module.name, types, enumLookup, owner)),
         ...agg.associations.map((assoc) => tableForAssociation(assoc, module.name, pool)),
         ...valueCollectionsFor(agg).map((vc) =>
-          valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, undefined, owner),
+          valueCollectionTableShape(vc, agg, module.name, types, enumLookup, undefined, owner),
         ),
         ...agg.parts.flatMap((part) =>
           valueCollectionsFor(part).map((vc) =>
-            valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, part.name),
+            valueCollectionTableShape(vc, agg, module.name, types, enumLookup, part.name),
           ),
         ),
       ];
     }
     if (isTphBase(agg, pool)) {
-      return [tphTableForAggregate(agg, pool, module.name, voLookup, enumLookup)];
+      return [tphTableForAggregate(agg, pool, module.name, types, enumLookup)];
     }
     // Event-sourced (`persistedAs: eventLog`): no per-aggregate table — its
     // stream lives in the single per-context `<ctx>_events` log, emitted once in
@@ -381,7 +382,7 @@ export function schemaFromModule(
       return [
         withLineageColumns(
           agg,
-          documentTableForAggregate(aggregateTableName(agg, pool), module.name),
+          documentTableForAggregate(agg, aggregateTableName(agg, pool), module.name),
         ),
       ];
     }
@@ -393,23 +394,23 @@ export function schemaFromModule(
             agg,
             aggregateTableName(agg, pool),
             module.name,
-            voLookup,
+            types,
             enumLookup,
           ),
         ),
       ];
     }
     const out: TableShape[] = [
-      withLineageColumns(agg, tableForAggregate(agg, module.name, voLookup, enumLookup)),
+      withLineageColumns(agg, tableForAggregate(agg, module.name, types, enumLookup)),
     ];
     for (const part of agg.parts) {
-      out.push(tableForPart(part, agg, module.name, voLookup, enumLookup));
+      out.push(tableForPart(part, agg, module.name, types, enumLookup));
     }
     // Reference-collection fields (`Target id[]`) persist via a join
     // table rather than a column on the owner row — enrichment derives
     // one `AssociationIR` per such field, and the schema picks them up
     // here.  `tableForAggregate` / `tableForPart` skip the column at
-    // emission time (see `mapField`).
+    // emission time (see `storedColumns`).
     for (const assoc of agg.associations) {
       out.push(tableForAssociation(assoc, module.name, pool));
     }
@@ -418,11 +419,11 @@ export function schemaFromModule(
     // backends create it; Phoenix skips it (it stores the array inline as a
     // `{:array, :map}` column on the parent).
     for (const vc of valueCollectionsFor(agg)) {
-      out.push(valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup));
+      out.push(valueCollectionTableShape(vc, agg, module.name, types, enumLookup));
     }
     for (const part of agg.parts) {
       for (const vc of valueCollectionsFor(part)) {
-        out.push(valueCollectionTableShape(vc, agg, module.name, voLookup, enumLookup, part.name));
+        out.push(valueCollectionTableShape(vc, agg, module.name, types, enumLookup, part.name));
       }
     }
     return out;
@@ -430,7 +431,10 @@ export function schemaFromModule(
 
   const storedJson: StoredJsonShape[] = [];
   for (const agg of withContext ? pool : []) {
-    const produced = withTenantIndex(agg, tablesForOneAggregate(agg), pool);
+    const produced = withRowTenant(
+      withTenantIndex(agg, tablesForOneAggregate(agg), pool),
+      ctxFor(agg),
+    );
     const schema = schemaOf(agg, ctxFor(agg));
     if (schema !== undefined) {
       for (const t of produced) t.schema = schema;
@@ -441,7 +445,7 @@ export function schemaFromModule(
     // churn.  Stamped on the root only; parts / joins / saga / event-log carry
     // no stamp.
     const savingShape = shapeOf(agg, ctxFor(agg));
-    stampReshapeMetadata(agg, produced, pool, savingShape, voLookup);
+    stampReshapeMetadata(agg, produced, pool, savingShape, ctxFor(agg));
     const root = produced.find((t) => t.name === aggregateTableName(agg, pool));
     if (root && agg.persistedAs !== "eventLog" && savingShape !== "relational") {
       storedJson.push(...storedJsonOf(agg, ctxFor(agg), root, savingShape));
@@ -460,6 +464,7 @@ export function schemaFromModule(
     );
     tables.push(...produced);
   }
+  keyOwnersByTenant(tables);
   // Persisted workflow-correlation state tables (workflow-and-applier.md A2-S2):
   // one per correlation-bearing workflow, keyed by its correlation field with
   // the saga state fields as columns.  Emitted in the (unqualified) public
@@ -479,12 +484,7 @@ export function schemaFromModule(
       ctx.aggregates.some((a) => a.persistedAs === "eventLog") ||
       ctx.workflows.some((w) => w.eventSourced);
     if (hasEventStream) {
-      const t = eventLogTableForStream(
-        snake(ctx.name),
-        module.name,
-        eventLogCarriesTenant(ctx) ||
-          ctx.workflows.some((w) => w.eventSourced && w.instanceTenancy),
-      );
+      const t = eventLogTableForStream(snake(ctx.name), module.name, eventLogTenantColumn(ctx));
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -494,7 +494,7 @@ export function schemaFromModule(
       // per-workflow table.  A plain correlation-bearing workflow keeps its
       // mutable state table.
       if (hasStateRow(wf)) {
-        const t = workflowStateTableShape(wf, module.name, voLookup);
+        const t = workflowStateTableShape(wf, module.name, ctx);
         if (ctxSchema !== undefined) t.schema = ctxSchema;
         tables.push(t);
       }
@@ -506,7 +506,7 @@ export function schemaFromModule(
     // find + join bulk-loads) with no folded read-model table, so they own no
     // physical table on any backend.
     for (const proj of foldTables(ctx.projections)) {
-      const t = projectionTableShape(proj, module.name, voLookup);
+      const t = projectionTableShape(proj, module.name, ctx);
       if (ctxSchema !== undefined) t.schema = ctxSchema;
       tables.push(t);
     }
@@ -647,6 +647,57 @@ function stampDeclarations(module: EnrichedSubdomainIR, tables: TableShape[]): v
   }
 }
 
+/** `renames` as the recorded columns are spelled, and the renames no step
+ *  declares because the field kept its name.
+ *
+ *  A field's column says whether it refers to another row (`cust: Cust id` is
+ *  `cust_id`, `cust: string` is `cust`; `column-name.ts`).  So a field that
+ *  becomes a reference, or stops being one, moves to another column, and so does
+ *  every reference of a context that changes to or from a frozen backend.  The
+ *  data stays: the old column is renamed, and the diff compares it with the new
+ *  one as with any other.  `prev` already carries the tables' new names. */
+function withReferenceRenames(
+  renames: readonly TableColumnRename[],
+  prev: SchemaSnapshot,
+  next: SchemaSnapshot,
+): TableColumnRename[] {
+  const recorded = new Map(prev.tables.map((t) => [qkey(t.schema, t.name), t]));
+  const out: TableColumnRename[] = [];
+  const handled = new Set<TableColumnRename>();
+  for (const t of next.tables) {
+    const old = recorded.get(qkey(t.schema, t.name));
+    if (!old) continue;
+    const had = new Map(old.columns.map((c) => [c.name, c]));
+    const has = new Map(t.columns.map((c) => [c.name, c]));
+    /** The recorded column the current model no longer has, under the other
+     *  spelling of `column`. */
+    const gone = (column: string): ColumnShape | undefined => {
+      const other = /._id$/.test(column) ? column.slice(0, -"_id".length) : `${column}_id`;
+      return has.has(other) ? undefined : had.get(other);
+    };
+    const taken = new Set<string>();
+    for (const r of renames) {
+      if (r.table !== t.name || r.schema !== t.schema) continue;
+      handled.add(r);
+      // The step names fields, and the old one's type is not in the model.
+      const was = had.has(r.from) || had.has(r.to) ? undefined : gone(r.from);
+      out.push(was ? { ...r, from: was.name } : r);
+      taken.add(was?.name ?? r.from).add(r.to);
+    }
+    const refers = (table: TableShape, c: ColumnShape, beside: ColumnShape): boolean =>
+      table.foreignKeys.some((fk) => fk.column === c.name) ||
+      // An `unchecked` reference has no key: only its type tells.
+      (c.type.kind === idColumnType().kind && beside.type.kind !== idColumnType().kind);
+    for (const c of t.columns) {
+      const was = had.has(c.name) || taken.has(c.name) ? undefined : gone(c.name);
+      if (!was || taken.has(was.name)) continue;
+      const reference = c.name.length > was.name.length ? refers(t, c, was) : refers(old, was, c);
+      if (reference) out.push({ table: t.name, schema: t.schema, from: was.name, to: c.name });
+    }
+  }
+  return [...out, ...renames.filter((r) => !handled.has(r))];
+}
+
 /** A declaration that keeps its name but changes plural keeps its rows: the
  *  table the baseline records for it is renamed to the one it has now. */
 function respelledTableRenames(
@@ -682,11 +733,12 @@ function respelledTableRenames(
  *  generation that first records them in the chain must apply there too. */
 function withLineageColumns(agg: AggregateIR, table: TableShape): TableShape {
   for (const f of agg.fields) {
-    if (!f.provenanced) continue;
+    const lineage = lineageColumn(f);
+    if (!lineage) continue;
     table.columns.push({
-      name: `${valueColumn(f.name)}_provenance`,
-      type: { kind: "json" },
-      nullable: true,
+      name: lineage.column,
+      type: lineage.columnType,
+      nullable: lineage.nullable,
       lineageOf: f.name,
     });
   }
@@ -751,8 +803,9 @@ function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
       // defaulted, so an existing `_outbox` reaches this shape by added
       // columns alone.
       ...DELIVERY_COLUMNS.map((c) => ({
-        name: c.name,
-        type: { kind: c.type } as ColumnType,
+        ...(c.name === TENANT_COLUMN
+          ? outboxTenantColumn(t)
+          : { name: c.name, type: { kind: c.type } as ColumnType }),
         nullable: c.nullable,
       })),
     ],
@@ -779,6 +832,14 @@ function outboxTableShape(ownerModule: string, t: SystemTables): TableShape {
       },
     ],
   };
+}
+
+/** The outbox's tenant column: a frozen backend keeps the `tenant` text its relay
+ *  spells. */
+function outboxTenantColumn(t: SystemTables): Pick<ColumnShape, "name" | "type"> {
+  return t === FROZEN_SYSTEM_TABLES
+    ? { name: "tenant", type: { kind: "text" } }
+    : { name: TENANT_COLUMN, type: idColumnType() };
 }
 
 /** The results of sends to another database: one row per effect key
@@ -841,7 +902,10 @@ function idempotencyKeyTableShape(ownerModule: string, t: SystemTables): TableSh
     name: t.name.idempotencyKey,
     ...(t.schema === undefined ? {} : { schema: t.schema }),
     ownerModule,
-    columns: IDEMPOTENCY_COLUMNS.map((c) => ({
+    // A frozen backend's store has no tenant column: nothing there writes one.
+    columns: IDEMPOTENCY_COLUMNS.filter(
+      (c) => c.name !== TENANT_COLUMN || t !== FROZEN_SYSTEM_TABLES,
+    ).map((c) => ({
       name: c.name,
       type: { kind: c.type } as ColumnType,
       nullable: c.nullable,
@@ -913,7 +977,7 @@ function auditTableShape(ownerModule: string): TableShape {
     ownerModule,
     columns: AUDIT_RECORD_COLUMNS.map((c) => ({
       name: c.column,
-      type: { kind: c.type } as ColumnShape["type"],
+      type: c.column === TENANT_COLUMN ? tenantColumnType() : ({ kind: c.type } as ColumnType),
       nullable: c.nullable,
     })),
     primaryKey: [AUDIT_RECORDS_PK],
@@ -965,7 +1029,7 @@ function provenanceTableShape(ownerModule: string): TableShape {
       { name: "parent_id", type: { kind: "text" }, nullable: true },
       // The tenant that owns the written row, null for a row no tenant owns.  The
       // frozen backends' writers leave it null (a listed difference).
-      { name: "tenant_id", type: { kind: "text" }, nullable: true },
+      { name: TENANT_COLUMN, type: tenantColumnType(), nullable: true },
     ],
     primaryKey: ["trace_id"],
     foreignKeys: [],
@@ -989,7 +1053,7 @@ function provenanceTableShape(ownerModule: string): TableShape {
 function workflowStateTableShape(
   wf: WorkflowIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): TableShape {
   const tableName = workflowStateTableName(wf.name);
   const corr = wf.correlationField as string;
@@ -999,34 +1063,44 @@ function workflowStateTableShape(
       columns.push({ name: columnOf(f), type: idColumnType(), nullable: false });
       continue;
     }
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
-      continue;
-    }
-    for (const mapped of columnsForField(f, voLookup, wf.name)) {
-      columns.push(mapped.column);
-    }
+    for (const mapped of columnsForField(f, types, "state", wf.name)) columns.push(mapped.column);
   }
-  // The instance's tenant leads its key.  A row the column is added under takes
-  // the unknown-tenant marker, which no read admits.
+  // The instance's tenant leads its key.  An instance no tenant started has none,
+  // so the key is a unique index: a primary key takes no null.
   const key = columnNamed(wf.stateFields ?? [], corr);
   const scope = workflowInstanceRowScope(wf);
-  if (scope) {
-    columns.push({
-      name: scope.column,
-      type: { kind: "text" },
-      nullable: false,
-      default: `'${INSTANCE_UNKNOWN_TENANT}'`,
-    });
+  if (!scope) {
+    return {
+      name: tableName,
+      ownerModule,
+      columns,
+      primaryKey: [key],
+      foreignKeys: [],
+      indexes: [],
+    };
   }
+  columns.push({
+    name: scope.column,
+    type: tenantColumnType(),
+    nullable: true,
+    requiredOfStored: `${quoteIdent(scope.column)} IS NOT NULL`,
+  });
   return {
     name: tableName,
     ownerModule,
     columns,
-    primaryKey: scope ? [scope.column, key] : [key],
-    ...(scope ? { rekeyable: true as const } : {}),
+    primaryKey: [],
+    rekeyable: true,
     foreignKeys: [],
-    indexes: [],
+    indexes: [
+      {
+        name: instanceKeyIndex(tableName),
+        table: tableName,
+        columns: [scope.column, key],
+        unique: true,
+        nullsNotDistinct: true,
+      },
+    ],
   };
 }
 
@@ -1038,7 +1112,7 @@ function workflowStateTableShape(
 function projectionTableShape(
   proj: ProjectionIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): TableShape {
   const tableName = projectionTableName(proj);
   const corr = proj.correlationField as string;
@@ -1052,11 +1126,7 @@ function projectionTableShape(
     // carries, so a row is partial until every contributing event arrives
     // (a projection is derived + eventually consistent — the fold must not
     // require all columns on the first event for a key).
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: true });
-      continue;
-    }
-    for (const mapped of columnsForField({ ...f, optional: true }, voLookup, proj.name)) {
+    for (const mapped of columnsForField({ ...f, optional: true }, types, "state", proj.name)) {
       columns.push(mapped.column);
     }
   }
@@ -1067,7 +1137,7 @@ function projectionTableShape(
   const tenancy = foldTenancyFor(proj);
   if (tenancy) {
     for (const m of tenancy.metadata)
-      columns.push({ name: m.column, type: { kind: "text" }, nullable: false });
+      columns.push({ name: m.column, type: tenantColumnType(), nullable: false });
   }
   const tenantKey = tenancy?.metadata.map((m) => m.column) ?? [];
   return {
@@ -1185,22 +1255,15 @@ function embeddedTableForAggregate(
   agg: AggregateIR,
   tableName: string,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
   enumLookup: EnumLookup,
 ): TableShape {
   const columns: ColumnShape[] = [{ name: "id", type: idColumnType(), nullable: false }];
   const foreignKeys: FKShape[] = [];
   const indexes: IndexShape[] = [];
   for (const f of agg.fields) {
-    if (isReferenceCollection(f.type)) {
-      columns.push({ name: columnOf(f), type: { kind: "json" }, nullable: !!f.optional });
-      continue;
-    }
-    // The shape has no child tables, so a value-object list stays on the row.
-    const mappedColumns = isValueCollectionType(f.type)
-      ? [mapField(f)]
-      : columnsForField(f, voLookup, agg.name);
-    for (const mapped of mappedColumns) {
+    // The shape has no child tables, so a list stays on the row.
+    for (const mapped of columnsForField(f, types, "row", agg.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -1235,8 +1298,8 @@ function embeddedTableForAggregate(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, agg.fields, voLookup),
-        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, agg.fields, types),
+        ...enumChecksForFields(tableName, agg.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -1245,18 +1308,26 @@ function embeddedTableForAggregate(
 
 /** Document-shaped aggregate (`shape: document`): the whole aggregate
  *  tree is one JSON document, so the table is the canonical document
- *  triple — `id` (PK), `data` (the serialised tree, JSONB), and `row_version`
+ *  triple — `id` (PK), the row's `tenant_id` on tenant data, `data` (the serialised tree, JSONB), and `row_version`
  *  (the `versioned` optimistic-concurrency counter, `ROW_VERSION_COLUMN`; invariant §2.2#1 —
  *  the document is written and concurrency-checked as one unit).  No part
  *  or join tables: contained parts live inside `data`, and cross-aggregate
  *  `X id` / `X id[]` references stay references but ride inside `data` as
  *  id strings / arrays. */
-function documentTableForAggregate(tableName: string, ownerModule: string): TableShape {
+function documentTableForAggregate(
+  agg: AggregateIR,
+  tableName: string,
+  ownerModule: string,
+): TableShape {
+  const tenant = columnNamingInForce() === "field-name" ? undefined : tenantField(agg);
   return {
     name: tableName,
     ownerModule,
     columns: [
       { name: "id", type: idColumnType(), nullable: false },
+      // The row's tenant stands beside the document, where SQL compares it; a
+      // frozen backend keeps it inside.
+      ...(tenant ? [{ name: columnOf(tenant), type: idColumnType(), nullable: false }] : []),
       { name: "data", type: { kind: "json" }, nullable: false },
       // Seeded at 1 like every other table's counter, so an insert path that
       // omits it (a raw seed row) does not violate NOT NULL.
@@ -1265,6 +1336,28 @@ function documentTableForAggregate(tableName: string, ownerModule: string): Tabl
     primaryKey: ["id"],
     foreignKeys: [],
     indexes: [],
+  };
+}
+
+/** The tenant column of `ctx`'s event log, when a stream in it has a tenant.
+ *  Nullable where the log also holds streams that belong to none.  A frozen
+ *  backend's column stays nullable text. */
+function eventLogTenantColumn(ctx: EnrichedBoundedContextIR): ColumnShape | undefined {
+  const cls = eventLogTenantClass(ctx, { tenancy: undefined });
+  if (cls === "none") return undefined;
+  const live = columnNamingInForce() !== "field-name";
+  const scoped = ctx.workflows
+    .filter((w) => w.eventSourced && workflowInstanceRowScope(w))
+    .map((w) => `'${workflowStreamType(w)}'`);
+  return {
+    name: TENANT_COLUMN,
+    type: tenantColumnType(),
+    nullable: !live || cls === "mixed",
+    ...(live && scoped.length > 0
+      ? {
+          requiredOfStored: `${quoteIdent(TENANT_COLUMN)} IS NOT NULL OR "stream_type" NOT IN (${scoped.join(", ")})`,
+        }
+      : {}),
   };
 }
 
@@ -1284,7 +1377,7 @@ function documentTableForAggregate(tableName: string, ownerModule: string): Tabl
 function eventLogTableForStream(
   snakeCtxName: string,
   ownerModule: string,
-  carriesTenant: boolean,
+  tenant: ColumnShape | undefined,
 ): TableShape {
   const tableName = eventLogTable(snakeCtxName);
   return {
@@ -1298,16 +1391,7 @@ function eventLogTableForStream(
       { name: "type", type: { kind: "text" }, nullable: false },
       { name: "data", type: { kind: "json" }, nullable: false },
       { name: "occurred_at", type: { kind: "datetime" }, nullable: false, default: "now()" },
-      // Stream tenant metadata (`stream-tenancy.ts`): nullable, because the
-      // log's other streams (a `crossTenant` aggregate, an `eventSourced`
-      // workflow) carry none.
-      ...(carriesTenant
-        ? STREAM_TENANT_METADATA.map((m) => ({
-            name: m.column,
-            type: { kind: "text" as const },
-            nullable: true,
-          }))
-        : []),
+      ...(tenant ? [tenant] : []),
     ],
     primaryKey: ["stream_type", "stream_id", "version"],
     foreignKeys: [],
@@ -1367,20 +1451,15 @@ interface DiffBuckets {
   addCheck: MigrationStep[];
 }
 
-/** Replace the primary key of a surviving table whose key may change (a
- *  workflow's instance table, which gains its tenant), once the new key columns
- *  exist. */
+/** Drop the primary key of a surviving instance table that gains its tenant: a
+ *  unique index holds the new key. */
 function rekeyTableSteps(prev: TableShape, next: TableShape): MigrationStep[] {
-  if (!next.rekeyable || prev.primaryKey.join(",") === next.primaryKey.join(",")) return [];
+  if (!next.rekeyable || prev.primaryKey.length === 0) return [];
   const table = qualifiedSql(next.schema, next.name);
   return [
     {
       op: "sqlExec",
       sql: `ALTER TABLE ${table} DROP CONSTRAINT ${quoteIdent(`${prev.name}_pkey`)};`,
-    },
-    {
-      op: "sqlExec",
-      sql: `ALTER TABLE ${table} ADD PRIMARY KEY (${next.primaryKey.map(quoteIdent).join(", ")});`,
     },
   ];
 }
@@ -1443,7 +1522,7 @@ export function diffSchema(
   // Index the flat rename list by the same schema-qualified key the table
   // match uses, so a rename is looked up against the exact relation it targets.
   const renamesByTable = new Map<string, TableColumnRename[]>();
-  for (const r of renames) {
+  for (const r of prev ? withReferenceRenames(renames, prev, next) : renames) {
     const key = qkey(r.schema, r.table);
     (renamesByTable.get(key) ?? renamesByTable.set(key, []).get(key)!).push(r);
   }
@@ -1574,6 +1653,17 @@ function expandValueObjectRenames(
  *  See `diffTable` for the failure this guards (M-T2.15 / #2864 D1). */
 function isDiffableColumn(c: ColumnShape): boolean {
   return c.valueArrayChildTable === undefined;
+}
+
+/** Fail the migration on a stored row that does not meet `condition`: a check
+ *  constraint reads every row as it is added, and goes again. */
+function storedRowsMeet(t: TableShape, column: string, condition: string): MigrationStep[] {
+  const table = qualifiedSql(t.schema, t.name);
+  const name = quoteIdent(`${t.name}_${column}_known`);
+  return [
+    { op: "sqlExec", sql: `ALTER TABLE ${table} ADD CONSTRAINT ${name} CHECK (${condition});` },
+    { op: "sqlExec", sql: `ALTER TABLE ${table} DROP CONSTRAINT ${name};` },
+  ];
 }
 
 function diffTable(
@@ -1733,6 +1823,8 @@ function diffTable(
             ? { op: "addColumn", table: next.name, schema, column: c, ifNotExists: true }
             : { op: "addColumn", table: next.name, schema, column: c },
       );
+      if (c.requiredOfStored !== undefined)
+        buckets.addColumn.push(...storedRowsMeet(next, c.name, c.requiredOfStored));
     }
   }
   // Type / nullable alters — only for columns present on both sides.
@@ -1828,7 +1920,10 @@ function diffTable(
   // column away from a name the new column takes is dropped and added again: the
   // constraint is named after the column, and the new column's needs that name.
   const sameFk = (a: FKShape, b: FKShape): boolean =>
-    a.refTable === b.refTable && a.refSchema === b.refSchema && a.onDelete === b.onDelete;
+    a.refTable === b.refTable &&
+    a.refSchema === b.refSchema &&
+    a.onDelete === b.onDelete &&
+    a.tenantColumn === b.tenantColumn;
   for (const pf of prev.foreignKeys) {
     const column = colRenameMap.get(pf.column) ?? pf.column;
     const nf = next.foreignKeys.find((f) => f.column === column);
@@ -1897,6 +1992,7 @@ function indexRenamed(
 ): boolean {
   if (di.unique !== ai.unique) return false;
   if ((di.predicate ?? "") !== (ai.predicate ?? "")) return false;
+  if (di.nullsNotDistinct !== ai.nullsNotDistinct) return false;
   if (di.using !== ai.using) return false;
   const mapCol = (c: string): string => colRename.get(c) ?? c;
   const dCols = di.columns.map(mapCol);
@@ -1982,14 +2078,18 @@ export function uniqueOnExistingTableWarnings(
     const cols = new Set(s.index.columns);
     // A baseline unique key over a SUBSET of the new columns already proves
     // every row unique on the new ones (a per-tenant key replacing a global one,
-    // or the same key rebuilt).  A baseline FULL unique proves it for a
+    // or the same key rebuilt), and so does the primary key.  A baseline FULL unique proves it for a
     // partial one too.
-    const rebuild = before.indexes.some(
-      (i) =>
-        i.unique &&
-        (!i.predicate || i.predicate === s.index.predicate) &&
-        i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
-    );
+    const holdsKey =
+      before.primaryKey.length > 0 && before.primaryKey.every((c) => cols.has(renamed.get(c) ?? c));
+    const rebuild =
+      holdsKey ||
+      before.indexes.some(
+        (i) =>
+          i.unique &&
+          (!i.predicate || i.predicate === s.index.predicate) &&
+          i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
+      );
     if (rebuild) continue;
     // A `sql before` step, and the author's query, meet the names the database
     // holds before this generation's renames.
@@ -2225,12 +2325,13 @@ export class MigrationDestructiveError extends Error {
   constructor(
     readonly module: string,
     readonly offending: readonly MigrationStep[],
-    /** The tables the same delta creates. */
-    created: readonly TableShape[] = [],
+    /** Every step of the same delta. */
+    delta: readonly MigrationStep[] = [],
   ) {
+    const created = delta.flatMap((s) => (s.op === "createTable" ? [s.table] : []));
     super(
       `migration for module "${module}" contains ${offending.length} destructive change(s):\n` +
-        offending.map((s) => `  - ${describeDestructive(s)}`).join("\n") +
+        offending.map((s) => `  - ${describeDestructive(s, delta)}`).join("\n") +
         (offending.some((s) => s.op === "dropTable")
           ? `\n${diagMessage("loom.migration-destructive#table-dropped")}`
           : "") +
@@ -2341,9 +2442,6 @@ function projectionColumnSteps(
 ): MigrationStep[] {
   const table = (schema: string | undefined, name: string) =>
     schema ? `${qIdent(schema)}.${qIdent(name)}` : qIdent(name);
-  const voLookup: VoLookup = new Map(
-    module.contexts.flatMap((c) => valueObjectPool(c).map((v) => [v.name, v.fields] as const)),
-  );
   const out: MigrationStep[] = [];
   for (const ctx of module.contexts) {
     const parts = ctx.projections.flatMap((p) => foldTables([p]).map((part) => [p, part] as const));
@@ -2366,11 +2464,7 @@ function projectionColumnSteps(
       const fromStart: string[] = [];
       for (const field of proj.stateFields) {
         if (field.name === proj.correlationField) continue;
-        const columns = isReferenceCollection(field.type)
-          ? [columnOf(field)]
-          : columnsForField({ ...field, optional: true }, voLookup, proj.name).map(
-              (m) => m.column.name,
-            );
+        const columns = storedColumns(field, ctx, "state").map((c) => c.column);
         const news = columns.filter((c) => added.has(c));
         if (news.length === 0) continue;
         const computed = key && fill?.columns.find((c) => c.field === field.name);
@@ -2631,7 +2725,9 @@ export class MigrationBackfillDiscardedError extends Error {
   }
 }
 
-function describeDestructive(s: MigrationStep): string {
+/** `delta` is the whole generation: a query the message suggests runs before it,
+ *  so a column the same generation renames is asked for by its old name. */
+function describeDestructive(s: MigrationStep, delta: readonly MigrationStep[] = []): string {
   switch (s.op) {
     case "dropTable":
       return `DROP TABLE ${qualifiedName(s.schema, s.name)}`;
@@ -2661,7 +2757,14 @@ function describeDestructive(s: MigrationStep): string {
       });
     }
     case "alterColumnType": {
-      const column = quoteIdent(s.name);
+      const renamed = delta.find(
+        (r) =>
+          r.op === "renameColumn" &&
+          r.table === s.table &&
+          r.schema === s.schema &&
+          r.to === s.name,
+      );
+      const column = quoteIdent(renamed?.op === "renameColumn" ? renamed.from : s.name);
       const to = renderPgType(s.to);
       return diagMessage("loom.migration-destructive#type-change", {
         table: qualifiedName(s.schema, s.table),
@@ -2765,6 +2868,89 @@ function keyHeldBeforeRename(
   return held.refTable === target?.name && (held.refSchema ?? before.schema) === target.schema;
 }
 
+/** A child table that gains the tenant of its owner's rows, and the fill that copies it. */
+interface OwnerTenantFill {
+  readonly fill: ResolvedBackfill;
+  readonly owner: { readonly schema: string | undefined; readonly table: string };
+}
+
+/** The tenant of the rows a child table already holds is their owner's: the key to the
+ *  owner says which row that is.  So a part, a value list and a join need no declared
+ *  value, only the owner does. */
+function ownerTenantFills(steps: readonly MigrationStep[]): OwnerTenantFill[] {
+  const keyOf = (add: Extract<MigrationStep, { op: "addColumn" }>): FKShape | undefined =>
+    steps
+      .flatMap((s) =>
+        (s.op === "addForeignKey" || s.op === "addColumn") &&
+        s.table === add.table &&
+        s.schema === add.schema &&
+        s.fk
+          ? [s.fk]
+          : [],
+      )
+      .find((fk) => fk.tenantColumn === add.column.name);
+  return steps.flatMap((s) => {
+    if (s.op !== "addColumn" || !isBlockingNotNullAdd(s)) return [];
+    const key = keyOf(s);
+    if (!key) return [];
+    const owner = { schema: key.refSchema ?? s.schema, table: key.refTable };
+    const tenant = quoteIdent(s.column.name);
+    const valueSql =
+      `(SELECT "owner".${tenant} FROM ${qualifiedSql(owner.schema, owner.table)} AS "owner" ` +
+      `WHERE "owner"."id" = ${qualifiedSql(s.schema, s.table)}.${quoteIdent(key.column)})`;
+    return [{ owner, fill: { table: s.table, schema: s.schema, column: s.column.name, valueSql } }];
+  });
+}
+
+/** `steps` with the fills that read an owner's tenant after the one that sets it, the
+ *  outermost owner first.  Every other step keeps its place. */
+function ownersFirst(
+  steps: readonly MigrationStep[],
+  owners: readonly OwnerTenantFill[],
+): MigrationStep[] {
+  if (owners.length === 0) return [...steps];
+  const of = (schema: string | undefined, table: string): OwnerTenantFill | undefined =>
+    owners.find((o) => o.fill.table === table && o.fill.schema === schema);
+  const depth = (o: OwnerTenantFill): number => {
+    const above = of(o.owner.schema, o.owner.table);
+    return above === undefined ? 1 : 1 + depth(above);
+  };
+  const copied = (s: MigrationStep): OwnerTenantFill | undefined => {
+    if (s.op !== "backfillColumn") return undefined;
+    const o = of(s.schema, s.table);
+    return o?.fill.column === s.column ? o : undefined;
+  };
+  const copies = steps
+    .flatMap((step) => {
+      const o = copied(step);
+      return o ? [{ step, depth: depth(o) }] : [];
+    })
+    .sort((a, b) => a.depth - b.depth);
+  return [...steps.filter((s) => !copied(s)), ...copies.map((c) => c.step)];
+}
+
+/** Whether an added key only adds the tenant to the one the column had: every stored
+ *  value names a row of the owner already, and the row's tenant is copied from it. */
+function keyWidenedByTenant(
+  s: Extract<MigrationStep, { op: "addForeignKey" }>,
+  owners: readonly OwnerTenantFill[],
+  steps: readonly MigrationStep[],
+  baseline: SchemaSnapshot,
+): boolean {
+  const { tenantColumn: _tenant, ...before } = s.fk;
+  return (
+    owners.some((o) => o.fill.table === s.table && o.fill.schema === s.schema) &&
+    (tableBefore(baseline, steps, s.schema, s.table)?.foreignKeys.some(
+      (f) =>
+        f.column === before.column &&
+        f.refTable === before.refTable &&
+        f.refSchema === before.refSchema &&
+        f.tenantColumn === undefined,
+    ) ??
+      false)
+  );
+}
+
 /** Classify the raw diff, collapse unambiguous renames, weave declared
  *  backfills (M-T2.3), and enforce the destructive-change policy.  A NOT-NULL
  *  add or a NULL→NOT-NULL flip WITH a matching backfill becomes the safe
@@ -2841,6 +3027,11 @@ export function applyDestructivePolicy(
   const backfillByCol = new Map<string, ResolvedBackfill>();
   for (const b of opts.backfills ?? []) {
     backfillByCol.set(`${qkey(b.schema, b.table)}.${b.column}`, b);
+  }
+  const owners = ownerTenantFills(steps);
+  for (const { fill } of owners) {
+    const key = `${qkey(fill.schema, fill.table)}.${fill.column}`;
+    if (!backfillByCol.has(key)) backfillByCol.set(key, fill);
   }
   const backfillFor = (
     schema: string | undefined,
@@ -3063,7 +3254,7 @@ export function applyDestructivePolicy(
         ];
       }
       // No declared backfill.  A field's `.ddd` default is already the
-      // column's `default` (`mapField`), so the add above carries it and
+      // column's `default` (`columnsForField`), so the add above carries it and
       // Postgres fills every existing row in the one statement; the default
       // stays, so a writer outside Loom that omits the column takes the model's
       // value.  A declared backfill wins for the existing rows (the branch
@@ -3122,7 +3313,7 @@ export function applyDestructivePolicy(
     }
     return [s];
   };
-  const woven = afterRename.flatMap(weaveStep);
+  const woven = ownersFirst(afterRename.flatMap(weaveStep), owners);
 
   // A declared backfill must never be silently discarded (F-018 §4).
   //
@@ -3206,7 +3397,9 @@ export function applyDestructivePolicy(
       (isBlockingNotNullAdd(s) && !addsFirstDiscriminator(s)) ||
       // A foreign key on stored rows fails the migration at the first one
       // naming a row that does not exist.
-      (s.op === "addForeignKey" && !keyHeldBeforeRename(s, steps, baseline)) ||
+      (s.op === "addForeignKey" &&
+        !keyHeldBeforeRename(s, steps, baseline) &&
+        !keyWidenedByTenant(s, owners, steps, baseline)) ||
       (s.op === "alterColumnNullable" && !s.nullable && !safeFlips.has(s)),
   );
   if (destructive.length > 0 && !opts.allowDestructive) {
@@ -3240,11 +3433,7 @@ export function applyDestructivePolicy(
     if (renamePairs.length > 0) {
       throw new MigrationAmbiguousRenameError(opts.module, destructive, renamePairs);
     }
-    throw new MigrationDestructiveError(
-      opts.module,
-      destructive,
-      woven.flatMap((s) => (s.op === "createTable" ? [s.table] : [])),
-    );
+    throw new MigrationDestructiveError(opts.module, destructive, woven);
   }
   if (destructive.length === 0) return woven;
 
@@ -3750,6 +3939,10 @@ function buildMigrationsIn(
   // Chains are keyed by `chainKey` (kind + name): a context and a deployable
   // may share a name.
   const keyOf = (u: MigrationChainUnit): string => chainKey(u.kind, u.name);
+  // A chain's columns are named as the deployable that runs it names them.  One
+  // chain's steps read only tables of its own database, so of its own naming.
+  const inNamingOf = <T>(u: MigrationChainUnit, derive: () => T): T =>
+    withColumnNaming(columnNamingOf(sys.deployables.find((d) => d.name === u.host)), derive);
   const nameOfKey = new Map(chains.map((u) => [keyOf(u), u.name]));
   const ctxModule = new Map<string, string>();
   for (const u of chains) if (u.kind === "context") ctxModule.set(u.name, keyOf(u));
@@ -3800,7 +3993,10 @@ function buildMigrationsIn(
   const manualIndexesOf = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
-  ): readonly ManualIndexIR[] => resolveDataSourceForAggregate(agg, ctx, sys)?.manualIndexes ?? [];
+  ): readonly ManualIndexIR[] => [
+    ...(onlyFrozenHosted(sys, ctx.name) ? frozenTenantIndexes(agg) : []),
+    ...(resolveDataSourceForAggregate(agg, ctx, sys)?.manualIndexes ?? []),
+  ];
   // Context-owned saga tables land in the context's schema (same resolver
   // the backend schema emitters use), not `public`.
   const contextSchemaOf = (ctx: EnrichedBoundedContextIR): string | undefined =>
@@ -3884,23 +4080,25 @@ function buildMigrationsIn(
       );
     nextOf.set(
       key,
-      schemaFromModule(
-        u.module,
-        shapeOf,
-        schemaOf,
-        manualIndexesOf,
-        contextSchemaOf,
-        receivesDurable,
-        ownsIntervalTimer,
-        u.kind === "context" ? "context" : "runtime",
-        u.kind === "deployable" && keepsIdempotencyHost(u.host),
-        (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
-        systemTablesOfHost(sys, u.host),
-        crossContextRefs,
-        u.kind === "deployable" && keepsSendResultHost(u.host),
-        u.kind === "deployable" && keepsRateLimitHost(u.host),
-        u.kind === "deployable" && keepsUploadHost(u.host),
-        fileIndexesOf,
+      inNamingOf(u, () =>
+        schemaFromModule(
+          u.module,
+          shapeOf,
+          schemaOf,
+          manualIndexesOf,
+          contextSchemaOf,
+          receivesDurable,
+          ownsIntervalTimer,
+          u.kind === "context" ? "context" : "runtime",
+          u.kind === "deployable" && keepsIdempotencyHost(u.host),
+          (ctx) => contextHasOutbox(ctx, hostViewOf(ctx)),
+          systemTablesOfHost(sys, u.host),
+          crossContextRefs,
+          u.kind === "deployable" && keepsSendResultHost(u.host),
+          u.kind === "deployable" && keepsRateLimitHost(u.host),
+          u.kind === "deployable" && keepsUploadHost(u.host),
+          fileIndexesOf,
+        ),
       ),
     );
   }
@@ -3917,7 +4115,9 @@ function buildMigrationsIn(
     const key = keyOf(u);
     const touching: { intent: EnumValueRenameIntentIR; jsonPlaces: string[] }[] = [];
     for (const intent of options.enumValueRenameIntents ?? []) {
-      const jsonPlaces = enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf);
+      const jsonPlaces = inNamingOf(u, () =>
+        enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf),
+      );
       if (!moduleStoresEnum(nextOf.get(key)!, intent.enum) && jsonPlaces.length === 0) continue;
       touching.push({ intent, jsonPlaces });
       (
@@ -3948,12 +4148,14 @@ function buildMigrationsIn(
   const tableStepPlans = new Map(
     chains.map((u) => [
       keyOf(u),
-      resolveTableRenames(
-        intentView(u),
-        options.tableRenameIntents ?? [],
-        schemaOf,
-        contextSchemaOf,
-        tableStepEnv,
+      inNamingOf(u, () =>
+        resolveTableRenames(
+          intentView(u),
+          options.tableRenameIntents ?? [],
+          schemaOf,
+          contextSchemaOf,
+          tableStepEnv,
+        ),
       ),
     ]),
   );
@@ -4036,489 +4238,504 @@ function buildMigrationsIn(
     ),
     options.tableRenameIntents ?? [],
   );
-  for (const unit of chains) {
-    const key = keyOf(unit);
-    const m = intentView(unit);
-    let next = nextOf.get(key)!;
-    const baseline = baselineOf.get(key) ?? null;
-    // The baseline this chain's diff runs against: less the tables a move
-    // hands to another chain, plus the ones a move brings in.
-    const leaving = handedOff.get(key);
-    const arriving = received.get(key) ?? [];
-    const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
-    const following = followRelocations([...staying, ...arriving], relocated);
-    const diffBaseline: SchemaSnapshot | null =
-      leaving === undefined && arriving.length === 0 && !following.changed
-        ? baseline
-        : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
-    // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
-    // is a full-table data move the column diff can't express.  Detect it up
-    // front so it raises the dedicated `loom.migration-shape-change` error (or
-    // takes the safe backup path under --allow-destructive) instead of diffing
-    // as a pile of dropColumn/dropTable under the generic destructive gate.
-    const reshapes = detectReshapes(diffBaseline, next);
-    if (options.holdReshapeBackups) {
-      const held = (diffBaseline?.tables ?? []).filter((t) => isReshapeBackup(t.name));
-      if (held.length > 0) {
-        next = {
-          ...next,
-          tables: [...next.tables, ...held].sort((a, b) => a.name.localeCompare(b.name)),
-        };
+  for (const unit of chains)
+    inNamingOf(unit, () => {
+      const key = keyOf(unit);
+      const m = intentView(unit);
+      let next = nextOf.get(key)!;
+      const baseline = baselineOf.get(key) ?? null;
+      // The baseline this chain's diff runs against: less the tables a move
+      // hands to another chain, plus the ones a move brings in.
+      const leaving = handedOff.get(key);
+      const arriving = received.get(key) ?? [];
+      const staying = (baseline?.tables ?? []).filter((t) => !leaving?.has(qkey(t.schema, t.name)));
+      const following = followRelocations([...staying, ...arriving], relocated);
+      const diffBaseline: SchemaSnapshot | null =
+        leaving === undefined && arriving.length === 0 && !following.changed
+          ? baseline
+          : { ...(baseline ?? { schemaVersion: 1 }), tables: following.tables };
+      // Reshape detection (M-T2.4): a saving-shape or inheritance-strategy flip
+      // is a full-table data move the column diff can't express.  Detect it up
+      // front so it raises the dedicated `loom.migration-shape-change` error (or
+      // takes the safe backup path under --allow-destructive) instead of diffing
+      // as a pile of dropColumn/dropTable under the generic destructive gate.
+      const reshapes = detectReshapes(diffBaseline, next);
+      if (options.holdReshapeBackups) {
+        const held = (diffBaseline?.tables ?? []).filter((t) => isReshapeBackup(t.name));
+        if (held.length > 0) {
+          next = {
+            ...next,
+            tables: [...next.tables, ...held].sort((a, b) => a.name.localeCompare(b.name)),
+          };
+        }
       }
-    }
-    const reshapeTableRenames: ResolvedTableRename[] = [];
-    const reshapeComments: MigrationStep[] = [];
-    const repointedKeys = new Set<string>();
-    // Per-module, because a `destructiveRefusals` sink records a refusal and
-    // derives just that module as if the flag were on.
-    let moduleAllowDestructive = allowDestructive;
-    if (reshapes.length > 0) {
-      if (!moduleAllowDestructive) {
-        const refusal = new MigrationShapeChangeError(
-          m.name,
-          reshapes.map((r) => r.description),
-        );
-        if (!options.destructiveRefusals) throw refusal;
-        options.destructiveRefusals.push(refusal);
-        moduleAllowDestructive = true;
-      }
-      // --allow-destructive: rename each old table to a `__pre_reshape` backup
-      // (kept, NOT dropped) + inject it into `next` so it pairs with its renamed
-      // self instead of dropping; the new shape is created fresh.  The backup
-      // carries no indexes (frees the names the new shape reuses) and no reshape
-      // stamp, so next generation it is a plain dropTable — its cleanup is
-      // destructive-gated.  A TODO recipe marks the data move the operator runs.
-      //
-      // A backed-up child's FK keeps pointing at its (renamed) owner — Postgres
-      // and Ecto carry an FK across a table rename — so the injected copy's
-      // `refTable` names the owner's backup: the snapshot then says what the
-      // database holds, and next generation's FK-ordered cleanup drops the
-      // children before the root backup they reference.
-      const injected: TableShape[] = [];
-      for (const r of reshapes) {
-        const backupOf = new Map(
-          r.backups.map((b) => [qkey(b.schema, b.name), reshapeBackupName(b, diffBaseline)]),
-        );
-        // A backup keeps no key into a live table: it stays until its rows are
-        // copied, and would refuse a delete the running app makes meanwhile.
-        for (const b of r.backups) {
-          const withinBackups = (fk: FKShape): boolean =>
-            backupOf.has(qkey(fk.refSchema ?? b.schema, fk.refTable));
-          const backupName = backupOf.get(qkey(b.schema, b.name))!;
-          reshapeTableRenames.push({ from: b.name, to: backupName, schema: b.schema });
-          for (const fk of b.foreignKeys) {
-            if (withinBackups(fk)) continue;
-            repointedKeys.add(repointKey(b.schema, backupName, fk.column));
+      const reshapeTableRenames: ResolvedTableRename[] = [];
+      const reshapeComments: MigrationStep[] = [];
+      const repointedKeys = new Set<string>();
+      // Per-module, because a `destructiveRefusals` sink records a refusal and
+      // derives just that module as if the flag were on.
+      let moduleAllowDestructive = allowDestructive;
+      if (reshapes.length > 0) {
+        if (!moduleAllowDestructive) {
+          const refusal = new MigrationShapeChangeError(
+            m.name,
+            reshapes.map((r) => r.description),
+          );
+          if (!options.destructiveRefusals) throw refusal;
+          options.destructiveRefusals.push(refusal);
+          moduleAllowDestructive = true;
+        }
+        // --allow-destructive: rename each old table to a `__pre_reshape` backup
+        // (kept, NOT dropped) + inject it into `next` so it pairs with its renamed
+        // self instead of dropping; the new shape is created fresh.  The backup
+        // carries no indexes (frees the names the new shape reuses) and no reshape
+        // stamp, so next generation it is a plain dropTable — its cleanup is
+        // destructive-gated.  A TODO recipe marks the data move the operator runs.
+        //
+        // A backed-up child's FK keeps pointing at its (renamed) owner — Postgres
+        // and Ecto carry an FK across a table rename — so the injected copy's
+        // `refTable` names the owner's backup: the snapshot then says what the
+        // database holds, and next generation's FK-ordered cleanup drops the
+        // children before the root backup they reference.
+        const injected: TableShape[] = [];
+        for (const r of reshapes) {
+          const backupOf = new Map(
+            r.backups.map((b) => [qkey(b.schema, b.name), reshapeBackupName(b, diffBaseline)]),
+          );
+          // A backup keeps no key into a live table: it stays until its rows are
+          // copied, and would refuse a delete the running app makes meanwhile.
+          for (const b of r.backups) {
+            const withinBackups = (fk: FKShape): boolean =>
+              backupOf.has(qkey(fk.refSchema ?? b.schema, fk.refTable));
+            const backupName = backupOf.get(qkey(b.schema, b.name))!;
+            reshapeTableRenames.push({ from: b.name, to: backupName, schema: b.schema });
+            for (const fk of b.foreignKeys) {
+              if (withinBackups(fk)) continue;
+              repointedKeys.add(repointKey(b.schema, backupName, fk.column));
+              reshapeComments.push({
+                op: "sqlExec",
+                sql: renderDropForeignKey(backupName, b.schema, fk.column),
+              });
+            }
+            injected.push({
+              ...b,
+              name: backupName,
+              foreignKeys: b.foreignKeys.filter(withinBackups).map((fk) => ({
+                ...fk,
+                refTable: backupOf.get(qkey(b.schema, fk.refTable))!,
+              })),
+              indexes: [],
+              savingShape: undefined,
+              inheritance: undefined,
+            });
             reshapeComments.push({
-              op: "sqlExec",
-              sql: renderDropForeignKey(backupName, b.schema, fk.column),
+              op: "sqlComment",
+              comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup with a \`ddd migrate add <name> <file.ddd> --allow-destructive\` of its own`,
             });
           }
-          injected.push({
-            ...b,
-            name: backupName,
-            foreignKeys: b.foreignKeys.filter(withinBackups).map((fk) => ({
-              ...fk,
-              refTable: backupOf.get(qkey(b.schema, fk.refTable))!,
-            })),
-            indexes: [],
-            savingShape: undefined,
-            inheritance: undefined,
-          });
-          reshapeComments.push({
-            op: "sqlComment",
-            comment: `TODO reshape (${r.summary}): copy data from ${qualifiedName(b.schema, backupName)} into the new shape (e.g. INSERT … SELECT), then drop the backup with a \`ddd migrate add <name> <file.ddd> --allow-destructive\` of its own`,
-          });
         }
+        // A SURVIVING table's FK into a reshaped table follows the rename to the
+        // backup too (Postgres and Ecto carry an FK across a table rename), so
+        // every new row it writes would have to reference the backup.  Re-point
+        // it at the new shape's table: drop the constraint by the name Postgres
+        // gives an inline FK (`<table>_<column>_fkey`, every backend's DDL) and
+        // re-add it `NOT VALID` — the stored rows still reference ids the data
+        // move has not copied yet, while every new write is checked against the
+        // new table.  Runs after the new shape is created.
+        const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
+        reshapeComments.push(...repoints.steps);
+        for (const k of repoints.repointed) repointedKeys.add(k);
+        next = {
+          ...next,
+          tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
+        };
       }
-      // A SURVIVING table's FK into a reshaped table follows the rename to the
-      // backup too (Postgres and Ecto carry an FK across a table rename), so
-      // every new row it writes would have to reference the backup.  Re-point
-      // it at the new shape's table: drop the constraint by the name Postgres
-      // gives an inline FK (`<table>_<column>_fkey`, every backend's DDL) and
-      // re-add it `NOT VALID` — the stored rows still reference ids the data
-      // move has not copied yet, while every new write is checked against the
-      // new table.  Runs after the new shape is created.
-      const repoints = reshapeFkRepoints(diffBaseline, next, reshapes);
-      reshapeComments.push(...repoints.steps);
-      for (const k of repoints.repointed) repointedKeys.add(k);
-      next = {
-        ...next,
-        tables: [...next.tables, ...injected].sort((a, b) => a.name.localeCompare(b.name)),
-      };
-    }
-    const placeRenames = [
-      ...tableStepPlans.get(key)!.tableRenames,
-      ...respelledTableRenames(diffBaseline, next),
-    ];
-    const declared = pendingRenames(options.renameIntents ?? [], {
-      contexts: m.contexts,
-      baseline: diffBaseline,
-      next,
-      tableOf: (agg, ctx) => ({
-        schema: schemaOf(agg, ctx),
-        name: aggregateTableName(agg, ctx.aggregates),
-      }),
-      before: (t) => {
-        const tr = placeRenames.find(
-          (r) =>
-            r.to === t.name &&
-            r.schema === t.schema &&
-            !holds(diffBaseline, t.schema, t.name) &&
-            holds(diffBaseline, renamedFromSchema(r), r.from),
-        );
-        return tr ? { schema: renamedFromSchema(tr), name: tr.from } : t;
-      },
-      tableRenameIntents: options.tableRenameIntents ?? [],
-      recorded: recordedRenames,
-    });
-    const renameIntents = declared.pending.filter((r) => r.sharedWith === undefined);
-    // Resolve this module's rename intents to per-table column renames, keyed
-    // by the table's schema-qualified key so the diff can fold them in.  A
-    // rename whose aggregate/context isn't in THIS module is skipped here and
-    // picked up on its owning module's iteration.
-    const renames = resolveRenames(m, renameIntents, schemaOf);
-    // Table steps (renames and moves): a `renameTable` for each of the
-    // target's tables, plus the FK-column renames the cascade implies.  The
-    // column renames join the column-rename list; the table renames feed
-    // `diffSchema` so a renamed or moved table pairs with its new self.
-    const tableRenamePlan = tableStepPlans.get(key)!;
-    const partRenames = partRenamePlan(
-      m,
-      options.renameIntents ?? [],
-      schemaOf,
-      tableStepEnv.recorded,
-    );
-    const allRenames = [...renames, ...tableRenamePlan.columnRenames, ...partRenames.columnRenames];
-    // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
-    // flip with a declared backfill is the safe sequence, not a gate trip.
-    const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
-    const rawSteps = withoutRepointedKeys(
-      diffSchema(diffBaseline, next, allRenames, [
-        ...tableRenamePlan.tableRenames,
-        ...reshapeTableRenames,
-        ...listFieldTableRenames(m, renameIntents, schemaOf),
-        ...partRenames.tableRenames,
-        ...namingFixTableRenames(m, next),
+      const placeRenames = [
+        ...tableStepPlans.get(key)!.tableRenames,
         ...respelledTableRenames(diffBaseline, next),
-      ]),
-      repointedKeys,
-    );
-    const fieldOf = (schema: string | undefined, table: string, column: string) => {
-      for (const ctx of m.contexts) {
-        for (const agg of ctx.aggregates) {
-          if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
-          if (schemaOf(agg, ctx) !== schema) continue;
-          const field = agg.fields.find((f) => columnOf(f) === column);
-          if (field) return `${agg.name}.${field.name}`;
-        }
-      }
-      return undefined;
-    };
-    const sqlOfModule = () =>
-      (options.sqlSteps ?? []).filter((step) => {
-        const mods = blockModules.get(step.migration);
-        if (mods && mods.size > 0) {
-          if (mods.size > 1) {
-            throw new MigrationSqlScopeError(
-              step.migration,
-              [...mods].map((k) => nameOfKey.get(k) ?? k),
-            );
-          }
-          return mods.has(key);
-        }
-        if (contextKeys.length === 1) return contextKeys[0] === key;
-        throw new MigrationSqlScopeError(step.migration, []);
-      });
-    const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
-      applyDestructivePolicy(rawSteps, diffBaseline, {
-        allowDestructive: allow,
-        fieldOf,
-        sqlBefore: () =>
-          sqlOfModule()
-            .filter(
-              (step) =>
-                step.before === true &&
-                !baseline?.appliedDataMigrations?.includes(`${step.migration}#${step.index}`),
-            )
-            .map((step) => step.sql),
-        classifyOnly: options.destructiveRefusals !== undefined,
-        module: m.name,
-        backfills,
-        warnings,
-      });
-    let structuralSteps: MigrationStep[];
-    try {
-      structuralSteps = policy(moduleAllowDestructive, options.warnings);
-    } catch (err) {
-      if (!(err instanceof MigrationDestructiveError) || !options.destructiveRefusals) throw err;
-      options.destructiveRefusals.push(err);
-      // The refused pass already announced its warnings; the re-derivation
-      // would repeat them.
-      structuralSteps = policy(true, undefined);
-    }
-    // After the policy pass: a key between two tables this generation creates
-    // is no change to stored rows.  The frozen backends' renderers have no
-    // `addForeignKey` for one, so their chains keep the inline key.
-    const host = sys.deployables.find((d) => d.name === unit.host);
-    if (host && factsFor(host.platform)?.frozen === false) {
-      structuralSteps = closeForeignKeyCycles(structuralSteps);
-    }
-    // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
-    // the baseline's `appliedDataMigrations` records each emitted key — after
-    // the generation's structural steps, in declaration order.  A
-    // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
-    // instead — the dedupe a new `unique (…)` index needs to run first.  On a
-    // module's Initial generation there is nothing to precede (none of its
-    // tables exist yet), so `before` keeps the trailing position there — one
-    // rule for every backend, including Ecto's per-table initial layout.
-    const applied = new Set(baseline?.appliedDataMigrations ?? []);
-    const sqlForModule = sqlOfModule();
-    const newData: { key: string; sql: string; before?: boolean }[] = [
-      ...sqlForModule.map((step) => ({
-        key: `${step.migration}#${step.index}`,
-        sql: step.sql,
-        before: step.before === true && baseline !== null,
-      })),
-      ...(routedFixups.get(key) ?? []).map((f) => ({
-        key: f.key,
-        sql: f.sql,
-        before: f.before === true && diffBaseline !== null,
-      })),
-      ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
-    ].filter((d) => !applied.has(d.key));
-    // Enum value renames not yet applied to this module.  On its Initial
-    // generation no row exists to remap, so the step is recorded as applied
-    // with no UPDATE; afterwards it runs ahead of the trailing `sql` steps, so
-    // a raw statement of the same generation already sees the new spelling.
-    const enumRenames = (enumRenamesOf.get(key) ?? []).filter(
-      (r) => !applied.has(enumRenameKey(r.intent)),
-    );
-    const enumKeys = enumRenames.map((r) => enumRenameKey(r.intent));
-    if (baseline !== null) {
-      const firstTrailing = newData.findIndex((d) => !d.before);
-      newData.splice(
-        firstTrailing === -1 ? newData.length : firstTrailing,
-        0,
-        ...enumValueRenameUpdates(
-          next,
-          enumRenames.map((r) => r.intent),
-          applied,
-        ),
-      );
-      for (const { intent, jsonPlaces } of enumRenames) {
-        if (jsonPlaces.length === 0) continue;
-        options.warnings?.push({
-          code: "loom.migration-enum-value-unmigrated",
-          module: m.name,
-          message: diagMessage("loom.migration-enum-value-unmigrated", {
-            module: m.name,
-            enumName: intent.enum,
-            from: intent.from,
-            to: intent.to,
-            where: jsonPlaces.join("\n"),
-          }),
-        });
-      }
-    }
-    const callerCopies =
-      host && factsFor(host.platform)?.frozen === false
-        ? callerCopyRenames(baseline, next)
-        : { steps: [], settled: [] };
-    newData.push(...callerCopies.steps);
-    const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
-    judgeBlocksAgainstBaseline(
-      m,
-      baseline,
-      options,
-      sqlForModule,
-      (enumRenamesOf.get(key) ?? []).map((r) => r.intent),
-      structuralSteps,
-      markBlock,
-      {
-        schemaOf,
-        contextSchemaOf,
-        tableStepEnv,
-      },
-    );
-    // B-20b — announce a `unique (…)` landing on a populated table, unless the
-    // author already declared a `sql before` step for this generation.
-    if (options.warnings && !newData.some((d) => d.before)) {
-      options.warnings.push(...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name));
-    }
-    // An enum CHECK losing a member on a populated table is breaking-for-data
-    // unless something says what the stored values become: a not-yet-applied
-    // rename of that value, or any `sql` step of this generation (before the
-    // check or after it — the remapped row satisfies the new check either
-    // way).
-    const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
-    const memberChanges = uncheckedEnumChanges(baseline, next);
-    const uncovered = remapsBySql
-      ? []
-      : [
-          ...enumNarrowings(structuralSteps, baseline, next),
-          ...memberChanges
-            .filter((c) => c.removed.length > 0)
-            .map(
-              (c): EnumNarrowing => ({
-                table: qualifiedName(c.schema, c.table),
-                column: c.column,
-                enumOf: c.enumOf,
-                removed: c.removed,
-                kept: c.kept,
-              }),
-            ),
-        ]
-          .map((n) => ({
-            ...n,
-            removed: n.removed.filter(
-              (v) => !enumRenames.some((r) => r.intent.enum === n.enumOf && r.intent.from === v),
-            ),
-          }))
-          .filter((n) => n.removed.length > 0);
-    if (uncovered.length > 0 && !moduleAllowDestructive) {
-      const offending = structuralSteps.filter(
-        (st) =>
-          st.op === "addCheck" &&
-          uncovered.some(
-            (n) =>
-              n.check === st.check.name && n.table === qualifiedName(st.schema, st.check.table),
-          ),
-      );
-      const refusal = new MigrationEnumNarrowedError(m.name, offending, uncovered);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    }
-    const pendingSql = sqlForModule
-      .filter((st) => !applied.has(`${st.migration}#${st.index}`))
-      .map((st) => st.sql);
-    const jsonPlan = storedJsonPlan(
-      diffBaseline,
-      next,
-      structuralSteps,
-      renames,
-      enumRenames.map((r) => r.intent),
-      pendingSql,
-    );
-    const sharedPlan = sharedTablePlan(
-      diffBaseline,
-      next,
-      structuralSteps,
-      backfills,
-      (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
-      pendingSql,
-    );
-    const steps: MigrationStep[] = stampMembershipTimes(
-      guardActiveMemberships(
-        markConcurrentIndexes(
-          [
-            ...newData.filter((d) => d.before).map(toExec),
-            ...structuralSteps,
-            // A projection new to a recorded chain is filled from current rows.
-            ...(baseline === null || unit.kind !== "context"
-              ? []
-              : [
-                  ...projectionFillSteps(m, structuralSteps, options, allSystemContexts, schemaOf),
-                  ...projectionColumnSteps(
-                    m,
-                    structuralSteps,
-                    options,
-                    allSystemContexts,
-                    schemaOf,
-                  ),
-                ]),
-            ...sharedPlan.steps,
-            ...jsonPlan.steps,
-            ...reshapeComments,
-            ...memberChanges.map(enumMemberComment),
-            ...[...(leaving?.values() ?? [])].map(
-              (comment): MigrationStep => ({ op: "sqlComment", comment }),
-            ),
-            // Recorded so the chain's schema names the key's target where it
-            // now is; without a generation the next diff would replace the key.
-            ...following.comments.map((comment): MigrationStep => ({ op: "sqlComment", comment })),
-            ...newData.filter((d) => !d.before).map(toExec),
-          ],
-          baseline,
-        ),
-      ),
-    );
-    const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
-    // The version is NOT decided here: it belongs to the migration chain,
-    // which numbers a generation when it is recorded (`migration-chain.ts`).
-    // The derivation only says what changed.
-    const name = baseline === null ? "Initial" : describeMigration(steps);
-    // Applied-data ledger (M-T2.3): carry the baseline's keys and record the
-    // ones this generation emits, so a `sql` step / TPH fix-up runs exactly
-    // once across the chain.
-    const appliedOut = [
-      ...new Set([
-        ...(baseline?.appliedDataMigrations ?? []),
-        ...newData.map((d) => d.key),
-        ...enumKeys,
-        ...(unit.kind === "context" ? declared.settled : []),
-        ...callerCopies.settled,
-      ]),
-    ];
-    // Stored events: the log's rows are never rewritten, so a shape under
-    // which an old payload no longer reads is breaking-for-data.
-    const storedNow =
-      unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
-    const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
-    const unreadable = [
-      ...eventCompatibility(storedWas, storedNow),
-      ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
-        (s) =>
-          `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
-      ),
-    ];
-    if (unreadable.length > 0 && !moduleAllowDestructive) {
-      const refusal = new MigrationStoredEventError(m.name, unreadable);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    }
-    const refuse = (
-      code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
-      changes: readonly string[],
-    ): void => {
-      if (changes.length === 0 || moduleAllowDestructive) return;
-      const refusal = new MigrationStoredRowsError(m.name, code, changes);
-      if (!options.destructiveRefusals) throw refusal;
-      options.destructiveRefusals.push(refusal);
-    };
-    refuse("loom.migration-stored-json", jsonPlan.refusals);
-    refuse("loom.migration-shared-table-rows", [
-      ...sharedPlan.refusals,
-      ...sharedColumnRefusals(
-        m,
-        declared.pending,
-        diffBaseline,
-        structuralSteps,
+      ];
+      const declared = pendingRenames(options.renameIntents ?? [], {
+        contexts: m.contexts,
+        baseline: diffBaseline,
         next,
+        tableOf: (agg, ctx) => ({
+          schema: schemaOf(agg, ctx),
+          name: aggregateTableName(agg, ctx.aggregates),
+        }),
+        before: (t) => {
+          const tr = placeRenames.find(
+            (r) =>
+              r.to === t.name &&
+              r.schema === t.schema &&
+              !holds(diffBaseline, t.schema, t.name) &&
+              holds(diffBaseline, renamedFromSchema(r), r.from),
+          );
+          return tr ? { schema: renamedFromSchema(tr), name: tr.from } : t;
+        },
+        tableRenameIntents: options.tableRenameIntents ?? [],
+        recorded: recordedRenames,
+      });
+      const renameIntents = declared.pending.filter((r) => r.sharedWith === undefined);
+      // Resolve this module's rename intents to per-table column renames, keyed
+      // by the table's schema-qualified key so the diff can fold them in.  A
+      // rename whose aggregate/context isn't in THIS module is skipped here and
+      // picked up on its owning module's iteration.
+      const renames = resolveRenames(m, renameIntents, schemaOf);
+      // Table steps (renames and moves): a `renameTable` for each of the
+      // target's tables, plus the FK-column renames the cascade implies.  The
+      // column renames join the column-rename list; the table renames feed
+      // `diffSchema` so a renamed or moved table pairs with its new self.
+      const tableRenamePlan = tableStepPlans.get(key)!;
+      const partRenames = partRenamePlan(
+        m,
+        options.renameIntents ?? [],
         schemaOf,
+        tableStepEnv.recorded,
+      );
+      const allRenames = [
+        ...renames,
+        ...tableRenamePlan.columnRenames,
+        ...partRenames.columnRenames,
+      ];
+      // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
+      // flip with a declared backfill is the safe sequence, not a gate trip.
+      const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
+      const rawSteps = withoutRepointedKeys(
+        diffSchema(diffBaseline, next, allRenames, [
+          ...tableRenamePlan.tableRenames,
+          ...reshapeTableRenames,
+          ...listFieldTableRenames(m, renameIntents, schemaOf),
+          ...partRenames.tableRenames,
+          ...namingFixTableRenames(m, next),
+          ...respelledTableRenames(diffBaseline, next),
+        ]),
+        repointedKeys,
+      );
+      const fieldOf = (schema: string | undefined, table: string, column: string) => {
+        for (const ctx of m.contexts) {
+          for (const agg of ctx.aggregates) {
+            if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
+            if (schemaOf(agg, ctx) !== schema) continue;
+            const field = agg.fields.find((f) => columnOf(f) === column);
+            if (field) return `${agg.name}.${field.name}`;
+          }
+        }
+        return undefined;
+      };
+      const sqlOfModule = () =>
+        (options.sqlSteps ?? []).filter((step) => {
+          const mods = blockModules.get(step.migration);
+          if (mods && mods.size > 0) {
+            if (mods.size > 1) {
+              throw new MigrationSqlScopeError(
+                step.migration,
+                [...mods].map((k) => nameOfKey.get(k) ?? k),
+              );
+            }
+            return mods.has(key);
+          }
+          if (contextKeys.length === 1) return contextKeys[0] === key;
+          throw new MigrationSqlScopeError(step.migration, []);
+        });
+      const policy = (allow: boolean, warnings: MigrationWarning[] | undefined) =>
+        applyDestructivePolicy(rawSteps, diffBaseline, {
+          allowDestructive: allow,
+          fieldOf,
+          sqlBefore: () =>
+            sqlOfModule()
+              .filter(
+                (step) =>
+                  step.before === true &&
+                  !baseline?.appliedDataMigrations?.includes(`${step.migration}#${step.index}`),
+              )
+              .map((step) => step.sql),
+          classifyOnly: options.destructiveRefusals !== undefined,
+          module: m.name,
+          backfills,
+          warnings,
+        });
+      let structuralSteps: MigrationStep[];
+      try {
+        structuralSteps = policy(moduleAllowDestructive, options.warnings);
+      } catch (err) {
+        if (!(err instanceof MigrationDestructiveError) || !options.destructiveRefusals) throw err;
+        options.destructiveRefusals.push(err);
+        // The refused pass already announced its warnings; the re-derivation
+        // would repeat them.
+        structuralSteps = policy(true, undefined);
+      }
+      // After the policy pass: a key between two tables this generation creates
+      // is no change to stored rows.  The frozen backends' renderers have no
+      // `addForeignKey` for one, so their chains keep the inline key.
+      const host = sys.deployables.find((d) => d.name === unit.host);
+      if (host && factsFor(host.platform)?.frozen === false) {
+        structuralSteps = closeForeignKeyCycles(structuralSteps);
+      }
+      // Raw sql steps + ledgered data fix-ups (M-T2.3): emitted exactly once —
+      // the baseline's `appliedDataMigrations` records each emitted key — after
+      // the generation's structural steps, in declaration order.  A
+      // `sql before "…"` step (B-20) is emitted AHEAD of the structural steps
+      // instead — the dedupe a new `unique (…)` index needs to run first.  On a
+      // module's Initial generation there is nothing to precede (none of its
+      // tables exist yet), so `before` keeps the trailing position there — one
+      // rule for every backend, including Ecto's per-table initial layout.
+      const applied = new Set(baseline?.appliedDataMigrations ?? []);
+      const sqlForModule = sqlOfModule();
+      const newData: { key: string; sql: string; before?: boolean }[] = [
+        ...sqlForModule.map((step) => ({
+          key: `${step.migration}#${step.index}`,
+          sql: step.sql,
+          before: step.before === true && baseline !== null,
+        })),
+        ...(routedFixups.get(key) ?? []).map((f) => ({
+          key: f.key,
+          sql: f.sql,
+          before: f.before === true && diffBaseline !== null,
+        })),
+        ...swappedFieldFixups(m, options.renameIntents ?? [], baseline, next, schemaOf),
+      ].filter((d) => !applied.has(d.key));
+      // Enum value renames not yet applied to this module.  On its Initial
+      // generation no row exists to remap, so the step is recorded as applied
+      // with no UPDATE; afterwards it runs ahead of the trailing `sql` steps, so
+      // a raw statement of the same generation already sees the new spelling.
+      const enumRenames = (enumRenamesOf.get(key) ?? []).filter(
+        (r) => !applied.has(enumRenameKey(r.intent)),
+      );
+      const enumKeys = enumRenames.map((r) => enumRenameKey(r.intent));
+      if (baseline !== null) {
+        const firstTrailing = newData.findIndex((d) => !d.before);
+        newData.splice(
+          firstTrailing === -1 ? newData.length : firstTrailing,
+          0,
+          ...enumValueRenameUpdates(
+            next,
+            enumRenames.map((r) => r.intent),
+            applied,
+          ),
+        );
+        for (const { intent, jsonPlaces } of enumRenames) {
+          if (jsonPlaces.length === 0) continue;
+          options.warnings?.push({
+            code: "loom.migration-enum-value-unmigrated",
+            module: m.name,
+            message: diagMessage("loom.migration-enum-value-unmigrated", {
+              module: m.name,
+              enumName: intent.enum,
+              from: intent.from,
+              to: intent.to,
+              where: jsonPlaces.join("\n"),
+            }),
+          });
+        }
+      }
+      const callerCopies =
+        host && factsFor(host.platform)?.frozen === false
+          ? callerCopyRenames(baseline, next)
+          : { steps: [], settled: [] };
+      newData.push(...callerCopies.steps);
+      const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });
+      judgeBlocksAgainstBaseline(
+        m,
+        baseline,
+        options,
+        sqlForModule,
+        (enumRenamesOf.get(key) ?? []).map((r) => r.intent),
+        structuralSteps,
+        markBlock,
+        {
+          schemaOf,
+          contextSchemaOf,
+          tableStepEnv,
+        },
+      );
+      // B-20b — announce a `unique (…)` landing on a populated table, unless the
+      // author already declared a `sql before` step for this generation.
+      if (options.warnings && !newData.some((d) => d.before)) {
+        options.warnings.push(...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name));
+      }
+      // An enum CHECK losing a member on a populated table is breaking-for-data
+      // unless something says what the stored values become: a not-yet-applied
+      // rename of that value, or any `sql` step of this generation (before the
+      // check or after it — the remapped row satisfies the new check either
+      // way).
+      const remapsBySql = sqlForModule.some((st) => !applied.has(`${st.migration}#${st.index}`));
+      const memberChanges = uncheckedEnumChanges(baseline, next);
+      const uncovered = remapsBySql
+        ? []
+        : [
+            ...enumNarrowings(structuralSteps, baseline, next),
+            ...memberChanges
+              .filter((c) => c.removed.length > 0)
+              .map(
+                (c): EnumNarrowing => ({
+                  table: qualifiedName(c.schema, c.table),
+                  column: c.column,
+                  enumOf: c.enumOf,
+                  removed: c.removed,
+                  kept: c.kept,
+                }),
+              ),
+          ]
+            .map((n) => ({
+              ...n,
+              removed: n.removed.filter(
+                (v) => !enumRenames.some((r) => r.intent.enum === n.enumOf && r.intent.from === v),
+              ),
+            }))
+            .filter((n) => n.removed.length > 0);
+      if (uncovered.length > 0 && !moduleAllowDestructive) {
+        const offending = structuralSteps.filter(
+          (st) =>
+            st.op === "addCheck" &&
+            uncovered.some(
+              (n) =>
+                n.check === st.check.name && n.table === qualifiedName(st.schema, st.check.table),
+            ),
+        );
+        const refusal = new MigrationEnumNarrowedError(m.name, offending, uncovered);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
+      const pendingSql = sqlForModule
+        .filter((st) => !applied.has(`${st.migration}#${st.index}`))
+        .map((st) => st.sql);
+      const jsonPlan = storedJsonPlan(
+        diffBaseline,
+        next,
+        structuralSteps,
+        renames,
+        enumRenames.map((r) => r.intent),
         pendingSql,
-      ),
-    ]);
-    const stored = recordedStoredEvents(storedWas, storedNow);
-    const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
-    const stamped: SchemaSnapshot = {
-      ...next,
-      ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
-      ...(stored.length > 0 ? { storedEvents: stored } : {}),
-      ...(streams.length > 0 ? { eventStreams: streams } : {}),
-    };
-    out.push({
-      chain: unit.kind,
-      module: unit.name,
-      storageName,
-      ...(unit.kind === "context" ? { host: unit.host } : {}),
-      ...(unit.kind === "context" ? contextDatabaseField(sys, unit.host, unit.name) : {}),
-      baseline,
-      next: stamped,
-      steps,
-      name,
+      );
+      const sharedPlan = sharedTablePlan(
+        diffBaseline,
+        next,
+        structuralSteps,
+        backfills,
+        (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
+        pendingSql,
+      );
+      const steps: MigrationStep[] = stampMembershipTimes(
+        guardActiveMemberships(
+          keysBehindTheirIndex(
+            markConcurrentIndexes(
+              [
+                ...newData.filter((d) => d.before).map(toExec),
+                ...structuralSteps,
+                // A projection new to a recorded chain is filled from current rows.
+                ...(baseline === null || unit.kind !== "context"
+                  ? []
+                  : [
+                      ...projectionFillSteps(
+                        m,
+                        structuralSteps,
+                        options,
+                        allSystemContexts,
+                        schemaOf,
+                      ),
+                      ...projectionColumnSteps(
+                        m,
+                        structuralSteps,
+                        options,
+                        allSystemContexts,
+                        schemaOf,
+                      ),
+                    ]),
+                ...sharedPlan.steps,
+                ...jsonPlan.steps,
+                ...reshapeComments,
+                ...memberChanges.map(enumMemberComment),
+                ...[...(leaving?.values() ?? [])].map(
+                  (comment): MigrationStep => ({ op: "sqlComment", comment }),
+                ),
+                // Recorded so the chain's schema names the key's target where it
+                // now is; without a generation the next diff would replace the key.
+                ...following.comments.map(
+                  (comment): MigrationStep => ({ op: "sqlComment", comment }),
+                ),
+                ...newData.filter((d) => !d.before).map(toExec),
+              ],
+              baseline,
+            ),
+          ),
+        ),
+      );
+      const storageName = findPrimaryStorageBinding(sys, unit.module, unit.host) ?? "";
+      // The version is NOT decided here: it belongs to the migration chain,
+      // which numbers a generation when it is recorded (`migration-chain.ts`).
+      // The derivation only says what changed.
+      const name = baseline === null ? "Initial" : describeMigration(steps);
+      // Applied-data ledger (M-T2.3): carry the baseline's keys and record the
+      // ones this generation emits, so a `sql` step / TPH fix-up runs exactly
+      // once across the chain.
+      const appliedOut = [
+        ...new Set([
+          ...(baseline?.appliedDataMigrations ?? []),
+          ...newData.map((d) => d.key),
+          ...enumKeys,
+          ...(unit.kind === "context" ? declared.settled : []),
+          ...callerCopies.settled,
+        ]),
+      ];
+      // Stored events: the log's rows are never rewritten, so a shape under
+      // which an old payload no longer reads is breaking-for-data.
+      const storedNow =
+        unit.kind === "context" ? unit.module.contexts.flatMap(storedEventShapes) : [];
+      const storedWas = (unit.kind === "context" && storedBefore.get(unit.name)) || [];
+      const unreadable = [
+        ...eventCompatibility(storedWas, storedNow),
+        ...((unit.kind === "context" && orphaned.get(unit.name)) || []).map(
+          (s) =>
+            `${s}: its events are in the log, and nothing declared reads them. If it was renamed, add the step \`${s} -> <new name>\` to a migration block`,
+        ),
+      ];
+      if (unreadable.length > 0 && !moduleAllowDestructive) {
+        const refusal = new MigrationStoredEventError(m.name, unreadable);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
+      const refuse = (
+        code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+        changes: readonly string[],
+      ): void => {
+        if (changes.length === 0 || moduleAllowDestructive) return;
+        const refusal = new MigrationStoredRowsError(m.name, code, changes);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      };
+      refuse("loom.migration-stored-json", jsonPlan.refusals);
+      refuse("loom.migration-shared-table-rows", [
+        ...sharedPlan.refusals,
+        ...sharedColumnRefusals(
+          m,
+          declared.pending,
+          diffBaseline,
+          structuralSteps,
+          next,
+          schemaOf,
+          pendingSql,
+        ),
+      ]);
+      const stored = recordedStoredEvents(storedWas, storedNow);
+      const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
+      const stamped: SchemaSnapshot = {
+        ...next,
+        ...(appliedOut.length > 0 ? { appliedDataMigrations: appliedOut } : {}),
+        ...(stored.length > 0 ? { storedEvents: stored } : {}),
+        ...(streams.length > 0 ? { eventStreams: streams } : {}),
+      };
+      out.push({
+        chain: unit.kind,
+        module: unit.name,
+        storageName,
+        ...(unit.kind === "context" ? { host: unit.host } : {}),
+        ...(unit.kind === "context" ? contextDatabaseField(sys, unit.host, unit.name) : {}),
+        baseline,
+        next: stamped,
+        steps,
+        name,
+      });
     });
-  }
   for (const [block, e] of blockSpent) {
     if (!e.judged || e.live) continue;
     options.warnings?.push({
@@ -4954,6 +5171,47 @@ function markConcurrentIndexes(
     const key = qkey(s.schema, s.index.table);
     return existing.has(key) && !created.has(key) ? { ...s, concurrently: true } : s;
   });
+}
+
+/** Put each key that names the tenant behind the index it points at: Postgres takes a
+ *  foreign key only to a unique index that is there, and the owner's `(tenant_id, id)`
+ *  is built concurrently, after the transaction, when the owner already holds rows. */
+function keysBehindTheirIndex(steps: readonly MigrationStep[]): MigrationStep[] {
+  const built = new Set(
+    steps.flatMap((s) =>
+      s.op === "addIndex" && s.concurrently && s.index.unique && !s.index.predicate
+        ? [`${qkey(s.schema, s.index.table)} ${s.index.columns.join()}`]
+        : [],
+    ),
+  );
+  const waits = (schema: string | undefined, fk: FKShape): boolean =>
+    fk.tenantColumn !== undefined &&
+    built.has(`${qkey(fk.refSchema ?? schema, fk.refTable)} ${fk.tenantColumn},id`);
+  const late: MigrationStep[] = [];
+  const defer = (table: string, schema: string | undefined, fk: FKShape): void => {
+    late.push({ op: "addForeignKey", table, schema, fk, outsideTransaction: true });
+  };
+  const rest = steps.flatMap((s): MigrationStep[] => {
+    if (s.op === "addForeignKey" && waits(s.schema, s.fk)) {
+      late.push({ ...s, outsideTransaction: true });
+      return [];
+    }
+    if (s.op === "addColumn" && s.fk && waits(s.schema, s.fk)) {
+      const { fk, ...bare } = s;
+      defer(s.table, s.schema, fk!);
+      return [bare];
+    }
+    if (s.op === "createTable") {
+      const { table } = s;
+      const now = table.foreignKeys.filter((fk) => !waits(table.schema, fk));
+      if (now.length === table.foreignKeys.length) return [s];
+      for (const fk of table.foreignKeys)
+        if (waits(table.schema, fk)) defer(table.name, table.schema, fk);
+      return [{ ...s, table: { ...table, foreignKeys: now } }];
+    }
+    return [s];
+  });
+  return late.length === 0 ? [...steps] : [...rest, ...late];
 }
 
 /** Ahead of the one-active-membership index (`AggregateIR.activeUniqueKey`) built on a
@@ -5867,6 +6125,56 @@ function withTenantIndex(
   return tables;
 }
 
+/** Puts the tenant on every row of tenant data, on a live backend: each part's, join
+ *  and value-list table carries its owner's `tenant_id`, and its key to the owner
+ *  includes it.  A row is found by its tenant and its id together, so each of these
+ *  tables with an `id` has a unique `(tenant_id, id)`: a key to it and the conflict
+ *  target of a save both need one. */
+function withRowTenant(tables: TableShape[], ctx: EnrichedBoundedContextIR): TableShape[] {
+  if (columnNamingInForce() === "field-name") return tables;
+  const classes = contextTenantTables(ctx, { tenancy: undefined });
+  for (const t of tables) {
+    const tenancy = classes.get(t.name);
+    if (tenancy?.class !== "tenant") continue;
+    if (tenancy.parentTable !== undefined) {
+      const at = t.columns.findIndex((c) => t.foreignKeys[0]?.column === c.name);
+      t.columns.splice(at, 0, { name: TENANT_COLUMN, type: tenantColumnType(), nullable: false });
+      t.foreignKeys = t.foreignKeys.map((fk, i) =>
+        i === 0 ? { ...fk, tenantColumn: TENANT_COLUMN } : fk,
+      );
+    }
+    if (t.primaryKey.length === 1 && t.primaryKey[0] === "id") uniqueInTenant(t);
+  }
+  return tables;
+}
+
+/** The owner of a child table that carries the tenant has the unique key its
+ *  children's point at, also where only some of its rows are a tenant's (a table
+ *  two subtypes share). */
+function keyOwnersByTenant(tables: readonly TableShape[]): void {
+  for (const t of tables) {
+    for (const fk of t.foreignKeys) {
+      if (fk.tenantColumn === undefined) continue;
+      const owner = tables.find((o) => o.name === fk.refTable && o.schema === t.schema);
+      if (!owner) throw new Error(`internal: the owner table of '${t.name}' is missing`);
+      uniqueInTenant(owner);
+    }
+  }
+}
+
+function uniqueInTenant(t: TableShape): void {
+  const columns = [TENANT_COLUMN, "id"];
+  const existing = t.indexes.find((ix) => !ix.predicate && ix.columns.join() === columns.join());
+  if (existing) existing.unique = true;
+  else
+    t.indexes.push({
+      name: `${t.name}_${columns.join("_")}_idx`,
+      table: t.name,
+      columns,
+      unique: true,
+    });
+}
+
 /** Derive the DB unique index for each `unique (...)` declaration on the
  *  aggregate (uniqueness-and-indexes.md §4.1).  Columns snake-case to their
  *  physical names (validated scalar/id/enum fields — one column each).  A
@@ -5981,7 +6289,7 @@ function stampReshapeMetadata(
   produced: readonly TableShape[],
   pool: readonly AggregateIR[],
   shape: SavingShape,
-  voLookup: VoLookup,
+  types: TypeScope,
 ): void {
   if (agg.persistedAs === "eventLog") return; // stream lives in <ctx>_events
   if (isTphConcrete(agg, pool)) return; // shares the base's table (stamped there)
@@ -5994,8 +6302,7 @@ function stampReshapeMetadata(
       concretes: tphConcretesOf(agg, pool).map((c) => ({
         name: c.name,
         required: ownFieldsOf(c, agg)
-          .filter((f) => !isReferenceCollection(f.type))
-          .flatMap((f) => columnsForField(f, voLookup, agg.name))
+          .flatMap((f) => columnsForField(f, types, "tables", agg.name))
           .filter((m) => !m.column.nullable && m.column.default === undefined)
           .map((m) => m.column.name),
       })),
@@ -6012,15 +6319,8 @@ function stampReshapeMetadata(
 function tableForAggregate(
   agg: AggregateIR,
   ownerModule: string,
-  // REQUIRED — not `= new Map()`.  A `voLookup` that silently defaults to empty
-  // collapses every value-object field to a single `json` column instead of
-  // flattening it, which the relational ORMs (EF/Drizzle/Ecto, all flattened)
-  // then mismatch — a plausible-but-wrong schema with no type error.  Every
-  // caller (`schemaFromModule`) already threads the real lookup, so making it
-  // required removes the silent-degradation path at zero output cost.  Part of
-  // the optional-context-parameter sweep; pinned by
-  // `optional-context-param-sweep.test.ts`.
-  voLookup: VoLookup,
+  /** The owning context, where a value object's leaves are looked up. */
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -6033,8 +6333,7 @@ function tableForAggregate(
   for (const f of agg.fields) {
     // Reference collections (`Target id[]`) lower to a separate join
     // table (see `tableForAssociation`); no column on the owner row.
-    if (isReferenceCollection(f.type)) continue;
-    for (const mapped of columnsForField(f, voLookup, agg.name)) {
+    for (const mapped of columnsForField(f, types, "tables", agg.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -6066,8 +6365,8 @@ function tableForAggregate(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, agg.fields, voLookup),
-        ...enumChecksForFields(tableName, agg.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, agg.fields, types),
+        ...enumChecksForFields(tableName, agg.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -6084,31 +6383,25 @@ function tphTableForAggregate(
   base: AggregateIR,
   pool: readonly AggregateIR[],
   ownerModule: string,
-  // REQUIRED — see `tableForAggregate` for why a defaulted-empty `voLookup`
-  // silently misshapes value-object columns.
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
 ): TableShape {
   const tableName = tableNameFor(base.name);
-  const kindField: FieldIR = {
-    name: "kind",
-    type: { kind: "primitive", name: "string" },
-    optional: false,
-  } as FieldIR;
   // A childless base's table carries no `kind` column — see `isDiscriminatedTphBase`.
   const columns: ColumnShape[] = [
     { name: "id", type: idColumnType(), nullable: false },
-    ...(isDiscriminatedTphBase(base, pool) ? [mapField(kindField).column] : []),
+    ...(isDiscriminatedTphBase(base, pool)
+      ? [{ name: "kind", type: { kind: "text" as const }, nullable: false }]
+      : []),
   ];
   const foreignKeys: FKShape[] = [];
   const indexes: IndexShape[] = uniqueIndexesFor(base, tableName);
   const seen = new Set(columns.map((c) => c.name));
 
   const pushField = (f: FieldIR, forceNullable: boolean): void => {
-    if (isReferenceCollection(f.type)) return;
-    for (const mapped of columnsForField(f, voLookup, base.name)) {
+    for (const mapped of columnsForField(f, types, "tables", base.name)) {
       if (seen.has(mapped.column.name)) continue;
       seen.add(mapped.column.name);
       const column = forceNullable ? { ...mapped.column, nullable: true } : mapped.column;
@@ -6132,8 +6425,8 @@ function tphTableForAggregate(
   const derivedChecks: DerivedCheck[] = [];
   for (const f of base.fields) pushField(f, false);
   stampCapabilityColumns(base, columns);
-  derivedChecks.push(...checksForFields(tableName, base.fields, voLookup));
-  derivedChecks.push(...enumChecksForFields(tableName, base.fields, voLookup, enumLookup));
+  derivedChecks.push(...checksForFields(tableName, base.fields, types));
+  derivedChecks.push(...enumChecksForFields(tableName, base.fields, types, enumLookup));
   for (const concrete of tphConcretesOf(base, pool)) {
     const own = ownFieldsOf(concrete, base);
     for (const f of own) pushField(f, true);
@@ -6145,11 +6438,11 @@ function tphTableForAggregate(
     // (only rows of this `kind` must carry it, and the check has no discriminator
     // to condition on).  `finalizeChecks` drops any check whose columns lost the
     // by-name de-duplication above.
-    derivedChecks.push(...checksForFields(tableName, own, voLookup));
+    derivedChecks.push(...checksForFields(tableName, own, types));
     // A TPH concrete's enum column is forced nullable for the shared table's
     // sake, so the check gains its `IS NULL OR …` arm in `finalizeChecks` —
     // which is right: a row of another `kind` leaves the column null.
-    derivedChecks.push(...enumChecksForFields(tableName, own, voLookup, enumLookup));
+    derivedChecks.push(...enumChecksForFields(tableName, own, types, enumLookup));
     // A `unique (…)` the CONCRETE declares itself (not one inherited from the
     // base, which `uniqueIndexesFor(base, …)` above already emitted as one
     // hierarchy-wide index) lands on the shared table too — partial on the
@@ -6187,9 +6480,7 @@ function tableForPart(
   part: EntityPartIR,
   parent: AggregateIR,
   ownerModule: string,
-  // REQUIRED — see `tableForAggregate` for why a defaulted-empty `voLookup`
-  // silently misshapes value-object columns.
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -6229,8 +6520,7 @@ function tableForPart(
   ];
 
   for (const f of part.fields) {
-    if (isReferenceCollection(f.type)) continue;
-    for (const mapped of columnsForField(f, voLookup, part.name)) {
+    for (const mapped of columnsForField(f, types, "tables", part.name)) {
       columns.push(mapped.column);
       if (!mapped.fkRefTable) continue;
       foreignKeys.push({
@@ -6257,8 +6547,8 @@ function tableForPart(
     indexes,
     checks: finalizeChecks(
       [
-        ...checksForFields(tableName, part.fields, voLookup),
-        ...enumChecksForFields(tableName, part.fields, voLookup, enumLookup),
+        ...checksForFields(tableName, part.fields, types),
+        ...enumChecksForFields(tableName, part.fields, types, enumLookup),
       ],
       columns,
     ),
@@ -6313,25 +6603,6 @@ function tableForAssociation(
   };
 }
 
-/** Flatten a value object's fields into bare child-table columns (no field
- *  prefix at the top level, `<vf>_<sub>` for a nested VO), matching the
- *  Drizzle value-collection child table the schema emitter lays down. */
-function valueObjectChildColumns(
-  prefix: string,
-  voFields: readonly FieldIR[],
-  voLookup: VoLookup,
-): ColumnShape[] {
-  return voFields.flatMap((vf): ColumnShape[] => {
-    const name = leafColumn(prefix, vf);
-    const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    const optional = vf.optional || vf.type.kind === "optional";
-    if (base.kind === "valueobject") {
-      return valueObjectChildColumns(name, voLookup.get(base.name) ?? [], voLookup);
-    }
-    return [{ name, type: mapTypeToColumn(base).type, nullable: optional }];
-  });
-}
-
 /** The id-less child table for a value-object array field: owner FK +
  *  `ordinal` + the value object's flattened columns, keyed by
  *  `(parentFk, ordinal)`.  Tagged `valueCollection` so Phoenix skips it
@@ -6340,7 +6611,7 @@ function valueCollectionTableShape(
   vc: ValueCollectionIR,
   parentAgg: AggregateIR,
   ownerModule: string,
-  voLookup: VoLookup,
+  types: TypeScope,
   // REQUIRED, same reason: a defaulted-empty enum lookup would silently emit
   // NO `enumValues` CHECK, which is exactly the silent gap this closes.
   enumLookup: EnumLookup,
@@ -6353,19 +6624,19 @@ function valueCollectionTableShape(
     ? tableNameFor(partName)
     : tableNameFor(ownerAggName ?? parentAgg.name);
   const idType = idColumnType();
-  const elementFields = voLookup.get(vc.voName) ?? [];
+  const elementFields = findValueObjectInScope(types, vc.voName)?.fields ?? [];
   const columns: ColumnShape[] = [
     { name: vc.parentFk, type: idType, nullable: false },
     { name: "ordinal", type: { kind: "int" }, nullable: false },
-    ...valueObjectChildColumns("", elementFields, voLookup),
+    ...elementColumns(vc.voName, types).map(columnShape),
   ];
   // The ELEMENT value object is never absent — a row IS an element — so the
   // root node gets no check (`nodeOptional: false`); an OPTIONAL value object
   // nested inside it flattens into the same nullable-columns shape as anywhere
   // else and does.
   const derivedChecks: DerivedCheck[] = [];
-  valueObjectChecks(vc.childTable, "", elementFields, voLookup, false, derivedChecks);
-  derivedChecks.push(...enumChecksForFields(vc.childTable, elementFields, voLookup, enumLookup));
+  valueObjectChecks(vc.childTable, "", elementFields, types, false, derivedChecks);
+  derivedChecks.push(...enumChecksForFields(vc.childTable, elementFields, types, enumLookup));
   return {
     name: vc.childTable,
     ownerModule,
@@ -6405,92 +6676,58 @@ type RefContext = { refContext?: string };
 const refContextOf = (m: MappedColumn): RefContext =>
   m.fkRefContext === undefined ? {} : { refContext: m.fkRefContext };
 
-/** VO name → its field list, so a value-object field can be flattened into
- *  the parent table's columns rather than collapsed to one `json` column. */
-type VoLookup = ReadonlyMap<string, readonly FieldIR[]>;
-
 /** Enum name → its declared member list.  An enum persists as `TEXT`, so
- *  `mapTypeToColumn` erases which enum a column came from and the value set
+ *  `storedColumns` erases which enum a column came from and the value set
  *  never reached the schema — which is why narrowing one produced no migration
  *  (see {@link CheckKind} `enumValues`).  This lookup is what lets the table
  *  builders turn the set back into a `CHECK`. */
 type EnumLookup = ReadonlyMap<string, readonly string[]>;
 
-/** The migration column(s) a field contributes.  A value-object field
- *  destructures into one column per (recursively-flattened) VO field — the
- *  standard DDD shape the Drizzle / EF ORMs already query — each tagged with
- *  the originating field's `voGroup` so Phoenix can regroup them into a
- *  single `:map`.  Every other field is one column (`mapField`). */
-function columnsForField(f: FieldIR, voLookup: VoLookup, ownerName: string): MappedColumn[] {
-  const optional = f.optional || f.type.kind === "optional";
-  const base = f.type.kind === "optional" ? f.type.inner : f.type;
-  if (base.kind === "valueobject") {
-    const voFields = voLookup.get(base.name);
-    if (voFields) {
-      return flattenValueObject(
-        columnOf(f),
-        voFields,
-        optional,
-        columnOf(f),
-        voLookup,
-        base.context,
-      );
-    }
+/** The migration columns of a field: its stored columns (`storedColumns`), each
+ *  leaf of a value object tagged with the field's column (`voGroup`), and each
+ *  reference with the table it points at. */
+function columnsForField(
+  f: FieldIR,
+  types: TypeScope,
+  lists: ListPlace,
+  ownerName: string,
+): MappedColumn[] {
+  // A list of value objects lives in its own child table: the row holds a
+  // stand-in that names it, which no backend creates (`valueArrayChildTable`).
+  if (lists !== "row" && isValueCollectionType(f.type)) {
+    const [stored] = storedColumns(f, types, "row");
+    const column = columnShape(stored!);
+    return [{ column: { ...column, valueArrayChildTable: fieldTableName(ownerName, f.name) } }];
   }
-  // Value-object *array* (`charges: Money[]`): a parent stand-in column
-  // tagged with the id-less child table the elements live in.  Relational
-  // backends skip the column (the child table holds the rows); Phoenix
-  // renders the `array(json)` column as `{:array, :map}`.
-  if (isValueCollectionType(f.type)) {
-    return [
-      {
-        column: {
-          name: columnOf(f),
-          type: { kind: "array", inner: { kind: "json" } },
-          nullable: optional,
-          valueArrayChildTable: fieldTableName(ownerName, f.name),
-        },
+  return storedColumns(f, types, lists).map((c): MappedColumn => {
+    const enumOf = enumStoredBy(c.type);
+    const addColumnDefault = c.path.length === 0 ? addColumnDefaultFor(f) : undefined;
+    return {
+      column: {
+        ...columnShape(c),
+        ...(c.path.length > 0 ? { voGroup: columnOf(f) } : {}),
+        ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
+        ...(enumOf !== undefined ? { enumOf } : {}),
       },
-    ];
-  }
-  return [mapField(f)];
+      ...reference(c),
+    };
+  });
 }
 
-function flattenValueObject(
-  prefix: string,
-  voFields: readonly FieldIR[],
-  optional: boolean,
-  group: string,
-  voLookup: VoLookup,
-  /** The context declaring the value object, where that is not the owner's: an
-   *  id its fields name bare is of that context. */
-  home?: string,
-): MappedColumn[] {
-  return voFields.flatMap((vf): MappedColumn[] => {
-    const name = leafColumn(prefix, vf);
-    const vfOptional = optional || vf.optional || vf.type.kind === "optional";
-    const vfBase = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    if (vfBase.kind === "valueobject") {
-      const inner = voLookup.get(vfBase.name);
-      if (inner)
-        return flattenValueObject(name, inner, vfOptional, group, voLookup, vfBase.context ?? home);
-    }
-    const { type, fkRefTable, fkRefContext = home } = mapTypeToColumn(vfBase);
-    const enumOf = enumStoredBy(vfBase);
-    return [
-      {
-        column: {
-          name,
-          type,
-          nullable: vfOptional,
-          voGroup: group,
-          ...(enumOf !== undefined ? { enumOf } : {}),
-        },
-        fkRefTable,
-        ...(fkRefTable !== undefined && fkRefContext !== undefined ? { fkRefContext } : {}),
-      },
-    ];
-  });
+function columnShape(c: StoredColumn): ColumnShape {
+  return { name: c.column, type: c.columnType, nullable: c.nullable };
+}
+
+/** The table a stored column refers to, and the context that declares it.  An
+ *  `unchecked` reference is a plain column: no foreign key. */
+function reference(c: StoredColumn): Pick<MappedColumn, "fkRefTable" | "fkRefContext"> {
+  const { type } = c;
+  if (type.kind !== "id" || type.unchecked) return {};
+  const fkRefContext = type.context ?? c.home;
+  return {
+    fkRefTable: tableNameFor(type.targetName),
+    ...(fkRefContext !== undefined ? { fkRefContext } : {}),
+  };
 }
 
 /** `(a IS NULL AND b IS NULL AND o IS NULL) OR (a IS NOT NULL AND b IS NOT
@@ -6509,7 +6746,7 @@ function nullConsistentSql(columns: readonly string[], optional: readonly string
  *  value-object field, and return that node's REQUIRED leaf columns (the ones
  *  that must be present whenever the node is).
  *
- *  The flatten in {@link flattenValueObject} makes a VO's leaves N independent
+ *  The flatten in `storedColumns` makes a VO's leaves N independent
  *  nullable columns; the backends then read the group atomically, so a
  *  partially-null row crashes java's compact constructor and silently
  *  malforms node's / python's VO (audit P9, measured on a Hibernate 7 + H2
@@ -6543,7 +6780,7 @@ function valueObjectChecks(
   table: string,
   prefix: string,
   voFields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
   nodeOptional: boolean,
   out: DerivedCheck[],
 ): { required: string[]; all: string[] } {
@@ -6553,11 +6790,12 @@ function valueObjectChecks(
     const name = leafColumn(prefix, vf);
     const vfOptional = vf.optional || vf.type.kind === "optional";
     const base = vf.type.kind === "optional" ? vf.type.inner : vf.type;
-    const inner = base.kind === "valueobject" ? voLookup.get(base.name) : undefined;
+    const inner =
+      base.kind === "valueobject" ? findValueObjectInScope(types, base.name)?.fields : undefined;
     if (inner) {
       // An optional nested VO owns its own group (it may be absent while the
       // parent is present); a required one folds into the parent's.
-      const nested = valueObjectChecks(table, name, inner, voLookup, vfOptional, out);
+      const nested = valueObjectChecks(table, name, inner, types, vfOptional, out);
       if (!vfOptional) required.push(...nested.required);
       all.push(...nested.all);
       continue;
@@ -6622,7 +6860,7 @@ interface DerivedCheck {
 function checksForFields(
   table: string,
   fields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
 ): DerivedCheck[] {
   const out: DerivedCheck[] = [];
   for (const f of fields) {
@@ -6630,9 +6868,9 @@ function checksForFields(
     const optional = f.optional || f.type.kind === "optional";
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
     if (base.kind !== "valueobject") continue;
-    const voFields = voLookup.get(base.name);
+    const voFields = findValueObjectInScope(types, base.name)?.fields;
     if (!voFields) continue;
-    valueObjectChecks(table, columnOf(f), voFields, voLookup, optional, out);
+    valueObjectChecks(table, columnOf(f), voFields, types, optional, out);
   }
   return out;
 }
@@ -6650,7 +6888,7 @@ function sqlStringLiteral(v: string): string {
  *  with `"skill" IS NULL OR …` when the column is nullable (SQL `IN` against
  *  NULL is UNKNOWN, which a CHECK treats as satisfied — but spelling the null
  *  arm keeps the constraint readable and its intent explicit).  Recurses into
- *  FLATTENED value objects through `voLookup`, so an enum inside an embedded
+ *  FLATTENED value objects through the type scope, so an enum inside an embedded
  *  VO (`shipTo: Address?` with `Address { country: Country }` →
  *  `ship_to_country`) is covered on the same terms as a top-level one.
  *
@@ -6671,7 +6909,7 @@ function sqlStringLiteral(v: string): string {
 function enumChecksForFields(
   table: string,
   fields: readonly FieldIR[],
-  voLookup: VoLookup,
+  types: TypeScope,
   enumLookup: EnumLookup,
   prefix = "",
 ): DerivedCheck[] {
@@ -6681,8 +6919,8 @@ function enumChecksForFields(
     const base = f.type.kind === "optional" ? f.type.inner : f.type;
     const column = leafColumn(prefix, f);
     if (base.kind === "valueobject") {
-      const voFields = voLookup.get(base.name);
-      if (voFields) out.push(...enumChecksForFields(table, voFields, voLookup, enumLookup, column));
+      const voFields = findValueObjectInScope(types, base.name)?.fields;
+      if (voFields) out.push(...enumChecksForFields(table, voFields, types, enumLookup, column));
       continue;
     }
     if (base.kind !== "enum") continue;
@@ -6715,9 +6953,7 @@ function finalizeChecks(
 ): CheckShape[] | undefined {
   // NULLABLE columns only.  A check over columns the table already declares
   // `NOT NULL` is the tautology `NOT NULL AND NOT NULL`, so it would be pure
-  // DDL noise — this is the safety net under "optional VO nodes only", and it
-  // also catches the shapes where a builder derives nullability differently
-  // from `flattenValueObject` (the value-collection child table does).
+  // DDL noise — this is the safety net under "optional VO nodes only".
   const present = new Map(columns.filter(isDiffableColumn).map((c) => [c.name, c] as const));
   const seen = new Set<string>();
   const checks: CheckShape[] = [];
@@ -6758,23 +6994,6 @@ function finalizeChecks(
   return checks.length > 0 ? checks : undefined;
 }
 
-function mapField(f: FieldIR): MappedColumn {
-  const { type, fkRefTable, fkRefContext } = mapTypeToColumn(f.type);
-  const addColumnDefault = addColumnDefaultFor(f);
-  const enumOf = enumStoredBy(f.type);
-  return {
-    column: {
-      name: columnOf(f),
-      type,
-      nullable: f.optional,
-      ...(addColumnDefault !== undefined ? { addColumnDefault, default: addColumnDefault } : {}),
-      ...(enumOf !== undefined ? { enumOf } : {}),
-    },
-    fkRefTable,
-    ...(fkRefContext !== undefined ? { fkRefContext } : {}),
-  };
-}
-
 /** Render a field's declared default (`status: string = "pending"`) as a
  *  Postgres scalar literal for the **add-column diff**, or undefined when the
  *  field has no default or the default is outside the literal subset a column
@@ -6796,63 +7015,6 @@ function addColumnDefaultFor(f: FieldIR): string | undefined {
   return renderSqlScalarExpr(f.default, {
     columnFor: () => undefined, // unreachable: the predicate admits no column ref
   });
-}
-
-function mapTypeToColumn(t: TypeIR): {
-  type: ColumnType;
-  fkRefTable?: string;
-  fkRefContext?: string;
-} {
-  switch (t.kind) {
-    case "primitive":
-      return { type: primitiveColumnType(t.name) };
-    case "id":
-      return {
-        type: idColumnType(),
-        // An `unchecked` reference is a plain column: no foreign key.
-        ...(t.unchecked
-          ? {}
-          : {
-              fkRefTable: tableNameFor(t.targetName),
-              ...(t.context !== undefined ? { fkRefContext: t.context } : {}),
-            }),
-      };
-    case "enum":
-      return { type: { kind: "text" } };
-    case "valueobject":
-    case "entity":
-      return { type: { kind: "json" } };
-    case "array": {
-      const inner = mapTypeToColumn(t.element);
-      return { type: { kind: "array", inner: inner.type } };
-    }
-    case "optional":
-      return mapTypeToColumn(t.inner);
-    case "action":
-    case "slot":
-      throw new Error(
-        "mapTypeToColumn: 'slot' type is UI-only and should not reach the migrations builder.",
-      );
-    case "genericInstance":
-      throw new Error(
-        `mapTypeToColumn: generic carrier '${t.ctor}' is not emittable yet (P3b); IR-validate should have rejected it.`,
-      );
-    case "union":
-    case "none":
-      throw new Error(
-        `mapTypeToColumn: discriminated unions are not emittable yet (P4); IR-validate should have rejected '${t.kind}'.`,
-      );
-  }
-}
-
-/** A primitive's column, read off the `Codec` fact (`src/ir/enrich/codec.ts`):
- *  `money` is the bounded `NUMERIC(19,4)`, a plain `decimal` unbounded, `date`
- *  a calendar `date`, `File` the JSONB reference.  A copy of the column on the
- *  generated ORM model must agree with it. */
-function primitiveColumnType(name: PrimitiveName): ColumnType {
-  if (name === "duration")
-    throw new Error("migrations-builder: 'duration' is expression-only and has no column");
-  return scalarCodec(name).column;
 }
 
 function idColumnType(): ColumnType {

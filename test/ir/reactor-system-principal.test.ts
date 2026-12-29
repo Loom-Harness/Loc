@@ -387,7 +387,7 @@ describe("currentUser.isSystem — the language surface", () => {
   it("reserves `operatingTenant` in a system with tenancy, on every platform", async () => {
     const src = (tenancy: string, platform: string) => `
 system S {
-  user { id: string  tenantId: string  operatingTenant: string }
+  user { id: string  tenantId: Org id  operatingTenant: string }
   subdomain D { ${tenancy}
     context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } }
   }
@@ -414,7 +414,7 @@ system S {
  *  that reads a tenant-owned aggregate. */
 const timer = (read: "scoped" | "anyTenant" | "findScoped" | "findAnyTenant") => `
 system Sweeper {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     tenancy using Organization
@@ -434,9 +434,9 @@ system Sweeper {
           ${
             read === "scoped" || read === "anyTenant"
               ? `let js = Job.all(ByCode("x"))${read === "anyTenant" ? " ignoring tenantOwned" : ""}
-          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenantId { send CloseJob { id: j.id } }" : "send CloseJob { id: j.id }"} }`
+          for j in js { ${read === "anyTenant" ? "with currentTenant = j.tenant { send CloseJob { id: j.id } }" : "send CloseJob { id: j.id }"} }`
               : `let j = Job.find(ByCode("x"))${read === "findAnyTenant" ? " ignoring tenantOwned" : ""}
-          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenantId { send CloseJob { id: k.id } }" : "send CloseJob { id: k.id }"} }`
+          if let k = j { ${read === "findAnyTenant" ? "with currentTenant = k.tenant { send CloseJob { id: k.id } }" : "send CloseJob { id: k.id }"} }`
           }
         }
       }
@@ -545,7 +545,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
 
   it("accepts an `if let` source widened with `ignoring tenantOwned`", async () => {
     const body = `if let j = Job.find(ByCode("x")) ignoring tenantOwned {
-            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
+            with currentTenant = j.tenant { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -553,7 +553,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   it("judges an `if let` over a bound local by the read that bound it", async () => {
     const body = `let x = Job.find(ByCode("x")) ignoring tenantOwned
           if let j = x {
-            with currentTenant = j.tenantId { send CloseJob { id: j.id } }
+            with currentTenant = j.tenant { send CloseJob { id: j.id } }
           }`;
     expect(await hits(withBody(body))).toEqual([]);
   });
@@ -569,7 +569,7 @@ describe("loom.timer-tenant-read reads every read form", () => {
   it("accepts a read inside `with currentTenant`", async () => {
     const body = `let all = Job.all(ByCode("x")) ignoring tenantOwned
           for o in all {
-            with currentTenant = o.tenantId {
+            with currentTenant = o.tenant {
               let js = Job.all(ByCode("y"))
               for j in js { send CloseJob { id: j.id } }
             }

@@ -30,6 +30,7 @@ export type {
 // the structural-typing aid without resorting to `as-unknown-as`
 // casts.
 export {
+  mkDecimalSize,
   mkIdType,
   mkNamedType,
   mkParameter,
@@ -133,6 +134,7 @@ export {
   sendRoute,
   sendStmt,
   singletonProjection,
+  sizeArgs,
   targetFields,
   thisRef,
   withStmt,

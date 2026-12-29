@@ -51,9 +51,8 @@ import {
   applySharedSchema,
   ensureDatabase,
   fingerprintDiff,
-  onNode,
+  onPython,
   schemaFingerprint,
-  withoutNodeOnlyParts,
 } from "./shared-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { signIns } from "./principals.mjs";
@@ -107,7 +106,7 @@ const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
 // a mismatch simply primes a second warm tree next to the first. Any failure in
 // the reuse path falls back to a plain, self-contained full compile for that case.
 /** `shared`: the shared-schema leg (shared-schema.mjs) — each case boots on the
- *  schema the same model's node migrations create, and the elixir migrations
+ *  schema the same model's python migrations create, and the elixir migrations
  *  must create the identical schema. */
 const SHARED_SCHEMA = process.env.LOOM_BH_ELIXIR_SCHEMA === "shared";
 
@@ -362,12 +361,12 @@ export async function run() {
 `;
 }
 
-/** The shared-schema leg's migrate step: the node variant's chain creates the
+/** The shared-schema leg's migrate step: the python variant's chain creates the
  *  database this app boots on, and this app's own `ecto.migrate` into a second
  *  database must create the identical catalog. */
-async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
-  const manifests = walk(nodeGenDir, (p) => p.endsWith(join("migrations", "chains.json")));
-  if (manifests.length !== 1) throw new Error(`shared-schema: expected one node project, found ${manifests.length}`);
+async function sharedSchemaMigrate(sharedGenDir, deplDir, pgUrl, menv) {
+  const manifests = walk(sharedGenDir, (p) => p.endsWith(join("migrations", "chains.json")));
+  if (manifests.length !== 1) throw new Error(`shared-schema: expected one python project, found ${manifests.length}`);
   await applySharedSchema(dirname(dirname(manifests[0])), pgUrl);
   const ectoUrl = new URL(pgUrl);
   ectoUrl.pathname = `${ectoUrl.pathname}_ecto`;
@@ -376,7 +375,7 @@ async function sharedSchemaMigrate(nodeGenDir, deplDir, pgUrl, menv) {
   const ectoDatabaseUrl = ectoUrl.toString().replace(/^postgresql:/, "ecto:");
   execFileSync("mix", ["ecto.migrate"], { cwd: deplDir, stdio: "pipe", env: menv({ DATABASE_URL: ectoDatabaseUrl }) });
   const ecto = await schemaFingerprint(ectoUrl.toString());
-  const diff = fingerprintDiff(withoutNodeOnlyParts(await schemaFingerprint(pgUrl), ecto), ecto);
+  const diff = fingerprintDiff(await schemaFingerprint(pgUrl), ecto);
   if (diff.length > 0) {
     throw new Error(`shared-schema: the elixir migrations create a different schema than the shared one (- shared, + ecto):\n${diff.join("\n")}`);
   }
@@ -416,10 +415,10 @@ function prepareCase(c) {
     await runCli(["scaffold", srcPath, "-o", genDir]);
     await runCli(["generate", "system", srcPath, "-o", genDir]);
     if (SHARED_SCHEMA) {
-      const nodeSrc = join(workDir, "system-node.ddd");
-      writeCaseSource(nodeSrc, onNode(c.source), c.locales);
-      await runCli(["scaffold", nodeSrc, "-o", `${genDir}-node`]);
-      await runCli(["generate", "system", nodeSrc, "-o", `${genDir}-node`]);
+      const sharedSrc = join(workDir, "system-shared.ddd");
+      writeCaseSource(sharedSrc, onPython(c.source), c.locales);
+      await runCli(["scaffold", sharedSrc, "-o", `${genDir}-shared`]);
+      await runCli(["generate", "system", sharedSrc, "-o", `${genDir}-shared`]);
     }
   })();
   done.catch(() => {});
@@ -584,7 +583,7 @@ async function runCase(c) {
       // 2nd case collides.  ecto.create ensured the DB exists first.
       const pgUrl = DATABASE_URL.replace("ecto://", "postgresql://");
       await resetDatabase(pgUrl);
-      if (SHARED_SCHEMA) await sharedSchemaMigrate(`${genDir}-node`, deplDir, pgUrl, menv);
+      if (SHARED_SCHEMA) await sharedSchemaMigrate(`${genDir}-shared`, deplDir, pgUrl, menv);
       else execFileSync("mix", ["ecto.migrate"], { cwd: deplDir, stdio: "pipe", env: menv() });
 
       // Nothing may still be listening on PORT: `waitForPort` below cannot tell
@@ -639,7 +638,7 @@ async function runCase(c) {
     await stopServer(server);
     await fakes?.stop();
     rmSync(genDir, { recursive: true, force: true });
-    rmSync(`${genDir}-node`, { recursive: true, force: true });
+    rmSync(`${genDir}-shared`, { recursive: true, force: true });
   }
 }
 
@@ -657,7 +656,7 @@ const allCases = [...(await featureCases("vanilla", "elixir", WORK, "elixir")), 
 const corpus = SHARED_SCHEMA ? sharedSchemaCases(allCases) : allCases;
 
 /** The shared-schema leg's cases: every case but the tracked expected failures,
- *  each generated once more on node in `runCase`. */
+ *  each generated once more on python in `runCase`. */
 function sharedSchemaCases(cases) {
   const out = [];
   const tracked = [];
@@ -668,16 +667,10 @@ function sharedSchemaCases(cases) {
       tracked.push(c.name);
       continue;
     }
-    // Node keeps a change-audited aggregate's trail in `audit_entries`, this
-    // backend in `audit_records`: the two share no schema for it (#7821).
-    if (/\bchangeAudited\b/.test(c.source)) {
-      tracked.push(c.name);
-      continue;
-    }
     out.push(c);
   }
   process.stdout.write(
-    `shared-schema: ${out.length} case(s) run on the node schema; ${tracked.length} case(s) left to the main leg (tracked expected failures, change-audited)\n`,
+    `shared-schema: ${out.length} case(s) run on the shared schema; ${tracked.length} case(s) left to the main leg (tracked expected failures)\n`,
   );
   return out;
 }

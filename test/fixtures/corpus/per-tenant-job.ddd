@@ -11,7 +11,7 @@
 // The deployable platform is substituted per leg.
 system PerTenantJob {
   roles { clerk }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Books {

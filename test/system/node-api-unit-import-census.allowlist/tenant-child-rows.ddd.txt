@@ -1,0 +1,3 @@
+tenant-child-rows.ddd d/depot-api/routes.ts repository depot/order.repository
+tenant-child-rows.ddd d/depot-api/routes.ts repository depot/org.repository
+tenant-child-rows.ddd d/depot-api/routes.ts repository depot/truck.repository

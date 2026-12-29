@@ -1,0 +1,63 @@
+// One event log, two kinds of stream: the tenant-owned aggregate `Ledger` and the
+// workflow `Track` both store the tenant of an event in the log's one `tenant_id`.
+// Both are written, and each is read by its own tenant alone.
+//
+// The deployable platform is substituted per leg.
+system EsTenantMixedLog {
+  user { id: string  tenantId: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    tenancy using Org
+    context Dir has handlers { aggregate Org is optimisticallyConcurrent { name: string }
+      seed default raw { Org { id: "00000000-0000-4000-8000-0000000000a1", name: "A" } Org { id: "00000000-0000-4000-8000-0000000000b1", name: "B" } } }
+    context Books has multitenancy, handlers {
+      event Opened { ledger: Ledger id  owner: string }
+      event Noted { ledger: Ledger id }
+      aggregate Ledger persistedAs: eventLog {
+        owner: string
+        notes: int
+        create open(owner: string) { emit Opened { ledger: id, owner: owner } }
+        operation note() { emit Noted { ledger: id } }
+        apply(e: Opened) { owner := e.owner  notes := 0 }
+        apply(e: Noted) { notes := notes + 1 }
+      }
+      event Tracked { ledger: Ledger id }
+      workflow Track persistedAs: eventLog {
+        ledger: Ledger id
+        seen: int
+        create(e: Opened) by e.ledger { emit Tracked { ledger: e.ledger } }
+        on(e: Noted) by e.ledger { emit Tracked { ledger: e.ledger } }
+        apply(e: Tracked) { ledger := e.ledger  seen := seen + 1 }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource r1 { for: Dir, kind: state, use: pg }
+  resource r2 { for: Books, kind: eventLog, use: pg }
+  deployable d { platform: __PLATFORM__ contexts: [Dir, Books] dataSources: [r1, r2] serves: A port: 4000 auth: required tenant: user.tenantId }
+  test e2e "an aggregate and a workflow of one log each keep to their tenant" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let l = A.openLedger(owner: "ann")
+    settle
+    A.noteLedger(id: l.id)
+    settle
+    expect(A.getLedgerById(id: l.id).notes).toBe(1)
+    expect(A.listLedgers().count()).toBe(1)
+    expect(A.ledgerEvents(id: l.id).items.count()).toBe(2)
+    expect(A.listTrackInstances().items.count()).toBe(1)
+    expect(A.getTrackInstance(id: l.id).seen).toBe(2)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b1" }
+    expect(A.listTrackInstances().items.count()).toBe(0)
+    expect(A.getTrackInstance(id: l.id)).toThrow(404)
+    expect(A.listLedgers().count()).toBe(0)
+    expect(A.noteLedger(id: l.id)).toThrow(404)
+    expect(A.getLedgerById(id: l.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Ledger { plural: Ledgers }
+  term Track { plural: Tracks }
+}

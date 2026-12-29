@@ -10,7 +10,7 @@
 // creator cannot read the row back.
 system TenancyRegistryDocument {
   roles { founder support clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

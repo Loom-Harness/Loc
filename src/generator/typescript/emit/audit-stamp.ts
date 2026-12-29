@@ -393,7 +393,7 @@ function renderAggregateStamps(
   const tenantlessGuard =
     tenant?.kind === "column"
       ? [
-          `  if (!ctx?.currentUser && (row.${tenant.field} == null || row.${tenant.field} === "")) {`,
+          `  if (!ctx?.currentUser && row.${tenant.field} == null) {`,
           `    throw new ${T.ForbiddenError}(${JSON.stringify(tenantlessWriteMessage(tenant.field))});`,
           "  }",
         ]

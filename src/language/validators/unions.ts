@@ -18,6 +18,7 @@ import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Model, TypeAtom, TypeRef } from "../generated/ast.js";
 import { isNamedType, isPayloadDecl, isSlotType, isTypeRef } from "../generated/ast.js";
+import { printPrimitive } from "../print/print-type.js";
 import { admittedPositionsText, positionRule, typeRefPosition } from "../type-positions.js";
 import { modelContents } from "./model-contents.js";
 
@@ -86,7 +87,7 @@ function atomKey(a: TypeRef | TypeAtom): string {
   let b: string;
   switch (base.$type) {
     case "PrimitiveType":
-      b = base.name;
+      b = printPrimitive(base);
       break;
     case "SlotType":
       b = "slot";

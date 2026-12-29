@@ -50,7 +50,7 @@ export function savePreconditionGuardedWrite(
   const t = `${T.schema}.${tableName}`;
   const host = hostFor(shape, "aggregate");
   const guard = writeGuard(agg, "update", host);
-  const stored = drizzleStoredRow(agg, ctx, t, "aggregate", shape);
+  const stored = drizzleStoredRow(agg, ctx, t, "aggregate");
   const conjuncts = [
     ...stored,
     ...(guard ? [drizzlePrecondition(guard)] : []),
@@ -108,7 +108,7 @@ export function savePreconditionDeleteMethod(
   const token = savePreconditionTokenField(agg);
   const param = token ? `, ${reads ? EXPECTED_PARAM : `_${EXPECTED_PARAM}`}?: number` : "";
   const conjuncts = [
-    ...drizzleStoredRow(agg, ctx, t, "delete", shape),
+    ...drizzleStoredRow(agg, ctx, t, "delete"),
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
@@ -180,14 +180,13 @@ export function rowVersionDeleteMethod(
     idType: string;
     tableName: string;
     kindPred?: string | null;
-    shape?: GuardedShape;
     observe?: DeleteObserve;
   },
 ): string[] {
   const { tableName, observe } = opts;
   const t = `${T.schema}.${tableName}`;
   const conjuncts = [
-    ...drizzleStoredRow(agg, ctx, t, "delete", opts.shape),
+    ...drizzleStoredRow(agg, ctx, t, "delete"),
     `expectedVersion === undefined ? undefined : ${T.eq}(${t}.rowVersion, expectedVersion)`,
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];

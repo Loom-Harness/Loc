@@ -90,7 +90,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     expect(await file("java", "FinishOrderHandler.java")).toContain("currentUser.isSystem() ||");
   });
 
-  it("node: a NON-optional id claim is the empty id, cast — no unbound `Ids`", async () => {
+  it("node: a NON-optional id claim is missing, cast — no unbound `Ids`", async () => {
     // middleware.ts imports no `Ids`, so an `Ids.CustomerId(...)` there is TS2304.
     const files = await generateSystemFiles(`
 system S {
@@ -108,7 +108,7 @@ system S {
 }`);
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     const sp = mw.slice(mw.indexOf("export function systemPrincipal"));
-    expect(sp).toContain('    customerId: "" as UserClaims["customerId"],');
+    expect(sp).toContain('    customerId: null as unknown as UserClaims["customerId"],');
     expect(sp).not.toContain("Ids.");
     for (const dir of honoProjectDirs(files)) expect(unboundSymbols(files, dir)).toEqual([]);
   });

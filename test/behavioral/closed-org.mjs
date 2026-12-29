@@ -157,8 +157,8 @@ export async function run() {
     check("dropped: the counter says one", /deliveries_dropped_total\\{reason="org_closed"\\} 1$/m.test(metric), metric);
 
     for (let i = 0; i < 400 && (await q("select 1 from people.closed_orgses")).length === 0; i++) await sleep(25);
-    const folded = await q("select org, times from people.closed_orgses");
-    check("shared: the shared event of the same operation is delivered", folded.length === 1 && folded[0].org === A1 && folded[0].times === 1, folded);
+    const folded = await q("select org_id, times from people.closed_orgses");
+    check("shared: the shared event of the same operation is delivered", folded.length === 1 && folded[0].org_id === A1 && folded[0].times === 1, folded);
 
     await pglite.query("update people.orgs set is_deleted = false where id = '" + A1 + "'");
     const again = await enter();

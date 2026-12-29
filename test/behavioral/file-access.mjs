@@ -45,11 +45,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
-const ann = { id: "ann", tenantId: "acme", role: "hr", cleared: true };
+const ann = { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr", cleared: true };
 const annStaff = { ...ann, role: "staff", cleared: false };
-const bo = { id: "bo", tenantId: "acme", role: "hr", cleared: true };
+const bo = { id: "bo", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "hr", cleared: true };
 const annUncleared = { ...ann, cleared: false };
-const gus = { id: "gus", tenantId: "globex", role: "hr", cleared: true };
+const gus = { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "hr", cleared: true };
 
 /** The header naming `user` to the development sign-in. */
 const claims = (user) => ({ authorization: bearer(user) });
@@ -140,7 +140,7 @@ async function fileAccessChecks({ call, query, persistence, lookups }) {
     await holds("a part's value object", (f) => act("/api/rels/" + rel + "/add_page", { scan: spare, att: { note: "n", file: f } }));
     await holds("a part of a part", async (f) => {
       const page = (await query("select id from work.pages limit 1")).rows[0].id;
-      await query("insert into work.notes (id, page_id, body) values (gen_random_uuid(), $1, $2)", [page, f]);
+      await query("insert into work.notes (id, page_id, body, tenant_id) select gen_random_uuid(), id, $2, tenant_id from work.pages where id = $1", [page, f]);
     });
 
     const doc = await create(ann, "/api/docs", { title: "d" });

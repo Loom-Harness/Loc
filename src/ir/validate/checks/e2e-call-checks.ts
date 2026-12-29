@@ -16,10 +16,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
+import { exactDecimalText } from "../../../util/exact-decimal.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { controlForWireKey } from "../../../util/paging-controls.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
-import { UUID_WIRE_PATTERN } from "../../../util/uuid-wire.js";
+import { isIdText } from "../../../util/uuid-wire.js";
 import { cachedHandlerRead } from "../../plan/cache.js";
 import {
   E2E_IF_MATCH,
@@ -41,13 +42,12 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { eachBody } from "../../util/bodies.js";
+import { isNumberSized, sizeOf } from "../../util/codec.js";
 import { declaredResponseFor } from "../../util/declared-response.js";
 import { responseWireFor } from "../../util/response-wire.js";
 import { testView } from "../../util/tenancy-view.js";
 import { walkTestStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-
-const UUID = new RegExp(UUID_WIRE_PATTERN);
 
 /** One test body with everything its calls are judged against. */
 interface Tested {
@@ -316,10 +316,11 @@ function checkValue(sent: Sent, key: string, value: ExprIR, type: TypeIR, t: Tes
       code: "loom.e2e-body-type-mismatch",
       source,
       message:
-        type.kind === "primitive" && type.name === "money"
+        type.kind === "primitive" && type.name === "money" && !isNumberSized(sizeOf(type))
           ? diagMessage("loom.e2e-body-type-mismatch#money", {
               call,
               key,
+              declared: describeType(type),
               got: describeLiteral(lit),
               digits: lit.value,
             })
@@ -371,7 +372,8 @@ function wireLiteral(value: ExprIR): WireLiteral | undefined {
 /** The literal kinds the wire form of a scalar type admits; undefined for any
  *  other type, where a literal says nothing decidable.  `decimal` admits every
  *  spelling a test may read a number back as; `money` only its string forms,
- *  since no backend takes a JSON number for it. */
+ *  since no backend takes a JSON number for it, and a `decimal(p, s)` the forms of its
+ *  own wire. */
 function acceptedLiteralKinds(t: TypeIR): ReadonlySet<LiteralKind> | undefined {
   if (t.kind === "id" || t.kind === "enum") return new Set(["string"]);
   if (t.kind !== "primitive") return undefined;
@@ -385,7 +387,9 @@ function acceptedLiteralKinds(t: TypeIR): ReadonlySet<LiteralKind> | undefined {
     case "decimal":
       return new Set(["int", "long", "decimal", "money", "string"]);
     case "money":
-      return new Set(["money", "string"]);
+      return isNumberSized(sizeOf(t))
+        ? new Set(["int", "long", "decimal"])
+        : new Set(["money", "string"]);
     case "bool":
       return new Set(["bool"]);
     case "datetime":
@@ -397,6 +401,7 @@ function acceptedLiteralKinds(t: TypeIR): ReadonlySet<LiteralKind> | undefined {
 
 function describeType(t: TypeIR): string {
   if (t.kind === "id") return `${t.targetName} id`;
+  if (t.kind === "primitive" && t.name === "money") return exactDecimalText(t);
   return t.kind === "primitive" || t.kind === "enum" ? t.name : t.kind;
 }
 
@@ -595,7 +600,7 @@ function checkThrowStatus(stmt: TestStmtIR, status: number, t: Tested): void {
     for (const p of op?.params ?? []) {
       if (p.source !== "path" || p.type.kind !== "id") continue;
       const id = call.args[call.argNames.indexOf(p.name)];
-      if (id?.kind !== "literal" || id.lit !== "string" || UUID.test(id.value)) continue;
+      if (id?.kind !== "literal" || id.lit !== "string" || isIdText(id.value)) continue;
       diags.push({
         severity: "error",
         code: "loom.e2e-impossible-status",

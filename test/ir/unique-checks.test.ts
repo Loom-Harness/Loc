@@ -60,7 +60,7 @@ describe("loom.unique-valueobject-field", () => {
 describe("loom.unique-ignoring-invalid", () => {
   const sys = (agg: string) => `
     system Billder {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Organization id }
       subdomain Billing {
         tenancy using Organization
         context Accounts {
@@ -105,7 +105,7 @@ describe("loom.unique-ignoring-invalid", () => {
 describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
   const sys = (platform: string) => `
     system Stock {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org
