@@ -232,7 +232,7 @@ export function requestGroup(i, seed, fixed) {
                   [0.6, () => kind("if-let", `if let ${fresh("r")} = ${N("Row")}.find(${pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`])}) { ${act("e", at)} } else { ${act("e", at)} }`)],
                   [0.6, () => {
                     const w = fresh("r");
-                    const by = pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`, "cmd.other"]);
+                    const by = pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`, "cmd.row"]);
                     return kind("found-row", chance(0.7)
                       ? `if let ${w} = ${N("Row")}.find(${by}) { ${act(w, at)} }`
                       : `let ${w}o = ${N("Row")}.find(${by})  if let ${w} = ${w}o { ${act(w, at)} }`);
