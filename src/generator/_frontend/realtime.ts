@@ -23,6 +23,7 @@
 
 import type { ExprIR, UiIR, UiNotificationIR } from "../../ir/types/loom-ir.js";
 import type { RealtimeStreamCredential } from "../../ir/util/realtime-rooms.js";
+import { walkExprDeep } from "../../ir/util/walk.js";
 import { snake } from "../../util/naming.js";
 import { noticeType } from "../../util/read-model-notice.js";
 import { SESSION_USER_PARAM } from "../../util/runtime-wire-names.js";
@@ -240,6 +241,20 @@ export function toastImports(pack: LoadedPack): string[] {
       }),
     );
   return specs.map((s) => tsImportLine(s.from, s.named));
+}
+
+/** Whether a handler's toast says a text the app translates, so its module reads the
+ *  translation function. */
+export function toastsTranslate(ui: UiIR): boolean {
+  return [...(ui.notifications ?? []), ...(ui.readModelListeners ?? [])].some((n) =>
+    n.toasts.some((message) => {
+      let found = false;
+      walkExprDeep(message, (e) => {
+        if (e.kind === "modelText") found = true;
+      });
+      return found;
+    }),
+  );
 }
 
 /** The field names of a member chain rooted at the handler's event binding,

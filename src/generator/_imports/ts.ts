@@ -239,7 +239,7 @@ export interface TsImportSlotOptions {
    *  go to another slot for the same module (or after the leading imports). */
   readonly exclusive?: boolean;
   /** Write the default export and the names as one statement
-   *  (`import React, { useState } from "react"`). */
+   *  (`React, { useState }`). */
   readonly withDefault?: boolean;
   /** Spell type-only names `{ type A }` even when every name is type-only
    *  (instead of `import type { A }`). */
