@@ -89,11 +89,24 @@ function agedColumns(t: TableShape): readonly string[] | undefined {
 const isProvenance = (t: TableShape): boolean =>
   t.name === PROVENANCE_TABLE && t.primaryKey[0] === "trace_id";
 
+/** A key from a table to one whose rows a purge deletes, where the row that holds it can
+ *  be outside the tenant: another tenant's, or shared data's. */
+export interface ReferenceIntoTenant extends TableName {
+  readonly column: string;
+  /** The column that names the tenant of the referring row; absent on shared data. */
+  readonly tenantColumn?: string;
+  readonly target: TenantTable;
+  /** The referring row goes with the one it names (a join's); else it keeps that one. */
+  readonly cascades: boolean;
+}
+
 /** What the purge of one tenant does with each table of a deployable. */
 export interface TenantPurge {
   /** Tables whose rows of the tenant are deleted, each by its own `tenant_id`: a part's, a join's
    *  and a value list's as much as the root's. */
   readonly purged: readonly InDatabases<TenantTable>[];
+  /** The keys through which a row outside the tenant can name one of its rows. */
+  readonly references: readonly InDatabases<ReferenceIntoTenant>[];
   /** Every other table: a row in one that names the tenant is reported. */
   readonly kept: readonly InDatabases<TableName>[];
   /** The tables, of both lists, whose rows can hold an uploaded file: an
@@ -138,7 +151,29 @@ export function tenantPurge(
       ]),
     ]),
   );
+  const references = all.flatMap(({ table: t, databases }) =>
+    t.foreignKeys.flatMap((fk): InDatabases<ReferenceIntoTenant>[] => {
+      const target = found.get(keyOf(fk.refSchema ?? t.schema, fk.refTable));
+      // A key that names the tenant joins rows of one tenant.
+      if (!target || fk.tenantColumn !== undefined) return [];
+      const own = found.get(keyOf(t.schema, t.name))?.table;
+      return [
+        {
+          table: {
+            schema: t.schema,
+            name: t.name,
+            column: fk.column,
+            ...(own ? { tenantColumn: own.tenantColumn } : {}),
+            target: target.table,
+            cascades: fk.onDelete === "cascade",
+          },
+          ...(databases ? { databases } : {}),
+        },
+      ];
+    }),
+  );
   return {
+    references,
     holders: all
       .filter(
         ({ table, chain }) =>

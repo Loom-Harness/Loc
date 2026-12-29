@@ -371,6 +371,7 @@ export const LogEvents = {
       "files_kept",
       "kept",
       "unattributed",
+      "blocked_by",
       "not_covered",
     ],
   },

@@ -1476,6 +1476,8 @@ two decisions, and the time between them is the operator's.
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
 | Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+| An entry of another tenant's list (`peers: Doc id[]`) that names a row of the tenant | Deleted with that row, and counted under its table |
+| A row of another tenant, or of shared data, whose field refers to a row of the tenant (`doc: Doc id`) | Kept, and it stops the purge |
 
 The job logs one `tenant_purged` line per database (`tenant_purge_planned`
 without `--confirm`):
@@ -1493,8 +1495,15 @@ without `--confirm`):
 - `not_covered` names the places this deployable has that the job does not reach:
   uploads from before they were recorded, queues, brokers, sent mail, a redis cache, request-key
   answers, the databases of other deployables, and backups and logs.
-- In each database the rows go in one statement, all or none. A row outside the
-  tenant that refers to one of its rows makes it fail, and nothing is deleted.
+- In each database the rows go in one statement, all or none.
+- A row outside the tenant whose field refers to one of its rows stops the purge before a
+  row goes from any database. The job names the tables, how many rows there are and whose;
+  the plan lists the same under `blocked_by`:
+
+  ```text
+  tenant b0… cannot be purged: rows outside it refer to its rows.  Nothing was deleted.
+    work.pins.doc_id -> work.docs: 1 row(s) of tenant a0…
+  ```
 - A run that stops halfway is finished by running it again. The files go last,
   before the commit, so until then the rows still name every one of them.
 - A request that was already running when the tenant was closed may still write a
