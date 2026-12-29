@@ -113,9 +113,15 @@ system ServicePrincipalAnonymous {
     let b = DeskApi.createBooking(guest: "ann")
     FrontApi.noteAny(id: b.id)
     expect(FrontApi.listNotes().items.first.booking).toBe(b.id)
+    let n = FrontApi.createNote(booking: b.id)
+    expect(FrontApi.getNoteById(id: n.id).booking).toBe(b.id)
     let l = DeskApi.createLocker(name: "one")
     DeskApi.tagAny(id: l.id)
     expect(DeskApi.listTags().items.first.locker).toBe(l.id)
+    let t = DeskApi.createTag(locker: l.id)
+    expect(DeskApi.getTagById(id: t.id).locker).toBe(l.id)
+    expect(DeskApi.getLockerById(id: l.id).name).toBe("one")
+    expect(DeskApi.listLockers().total).toBe(1)
   }
 }
 language Domain {
