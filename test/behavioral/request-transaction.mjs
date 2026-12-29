@@ -192,6 +192,8 @@ const checkRequests = (databaseUrl, persistence) =>
     const inserts = Promise.all([1, 2, 3].map(async () => {
       for (let n = 0; n < 150; n++) await post("/rows", { bal: 0 });
     })).finally(() => { inserting = false; });
+    // Awaited below: a failure before that is still reported with the app's log.
+    inserts.catch(() => {});
     const apart = [];
     const totals = new Set();
     while (inserting) {

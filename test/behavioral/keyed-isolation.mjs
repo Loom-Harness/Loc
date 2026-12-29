@@ -31,12 +31,13 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus, so the MikroORM leg gates it.
 
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { promisify } from "node:util";
 import pg from "pg";
 import { withAuthBlock } from "../../scripts/codemod-auth-block.mjs";
 import { bearer } from "../support/bearer.mjs";
@@ -57,6 +58,10 @@ const probePort = () =>
       probe.close(() => done(port));
     });
   });
+
+/** Not the synchronous one: two apps are tested in one process, and building the second
+ *  would hold up the requests of the first until they time out. */
+const execute = promisify(execFile);
 
 export async function query(url, text, values) {
   const client = new pg.Client({ connectionString: url });
@@ -95,12 +100,12 @@ export async function booted(databaseUrl, persistence, source, { dir, name, extr
       withAuthBlock(source).replace(/__PLATFORM__/, persistence === "mikroorm" ? "node { persistence: mikroorm }" : "node"),
     );
     const out = join(genDir, "out");
-    if (write) execFileSync("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out], { stdio: "pipe" });
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out], { stdio: "pipe" });
+    if (write) await execute("node", [join(REPO, "bin/cli.js"), "scaffold", src, "-o", out]);
+    await execute("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", out]);
     const deployable = join(out, dir);
     write?.(deployable);
     if (pool && persistence === "mikroorm") limitMikroPool(deployable, pool);
-    execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable, stdio: "pipe" });
+    await execute("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deployable });
     const url = await freshDatabase(databaseUrl, `${name}_${persistence}`);
     const env = { ...process.env, DATABASE_URL: url, SCRAPE_TOKEN: "scrape", LOG_LEVEL: "info", ...vars };
     if (ownRole) {
