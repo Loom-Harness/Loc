@@ -88,7 +88,6 @@ import type {
   EntityPart,
   Expression,
   FunctionDecl,
-  IfStmt,
   Lambda,
   MemberSuffix,
   Model,
