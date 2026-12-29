@@ -82,6 +82,12 @@ describe("a type of a context the ui's backend does not host", () => {
     expect(await codes({ two: SHELF, ui: built })).toEqual(["loom.ui-type-not-served"]);
   });
 
+  it("is refused in a bare construction only where the backend hosts both", async () => {
+    const made = { c: PLACE, two: SHELF, ui: page("n: int = 0", 'Text { Place("a", 1).row }') };
+    expect(await codes(made)).toEqual([]);
+    expect(await codes({ ...made, together: true })).toEqual(["loom.ambiguous-value-object"]);
+  });
+
   it("is accepted once the backend hosts the context", async () => {
     const ui = page('p: Place = Place { row: "a", number: 1 }', "Text { p.row }");
     expect(await codes({ two: PLACE, ui, together: true })).toEqual([]);
