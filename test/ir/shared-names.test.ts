@@ -4,7 +4,12 @@
 
 import { describe, expect, it } from "vitest";
 import { inboxConsumerKey } from "../../src/ir/plan/consumer-inbox.js";
-import { parkAmbiguousSql, renameStoredSql, storedNames } from "../../src/ir/plan/delivery.js";
+import {
+  parkAmbiguousSql,
+  renameStoredSql,
+  storedNames,
+  tenantBoundDestinations,
+} from "../../src/ir/plan/delivery.js";
 import { sharedNames, withSharedNames } from "../../src/ir/plan/shared-names.js";
 import { unionReturn, variantTag } from "../../src/ir/stdlib/unions.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -239,5 +244,37 @@ describe("a row stored under the other name of its event", () => {
   it("keeps the key of its listener, which names the event as declared", () => {
     const key = (event: string) => inboxConsumerKey("Sales", "fold", "Deals", event);
     expect(key("Sales.Placed")).toBe(key("Placed"));
+  });
+});
+
+describe("the tenant a listener of two namesakes works in", () => {
+  const events = ["Sales.Placed", "Billing.Placed"];
+  const bound = (members: readonly (string | undefined)[]) => {
+    const on = events.map((event, i) => ({
+      event,
+      param: "e",
+      statements: [
+        members[i] === undefined
+          ? { kind: "emit" }
+          : {
+              kind: "with-tenant",
+              org: { kind: "member", member: members[i], receiver: { kind: "ref", name: "e" } },
+            },
+      ],
+    }));
+    const contexts = [{ workflows: [{ name: "Books", subscriptions: on }] }] as never;
+    const rows = events.map((event) => {
+      const subscription = { workflow: "Books", trigger: "on", event, param: "e" };
+      const destination = "Sales/on/Books.Placed";
+      return [event, [{ kind: "listener", destination, event, subscription }]] as const;
+    });
+    return [...tenantBoundDestinations(new Map(rows) as never, contexts)];
+  };
+
+  it("is named by a field both events have, or by none", () => {
+    expect(bound(["org", "org"])).toEqual([["Sales/on/Books.Placed", "org"]]);
+    expect(bound(["org", "owner"])).toEqual([]);
+    expect(bound(["org", undefined])).toEqual([]);
+    expect(bound([undefined, "org"])).toEqual([]);
   });
 });
