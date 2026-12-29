@@ -3,10 +3,14 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MigrationStatusReport, RecordMigrationReport } from "../../src/api/index.js";
 import { callTool } from "../../src/tools/index.js";
 import { asRoot } from "../_helpers/versioned.js";
+
+// A case starts the CLI several times, a whole toolchain each time, and a loaded runner takes
+// about twice as long for it as an idle one.
+vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 // ---------------------------------------------------------------------------
 // `ddd migrate status` / `remove` / `rebase` over a real `migrations/`
@@ -195,7 +199,7 @@ describe("ddd migrate remove", () => {
 
 // Each rebase case runs the CLI some eight times in sequence, about 28 s on a
 // loaded runner — the suite's default 30 s leaves no margin.
-describe("ddd migrate rebase", { timeout: 120_000 }, () => {
+describe("ddd migrate rebase", () => {
   it("re-records one branch's migration on top of the other's after a merge", () => {
     // main records the Initial; branch A adds `note`, branch B adds `code`.
     const main = project("label: string");
@@ -380,7 +384,7 @@ language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
     expect(held(dir)).toHaveLength(1);
     expect(add(dir, "drop-backup", "--allow-destructive").status).toBe(0);
     expect(held(dir)).toEqual([]);
-  }, 60_000);
+  });
 
   it("survives another destructive entry, and a second reshape of its table", () => {
     const dir = reshaped();
@@ -394,7 +398,7 @@ language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
       "sales.carts__pre_reshape_2",
       "sales.orders__pre_reshape",
     ]);
-  }, 60_000);
+  });
 
   it("a rebase that re-records nothing does not drop it", () => {
     const dir = project("label: string");
@@ -414,7 +418,7 @@ language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
     const rebased = runCli(["migrate", "rebase", "app.ddd"], dir);
     expect(rebased.out).toContain("nothing to re-record");
     expect(held(dir)).toEqual(["sales.carts__pre_reshape"]);
-  }, 60_000);
+  });
 });
 
 describe("a merge that drops what the other branch recorded", () => {
@@ -438,5 +442,5 @@ describe("a merge that drops what the other branch recorded", () => {
     expect(runCli(["migrate", "status", "app.ddd"], main).out).toMatch(
       /context Sales\s+up to date/,
     );
-  }, 120_000);
+  });
 });

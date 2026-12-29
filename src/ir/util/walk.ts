@@ -464,6 +464,52 @@ export function mapStmtChildExprs(s: StmtIR, f: (child: ExprIR) => ExprIR): Stmt
 // guarantee.  These are what most call sites want.
 // ---------------------------------------------------------------------------
 
+/** `s` with each statement list nested in it replaced by `f` of it, one level only. */
+export function mapWorkflowBlocks(
+  s: WorkflowStmtIR,
+  f: (block: WorkflowStmtIR[]) => WorkflowStmtIR[],
+): WorkflowStmtIR {
+  switch (s.kind) {
+    case "for-each":
+    case "with-tenant":
+    case "with-user":
+      return { ...s, body: f(s.body) };
+    case "if":
+    case "if-let":
+      return { ...s, thenBody: f(s.thenBody), ...(s.elseBody ? { elseBody: f(s.elseBody) } : {}) };
+    case "variant-match":
+      return {
+        ...s,
+        arms: s.arms.map((a) => ({ ...a, body: f(a.body) })),
+        ...(s.elseBody ? { elseBody: f(s.elseBody) } : {}),
+      };
+    case "precondition":
+    case "requires":
+    case "expr-let":
+    case "assign":
+    case "emit":
+    case "factory-let":
+    case "repo-let":
+    case "repo-run":
+    case "op-call":
+    case "repo-delete":
+    case "history-let":
+    case "event-stream-let":
+    case "instance-let":
+    case "projection-let":
+    case "resource-call":
+    case "domain-service-call":
+    case "send":
+    case "fail":
+    case "not-found":
+      return s;
+    default: {
+      const unhandled: never = s;
+      return unhandled;
+    }
+  }
+}
+
 /** Visit `e` and every sub-expression reachable from it, descending through
  *  block-body lambda statements too. */
 export function walkExprDeep(e: ExprIR | undefined, visit: (e: ExprIR) => void): void {

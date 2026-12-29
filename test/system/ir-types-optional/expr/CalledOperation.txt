@@ -1,0 +1,2 @@
+judged — only where the called operation's gate is judged at that call
+readsCaller — only where the called operation, or its gate judged there, reads the caller

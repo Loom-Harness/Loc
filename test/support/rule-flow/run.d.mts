@@ -11,18 +11,24 @@ export interface Kit {
   /** What the compiler emits for a model that compiles. */
   emit: (source: string, loom: EnrichedLoomModel) => Promise<Emission> | Emission;
 }
+/** A generator's model, and the suite that calls it. */
+export interface Model {
+  batch: number;
+}
 export interface RuleFlowResult {
   bodies: number;
   run: number;
   refused: number;
   invalid: Record<string, number>;
   counts: Record<string, number>;
-  found: { i: number; seed: number; kind: "reads" | "writes"; text: string }[];
+  found: { i: number; seed: number; kind: "reads" | "writes" | "calls"; text: string }[];
 }
 export function anyGroup(i: number, seed: number): BodyGroup;
 export function runBodies(
   kit: Kit,
   options: {
+    /** Bodies of one operation where absent. */
+    of?: Model;
     seed?: number;
     count?: number;
     from?: number;

@@ -13,6 +13,8 @@ system OperationPatch {
         operation update(title: string, note: string?) requires title != "locked" {
           patch(title, note)
         }
+        last: string managed = ""
+        operation renamed(to: string) { last := to }
       }
       command ReviseCard { card: Card id, title: string?, note: string? }
       commandHandler ReviseCard(cmd: ReviseCard) {
@@ -26,6 +28,17 @@ system OperationPatch {
       commandHandler AmendCard(cmd: AmendCard) {
         let c = Card.get(cmd.card)
         c.patch(cmd)
+      }
+
+      // A handler that patches from its command reads a field the request may
+      // leave out as optional, though the command requires it: it tests the
+      // title before it counts the renaming, and nothing the request sent is lost.
+      command RenameCard { card: Card id, title: string, note: string? }
+      commandHandler RenameCard(cmd: RenameCard): string {
+        let c = Card.get(cmd.card)
+        c.patch(cmd)
+        if cmd.title != null { c.renamed(cmd.title) }
+        return cmd.title ?? "unchanged"
       }
 
       // A `send` that leaves a field of the patch out keeps the stored value,
@@ -55,6 +68,7 @@ system OperationPatch {
   api TrackingApi has routes(of: Work) {
     route POST "/revise/{card}" send Tracking.ReviseCard
     route POST "/amend/{card}" send Tracking.AmendCard
+    route POST "/rename/{card}" send Tracking.RenameCard
   }
   storage primary { type: postgres }
   resource trackingState { for: Tracking, kind: state, use: primary }
@@ -102,6 +116,20 @@ system OperationPatch {
     expect(TrackingApi.getCardById(id: c.id).note).toBeNull()
     expect(TrackingApi.getCardById(id: c.id).title).toBe("locked")
     expect(TrackingApi.amendCard(card: c.id, title: null)).toThrow(422)
+  }
+
+  test e2e "a handler reads a field the request left out as absent" against d {
+    let c = TrackingApi.createCard(title: "five", note: "keep")
+    expect(TrackingApi.renameCard(card: c.id, note: "new")).toBe("unchanged")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("five")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("new")
+    expect(TrackingApi.getCardById(id: c.id).last).toBe("")
+    expect(TrackingApi.renameCard(card: c.id, title: "six")).toBe("six")
+    expect(TrackingApi.getCardById(id: c.id).title).toBe("six")
+    expect(TrackingApi.getCardById(id: c.id).note).toBe("new")
+    expect(TrackingApi.getCardById(id: c.id).last).toBe("six")
+    TrackingApi.renamedCard(id: c.id, to: "seven")
+    expect(TrackingApi.getCardById(id: c.id).last).toBe("seven")
   }
 
   test e2e "a send keeps the fields it leaves out" against d {

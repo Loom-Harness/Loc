@@ -40,6 +40,13 @@ export const ADVISORY_CODES: ReadonlySet<string> = new Set([
   // read's predicate does not syntactically carry — the data may still
   // satisfy it (`src/ir/validate/checks/loop-gate-implication-checks.ts`).
   "loom.loop-gate-not-implied",
+  // An operation with a `can` query calls another whose gate is judged at the
+  // call, which the query does not answer
+  // (`src/ir/validate/checks/called-operation-checks.ts`).
+  "loom.called-operation-gate-not-in-can",
+  // A listener or a service-principal block runs an operation that may call one whose gate
+  // never admits it (`src/ir/validate/checks/reactor-principal-checks.ts`).
+  "loom.called-operation-gate-refuses",
   // A call that causes an outside effect inside a database transaction
   // (`src/ir/validate/checks/transaction-hint-checks.ts`).
   "loom.effect-in-transaction",

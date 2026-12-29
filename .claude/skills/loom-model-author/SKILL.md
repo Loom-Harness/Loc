@@ -42,10 +42,13 @@ of default-deny errors), so compile early and often.
 5. **Concurrency pass.** The compiler does not do this one for you. For each
    aggregate, ask what happens when two requests change the same row at once, and
    answer it in the model ("Two writers at once" below).
-6. **Idiomatic pass.** Re-read the model against the idiom table: named policies
+6. **Intent pass.** A model can parse clean, pass its tests and still be a bad system.
+   Answer the five questions in "What the compiler cannot ask" below.
+7. **Idiomatic pass.** Re-read the model against the idiom table: named policies
    instead of inline role checks, criteria instead of ad-hoc filters, derived
    values instead of stored copies, one `when` per transition.
-7. **Write findings** with `references/findings-template.md`.
+8. **Write findings** with `references/findings-template.md`, and show the user the model
+   with its assumptions.
 
 ## Where to look, in order
 
@@ -93,6 +96,59 @@ generates and typechecks on node. Copy its shape rather than starting blank.
   marker is the legal spelling for an `X id` into a context another deployable or storage hosts.
   An `unchecked` id is stored as given (no probe, no FK, may dangle) and following it types as
   `X?`. Don't use it on a same-context id (warning); there the default `X id` is the guarantee.
+
+## What the compiler cannot ask
+
+The compiler checks what the model says, not what it leaves out. Do this pass before you
+show a model to anyone, a quick demo included.
+
+1. **Who may call each action?** Start every model with `enforcement: denyByDefault`; the
+   compiler then lists each route without an answer. Never write a bare `has crud`: use
+   `has crud(requires: NamedPolicy)`. What only a reaction calls says
+   `requires currentUser.isSystem`.
+2. **Which inputs does the system already know?** A price, a total, an owner or a status
+   is not the caller's to send. Look it up ("A value the caller must not choose" below),
+   compare it (`requires customer == currentUser.id`), or give it a default.
+3. **Can every state be reached and left?** For each enum value of a status, name the
+   operation that sets it and the one that leaves it, or say it is final. Remove a value
+   nothing sets.
+4. **What should each event change elsewhere?** For each event, go through the other
+   contexts and say what happens there, also when the answer is "nothing".
+5. **What did you assume?** List every answer above that the user did not give.
+
+**Ask or assume.** Ask when a wrong guess changes the domain (does an order reserve stock,
+may a placed order be cancelled). Otherwise take the safe answer and list it. Show the
+list right under the model, one line each, the riskiest first:
+
+```markdown
+**Assumed, please check**
+- Only the customer who made an order may change it.
+- An order cannot be cancelled once placed.
+- Placing an order does not change stock.
+```
+
+An empty list usually means the pass was skipped.
+
+### A value the caller must not choose
+
+`has routes(of: …)` gives every public operation a route that takes all its parameters,
+so an operation with a `unitPrice` parameter lets the caller set the price. A second,
+safe handler beside it does not close that route, and nothing warns. Write a handler that
+looks the value up, and list the api's routes by hand without the operation's own:
+
+```ddd
+command AddProduct { order: Order id, product: Catalog.Product id, units: int }
+commandHandler AddProduct(cmd: AddProduct) requires currentUser.id != "" {
+  let price = send Catalog.PriceOf { product: cmd.product }
+  let o = Order.get(cmd.order)
+  o.addLine(cmd.product, cmd.units, price)
+}
+```
+
+Then **check the contract**: read the request schemas in `out/contracts/<deployable>.openapi.json`
+and look for a field the caller should not send. The full model is in
+`references/worked-example.md`. #3844 (`internal operation`) will make the hand-written
+route list unnecessary.
 
 ## Two writers at once
 
@@ -155,5 +211,6 @@ workflow Finish {
 
 Stop and report when the remaining refusals are all known or new gaps with
 recorded diagnostics, the model generates, the generated deployable
-typechecks, and every aggregate has an answer for two writers at once. Do not paper over a gap with an `extern` unless the task asks for a
+typechecks, every aggregate has an answer for two writers at once, and the assumptions
+are listed for the user. Do not paper over a gap with an `extern` unless the task asks for a
 running system; say in findings which `extern`s stand in for which gap.

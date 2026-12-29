@@ -110,6 +110,7 @@ import type {
   WorkflowCreateDecl,
 } from "../generated/ast.js";
 import {
+  type CommandHandler,
   isActionDecl,
   isActionType,
   isAggregate,
@@ -148,6 +149,7 @@ import {
   isLambda,
   isLetStmt,
   isListLit,
+  isLValue,
   isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
@@ -212,6 +214,7 @@ import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
+import { patchedFields, recordPassed } from "./patched-fields.js";
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, shorthandSource } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
@@ -405,7 +408,12 @@ export class Elaborator {
    *  typing per host: each is elaborated again with that aggregate as `this`. */
   readonly perHost = new WeakMap<AstNode, Map<Aggregate, Elaborator>>();
 
-  constructor(readonly index: DeclIndex) {}
+  constructor(
+    readonly index: DeclIndex,
+    /** Type a command handler as if its request carried every field (see
+     *  `unsentFields`, which asks what a handler patches). */
+    private readonly everySent = false,
+  ) {}
 
   run(): void {
     for (const m of this.index.models) this.visit(m, new Scope(undefined, ROOT_FRAME));
@@ -738,6 +746,7 @@ export class Elaborator {
     ) {
       const s = scope.child();
       this.bindParams(s, node.params);
+      if (isCommandHandler(node) && !this.everySent) this.bindPatchedCommands(s, node, scope);
       return s;
     }
     if (isOnDecl(node) || isApply(node) || isProjectionOn(node)) {
@@ -825,6 +834,31 @@ export class Elaborator {
     params: readonly (AstNode & { name: string; type: TypeRef })[] | undefined,
   ): void {
     for (const p of params ?? []) s.bind(p.name, this.resolveType(p.type, s), p, "param");
+  }
+
+  /** Rebind each command `handler` applies as a merge patch, its unsent fields
+   *  optional.  Which row a call patches is itself a typing question, and the
+   *  answer changes the fields' types: a second elaborator reads the body with
+   *  every field sent. */
+  private bindPatchedCommands(s: Scope, handler: CommandHandler, outer: Scope): void {
+    const calls = AstUtils.streamAllContents(handler)
+      .filter(isLValue)
+      .filter((lv) => recordPassed(lv) !== undefined)
+      .toArray();
+    if (calls.length === 0) return;
+    const plain = new Elaborator(this.index, true);
+    plain.visit(handler, outer);
+    for (const p of handler.params) {
+      const ty = this.resolveType(p.type, s);
+      if (ty.kind !== "record" || ty.shape.of !== "payload") continue;
+      const unsent = new Set<string>();
+      for (const lv of calls) {
+        if (recordPassed(lv) !== p.name) continue;
+        const row = plain.lvalueChains.get(lv)?.at(-1);
+        for (const f of patchedFields(row, String(lv.tail.at(-1)), ty.shape.ref)) unsent.add(f);
+      }
+      if (unsent.size > 0) s.bind(p.name, this.payloadRecord(ty.shape.ref, unsent), p, "param");
+    }
   }
 
   // ---- types ------------------------------------------------------------
@@ -919,14 +953,18 @@ export class Elaborator {
 
   /** A payload-family record type.  Its field types are read lazily: two
    *  records may name each other. */
-  private payloadRecord(decl: PayloadDecl): Ty {
+  private payloadRecord(decl: PayloadDecl, unsent?: ReadonlySet<string>): Ty {
     return Ty.record({
       of: "payload",
       ref: decl,
       fields: () =>
         Object.fromEntries(
-          decl.fields.map((f) => [f.name, this.resolveType(f.type, undefined)] as const),
+          decl.fields.map((f) => {
+            const type = this.resolveType(f.type, undefined);
+            return [f.name, unsent?.has(f.name) ? Ty.opt(type) : type] as const;
+          }),
         ),
+      ...(unsent ? { unsent } : {}),
     });
   }
 
@@ -2524,7 +2562,11 @@ export class Elaborator {
       case "event":
       case "payload": {
         const f = shape.ref.fields.find((x) => x.name === name);
-        if (f) return this.propertyType(f, scope);
+        if (f) {
+          const type = this.propertyType(f, scope);
+          const left = shape.of === "payload" && shape.unsent?.has(name);
+          return left ? Ty.opt(type) : type;
+        }
         return (
           (shape.of === "payload" && !ms.call && this.eventStreamMember(shape.ref, name, scope)) ||
           Ty.unknown("unresolved-member")

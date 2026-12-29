@@ -7,6 +7,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
+  walkStmtsDeep,
   walkWorkflowStmtExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
@@ -74,12 +75,19 @@ export function allAggregates(loom: LoomModel): AggregateIR[] {
 // One IR-level helper avoids duplicating the walker on each backend.
 // ---------------------------------------------------------------------------
 
+/** True for a read of the caller: a `current-user` ref, or a call of a sibling
+ *  operation that reads the caller and is handed them. */
+const readsCaller = (e: ExprIR): boolean =>
+  (e.kind === "ref" && e.refKind === "current-user") ||
+  (e.kind === "call" && e.callKind === "private-operation" && e.called?.readsCaller === true);
+
 /** True when the expression tree contains at least one `current-user`
- *  ref (either bare `currentUser` or a member-access rooted in it). */
+ *  ref (either bare `currentUser` or a member-access rooted in it), or hands the
+ *  caller on. */
 export function exprUsesCurrentUser(e: ExprIR | undefined): boolean {
   let found = false;
   walkExprDeep(e, (node) => {
-    if (node.kind === "ref" && node.refKind === "current-user") found = true;
+    if (readsCaller(node)) found = true;
   });
   return found;
 }
@@ -324,8 +332,11 @@ export function aggregateUsesPrincipalContextFilter(agg: AggregateIR): boolean {
 
 export function stmtUsesCurrentUser(s: StmtIR): boolean {
   let found = false;
+  walkStmtsDeep(s, (n) => {
+    if (n.kind === "call" && n.called?.readsCaller) found = true;
+  });
   walkStmtExprsDeep(s, (node) => {
-    if (node.kind === "ref" && node.refKind === "current-user") found = true;
+    if (readsCaller(node)) found = true;
   });
   return found;
 }

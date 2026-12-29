@@ -27,7 +27,7 @@ Re-check the state with `gh api repos/Loom-Harness/Loc/issues/<n> --jq .state` b
 | Optional-parameter filters in a query | One criterion per combination | #4160 |
 | `contains` on a `string[]` field in a query | A part or a join aggregate | #5246 |
 | One consistent absence / nullability model | Be explicit with `?` and `firstOrNull` | #4120 |
-| An operation only the system may call | Gate on a permission the job holds | #3844, #4053 |
+| An operation only the system may call | `requires currentUser.isSystem` when a reaction or timer calls it; for one a handler calls for a user, list the api's routes by hand without it (SKILL.md, "A value the caller must not choose") | #3844, #4053 |
 | Gating the canonical create of an event-sourced aggregate | Gate the command workflow that creates it | #3484 |
 | An `X id` into another context on a `shape: document` / event-sourced aggregate (message mentions tenants even without tenancy) | Keep that aggregate relational, move it into the target's context, or store a plain key | #5565; opt-out `unchecked` planned in #7484 |
 | `unique` on a `shape: document` aggregate | Relational shape for that aggregate, or check in a workflow | #7451 |

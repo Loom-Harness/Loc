@@ -117,6 +117,7 @@ import {
   withoutDroppedBuiltinRoutes,
 } from "./builtin-hosting.js";
 import { type BypassRead, synthesizeBypassReadFinds } from "./bypass-read-finds.js";
+import { applyCalledOperationGates } from "./called-gates.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
@@ -189,9 +190,16 @@ export function enrichLoomModel(loom: RawLoomModel): EnrichedLoomModel {
       enrichDeclaredSystem(s, loom.language, enrichedRootVOs, rootEnums, rootPayloads),
     ),
     contexts: withForeignTypes(
-      applyMaskReadGates(
-        loom.contexts.map((c) =>
-          enrichContext(withBuiltinsWhereLive(c, false), enrichedRootVOs, rootEnums, rootPayloads),
+      applyCalledOperationGates(
+        applyMaskReadGates(
+          loom.contexts.map((c) =>
+            enrichContext(
+              withBuiltinsWhereLive(c, false),
+              enrichedRootVOs,
+              rootEnums,
+              rootPayloads,
+            ),
+          ),
         ),
       ),
     ),
@@ -366,7 +374,8 @@ function enrichSystem(
   }));
   // A read that filters or orders by a masked field inherits the mask as a
   // gate (`mask-gates.ts`), ahead of the handler's own `policy { read … }` one.
-  const gated = applyMaskReadGates(ungated.flatMap((m) => m.contexts));
+  // Then every operation a body calls has its gates judged (`called-gates.ts`).
+  const gated = applyCalledOperationGates(applyMaskReadGates(ungated.flatMap((m) => m.contexts)));
   const subdomains = ungated.map((m) => ({ ...m, contexts: gated.splice(0, m.contexts.length) }));
   // Derive the registry's self-scope filter from the tenancy.  See `applyRegistrySelfScope` below.
   const subdomainsScopedInContext = subdomains
@@ -1030,7 +1039,7 @@ export function enrichContext(
   // `write X requires` gates every write of X (`policy-write-gates.ts`).
   const aggregates = applyPolicyWriteGates(
     applyShareGates(
-      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects))),
+      withInheritance.map((a) => applyMaskWriteGates(enrichAggregate(a, valueObjects), ctx)),
       ctx.policyShareGates,
     ),
     ctx.policyWriteGates,

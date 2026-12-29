@@ -132,6 +132,56 @@ describe("n.patch(cmd)", () => {
   });
 });
 
+describe("a command field the request may leave out", () => {
+  const CHANGE = `${PATCH}
+        operation retitle(to: string) { title := to }`;
+  const handler = (body: string, returns = "", extra = "") =>
+    model(
+      CHANGE,
+      `command Change { note: Note id  title: string  body: string? }
+${extra}
+       commandHandler Change(c: Change)${returns} { let n = Note.get(c.note)  ${body} }`,
+    );
+  const PORT = "port Log { effect change(c: Change) }";
+  /** The model binds no adapter; nothing here reads one. */
+  const UNBOUND = expect.stringContaining("binds no adapter");
+  const refused = async (src: string) =>
+    (await validate(src)).diagnostics.filter((d) => d.severity === "error").map((d) => d.message);
+
+  it.each([
+    ["as an argument", "n.patch(c)  n.retitle(c.title)"],
+    ["before the patch", "n.retitle(c.title)  n.patch(c)"],
+    ["through a second name", "let k = c  n.patch(c)  n.retitle(k.title)"],
+    ["beside the row's own update", "n.update(c)  n.retitle(c.title)"],
+    ["under a condition", `if c.body == "x" { n.patch(c) }  n.retitle(c.title)`],
+  ])("is optional in the handler: %s", async (_, body) => {
+    expect(await refused(handler(body))).toEqual([
+      expect.stringContaining("expects 'string' but got 'string?'"),
+    ]);
+  });
+
+  it("is optional in the answer, and in a command handed on whole", async () => {
+    expect(await refused(handler("n.patch(c)  return c.title", ": string"))).toHaveLength(1);
+    expect(await refused(handler("n.patch(c)  Log.change(c)", "", PORT))).toEqual([
+      expect.stringContaining("Argument 1"),
+      UNBOUND,
+    ]);
+  });
+
+  it("is read after a test for null", async () => {
+    expect(await refused(handler("n.patch(c)  if c.title != null { n.retitle(c.title) }"))).toEqual(
+      [],
+    );
+    expect(await refused(handler(`n.patch(c)  return c.title ?? "same"`, ": string"))).toEqual([]);
+  });
+
+  it("stays required, with the row's id, where nothing is patched", async () => {
+    expect(await refused(handler("n.retitle(c.title)  Log.change(c)", "", PORT))).toEqual([
+      UNBOUND,
+    ]);
+  });
+});
+
 describe("patch on a subtype", () => {
   const src = model(
     "",

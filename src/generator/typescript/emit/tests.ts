@@ -22,10 +22,8 @@ import type {
   TypeIR,
   ValueObjectIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  createBodyUsesCurrentUser,
-  operationBodyUsesCurrentUser,
-} from "../../../ir/util/op-gates.js";
+import { createBodyUsesCurrentUser } from "../../../ir/util/op-gates.js";
+import { operationTakesCaller } from "../../../ir/util/operation-calls.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent } from "../../../util/naming.js";
@@ -442,7 +440,7 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
       );
       // A currentUser-reading op's method signature carries a trailing
       // `currentUser` parameter; thread the test principal.
-      if (operationBodyUsesCurrentUser(op)) args.push(TEST_PRINCIPAL_CALL);
+      if (operationTakesCaller(op, agg!)) args.push(TEST_PRINCIPAL_CALL);
       const call = `${recv}.${e.member}(${args.join(", ")})`;
       const gates = unitTestGateChecks(op, e).map(
         (c) =>

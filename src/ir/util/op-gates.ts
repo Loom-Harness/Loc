@@ -126,14 +126,15 @@ export function gateRungs(gates: readonly RequiresStmtIR[]): {
 /** True when `op` has a permission query: a public, `when`-gated operation
  *  none of whose gates (its `requires` and its `when`) reads a parameter.  The query carries only
  *  the row's id, so a gate that reads an argument cannot be answered from it;
- *  such an operation has no permission query and its submit decides.  Read
+ *  such an operation has no permission query and its submit decides.  A gate of an
+ *  operation it calls (`calledOp`) that reads one is left to the submit.  Read
  *  by the derived `can_<op>` probe (`api-surface.ts`) and by the scaffold's
  *  AST twin's census, so the two cannot disagree. */
 export function isPermissionQueryOp(op: OperationIR): boolean {
   return (
     op.visibility === "public" &&
     op.when !== undefined &&
-    !operationGates(op).some(gateReadsParam) &&
+    !operationGates(op).some((g) => g.calledOp === undefined && gateReadsParam(g)) &&
     !gateReadsParam({ kind: "requires", expr: op.when, source: "" })
   );
 }
@@ -446,11 +447,15 @@ export function bodyCreatesNeedCurrentUser(
   return found;
 }
 
-/** True for a `requires` enrichment put on an operation because of a masked
- *  field (`src/ir/enrich/mask-gates.ts`): the write of one, or a lookup by one.
+/** True for a `requires` enrichment put on an operation: because of a masked
+ *  field (`src/ir/enrich/mask-gates.ts`), the write of one or a lookup by one, or
+ *  because of an operation it calls (`src/ir/enrich/called-gates.ts`).
  *  It is no gate the author chose for the operation. */
-export const fromMask = (s: { maskWriteOf?: string; maskLookup?: true }): boolean =>
-  s.maskWriteOf !== undefined || s.maskLookup === true;
+export const isDerivedGate = (s: {
+  maskWriteOf?: string;
+  maskLookup?: true;
+  calledOp?: string;
+}): boolean => s.maskWriteOf !== undefined || s.maskLookup === true || s.calledOp !== undefined;
 
 /** The `requires` predicates that decide whether a caller may issue `op` AT
  *  ALL — what a frontend mirrors to hide an action trigger.  A mask WRITE gate
@@ -493,21 +498,26 @@ export function clientActionGates(
 }
 
 /** The request key whose PRESENCE conditions mask write gate `g` on `op`, or
- *  undefined when the gate applies unconditionally.  A merge-patch update
- *  writes a field only when the body carries its key (an absent key keeps the
- *  stored value), so its route evaluates the gate only then; every other
- *  operation always writes, so its mask gate always runs.  The key is the
- *  param name, which on a merge-patch update is the field's name. */
-export function maskWritePresenceParam(op: OperationIR, g: RequiresStmtIR): string | undefined {
-  return g.maskWriteOf !== undefined && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
+ *  undefined when the gate applies unconditionally.  What `patch(…)` writes it
+ *  writes only when the body carries the key (an absent key keeps the stored
+ *  value), so the route evaluates the gate only then.  A field the same body
+ *  writes another way too, by an assignment, a called operation or a stamp, is
+ *  written whatever the body leaves out, and its gate always runs
+ *  (`maskWriteIfSent`, set by `applyMaskWriteGates`).  The key is the param
+ *  name, which on a merge-patch update is the field's name. */
+export function maskWritePresenceParam(
+  op: OperationIR,
+  g: Pick<RequiresStmtIR, "maskWriteOf" | "maskWriteIfSent">,
+): string | undefined {
+  return g.maskWriteIfSent && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
 }
 
 /** The masked fields of `agg` that `op` writes on every call and that hold a value
  *  on every row.  The server answers such a field `null` only to a caller who may
  *  not read it, and refuses that caller the write (403) whatever it sends.  So a
  *  loaded record tells a frontend that the caller can never run `op`, and the
- *  mask itself stays on the server.  A merge-patch update writes the field only
- *  when the body carries it, so it names none. */
+ *  mask itself stays on the server.  A field written only when the body carries it is
+ *  none of them. */
 export function maskedWrites(agg: Pick<AggregateIR, "fields">, op: OperationIR): string[] {
   return operationGates(op).flatMap((g) => {
     if (g.maskWriteOf === undefined || maskWritePresenceParam(op, g) !== undefined) return [];

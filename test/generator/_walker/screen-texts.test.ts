@@ -69,6 +69,39 @@ describe("a literal that only reaches the screen is catalogued", () => {
   });
 });
 
+it("a toast of an `on` handler is catalogued under the key the app asks for", async () => {
+  const files = await generateSystemFiles(`system S {
+    subdomain D { context C has handlers {
+      published event Accepted { item: Item id  title: string }
+      channel Live { carries: Accepted, delivery: broadcast, retention: ephemeral }
+      projection Tally key: item { item: Item id  n: int  on(a: Accepted) { n += 1 } }
+      aggregate Item has crud { title: string  operation accept() { emit Accepted { item: id, title: title } } }
+    } }
+    api A has routes(of: D)
+    storage primary { type: postgres }
+    resource st { for: C, kind: state, use: primary }
+    ui Web {
+      page P { route: "/p" body: Text { "home" } }
+      on C.Accepted(e) { toast("accepted")  toast("Took " + e.title) }
+      on Tally.updated(k) { toast("counted") }
+    }
+    deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+    deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
+  }`);
+  const texts = (json: string) =>
+    Object.entries(JSON.parse(files.get(json)!) as Record<string, string>)
+      .filter(([key]) => key.startsWith("Web.on."))
+      .map(([, text]) => text)
+      .sort();
+  expect(texts("web/src/locales/en.json")).toEqual(["Took {title}", "accepted", "counted"]);
+  expect(texts("contracts/messages.en.json")).toEqual(["Took {title}", "accepted", "counted"]);
+  const handlers = files.get("web/src/components/RealtimeHandlers.tsx")!;
+  const shipped = JSON.parse(files.get("web/src/locales/en.json")!) as Record<string, string>;
+  const asked = [...handlers.matchAll(/\bt\("([\w.]+)", "/g)].map((m) => m[1]!);
+  expect(asked).toHaveLength(3);
+  expect(asked.filter((key) => !(key in shipped))).toEqual([]);
+});
+
 describe("a literal the app uses as a value stays as written", () => {
   const cases: [string, string][] = [
     ["compared", `Text { tab }, match { tab == "Open" => Text { tab }  else => Text { tab } }`],
