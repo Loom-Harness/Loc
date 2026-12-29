@@ -47,7 +47,7 @@ const ALLOWED: Record<string, string> = {
     "the declared type of the slot a literal stands in; a `match` around it reads `typingFor(whole).typeAt(whole)`",
   "src/language/literal-slot.ts:builtinArgumentType":
     "what a built-in function's argument is compared with: the receiver's `typeOf`",
-  "src/language/literal-slot.ts:typeBefore":
+  "src/language/callee-params.ts:typeBefore":
     "the `typeOf` or `suffixType` of what stands before a call",
   "src/language/literal-slot.ts:keyType": "the declared type of the field a `getBy(…)` names",
   "src/language/validators/statements.ts:lvalueType":

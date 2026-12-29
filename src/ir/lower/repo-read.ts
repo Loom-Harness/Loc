@@ -21,6 +21,8 @@
 // cannot spell on its own — the IR TYPE the read produces, see
 // `repoReadResultType` below.  It never imports `lower.ts` (the orchestrator and
 // the leaf lowerers import this).
+
+import { boundArgs } from "../../language/callee-params.js";
 import type { Expression, LoadPath, Repository, SortItem } from "../../language/generated/ast.js";
 import {
   isMemberSuffix,
@@ -29,7 +31,12 @@ import {
   isPostfixChain,
 } from "../../language/generated/ast.js";
 import { callableKeyTuples } from "../../language/repo-key-tuples.js";
-import { classifyRepoArg, type QueryNames, queryRefOf } from "../../language/repo-query-arg.js";
+import {
+  classifyRepoArg,
+  type QueryNames,
+  type QueryRef,
+  queryRefOf,
+} from "../../language/repo-query-arg.js";
 import { eventStreamUnionName } from "../../util/event-stream.js";
 import {
   bypassReadMethodName,
@@ -46,6 +53,10 @@ import {
 import type { BypassReadIR, KeyLookupIR, TypeIR } from "../types/loom-ir.js";
 
 const NO_QUERIES: QueryNames = { criteria: new Set(), retrievals: new Set() };
+
+/** The arguments of a criterion or retrieval reference, in its parameters' order. */
+const queryArgs = (ref: QueryRef): Expression[] =>
+  ref.call ? boundArgs(ref.call).map((a) => a.value) : [];
 
 export interface RepoMatch {
   repo: Repository;
@@ -219,7 +230,7 @@ export function matchFindCall(
   return {
     repo: call.repo,
     criterionName: critRef.name,
-    criterionArgs: critRef.args,
+    criterionArgs: queryArgs(critRef),
     ...(bypassRead ? { bypassRead } : {}),
   };
 }
@@ -292,14 +303,14 @@ export function matchAllCall(
       retrievalArgs: [],
       anon: {
         criterionName: ref.name,
-        criterionArgs: ref.args,
+        criterionArgs: queryArgs(ref),
         sort: call.suffix.sort ?? [],
         loads: [],
       },
       ...page,
     };
   }
-  return { repo: call.repo, retrievalName: ref.name, retrievalArgs: ref.args, ...page };
+  return { repo: call.repo, retrievalName: ref.name, retrievalArgs: queryArgs(ref), ...page };
 }
 
 export interface RepoReadMatch {
