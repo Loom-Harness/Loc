@@ -368,13 +368,13 @@
           {
             "id": "<volatile:key>",
             "note": "mine",
-            "qty": 3,
+            "qty": 0,
             "sal": 5
           },
           {
             "id": "<volatile:key>",
             "note": "other",
-            "qty": 3,
+            "qty": 0,
             "sal": 3
           }
         ],
@@ -402,13 +402,13 @@
           {
             "id": "<volatile:key>",
             "note": "mine",
-            "qty": 3,
+            "qty": 0,
             "sal": 6
           },
           {
             "id": "<volatile:key>",
             "note": "other",
-            "qty": 3,
+            "qty": 0,
             "sal": 6
           }
         ],
@@ -994,13 +994,13 @@
               {
                 "id": "<volatile:key>",
                 "note": "mine",
-                "qty": 3,
+                "qty": 0,
                 "sal": 6
               },
               {
                 "id": "<volatile:key>",
                 "note": "other",
-                "qty": 3,
+                "qty": 0,
                 "sal": 6
               }
             ],

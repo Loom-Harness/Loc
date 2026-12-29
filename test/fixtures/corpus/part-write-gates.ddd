@@ -58,7 +58,10 @@ system PartWriteGates {
         operation wipe(line: Line id) { let l = lines.get(line)  l.clear() }
         operation payAll(sal: int) { for l in lines { l.pay(sal) } }
         operation noteOf(line: Line id): string { let l = lines.get(line)  return l.noted() }
-        operation carry(qty: int) { for l in lines { l.carry()  for k in lines { k.count(qty) } } }
+        operation carry(qty: int) {
+          for l in lines { l.carry()  for k in lines { k.count(qty) } }
+          for l in lines { l.count(0) }
+        }
 
         // The part a masked id names.
         operation follow(pick: Pick id) requires currentUser.role == hr {
