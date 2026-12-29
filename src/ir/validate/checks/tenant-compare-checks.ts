@@ -16,13 +16,13 @@ export function validateTenantCompares(sys: SystemIR, diags: LoomDiagnostic[]): 
     if (reported.has(key)) continue;
     reported.add(key);
     const at = { source, origin };
-    const said = { where: `'${path.join(".") || context}'`, compare: text };
+    const where = `'${path.join(".") || context}'`;
     switch (why) {
       case "repeated":
         diags.push({
           severity: "error",
           code: "loom.tenant-compare-unfollowed",
-          message: diagMessage("loom.tenant-compare-unfollowed#repeated", said),
+          message: diagMessage("loom.tenant-compare-unfollowed#repeated", { where, compare: text }),
           ...at,
         });
         break;
@@ -30,7 +30,7 @@ export function validateTenantCompares(sys: SystemIR, diags: LoomDiagnostic[]): 
         diags.push({
           severity: "error",
           code: "loom.tenant-compare-unfollowed",
-          message: diagMessage("loom.tenant-compare-unfollowed#inside", said),
+          message: diagMessage("loom.tenant-compare-unfollowed#inside", { where, compare: text }),
           ...at,
         });
         break;
@@ -38,7 +38,7 @@ export function validateTenantCompares(sys: SystemIR, diags: LoomDiagnostic[]): 
         diags.push({
           severity: "error",
           code: "loom.tenant-compare-unfollowed",
-          message: diagMessage("loom.tenant-compare-unfollowed#carried", said),
+          message: diagMessage("loom.tenant-compare-unfollowed#carried", { where, compare: text }),
           ...at,
         });
         break;
@@ -46,7 +46,7 @@ export function validateTenantCompares(sys: SystemIR, diags: LoomDiagnostic[]): 
         diags.push({
           severity: "error",
           code: "loom.tenant-compare-unfollowed",
-          message: diagMessage("loom.tenant-compare-unfollowed#argument", said),
+          message: diagMessage("loom.tenant-compare-unfollowed#argument", { where, compare: text }),
           ...at,
         });
         break;

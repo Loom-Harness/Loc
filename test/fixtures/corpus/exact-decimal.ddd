@@ -88,11 +88,11 @@ system ExactDecimal {
   }
 
   test e2e "a declared decimal keeps every digit" against d {
-    let r = RatesApi.createRate(code: "eur", fx: "1.0000000001", price: money("10.5"), cap: null,
+    let r = RatesApi.createRate(code: "eur", fx: "1.0000000001", price: money("0.001"), cap: null,
       spread: { low: 1.234567, high: "0.0000000001" }, steps: [0.1, 0.000001])
     let first = RatesApi.getRateById(id: r.id)
-    expect(first.cost).toBe("10.5000")
-    expect(first.square).toBe("110.25000000")
+    expect(first.cost).toBe("0.0010")
+    expect(first.square).toBe("0.00000100")
     RatesApi.repriceRate(id: r.id, by: "123456789012345678.1234567891")
     RatesApi.getRateById(id: r.id)
     settle

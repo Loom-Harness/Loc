@@ -21,6 +21,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Actor",
     "AggregateModel",
     "AggregateNotFoundError",
+    "Blocker",
     "Changed",
     "CreateInput",
     "DomainError",

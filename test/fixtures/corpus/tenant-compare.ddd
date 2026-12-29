@@ -97,7 +97,7 @@ system TenantCompare {
     }
   }
   api OfficeApi has routes(of: Core) {
-    route GET "/counted" send Office.Counted
+    route GET "/deeds/counted" send Office.Counted
     route GET "/cards/own" send Office.OwnCards
     route GET "/cards/foreign" send Office.ForeignCards
     route GET "/cards/mine" send Office.CardsOfMine

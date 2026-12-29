@@ -156,12 +156,33 @@ function holdsFractions(
   ctx: BoundedContextIR,
   entered: readonly string[] = [],
 ): boolean {
-  if (t.kind === "optional") return holdsFractions(t.inner, ctx, entered);
-  if (t.kind === "array") return holdsFractions(t.element, ctx, entered);
-  if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
-  if (t.kind !== "valueobject" || entered.includes(t.name)) return false;
-  const object = findValueObjectInScope(ctx, t.name);
-  return !!object?.fields.some((f) => holdsFractions(f.type, ctx, [...entered, t.name]));
+  switch (t.kind) {
+    case "optional":
+      return holdsFractions(t.inner, ctx, entered);
+    case "array":
+      return holdsFractions(t.element, ctx, entered);
+    case "primitive":
+      return t.name === "decimal" || t.name === "money";
+    case "valueobject": {
+      if (entered.includes(t.name)) return false;
+      const object = findValueObjectInScope(ctx, t.name);
+      return !!object?.fields.some((f) => holdsFractions(f.type, ctx, [...entered, t.name]));
+    }
+    // None of these holds a number, or no event field is declared as one.
+    case "id":
+    case "enum":
+    case "entity":
+    case "genericInstance":
+    case "union":
+    case "slot":
+    case "action":
+    case "none":
+      return false;
+    default: {
+      const never: never = t;
+      return never;
+    }
+  }
 }
 
 /** `storedEvent(event)`: the durable events whose numbers a row holds in their declared

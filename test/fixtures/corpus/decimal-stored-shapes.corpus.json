@@ -10,5 +10,11 @@
     "java",
     "python",
     "vanilla"
-  ]
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "the empty list literal `sizes := []`: the pass types it [never], the IR's untyped literal carries the string placeholder"
+    }
+  }
 }
