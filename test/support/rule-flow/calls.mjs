@@ -298,8 +298,7 @@ ${groups.map((g) => `//#${g.i}\n        ${g.text}`).join("\n")}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
-    platform: node
-    contexts: [C]
+    platform: node  contexts: [C]
     dataSources: [st]
     serves: A
     port: 4000
