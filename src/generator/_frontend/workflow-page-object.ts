@@ -66,10 +66,11 @@ export function buildWorkflowPageObject(
   const slug = snake(wf.name);
   const className = `${upperFirst(wf.name)}WorkflowPage`;
   const requestType = `${wf.requestBase}Request`;
-  const lines: string[] = [];
-  lines.push("// Auto-generated.  Do not edit by hand.");
-  lines.push(`import type { Page } from "@playwright/test";`);
-  lines.push(`import type { ${requestType} } from "${apiImportRoot}/workflows";`);
+  const lines: string[] = [
+    "// Auto-generated.  Do not edit by hand.",
+    `import type { Page } from "@playwright/test";`,
+    `import type { ${requestType} } from "${apiImportRoot}/workflows";`,
+  ];
   lines.push("");
   lines.push(`export class ${className} {`);
   lines.push(`  static readonly url = "/workflows/${slug}";`);

@@ -29,6 +29,10 @@ export function nameFrom(scope: NameScope, from: string, name: string): string {
   return scope.target.reference?.(from, name) ?? name;
 }
 
+/** The function that goes to another page, for the caller to write. */
+export const navigator = (scope: { readonly target: Pick<WalkerTarget, "navigator"> }): string =>
+  scope.target.navigator ?? "navigate";
+
 /** The function that shows a refused write in a toast. */
 export const refusalToast = (scope: NameScope): string =>
   nameFrom(scope, "../lib/refusal-toast", "showRefusalToast");

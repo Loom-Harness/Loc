@@ -69,7 +69,7 @@ import { buildPageModuleIndex } from "../_frontend/page-identity.js";
 import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
-import { renderRealtimeClient } from "../_frontend/realtime.js";
+import { renderRealtimeClient, toastsTranslate } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH } from "../_frontend/refusal-toast.js";
 import {
   buildRoutesApiModule,
@@ -81,6 +81,7 @@ import {
 import { routesModuleScope } from "../_frontend/routes-scope.js";
 import { jsxChromeText as shellChromeText } from "../_frontend/shell-chrome.js";
 import { brandTokens, prepareThemeFonts, withFontImports } from "../_frontend/theme-preparer.js";
+import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { contractUsesMoney, contractUsesProvenance } from "../_frontend/usage-flags.js";
 import { emitJsValueEqualsHelpers } from "../_frontend/value-equals.js";
 import { workflowPageObjectsOfContract } from "../_frontend/workflow-page-object.js";
@@ -137,9 +138,11 @@ import { PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX } from "./page-per-path.js";
 import { keptStores, renderOwnStores, withPageUser } from "./page-user.js";
 import { deriveExtraRoutesFromUi, emitPagesForUi } from "./pages-emitter.js";
 import { publicPagesAuthGateTsx } from "./public-pages.js";
+import { oneHopRef, R, tSlot } from "./react-symbols.js";
 import { READ_FAILURE_PATH, reactLibReadFailureTsx } from "./read-failure.js";
 import { buildRealtimeHandlers } from "./realtime-handlers-builder.js";
 import { REACT_REF_LABEL, REACT_REF_LABEL_PATH, REF_LABEL_MARKER } from "./ref-label-runtime.js";
+import { assertImportsResolve } from "./resolved-imports.js";
 import { routeParamsModule } from "./route-params.js";
 import { REACT_SORT_HEADER, REACT_SORT_HEADER_PATH, SORT_HEADER_MARKER } from "./sort-header.js";
 import { StateTypes } from "./state-type.js";
@@ -344,8 +347,11 @@ function reactProject(
   // byte-identical to pre-i18n.  User-visible text is escaped at RUNTIME by
   // React (a `t()` return in a JSX text node), not at compile time — safe, and
   // the reason the emitted default keeps its raw source form.
+  // A toast alone turns it on under a live pack; a frozen pack keeps its output.
   const i18nEnabled =
-    collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components);
+    collectUiMessages(ui).length > 0 ||
+    uiUsesLocaleSwitcher(ui, contractUi.components) ||
+    (livePack && toastsTranslate(ui));
   // Whether the app ships two or more locales (the source plus at least one
   // translated catalog) — the condition for the shell header's switcher.  Set
   // where the translated catalogs are emitted, below.
@@ -503,7 +509,7 @@ function reactProject(
           valueObjects: contract.wire.valueObjects,
           usesMoney: contractUsesMoney(contract, contextNames),
         },
-        { rowsOnly },
+        { rowsOnly, live: livePack },
       ),
     );
   }
@@ -543,11 +549,14 @@ function reactProject(
   out.set("src/api/client.ts", orgSwitch ? withTenantHeaders(kitClient) : kitClient);
   out.set(
     "src/api/client.params.ts",
-    [
-      i18nEnabled ? `import { getLocale } from "../i18n";\n\n` : "",
-      `export const HAS_AUTH_UI: boolean = ${authUi};\n`,
-      `export const localeHeader: (() => string) | undefined = ${i18nEnabled ? "getLocale" : "undefined"};\n`,
-    ].join(""),
+    finalizeFrontendModule(
+      [
+        i18nEnabled ? `${tSlot()}\n\n` : "",
+        `export const HAS_AUTH_UI: boolean = ${authUi};\n`,
+        `export const localeHeader: (() => string) | undefined = ${i18nEnabled ? oneHopRef("../i18n", "getLocale") : "undefined"};\n`,
+      ].join(""),
+      "src/api/client.params.ts",
+    ),
   );
   out.set("src/api/config.ts", kitFile("react", "src/api/config.ts"));
   out.set(
@@ -642,12 +651,15 @@ function reactProject(
   // carries a full stop that the in-shell heading doesn't) and its own gated
   // `t` import, since it is a separate module.
   out.set("src/ErrorBoundary.tsx", kitFile("react", "src/ErrorBoundary.tsx"));
-  const rootTitle = shellChromeText("rootErrorTitle", i18nEnabled);
+  const rootTitle = shellChromeText("rootErrorTitle", i18nEnabled, R.t);
   out.set(
     "src/ErrorBoundary.params.ts",
-    i18nEnabled
-      ? `import { t } from "./i18n";\n\nexport const rootErrorTitle = (): string => ${rootTitle.slice(1, -1)};\n`
-      : `export const rootErrorTitle = (): string => ${JSON.stringify(rootTitle)};\n`,
+    finalizeFrontendModule(
+      i18nEnabled
+        ? `${tSlot()}\n\nexport const rootErrorTitle = (): string => ${rootTitle.slice(1, -1)};\n`
+        : `export const rootErrorTitle = (): string => ${JSON.stringify(rootTitle)};\n`,
+      "src/ErrorBoundary.params.ts",
+    ),
   );
   out.set(
     "src/lib/format.tsx",
@@ -876,6 +888,7 @@ function reactProject(
       subframeShell,
       orgSwitch !== undefined,
       reach && { shell: reach.frames.has(""), liveVisitors: host.realtime.visitors },
+      externComponentNamesOf(contractUi.components, ui.components),
     ),
   );
   if (livePack) out.set(PAGE_PER_PATH_PATH, PAGE_PER_PATH_TSX);
@@ -1030,6 +1043,8 @@ function reactProject(
   // Value-object `==` in a page body renders `valueEquals(…)`; define it
   // in every finished file that calls it (`_frontend/value-equals.ts`).
   emitJsValueEqualsHelpers(out, "__valueEquals__0");
+
+  if (pack.references) assertImportsResolve(new Map(out));
 
   // Path-prefix transform — applied once at the end so the per-page
   // emitters, pack shellFiles, shellGlobs, e2e harness, and every

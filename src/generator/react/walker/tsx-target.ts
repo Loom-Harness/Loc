@@ -58,6 +58,7 @@ import type {
 import {
   componentRef,
   externFunctionRef,
+  NAVIGATE,
   oneHopRef,
   oneHopTypeRef,
   R,
@@ -583,10 +584,11 @@ export const tsxTarget: LiveWalkerTarget = {
     args: ReadonlyArray<{ name: string; value: string }>,
     stateExpr?: string,
   ): string {
-    return renderJsNavigate(routeTemplate, args, stateExpr);
+    return renderJsNavigate(routeTemplate, args, stateExpr, NAVIGATE);
   },
 
-  renderComputedNavigate: (path: string): string => `navigate(${path})`,
+  renderComputedNavigate: (path: string): string => `${NAVIGATE}(${path})`,
+  navigator: NAVIGATE,
 
   /** The magic route `id` reads the local `id` the shell destructures from
    *  `useParams<{ id: string }>()` (gated on `usesRouteId`). */
