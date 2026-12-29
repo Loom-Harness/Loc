@@ -1,0 +1,14 @@
+{
+  "title": "two contexts of one deployable each declare an enum, a value object and an event of one name, and every reference keeps its own",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target gives a name to one declaration only"
+}

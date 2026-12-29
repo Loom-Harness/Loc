@@ -1,0 +1,204 @@
+// One deployable hosts two contexts that each declare an enum, a value object and
+// an event of one name, and refers to a third context's aggregate beside its own
+// of that name.  Each reference keeps its own declaration: the values an enum
+// takes, the fields of a value object, the event a fold, a reaction and a dead
+// letter are about.  The first context `contexts:` lists has the bare names; the
+// two events are `Billing.Placed` and `Sales.Placed` wherever they are stored or
+// shown, and the event-sourced stream keeps `Placed`.
+system SharedNames {
+  roles { clerk }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Past {
+    context Archive has handlers {
+      aggregate Order is optimisticallyConcurrent has crud { box: string }
+    }
+  }
+  subdomain Trade {
+    context Billing has handlers {
+      published enum Kind { draft, paid }
+      published valueObject Total {
+        cents: int
+        currency: string
+        invariant centsNotNegative: cents >= 0
+      }
+      published event Placed { bill: Order id, kind: Kind, total: Total }
+      aggregate Order is optimisticallyConcurrent has crud {
+        code: string
+        kind: Kind = draft
+        total: Total
+        shelved: Archive.Order id? unchecked
+        operation place(became: Kind) {
+          kind := became
+          emit Opened { bill: id }
+          emit Placed { bill: id, kind: kind, total: total with { cents: total.cents + 1 } }
+        }
+      }
+      published event Opened { bill: Order id }
+      channel BillBus { carries: Placed  delivery: queue  retention: work }
+      criterion OfKind(k: Kind) of Order = this.kind == k
+      criterion Paid of Order = this.kind == paid
+      query OrdersOfKind { kind: Kind }
+      queryHandler OrdersOfKind(q: OrdersOfKind): Order[] {
+        let rows = Order.all(OfKind(q.kind))
+        return rows
+      }
+      query PaidOrders { }
+      queryHandler PaidOrders(q: PaidOrders): Order[] {
+        let rows = Order.all(Paid)
+        return rows
+      }
+    }
+    context Sales has handlers {
+      published enum Kind { quote, offer }
+      published valueObject Total {
+        net: int
+        note: string?
+        derived doubled: int = net * 2
+        invariant netNotNegative: net >= 0
+      }
+      published event Placed { deal: Deal id, kind: Kind, total: Total }
+      aggregate Deal is optimisticallyConcurrent has crud {
+        title: string
+        kind: Kind = quote
+        total: Total
+        billKind: Billing.Kind?
+        billTotal: Billing.Total?
+        heard: int = 0
+        operation place() {
+          kind := offer
+          emit Placed { deal: id, kind: offer, total: Total { net: total.net + 1, note: "placed" } }
+        }
+        operation hear(times: int) {
+          precondition heardOnce: times > 0
+          heard := heard + times
+        }
+      }
+      aggregate Tab persistedAs: eventLog {
+        state: Kind
+        sum: Total
+        create open(state: Kind, net: int) { emit Opened { tab: id, state: state, sum: Total { net: net } } }
+        apply(e: Opened) { state := e.state  sum := e.sum }
+      }
+      event Opened { tab: Tab id, state: Kind, sum: Total }
+      channel DealBus { carries: Placed  delivery: queue  retention: work }
+      projection PlacedDeals key: deal {
+        deal: Deal id
+        kind: Kind?
+        net: int
+        on(e: Placed) by e.deal { kind := e.kind  net := e.total.net }
+      }
+      projection PlacedBills key: bill {
+        bill: Billing.Order id
+        kind: Billing.Kind?
+        cents: int
+        deals: int
+        on(e: Billing.Placed) by e.bill { kind := e.kind  cents := e.total.cents }
+      }
+      command Note { deal: Deal id  times: int }
+      commandHandler Note(cmd: Note) {
+        let d = Deal.get(cmd.deal)
+        d.hear(cmd.times)
+      }
+      workflow OnDeal {
+        deal: Deal id
+        create(e: Placed) by e.deal { send Note { deal: e.deal, times: e.total.net } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == clerk
+        write DeadLetter requires currentUser.role == clerk
+      }
+    }
+  }
+  api TradeApi has routes(of: Trade) {
+    route GET "/orders/of/{kind}" send Billing.OrdersOfKind
+    route GET "/orders/paid" send Billing.PaidOrders
+  }
+  storage pg { type: postgres }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource sales { for: Sales, kind: state, use: pg }
+  resource salesLog { for: Sales, kind: eventLog, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Billing, Sales]
+    dataSources: [billing, sales, salesLog]
+    serves: TradeApi
+    port: 3000
+    auth: required
+  }
+
+  test e2e "each context keeps its own values, fields and answers" against d {
+    as { id: "a", role: "clerk" }
+    let bill = TradeApi.createOrder(code: "b1", total: { cents: 5, currency: "EUR" }, shelved: "00000000-0000-4000-8000-00000000000a")
+    let deal = TradeApi.createDeal(title: "d1", total: { net: 3 }, billKind: paid, billTotal: { cents: 9, currency: "USD" })
+    let b = TradeApi.getOrderById(id: bill.id)
+    expect(b.kind).toBe(draft)
+    expect(b.total.currency).toBe("EUR")
+    expect(b.shelved).toBe("00000000-0000-4000-8000-00000000000a")
+    let r = TradeApi.getDealById(id: deal.id)
+    expect(r.kind).toBe(quote)
+    expect(r.total.net).toBe(3)
+    expect(r.billKind).toBe(paid)
+    expect(r.billTotal.cents).toBe(9)
+    expect(TradeApi.createDeal(title: "x", total: { net: -1 })).toThrow(422)
+    expect(TradeApi.createDeal(title: "x", total: { net: 1 }, billTotal: { cents: -1, currency: "EUR" })).toThrow(422)
+  }
+
+  test e2e "a listener hears the event it names and never the namesake" against d {
+    as { id: "a", role: "clerk" }
+    let bill = TradeApi.listOrders().items.first()
+    let deal = TradeApi.listDeals().items.first()
+    TradeApi.placeOrder(id: bill.id, became: paid)
+    settle
+    expect(TradeApi.listPlacedBills().items.length).toBe(1)
+    expect(TradeApi.listPlacedDeals().items.length).toBe(0)
+    let placedBill = TradeApi.getPlacedBills(key: bill.id)
+    expect(placedBill.kind).toBe(paid)
+    expect(placedBill.cents).toBe(6)
+    TradeApi.placeDeal(id: deal.id)
+    settle
+    expect(TradeApi.listPlacedBills().items.length).toBe(1)
+    let placedDeal = TradeApi.getPlacedDeals(key: deal.id)
+    expect(placedDeal.kind).toBe(offer)
+    expect(placedDeal.net).toBe(4)
+    expect(TradeApi.getDealById(id: deal.id).heard).toBe(4)
+    expect(TradeApi.ordersOfKind(kind: paid).length).toBe(1)
+    expect(TradeApi.paidOrders().length).toBe(1)
+  }
+
+  test e2e "a dead letter names its event with the context" against d {
+    as { id: "a", role: "clerk" }
+    let deal = TradeApi.createDeal(title: "d2", total: { net: 6 })
+    fail send Note
+    TradeApi.placeDeal(id: deal.id)
+    expect(settle).toPark()
+    let dead = TradeApi.listSalesDeadLetters()
+    expect(dead.total).toBe(1)
+    expect(dead.items.first().type).toBe("Sales.Placed")
+    expect(TradeApi.getSalesDeadLetterById(id: dead.items.first().id).type).toBe("Sales.Placed")
+  }
+
+  test e2e "a retried dead letter reaches the listener of its own event" against d {
+    as { id: "a", role: "clerk" }
+    let dead = TradeApi.listSalesDeadLetters().items.first()
+    TradeApi.retrySalesDeadLetter(id: dead.id)
+    settle
+    expect(TradeApi.listSalesDeadLetters().total).toBe(0)
+    let deals = TradeApi.listDeals().items
+    expect(deals.sum(d => d.heard)).toBe(11)
+  }
+
+  test e2e "a stream keeps the declared name of its events" against d {
+    as { id: "a", role: "clerk" }
+    let tab = TradeApi.openTab(state: offer, net: 2)
+    let read = TradeApi.getTabById(id: tab.id)
+    expect(read.state).toBe(offer)
+    expect(read.sum.net).toBe(2)
+    let events = TradeApi.tabEvents(id: tab.id)
+    expect(events.items.first().type).toBe("Opened")
+  }
+}
+language L {
+  term Order { plural: Orders } term Deal { plural: Deals } term Tab { plural: Tabs }
+}

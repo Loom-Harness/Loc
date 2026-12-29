@@ -46,6 +46,7 @@ import {
   RATE_LIMIT_PRIMARY_KEY,
 } from "../ir/plan/rate-limit.js";
 import { INSTANCE_UNKNOWN_TENANT, workflowInstanceRowScope } from "../ir/plan/route-scope.js";
+import { bareValueName, uniqueValueName, withUniqueValues } from "../ir/plan/shared-names.js";
 import {
   eventCompatibility,
   eventStreams,
@@ -142,7 +143,7 @@ import {
 } from "../ir/util/resolve-datasource.js";
 import { sqlLiteralColumnDefault, sqlRenderableExpr } from "../ir/util/sql-renderable-expr.js";
 import { resolveTableStepTarget } from "../ir/util/table-step-target.js";
-import { contextView, deployableView } from "../ir/util/tenancy-view.js";
+import { contextView, deployableView, refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import {
   isValueCollectionType,
   type ValueCollectionIR,
@@ -2176,7 +2177,7 @@ function enumMemberComment(c: EnumMemberChange): MigrationStep {
   ].filter((p) => p !== undefined);
   return {
     op: "sqlComment",
-    comment: `enum ${c.enumOf ?? "<Enum>"} stored in ${qualifiedName(c.schema, c.table)}.${c.column} ${parts.join(" and ")}`,
+    comment: `enum ${bareValueName(c.enumOf ?? "<Enum>")} stored in ${qualifiedName(c.schema, c.table)}.${c.column} ${parts.join(" and ")}`,
   };
 }
 
@@ -2545,7 +2546,7 @@ export class MigrationEnumNarrowedError extends MigrationDestructiveError {
         n.check
           ? diagMessage("loom.migration-enum-narrowed", {
               module,
-              enumName: n.enumOf ?? "<Enum>",
+              enumName: bareValueName(n.enumOf ?? "<Enum>"),
               table: n.table,
               column: n.column,
               check: n.check,
@@ -2555,7 +2556,7 @@ export class MigrationEnumNarrowedError extends MigrationDestructiveError {
             })
           : diagMessage("loom.migration-enum-narrowed#unchecked", {
               module,
-              enumName: n.enumOf ?? "<Enum>",
+              enumName: bareValueName(n.enumOf ?? "<Enum>"),
               table: n.table,
               column: n.column,
               removed: n.removed.map(sqlStringLiteral).join(", "),
@@ -3731,7 +3732,26 @@ export function buildMigrations(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
-  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options));
+  return inLanguageOf(authored, () => buildMigrationsIn(authored, snapshots, options)).map(
+    withDeclaredEnums,
+  );
+}
+
+/** `v` with every column's `enumOf` as the model spells it.  The steps are hashed
+ *  into the ledger of an applied migration, so a namesake declared later in
+ *  another context may not change them. */
+function withDeclaredEnums<T>(v: T): T {
+  if (typeof v !== "object" || v === null || v instanceof Map || v instanceof Set) return v;
+  if (Array.isArray(v)) {
+    const out = v.map(withDeclaredEnums);
+    return out.every((x, i) => x === v[i]) ? v : (out as T);
+  }
+  let out: T = v;
+  for (const [k, x] of Object.entries(v)) {
+    const next = k === "enumOf" && typeof x === "string" ? bareValueName(x) : withDeclaredEnums(x);
+    if (next !== x) out = { ...out, [k]: next };
+  }
+  return out;
 }
 
 function buildMigrationsIn(
@@ -3739,7 +3759,8 @@ function buildMigrationsIn(
   snapshots: SnapshotStore,
   options: BuildMigrationsOptions = {},
 ): MigrationDelta[] {
-  const sys = systemForSchema(authored);
+  // The columns of a value object and the values of an enum are found by name.
+  const sys = refuseTenancyRead(withUniqueValues(systemForSchema(authored)));
   const allowDestructive = options.allowDestructive ?? false;
   const out: MigrationDelta[] = [];
   // Raw-sql scope pinning (M-T2.3): a block's sql steps run on the module its
@@ -3916,7 +3937,12 @@ function buildMigrationsIn(
     if (u.kind !== "context") continue;
     const key = keyOf(u);
     const touching: { intent: EnumValueRenameIntentIR; jsonPlaces: string[] }[] = [];
-    for (const intent of options.enumValueRenameIntents ?? []) {
+    for (const declared of options.enumValueRenameIntents ?? []) {
+      const { context, enum: name } = declared;
+      const intent =
+        context === undefined
+          ? declared
+          : { ...declared, enum: uniqueValueName(sys, context, name) };
       const jsonPlaces = enumJsonPlaces(u.module, intent.enum, shapeOf, schemaOf, contextSchemaOf);
       if (!moduleStoresEnum(nextOf.get(key)!, intent.enum) && jsonPlaces.length === 0) continue;
       touching.push({ intent, jsonPlaces });
@@ -4313,7 +4339,7 @@ function buildMigrationsIn(
           module: m.name,
           message: diagMessage("loom.migration-enum-value-unmigrated", {
             module: m.name,
-            enumName: intent.enum,
+            enumName: bareValueName(intent.enum),
             from: intent.from,
             to: intent.to,
             where: jsonPlaces.join("\n"),

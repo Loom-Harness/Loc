@@ -153,24 +153,18 @@ describe("loom.foreign-name-clash", () => {
     ["payload", "payload Kind { n: int }"],
     ["workflow", "workflow Kind { create(n: int) { let x = n } }"],
     ["entity part", "aggregate Host { contains ks: Kind[]  entity Kind { n: int } }"],
-  ])("refuses a foreign type beside a local %s of its name", async (_, decl) => {
-    const found = await clashes(`${decl}  aggregate Use { k: A.Kind }`);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain(
-      "Context 'C' declares its own 'Kind' and also uses the type 'A.Kind'",
+  ])("admits a foreign value type beside a local %s of its name", async (_, decl) => {
+    expect(await clashes(`${decl}  aggregate Use { k: A.Kind }`)).toEqual([]);
+  });
+
+  it("admits two foreign value types of one name", async () => {
+    expect(await clashes("aggregate Use { k: A.Kind  l: B.Kind }")).toEqual([]);
+  });
+
+  it("admits a foreign id beside a local aggregate of its name", async () => {
+    expect(await clashes("aggregate Kind { u: A.Kind id }", "aggregate Kind { n: int }")).toEqual(
+      [],
     );
-  });
-
-  it("refuses two foreign types of one name", async () => {
-    const found = await clashes("aggregate Use { k: A.Kind  l: B.Kind }");
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("uses both the type 'A.Kind' and the type 'B.Kind'");
-  });
-
-  it("refuses a foreign id beside a local aggregate of its name", async () => {
-    const found = await clashes("aggregate Kind { u: A.Kind id }", "aggregate Kind { n: int }");
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("also refers to 'A.Kind id'");
     expect(
       await clashes("enum Kind { a }  aggregate Use { u: A.Kind id }", "aggregate Kind { n: int }"),
     ).toEqual([]);
@@ -288,8 +282,8 @@ describe("an unqualified name means the local declaration first", () => {
     expect(errors.join("\n")).toContain("'Thing' is an event, a transport record");
   });
 
-  // The qualified spelling links to the foreign event, past the local one (its
-  // field `sm` types), and the subscription is then refused for the shared name.
+  // The qualified spelling links to the foreign event, past the local one: its
+  // field `sm` types.
   it("`Context.Event` reaches another context's event past a local one of that name", async () => {
     const { diagnostics } = await parseString(
       system(
@@ -298,9 +292,7 @@ describe("an unqualified name means the local declaration first", () => {
            workflow Wf { k: int  create(e: P.Thing) by e.sm { let z: int = e.sm } } }`,
       ),
     );
-    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([
-      "loom.foreign-name-clash",
-    ]);
+    expect(diagnostics.filter((d) => d.severity === 1).map((d) => d.code)).toEqual([]);
   });
 });
 
@@ -323,9 +315,9 @@ describe("by-name lookups that leave the context", () => {
   });
 });
 
-// A subscription is matched by the event's bare name, so one subscriber cannot
-// hold two events of a name.
-describe("loom.foreign-name-clash on a subscription", () => {
+// A subscription names one context's event, so one subscriber, a ui included, may
+// hold two of a name (`src/ir/plan/shared-names.ts`).
+describe("a subscription beside a namesake", () => {
   const event = "published event Accepted { n: int }";
   const clashes = async (body: string, ui = "") =>
     (
@@ -347,18 +339,14 @@ describe("loom.foreign-name-clash on a subscription", () => {
     ["a projection fold", fold],
   ] as const;
 
-  it.each(forms)("refuses a foreign event beside a local one of its name: %s", async (_, sub) => {
-    const found = await clashes(`event Accepted { n: int }  ${sub("P.Accepted")}`);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain(
-      "Context 'W' declares its own event 'Accepted' and also subscribes to 'P.Accepted'",
-    );
+  it.each(forms)("admits a foreign event beside a local one of its name: %s", async (_, sub) => {
+    expect(await clashes(`event Accepted { n: int }  ${sub("P.Accepted")}`)).toEqual([]);
   });
 
-  it.each(forms)("refuses two contexts' events of one name: %s", async (_, sub) => {
-    const found = await clashes(`${on("P.Accepted").replace("R", "First")}  ${sub("F.Accepted")}`);
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("subscribes to both 'P.Accepted' and 'F.Accepted'");
+  it.each(forms)("admits two contexts' events of one name: %s", async (_, sub) => {
+    expect(
+      await clashes(`${on("P.Accepted").replace("R", "First")}  ${sub("F.Accepted")}`),
+    ).toEqual([]);
   });
 
   it("admits one event subscribed many times, and a local one subscribed", async () => {
@@ -367,50 +355,10 @@ describe("loom.foreign-name-clash on a subscription", () => {
     expect(await clashes("event Accepted { n: int }")).toEqual([]);
   });
 
-  it("refuses a ui that listens to two events of one name", async () => {
+  it("admits a ui that listens to two events of one name", async () => {
     const listen = (...evs: string[]) =>
       `ui U { ${evs.map((e) => `on ${e}(e) { toast("x") }`).join("  ")} }`;
-    const found = await clashes("", listen("P.Accepted", "F.Accepted"));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("ui 'U' listens to both 'P.Accepted' and 'F.Accepted'");
+    expect(await clashes("", listen("P.Accepted", "F.Accepted"))).toEqual([]);
     expect(await clashes("", listen("P.Accepted", "P.Accepted"))).toEqual([]);
-  });
-});
-
-// A deployable has one dispatcher over everything it hosts.
-describe("loom.foreign-name-clash across the contexts a deployable hosts", () => {
-  const event = "published event Accepted { n: int }";
-  const sub = (ev: string) => `workflow R { k: int  on(e: ${ev}) by e.n { } }`;
-  const clashes = async (v: string, w: string, x = "", hosts = "V, W, X") =>
-    (
-      await parseString(`system S { subdomain D {
-        context P { ${event} }
-        context F { ${event} }
-        context V { ${v} }
-        context W { ${w} }
-        context X { ${x} }
-      }
-      storage pg { type: postgres }
-      deployable d { platform: node, contexts: [${hosts}], port: 3000 } }`)
-    ).diagnostics
-      .filter((d) => d.code === "loom.foreign-name-clash")
-      .map((d) => String(d.message));
-
-  it("refuses a hosted context's own event of the listened name", async () => {
-    const found = await clashes("event Accepted { n: int }", sub("P.Accepted"));
-    expect(found).toHaveLength(1);
-    expect(found[0]).toContain("hosts 'W', which listens to 'P.Accepted'");
-    expect(found[0]).toContain("'V.Accepted'");
-  });
-
-  it("refuses two hosted contexts listening to two events of one name", async () => {
-    const found = await clashes(sub("P.Accepted"), sub("F.Accepted"));
-    expect(found).toHaveLength(1);
-  });
-
-  it("admits the two apart on separate deployables, and one event listened twice", async () => {
-    expect(await clashes("event Accepted { n: int }", sub("P.Accepted"), "", "W")).toEqual([]);
-    expect(await clashes(sub("P.Accepted"), sub("P.Accepted"))).toEqual([]);
-    expect(await clashes("event Accepted { n: int }", "")).toEqual([]);
   });
 });

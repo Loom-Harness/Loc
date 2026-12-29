@@ -134,11 +134,11 @@ describe("a live event", () => {
     deployable web { platform: web targets: b ui: Web design: shadcn port: 3000 }
   }`;
 
-  it("a relay that means the namesake is refused, whatever channel it lists", async () => {
-    for (const channels of ["", "channels: [alphaLive]"]) {
-      const m = await model(live(channels, "Alpha"));
-      expect(m.of("loom.foreign-name-clash")).toEqual(["web"]);
-    }
+  it("a relay that hosts only the namesake is refused until it takes the named one off a channel", async () => {
+    const unheard = await model(live("", "Alpha"));
+    expect(unheard.of("loom.relay-target-not-subscribed")).toEqual(["web"]);
+    const heard = await model(live("channels: [alphaLive]", "Alpha"));
+    expect(heard.refused).toEqual([]);
   });
 
   it("a relay that hosts the event named is not", async () => {

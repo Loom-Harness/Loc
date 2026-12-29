@@ -1,8 +1,10 @@
 import type { DesignPackInspector } from "../../util/design-pack-defects.js";
 import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hosting.js";
+import { pathAsDeclared, spelledAsDeclared, withUniqueValues } from "../plan/shared-names.js";
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { refuseTenancyRead } from "../util/tenancy-view.js";
 import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
@@ -324,7 +326,20 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
-  return inLanguageOf(loom, () => validateLoomModelIn(loom, options));
+  // A check finds an enum or a value object by its name, so two contexts' namesakes
+  // are told apart for it, and a message spells them as the model does.
+  const unique = {
+    ...loom,
+    systems: loom.systems.map((s) => {
+      const view = withUniqueValues(s);
+      return view === s ? s : refuseTenancyRead(view);
+    }),
+  };
+  return inLanguageOf(loom, () => validateLoomModelIn(unique, options)).map((d) => ({
+    ...d,
+    message: spelledAsDeclared(d.message),
+    source: pathAsDeclared(d.source),
+  }));
 }
 
 function validateLoomModelIn(

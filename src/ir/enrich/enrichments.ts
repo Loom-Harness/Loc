@@ -8,6 +8,7 @@ import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import { isKeyLookupOp, retrievalBaseName } from "../../util/repository-contract.js";
 import { defaultInterfaceFor } from "../../util/source-types.js";
 import { fieldTableName } from "../../util/storage-names.js";
+import { bareValueName, withDeclaredValues, withUniqueValues } from "../plan/shared-names.js";
 import {
   forEachGenericInstance,
   genericInstanceName,
@@ -265,10 +266,13 @@ function enrichDeclaredSystem(
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
 ): EnrichedDeclaredSystemIR {
-  const enrich = (view: SystemIR): EnrichedSystemIR => ({
-    ...enrichSystem(view, rootValueObjects, rootEnums, rootPayloads),
-    language,
-  });
+  // What enrichment derives by a type's name (the masks of a value object's
+  // fields, a payload's shape) must not read a namesake of another context.
+  const enrich = (view: SystemIR): EnrichedSystemIR =>
+    withDeclaredValues({
+      ...enrichSystem(withUniqueValues(view), rootValueObjects, rootEnums, rootPayloads),
+      language,
+    });
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
     return refuseTenancyRead(enriched);
@@ -2098,7 +2102,7 @@ function synthesizeInspect(agg: AggregateIR, voLookup: Map<string, ValueObjectIR
       refKind: "this-prop",
       type: voType,
     };
-    const pieces: ExprIR[] = [lit(`${vo.name}(`)];
+    const pieces: ExprIR[] = [lit(`${bareValueName(vo.name)}(`)];
     let first = true;
     for (const f of vo.fields) {
       if (!first) pieces.push(lit(", "));
@@ -2207,9 +2211,8 @@ function typeShorthand(t: TypeIR): string {
     case "id":
       return `${t.targetName} id`;
     case "enum":
-      return t.name;
     case "valueobject":
-      return t.name;
+      return bareValueName(t.name);
     case "entity":
       return t.name;
     case "array":

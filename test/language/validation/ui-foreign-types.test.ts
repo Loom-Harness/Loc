@@ -98,9 +98,9 @@ describe("a name two contexts declare", () => {
     ]);
   });
 
-  it("is refused where one ui uses both", async () => {
+  it("may be used from both by one ui", async () => {
     const both = "p: C.Place?  q: Two.Place?";
-    expect(await codes({ c: PLACE, two: SHELF, ui: page(both), together: true })).toContain(
+    expect(await codes({ c: PLACE, two: SHELF, ui: page(both), together: true })).not.toContain(
       "loom.foreign-name-clash",
     );
   });

@@ -112,6 +112,7 @@ class Claims {
 
 /** The names the declarations of `dep` go by, where the bare ones clash. */
 export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
+  sys = withDeclaredValues(sys);
   const d = namedBy(sys, dep);
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const index = indexOf(contexts);
@@ -281,13 +282,83 @@ export function withSharedNames<S extends SystemIR>(sys: S, dep: DeployableIR): 
   const known = views.get(sys)?.get(dep.name);
   if (known) return known as S;
   const names = sharedNames(sys, dep);
+  const hosted = new Set(namedBy(sys, dep).contextNames);
   const view =
-    names.values.size + names.ids.size + names.events.size === 0 ? sys : renamed(sys, dep, names);
+    names.values.size + names.ids.size + names.events.size === 0
+      ? sys
+      : renamed(sys, names, (c) => hosted.has(c));
   const mine = views.get(sys) ?? new Map<string, object>();
   mine.set(dep.name, view);
   views.set(sys, mine);
   return view;
 }
+
+// ---------------------------------------------------------------------------
+// One name per value type in the whole system
+// ---------------------------------------------------------------------------
+
+/** What stands between the context and the name of a value type that shares its
+ *  name: no declared name holds it, and no key of the compiler splits at it. */
+const APART = "$";
+
+const uniqueViews = new WeakMap<object, object>();
+const declaredViews = new WeakMap<object, object>();
+
+/** `sys` with every enum and value object two contexts declare under one name
+ *  told apart, for the phases that look a type up by its name alone: enrichment,
+ *  validation and the schema.  {@link withDeclaredValues} takes it back. */
+export function withUniqueValues<S extends Contexts>(sys: S): S {
+  const known = uniqueViews.get(sys);
+  if (known) return known as S;
+  const homes = new Map<string, Set<string>>();
+  for (const c of sys.subdomains.flatMap((s) => s.contexts))
+    for (const d of [...c.enums, ...c.valueObjects])
+      if (!isRoot(d)) homes.set(d.name, (homes.get(d.name) ?? new Set()).add(c.name));
+  const values = new Map<string, string>();
+  for (const [name, contexts] of homes)
+    if (contexts.size > 1)
+      for (const context of contexts)
+        values.set(keyOf({ context, name }), `${context}${APART}${name}`);
+  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
+  uniqueViews.set(sys, view);
+  return view;
+}
+
+const NONE: ReadonlyMap<string, string> = new Map();
+
+/** `sys` with the names {@link withUniqueValues} gave taken back. */
+export function withDeclaredValues<S extends Contexts>(sys: S): S {
+  const known = declaredViews.get(sys);
+  if (known) return known as S;
+  const values = new Map<string, string>();
+  for (const c of sys.subdomains.flatMap((s) => s.contexts))
+    for (const d of [...c.enums, ...c.valueObjects])
+      if (d.name.includes(APART) && d.declaredAs)
+        values.set(keyOf({ context: c.name, name: d.name }), d.declaredAs);
+  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
+  declaredViews.set(sys, view);
+  return view;
+}
+
+const APART_NAME = /\b(\w+)\$(\w+)\b/g;
+
+/** The declared name of a value type, from the one {@link withUniqueValues} gives. */
+export const bareValueName = (name: string): string => name.slice(name.indexOf(APART) + 1);
+
+/** The unique name of the value type `name` of `context`, in a system told apart. */
+export function uniqueValueName(sys: Contexts, context: string, name: string): string {
+  const unique = `${context}${APART}${name}`;
+  const home = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === context);
+  return [...(home?.enums ?? []), ...(home?.valueObjects ?? [])].some((d) => d.name === unique)
+    ? unique
+    : name;
+}
+
+/** A sentence written from the unique names, as the model spells them. */
+export const spelledAsDeclared = (text: string): string => text.replace(APART_NAME, "$1.$2");
+
+/** A path of the model written from them. */
+export const pathAsDeclared = (path: string): string => path.replace(APART_NAME, "$2");
 
 /** Where a node stands. */
 interface At {
@@ -297,10 +368,20 @@ interface At {
   readonly tags?: ReadonlyMap<string, string>;
 }
 
-function renamed<S extends SystemIR>(sys: S, dep: DeployableIR, names: SharedNames): S {
+/** The contexts of a system, as declared or as one tenancy sees it. */
+type Contexts = {
+  readonly subdomains: readonly { readonly contexts: readonly BoundedContextIR[] }[];
+};
+
+function renamed<S extends Contexts>(
+  sys: S,
+  names: Pick<SharedNames, "values" | "ids" | "events">,
+  /** The contexts a name read outside every context is looked for in. */
+  isHosted: (context: string) => boolean = () => true,
+): S {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const index = indexOf(contexts);
-  const hosted = namedBy(sys, dep).contextNames.flatMap((n) => index.contexts.get(n) ?? []);
+  const hosted = contexts.filter((c) => isHosted(c.name));
 
   /** The context of the value type `name` read in `here`. */
   const valueHome = (ref: { name: string } & FromContext, here?: string): string | undefined => {
@@ -440,9 +521,12 @@ function renamed<S extends SystemIR>(sys: S, dep: DeployableIR, names: SharedNam
       const xs = n[key] as readonly T[] | undefined;
       return xs ? { [key]: mapSame(xs, (x) => memoized(f, seen(x, at) as T)) } : {};
     };
-    const value = (x: Named & { systemLevel?: boolean; builtin?: true }) => {
+    const value = (x: Named & { systemLevel?: boolean; builtin?: true; declaredAs?: string }) => {
       const name = isRoot(x) ? undefined : names.values.get(keyOf({ context, name: x.name }));
-      return name === undefined ? x : { ...x, name, declaredAs: x.name };
+      if (name === undefined) return x;
+      const { declaredAs, ...rest } = x;
+      const declared = declaredAs ?? x.name;
+      return name === declared ? { ...rest, name } : { ...x, name, declaredAs: declared };
     };
     return {
       ...list("enums", value),

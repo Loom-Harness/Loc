@@ -150,9 +150,6 @@ describe("loom.hosted-type-name-collision — one deployable, one namespace per 
 
   for (const [label, decl] of [
     ["aggregate", "aggregate Order has crud { amt: int }\n"],
-    ["enum", "enum Status { open, closed, paid }"],
-    ["value object", "valueObject Cost2 { amt: int  cur: string }"],
-    ["event", "event Done { n: int  m: string }"],
     ["workflow", "workflow place { create(n: int) { precondition n > 1 } }"],
     [
       "handler",
@@ -193,7 +190,7 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("compares names case-insensitively (a case-insensitive filesystem merges the files)", async () => {
-    const ds = codes(await irDiagnostics(twoContexts("enum STATUS { a, b }")));
+    const ds = codes(await irDiagnostics(twoContexts("payload PING { a: int }")));
     expect(ds).toHaveLength(1);
   });
 
@@ -401,9 +398,9 @@ system S {
   });
 
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
-    await expect(generateSystemFiles(twoContexts("enum Status { a }", "dotnet"))).rejects.toThrow(
-      /hosted-type-name-collision/,
-    );
+    await expect(
+      generateSystemFiles(twoContexts("payload Ping { b: int }", "dotnet")),
+    ).rejects.toThrow(/hosted-type-name-collision/);
   });
 });
 

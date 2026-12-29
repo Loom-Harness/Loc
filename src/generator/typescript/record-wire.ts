@@ -32,6 +32,7 @@ import {
 } from "../../ir/types/loom-ir.js";
 import { normalizeHandlerReturn } from "../../ir/util/handler-contracts.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { eventIdent } from "../../ir/util/view-names.js";
 import { lines } from "../../util/code-builder.js";
 import { PROVENANCE_LINEAGE_FIELD, PROVENANCE_VALUE_FIELD } from "../../util/provenance-carrier.js";
 import { ref } from "../_imports/symbol.js";
@@ -64,7 +65,7 @@ export interface AnswerEnv {
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
 export function recordWireName(name: string): string {
-  return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
+  return `${DOMAIN_NAMES.ts.stem(eventIdent(name))}Wire`;
 }
 
 /** The serializer of a `json` value, whose interior the model does not describe. */

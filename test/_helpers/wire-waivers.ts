@@ -96,10 +96,13 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
     [
       [
         "$.parked[*].destination",
-        ["hidden-dead-letter", "dead-letters-two-contexts", "dead-letter-error"],
+        ["hidden-dead-letter", "dead-letters-two-contexts", "dead-letter-error", "shared-names"],
       ],
-      ["$.items[*].destination", ["hidden-dead-letter", "dead-letters-two-contexts"]],
-      ["$.destination", ["dead-letters-two-contexts"]],
+      [
+        "$.items[*].destination",
+        ["hidden-dead-letter", "dead-letters-two-contexts", "shared-names"],
+      ],
+      ["$.destination", ["dead-letters-two-contexts", "shared-names"]],
     ] as const
   ).map(
     ([path, cases]): WireWaiver => ({

@@ -27,6 +27,7 @@ import type {
 import { enumPool, valueObjectPool } from "../util/reachable-types.js";
 import { resolveTableStepTarget } from "../util/table-step-target.js";
 import { workflowStreamType } from "./event-log.js";
+import { bareValueName } from "./shared-names.js";
 
 /** The names of the events `ctx`'s log holds: the ones an event-sourced
  *  aggregate or workflow folds. */
@@ -138,19 +139,23 @@ function typeShape(
       return { kind: "scalar", name: `${t.targetName} id` };
     case "enum": {
       const e = enumPool(ctx).find((x) => x.name === t.name);
-      return { kind: "enum", name: t.name, values: e ? [...e.values] : [] };
+      return { kind: "enum", name: bareValueName(t.name), values: e ? [...e.values] : [] };
     }
     case "valueobject":
     case "entity": {
-      if (seen.has(t.name)) return { kind: "scalar", name: t.name };
+      if (seen.has(t.name)) return { kind: "scalar", name: bareValueName(t.name) };
       const fields =
         t.kind === "valueobject"
           ? valueObjectPool(ctx).find((v) => v.name === t.name)?.fields
           : (ctx.payloads.find((p) => p.name === t.name)?.fields ??
             ctx.events.find((e) => e.name === t.name)?.fields);
-      if (!fields) return { kind: "scalar", name: t.name };
+      if (!fields) return { kind: "scalar", name: bareValueName(t.name) };
       const inner = new Set(seen).add(t.name);
-      return { kind: "record", name: t.name, fields: fields.map((f) => fieldShape(f, ctx, inner)) };
+      return {
+        kind: "record",
+        name: bareValueName(t.name),
+        fields: fields.map((f) => fieldShape(f, ctx, inner)),
+      };
     }
     case "array":
       return { kind: "array", element: typeShape(t.element, ctx, seen) };

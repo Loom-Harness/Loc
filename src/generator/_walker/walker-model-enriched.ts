@@ -130,6 +130,13 @@ function buildModel(opts: {
     ...new Set(bcByAggregate.values()),
   ];
   const aggregates = new Map<string, { agg: WalkerAggregate; home: WalkerHome }>();
+  const renamed = new Map(
+    contexts.flatMap((c) =>
+      [...c.enums, ...c.valueObjects].flatMap((d) =>
+        d.declaredAs === undefined ? [] : [[d.name, d.declaredAs] as const],
+      ),
+    ),
+  );
   const workflows = new Map<string, { wf: WalkerWorkflow; home: WalkerHome }>();
   const requestNames = requestNamesForContexts(contexts);
   for (const bc of contexts) {
@@ -208,7 +215,7 @@ function buildModel(opts: {
     modelTextOwner: (typeName, home) => modelTextContextOf(typeName, home && bcOf(home), contexts),
     modelTextType: (typeName, home) => ({
       ctx: modelTextContextOf(typeName, home && bcOf(home), contexts),
-      type: typeName,
+      type: renamed.get(typeName) ?? typeName,
     }),
     formSpecEnv: (home) =>
       formSpecEnvOf(home, (name) => aggregates.get(name)?.agg.display === true, bcByAggregate),
