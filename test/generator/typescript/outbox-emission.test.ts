@@ -36,11 +36,7 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(files.get("platform/outbox/relay-loop.ts")).toBe(
       fs.readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8"),
     );
-    // A poll failure is logged and retried next tick, never an unhandled
-    // rejection from the interval callback.
-    expect(relay).toMatch(
-      /\n {4}\} catch \(err\) \{\n {6}baseLogger\.warn\(\{ event: "outbox_relay_error"[^\n]*\n {6}return false;\n {4}\} finally \{\n {6}draining = false;/,
-    );
+    // That a failed poll is logged and tried again is `test/kit/node-relay-loop.test.ts`'s.
   });
 
   it("createApp defaults to the outbox-wrapped dispatcher; index starts/stops the relay", async () => {

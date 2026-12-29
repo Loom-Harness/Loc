@@ -373,7 +373,7 @@ ui Web { on Sales.OrderAccepted(e) { toast(…) }   on OrderBoard.updated(k) { r
 | Construct | Rule | When |
 | --- | --- | --- |
 | `event`, `published event` | Internal by default; a cross-context listener on an internal event is a compile error. No `emits` clause, no context map. | today |
-| Durable listeners | Projection fold, workflow `on`, event-started `create`, reaction. Retried with backoff under the one retry policy (decided once, overridable per deployment, never written in the model), then that listener's row parks. The HTTP reply does not wait. | today, changing |
+| Durable listeners | Projection fold, workflow `on`, event-started `create`, reaction. Retried with backoff under the one retry policy (decided once, overridable per deployment, never written in the model), then that listener's row parks; one its own rule refuses parks at once. A slow listener delays only its own deliveries. The HTTP reply does not wait. | today, changing |
 | At-most-once listeners | An event carried only by `retention: ephemeral` channels: each listener, server-side ones included, runs once after the commit as the system principal, in the tenant the event was raised in; a failure is logged and not retried, and nothing parks. While any channel carrying the event is `work` or `log`, its listeners stay durable. | today |
 | Ordering | Per listener and per key (`by`); a parked row holds back later rows of that key. Keyless listeners are unordered. Order among listeners is undefined. | today |
 | One `__outbox` for events; `__inbox` for claims | Columns include `order_key`, `tenant`, `correlation_id`, `causation_id`, `origin`. `__inbox` stays a separate table. | today, changing |
@@ -401,7 +401,7 @@ operation tell(partner: Org id) requires currentUser.role == manager {
 ### Decided
 
 - The consumer inbox is one table, `__inbox`, keyed by one text consumer key per listener; every in-process consumer claims in the same transaction as its effects, event-sourced workflows included.
-- Events and locally sent commands share one `__outbox`, one relay and one retry-and-park rule; the receiver claims a command in the same `__inbox`. An outbox row in an old event shape fails to decode, is retried, parks and shows among the dead letters; a deploy does not drain the outbox first.
+- Events and locally sent commands share one `__outbox`, one relay and one retry-and-park rule; the receiver claims a command in the same `__inbox`. An outbox row in an old event shape fails to decode, parks at once and shows among the dead letters; a deploy does not drain the outbox first.
 - No work is silently lost: something that fails is answered as a failure, or the work is kept, retried and visible (parked); it is never answered as a success and dropped.
 - An event-started `create(e: X)` without `by` is a compile error: its start would be a forgeable public entry.
 - An internal event may ride a channel only when every deployable reading it hosts its context; an event that leaves the system must be `published`.

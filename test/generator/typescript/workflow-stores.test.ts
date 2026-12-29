@@ -120,7 +120,7 @@ describe("the outbox's store", () => {
       out.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables, pinned }));
       return out.assertFinal().get(NODE_FILES.outboxStore)!;
     };
-    const asks = [store(false, true), store(false, false), store(true, true)];
-    expect(asks.map((text) => /isolation/i.test(text))).toEqual([true, false, false]);
+    const asks = [false, true].flatMap((mikro) => [store(mikro, true), store(mikro, false)]);
+    expect(asks.map((text) => /isolation/i.test(text))).toEqual([true, false, true, false]);
   });
 });
