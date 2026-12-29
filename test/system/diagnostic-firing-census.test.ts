@@ -7808,6 +7808,7 @@ const NAMESAKES_ADD: Readonly<Record<string, string>> = {
   "loom.action-absent-state-write": SHADOWS,
   "loom.ambiguous-ui-type": BARE,
   "loom.ambiguous-value-object": BARE,
+  "loom.duplicate-context-type": SHADOWS,
   "loom.migration-enum-value-form": SHADOWS,
   "loom.migration-enum-value-unknown": SHADOWS,
   "loom.model-text-implicit-ambiguous": BARE,
