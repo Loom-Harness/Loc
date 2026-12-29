@@ -1558,7 +1558,7 @@ in phase ⑦:
 | a masked or `secret` column of a folded projection, filled in any of those ways from such an event field, where a route answers the event: an event-sourced aggregate's stream (the events it folds), the browser stream (a `delivery: broadcast` channel; it leaves a masked event field out) or the dead letters (a `log` or `work` channel, once a `policy` line opens `read DeadLetter`) | refused (`loom.mask-flow`), for the same reason |
 | an event that declares its own `mask unless` field, carried by a channel bound to a broker (`channelSource`) | refused (`loom.field-mask-event-broker`): it would be published in clear, and the deployable that reads the channel applies its own rules.  It is accepted when every `emit` of the event writes the field as `exposed(…)`; an event raised only by hand-written `extern` code has no `emit` to mark and stays refused.  Delivery inside one deployable is unaffected |
 | a predicate or a `sort:` over a dead letter's `payload`, when an event of the context has a hidden field | refused (`loom.mask-flow`): the field is `null` in the answer, and the database compares the event as stored.  `payload` is no `?sort=` key either |
-| a `unique (…)` key over a masked field | refused unless the create requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether a guessed value exists) |
+| a `unique (…)` key over a masked field | refused unless the create, and every operation that writes a member of the key (masked or not), requires the mask predicate — `loom.field-mask-unique-oracle` (a 409 answers whether another row holds the same values) |
 | a query-time projection's `join` | the mask applies at the source: for a caller the predicate refuses, every `select` that reads the field (alone or inside an expression), or a masked field of a contained part, is `null`. |
 | a query-time projection's `from` source, an aggregate or a folded projection | a `select` computed from a masked field — the field, an expression, a `derived` or `function` that reads one, an aggregation, or a value read through a join keyed by one — is `null` for a caller the predicate refuses.  A `where` or a `group by` that reads one is a leading `requires` (403), as on any read.  A query handler that reads the rows gets the same nulls and the same 403; rows it reads inside `with currentUser = …` are computed for that principal, so answering a masked field of one is refused (`loom.mask-flow`).  A field it takes off a row must be declared optional (`loom.projection-select-optional`).  A projection with no `select`, and a source whose capability `filter` compares a masked field, are refused (`loom.mask-flow`).  The frozen backends refuse a masked source |
 <!-- gate: `test/fixtures/corpus/field-mask.ddd` -->
@@ -1691,7 +1691,8 @@ note := c.email                                  // still refused
 
 Around a value that carries no mask, or where nobody reads it, it accepts
 nothing and is refused (`loom.mask-exposed-nothing`), unless it asks whether a
-read-gated row exists: see [What an `exists` tells](#what-an-exists-tells).
+read-gated row exists: see [What an `exists` tells](#what-an-exists-tells), or
+lets the caller [choose between calls](#letting-the-caller-choose-between-calls).
 
 It accepts the value the expression computes, never what it was computed from.
 A `provenanced` field is served with its lineage, which lists each input, so a
@@ -1763,6 +1764,8 @@ is refused (`loom.mask-flow`) for every caller unless the key is written
   let m = Memo.create(count: found.count)             // accepted: the count is stored in clear
   ```
 
+- *whether a row can be deleted*: a row that another one refers to stays, and the
+  delete is refused (409), whether the reference is masked or not;
 - *hand-written code*: an `extern` operation, a port or a hatch that reads the
   row can answer or refuse as it likes;
 - *a rule tightened after rows were stored*: a stored row that breaks the new
@@ -1806,9 +1809,39 @@ if (!((!currentUser.isSystem) && (currentUser.role === "hr"))) throw new Forbidd
 
 What the caller sent also decides which operation runs, so
 `if cmd.high { e.raise() }`, where `raise` writes a constant into `pay`, takes the
-gate.  Which row the handler loads by its id does not: a caller names the row of
+gate.  So does a call on rows, or on a count, that a query finds by a field the same
+request wrote earlier.  Which row the handler loads by its id does not: a caller names the row of
 an operation's own route too.  A row the request itself creates has no value to
 protect from it.
+
+##### Letting the caller choose between calls
+
+A caller who may run each operation by its own route may be meant to choose between
+them in a handler too.  `exposed(…)` around what the caller sent, in the condition of
+a handler's or a workflow's `if`, accepts that choice: the gate is not added, and every
+build warns (`loom.mask-exposed`), naming the field.  It accepts the choice alone.  A
+value the caller sends into the field still takes the gate, and so does another choice
+that has no `exposed(…)`:
+
+```ddd
+commandHandler Review(cmd: Review) {
+  let e = Emp.get(cmd.emp)
+  if exposed(cmd.high) { e.raise() } else { e.lower() }   // accepted here
+}
+```
+```ts
+// generated (Hono): no gate leads the handler
+if ((cmd.high)) {
+```
+
+Around anything but what the caller sent (a field of a row, a `let`), or where the
+request would take no gate, it does not accept a choice.
+
+**A gate is judged when the call is reached.**  An operation called without a condition
+has its gate ahead of the handler's body.  Inside an `if` or a loop, or behind a `send`,
+the gate runs with the call, after whatever the body did before it: a mail sent by then
+stays sent.  Where that matters, put the handler's or the workflow's own `requires` in
+front.
 
 #### Masked fields and the generated `update`
 
@@ -1852,7 +1885,7 @@ on another field has the same shape:
 | `loom.field-mask-principal-without-auth` | the predicate reads `currentUser` but the hosting deployable has no auth (no `auth: required` + `user {}`) — there is no principal to evaluate it against, so the field could only ever read as null; the mask-side sibling of `loom.guard-principal-without-auth` |
 | `loom.field-mask-unsupported` | no backend deployable hosts the context, so no read projection emits the redaction |
 | `loom.field-mask-event-broker` | a broker-bound channel carries an event that declares its own `mask unless` field, and not every `emit` accepts it with `exposed(…)` |
-| `loom.field-mask-unique-oracle` | a `unique` key includes a masked field and the create does not require the mask predicate |
+| `loom.field-mask-unique-oracle` | a `unique` key includes a masked field, and the create or an operation that writes a member of the key does not require the mask predicate |
 | *(AST)* `'mask unless' … must be of type 'bool'` | the predicate is not a bool |
 
 ### Read gates

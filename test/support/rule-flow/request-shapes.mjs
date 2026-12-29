@@ -58,6 +58,19 @@ export const REQUEST_SHAPES = {
   "a service between two operations": { verdict: gate("Go@<Row@.paz"), doing: "handler", go: "e.setM(cmd.q)  e.setN(Svc@.f(e, 1))  e.copyN()", service: "return e.m + k" },
   "two commands of a workflow": { verdict: gate("Flow@<Row@.paz"), doing: "workflow", flow: `${send("Go")}  send Copy@ { row: row }` },
   "a command a workflow chooses": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", go: "e.hi()", flow: `if q > 4 { ${send("Go")} }` },
+
+  // A read of what the request wrote before it.
+  "rows a request brings into a criterion": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, back: "let bs = Row@.all(Big@())  for w in bs { w.hi() }" },
+  "rows an earlier loop brings into a criterion": { verdict: gate("Go@<Row@.pay"), doing: "handler", go: "let xs = Row@.all(In@(cmd.tag, 0, \"a\"))  for w in xs { w.setN(cmd.q) }  let bs = Row@.all(Big@())  for b in bs { b.hi() }" },
+  "how many rows a request made": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Pin")}  send Back@ { row: row }`, back: "let ms = Note@.all(Many@())  if ms.count > 0 { e.hi() }" },
+  "whether a request's row is there": { verdict: gate("Flow@<Row@.pay"), doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, back: "if let w = Row@.find(Big@()) { e.hi() } else { e.lo() }" },
+  "a criterion on what the request leaves alone": { verdict: "open", doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, big: "this.m > 5", back: "let bs = Row@.all(Big@())  for w in bs { w.hi() }" },
+  "rows read before the request writes": { verdict: "open", doing: "handler", go: "let bs = Row@.all(Big@())  for w in bs { w.hi() }  e.setN(cmd.q)" },
+
+  // References and keys.
+  "a reference a request sends, copied": { verdict: gate("Go@<Row@.boss"), doing: "handler", go: "e.setNear(cmd.other)  e.copyNear()" },
+  "a hidden reference compared": { verdict: refused, doing: "handler", go: "if e.boss == cmd.other { e.setN(1) }", hidden: ["boss"] },
+  "a key with a hidden member": { verdict: refused, unique: "unique (tag, m, pay)", op: "m := 3  return 1" },
   "operations that write what they did": { verdict: "open", doing: "handler", go: "e.copyN()  e.setN(cmd.q)" },
   "an operation the row itself chooses": { verdict: "open", doing: "handler", go: "if e.n > 4 { e.hi() }" },
   "a constant a handler writes": { verdict: "open", doing: "handler", go: "e.hi()" },

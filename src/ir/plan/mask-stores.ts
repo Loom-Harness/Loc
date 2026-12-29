@@ -18,7 +18,12 @@ import {
   NOBODY,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
-import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
+import {
+  acceptedChoices,
+  existsReadGates,
+  exposedLookups,
+  readGatesOf,
+} from "../enrich/mask-gates.js";
 import type {
   ApplyIR,
   BoundedContextIR,
@@ -92,6 +97,8 @@ export interface Exposure {
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
+  /** The masked fields it lets the caller choose a write of. */
+  chosen: readonly string[];
   origin?: OriginRef;
 }
 
@@ -383,7 +390,14 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
       store: () => {},
       accept: (e, waived) => {
         const at = e.origin ? { origin: e.origin } : {};
-        accepted.set(e, { source, waives: [...waived.keys()], rows: [], asked: false, ...at });
+        accepted.set(e, {
+          source,
+          waives: [...waived.keys()],
+          rows: [],
+          asked: false,
+          chosen: [],
+          ...at,
+        });
       },
     });
     const taker = maskScope(to.ctx, contexts);
@@ -677,6 +691,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
+  const chosen = acceptedChoices(ctx, contextsOf(sys, ctx));
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
@@ -687,6 +702,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
       waives: waives.get(expr) ?? [],
       rows,
       asked: asked.has(expr),
+      chosen: chosen.get(expr) ?? [],
       ...at,
     });
   });

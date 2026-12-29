@@ -16,6 +16,7 @@ export const REQUEST_KINDS = [
   "create-body", "create-gate", "create-emit", "service", "observer-guard", "observer-body", "stamp", "event",
   "fold", "view-where", "view-select", "view-group", "criterion", "row-rule", "whole-value",
   "secret", "document", "loop", "branch", "chain", "second-row", "sort", "early-return",
+  "read-back", "count-back", "if-let", "match", "reference",
 ];
 
 const MASK = `mask unless ${HR}`;
@@ -76,11 +77,15 @@ export function requestGroup(i, seed, fixed) {
       [5, () => leaf(at)],
       [1.5, () => `(${leaf(at)} ${pick(["+", "-"])} ${leaf(at)})`],
       [1.5, () => `(${cond(at)} ? ${leaf(at)} : ${leaf(at)})`],
+      [0.5, () => kind("match", `(match { ${cond(at)} => ${leaf(at)}, else => ${leaf(at)} })`)],
     ]);
   const cond = (at) =>
     weighted([
       [6, () => `${leaf(at)} ${pick([">", "<", "=="])} ${leaf(at)}`],
       [0.6, () => `(${leaf(at)} > ${leaf(at)} ${pick(["&&", "||"])} ${leaf(at)} < ${leaf(at)})`],
+      ...(at.rows.length > 0 && at.ids
+        ? [[0.6, () => kind("reference", `${pick(at.rows).p}${chance(hides) ? "boss" : "near"} == ${at.ids}`)]]
+        : []),
       ...(at.rows.length > 0 && secrets > 0
         ? [
             [1.2 * secrets, () => kind("secret", `${pick(at.rows).p}tok == ${text(at)}`)],
@@ -169,6 +174,10 @@ export function requestGroup(i, seed, fixed) {
   const rule = !quiet && chance(0.12) && !document
     ? kind("row-rule", `policy { allow local on ${N("Row")} as r where currentUser.role == hr || ${where("r.", [small()])} }`)
     : "";
+  // What these ask of a row, a request may have written earlier: they take nothing it sends,
+  // the tag of its world included, so the rows of one world are `live` at a time.
+  const big = `criterion ${N("Big")}() of ${N("Row")} = live == 1 && ${slot("big", "this.n > 5", () => kind("criterion", where("this.", ["5", small()])))}
+    criterion ${N("Many")}() of ${N("Note")} = x > 5`;
   const sort = slot("sort", "n", () => kind("sort", pick(["n", "m", "n desc", chance(hides) ? "pay" : "tag"])));
 
   ({ hides, secrets } = loud);
@@ -186,9 +195,10 @@ export function requestGroup(i, seed, fixed) {
       [1, () => `${e}.tell(${num(at)})`],
       [1.5, () => `${e}.${N("o")}(${num(at)}, ${num(at)}, ${text(at)})`],
       [0.5, () => `${e}.setPay(${num(at)})`],
+      ...(at.ids ? [[0.8, () => kind("reference", `${e}.${pick([`setNear(${at.ids})`, `setBoss(${at.ids})`, "copyNear()", "copyNear()"])}`)]] : []),
     ]);
   const params = "q: int  s: int  g: string  tag: string";
-  const cmd = { ints: ["cmd.q", "cmd.s", "cmd.q", "cmd.s"], strs: ["cmd.g", "cmd.g"] };
+  const cmd = { ints: ["cmd.q", "cmd.s", "cmd.q", "cmd.s"], strs: ["cmd.g", "cmd.g"], ids: "cmd.other" };
 
   /** A handler that changes the row `cmd.row`. */
   const rowHandler = (name, answers) => {
@@ -217,6 +227,9 @@ export function requestGroup(i, seed, fixed) {
                     const c0 = cond(at);
                     return kind("branch", `if (${c0}) { ${block(1, 1)} }${chance(0.4) ? ` else { ${block(1, 1)} }` : ""}`);
                   }],
+                  [0.9, () => kind("read-back", `let ${fresh("r")} = ${N("Row")}.all(${N("Big")}())  for w in ${lastName()} { ${act("w", at)} }`)],
+                  [0.5, () => kind("count-back", `let ${fresh("r")} = ${N("Note")}.all(${N("Many")}())  if ${lastName()}.count > ${pick(["0", "1"])} { ${act("e", at)} }`)],
+                  [0.6, () => kind("if-let", `if let ${fresh("r")} = ${N("Row")}.find(${pick([`${N("Big")}()`, `${N("In")}(cmd.tag, ${leaf(at)}, "a")`])}) { ${act("e", at)} } else { ${act("e", at)} }`)],
                   [0.7, () => kind("loop", `let ${names > 0 ? "" : ""}all${fresh("r")} = ${N("Row")}.all(${N("In")}(cmd.tag, ${leaf(at)}, cmd.g))  for w in all${lastName()} { ${act("w", { ...at, rows: [...at.rows, { p: "w.", self: "w" }] })} }`)],
                 ]
               : []),
@@ -249,7 +262,7 @@ export function requestGroup(i, seed, fixed) {
 
   const flow = () => {
     const at = { rows: [{ p: "e.", self: "e" }], ints: ["q", "s", "q", "s"], strs: ["g"] };
-    const send = () => chance(0.25) ? `send ${N("Copy")} { row: row }` : `send ${N(pick(["Go", "Go", "Pin"]))} { row: row, other: other, q: ${num(at)}, s: ${num(at)}, g: g, tag: tag }`;
+    const send = () => chance(0.3) ? `send ${N(pick(["Copy", "Back"]))} { row: row }` : `send ${N(pick(["Go", "Go", "Pin"]))} { row: row, other: other, q: ${num(at)}, s: ${num(at)}, g: g, tag: tag }`;
     const steps = Array.from({ length: 1 + int(3) }, () =>
       chance(0.3) ? kind("branch", `if (${cond(at)}) { ${send()} }${chance(0.3) ? ` else { ${send()} }` : ""}`) : send(),
     );
@@ -330,7 +343,8 @@ export function requestGroup(i, seed, fixed) {
     event ${N("Made")} { tag: string  x: int }
     channel ${N("Live")} { carries: [${N("Ev")}, ${N("Made")}]  delivery: broadcast  retention: ephemeral }
     aggregate ${N("Row")} is changeAudited, optimisticallyConcurrent {
-      tag: string  n: int  m: int  st: int = 0  sth: int? ${MASK}
+      tag: string  n: int  m: int  st: int = 0  live: int = 0  tied: int = 0  sth: int? ${MASK}
+      near: ${N("Row")} id?  boss: ${N("Row")} id? ${MASK}
       pay: int ${MASK}  paz: int ${MASK}
       tok: string secret  v: ${N("Vs")}
       contains lines: ${N("Part")}[]
@@ -344,11 +358,17 @@ export function requestGroup(i, seed, fixed) {
       operation setN(k: int) { n := k }
       operation setM(k: int) { m := k }
       operation copyN() { paz := n }
+      operation tie(b: ${N("Row")} id?) requires ${HR} { boss := b  tied := tied + 1 }
+      operation turn(k: int) requires ${HR} { live := k }
+      operation setNear(b: ${N("Row")} id) { near := b }
+      operation setBoss(b: ${N("Row")} id) { boss := b }
+      operation copyNear() { boss := near }
       operation hi() { pay := 9 }
       operation lo() { pay := 1 }
       operation setPay(k: int) { pay := k }
       operation tell(k: int) { emit ${N("Ev")} { row: id, tag: tag, x: k, h: pay } }
       ${op()}
+      ${said("unique", "") ?? ""}
       ${stamp}
       ${observer}
       ${gone}
@@ -357,18 +377,26 @@ export function requestGroup(i, seed, fixed) {
     aggregate ${N("Note")} is optimisticallyConcurrent {
       tag: string  x: int  h: int ${MASK}  c: string secret
       create(tag: string, x: int, h: int, c: string) ${noteGate} { ${noteBody.join("\n")} }
+      destroy requires ${HR} { }
     }
     domainService ${N("Svc")} { operation f(e: ${N("Row")}, k: int): int { ${service} } }
     ${rule ? "" : `projection ${N("Fold")} key: row { row: ${N("Row")} id  tag: string  x: int  h: int ${MASK}
       on(e: ${N("Ev")}) { tag := e.tag  ${foldX}  h := e.h } }`}
     ${projections}
     ${criterion}
+    ${big}
     ${rule}
     query ${N("Find")} { row: ${N("Row")} id  ${params} }
     queryHandler ${N("Find")}(q: ${N("Find")}): ${answersOf.type} { ${answersOf.body} }
     ${rowHandler("Go", fixed?.go === undefined && !quiet && doing === "handler" && chance(0.6))}
     command ${N("Copy")} { row: ${N("Row")} id }
     commandHandler ${N("Copy")}(cmd: ${N("Copy")}) { let e = ${N("Row")}.get(cmd.row)  e.copyN() }
+    command ${N("Back")} { row: ${N("Row")} id }
+    commandHandler ${N("Back")}(cmd: ${N("Back")}) { let e = ${N("Row")}.get(cmd.row)  ${slot("back", "e.hi()", () => pick([
+      `let bs = ${N("Row")}.all(${N("Big")}())  for w in bs { w.${pick(["hi", "copyN"])}() }`,
+      `let ms = ${N("Note")}.all(${N("Many")}())  if ms.count > ${pick(["0", "1"])} { e.hi() }`,
+      `if let w = ${N("Row")}.find(${N("Big")}()) { e.hi() } else { e.lo() }`,
+    ]))} }
     ${makes("Pin", "Note", true)}
     ${flow()}
     event ${N("Op")} { ac: ${N("Acc")} id  tag: string  x: int  h: int ${!quiet && chance(hides / 4) ? "" : MASK} }
@@ -385,11 +413,12 @@ export function requestGroup(i, seed, fixed) {
   const mine = `${doing} ${body}`;
   return {
     i, seed, text: body, routes, call, lists, document, kinds: [...used],
-    row: N("row"), acc: N("acc"),
+    row: N("row"), acc: N("acc"), key: fixed?.unique !== undefined,
+    note: N("note"), turns: /\b(Big|Many)\d+x\(\)(?! of)/.test(body),
     find: answersOf.type.endsWith("paged") ? `/${N("find")}?row=$row&tag=$tag&q=1&s=1&g=a&page=$page&pageSize=1` : undefined,
     // What whoever opens a stream sends is theirs to tell: only a create that puts it nowhere
     // else hides it.
-    hidden: quiet ? (fixed.hidden ?? ["pay"]) : ["pay", "paz", "sal", ...(opened === plain ? ["h"] : []), ...(/tok|\bv(\.equals| [!=]= )/.test(mine) ? ["tok", "vs"] : [])],
+    hidden: quiet ? (fixed.hidden ?? ["pay"]) : ["pay", "paz", "sal", "boss", ...(opened === plain ? ["h"] : []), ...(/tok|\bv(\.equals| [!=]= )/.test(mine) ? ["tok", "vs"] : [])],
   };
 }
 

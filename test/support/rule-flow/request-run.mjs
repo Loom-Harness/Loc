@@ -14,8 +14,8 @@
 import { requestModel } from "./requests.mjs";
 
 function suite(groups, trials, seed, out, { HR, STAFF, rng }) {
-  const sent = groups.map(({ i, seed, call, lists, row, acc, find, hidden, text }) => ({
-    i, seed, call, lists, row, acc, find, hidden, emits: /emit/.test(text),
+  const sent = groups.map(({ i, seed, call, lists, row, acc, find, hidden, key, note, turns, text }) => ({
+    i, seed, call, lists, row, acc, find, hidden, key, note, turns, emits: /emit/.test(text),
   }));
   return `
 import { writeFileSync } from "node:fs";
@@ -65,6 +65,21 @@ describe("Requests e2e", () => { it("seed against d", async () => {
     }
   })();
 
+  // A criterion that takes nothing sees the rows of every world, so one world is live at a time.
+  const turn = async (g: any, ids: Record<string, string>, k: number) => {
+    for (const id of [ids.row, ids.other]) {
+      const r = await req("hr", "POST", "/" + g.row + "/" + id + "/turn", { k });
+      // The request may have taken the row out.
+      if (r.status >= 300 && r.status !== 404) throw new Error("set-up: " + r.status + " " + r.text);
+    }
+  };
+  const leave = async (g: any, w: World) => {
+    if (!g.turns) return;
+    await turn(g, w.ids, 0);
+    const paged = await req("hr", "GET", "/" + g.note + "?page=1&pageSize=100");
+    const notes = paged.status === 422 ? await ok(req("hr", "GET", "/" + g.note)) : paged.json;
+    for (const n of notes.items ?? notes) if (n.tag === w.tag) await ok(req("hr", "DELETE", "/" + g.note + "/" + n.id));
+  };
   type World = { tag: string; ids: Record<string, string>; names: Map<string, string> };
   let worlds = 0;
   const make = async (g: any, v: any): Promise<World> => {
@@ -76,7 +91,10 @@ describe("Requests e2e", () => { it("seed against d", async () => {
       return id;
     };
     const ids: Record<string, string> = { row: await row(v), other: await row({ n: v.m, m: 3, pay: 4, paz: 5, tok: "a", vs: "a", q0: 2, sal: 3 }) };
+    // A row has a boss, the other one, or none; either way it was written once for it.
+    await ok(req("hr", "POST", "/" + g.row + "/" + ids.row + "/tie", v.boss > 4 ? { b: ids.other } : {}));
     ids.acc = (await ok(req("hr", "POST", "/" + g.acc, { tag, x: v.n, h: v.h }))).id;
+    if (g.turns) await turn(g, ids, 1);
     const names = new Map(Object.entries(ids).map(([name, id]) => [id, name.toUpperCase()] as const));
     const { lines } = await ok(req("hr", "GET", "/" + g.row + "/" + ids.row));
     lines.forEach((l: any, k: number) => names.set(l.id, "LINE" + k));
@@ -146,7 +164,7 @@ describe("Requests e2e", () => { it("seed against d", async () => {
     const c = await ok(req("hr", "GET", "/" + g.acc + "/" + w.ids.acc));
     // A row that is gone holds nothing.
     if (r.status >= 300) return "" + r.status;
-    return JSON.stringify([r.json.pay, r.json.paz, r.json.sth, c.h, r.json.lines.map((l: any) => [w.names.get(l.id), l.sal]).sort()]);
+    return JSON.stringify([r.json.pay, r.json.paz, r.json.sth, w.names.get(r.json.boss) ?? null, c.h, r.json.lines.map((l: any) => [w.names.get(l.id), l.sal]).sort()]);
   };
   const found: unknown[] = [];
   // The app stops only once the stream is closed.
@@ -156,14 +174,22 @@ describe("Requests e2e", () => { it("seed against d", async () => {
     const guess = () => (next() < 0.5 ? "a" : "b");
     for (let t = 0; t < ${trials}; t++) {
       const v: any = { tok: guess(), vs: guess() };
-      for (const k of ["n", "m", "pay", "paz", "q0", "sal", "h"]) v[k] = int(10);
+      for (const k of ["n", "m", "pay", "paz", "q0", "sal", "h", "boss"]) v[k] = int(10);
+      // The other row has the key of tag, 3 and 4: this one meets it by the request alone.
+      if (g.key && v.m === 3) v.m = 2;
       const args = () => ({ q: int(10), s: int(10), g: guess(), other: next() < 0.5 ? "row" : "other" });
       const a = args();
       if (t % 3 !== 2) {
         counts.reads++;
         const f = g.hidden[(t - Math.floor(t / 3)) % g.hidden.length]!;
-        const w = { ...v, [f]: f === "tok" || f === "vs" ? (v[f] === "a" ? "b" : "a") : next() < 0.3 ? 9 : (v[f] + 1 + int(9)) % 10 };
-        const [x, y] = [await see(g, await make(g, v), a), await see(g, await make(g, w), a)];
+        const w = { ...v, [f]: f === "tok" || f === "vs" ? (v[f] === "a" ? "b" : "a") : f === "boss" ? (v.boss + 5) % 10 : next() < 0.3 ? (g.key ? 4 : 9) : (v[f] + 1 + int(9)) % 10 };
+        const seen = async (of: any) => {
+          const world = await make(g, of);
+          const all = await see(g, world, a);
+          await leave(g, world);
+          return all;
+        };
+        const [x, y] = [await seen(v), await seen(w)];
         const [sx, sy] = [x, y].map((o) => Number(o.answer!.slice(0, 3)));
         if ((f === "tok" || f === "vs") && sx !== sy && sx! < 500 && sy! < 500) { counts.decided++; continue; }
         const differs = Object.keys(x).filter((k) => x[k] !== y[k]);
@@ -171,8 +197,13 @@ describe("Requests e2e", () => { it("seed against d", async () => {
       } else {
         counts.writes++;
         const b = args();
-        const [p, q] = [await make(g, v), await make(g, v)];
-        const [ra, rb] = [await send(g, p, a), await send(g, q, b)];
+        const sent = async (of: any) => {
+          const world = await make(g, v);
+          const answer = await send(g, world, of);
+          await leave(g, world);
+          return [world, answer] as const;
+        };
+        const [[p, ra], [q, rb]] = [await sent(a), await sent(b)];
         if (ra.status >= 300 || rb.status >= 300) continue;
         await settle(g);
         const [x, y] = [await kept(g, p), await kept(g, q)];

@@ -49,7 +49,13 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { type LoweredFindIR, loweredFind, loweredProjectionQuery } from "../types/lowered.js";
+import {
+  type LoweredFindIR,
+  loweredAggregate,
+  loweredFind,
+  loweredProjectionQuery,
+} from "../types/lowered.js";
+import { aggregateArg } from "../types/projection.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { caughtRecord } from "../util/caught-record.js";
 import { inAppExists } from "../util/in-app-exists.js";
@@ -72,8 +78,12 @@ import {
   type FlowScope,
   type Label,
   labelOf,
+  ofEvent,
   partMemberKey,
+  type ReadCall,
   type RequestBody,
+  type RequestWrite,
+  type RowsRead,
   requestWrites,
   type WriteNames,
 } from "./mask-flow.js";
@@ -115,19 +125,26 @@ function rowScope(agg: AggregateIR, rows: Rows): FlowScope {
   };
 }
 
-/** The member a `sort:` term orders by, as the mask table keys it: a member of
- *  the row, or of a contained part the path steps into (`lines[].cost`). */
-function sortedMember(agg: AggregateIR, term: SortTermIR): string {
+/** The member a `sort:` term orders by: one of the row, or of a contained part the path
+ *  steps into (`lines[].cost`). */
+function sortedField(agg: AggregateIR, term: SortTermIR): FieldRef | undefined {
   let owner: AggregateIR | EntityPartIR = agg;
   for (const [i, { name }] of term.path.entries()) {
     const held: string | undefined = owner.contains.find((c) => c.name === name)?.partName;
     const part: EntityPartIR | undefined = agg.parts.find((p) => p.name === held);
     if (!part || i === term.path.length - 1) {
-      return owner === agg ? name : partMemberKey(owner.name, name);
+      return { owner: owner.name, field: name };
     }
     owner = part;
   }
-  return "";
+  return undefined;
+}
+
+/** The same as the mask table keys it. */
+function sortedMember(agg: AggregateIR, term: SortTermIR): string {
+  const at = sortedField(agg, term);
+  if (!at) return "";
+  return at.owner === agg.name ? at.field : partMemberKey(at.owner, at.field);
 }
 
 /** The predicate a read of `agg` must inherit, or undefined: the conjunction
@@ -194,10 +211,83 @@ function maskWrites(agg: AggregateIR, op: OperationIR, names: WriteNames): MaskW
 /** What the bodies of a context are looked up in: its aggregates by name, and its domain
  *  services. */
 type Bodies = Pick<BoundedContextIR, "aggregates"> &
-  Partial<Pick<BoundedContextIR, "domainServices" | "workflows">>;
+  Partial<
+    Pick<
+      BoundedContextIR,
+      "domainServices" | "workflows" | "repositories" | "criteria" | "retrievals" | "projections"
+    >
+  >;
+
+/** What decides the rows of `read`, a read a body of `ctx` makes: the criterion, retrieval or
+ *  find it names, and the filters every read of the aggregate runs under. */
+function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
+  const partsOf = (name: string): string[] => [
+    name,
+    ...(ctx.aggregates.find((a) => a.name === name)?.parts.map((p) => p.name) ?? []),
+  ];
+  const nothing = { tests: [], sorted: [], over: [], whole: [] };
+  if ("trail" in read) return { ...nothing, owner: read.trail, whole: partsOf(read.trail) };
+  if ("workflow" in read) return { ...nothing, owner: read.workflow, whole: [read.workflow] };
+  if ("projection" in read) {
+    const p = ctx.projections?.find((x) => x.name === read.projection);
+    if (!p) return undefined;
+    const { source, filter, groupBy, selects, joins = [] } = p.query ?? {};
+    const tests = [
+      ...(filter ? [filter] : []),
+      ...(groupBy ?? []),
+      ...(selects ?? []).flatMap(({ expr, aggregate }) => aggregateArg(aggregate) ?? expr),
+      ...joins.map((j) => j.idRef),
+    ];
+    const from = source === undefined ? undefined : rowsRead(ctx, { projection: source });
+    const over = [...(source === undefined ? [] : [source]), ...joins.map((j) => j.aggregate)];
+    const filters = over.flatMap((name) => ctx.aggregates.filter((a) => a.name === name));
+    return {
+      owner: source ?? p.name,
+      tests: [
+        ...tests,
+        ...filters.flatMap((a) => loweredAggregate(a).contextFilters ?? []),
+        ...(from?.tests ?? []),
+      ],
+      sorted: [],
+      over: [...over, ...tests.flatMap(asked), ...(from?.over ?? [])],
+      whole: [...p.handlers.map((h) => ofEvent(h.event)), ...(from?.whole ?? [])],
+    };
+  }
+  const agg = ctx.aggregates.find((a) => a.name === read.aggregate);
+  if (!agg) return undefined;
+  const find = ctx.repositories
+    ?.find((r) => r.name === read.repository)
+    ?.finds.find((f) => f.name === read.find);
+  const retrieval = ctx.retrievals?.find((r) => r.name === read.retrieval);
+  const criterion = ctx.criteria?.find((c) => c.name === read.criterion);
+  const tests = [
+    criterion?.body,
+    retrieval?.where,
+    find?.filter,
+    ...(loweredAggregate(agg).contextFilters ?? []),
+  ].filter((e) => e !== undefined);
+  const sort = [...(read.sort ?? []), ...(retrieval?.sort ?? []), ...(find?.defaultSort ?? [])];
+  return {
+    ...nothing,
+    owner: agg.name,
+    tests,
+    sorted: sort.flatMap((t) => sortedField(agg, t) ?? []),
+    over: [agg.name, ...tests.flatMap(asked)],
+  };
+}
+
+/** The aggregates `e` asks for a row of. */
+function asked(e: ExprIR): string[] {
+  const out: string[] = [];
+  walkExprDeep(e, (n) => {
+    if (n.kind === "exists") out.push(n.aggregate);
+  });
+  return out;
+}
 
 /** What a write into a row of `ctx` is looked up in. */
-function writeNames({ aggregates, domainServices, workflows }: Bodies): WriteNames {
+function writeNames(ctx: Bodies): WriteNames {
+  const { aggregates, domainServices, workflows } = ctx;
   const byName = new Map(aggregates.map((a) => [a.name, a] as const));
   // A part belongs to one aggregate of its context.
   const home = (name: string): AggregateIR | undefined =>
@@ -226,6 +316,7 @@ function writeNames({ aggregates, domainServices, workflows }: Bodies): WriteNam
       domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),
     workflowFunctionOf: (workflow, name) =>
       workflows?.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
+    readOf: (read) => rowsRead(ctx, read),
     stampsOf: (owner) =>
       (byName.get(owner)?.contextStamps ?? [])
         .filter((s) => stampEventsFor("update").includes(s.event))
@@ -295,6 +386,35 @@ export function applyMaskWriteGates<A extends AggregateIR>(
 const appliersIn = (ctx: Bodies) => (name: string) =>
   ctx.aggregates.find((a) => a.name === name)?.appliers ?? [];
 
+/** A masked field a request writes, with the mask its caller is not held to there. */
+interface OwedWrite {
+  /** As `maskWriteOf` names it. */
+  key: string;
+  write: RequestWrite;
+  mask: ExprIR;
+}
+
+/** The masked fields that what `body` calls writes something the caller sent into, and that
+ *  no call is gated for by itself.  `reached` are the contexts it may send to. */
+const owedWrites = (
+  body: RequestBody,
+  owner: string | undefined,
+  ctx: Bodies,
+  names: WriteNames,
+  reached: readonly Bodies[],
+): OwedWrite[] => {
+  const entities = reached.flatMap((c) => c.aggregates.flatMap((a) => [a, ...a.parts]));
+  return requestWrites(body, owner, appliersIn(ctx), names).flatMap((write) => {
+    // The write names its row alone: of several contexts that declare it, each mask counts.
+    const declared = entities
+      .filter((e) => e.name === write.owner)
+      .flatMap((e) => e.fields.filter((f) => f.name === write.field));
+    const mask = conjoinPredicates(declared.flatMap((f) => fieldMask(f) ?? []));
+    if (!mask || conjunctsOf(mask).every((t) => write.held.has(exprKey(t)))) return [];
+    return [{ key: partMemberKey(write.owner, write.field), write, mask }];
+  });
+};
+
 /** `body`, a handler or a workflow `create` of `ctx`, with the write gate of each masked
  *  field that what it calls writes something the caller sent into, and that no call is
  *  gated for by itself: one request is one body, however many operations it is made of.  The
@@ -307,22 +427,15 @@ function withRequestGates<B extends RequestBody & { statements: WorkflowStmtIR[]
   names: WriteNames,
   reached: readonly Bodies[] = [ctx],
 ): B {
-  const entities = reached.flatMap((c) => c.aggregates.flatMap((a) => [a, ...a.parts]));
   const owed = new Map<WorkflowStmtIR | undefined, Map<string, WorkflowStmtIR>>();
-  for (const w of requestWrites(body, owner, appliersIn(ctx), names)) {
-    // The write names its row alone: of several contexts that declare it, each mask counts.
-    const declared = entities
-      .filter((e) => e.name === w.owner)
-      .flatMap((e) => e.fields.filter((f) => f.name === w.field));
-    const mask = conjoinPredicates(declared.flatMap((f) => fieldMask(f) ?? []));
-    if (!mask || conjunctsOf(mask).every((t) => w.held.has(exprKey(t)))) continue;
-    const key = partMemberKey(w.owner, w.field);
-    const at = owed.get(w.block) ?? new Map<string, WorkflowStmtIR>();
-    owed.set(w.block, at);
+  for (const { key, write, mask } of owedWrites(body, owner, ctx, names, reached)) {
+    if (write.accepted) continue;
+    const at = owed.get(write.block) ?? new Map<string, WorkflowStmtIR>();
+    owed.set(write.block, at);
     at.set(key, {
       kind: "requires",
       expr: structuredClone(mask),
-      source: writeGateSource(w.owner, w.field),
+      source: writeGateSource(write.owner, write.field),
       maskWriteOf: key,
     });
   }
@@ -344,6 +457,64 @@ function withRequestGates<B extends RequestBody & { statements: WorkflowStmtIR[]
         : inner;
     });
   return { ...body, statements: gated(inBlocks(body.statements), owed.get(undefined)) };
+}
+
+/** What a workflow sends runs in its request, behind the gates of its own handler and under
+ *  the names of the context that catches it. */
+function caughtIn(
+  homes: readonly { ctx: BoundedContextIR; names: WriteNames }[],
+): WriteNames["caughtBy"] {
+  const caughtBy: WriteNames["caughtBy"] = (context, record) => {
+    const home = homes.find((h) => h.ctx.name === context);
+    const body = home && caughtRecord(home.ctx, record);
+    return (
+      body && {
+        body,
+        names: { ...home.names, caughtBy },
+        appliersOf: appliersIn(home.ctx),
+      }
+    );
+  };
+  return caughtBy;
+}
+
+/** Every `exposed(…)` in a body of `ctx` that lets the caller choose between calls that write
+ *  a masked field, with the fields it is about: without it the request would be gated.
+ *  `contexts` are the system's, gated already. */
+export function acceptedChoices(
+  ctx: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): Map<ExprIR, readonly string[]> {
+  const out = new Map<ExprIR, readonly string[]>();
+  if (![...ctx.commandHandlers, ...ctx.workflows.flatMap((w) => w.creates)].some(choosesExposed))
+    return out;
+  const homes = contexts.map((c) => ({ ctx: c, names: writeNames(c) }));
+  const caughtBy = caughtIn(homes);
+  const look = (owed: readonly OwedWrite[]): void => {
+    for (const { key, write } of owed)
+      for (const e of write.accepted ?? []) out.set(e, [...new Set([...(out.get(e) ?? []), key])]);
+  };
+  for (const { ctx: c, names } of homes) {
+    for (const h of c.commandHandlers) if (!h.extern) look(owedWrites(h, undefined, c, names, [c]));
+    for (const w of c.workflows)
+      for (const start of w.creates)
+        if (start.triggerKind === "command")
+          look(owedWrites(start, w.name, c, { ...names, caughtBy }, contexts));
+  }
+  return out;
+}
+
+/** Whether an `if` of `body` has an `exposed(…)` in its condition. */
+function choosesExposed(body: RequestBody): boolean {
+  let found = false;
+  for (const st of body.statements)
+    walkWorkflowStmtsDeep(st, (n) => {
+      if (n.kind === "if")
+        walkExprDeep(n.cond, (e) => {
+          found ||= e.kind === "paren" && e.exposed === true;
+        });
+    });
+  return found;
 }
 
 /** `w` with the request gates of each `create` a caller's own route runs.  One an event
@@ -845,19 +1016,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
     );
     return { ctx: { ...ctx, commandHandlers }, rows, repositories, scope, names };
   });
-  // What a workflow sends runs in its request, behind the gates of its own handler and under
-  // the names of the context that catches it.
-  const caughtBy: WriteNames["caughtBy"] = (context, record) => {
-    const home = handled.find((h) => h.ctx.name === context);
-    const body = home && caughtRecord(home.ctx, record);
-    return (
-      body && {
-        body,
-        names: { ...home.names, caughtBy },
-        appliersOf: appliersIn(home.ctx),
-      }
-    );
-  };
+  const caughtBy = caughtIn(handled);
   const reached = handled.map((h) => h.ctx);
   return handled.map(({ ctx, rows, repositories, scope, names }) => {
     const projected = ctx.projections.map((p) => ({

@@ -151,9 +151,12 @@ export const messages = {
     `\`exposed(…)\` lets this read tell whether a row of '${p.rows}' exists to callers its read gate refuses.`,
   "loom.mask-exposed#asked":
     "`exposed(…)` accepts that this value is readable in clear in the event stream or on the broker.",
+  "loom.mask-exposed#chosen": (p: { fields: unknown }) =>
+    `\`exposed(…)\` lets a caller who may not read '${p.fields}' choose, by what they send, which call writes it.`,
   "loom.mask-exposed-nothing":
     "`exposed(…)` accepts nothing here: the value inside is not computed from a `mask unless` or `secret` field, " +
-    "and asks for no row of an aggregate with a `policy { read … }` gate, " +
+    "asks for no row of an aggregate with a `policy { read … }` gate, " +
+    "and is no `if` condition made only of what the caller sent that chooses between calls writing one, " +
     "or this position answers nobody or is redacted already. Remove `exposed`.",
   "loom.mask-value-object-field#event": (p: { event: unknown; field: unknown }) =>
     `event '${p.event}' field '${p.field}' carries a value object with an \`internal\` or ` +

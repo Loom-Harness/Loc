@@ -417,7 +417,12 @@ language Domain { term P { plural: Ps } }
       "aggregate P has crud {",
       "aggregate P has crud(updateOnly: true) {\n      create(name: string, ssn: string) requires currentUser.role == hr { name := name  ssn := ssn }",
     );
+    // The update writes the member too, and its gate comes with it.
     expect(await codes(gated)).not.toContain("loom.field-mask-unique-oracle");
+    // One that leaves the masked member out still meets the key.
+    expect(await codes(gated.replace("unique (ssn)", "unique (name, ssn)"))).toContain(
+      "loom.field-mask-unique-oracle",
+    );
   });
 });
 

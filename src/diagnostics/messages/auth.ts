@@ -367,6 +367,15 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
+  "loom.field-mask-unique-oracle#written": (p: {
+    name: unknown;
+    field: unknown;
+    writer: unknown;
+  }) =>
+    `'${p.writer}' writes a member of a \`unique\` key of '${p.name}' that has the \`mask unless\` field ` +
+    `'${p.field}' in it, so it answers 409 when another row holds the same values, which tells a value ` +
+    `the caller cannot read. Gate it with a \`requires\` that includes the mask predicate, or drop the ` +
+    `field from the key.`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>

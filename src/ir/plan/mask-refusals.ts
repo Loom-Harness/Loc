@@ -166,7 +166,7 @@ function readsOf(scope: BodyScope, owner: string, exprs: readonly ExprIR[]): Rul
 
 /** The gates a caller has passed where `op` writes `field`: a merge-patch
  *  update runs the gate of a masked field only when the body carries it. */
-const passedAt = (op: OperationIR, field: string): ReadonlySet<string> =>
+export const passedAt = (op: OperationIR, field: string): ReadonlySet<string> =>
   heldBy(
     op.statements.flatMap((s) =>
       s.kind === "requires" &&
@@ -210,7 +210,7 @@ function stampedFields(agg: AggregateIR): string[] {
 
 /** What a save of `op` writes: what the operation does, and what every save of
  *  the row does after it. */
-function savedFields(agg: AggregateIR, op: OperationIR, scope: BodyScope): string[] {
+export function savedFields(agg: AggregateIR, op: OperationIR, scope: BodyScope): string[] {
   const own = writtenFields(op, agg.name, agg.appliers ?? [], {
     ...scope,
     ...partNames(agg),
@@ -223,7 +223,7 @@ function savedFields(agg: AggregateIR, op: OperationIR, scope: BodyScope): strin
 }
 
 /** `<Entity>.<field>` as `maskWriteOf` names it: a field of the root alone. */
-const maskWriteKey = (agg: AggregateIR, key: string): string =>
+export const maskWriteKey = (agg: AggregateIR, key: string): string =>
   key.startsWith(`${agg.name}.`) ? key.slice(agg.name.length + 1) : key;
 
 const keyOf = (r: MaskedRefusal): string => [r.unit, r.via, r.rule ?? ""].join(" ");

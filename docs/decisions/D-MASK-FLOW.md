@@ -57,7 +57,10 @@ invariant aboveCost: price >= exposed(cost)   // without `exposed`: loom.mask-fl
 one request runs: a handler or a workflow is read like one body with the operations,
 domain services, `create` bodies, stamps and sent commands it reaches. A masked field
 they write it into takes the gate, on the operation where one alone writes it, else on
-the handler or workflow. What is stored in one request and copied in a later one is
+the handler or workflow. A query in the request that filters or sorts by a field written
+earlier in it carries what was written. `exposed(…)` around what the caller sent, in the
+condition of a handler's or a workflow's `if`, accepts that the caller chooses between
+calls, and no value. What is stored in one request and copied in a later one is
 not followed ([what a mask does not promise](../auth.md#where-a-masked-value-flows--the-visibility-taint)).
 
 `exposed(expr)` accepts one value at the one place it is written. It warns on
