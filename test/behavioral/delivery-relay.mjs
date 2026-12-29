@@ -19,6 +19,7 @@
 //   hold-back     a parked row holds back later rows of its
 //                 key for its listener only                  → the per-key pick
 //   dedupe        a redelivered row applies once             → the inbox claim
+//   failing fold  a fold that failed leaves its event owed    → the propagated failure
 //   unrouted      an event its broker has no queue for waits,
 //                 spending no attempt; later rows of its key
 //                 wait too, everything else goes out         → UnroutedEventError
@@ -187,6 +188,21 @@ export async function run() {
     relay();
     await until("redelivered", async () => (await pendingFor(FOLD)) === 0);
     check("dedupe: a redelivered row applies once (inbox claim)", (await trail(a)) === before, { before, after: await trail(a) });
+
+    // failing fold: its table refuses the row for a while.  The event stays owed, and is
+    // folded, with the later one of its key behind it, once the table takes it.
+    const f = (await call("POST", "/api/accounts", { name: "f" })).id;
+    await q("alter table ledger.trails add constraint refuses check (seen not like '%f1%')");
+    await post(f, "f1");
+    await post(f, "f2");
+    const owed = () => q("select attempts, dispatched_at from d.__outbox where destination = '" + FOLD + "' and order_key = '" + f + "' order by position");
+    await until("the fold failed", async () => (await owed())[0].attempts > 0);
+    const refused = await owed();
+    await q("alter table ledger.trails drop constraint refuses");
+    await until("f folded", async () => (await pendingFor(FOLD)) === 0);
+    const folded = await trail(f).catch(() => null);
+    check("failing fold: its event is not marked as delivered, and is folded in order later",
+      refused[0].attempts > 0 && refused.every((r) => r.dispatched_at === null) && folded === ",f1,f2", { refused, folded });
 
     // unrouted: the fold's rows find no queue; the workflow's of the same events do.
     stopRelays();

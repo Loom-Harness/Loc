@@ -19,9 +19,11 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { TS_RUNTIME } from "../../../generator/_symbols/plan.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../generator/typescript/emit/mikroorm.js";
+import { camelizeSnake } from "../../../generator/typescript/emit/schema.js";
 import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
+  DELIVERY_COLUMNS,
   deliveryClaimByIdSql,
   deliveryPickSql,
   parkedCountSql,
@@ -68,16 +70,31 @@ function drizzleSpelling(): Spelling {
   };
 }
 
+/** The delivery columns a captured row names, and those of a deployable that signs callers
+ *  in; MikroORM wants a value for each of the others. */
+const CAPTURED = ["messageId", "kind", "destination", "orderKey"];
+const CAPTURED_WITH_ORIGIN = ["tenant", "origin"];
+
 function mikroSpelling(): Spelling {
   const row = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
   // A fork: a row of one delivery is not kept for the next, and nothing it reads is
   // written back.
   const on = `${T.sqlOf}<${TT.EntityManager}>(db).fork({ keepTransactionContext: true })`;
+  const given = ["type", "payload", ...CAPTURED];
+  const quoted = (name: string): string => JSON.stringify(name);
+  const unset = [
+    "dispatchedAt",
+    "deadAt",
+    ...DELIVERY_COLUMNS.filter((c) => c.nullable).map((c) => camelizeSnake(c.name)),
+  ]
+    .filter((name) => !given.includes(name))
+    .map((name) => `${name}: null`)
+    .join(", ");
   const execute = (sql: string, param?: string): string =>
     `${on}.execute(${JSON.stringify(sql.replace("$1", "?"))}${param === undefined ? "" : `, [${param}]`})`;
   return {
-    rowType: `Pick<${row}, "type" | "payload"> & Partial<${row}>`,
-    insert: `${on}.insertMany(${row}, rows.map((row) => ({ id: ${T.randomUUID}(), occurredAt: new Date(), attempts: 0, ...row })))`,
+    rowType: `Pick<${row}, ${given.map(quoted).join(" | ")}> & Partial<Pick<${row}, ${CAPTURED_WITH_ORIGIN.map(quoted).join(" | ")}>>`,
+    insert: `${on}.insertMany(${row}, rows.map((row) => ({ id: ${T.randomUUID}(), occurredAt: new Date(), attempts: 0, ${unset}, ...row })))`,
     select: execute,
     update: (columns) => `${on}.nativeUpdate(${row}, { id: message.id }, ${columns})`,
     prune: `${on}.nativeDelete(${row}, { dispatchedAt: { $lt: cutoff } })`,
