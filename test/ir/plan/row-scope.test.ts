@@ -62,14 +62,14 @@ function policyOf(ctx: EnrichedBoundedContextIR): RowScopePolicy {
 const SRC = `
 system R {
   roles { auditor manager clerk lead admin }
-  user { id: string  tenantId: string  role: string  dept: string? }
+  user { id: string  tenantId: Org id  role: string  dept: string? }
   subdomain S {
     tenancy using Org
     context C {
       aggregate Org is optimisticallyConcurrent, has crud { name: string }
       aggregate Note is tenantOwned, timestamped, attributed, softDeletable, optimisticallyConcurrent has crud { body: string }
       aggregate Doc is tenantOwned, optimisticallyConcurrent has crud { title: string }
-      aggregate DocShare is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: string }
+      aggregate DocShare is tenantOwned, optimisticallyConcurrent has crud { doc: Doc id  grantee: Org id }
       aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { text: string }
       aggregate Task is tenantOwned, optimisticallyConcurrent has crud { done: bool }
       aggregate Ledger is tenantOwned, optimisticallyConcurrent has crud { total: int }
@@ -77,7 +77,7 @@ system R {
         allow on Org when currentUser.role == auditor
         allow local on Note when currentUser.role == manager
         allow own on Note when currentUser.role == clerk
-        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenantId == d.tenantId && s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenant == d.tenant && s.grantee == currentUser.tenantId
         allow local on Task as t when currentUser.role == lead where t.done
         deny write on Memo
       }
@@ -100,7 +100,7 @@ describe("rowScope — the parts of the law", () => {
     const { loom, ctx } = await fixture();
     const note = ctx.aggregates.find((a) => a.name === "Note")!;
     const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
-    expect(s.floor && show(s.floor)).toBe("this.tenantId == currentUser.operatingTenant");
+    expect(s.floor && show(s.floor)).toBe("this.tenant == currentUser.operatingTenant");
     expect(s.base.length).toBe(1); // softDeletable
     // A caller no `when` admits reaches nothing: there is no fallback arm.
     expect(s.reachArms.map((a) => [a.level, a.fallback, a.when.map(show)])).toEqual([
@@ -123,10 +123,10 @@ describe("rowScope — the parts of the law", () => {
     expect(write.shares).toEqual([]);
     expect(read.reachArms).toEqual([{ level: "local", when: [], fallback: true }]);
     expect(show(composeRowScope(read)!)).toBe(
-      "(this.tenantId == currentUser.operatingTenant) || (<exists>)",
+      "(this.tenant == currentUser.operatingTenant) || (<exists>)",
     );
     // No write share: the write scope is the floor alone.
-    expect(show(composeRowScope(write)!)).toBe("this.tenantId == currentUser.operatingTenant");
+    expect(show(composeRowScope(write)!)).toBe("this.tenant == currentUser.operatingTenant");
   });
 
   it("narrows a level rule's arm by its `where`", async () => {
@@ -136,7 +136,7 @@ describe("rowScope — the parts of the law", () => {
     expect(s.reachArms.map((a) => a.rows && show(a.rows))).toEqual(["(this.done)"]);
     expect(isPolicyShaped(s)).toBe(true);
     expect(show(composeRowScope(s)!)).toBe(
-      '(currentUser.role == "lead") && ((this.tenantId == currentUser.operatingTenant) && (this.done))',
+      '(currentUser.role == "lead") && ((this.tenant == currentUser.operatingTenant) && (this.done))',
     );
   });
 
@@ -181,7 +181,7 @@ describe("rowScope — the parts of the law", () => {
     const note = ctx.aggregates.find((a) => a.name === "Note")!;
     const s = rowScope(note, "read", policyOf(ctx), principalIdType(loom.systems[0]));
     expect(show(composeRowScope(s, { principal: "system" })!)).toBe(
-      "this.tenantId == currentUser.operatingTenant",
+      "this.tenant == currentUser.operatingTenant",
     );
   });
 

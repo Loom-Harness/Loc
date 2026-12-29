@@ -1,10 +1,10 @@
 // A workflow's stored state: why a run opens it, and the values a fresh row starts at.
 
-import { numericEncode } from "../../../../generator/_numeric/target.js";
 import { tsTodayCalendarDate } from "../../../../generator/typescript/codec-spelling.js";
 import { storedValueObject } from "../../../../generator/typescript/emit/value-objects.js";
-import { TS_NUMERIC } from "../../../../generator/typescript/numeric-codec.js";
+import { tsExact } from "../../../../generator/typescript/numeric-codec.js";
 import { domainTypeRef } from "../../../../generator/typescript/render-module-expr.js";
+import { sizeOf } from "../../../../ir/enrich/codec.js";
 import { requiredStateFields, stateZero } from "../../../../ir/plan/index.js";
 import type { BoundedContextIR, TypeIR, WorkflowIR } from "../../../../ir/types/loom-ir.js";
 import { typeIsFile } from "../../../../ir/util/file-field.js";
@@ -63,7 +63,7 @@ function defaultLiteralFor(t: TypeIR, ctx: BoundedContextIR): string {
     case "decimal":
       return "0";
     case "money":
-      return numericEncode(TS_NUMERIC, "money", "repo-read", `"0"`);
+      return tsExact(sizeOf(t), "repo-read", `"0"`);
     case "bool":
       return "false";
     case "datetime":

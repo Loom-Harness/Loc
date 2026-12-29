@@ -116,9 +116,9 @@ export function mikroPreconditionDeleteMethod(
 export function mikroRowVersionDeleteMethod(
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
-  opts: { idType: string; row: string; cleanup: readonly string[]; shape?: "columns" | "document" },
+  opts: { idType: string; row: string; cleanup: readonly string[] },
 ): string[] {
-  const where = `{ ${mikroStoredRow(agg, ctx, "delete", opts.shape)}, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
+  const where = `{ ${mikroStoredRow(agg, ctx, "delete")}, ...(expectedVersion === undefined ? {} : { rowVersion: expectedVersion }) }`;
   return [
     `  async #delete(id: ${opts.idType}${tenantOfDelete(agg, ctx).param}, expectedVersion?: number): Promise<void> {`,
     ...deleteLines(

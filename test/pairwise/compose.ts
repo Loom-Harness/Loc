@@ -264,7 +264,9 @@ export function composeSource(c: SourceCase): string {
     `system ${name} {`,
   );
   if (needsUser(cap, authz)) {
-    L.push("  user { id: guid  role: string  tenantId: string  permissions: string[] }");
+    L.push(
+      `  user { id: guid  role: string  tenantId: ${tenancy ? "Org id" : "string"}  permissions: string[] }`,
+    );
     L.push("  auth { provider: keycloak  enforcement: opt }");
     const roles = [...(authz === "requires" ? ["agent"] : []), ...(tenancy ? ["admin"] : [])];
     if (roles.length > 0) L.push(`  roles { ${roles.join(" ")} }`);

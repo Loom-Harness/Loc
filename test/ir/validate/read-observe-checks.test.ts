@@ -38,7 +38,7 @@ interface Parts {
 const model = (p: Parts = {}): string => `
 system Clinic {
   roles { medic, auditor }
-  user { id: string  role: string ${p.tenancy ? " tenantId: string" : ""} }
+  user { id: string  role: string ${p.tenancy ? " tenantId: Org id" : ""} }
   auth { provider: keycloak  enforcement: opt }
   subdomain Care {
     ${p.tenancy ? "tenancy using Org  context Dir has handlers { aggregate Org { name: string } }" : ""}

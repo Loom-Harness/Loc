@@ -84,7 +84,7 @@ describe("built-in type names census", () => {
   it("the built-in declarations a context sees use only listed names", async () => {
     const { model } = await parseString(`
       system S {
-        user { id: string  tenantId: string }
+        user { id: string  tenantId: Org id }
         subdomain M {
           tenancy using Org
           context C {

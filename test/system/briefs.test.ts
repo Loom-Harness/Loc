@@ -133,7 +133,7 @@ describe("briefs on the exit fixture", () => {
     expect(md).toContain("409 `problem.version-conflict`");
     expect(md).not.toContain("x-tenant-context");
     expect(await brief("Organization.update")).toContain(
-      "a claim that is not a well-formed id matches no row",
+      "a caller sees only the row whose id is its own tenant claim",
     );
   });
 });

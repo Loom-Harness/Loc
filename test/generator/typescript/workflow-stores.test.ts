@@ -79,20 +79,17 @@ describe("the workflow instances' store", () => {
     bare = await billing(BARE);
   });
 
-  it.each([
-    false,
-    true,
-  ])("tells a row from before tenants where rows carry one (mikro: %s)", (mikro) => {
+  it.each([false, true])("has the same members where rows carry a tenant (mikro: %s)", (mikro) => {
     const on = "(work: Work<StoreCaller>)";
     expect(openers(owned, mikro)).toEqual({
       [`openTabInstances${on}`]: ["all", "page", "get"],
-      [`openTabRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openTabRun${on}`]: ["load", "save"],
       [`openJournalInstances${on}`]: ["all", "page", "get"],
-      [`openJournalRun${on}`]: ["load", "predatesTenants", "append"],
+      [`openJournalRun${on}`]: ["load", "append"],
       [`openNoticeInstances${on}`]: ["all", "page", "get"],
-      [`openNoticeRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openNoticeRun${on}`]: ["load", "save"],
       [`openDigestInstances${on}`]: ["all", "page", "get"],
-      [`openDigestRun${on}`]: ["load", "predatesTenants", "append"],
+      [`openDigestRun${on}`]: ["load", "append"],
     });
   });
 

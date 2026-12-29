@@ -70,18 +70,15 @@ context Billing {
     // Money ÷ scalar = money
     derived divByScalar: money = subtotal / rate
 
+    // Two exact decimals.
+    derived mulMoney: money = subtotal * subtotal
+    derived divMoney: money = subtotal / subtotal
+
     // --- Rejected (typed as bool so the validator stays quiet; we
     //     inspect typeOf directly to confirm 'unknown' is returned).
 
     // money + scalar — not allowed.
     derived addMixed: bool = subtotal + rate
-
-    // money × money — rejected (we only allow scaling, not multiplication of
-    // two prices).
-    derived mulMoney: bool = subtotal * subtotal
-
-    // money ÷ money — rejected (no implicit ratio-as-decimal).
-    derived divMoney: bool = subtotal / subtotal
 
     // scalar ÷ money — rejected (only money ÷ scalar makes domain sense).
     derived scalarDivMoney: bool = rate / subtotal
@@ -269,8 +266,8 @@ describe("money — closed arithmetic", () => {
   it("money ÷ decimal → money", () => expectMoney("divByScalar"));
 
   it("money + decimal → rejected (unknown)", () => expectUnknown("addMixed"));
-  it("money × money → rejected (unknown)", () => expectUnknown("mulMoney"));
-  it("money ÷ money → rejected (unknown)", () => expectUnknown("divMoney"));
+  it("money × money → money", () => expectMoney("mulMoney"));
+  it("money ÷ money → money", () => expectMoney("divMoney"));
   it("decimal ÷ money → rejected (unknown)", () => expectUnknown("scalarDivMoney"));
 });
 

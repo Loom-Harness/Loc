@@ -15,7 +15,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 
 const SRC = `
 system S {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

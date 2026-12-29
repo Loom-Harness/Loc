@@ -89,13 +89,9 @@ describe("hono whole-table aggregation", () => {
     expect(p).toContain('orders: intWire(row?.orders ?? 0, -2147483648, 2147483647, "orders"),');
     expect(p).toContain("function intWire(value: unknown, min: number, max: number");
     // money pins the fixed wire scale (RS-12 / #2549).
-    expect(p).toContain(
-      "revenue: new Decimal(row?.revenue ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
-    );
+    expect(p).toContain('revenue: sentExact(new Decimal(row?.revenue ?? 0), 19, 4, "revenue"),');
     expect(p).toContain("avgLines: Number(row?.avgLines ?? 0),");
-    expect(p).toContain(
-      "biggest: new Decimal(row?.biggest ?? 0).toFixed(4, Decimal.ROUND_HALF_EVEN),",
-    );
+    expect(p).toContain('biggest: sentExact(new Decimal(row?.biggest ?? 0), 19, 4, "biggest"),');
   });
 
   it("imports the drizzle aggregate helpers it calls", async () => {

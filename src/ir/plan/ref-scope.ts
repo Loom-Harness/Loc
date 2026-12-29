@@ -66,6 +66,7 @@ import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete } from "../util/inheritance.js";
 import { byIdRouteFind } from "../util/read-gates.js";
+import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
@@ -132,10 +133,15 @@ export interface ContainStep {
 
 /** What stores the references: an aggregate, or a state row or a stored event,
  *  which have fields and no parts. */
-export type ReferenceHolder = Pick<AggregateIR, "name" | "fields" | "parts" | "contains">;
+export type ReferenceHolder = Pick<
+  AggregateIR,
+  "name" | "fields" | "parts" | "contains" | "capabilities"
+>;
 
 /** Every persisted `X id` column of `agg` (its own fields, then each
- *  contained part's, depth first), with the scope it resolves in.  `hosted` is
+ *  contained part's, depth first), with the scope it resolves in.  The field
+ *  `tenantOwned` declares is none: no caller names it, and no save looks the
+ *  tenant up.  `hosted` is
  *  the aggregates whose tables live beside `agg`'s (its context's);
  *  `elsewhere` resolves any other target (the rest of the system), so a
  *  tenant-scoped target there reads as `unresolvable` rather than `global`. */
@@ -186,7 +192,11 @@ export function scopedReferences(
       descend(part.contains, path, new Set([...seen, part.name]));
     }
   };
-  visit(agg.fields, []);
+  const tenant = tenantField(agg);
+  visit(
+    agg.fields.filter((f) => f !== tenant),
+    [],
+  );
   descend(agg.contains, [], new Set());
   return out;
 }
@@ -339,6 +349,7 @@ export function stateReferences(
     fields: holder.fields,
     parts: [],
     contains: [],
+    capabilities: [],
   };
   const own = scopedReferences(record, ctx.aggregates)
     .filter((r) => r.scope === "row-tenant")
@@ -396,7 +407,12 @@ export function unreachableStateReferences(
   deployment: Parameters<typeof foreignReferences>[3],
 ): UnreachableStateReference[] {
   return stateHolders(ctx).flatMap(({ owner, holder }) =>
-    foreignReferences({ ...holder, parts: [], contains: [] }, ctx, contexts, deployment)
+    foreignReferences(
+      { ...holder, parts: [], contains: [], capabilities: [] },
+      ctx,
+      contexts,
+      deployment,
+    )
       .filter((r) => r.reach === "unreachable")
       .filter((r) => {
         const target = aggregateAt({ name: r.target, context: r.context }, ctx, contexts)?.agg;

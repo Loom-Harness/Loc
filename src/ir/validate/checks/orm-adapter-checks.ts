@@ -181,34 +181,11 @@ export function validateDapperSupport(sys: SystemIR, diags: LoomDiagnostic[]): v
 }
 
 // ---------------------------------------------------------------------------
-// `persistence: mikroorm` capability (D-REALIZATION-AXES).
-//
-// The node/hono MikroORM adapter is the SECOND node persistence backend
-// (alongside the default `drizzle`).  On the PERSISTENCE axis it is at full
-// parity with drizzle: every shape / inheritance / containment / association /
-// audit / provenance / managed-field / seed / event-sourcing intersection
-// emits; persist-time audit stamping injects the audit columns into
-// `em.upsert(...)` from the ambient principal; server-managed access
-// (`managed` / `token` / `internal` / `secret`) stores as an ordinary column;
-// hierarchical (`deep`/`global`) tenancy scope is expressible through a `raw()`
-// FilterQuery key; and a root SCALAR/ENUM collection field (`tags: string[]`,
-// `kinds: Status[]`) — the one shape this adapter was genuinely BEHIND drizzle
-// on — now has a column arm too (`columnsForType`'s `"array"` case,
-// `typescript/emit/mikroorm.ts`, mirroring drizzle's own native array column):
-// `validateMikroOrmSupport` and its `#scalar-array` reject drained with it
-// (M-T6.23).
-//
-// `loom.mikroorm-unsupported` is still raised, from `migration-checks.ts`
-// (`#migrations`, `#schema-split`, `#schema-ignored`) — the two genuinely
-// unmappable self-provisioning limits this adapter's `orm.schema.update()`
-// boot-time schema owner cannot express: a declared migration STEP (no
-// migration chain to apply it through) and Postgres schema PLACEMENT.  Before
-// adding a further clause under that code, answer both questions this gate has
-// always asked: is the shape really inexpressible on THIS adapter, and is it
-// really specific to it?  A shape impossible on every backend belongs in a
-// target-neutral AST rule instead — abstract-inheritance-base-with-`contains`
-// lives in `loom.abstract-aggregate-contains`
-// (`src/language/validators/inheritance.ts` Rule 3b) for exactly that reason.
+// `persistence: mikroorm` has no refusal of its own: it stores every shape
+// `drizzle` does.  Before giving it one, answer two questions: is the shape
+// really inexpressible on this adapter, and is it specific to it?  A shape
+// impossible on every backend belongs in a target-neutral rule, as
+// `loom.abstract-aggregate-contains` does.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------

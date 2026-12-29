@@ -8,11 +8,11 @@ Authoritative source is the `.ddd` model; the validators (`src/ir/validate/valid
 
 ### api — `platform: dotnet`
 
-| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |
-| --- | --- | --- | --- | --- | --- | --- |
-| Customers | state | customersState | primarySql | postgres | customers _(default)_ | — |
-| Orders | state | ordersState | primarySql | postgres | orders _(default)_ | — |
-| Products | state | productsState | primarySql | postgres | products _(default)_ | — |
+| Context | Kind | Resource | Storage | Storage type | Schema |
+| --- | --- | --- | --- | --- | --- |
+| Customers | state | customersState | primarySql | postgres | customers _(default)_ |
+| Orders | state | ordersState | primarySql | postgres | orders _(default)_ |
+| Products | state | productsState | primarySql | postgres | products _(default)_ |
 
 ## Per storage
 

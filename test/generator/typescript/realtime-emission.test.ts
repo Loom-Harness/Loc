@@ -82,7 +82,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
   roles { doctor }
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization

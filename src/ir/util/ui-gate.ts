@@ -126,6 +126,10 @@ export function printGateExpr(e: ExprIR): string {
       return `${e.op}${printGateExpr(e.operand)}`;
     case "paren":
       return `(${printGateExpr(e.inner)})`;
+    case "this":
+      return "this";
+    case "lambda":
+      return e.body ? `${e.param} => ${printGateExpr(e.body)}` : `${e.param} => { … }`;
     default:
       return `<${e.kind}>`;
   }

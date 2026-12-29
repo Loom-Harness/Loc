@@ -14,7 +14,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string): string => `
 system Mem {
   roles { admin }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org { membership using Member(manage: membersManage, profileReaders: Readers) }

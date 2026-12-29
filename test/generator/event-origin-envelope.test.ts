@@ -20,7 +20,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string, auth = true): string => `
 system Acme {
-  user { id: guid  tenantId: string  permissions: string[] }
+  user { id: guid  tenantId: Organization id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
@@ -90,7 +90,7 @@ system Acme {
  *  tenant-owned aggregates and no principal gate either. */
 const authless = (platform: string): string =>
   fixture(platform, false)
-    .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
+    .replace("  user { id: guid  tenantId: Organization id  permissions: string[] }\n", "")
     .replace("  auth { provider: keycloak  enforcement: opt }\n", "")
     .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
@@ -118,9 +118,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain(
-        '    tenant: user.operatingTenant === "" ? null : user.operatingTenant,',
-      );
+      expect(mw).toContain("    tenant: user.operatingTenant ?? null,");
       expect(mw).toContain(
         "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
       );
@@ -128,7 +126,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
         "export function systemPrincipalFor(origin: EventOrigin | null): User {",
       );
       expect(mw).toContain(
-        '    tenantId: (origin?.tenant ?? "") as unknown as UserClaims["tenantId"],',
+        '    tenantId: (origin?.tenant ?? null) as unknown as UserClaims["tenantId"],',
       );
       expect(mw).toContain("export function runAsEventOrigin<T>(");
       expect(mw).toContain("      currentUser: systemPrincipalFor(origin ?? null),");

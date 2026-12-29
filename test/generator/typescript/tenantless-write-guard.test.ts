@@ -7,7 +7,7 @@ import { generateSystemFiles } from "../../_helpers/generate.js";
 
 const SRC = `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
@@ -28,15 +28,13 @@ describe("tenant-less insert guard (node)", () => {
     const files = await generateSystemFiles(SRC);
     const stamp = [...files].find(([p]) => p.endsWith("platform/audit-stamp.ts"))?.[1] ?? "";
     const insert = stamp.slice(stamp.indexOf("export function stampInsertDoc"));
-    expect(insert).toContain(
-      '  if (!ctx?.currentUser && (row.tenantId == null || row.tenantId === "")) {',
-    );
+    expect(insert).toContain("  if (!ctx?.currentUser && row.tenant == null) {");
     // Before the principal-less return, or it never runs.
     const unstamped = insert.indexOf("if (!currentUser) return { ...row };");
     expect(unstamped).toBeGreaterThan(-1);
-    expect(insert.indexOf("row.tenantId == null")).toBeLessThan(unstamped);
+    expect(insert.indexOf("row.tenant == null")).toBeLessThan(unstamped);
     // The registry carries no tenant column, so it takes no guard.
     const org = stamp.slice(stamp.indexOf("export function stampInsertOrg"));
-    expect(org.slice(0, org.indexOf("\n}\n"))).not.toContain("row.tenantId");
+    expect(org.slice(0, org.indexOf("\n}\n"))).not.toContain("row.tenant");
   });
 });

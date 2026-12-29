@@ -43,7 +43,7 @@ const EVENT_STREAM = `
         && element(hidden).version === 1 && !hidden.body.includes("4321"), hidden);`;
 
 const READ_PORT = `
-    const manager = { id: "mona", tenantId: "acme", role: "manager" };
+    const manager = { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" };
     const made = await send("POST", "/api/customers", manager, { name: "Ada", email: "ada@acme.test" });
     const id = JSON.parse(made.body).id;
     const read = (claims) =>

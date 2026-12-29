@@ -120,12 +120,7 @@ export function saveOpening(
 
 /** `remove`, for an aggregate with a destroy.  A row-versioned one is removed at the
  *  version the caller names, else at the row's own. */
-export function removeMethod(
-  agg: EnrichedAggregateIR,
-  ctx: BoundedContextIR,
-  /** Its events are its rows: the stream is named by its id. */
-  { stream = false }: { readonly stream?: boolean } = {},
-): string | null {
+export function removeMethod(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string | null {
   if (!canonicalDestroy(agg)) return null;
   const [param, version] = hasSavePreconditions(agg)
     ? [expectedParam(agg), savePreconditionTokenField(agg) ? `, ${EXPECTED_PARAM}` : ""]
@@ -135,7 +130,7 @@ export function removeMethod(
   return [
     `  async remove(row: ${rowType(agg, ctx, "removed")}${param}): Promise<void> {`,
     `    ${T.assertPassed}(this.#work, row, "removed", ${JSON.stringify(agg.name)});`,
-    `    await this.#delete(row.id${stream ? "" : tenantOfDelete(agg, ctx).arg}${version});`,
+    `    await this.#delete(row.id${tenantOfDelete(agg, ctx).arg}${version});`,
     `  }`,
   ].join("\n");
 }
@@ -158,7 +153,7 @@ export function insertAllMember(
     "",
     `  /** @internal Entries the app itself writes, in one INSERT.  An entry is written once, so`,
     `   *  none is looked up${tenanted ? "; its tenant is the one whose row it is about" : ""}. */`,
-    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string" : ""} }[]): Promise<void> {`,
+    `  async insertAll(rows: readonly { row: ${fresh}${tenanted ? "; tenant: string | null" : ""} }[]): Promise<void> {`,
     "    if (rows.length === 0) return;",
     `    const entries = rows.map(({ row${tenanted ? ", tenant" : ""} }) => ${entry("row")}${tenanted ? "._heldBy(tenant)" : ""});`,
     `    await ${write.replace("ROWS", `entries.map((entry) => (${row}))`)};`,

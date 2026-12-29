@@ -5,7 +5,7 @@
 // `Item.serial` says `ignoring tenantOwned`: no two tenants may share a serial.
 // The deployable platform is substituted per leg.
 system UniquePerOrg {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   roles { admin }
 
@@ -42,20 +42,20 @@ system UniquePerOrg {
   }
 
   test e2e "a sku is unique inside a tenant; a serial across every tenant" against d {
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let a1 = StockApi.createItem(sku: "A-1", serial: "S-1")
     // The same sku twice in one tenant is a conflict.
     expect(StockApi.createItem(sku: "A-1", serial: "S-2")).toThrow(409)
 
     // Another tenant may hold the same sku.
-    as { id: "bob", tenantId: "globex", role: "clerk" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     let g1 = StockApi.createItem(sku: "A-1", serial: "S-3")
     expect(StockApi.getItemById(id: g1.id).sku).toBe("A-1")
     expect(StockApi.listItems().total).toBe(1)
     // A serial is unique across every tenant.
     expect(StockApi.createItem(sku: "B-1", serial: "S-1")).toThrow(409)
 
-    as { id: "alice", tenantId: "acme", role: "clerk" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(StockApi.getItemById(id: a1.id).serial).toBe("S-1")
     StockApi.updateItem(id: a1.id, sku: "A-2", serial: "S-1")
     expect(StockApi.getItemById(id: g1.id)).toThrow(404)

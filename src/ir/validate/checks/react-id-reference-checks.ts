@@ -10,6 +10,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import { isPrincipalIdTarget } from "../../../util/principal.js";
 import type { AggregateIR, DeclaredSystemIR, TypeIR } from "../../types/loom-ir.js";
+import { tenantField } from "../../util/tenant-field.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -78,7 +79,10 @@ export function validateReactIdReferences(sys: DeclaredSystemIR, diags: LoomDiag
       const agg = allAggregates.get(aggName);
       if (!agg) continue;
       // Aggregate root fields.
+      const tenant = tenantField(agg);
       for (const f of agg.fields) {
+        // No form writes a row's own tenant, so it needs no picker.
+        if (f === tenant) continue;
         checkIdReference(f.type, `${aggName}.${f.name}`, d.name, allAggregates, mounted, diags);
       }
       // Operation parameters.

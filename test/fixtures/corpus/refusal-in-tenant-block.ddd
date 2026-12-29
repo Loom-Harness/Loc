@@ -14,7 +14,7 @@
 // What differs is in the response bodies, so the wire golden holds it.
 system RefusalInTenantBlock {
   roles { clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -22,7 +22,7 @@ system RefusalInTenantBlock {
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.tenantId == "root" { name := name }
+        create(name: string) requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" { name := name }
       }
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }

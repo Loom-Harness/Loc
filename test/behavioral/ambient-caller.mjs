@@ -11,7 +11,7 @@ import { join } from "node:path";
 /** The stranger: in no tenant, with no role or permission any model declares. */
 const STRANGER = {
   id: "00000000-0000-4000-8000-00000000dead",
-  tenantId: "stranger-tenant",
+  tenantId: "00000000-0000-4000-8000-00000000018f",
   operatingTenant: "stranger-tenant",
   role: "stranger",
   permissions: [],

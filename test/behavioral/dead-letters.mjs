@@ -60,6 +60,9 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
 
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claims = (tenantId, permissions) =>
   bearer({ id: "u-" + tenantId, tenantId, permissions });
@@ -103,10 +106,10 @@ export async function run() {
     };
 
     const SHOP = "ops.shop", READ = "ops.opsRead", RETRY = "ops.opsRetry";
-    const clerk = claims("acme", [SHOP]);
-    const reader = claims("acme", [READ]);
-    const operator = claims("acme", [READ, RETRY]);
-    const stranger = claims("globex", [READ, RETRY]);
+    const clerk = claims(ACME, [SHOP]);
+    const reader = claims(ACME, [READ]);
+    const operator = claims(ACME, [READ, RETRY]);
+    const stranger = claims(GLOBEX, [READ, RETRY]);
 
     stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 5, maxAttempts: 5 });
     const parkedCount = async () => (await q("select count(*)::int as n from d.__outbox where dead_at is not null"))[0].n;

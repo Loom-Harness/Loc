@@ -37,13 +37,7 @@ import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { bodyEffects, type EffectBodyIR } from "../util/effects.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { tenancySlot } from "../util/row-scope.js";
-import {
-  classifyTenantStance,
-  TENANCY_SELF_SCOPE_ORIGIN,
-  type TenancyClaimBinding,
-  type TenantStance,
-  tenancyClaimBinding,
-} from "../util/tenant-stance.js";
+import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { wireCode, wireStatus } from "../util/wire-policy.js";
 import { handlerFor } from "./command-bus.js";
@@ -111,12 +105,9 @@ export interface AggregateSave {
 /** The tenancy floor an entry's aggregate starts its read scope from. */
 export interface EntryFloor {
   readonly stance: TenantStance;
-  /** The floor predicate (`this.tenantId == …`, or the registry's
+  /** The floor predicate (`this.tenant == …`, or the registry's
    *  self-scope `this.id == currentUser.<claim>`). */
   readonly predicate?: ExprIR;
-  /** The registry self-scope's claim binding: a `string` claim is parsed to
-   *  the id type and a claim that does not parse reads no row (never 500). */
-  readonly selfScope?: TenancyClaimBinding;
 }
 
 /** A `requires` gate on the entry's ladder, with the predicate as written. */
@@ -523,15 +514,9 @@ function entryFloor(agg: AggregateIR, sys: SystemIR): EntryFloor {
     slot === undefined
       ? undefined
       : (agg.tenancyFloor ?? loweredAggregate(agg).contextFilters[slot]);
-  const self =
-    slot !== undefined &&
-    loweredAggregate(agg).contextFilterOrigins[slot] === TENANCY_SELF_SCOPE_ORIGIN
-      ? tenancyClaimBinding(sys.user?.fields.find((f) => f.name === sys.tenancy?.claimField)?.type)
-      : undefined;
   return {
     stance,
     ...(predicate ? { predicate } : {}),
-    ...(self ? { selfScope: self } : {}),
   };
 }
 

@@ -1,0 +1,99 @@
+{
+  "title": "a compare with the caller's tenant is false without a tenant: over a table, a document and a stream, in a criterion, in an argument and in a body",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The registry only names the tenants; its reads are proved by the registry's own fixtures.",
+    "uncalled": {
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The refused caller is in the e2e itself: another tenant, or none, lists nothing and reads 404.",
+    "create POST /api/deeds": "sharedTenancyIdentity",
+    "create POST /api/entries": "sharedTenancyIdentity",
+    "create POST /api/papers": "sharedTenancyIdentity",
+    "destroy DELETE /api/deeds/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/papers/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/deeds/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/papers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/deeds": "sharedTenancyIdentity",
+    "explicitHandler GET /api/deeds/counted": "sharedTenancyIdentity",
+    "explicitHandler GET /api/deeds/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries/{id}/events": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/papers": "sharedTenancyIdentity",
+    "explicitHandler GET /api/papers/{id}": "sharedTenancyIdentity",
+    "find GET /api/deeds": "sharedTenancyIdentity",
+    "find GET /api/entries": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/papers": "sharedTenancyIdentity",
+    "getById GET /api/deeds/{id}": "sharedTenancyIdentity",
+    "getById GET /api/entries/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/papers/{id}": "sharedTenancyIdentity"
+  },
+  "authzLadder": {
+    "//": "The dead letters admit a clerk, which neither harness principal is, and the claimed card names no tenant, so both arms are refused.",
+    "seed": {
+      "path": "/api/cards",
+      "body": {
+        "title": "ladder"
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller who is no clerk cannot list the dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters/office"
+      },
+      {
+        "label": "a caller who is no clerk cannot read one",
+        "method": "GET",
+        "path": "/api/dead_letters/office/{id}"
+      },
+      {
+        "label": "a caller who is no clerk cannot retry one",
+        "method": "POST",
+        "path": "/api/dead_letters/office/{id}/retry"
+      },
+      {
+        "label": "a caller who is no clerk cannot discard one",
+        "method": "POST",
+        "path": "/api/dead_letters/office/{id}/discard"
+      },
+      {
+        "label": "a card of no tenant is claimed by nobody",
+        "method": "POST",
+        "path": "/api/cards/{id}/claim",
+        "body": {
+          "by": "00000000-0000-4000-8000-0000000000a1"
+        }
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 403
+    }
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 1,
+      "why": "the seed row (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

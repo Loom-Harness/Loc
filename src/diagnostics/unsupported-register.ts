@@ -270,9 +270,7 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
     site: "src/ir/validate/checks/orm-adapter-checks.ts#validateDapperSupport",
     what:
       "the .NET Dapper residue after full EF parity: an AGGREGATING query-time projection over a " +
-      "document/event-sourced source, and a dataSource `tablePrefix:` (`#schema-ignored`, " +
-      "migration-checks.ts `validateTablePrefixSupport`) — the repositories name every " +
-      "table unprefixed.  Dapper applies the shared MigrationsIR as versioned migrations " +
+      "document/event-sourced source.  Dapper applies the shared MigrationsIR as versioned migrations " +
       "(`dapper-migrations.ts`) in the binding's schema." +
       "  Dapper (.NET) is frozen, so the limit stands with no owning work while it is.",
   },
@@ -508,17 +506,6 @@ export const UNSUPPORTED_REGISTER: readonly UnsupportedEntry[] = [
       "(**D-PAGE-BODY-EXPRESSION** declined to)",
     mission: "#3328",
     verified: true,
-  },
-  {
-    code: "loom.mikroorm-unsupported",
-    kind: "gap",
-    site: "src/ir/validate/checks/migration-checks.ts#validateTablePrefixSupport",
-    what:
-      "on MikroORM: a dataSource `tablePrefix:` (`#schema-ignored`) — the entities name every " +
-      "table unprefixed and reach the binding's schema through the connection's " +
-      "`search_path`, which cannot apply a prefix.  The adapter applies the shared migration " +
-      "chain, so declared migration steps and a `schema:` placement are honoured",
-    mission: "#4551",
   },
   {
     code: "loom.audit-store-persistence-unsupported",

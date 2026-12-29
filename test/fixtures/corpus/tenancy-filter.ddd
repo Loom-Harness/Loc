@@ -41,8 +41,8 @@ system Tenancy {
   // the out-of-tenant row must be invisible.  A backend that fails to apply the
   // filter returns 2 (cross-tenant leak); the correct answer is 1.
   test e2e "capability filter scopes reads to the authenticated principal's tenant" against d {
-    let mineAcct = LedgerApi.createAccount(tenantId: "acme", balance: 100)
-    let theirAcct = LedgerApi.createAccount(tenantId: "other", balance: 200)
+    let mineAcct = LedgerApi.createAccount(tenantId: "00000000-0000-4000-8000-0000000000a1", balance: 100)
+    let theirAcct = LedgerApi.createAccount(tenantId: "00000000-0000-4000-8000-000000000118", balance: 200)
     let mine = LedgerApi.listAccountsByMinBalance(min: 0)
     expect(mine.length).toBe(1)
 
@@ -53,10 +53,10 @@ system Tenancy {
     // one exchange pins filter application on the update path AND on
     // `GET /{id}`, the two routes the tenancy fixtures only ever exercised
     // through a declared find.
-    LedgerApi.updateAccount(id: mineAcct.id, tenantId: "acme", balance: 150)
+    LedgerApi.updateAccount(id: mineAcct.id, tenantId: "00000000-0000-4000-8000-0000000000a1", balance: 150)
     let read = LedgerApi.getAccountById(id: mineAcct.id)
     expect(read.balance).toBe(150)
-    expect(read.tenantId).toBe("acme")
+    expect(read.tenantId).toBe("00000000-0000-4000-8000-0000000000a1")
 
     // The ROOT LIST route under the same filter.  Two rows exist; the filter
     // must make exactly one of them visible — and `total`, which a backend

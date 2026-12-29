@@ -16,7 +16,7 @@ import { parseString } from "../_helpers/index.js";
 
 const model = (enforcement: string): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain M {
     tenancy using Org
@@ -51,7 +51,7 @@ describe("loom.tenancy-ref-unresolvable severity follows enforcement", () => {
 
 const hosted = (enforcement: string, deployables: string): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { ${enforcement}  oidc { issuer: "https://idp.example.com"  clientId: "app" } }
   subdomain M {
     tenancy using Org

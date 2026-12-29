@@ -49,7 +49,7 @@ describe("hono drizzle schema — id columns are uuid, matching the migration", 
     // Aggregate PK.
     expect(schema).toContain('id: uuid("id").primaryKey()');
     // `owner: Engineer id` reference field.
-    expect(schema).toContain('uuid("owner")');
+    expect(schema).toContain('uuid("owner_id")');
     // Containment part FK back to the parent (project_id).
     expect(schema).toContain('uuid("project_id")');
     // No id column should be declared as text.

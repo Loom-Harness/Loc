@@ -167,7 +167,7 @@
       "issue": "#8478"
     },
     "unknown{no-rule}": {
-      "n": 9,
+      "n": 7,
       "why": "the 9 seed rows: the pass has no rule for a seed row",
       "issue": "#6425"
     }

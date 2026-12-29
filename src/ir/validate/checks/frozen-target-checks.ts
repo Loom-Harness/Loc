@@ -289,6 +289,49 @@ function hiddenRowFields(ctx: BoundedContextIR, sys: SystemIR): ConstructUse[] {
   );
 }
 
+type IrNode = Readonly<Record<string, unknown>>;
+
+/** Whether any object under `node` answers `test`.  Types and expressions sit in every
+ *  slot of a declaration, so the search follows the data, not a list of slots; the
+ *  model is a tree of plain values. */
+function holds(node: unknown, test: (n: IrNode) => boolean): boolean {
+  if (Array.isArray(node)) return node.some((n) => holds(n, test));
+  if (typeof node !== "object" || node === null) return false;
+  const n = node as IrNode;
+  return test(n) || Object.values(n).some((v) => holds(v, test));
+}
+
+/** The declarations of `ctx` that hold such an object: the records only when nothing
+ *  else does, since `has handlers` repeats a field in the records of its operations. */
+function membersHolding(ctx: BoundedContextIR, test: (n: IrNode) => boolean): ConstructUse[] {
+  const uses = (members: readonly { name: string; origin?: OriginRef }[]): ConstructUse[] =>
+    members
+      .filter((m) => holds(m, test))
+      .map((m) => ({
+        what: `'${ctx.name}.${m.name}'`,
+        source: `${ctx.name}/${m.name}`,
+        origin: m.origin,
+      }));
+  const rest = Object.entries(ctx)
+    .filter(([slot]) => slot !== "payloads")
+    .flatMap(([, v]) => (Array.isArray(v) ? v : []))
+    .filter((m): m is { name: string; origin?: OriginRef } => typeof m?.name === "string");
+  const found = uses(rest);
+  return found.length > 0 ? found : uses(ctx.payloads);
+}
+
+const isSizedDecimal = (n: IrNode): boolean => n.kind === "primitive" && n.precision !== undefined;
+
+const isExact = (t: unknown): boolean => {
+  const n = t as IrNode | undefined;
+  return n?.kind === "optional" ? isExact(n.inner) : n?.kind === "primitive" && n.name === "money";
+};
+const isExactProduct = (n: IrNode): boolean =>
+  n.kind === "binary" &&
+  (n.op === "*" || n.op === "/") &&
+  isExact(n.leftType) &&
+  isExact(n.rightType);
+
 export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRow>> = {
   "aggregate:accessRecord@context": {
     label:
@@ -1083,6 +1126,11 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
   },
+  "op:exactProduct@body": {
+    label: "a product or quotient of two exact decimals (`money`, `decimal(p, s)`)",
+    backend: (ctx) => membersHolding(ctx, isExactProduct),
+    ui: (ui) => (holds(ui, isExactProduct) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
+  },
   "page:public@ui": {
     label: "a page shown without sign-in (`requires true` under `auth: ui`)",
     ui: (ui, _sys, d) =>
@@ -1846,6 +1894,11 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           what: `${p.kind} '${ctx.name}.${p.name}'`,
           source: `${ctx.name}/${p.kind}/${p.name}`,
         })),
+  },
+  "type:exactDecimal@model": {
+    label: "a `decimal(p, s)`",
+    backend: (ctx) => membersHolding(ctx, isSizedDecimal),
+    ui: (ui) => (holds(ui, isSizedDecimal) ? [{ what: `ui '${ui.name}'`, source: ui.name }] : []),
   },
   "type:long@wire": {
     label: "a `long`, a decimal string on the wire",

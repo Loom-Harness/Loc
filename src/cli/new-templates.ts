@@ -333,7 +333,7 @@ version ${LANGUAGE_VERSION}
 system ${sys} {
 
   // What a signed-in caller's token says.  \`tenantId\` names their organization.
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Organization id  permissions: string[] }
 
   // Deny by default: every write and read below needs a \`requires\` gate.
   // Your provider's address, client and audience come from OIDC_ISSUER,

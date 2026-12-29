@@ -68,6 +68,7 @@ function stripDerivationOnlyFields(t: TableShape): TableShape {
     !t.columns.some(
       (c) =>
         c.addColumnDefault !== undefined ||
+        c.requiredOfStored !== undefined ||
         c.capability !== undefined ||
         c.lineageOf !== undefined ||
         c.enumOf !== undefined,
@@ -78,7 +79,14 @@ function stripDerivationOnlyFields(t: TableShape): TableShape {
   return {
     ...t,
     columns: t.columns.map(
-      ({ addColumnDefault: _d, capability: _c, lineageOf: _l, enumOf: _e, ...c }) => c,
+      ({
+        addColumnDefault: _d,
+        requiredOfStored: _r,
+        capability: _c,
+        lineageOf: _l,
+        enumOf: _e,
+        ...c
+      }) => c,
     ),
   };
 }

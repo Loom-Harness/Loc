@@ -253,6 +253,8 @@ function stringOf(j: Json): string {
   if (typeof j.pattern === "string") out += `.regex(new RegExp(${JSON.stringify(j.pattern)}))`;
   if (typeof j.minLength === "number") out += `.min(${j.minLength})`;
   if (typeof j.maxLength === "number") out += `.max(${j.maxLength})`;
+  // Two spellings of one id are one text.
+  if (j.format === "uuid") out += ".toLowerCase()";
   return out;
 }
 

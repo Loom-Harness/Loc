@@ -13,6 +13,7 @@
 // `money` and `decimal` are the numeric column's text and its value objects are
 // their leaf columns.
 
+import { isNumberSized, sizeOf } from "../../ir/enrich/codec.js";
 import { absenceProbe } from "../../ir/plan/value-object-columns.js";
 import type { BoundedContextIR, FieldIR, TypeIR, WorkflowIR } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
@@ -79,7 +80,7 @@ function storedValue(at: string, t: TypeIR, ctx: BoundedContextIR): string {
   if (t.kind === "array") return `${at}.map((e) => (${storedValue("e", present(t.element), ctx)}))`;
   if (t.kind === "enum") return `${at} as ${wireType(t, ctx)}`;
   // The numeric column holds money at its wire scale already.
-  if (t.kind === "id" || isNumeric(t)) return isDecimal(t) ? `Number(${at})` : at;
+  if (t.kind === "id" || isNumeric(t)) return isWireNumber(t) ? `Number(${at})` : at;
   // A read model's file column is JSONB, which drizzle types `unknown`.
   if (t.kind === "primitive" && t.name === "File")
     return wireProjectionValue(`(${at} as ${wireType(t, ctx)})`, t, ctx, false);
@@ -87,5 +88,8 @@ function storedValue(at: string, t: TypeIR, ctx: BoundedContextIR): string {
 }
 
 const isDecimal = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "decimal";
+/** A `numeric` column whose value crosses the wire as a JSON number. */
+const isWireNumber = (t: TypeIR): boolean =>
+  isDecimal(t) || (t.kind === "primitive" && t.name === "money" && isNumberSized(sizeOf(t)));
 const isNumeric = (t: TypeIR): boolean =>
   isDecimal(t) || (t.kind === "primitive" && t.name === "money");

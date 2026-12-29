@@ -373,10 +373,10 @@ async function migrationGuardChecks(dir) {
   try {
     await pglite.exec(sql(initial));
     const row = (n) =>
-      `insert into people.members (id, tenant_id, "user", role, name, status, row_version) values ('00000000-0000-4000-8000-00000000000${n}', 'acme', 'ben', 'clerk', '', 'active', 1)`;
+      `insert into people.members (id, tenant_id, "user", role, name, status, row_version) values ('00000000-0000-4000-8000-00000000000${n}', '00000000-0000-4000-8000-0000000000a1', 'ben', 'clerk', '', 'active', 1)`;
     await pglite.exec(`${row(1)}; ${row(2)}`);
     const refused = await failure(pglite.exec(sql(guarded)));
-    check("the migration refuses duplicated rows, naming the pair", /\(acme, ben\)/.test(refused) && /nothing was changed/.test(refused), refused);
+    check("the migration refuses duplicated rows, naming the pair", /\(00000000-0000-4000-8000-0000000000a1, ben\)/.test(refused) && /nothing was changed/.test(refused), refused);
     const kept = await pglite.query(`select count(*)::int as n from people.members where status = 'active'`);
     check("and changes no row", kept.rows[0].n === 2, kept.rows);
     await pglite.exec(`update people.members set status = 'revoked' where id = '00000000-0000-4000-8000-000000000002'`);

@@ -1,7 +1,7 @@
 // A folded projection over a tenant's events: its rows are read by that tenant only.
 system LeakFold {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

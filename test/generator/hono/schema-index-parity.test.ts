@@ -74,8 +74,8 @@ describe("hono drizzle schema — index set matches the migrations", () => {
     expect(schema).not.toContain('"employees_kind_idx"');
     expect(schema).not.toContain('"employees_name_idx"');
     // The FK covering indexes do — including an FK no find filters on.
-    expect(declared).toContain("employees_team_idx");
-    expect(declared).toContain("employees_mentor_idx");
+    expect(declared).toContain("employees_team_id_idx");
+    expect(declared).toContain("employees_mentor_id_idx");
     expect(declared).toContain("employees_badge_uq");
   });
 
@@ -134,7 +134,7 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
     expect([...migrated].filter((n) => !declared.has(n))).toEqual([]);
     expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
     // The ones the schema used to omit: a part's `X id` FK and the manual entries.
-    for (const n of ["lines_team_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
+    for (const n of ["lines_team_id_idx", "lines_qty_idx", "orders_status_placed_at_idx"]) {
       expect(declared.has(n), n).toBe(true);
     }
   });
@@ -144,7 +144,7 @@ describe("hono drizzle schema — part FK and manual indexes", () => {
 // and one with a single row per tenant.
 const SRC_TENANT = `
 system Acme {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain People {
     tenancy using Org
@@ -152,7 +152,7 @@ system Acme {
     context Staff has handlers {
       aggregate Desk is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
       aggregate Room is tenantOwned, optimisticallyConcurrent { label: string  create(label: string) { label := label } }
-      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenantId) }
+      aggregate Setting is tenantOwned, optimisticallyConcurrent { theme: string  create(theme: string) { theme := theme }  unique (tenant) }
       aggregate Shared is optimisticallyConcurrent { label: string  create(label: string) { label := label } }
     }
   }
@@ -186,9 +186,11 @@ describe("hono drizzle schema — tenant read index", () => {
     expect([...declared].filter((n) => !migrated.has(n))).toEqual([]);
     expect(declared).toContain("desks_tenant_id_id_idx");
     expect(declared).toContain("rooms_tenant_id_id_idx");
-    // One row per tenant needs no ordered index, and shared data has no tenant.
+    // The key a child row's points at, also where a tenant has one row; shared data
+    // has no tenant.
     expect(declared).toContain("settings_tenant_id_uq");
-    expect([...declared].filter((n) => /^(settings|shareds)_tenant_id_id/.test(n))).toEqual([]);
+    expect(declared).toContain("settings_tenant_id_id_idx");
+    expect([...declared].filter((n) => /^shareds_tenant_id_id/.test(n))).toEqual([]);
   });
 });
 

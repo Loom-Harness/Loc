@@ -1,6 +1,6 @@
 system S {
   roles { clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

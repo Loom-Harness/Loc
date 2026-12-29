@@ -14,14 +14,14 @@ import { buildLoomModel } from "../_helpers/ir.js";
 const system = (policy: string, extra = "") => `
 system S {
   roles { clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org
     context C has handlers {
       aggregate Org has crud { name: string }
       aggregate Doc is tenantOwned, timestamped, attributed has crud { title: string  owner: string }
-      aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: string }
+      aggregate Tag is tenantOwned has crud { doc: Doc id  grantee: Org id }
       ${extra}
       policy { ${policy} }
     }
@@ -53,7 +53,7 @@ describe("policy scope composition", () => {
   it("ORs a row rule into the tenantOwned slot and gives the aggregate a write scope", async () => {
     const plain = await doc("");
     const ruled = await doc(
-      "allow on Doc as d where exists Tag as t where t.doc == d.id && t.tenantId == d.tenantId && t.grantee == currentUser.tenantId",
+      "allow on Doc as d where exists Tag as t where t.doc == d.id && t.tenant == d.tenant && t.grantee == currentUser.tenantId",
     );
     const slot = loweredAggregate(ruled).contextFilterOrigins.indexOf("tenantOwned");
     expect(slot).toBe(loweredAggregate(plain).contextFilterOrigins.indexOf("tenantOwned"));

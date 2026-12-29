@@ -379,12 +379,12 @@ aggregate Order is optimisticallyConcurrent, has crud { payer: Party id }   // P
 ```sql
 CREATE TABLE "parties"."order" (
   "id" UUID NOT NULL,
-  "payer" UUID NOT NULL,
+  "payer_id" UUID NOT NULL,
   "row_version" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY ("id"),
-  FOREIGN KEY ("payer") REFERENCES "parties"."party" ON DELETE RESTRICT
+  FOREIGN KEY ("payer_id") REFERENCES "parties"."party" ON DELETE RESTRICT
 );
-CREATE INDEX "order_payer_idx" ON "parties"."order" ("payer");
+CREATE INDEX "order_payer_id_idx" ON "parties"."order" ("payer_id");
 ```
 
 Under **TPC** identity stays per-concrete; there is no shared `<Base>Id` and the FK would be ambiguous across the N concrete tables — so it is rejected at IR-validate time:

@@ -349,7 +349,7 @@ const checkPool = (databaseUrl, persistence) =>
     databaseUrl,
     persistence,
     readFileSync(join(REPO, "test", "fixtures", "corpus", "foreign-id-two-databases.ddd"), "utf8"),
-    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "acme", role: "manager" } },
+    { dir: "d", name: "keyed_pool", extra: ["DATABASE_URL_PG"], claims: { id: "mona", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "manager" } },
     async ({ env, post, check, log }) => {
       const customer = idOf(await post("/customers", { name: "Ada" }));
       const save = (i) =>

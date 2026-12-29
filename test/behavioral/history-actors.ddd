@@ -27,7 +27,7 @@
 // `x-access-reason` headers, which that vocabulary cannot send.
 system HistoryActors {
   roles { admin grants [membersManage]  janitor }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[]  staff: bool }
   auth { provider: keycloak  enforcement: opt }
   user Janitor { role: janitor }
 
@@ -122,20 +122,20 @@ system HistoryActors {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "A1" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "A2" }
         Org { id: "b0000000-0000-4000-8000-000000000001", name: "B1" }
-        Member { id: "00000000-0000-4000-8000-0000000000e1", tenantId: "a0000000-0000-4000-8000-000000000002", user: "carol", role: "clerk", name: "Carol Elsewhere", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a1", tenantId: "a0000000-0000-4000-8000-000000000001", user: "admin-a", role: "admin", name: "Admin A", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a2", tenantId: "a0000000-0000-4000-8000-000000000001", user: "carol", role: "clerk", name: "Carol Member", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a3", tenantId: "a0000000-0000-4000-8000-000000000001", user: "dana", role: "clerk", name: "Dana Left", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a4", tenantId: "a0000000-0000-4000-8000-000000000001", user: "erin", role: "clerk", name: "Erin Erased", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a6", tenantId: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "clerk", name: "Kim Kid", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a7", tenantId: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a8", tenantId: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
-        Member { id: "00000000-0000-4000-8000-0000000000a9", tenantId: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
-        Member { id: "00000000-0000-4000-8000-0000000000b1", tenantId: "b0000000-0000-4000-8000-000000000001", user: "olga-91c", role: "clerk", name: "Olga Other", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000e1", tenant: "a0000000-0000-4000-8000-000000000002", user: "carol", role: "clerk", name: "Carol Elsewhere", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a1", tenant: "a0000000-0000-4000-8000-000000000001", user: "admin-a", role: "admin", name: "Admin A", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a2", tenant: "a0000000-0000-4000-8000-000000000001", user: "carol", role: "clerk", name: "Carol Member", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a3", tenant: "a0000000-0000-4000-8000-000000000001", user: "dana", role: "clerk", name: "Dana Left", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a4", tenant: "a0000000-0000-4000-8000-000000000001", user: "erin", role: "clerk", name: "Erin Erased", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a6", tenant: "a0000000-0000-4000-8000-000000000001", user: "kim", role: "clerk", name: "Kim Kid", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a7", tenant: "a0000000-0000-4000-8000-000000000001", user: "vera", role: "clerk", name: "Vera Viewer", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a8", tenant: "a0000000-0000-4000-8000-000000000001", user: "bea", role: "clerk", name: "Bea Guest", status: "active" }
+        Member { id: "00000000-0000-4000-8000-0000000000a9", tenant: "a0000000-0000-4000-8000-000000000001", user: "lea", role: "clerk", name: "Lea Left", status: "left" }
+        Member { id: "00000000-0000-4000-8000-0000000000b1", tenant: "b0000000-0000-4000-8000-000000000001", user: "olga-91c", role: "clerk", name: "Olga Other", status: "active" }
       }
 
       policy {
-        write Org requires currentUser.tenantId == "root"
+        write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
         allow on Org when currentUser.staff == true || currentUser.tenantId == "c0000000-0000-4000-8000-000000000001"
         read AccessRecord requires currentUser.role == admin
         read AuditEntry requires currentUser.id != ""

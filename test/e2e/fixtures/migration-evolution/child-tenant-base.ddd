@@ -1,0 +1,52 @@
+// Child-tenant gate — Aggregates with a nested part, a value list and a join, which take a tenancy in
+// `child-tenant-owned.ddd`.
+system Children {
+  user { id: string  org: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org { name: string }
+      aggregate Tag { name: string }
+      valueObject Mark { label: string  weight: int }
+      aggregate Doc {
+        title: string
+        marks: Mark[]
+        tags: Tag id[]
+        contains lines: Line[]
+        entity Line {
+          text: string
+          contains subs: Sub[]
+        }
+        entity Sub { word: string }
+      }
+      aggregate Case {
+        org: Org id
+        contains acts: Act[]
+        entity Act { text: string }
+      }
+      aggregate Memo {
+        text: string
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource workState { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [workState]
+    serves: none
+    port: 4000
+    auth: required
+    tenant: user.org
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Tag { plural: Tags }
+  term Doc { plural: Docs }
+  term Case { plural: Cases }
+  term Memo { plural: Memos }
+}

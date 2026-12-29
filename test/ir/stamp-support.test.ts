@@ -132,7 +132,7 @@ describe("lifecycle-stamp backend support gate", () => {
   // do not yet carry a stream tenant refuse it under their own code).
   const esTenant = (platform: string, extra = "") => `
     system T {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       auth { provider: keycloak  enforcement: opt }
       subdomain S { tenancy using Org context C has handlers {
         event Opened is tenantOwned { ledger: Ledger id }

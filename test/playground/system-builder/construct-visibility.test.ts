@@ -17,7 +17,7 @@ import { parseRaw as parse, parseRawOk } from "../../_helpers/index.js";
 const SRC = `system Shop {
   user {
     id: string
-    orgId: string
+    orgId: Tenant id
   }
   auth {
     provider: keycloak,

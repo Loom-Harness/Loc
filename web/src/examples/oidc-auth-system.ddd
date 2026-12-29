@@ -18,7 +18,7 @@ system Desk {
     id: guid
     role: string
     permissions: string[]
-    tenantId: string
+    tenantId: Org id
   }
 
   auth {

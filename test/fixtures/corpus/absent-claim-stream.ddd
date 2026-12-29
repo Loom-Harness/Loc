@@ -4,7 +4,7 @@
 //
 // The deployable platform is substituted per leg.
 system AbsentClaimStream {
-  user { id: string  tenantId: string  desk: string? }
+  user { id: string  tenantId: Org id  desk: string? }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -39,12 +39,12 @@ system AbsentClaimStream {
   }
 
   test e2e "a rule over an event log shows nothing to a caller without the claim" against d {
-    as { id: "sue", tenantId: "acme", desk: "south" }
+    as { id: "sue", tenantId: "00000000-0000-4000-8000-0000000000a1", desk: "south" }
     let e = ShopApi.createEntry(desk: "east")
     expect(ShopApi.listEntries().length).toBe(1)
-    as { id: "nia", tenantId: "acme", desk: "north" }
+    as { id: "nia", tenantId: "00000000-0000-4000-8000-0000000000a1", desk: "north" }
     expect(ShopApi.listEntries().length).toBe(0)
-    as { id: "una", tenantId: "acme" }
+    as { id: "una", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     expect(ShopApi.listEntries().length).toBe(0)
     expect(ShopApi.getEntryById(id: e.id)).toThrow(404)
   }

@@ -15,7 +15,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const MODEL = (handlers: string) => `
 system Shop {
   roles { agent clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain Sales {
     tenancy using Org
     context Orders has handlers {

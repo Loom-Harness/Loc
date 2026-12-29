@@ -1,5 +1,5 @@
 system S {
-  user { id: string permissions: string[] tenantId: string dept: string }
+  user { id: string permissions: string[] tenantId: Org id dept: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

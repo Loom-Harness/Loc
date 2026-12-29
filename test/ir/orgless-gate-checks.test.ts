@@ -15,7 +15,7 @@ import { parseString } from "../_helpers/parse.js";
 const sys = (planMembers: string, policy: string) => `
 system S {
   roles { admin, clerk }
-  user { id: guid  tenantId: string  role: string  permissions: string[] }
+  user { id: guid  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
@@ -107,8 +107,8 @@ describe("loom.tenancy-tenantless-gate — dead letters", () => {
   const SRC = fs
     .readFileSync(path.resolve(__dirname, "../behavioral/dead-letters.ddd"), "utf8")
     .replace(
-      "user { id: string  tenantId: string  permissions: string[] }",
-      "roles { ops }\n  user { id: string  tenantId: string  role: string  permissions: string[] }",
+      "user { id: string  tenantId: Org id  permissions: string[] }",
+      "roles { ops }\n  user { id: string  tenantId: Org id  role: string  permissions: string[] }",
     )
     .replace(
       "read DeadLetter requires currentUser.permissions.contains(permissions.opsRead)",
@@ -137,7 +137,7 @@ describe("loom.tenancy-tenantless-gate — dead letters", () => {
 // to hold a role in.  A `write <Registry>` rule gates the create too.
 const registry = (membership: string, createGate: string) => `
 system S {
-  user { id: guid  tenantId: string  role: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: guid  tenantId: Org id  role: string  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org${membership ? " { membership using Member(manage: membersManage, profileReaders: Readers) }" : ""}

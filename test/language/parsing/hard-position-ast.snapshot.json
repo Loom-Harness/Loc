@@ -17,7 +17,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -42,7 +43,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -103,7 +105,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -160,7 +163,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -217,7 +221,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -234,7 +239,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -390,7 +396,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -484,7 +491,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -534,7 +542,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -547,7 +556,8 @@
               "$type": "TypeRef",
               "base": {
                 "$type": "PrimitiveType",
-                "name": "bool"
+                "name": "bool",
+                "size": []
               },
               "alternatives": [],
               "array": false,
@@ -583,7 +593,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -596,7 +607,8 @@
               "$type": "TypeRef",
               "base": {
                 "$type": "PrimitiveType",
-                "name": "bool"
+                "name": "bool",
+                "size": []
               },
               "alternatives": [],
               "array": false,
@@ -674,7 +686,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -700,7 +713,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -884,7 +898,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -957,7 +972,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "guid"
+                    "name": "guid",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -972,7 +988,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1047,7 +1064,8 @@
                           "$type": "TypeRef",
                           "base": {
                             "$type": "PrimitiveType",
-                            "name": "string"
+                            "name": "string",
+                            "size": []
                           },
                           "alternatives": [],
                           "array": false,
@@ -1064,7 +1082,8 @@
                           "$type": "TypeRef",
                           "base": {
                             "$type": "PrimitiveType",
-                            "name": "string"
+                            "name": "string",
+                            "size": []
                           },
                           "alternatives": [],
                           "array": false,
@@ -1114,7 +1133,8 @@
                           "$type": "TypeRef",
                           "base": {
                             "$type": "PrimitiveType",
-                            "name": "string"
+                            "name": "string",
+                            "size": []
                           },
                           "alternatives": [],
                           "array": false,
@@ -1185,7 +1205,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1233,7 +1254,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1256,7 +1278,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1304,7 +1327,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1436,7 +1460,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1470,7 +1495,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1521,7 +1547,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1555,7 +1582,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1603,7 +1631,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1626,7 +1655,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1674,7 +1704,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1806,7 +1837,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1840,7 +1872,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1891,7 +1924,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1925,7 +1959,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1973,7 +2008,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -1996,7 +2032,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2044,7 +2081,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2176,7 +2214,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2210,7 +2249,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2261,7 +2301,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2295,7 +2336,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2343,7 +2385,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2366,7 +2409,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2414,7 +2458,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2546,7 +2591,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2580,7 +2626,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2631,7 +2678,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2665,7 +2713,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2713,7 +2762,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2736,7 +2786,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2784,7 +2835,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2916,7 +2968,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -2950,7 +3003,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3001,7 +3055,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3035,7 +3090,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3083,7 +3139,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3106,7 +3163,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3154,7 +3212,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3286,7 +3345,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3320,7 +3380,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3371,7 +3432,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3405,7 +3467,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3453,7 +3516,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3476,7 +3540,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3524,7 +3589,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3656,7 +3722,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3690,7 +3757,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3741,7 +3809,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3775,7 +3844,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3823,7 +3893,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3846,7 +3917,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -3894,7 +3966,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4026,7 +4099,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4060,7 +4134,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "int"
+                    "name": "int",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4111,7 +4186,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4159,7 +4235,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4185,7 +4262,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4403,7 +4481,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4429,7 +4508,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4647,7 +4727,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4673,7 +4754,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4891,7 +4973,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -4917,7 +5000,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5172,7 +5256,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5282,7 +5367,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5392,7 +5478,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5502,7 +5589,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5612,7 +5700,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,
@@ -5722,7 +5811,8 @@
                   "$type": "TypeRef",
                   "base": {
                     "$type": "PrimitiveType",
-                    "name": "string"
+                    "name": "string",
+                    "size": []
                   },
                   "alternatives": [],
                   "array": false,

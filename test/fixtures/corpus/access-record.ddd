@@ -14,7 +14,7 @@
 // `in { tenant: …, reason: … }` sends the switch and its reason.
 system AccessRecords {
   roles { support agent clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

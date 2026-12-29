@@ -69,7 +69,6 @@ export interface DataSourceIR extends Sourced {
    *  and the IR store checks pin. */
   apiName?: string;
   schema?: string;
-  tablePrefix?: string;
   isolationLevel?: "readUncommitted" | "readCommitted" | "repeatableRead" | "serializable";
   /** Set only when the resource declares `readonly:` — absence is "not
    *  declared", which the target-capability check tells apart from a

@@ -143,9 +143,9 @@ export async function runNamesakeEventChecks() {
     const codes = await until("g", "codes");
     const seen = await until("g", "seen");
     const deltaCodes = await until("d", "delta_codes");
-    check("the event the fold names is folded from the queue", codes.length === 1 && codes[0].ref === alph.id && codes[0].code === "open", codes);
-    check("it starts the workflow that names it", seen.length === 1 && seen[0].ref === alph.id && seen[0].times === 1, seen);
-    check("and is folded without an outbox", deltaCodes.length === 1 && deltaCodes[0].ref === alph.id && deltaCodes[0].code === "open", deltaCodes);
+    check("the event the fold names is folded from the queue", codes.length === 1 && codes[0].ref_id === alph.id && codes[0].code === "open", codes);
+    check("it starts the workflow that names it", seen.length === 1 && seen[0].ref_id === alph.id && seen[0].times === 1, seen);
+    check("and is folded without an outbox", deltaCodes.length === 1 && deltaCodes[0].ref_id === alph.id && deltaCodes[0].code === "open", deltaCodes);
   } finally {
     process.stdout.write = write;
     for (const { booted, pglite } of Object.values(apps)) {

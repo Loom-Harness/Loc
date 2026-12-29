@@ -17,13 +17,13 @@ const source = (o: {
   bill?: string;
 }): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context Dir has handlers {
       aggregate Org ${o.registry} has crud(updateOnly: true) { name: string }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }
     }
     context Bill has handlers {
       aggregate Invoice is tenantOwned has crud { number: string }
@@ -118,7 +118,7 @@ describe("closing a tenant on a frozen backend", () => {
 });
 
 describe("a `with currentTenant` block runs only where the registry can be asked", () => {
-  const bill = `command BillIn { org: string }
+  const bill = `command BillIn { org: Dir.Org id }
       commandHandler billIn(cmd: BillIn) {
         with currentTenant = cmd.org { let i = Invoice.create(number: "1") }
       }`;

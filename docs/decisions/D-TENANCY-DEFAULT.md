@@ -6,7 +6,7 @@
 
 **Problem.** A fail-closed *silent* default ("unmarked ⇒ `tenantOwned`") would
 have Loom implicitly attach the `tenantOwned` capability, injecting the
-`tenantId` field, its stamp and its filter — the distant-injection magic the
+`tenant` field, its stamp and its filter — the distant-injection magic the
 capability model forbids.
 
 **Decision.** **No silent default.** In a tenant system an aggregate

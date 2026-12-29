@@ -215,7 +215,7 @@ describe("unique index × softDeletable flip — every backend's migration rende
 function tenantSrc(global: boolean): string {
   return `
 system Bank {
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Org id }
   subdomain Banking {
     tenancy using Org
     context Accounts has handlers {

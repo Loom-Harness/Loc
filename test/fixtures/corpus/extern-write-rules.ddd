@@ -6,7 +6,7 @@
 // the app and not by the database.
 system ExternWriteRules {
   roles { admin clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -69,7 +69,7 @@ system ExternWriteRules {
   }
 
   test e2e "a clerk changes the crate they made, however the body read it" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let c = PostApi.createCrate(label: "mine")
     expect(PostApi.touchCrate(id: c.id, label: "mine", how: "getById")).toBe(1)
     expect(PostApi.touchCrate(id: c.id, label: "mine", how: "findById")).toBe(1)
@@ -82,9 +82,9 @@ system ExternWriteRules {
   }
 
   test e2e "a clerk changes no crate a colleague made, however the body read it" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let c = PostApi.createCrate(label: "hers")
-    as { id: "cat", tenantId: "acme", role: "clerk" }
+    as { id: "cat", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(PostApi.getCrateById(id: c.id).label).toBe("hers")
     expect(PostApi.relabelCrate(id: c.id)).toThrow(404)
     expect(PostApi.touchCrate(id: c.id, label: "hers", how: "getById")).toThrow(404)
@@ -98,15 +98,15 @@ system ExternWriteRules {
     expect(PostApi.dropCrate(id: c.id, label: "hers", how: "all")).toThrow(404)
     expect(PostApi.dropCrate(id: c.id, label: "hers", how: "ignoring")).toThrow(404)
     expect(PostApi.getCrateById(id: c.id).relabelled).toBe(0)
-    as { id: "bea", tenantId: "acme", role: "admin" }
+    as { id: "bea", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     expect(PostApi.touchCrate(id: c.id, label: "hers", how: "findById")).toBe(1)
   }
 
   test e2e "a share that lets a colleague write opens every way at once" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let c = PostApi.createCrate(label: "lent")
     let s = PostApi.createCrateShare(crate: c.id, user: "cat", write: true)
-    as { id: "cat", tenantId: "acme", role: "clerk" }
+    as { id: "cat", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(PostApi.touchCrate(id: c.id, label: "lent", how: "getById")).toBe(1)
     expect(PostApi.touchCrate(id: c.id, label: "lent", how: "findById")).toBe(1)
     expect(PostApi.touchCrate(id: c.id, label: "lent", how: "findManyByIds")).toBe(1)
@@ -116,20 +116,20 @@ system ExternWriteRules {
   }
 
   test e2e "a body in another tenant changes no crate it can read" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let c = PostApi.createCrate(label: "theirs")
-    as { id: "gus", tenantId: "globex", role: "admin" }
+    as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "admin" }
     expect(PostApi.cratesAnywhere(label: "theirs").length).toBe(1)
     expect(PostApi.touchCrate(id: c.id, label: "theirs", how: "ignoring")).toThrow(404)
     expect(PostApi.dropCrate(id: c.id, label: "theirs", how: "ignoring")).toThrow(404)
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(PostApi.getCrateById(id: c.id).relabelled).toBe(0)
   }
 
   // Every tenant's rows are read before the first write of a transaction; the model's
   // own bodies are held to that by the compiler (`loom.ignoring-read-after-write`).
   test e2e "a hand-written body reads across tenants before it writes, or not at all" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let c = PostApi.createCrate(label: "late")
     expect(PostApi.touchCrate(id: c.id, label: "late", how: "ignoring")).toBe(1)
     expect(PostApi.touchCrate(id: c.id, label: "late", how: "late")).toThrow(500)
@@ -137,13 +137,13 @@ system ExternWriteRules {
   }
 
   test e2e "the rules hold for a letter, which is stored as a document" against d {
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let l = PostApi.createLetter(label: "hers")
     expect(PostApi.touchLetter(id: l.id, how: "getById")).toBe(1)
     expect(PostApi.touchLetter(id: l.id, how: "findById")).toBe(1)
     expect(PostApi.touchLetter(id: l.id, how: "findManyByIds")).toBe(1)
     expect(PostApi.touchLetter(id: l.id, how: "all")).toBe(1)
-    as { id: "cat", tenantId: "acme", role: "clerk" }
+    as { id: "cat", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(PostApi.touchLetter(id: l.id, how: "getById")).toThrow(404)
     expect(PostApi.touchLetter(id: l.id, how: "findById")).toThrow(404)
     expect(PostApi.touchLetter(id: l.id, how: "findManyByIds")).toThrow(404)

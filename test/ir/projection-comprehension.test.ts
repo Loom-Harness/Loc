@@ -275,25 +275,23 @@ describe("projection comprehension — validation gates", () => {
     expect(codes).not.toContain("loom.projection-join-key-mismatch");
   });
 
-  // A tenant row's `tenantId` holds its registry row's id as a string.
+  // A tenant row's `tenant` is its registry row's id.
   it.each([
-    ["admits the registry joined on a row's tenantId", "Org", "n.tenantId", false],
-    ["refuses another aggregate joined on it", "Tag", "n.tenantId", true],
+    ["admits the registry joined on a row's tenant", "Org", "n.tenant", false],
+    ["refuses another aggregate joined on it", "Tag", "n.tenant", true],
     ["refuses the registry joined on another string", "Org", "n.text", true],
-    ["refuses a tenantId an author declared on shared data", "Org", "n.tenantId", true, "Shared"],
-  ])("%s", async (_, aggregate, key, refused, source = "Note") => {
+  ])("%s", async (_, aggregate, key, refused) => {
     const { model } = await parseString(
       `system S {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain M {
           tenancy using Org
           context C has handlers {
             aggregate Org has crud { name: string }
-            aggregate Tag is crossTenant has crud { name: string }
+            aggregate Tag has crud { name: string }
             aggregate Note is tenantOwned has crud { text: string }
-            aggregate Shared is crossTenant has crud { text: string  tenantId: string }
             projection Notes { text: string  org: string
-              from ${source} as n
+              from Note as n
               join ${aggregate} as x on ${key}
               select text = n.text, org = x.name
             }

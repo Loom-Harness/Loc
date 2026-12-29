@@ -27,6 +27,7 @@
 // Pure and browser-safe.
 
 import { claimPathFor } from "../generator/_auth/claim-types.js";
+import { isNumberSized, sizeOf } from "../ir/enrich/codec.js";
 import { effectivePermissions, roleGrantsTable } from "../ir/plan/effective-permissions.js";
 import { type EntryRules, entryRules, type RuleGate } from "../ir/plan/entry-rules.js";
 import { type Entry, type EntryKind, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
@@ -58,6 +59,7 @@ import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
+import { tenantField } from "../ir/util/tenant-field.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
 import {
@@ -972,6 +974,22 @@ class Generator {
     return this.asRegistryRow(this.principal(wants, "A"), aggregate, idVar);
   }
 
+  /** The caller that seeds the row `A` acts on.  It is `A`, except on the tenant
+   *  registry: there `A`'s tenant claim is the seeded row's id, which exists only
+   *  after the create, so an ordinary caller `S` seeds it. */
+  private seeder(aggregate: string): "A" | "S" {
+    const create = this.createEntry(aggregate);
+    if (this.membership || !this.tenantField || !create) return "A";
+    return this.rulesOf(create).floor?.stance === "registry" ? "S" : "A";
+  }
+
+  /** `A`, who acts on the row, and the `seeder` when it is another caller. */
+  private acting(aggregate: string, wants: readonly Want[]): Record<string, PrincipalSpec> {
+    const base = this.principal(wants, "A");
+    const A = this.asRegistryRow(base, aggregate, "row_id");
+    return this.seeder(aggregate) === "A" ? { A } : { S: base, A };
+  }
+
   private maskedFields(aggregate: string): { name: string; pred?: ExprIR }[] {
     const found = this.findAggregate(aggregate);
     if (!found) return [];
@@ -1017,7 +1035,7 @@ class Generator {
    *  accepted, else one of the schema's. */
   private sample(type: TypeIR | undefined, raw: Json, marker: string): unknown {
     const t = type && bare(type);
-    if (t?.kind === "primitive" && t.name === "money") return "1.00";
+    if (t?.kind === "primitive" && t.name === "money") return isNumberSized(sizeOf(t)) ? 1 : "1.00";
     if (t?.kind === "primitive" && t.name === "guid") return SAMPLE_GUID;
     if (t?.kind === "primitive" && t.name === "File") {
       throw new NotDerivable(
@@ -1235,7 +1253,8 @@ class Generator {
       statement: `tenancy: ${aggName} ${stance ?? entry.tenancy} under \`tenant: user.${this.tenantField}\``,
     };
     if (entry.kind === "create") {
-      if (stance !== "tenantOwned" || !this.tenantField) return;
+      const field = tenantField(owner.agg)?.name;
+      if (stance !== "tenantOwned" || !field) return;
       // The tenant column is stamped from the principal.  A server refuses a
       // body naming another tenant (RS-50), or ignores the field and writes the
       // caller's tenant, so the other tenant cannot read the row.  A refusal
@@ -1250,7 +1269,7 @@ class Generator {
         role: "attack",
         body: {
           ...(last.body as Json),
-          [this.tenantField]: this.membership ? "{{org:B}}" : "{{tenant:B}}",
+          [field]: this.membership ? "{{org:B}}" : "{{tenant:B}}",
         },
       };
       this.push({
@@ -2066,7 +2085,7 @@ class Generator {
       statement: `concurrency: ${owner.agg.name} — ${c.etag ? "a read sends an ETag" : "a write honours If-Match"}`,
     };
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
-    const s = this.seed(owner.agg.name, "A", "row");
+    const s = this.seed(owner.agg.name, this.seeder(owner.agg.name), "row");
     const readPath = rowPath(read).replace("{id}", `{{${s.idVar}}}`);
     if (c.etag) {
       this.push({
@@ -2074,7 +2093,7 @@ class Generator {
         tier: "oracle",
         entry,
         title: "a by-id read answers an ETag",
-        principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+        principals: { ...this.acting(owner.agg.name, wants), C: this.reader(owner.agg.name) },
         steps: [
           ...s.steps,
           {
@@ -2102,7 +2121,7 @@ class Generator {
       tier: "oracle",
       entry,
       title: "a write with a stale If-Match answers 409; a malformed one 400",
-      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      principals: { ...this.acting(owner.agg.name, wants), C: this.reader(owner.agg.name) },
       steps: [
         ...s.steps,
         {
@@ -2152,7 +2171,7 @@ class Generator {
     const schema = requestSchemaOf(this.a.openapi, this.op(entry));
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
-    const s = this.seed(owner.agg.name, "A", "row");
+    const s = this.seed(owner.agg.name, this.seeder(owner.agg.name), "row");
     const refs = new Set(
       this.rulesOf(entry).saves.flatMap((x) => x.references.map((r) => r.field)),
     );
@@ -2194,7 +2213,7 @@ class Generator {
       tier: "oracle",
       entry,
       title: "an update naming one field keeps the others",
-      principals: { A: this.owner(owner.agg.name, wants), C: this.reader(owner.agg.name) },
+      principals: { ...this.acting(owner.agg.name, wants), C: this.reader(owner.agg.name) },
       steps: [
         ...s.steps,
         {
@@ -2985,7 +3004,8 @@ function orAll(es: readonly ExprIR[]): ExprIR {
  *  "string" where a rule compares a number. */
 function textNumber(t: TypeIR | undefined): "money" | "long" | undefined {
   const b = t && bare(t);
-  return b?.kind === "primitive" && (b.name === "money" || b.name === "long") ? b.name : undefined;
+  if (b?.kind !== "primitive" || (b.name !== "money" && b.name !== "long")) return undefined;
+  return b.name === "money" && isNumberSized(sizeOf(b)) ? undefined : b.name;
 }
 
 /** A field whose stored value is answered as it was sent. */

@@ -17,7 +17,7 @@
 // only at request time.
 system TenantClaimName {
   roles { admin }
-  user { id: guid  orgId: string  role: string }
+  user { id: guid  orgId: Organization id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -30,7 +30,7 @@ system TenantClaimName {
       aggregate Invoice is optimisticallyConcurrent has crud {
         number: string
         amountDue: int
-        unique (tenantId, number)
+        unique (tenant, number)
       }
       query InvoiceAmount { n: string }
       queryHandler InvoiceAmount(q: InvoiceAmount): int {
@@ -139,7 +139,7 @@ system TenantClaimName {
     // fail on two matching rows.
     let first = BillingApi.createInvoice(number: "INV-K", amountDue: 5)
     expect(BillingApi.invoiceAmount(n: "INV-K")).toBe(5)
-    as { orgId: "globex" }
+    as { orgId: "00000000-0000-4000-8000-0000000000b2" }
     let second = BillingApi.createInvoice(number: "INV-K", amountDue: 9)
     expect(BillingApi.invoiceAmount(n: "INV-K")).toBe(9)
     expect(BillingApi.invoiceAmount(n: "INV-1B")).toThrow(404)

@@ -251,7 +251,7 @@ export function renderCallers(plan: CallersPlan): string {
     "/** The origin of an event that goes from tenant `from` into `to`: between two",
     " *  tenants only the system and the sending one, so no user crosses. */",
     `function delivered(origin: ${N.EventOrigin} | null, from: string | null, to: string): ${N.EventOrigin} {`,
-    '  if (from === null || from === "" || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };',
+    "  if (from === null || from === to) return { ...(origin ?? { causedBy: null }), tenant: to };",
     "  return { tenant: to, causedBy: null, actor: null, cause: null, sentFrom: from };",
     "}",
     "",
@@ -319,7 +319,7 @@ export function renderCallers(plan: CallersPlan): string {
     "",
     "/** The tenant an insert is stamped with; `refusal` says what the caller lacks. */",
     "export function stampedTenant(caller: SignedIn, refusal: string): string {",
-    `  if (caller.tenant == null || caller.tenant === "") throw new ${T.ForbiddenError}(refusal);`,
+    `  if (caller.tenant == null) throw new ${T.ForbiddenError}(refusal);`,
     "  return caller.tenant;",
     "}",
     "",
@@ -579,7 +579,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
     ...(plan.registry
       ? [
           "  const copy = origin.cause ?? null;",
-          '  const homeTenant = copy === null || copy.homeTenant == null ? "" : String(copy.homeTenant);',
+          "  const homeTenant = copy === null || copy.homeTenant == null ? null : String(copy.homeTenant);",
           "  if (copy !== null && homeTenant !== org) {",
           "    const user = {",
           `    ...${N.systemPrincipalFor}(null),`,
@@ -587,7 +587,7 @@ function renderCauseAdmitted(plan: CallersPlan): string[] {
           `    ${plan.slots.causeCopy}: null,`,
           ...home,
           "    } as unknown as User;",
-          '    const home = principalScope(user, homeTenant === "" ? null : homeTenant);',
+          "    const home = principalScope(user, homeTenant);",
           "    if (await lookups().admits(work.as(home), org)) return copy;",
           "  }",
         ]

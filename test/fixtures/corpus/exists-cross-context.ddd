@@ -12,7 +12,7 @@
 // The deployable platform is substituted per leg.
 system ExistsCrossContext {
   roles { admin clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -62,10 +62,10 @@ system ExistsCrossContext {
 
   test e2e "an exists in one context reads another context's rows, inside their read scope" against d {
     // Globex's pass names dan and topic Q4; acme cannot see it.
-    as { id: "carl", tenantId: "globex", role: "clerk" }
+    as { id: "carl", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     CoreApi.createPass(holder: "dan", topic: "Q4", open: true)
 
-    as { id: "ann", tenantId: "acme", role: "clerk" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     let q3 = CoreApi.createPass(holder: "ann", topic: "Q3", open: true)
     expect(CoreApi.getPassById(id: q3.id).holder).toBe("ann")
     CoreApi.updatePass(id: q3.id, holder: "ann", topic: "Q3", open: true)
@@ -75,9 +75,9 @@ system ExistsCrossContext {
     // pass belongs to another tenant.
     CoreApi.createDoc(title: "Q3")
     CoreApi.createDoc(title: "Q4")
-    as { id: "bob", tenantId: "acme", role: "clerk" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(CoreApi.createDoc(title: "Q5")).toThrow(403)
-    as { id: "dan", tenantId: "acme", role: "clerk" }
+    as { id: "dan", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     expect(CoreApi.createDoc(title: "Q6")).toThrow(403)
 
     // The criterion: only Q3 has an open pass on its topic in acme.

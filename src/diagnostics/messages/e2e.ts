@@ -216,11 +216,12 @@ export const messages = {
   "loom.e2e-body-type-mismatch#money": (p: {
     call: unknown;
     key: unknown;
+    declared: unknown;
     got: unknown;
     digits: unknown;
   }) =>
-    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared 'money'. ` +
-    `A money crosses the wire as its fixed-scale STRING and no backend accepts a JSON number ` +
+    `e2e: '${p.call}(…)' sends ${p.got} for '${p.key}', declared '${p.declared}'. ` +
+    `A ${p.declared} crosses the wire as its fixed-scale STRING and no backend accepts a JSON number ` +
     `for it — write "${p.digits}" or money("${p.digits}").`,
   "loom.e2e-body-type-mismatch#enum-text": (p: {
     call: unknown;

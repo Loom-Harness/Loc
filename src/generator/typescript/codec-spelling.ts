@@ -10,7 +10,6 @@
 // anywhere else.
 
 import {
-  type CodecPrimitive,
   envelopeInstantWire,
   idColumn,
   instantWire,
@@ -18,16 +17,20 @@ import {
   lineageUsesWire,
   longWire,
   moneyIntegerDigits,
+  primitiveCodec,
   scalarCodec,
   scalarCodecOf,
+  sizeOf,
 } from "../../ir/enrich/codec.js";
 import type { TypeIR } from "../../ir/types/loom-ir.js";
 import type { ColumnType } from "../../ir/types/migrations-ir.js";
 import { FILE_REF_ZOD as FILE_REF_MEMBERS_ZOD } from "../../util/file-ref.js";
 import { isLocalSchemaRef, soleRefName } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { T } from "./ts-symbols.js";
+
+type PrimitiveType = Extract<TypeIR, { kind: "primitive" }>;
 
 // ---------------------------------------------------------------------------
 // Columns — drizzle and MikroORM
@@ -37,7 +40,7 @@ import { T } from "./ts-symbols.js";
  *  type.  A `bigint` is read as a JS `bigint`; a `date` in `string` mode, so the column's `YYYY-MM-DD` never
  *  becomes a JS `Date` at the host's local midnight (a server west of UTC would
  *  read the previous day back). */
-function drizzleColumn(c: ColumnType, colName: string): string {
+export function drizzleColumn(c: ColumnType, colName: string): string {
   const name = JSON.stringify(colName);
   switch (c.kind) {
     case "int":
@@ -67,8 +70,8 @@ function drizzleColumn(c: ColumnType, colName: string): string {
 }
 
 /** The drizzle column for a declared scalar field. */
-export function drizzleScalarColumn(name: CodecPrimitive, colName: string): string {
-  return drizzleColumn(scalarCodec(name).column, colName);
+export function drizzleScalarColumn(type: PrimitiveType, colName: string): string {
+  return drizzleColumn(primitiveCodec(type).column, colName);
 }
 
 /** The drizzle column of a column the runtime owns (an outbox delivery
@@ -100,9 +103,9 @@ export interface MikroScalar {
  *  A `decimal` pins `columnType` because MikroORM's bare `type: "decimal"`
  *  DEFAULTS to `numeric(10,0)`, which rounds every fractional value to an
  *  integer on store (9.99 → 10). */
-export function mikroScalar(name: CodecPrimitive): MikroScalar {
-  if (name === "string") return { mikro: "string", ts: "string" };
-  const c = scalarCodec(name).column;
+export function mikroScalar(type: PrimitiveType): MikroScalar {
+  if (type.name === "string") return { mikro: "string", ts: "string" };
+  const c = primitiveCodec(type).column;
   switch (c.kind) {
     case "int":
       return { mikro: "integer", ts: "number" };
@@ -206,8 +209,8 @@ export function tsLineageValue(expr: string, type: TypeIR | undefined): string {
   if (!type || !lineageUsesWire(type)) return expr;
   const form = scalarCodecOf(type)?.wire.form;
   const encoded =
-    form === "fixed-scale-decimal"
-      ? numericEncode(TS_NUMERIC, "money", "dto-map", expr)
+    form === "fixed-scale-decimal" || form === "fixed-scale-number"
+      ? tsExact(sizeOf(type), "dto-map", expr)
       : form === "integer-text"
         ? numericEncode(TS_NUMERIC, "long", "dto-map", expr)
         : form === "instant"

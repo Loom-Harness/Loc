@@ -12,7 +12,7 @@
 // renderer.  This file pins, per backend, that:
 //
 //   1. it generates at all (the crash regression);
-//   2. the rendered predicate is the flat tenant floor — the row's `tenantId`
+//   2. the rendered predicate is the flat tenant floor — the row's `tenant`
 //      against the caller's claim (visibility is flat: D-TENANCY-FLAT);
 //   3. `deny` becomes the always-false in-app conjunct;
 //   4. Java compares the two STRING sides with `Objects.equals`, not `==`.
@@ -34,7 +34,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 const system = (platform: string) => `
   system DocPolicy {
     roles { admin }
-    user { id: guid  role: string  tenantId: string }
+    user { id: guid  role: string  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org
@@ -87,7 +87,7 @@ async function fileContaining(platform: string, needle: string): Promise<string>
 describe("policy × shape: document — node (Hono/Drizzle)", () => {
   it("renders the local ladder as the in-app tenant floor", async () => {
     const thing = await fileContaining("node", "thing.repository");
-    expect(thing).toContain("if (!((rec.tenantId === currentUser.operatingTenant))) return null;");
+    expect(thing).toContain("if (!((rec.tenant === currentUser.operatingTenant))) return null;");
     // The principal is the repository's own caller, bound fail-closed.
     expect(thing).toContain("const currentUser = userOf(this.#work.caller);");
     // Visibility is flat: no tenant path is read (D-TENANCY-FLAT).
@@ -107,9 +107,9 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
   it("renders deny as the always-false in-app conjunct", async () => {
     const note = await fileContaining("node", "note.repository");
     // Deny is AND-ed beside the tenant floor, so the aggregate is invisible.
-    expect(note).toContain("if (!((rec.tenantId === currentUser.operatingTenant) && (false)))");
+    expect(note).toContain("if (!((rec.tenant === currentUser.operatingTenant) && (false)))");
     expect(note).toContain(
-      "all.filter((x) => (x.tenantId === currentUser.operatingTenant) && (false))",
+      "all.filter((x) => (x.tenant === currentUser.operatingTenant) && (false))",
     );
   });
 
@@ -121,20 +121,20 @@ describe("policy × shape: document — node (Hono/Drizzle)", () => {
     const thing = await fileContaining("node", "thing.repository");
     const line = thing
       .split("\n")
-      .find((l) => l.includes("const result = all.filter((x) =>") && l.includes("tenantId"));
+      .find((l) => l.includes("const result = all.filter((x) =>") && l.includes(".tenant "));
     expect(line, "the findAll in-app filter should be emitted").toBeTruthy();
     const body = line!.slice(line!.indexOf("all.filter((x) =>") + "all.filter((x) =>".length);
     // Take the predicate up to the closing paren of the `.filter(` call.
     const pred = body.slice(0, body.lastIndexOf(");"));
     const visible = new Function("all", "currentUser", `return all.filter((x) => ${pred});`) as (
-      all: { id: string; tenantId: string }[],
+      all: { id: string; tenant: string }[],
       currentUser: { operatingTenant: string },
-    ) => { id: string; tenantId: string }[];
+    ) => { id: string; tenant: string }[];
 
     const rows = [
-      { id: "own", tenantId: "t1" }, // the caller's own tenant
-      { id: "foreign", tenantId: "t2" }, // another tenant — hidden
-      { id: "unstamped", tenantId: "" }, // a row written without a stamp — hidden
+      { id: "own", tenant: "t1" }, // the caller's own tenant
+      { id: "foreign", tenant: "t2" }, // another tenant — hidden
+      { id: "unstamped", tenant: "" }, // a row written without a stamp — hidden
     ];
     const got = visible(rows, { operatingTenant: "t1" }).map((r) => r.id);
     expect(got).toEqual(["own"]);

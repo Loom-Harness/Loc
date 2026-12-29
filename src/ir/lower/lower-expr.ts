@@ -94,6 +94,7 @@ import {
 import { isPatchOperation } from "../../language/patch-stmt.js";
 import { queryNamesOf } from "../../language/repo-query-arg.js";
 import { ruleClosure } from "../../language/rule-closure.js";
+import { tenantRegistryAt } from "../../language/tenant-type.js";
 import { type Ty, type TypingSession, toTypeIR } from "../../language/typing/index.js";
 import { typingFor } from "../../language/typing/shared.js";
 import { changeableDecl } from "../../language/typing/ty.js";
@@ -3461,6 +3462,13 @@ export function thisDataRef(name: string, env: Env): ExprIR | undefined {
   return undefined;
 }
 
+/** The operating tenant's type: the id of the tenancy's registry.  Without a
+ *  tenancy the read is refused, and any type does. */
+function tenantType(at: AstNode | undefined): TypeIR {
+  const registry = at && tenantRegistryAt(at);
+  return registry ? { kind: "id", targetName: registry } : { kind: "primitive", name: "string" };
+}
+
 export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // Criterion-parameter substitution — while inlining a criterion body, a
   // bare reference to one of its parameters resolves to the caller's
@@ -3489,7 +3497,7 @@ export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
       receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: userShape },
       member: PRINCIPAL_OPERATING_TENANT,
       receiverType: userShape,
-      memberType: { kind: "primitive", name: "string" },
+      memberType: tenantType(env.ctx ?? node),
     };
   }
   // `currentUser` magic identifier — resolves to a synthetic entity
@@ -3907,13 +3915,11 @@ export function lowerEmitFields(
  *  null for non-anchor types (int, string, bool, etc.) — int doesn't
  *  anchor anything because every IntLit already types as int.
  *
- *  `money` anchors only the operators money is CLOSED under (`+`, `-`,
- *  comparisons).  Scaling is money × SCALAR, so under `*` / `/` the
- *  scalar literal must KEEP its own type: promoting it would stamp a
- *  `money × money` binary node the renderers have no leaf for.  Kept
- *  byte-for-byte in step with the validator mirror
- *  (`src/language/validators/_shared.ts`) — the two disagreeing is what
- *  made `price / 2` a self-contradicting diagnostic. */
+ *  `money` anchors only `+`, `-` and the comparisons.  Under `*` / `/` a
+ *  literal keeps its own type: `price / 2` is a division by a number, which
+ *  every backend renders, where `money ÷ money` is a quotient of two exact
+ *  decimals.  Kept in step with the validator mirror
+ *  (`src/language/validators/_shared.ts`). */
 
 function tryPromoteNumericLit(expr: Expression, target: PrimitiveName): ExprIR | null {
   // A negated literal (`-1.0`) is the same literal with its sign.

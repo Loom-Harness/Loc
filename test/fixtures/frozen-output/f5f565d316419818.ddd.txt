@@ -1,7 +1,7 @@
 
   system S {
     roles { admin }
-    user { id: guid  role: string  tenantId: string }
+    user { id: guid  role: string  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain D {
       tenancy using Org

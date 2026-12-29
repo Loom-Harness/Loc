@@ -11,7 +11,7 @@ import { buildLoomModelUnchecked } from "../_helpers/ir.js";
 
 const model = (event: string) => `
 system Shop {
-  user { email: string  tenantId: string }
+  user { email: string  tenantId: Org id }
   subdomain Core {
     tenancy using Org
     context Directory has handlers {

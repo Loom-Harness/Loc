@@ -10,7 +10,6 @@
 //   x-rules:
 //     tenancy        the entry's tenant frame (`tenantOwned`, `crossTenant`,
 //                    `registry`, `callerTenant`, …), present under a tenancy
-//     selfScope      on the registry: how the claim binds to the row id
 //     requires       each gate as written, `beforeLoad`, `afterLoad` or
 //                    `inBody`; 403
 //     allowedWhen    on a `can_<op>` probe, the gates that fold into its
@@ -56,7 +55,6 @@ export function operationRules(
 function renderRules(entry: Entry, rules: EntryRules, tenancy: boolean): Json {
   const out: Json = {};
   if (tenancy) out.tenancy = entry.tenancy;
-  if (rules.floor?.selfScope) out.selfScope = rules.floor.selfScope;
   const refusing = rules.gates.filter((g) => !g.folds);
   if (refusing.length > 0) {
     out.requires = refusing.map((g) => ({

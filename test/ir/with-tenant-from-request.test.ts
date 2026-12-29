@@ -8,7 +8,7 @@ import { validate } from "../_helpers/versioned.js";
 const model = (body: string, membership = true) => `
 system S {
   roles { editor }
-  user { id: string  tenantId: string  ${membership ? "email: string?  emailVerified: bool?  permissions: string[]" : "role: string"} }
+  user { id: string  tenantId: Org id  ${membership ? "email: string?  emailVerified: bool?  permissions: string[]" : "role: string"} }
   subdomain Ops {
     ${
       membership

@@ -1,0 +1,2 @@
+es-tenant-mixed-log.ddd d/a/routes.ts repository books/ledger.repository
+es-tenant-mixed-log.ddd d/a/routes.ts repository dir/org.repository

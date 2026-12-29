@@ -111,10 +111,10 @@ export function buildRealtimeFile(
  *  to the tenant's room when the row is a tenant's, else to every subscriber. */
 function withNotices(source: string, tenantScoped: boolean, backplane: boolean): string {
   const send = tenantScoped
-    ? `  const to = row.tenant === undefined ? subscribers : (rooms.get(row.tenant) ?? []);
+    ? `  const to = row.tenant === undefined ? subscribers : row.tenant === null ? [] : (rooms.get(row.tenant) ?? []);
   for (const s of to) s(frame);`
     : `  for (const s of subscribers) s(frame as unknown as Events.DomainEvent);`;
-  const deliver = `function ${backplane ? "deliverNotice" : "publishNotice"}(type: string, row: { key: string; tenant?: string } | undefined): void {
+  const deliver = `function ${backplane ? "deliverNotice" : "publishNotice"}(type: string, row: { key: string; tenant?: string | null } | undefined): void {
   if (row === undefined) return;
   const frame = { type, key: row.key };
 ${send}
@@ -137,7 +137,7 @@ export async function connectNoticeBackplane(transport: ChannelTransport, subjec
     transport.publish(subject, { type, data: row } as unknown as EventEnvelope);
 }
 
-${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string } | undefined): void {
+${deliver}${doc}export function publishNotice(type: string, row: { key: string; tenant?: string | null } | undefined): void {
   if (row === undefined) return;
   if (forward === undefined) return deliverNotice(type, row);
   // A broker that refuses the publish still leaves this replica's browsers told.
@@ -164,14 +164,14 @@ ${deliver}${doc}export function publishNotice(type: string, row: { key: string; 
  *  The tee publishes it and passes it no further. */
 function withWorkflowNotices(source: string): string {
   const helper = `/** A workflow instance moved: its key, to be announced once the write commits. */
-export function workflowNotice(type: string, key: string, tenant?: string): Events.DomainEvent {
+export function workflowNotice(type: string, key: string, tenant?: string | null): Events.DomainEvent {
   return { type, __notice: { key, tenant } } as unknown as Events.DomainEvent;
 }
 
 `;
   const head = "async dispatch(event: Events.DomainEvent): Promise<void> {\n";
   const at = source.indexOf(head, source.indexOf("/** Dispatcher decorator:")) + head.length;
-  const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string } }).__notice;
+  const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string | null } }).__notice;
       if (notice !== undefined) {
         publishNotice(event.type, notice);
         return;

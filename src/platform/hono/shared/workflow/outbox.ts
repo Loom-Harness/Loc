@@ -5,8 +5,10 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
+import { holdsFractions } from "../../../../generator/typescript/folded-size.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
+import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
@@ -30,6 +32,7 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { RUNTIME_ROW_TENANT } from "../../../../util/tenant-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
@@ -146,28 +149,38 @@ function outboxPurgeStep(del: string): string[] {
   ];
 }
 
-/** Whether a durable event can hold a number that is not finite: a `decimal` or a
- *  `money`, on its own or in a list or value object. */
-function durableEventsHoldFractions(
+/** `storedEvent(event)`: the durable events whose numbers a row holds in their declared
+ *  size, as a column would.  Undefined when no durable event has one. */
+function storedEventFn(
   durable: ReadonlySet<string>,
   contexts: readonly BoundedContextIR[],
-): boolean {
-  const valueObjects = contexts.flatMap((c) => c.valueObjects);
-  const entered = new Set<string>();
-  const inside = (t: TypeIR): TypeIR => {
-    const held = "inner" in t ? t.inner : "element" in t ? t.element : undefined;
-    return held ? inside(held) : t;
-  };
-  const holds = (type: TypeIR): boolean => {
-    const t = inside(type);
-    if (t.kind === "primitive") return t.name === "decimal" || t.name === "money";
-    if (t.kind !== "valueobject" || entered.has(t.name)) return false;
-    entered.add(t.name);
-    return valueObjects.some((v) => v.name === t.name && v.fields.some((f) => holds(f.type)));
-  };
-  return contexts.some((c) =>
-    c.events.some((e) => durable.has(e.name) && e.fields.some((f) => holds(f.type))),
+): string[] | undefined {
+  // One deployable holds one event type per name (`event-key.ts`), so no case repeats.
+  const cases = contexts.flatMap((c) =>
+    c.events.flatMap((e) => {
+      if (!durable.has(e.name)) return [];
+      const fields = e.fields
+        .filter((f) => holdsFractions(f.type, c))
+        .map((f) => {
+          const type: TypeIR = f.optional ? { kind: "optional", inner: f.type } : f.type;
+          return `${f.name}: ${serializeField(type, `event.${f.name}`, c)}`;
+        });
+      return fields.length === 0
+        ? []
+        : [`    case ${JSON.stringify(e.name)}: return { ...event, ${fields.join(", ")} };`];
+    }),
   );
+  if (cases.length === 0) return undefined;
+  return [
+    `/** \`event\` as its row keeps it: a number is stored in its declared size, and one that`,
+    ` *  does not fit is refused while the write is open. */`,
+    `function storedEvent(event: ${TT.Events}.DomainEvent): object {`,
+    `  switch (event.type) {`,
+    ...cases,
+    `    default: return event;`,
+    `  }`,
+    `}`,
+  ];
 }
 
 /** Transactional-outbox tier (docs/channels.md): events carried
@@ -215,9 +228,8 @@ export function emitOutboxMachinery(
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
-  // Checked while the write is open, so the caller of an event that cannot be
-  // stored is refused.
-  const event = durableEventsHoldFractions(durable, contexts) ? `${T.storable}(event)` : "event";
+  const stored = storedEventFn(durable, contexts);
+  const event = stored ? "storedEvent(event)" : "event";
   const captured = carriesOrigin
     ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
     : event;
@@ -244,6 +256,7 @@ export function emitOutboxMachinery(
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
   const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
+  if (stored) out.push(...stored);
   out.push(
     ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
@@ -268,7 +281,14 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles));
+    out.push(
+      ...emitMikroOutboxMachinery(
+        captured,
+        carriesOrigin ? originOf : undefined,
+        redeliver,
+        settles,
+      ),
+    );
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
@@ -407,7 +427,7 @@ function emitDeliveryTable(
   out.push(`      destination: t.destination,`);
   out.push(`      orderKey: key === undefined || key === null ? null : String(key),`);
   if (carriesOrigin) {
-    out.push(`      tenant: origin?.tenant ?? null,`);
+    out.push(`      ${RUNTIME_ROW_TENANT}: origin?.tenant ?? null,`);
     out.push(`      origin,`);
   }
   out.push(`    };`);
@@ -595,14 +615,14 @@ function emitDeliveryRelay(
   if (entersTenants) {
     out.push(
       `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
-      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.tenant} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
+      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
     );
   }
   if (stamps) {
     out.push(
       `      const bound = TENANT_BOUND.get(row.destination);`,
       `      const own = bound !== undefined && refused?.refusedTenant === String(row.payload[bound]);`,
-      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { tenant: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.tenant}, \${refused.refusedTenant})\` } : {};`,
+      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { ${RUNTIME_ROW_TENANT}: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}}, \${refused.refusedTenant})\` } : {};`,
     );
   }
   out.push(
@@ -708,6 +728,8 @@ function emitDeliveryRelay(
  *      request, so a reused EntityManager's identity map would grow unbounded. */
 function emitMikroOutboxMachinery(
   captured: string,
+  /** Where the event was raised, when the deployable carries it. */
+  origin: string | undefined,
   redeliver: (indent: string) => string[],
   settles: boolean,
 ): string[] {
@@ -726,6 +748,7 @@ function emitMikroOutboxMachinery(
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
+    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
     `          dispatchedAt: null,`,
     `          attempts: 0,`,
     `          deadAt: null,`,
@@ -752,6 +775,7 @@ function emitMikroOutboxMachinery(
     `          occurredAt: new Date(),`,
     `          type: event.type,`,
     `          payload: ${captured},`,
+    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
     `          dispatchedAt: null,`,
     `          attempts: 0,`,
     `          deadAt: null,`,

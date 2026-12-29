@@ -30,6 +30,12 @@ root is its leaf columns, as on a relational one. Those columns are part of the 
 schema too, so every backend creates them identically; the shared-database leg
 measures `shape: embedded` and `shape: document` cases like any other.
 
+One name depends on who owns the tables: a schema a live backend owns calls the
+column of an `X id` field `<name>_id`, and one a frozen backend owns keeps the
+field's name (`columnNamingOf`, `src/ir/util/column-name.ts`).  A context is
+hosted by exactly one backend (`loom.deployable-shares-context`), so no two
+backends read one table under two names.
+
 An adapter that did not map the shared schema would be honest about it: a
 `loom.<adapter>-shared-database` diagnostic would refuse it beside a deployable
 of another layout, as a tracked gap, not a supported variant.  None does.  The
@@ -83,7 +89,7 @@ answers the same on every row the CHECK admits.
   is set.
 - The booted shared-database leg (`LOOM_BH_ELIXIR_SCHEMA=shared`,
   `test/behavioral/shared-schema.mjs`) runs every elixir behavioural case as a
-  non-owner on the schema a node deployable's migrations create, and requires
+  non-owner on the schema a python deployable's migrations create, and requires
   the elixir migrations to create the identical catalog — every table, the
   machinery tables (outbox, audit and provenance history, timer claim, consumer
   inbox) included; only each migrator's own bookkeeping table is left out.

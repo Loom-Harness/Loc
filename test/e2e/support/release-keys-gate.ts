@@ -139,7 +139,7 @@ export async function runReleasedKeyGate(cases: readonly ReleaseCase[]): Promise
 
 const CUST = agg("Cust", "name: string");
 const ROWS = `INSERT INTO a.cust (id, name, row_version) VALUES ('${id(1)}', 'Ann', 1);
-  INSERT INTO b.ord (id, n, cust, row_version) VALUES ('${id(2)}', 7, '${id(1)}', 1);`;
+  INSERT INTO b.ord (id, n, cust_id, row_version) VALUES ('${id(2)}', 7, '${id(1)}', 1);`;
 const ORD = agg("Ord", "n: int  cust: A.Cust id?");
 const ORD_ROW: [string, string] = ["SELECT n FROM b.ord", "7"];
 
@@ -191,16 +191,16 @@ export const RELEASE_CASES: readonly ReleaseCase[] = [
       C: agg("Visit", "cust: A.Client id"),
     },
     block: `migration "p" { Cust -> Client }`,
-    rows: `${ROWS} INSERT INTO c.visit (id, cust, row_version) VALUES ('${id(3)}', '${id(1)}', 1);`,
-    holds: [ORD_ROW, ["SELECT name FROM c.visit v JOIN a.client c ON c.id = v.cust", "Ann"]],
+    rows: `${ROWS} INSERT INTO c.visit (id, cust_id, row_version) VALUES ('${id(3)}', '${id(1)}', 1);`,
+    holds: [ORD_ROW, ["SELECT name FROM c.visit v JOIN a.client c ON c.id = v.cust_id", "Ann"]],
   },
   {
     name: "the aggregate moves while one reference goes and one stays",
     before: { A: CUST, B: ORD, C: agg("Visit", "cust: A.Cust id") },
     after: { A: "", B: `${agg("Ord", "n: int")} ${CUST}`, C: agg("Visit", "cust: B.Cust id") },
     block: `migration "p" { A.Cust -> B.Cust }`,
-    rows: `${ROWS} INSERT INTO c.visit (id, cust, row_version) VALUES ('${id(3)}', '${id(1)}', 1);`,
-    holds: [ORD_ROW, ["SELECT name FROM c.visit v JOIN b.cust c ON c.id = v.cust", "Ann"]],
+    rows: `${ROWS} INSERT INTO c.visit (id, cust_id, row_version) VALUES ('${id(3)}', '${id(1)}', 1);`,
+    holds: [ORD_ROW, ["SELECT name FROM c.visit v JOIN b.cust c ON c.id = v.cust_id", "Ann"]],
   },
   {
     name: "a whole context goes that another referenced",
@@ -227,7 +227,7 @@ export const RELEASE_CASES: readonly ReleaseCase[] = [
       ["SELECT name FROM a.cust__pre_reshape", "Ann"],
       [
         `INSERT INTO a.cust (id, data, row_version) VALUES ('${id(5)}', '{}', 1);
-         INSERT INTO b.ord (id, n, cust, row_version) VALUES ('${id(6)}', 8, '${id(5)}', 1) RETURNING n`,
+         INSERT INTO b.ord (id, n, cust_id, row_version) VALUES ('${id(6)}', 8, '${id(5)}', 1) RETURNING n`,
         "8",
       ],
     ],
@@ -242,7 +242,7 @@ export const RELEASE_CASES: readonly ReleaseCase[] = [
       ["SELECT n FROM b.purchase", "7"],
       [
         `INSERT INTO a.cust (id, data, row_version) VALUES ('${id(5)}', '{}', 1);
-         INSERT INTO b.purchase (id, n, cust, row_version) VALUES ('${id(6)}', 8, '${id(5)}', 1) RETURNING n`,
+         INSERT INTO b.purchase (id, n, cust_id, row_version) VALUES ('${id(6)}', 8, '${id(5)}', 1) RETURNING n`,
         "8",
       ],
     ],

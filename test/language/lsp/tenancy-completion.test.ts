@@ -21,7 +21,7 @@ describe("tenancy claim LSP completion", () => {
   it("offers the user-field names after a deployable's `tenant: user.`", async () => {
     const text = `
 system Billder {
-  user { id: guid  email: string  tenantId: string }
+  user { id: guid  email: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Billing {
     tenancy using Organization

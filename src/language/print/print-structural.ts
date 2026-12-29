@@ -445,7 +445,6 @@ function printDataSource(node: import("../generated/ast.js").Resource): string {
   if (node.kind) items.push(`kind: ${node.kind}`);
   if (node.use) items.push(`use: ${node.use.$refText}`);
   if (node.schema) items.push(`schema: ${JSON.stringify(node.schema)}`);
-  if (node.tablePrefix) items.push(`tablePrefix: ${JSON.stringify(node.tablePrefix)}`);
   if (node.keyPrefix) items.push(`keyPrefix: ${JSON.stringify(node.keyPrefix)}`);
   if (node.ttl) items.push(`ttl: ${node.ttl}`);
   if (node.isolationLevel) items.push(`isolationLevel: ${node.isolationLevel}`);

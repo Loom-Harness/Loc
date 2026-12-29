@@ -3,7 +3,7 @@
 // by tenant).  Checked by `repository-work.mjs`.
 system RepositoryWork {
   roles { hr staff }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org

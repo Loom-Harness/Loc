@@ -3,7 +3,7 @@
 // second updated, and an operation changes the row of its own block alone.
 system BlockBindings {
   roles { agent clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Notes {
     tenancy using Org
@@ -266,7 +266,7 @@ system BlockBindings {
   }
 
   test e2e "a block that reuses the name of a row around it acts on its own" against d {
-    as { id: "ann", tenantId: "hooli", role: "agent" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000f6", role: "agent" }
     let a = DeskApi.createNote(text: "a")
     let b = DeskApi.createNote(text: "b")
     expect(DeskApi.narrowed(t: "a")).toBe(1)

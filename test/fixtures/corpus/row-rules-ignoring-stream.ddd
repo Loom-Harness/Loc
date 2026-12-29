@@ -6,7 +6,7 @@
 // The deployable platform is substituted per leg.
 system RowRulesStream {
   roles { buyer  admin  clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -64,23 +64,23 @@ system RowRulesStream {
   }
 
   test e2e "a caller no rule admits reads no stream, in their tenant or beyond it" against d {
-    as { id: "ann", tenantId: "acme", role: "admin" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     let a = ShopApi.createEntry(text: "acme")
-    as { id: "bob", tenantId: "globex", role: "buyer" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     ShopApi.createEntry(text: "globex")
     expect(ShopApi.listEntries().length).toBe(0)
     expect(ShopApi.entriesAnywhere().length).toBe(0)
     expect(ShopApi.getEntryById(id: a.id)).toThrow(404)
-    as { id: "ann", tenantId: "acme", role: "admin" }
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
     expect(ShopApi.listEntries().length).toBe(1)
     expect(ShopApi.entriesAnywhere().length).toBe(2)
-    as { id: "cleo", tenantId: "globex", role: "clerk" }
+    as { id: "cleo", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(ShopApi.listEntries().length).toBe(0)
     expect(ShopApi.entriesAnywhere().length).toBe(1)
   }
 
   test e2e "a `filter` and a `deny` hide a stream from its own tenant too" against d {
-    as { id: "ada", tenantId: "initech", role: "admin" }
+    as { id: "ada", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "admin" }
     let e = ShopApi.createEntry(text: "listed")
     expect(ShopApi.getEntryById(id: e.id).text).toBe("listed")
     ShopApi.amendEntry(id: e.id, text: "withdrawn")

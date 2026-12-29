@@ -4,7 +4,7 @@
 //
 // The deployable platform is substituted per leg.
 system PolicySystemRule {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Shop {
@@ -53,7 +53,7 @@ system PolicySystemRule {
   }
 
   test e2e "only the system reads what a rule gives to the system" against d {
-    as { id: "sue", tenantId: "acme" }
+    as { id: "sue", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     ShopApi.createTally(name: "Count")
     settle
     expect(ShopApi.listTallies().total).toBe(0)

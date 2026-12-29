@@ -12,8 +12,8 @@ D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
    is no `deep` and no `global` level; the policy ladder keeps `local` and
    gains the rungs and row rules decided with the sharing model (D-SHARING).
 
-2. **Rows carry only `tenantId`.** No `dataKey` field, column, stamp, index or
-   event attribute. `tenantOwned` provides exactly `tenantId`, its stamp and
+2. **Rows carry only `tenant`.** No `dataKey` field, column, stamp, index or
+   event attribute. `tenantOwned` provides exactly `tenant: <Registry> id`, its stamp and
    its filter.
 
 3. **The tenant registry has no hierarchy.** `is tenantRegistry` is a
@@ -38,7 +38,7 @@ D-TENANCY-HIERARCHY and amends D-TENANCY-REGISTRY.
    | Removed | Replacement |
    |---|---|
    | `allow deep on X`, `allow global on X` (read and write) | a share, or a row rule (D-SHARING) |
-   | `dataKey` (field, column, stamp) | none — rows carry `tenantId` only |
+   | `dataKey` (field, column, stamp) | none — rows carry `tenant` only |
    | `currentUser.orgPath`, `currentUser.rootOrg`, `currentTenant.orgPath` | `currentTenant` |
    | `currentTenant.ancestors` (`loom.tenant-context-surface`) | a membership, a share naming one tenant, or the registry rule |
    | the `Subtree` share grantee | a share naming one tenant |

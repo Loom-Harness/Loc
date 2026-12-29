@@ -49,7 +49,7 @@ describe("tenancy — AST validation", () => {
   it("a registry naming no aggregate is a linking error", async () => {
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
@@ -68,7 +68,7 @@ describe("tenancy — AST validation", () => {
     // `user { … }` field — the scope arm is claim-slot-only.
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           context Accounts {
             aggregate Organization is optimisticallyConcurrent { field: tenantId }
@@ -84,7 +84,7 @@ describe("tenancy — AST validation", () => {
   it("accepts a tenancy block whose deployable names a declared user field", async () => {
     const { errors } = await parseString(`
       system Billder {
-        user { id: guid  email: string  tenantId: string }
+        user { id: guid  email: string  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
@@ -97,5 +97,50 @@ describe("tenancy — AST validation", () => {
       }
     `);
     expect(errors).toEqual([]);
+  });
+
+  it.each([
+    ["is tenantOwned", "", "tenant: Accounts.Organization id"],
+    ["", ", multitenancy", "tenant: string"],
+    ["", ", multitenancy", 'derived tenant: string = "x"'],
+  ])("refuses a `tenant` of the author's own (%s%s, %s)", async (marker, joins, member) => {
+    const { diagnostics } = await parseString(`
+      system Billder {
+        user { id: guid  tenantId: Organization id }
+        auth { provider: keycloak  enforcement: opt }
+        subdomain Billing {
+          tenancy using Organization
+          context Accounts has handlers {
+            aggregate Organization is optimisticallyConcurrent { name: string }
+          }
+          context Invoicing has handlers${joins} {
+            aggregate Invoice ${marker} { number: string  ${member} }
+          }
+        }
+      }
+    `);
+    const errors = diagnostics.filter((d) => d.severity === 1);
+    expect(errors.map((d) => d.code)).toEqual(["loom.tenant-field-collision"]);
+  });
+
+  it("refuses it on a subtype of tenant data too", async () => {
+    const { diagnostics } = await parseString(`
+      system S {
+        user { id: guid  tenantId: Org id }
+        auth { provider: keycloak  enforcement: opt }
+        subdomain M {
+          tenancy using Org
+          context C has handlers {
+            aggregate Org is optimisticallyConcurrent { name: string }
+            abstract aggregate Vehicle is tenantOwned { plate: string }
+            aggregate Car extends Vehicle { tenant: string }
+            aggregate Truck extends Vehicle { load: int }
+          }
+        }
+      }
+    `);
+    const errors = diagnostics.filter((d) => d.severity === 1);
+    expect(errors.map((d) => d.code)).toEqual(["loom.tenant-field-collision"]);
+    expect(errors[0]!.message).toContain("'Car'");
   });
 });

@@ -27,6 +27,7 @@ import {
 } from "../../../ir/plan/delivery.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 
 export interface OutboxStoreArgs {
   readonly usingMikro: boolean;
@@ -209,6 +210,8 @@ function mikroStore(): string {
     "",
     "/** One event for every listener of its type. */",
     "export interface OutboxRow {",
+    "  /** The tenant the event was raised in; null for an event of none. */",
+    `  readonly ${RUNTIME_ROW_TENANT}: string | null;`,
     "  readonly type: string;",
     "  readonly payload: object;",
     "}",
@@ -230,8 +233,8 @@ function mikroStore(): string {
     RECORD_DOC,
     "    async record(rows: readonly OutboxRow[]): Promise<void> {",
     "      const em = conn.fork({ keepTransactionContext: true });",
-    "      for (const { type, payload } of rows) {",
-    `        await em.insert(${row}, { id: ${T.randomUUID}(), occurredAt: new Date(), type, payload, dispatchedAt: null, attempts: 0, deadAt: null });`,
+    `      for (const { type, payload, ${RUNTIME_ROW_TENANT} } of rows) {`,
+    `        await em.insert(${row}, { id: ${T.randomUUID}(), occurredAt: new Date(), type, payload, ${RUNTIME_ROW_TENANT}, dispatchedAt: null, attempts: 0, deadAt: null });`,
     "      }",
     "    },",
     PRUNE_DOC,

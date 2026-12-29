@@ -1,3 +1,4 @@
+import { sizeOf } from "../../ir/enrich/codec.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -14,7 +15,7 @@ import { numericEncode } from "../_numeric/target.js";
 import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { tsInstantWire } from "./codec-spelling.js";
-import { TS_NUMERIC } from "./numeric-codec.js";
+import { fieldLabel, TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { tsProvSibling } from "./prov-names.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { T } from "./ts-symbols.js";
@@ -132,12 +133,14 @@ export function wireProjectionValue(
   t: TypeIR,
   ctx: BoundedContextIR,
   optional: boolean,
+  /** The list `expr` is an element of, as an error names it. */
+  within?: string,
 ): string {
   if (t.kind === "optional") {
     // The guard lives HERE, so the inner value renders as non-optional —
     // passing `optional: true` down made the datetime / money / value-object
     // arms re-emit the same `== null ? null :` guard inside this one.
-    return `(${expr} == null ? null : ${wireProjectionValue(expr, t.inner, ctx, false)})`;
+    return `(${expr} == null ? null : ${wireProjectionValue(expr, t.inner, ctx, false, within)})`;
   }
   if (t.kind === "primitive") {
     if (t.name === "datetime")
@@ -150,8 +153,8 @@ export function wireProjectionValue(
     // wire value is byte-consistent with the other backends' 4-dp money.
     if (t.name === "money")
       return optional
-        ? `(${expr} == null ? null : ${numericEncode(TS_NUMERIC, "money", "dto-map", expr)})`
-        : numericEncode(TS_NUMERIC, "money", "dto-map", expr);
+        ? `(${expr} == null ? null : ${tsExact(sizeOf(t), "dto-map", expr, fieldLabel(expr, within))})`
+        : tsExact(sizeOf(t), "dto-map", expr, fieldLabel(expr, within));
     if (t.name === "long") {
       const digits = numericEncode(TS_NUMERIC, "long", "dto-map", expr);
       return optional ? `(${expr} == null ? null : ${digits})` : digits;
@@ -176,7 +179,7 @@ export function wireProjectionValue(
     const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
-          `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false)}`,
+          `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false, within)}`,
       )
       .join(", ");
     if (optional) {
@@ -188,7 +191,7 @@ export function wireProjectionValue(
     // Lambda param is contextually typed by `.map` over the element
     // type; an explicit annotation would fight strict-mode inference
     // for branded `T id` element arrays.
-    return `${expr}.map((a) => (${wireProjectionValue("a", t.element, ctx, false)}))`;
+    return `${expr}.map((a) => (${wireProjectionValue("a", t.element, ctx, false, fieldLabel(expr, within))}))`;
   }
   if (t.kind === "entity") {
     // A DERIVED entity-typed member (`derived byPriceDesc: LineItem[] =
@@ -201,7 +204,7 @@ export function wireProjectionValue(
       const members = record.fields
         .map(
           (f) =>
-            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional)}`,
+            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional, within)}`,
         )
         .join(", ");
       return optional ? `(${expr} == null ? null : { ${members} })` : `{ ${members} }`;
@@ -217,7 +220,7 @@ export function wireProjectionValue(
     // declared.  `?? null` because a never-written provenanced field has no
     // lineage yet and the response schema says nullable, not optional.
     const members = provenancedEntries(
-      wireProjectionValue(expr, t.arg, ctx, optional),
+      wireProjectionValue(expr, t.arg, ctx, optional, within),
       `${tsProvSibling(expr)} ?? null`,
     )
       .map(([k, v]) => `${k}: ${v}`)
