@@ -2,6 +2,7 @@
 // (`kit/node/platform/refused-commit`), held to the plan's words.
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
+import { LostRow } from "~/platform/gate";
 import { requestIdMiddleware } from "~/platform/obs/request-id";
 import { mayHaveEffects, refusedCommit } from "~/platform/refused-commit";
 import { CONCURRENT_WRITE, REFUSED_COMMIT_SQLSTATES } from "../../src/ir/plan/refused-commit.js";
@@ -40,6 +41,12 @@ describe("node kit: a transaction the database refused", () => {
       detail: detailAfter(["a mail was sent", "a job was queued"]),
       code: CONCURRENT_WRITE.code,
     });
+  });
+
+  it("a write that matched no row answers the same", async () => {
+    const res = await failing(new LostRow("Order", "1"))("/plain");
+    expect(res.status).toBe(CONCURRENT_WRITE.status);
+    expect(await res.json()).toMatchObject({ code: CONCURRENT_WRITE.code });
   });
 
   it("any other database error stays the caller's", async () => {

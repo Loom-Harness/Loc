@@ -37,11 +37,12 @@ import {
   workflowStartKey,
   workflowWritePoint,
 } from "../../../../ir/plan/index.js";
-import { outsideEffects } from "../../../../ir/plan/outside-effects.js";
+import { callsOutside, outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { workflowRequestParams } from "../../../../ir/plan/workflow-request.js";
 import type { SendIR } from "../../../../ir/plan/workflow-sends.js";
 import type { WorkflowStart } from "../../../../ir/plan/workflow-start.js";
 import { WORKFLOW_STARTED } from "../../../../ir/plan/workflow-start.js";
+import { createHoldsTransaction } from "../../../../ir/plan/workflow-transaction.js";
 import type {
   EnrichedBoundedContextIR,
   ExprIR,
@@ -339,6 +340,10 @@ function dispatchHead(r: RouteFacts, dispatch: StartDispatch, works: boolean): s
   ];
 }
 
+/** Whether a start of `wf` waits for another service while it holds no transaction. */
+export const waitsOutside = (wf: WorkflowIR, ctx: EnrichedBoundedContextIR): boolean =>
+  !createHoldsTransaction(wf) && callsOutside(wf, [ctx]);
+
 /** The route's declaration, down to its parsed request body. */
 function routeHead(r: RouteFacts): string[] {
   const { wf, ctx, result, split } = r;
@@ -360,6 +365,7 @@ function routeHead(r: RouteFacts): string[] {
         { contexts: [ctx], commitsApart: (send) => leavesDatabase(r, send) },
       ),
       facadeCreate(wf)?.rateLimit !== undefined,
+      waitsOutside(wf, ctx),
     ),
   );
   out.push(`    request: {`);
@@ -567,7 +573,9 @@ function routeWrites(r: RouteFacts): string[] {
   // The `try` spans the body, so a `fail` before the transaction opens leaves
   // through the same catch.
   if (er) head.push(`    try {`);
-  if (inTx) head.push(openTransaction("    "));
+  // An `error` answer is caught here, so what it leaves is a savepoint in an open one.
+  const opens = openTransaction("    ", "", er ? "transaction" : "join");
+  if (inTx) head.push(opens);
   head.push(...stores.open(repos, bodyInd));
   if (corrParam) {
     const fresh = allocateLiteral(wf, ctx, { keyExpr: corrParam.name });
@@ -612,7 +620,7 @@ function routeWrites(r: RouteFacts): string[] {
   // The transaction a body opens after its reads opens again the repositories what
   // runs in it uses; the names shadow the outer ones.
   const openLate = (inside: readonly string[]): string[] => [
-    openTransaction("    "),
+    opens,
     ...stores.reopen(inside, ind),
     ...inside,
   ];

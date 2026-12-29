@@ -413,6 +413,8 @@ export function entryHandlerBody(
       body: inTx,
       level: sentHandlerLevel(h, bodyIsolation(scope, ctx, sys).level),
       tail: ".catch((err: unknown) => {",
+      // Caught here, so in a savepoint of its own when a transaction is open.
+      how: "transaction",
     }),
     `      if (err !== __rollback || !${REFUSED}) throw err;`,
     `      return ${REFUSED};`,

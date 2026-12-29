@@ -71,7 +71,7 @@ describe("node dispatch<Record> (wiring)", () => {
     // The function owns the body; the HTTP edge stays in the route.
     const fn = mod.slice(mod.indexOf("export async function dispatchShipOrder("));
     const fnBody = fn.slice(0, fn.indexOf("\n}\n"));
-    expect(fnBody).toContain("work.transaction(");
+    expect(fnBody).toContain("work.join(");
     expect(fnBody, "the dispatch function must not answer HTTP").not.toMatch(
       /\bc\.(json|body|get|req)\b/,
     );
