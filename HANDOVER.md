@@ -1,43 +1,42 @@
 # Handover: #8826, one database transaction per request on node (landing 2 of #8824)
 
-Branch `claude/8826-request-transaction`, head `7c6295b58`, merged with `main` at `557d9128e`
-(train S is in it).  No PR: a review comes first, then a train.
+Branch `claude/8826-request-transaction`, head `62b695108`, merged with `main` at `62e2a2f67`
+(trains S and U are in it).  No PR: a review comes first, then a train.
 
-## State of the six points
-1. **Merge**: done, with S and with `main` after the workflow split (#9005).
-2. **Corpora** (on `05e3763a6`; the one commit after it only touches the sweeps' lists):
-   - Drizzle (PGlite, so always one connection): 4,516 passed, 0 failed, 453 goldens, 0 divergences.
-   - MikroORM, pool of one: 2,832 passed, 0 failed, 37 recorded expected failures, 407 goldens, 0 divergences.
-   - MikroORM, default pool: the same numbers.
-   - `keyed-isolation` and `late-store-calls`: pass on both pools.
-3. **A save whose row left its tenant**: 409 and nothing written, for a row, an embedded, a document and a
-   versioned aggregate, change and delete, both adapters (`test/behavioral/request-transaction.mjs`, 18
-   checks; all 18 fail without the fix).
-4. **List and total agree while others insert**: in the same script.  Load numbers below.
-5. **`Work` for #8690**: below.
-6. **Unit suite**: 61,934 tests pass in 8 shards on `05e3763a6`.  Two shards needed a second run, because another
-   job of mine ran beside them: `openapi-reference` timed out (passes alone, on the head) and a worker ran
-   out of memory (that shard passes whole when run alone).
+## State (all on `62b695108` unless it says otherwise)
+- **Drizzle corpus** (PGlite, so always one connection): 4,590 passed, 0 failed, 456 goldens, 0 divergences.
+- **MikroORM corpus**, pool of one and default pool, the same: 2,899 passed, 0 failed, 37 recorded expected
+  failures, 410 goldens, 0 divergences.
+- `request-transaction` and `part-batches` ran with both MikroORM runs, `keyed-isolation` and
+  `late-store-calls` beside them on both pools: all pass.
+- **Both leak sweeps**: exit 0, no undeclared finding.
+- **Unit tests**: `test/generator/typescript`, `test/kit`, `test/platform`, `error-code-parity` and
+  `outbox-write-atomicity`: 2,687 pass.  Typecheck and `biome ci` clean.
+- **Only on the head before train U** (`05e3763a6`): the full unit suite (61,934 pass) and the compile sweep
+  (24 of 24).  Neither was run again after the merge.
 
-Both leak sweeps have no undeclared finding.  They exited 1 only on stale lists; the lists are refreshed and
-their three fixtures exit 0, but the whole sweeps were not run again.  Compile sweep: 24 of 24.
+## Train U's saves in the request's transaction
+Nothing had to change.  On both adapters the root's UPDATE or DELETE, with the tenant in it, runs first and in
+the request's transaction; when it matches no row, `LostRow` (409) stops the save before any child row is
+written.  Child tables have no tenant column: their ids are read under that locked root or made by the server.
+`test/behavioral/request-transaction.mjs` now has 24 checks, 12 per adapter, with removed, changed and new
+child rows, reference lists and value lists.  With `LostRow` taken out, 18 of the 24 fail.
 
 ## Load run
+16 clients, mean of three alternating rounds, requests per second, `main` `62e2a2f67` against `62b695108`.
+A shared 4-core machine: read it as a direction.  No wrong answers.
 
-16 clients, two rounds, requests per second.  Before = train S and `main` then; after = `9784cf797`.
-A small run on a shared 4-core machine: read it as a direction, not as a measurement.
+| | Drizzle | statements | MikroORM | statements |
+|---|---|---|---|---|
+| read by id | 1912 → 1757 (-8%) | 3 → 3 | 1651 → 1062 (-36%) | 1 → 3 |
+| list | 1710 → 1291 (-25%) | 2 → 4 | 1092 → 785 (-28%) | 2 → 4 |
+| change | 1021 → 1189 (+16%) | | 686 → 808 (+18%) | |
 
-| | before | after |
-|---|---|---|
-| Drizzle, read by id | 1232 / 1723 | 1471 / 1443 |
-| Drizzle, list | 1170 / 1442 | 1150 / 1055 |
-| Drizzle, change | 768 / 973 | 1066 / 990 |
-| MikroORM, read by id | 1459 / 1611 | 1058 / 884 |
-| MikroORM, list | 1063 / 919 | 708 / 702 |
-| MikroORM, change | 752 / 625 | 768 / 748 |
-
-No wrong answers.  Reads on MikroORM lose about a third: each GET now opens a read-only snapshot
-transaction.  Changes are level or faster.  Whether that price is right is a question for the review.
+**Cause:** BEGIN and COMMIT around a read that had none; Drizzle's read by id already had them.  MikroORM adds
+its own transaction wrapping.  The price is about 0.34 ms per read by id.
+**No simple fix, kept as it is:** opening the transaction on the connection with one fork won 11% on reads by
+id, but needs MikroORM internals.  Possible later: no transaction for a GET that sends exactly one statement;
+the emitter would have to decide that per route.  Count and rows of a list need the snapshot.
 
 ## Does the branch hold parts that only served row-level security?
 
