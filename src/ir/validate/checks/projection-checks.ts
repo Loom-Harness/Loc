@@ -44,7 +44,12 @@ import type { SystemIR } from "../../types/system.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { joinReadFieldNames } from "../../util/join-read.js";
 
-import { type GroupKey, groupKeyOf, sameGroupKey } from "../../util/projection-aggregate.js";
+import {
+  aggregateHasZero,
+  type GroupKey,
+  groupKeyOf,
+  sameGroupKey,
+} from "../../util/projection-aggregate.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
@@ -618,6 +623,7 @@ function validateQueryComprehension(
         continue;
       }
       checkAggregateDeclaredType(ctx, proj, s, diags);
+      checkAggregateAbsence(ctx, proj, s, diags);
       if (arg && unsegregatedMoneyAmount(arg, q.groupBy ?? [])) {
         diags.push({
           severity: "warning",
@@ -651,8 +657,8 @@ function validateQueryComprehension(
     }
     // The row's schema says a required field is never null, so a value that may
     // be absent cannot fill it.  A field read through a `join` is published
-    // nullable whatever it declares (`joinReadFieldNames`), and an aggregate's
-    // NULL is the author's choice (`checkAggregateDeclaredType`).
+    // nullable whatever it declares (`joinReadFieldNames`), and an aggregate
+    // has its own rule (`checkAggregateAbsence`).
     const declared = proj.stateFields.find((f) => f.name === s.field);
     if (
       s.type?.kind === "optional" &&
@@ -727,6 +733,36 @@ function validateQueryComprehension(
       origin: proj.origin,
     });
   }
+}
+
+/** A required row field cannot hold an aggregate that may have no value: SQL
+ *  answers NULL over no rows, and over a group whose every value is absent.  A
+ *  number answers zero there; no other type has one. */
+function checkAggregateAbsence(
+  ctx: BoundedContextIR,
+  proj: ProjectionIR,
+  s: { field: string; type: TypeIR; aggregate?: ProjectionAggregateIR },
+  diags: LoomDiagnostic[],
+): void {
+  if (aggregateHasZero(s.type)) return;
+  const declared = proj.stateFields.find((f) => f.name === s.field);
+  if (declared?.optional || declared?.type.kind === "optional") return;
+  const grouped = (proj.query?.groupBy?.length ?? 0) > 0;
+  // A group has at least one row, so a required column always has a value in it.
+  if (grouped && s.type.kind !== "optional") return;
+  diags.push({
+    severity: "error",
+    code: "loom.projection-select-optional",
+    message: diagMessage("loom.projection-select-optional#aggregate", {
+      name: proj.name,
+      field: s.field,
+      op: s.aggregate?.op,
+      type: typeLabel(s.type.kind === "optional" ? s.type.inner : s.type),
+      over: grouped ? "a group with no value" : "no rows",
+    }),
+    source: `${ctx.name}/${proj.name}`,
+    origin: proj.origin,
+  });
 }
 
 /** The declared row field an aggregate `select` fills must have the

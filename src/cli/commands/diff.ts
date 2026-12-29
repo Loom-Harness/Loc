@@ -27,8 +27,9 @@ interface DiffOptions {
  *  agree by construction.  The baseline is `--baseline <old.ddd>`, `--git
  *  <ref>` (the entry as committed there), or by default the committed
  *  `migrations/` chain — the last carries no wire contract, so it classifies
- *  only the schema side.  Returns the exit code — 0 compatible, 1 breaking, 2
- *  when nothing could be diffed — and the report when one was derived; the
+ *  only the schema side and never answers "compatible".  Returns the exit code
+ *  — 0 compatible, 1 breaking, 2 when nothing could be diffed or the wire was
+ *  not compared — and the report when one was derived; the
  *  caller prints it under `--json`, outside the stdout diversion. */
 async function runDiff(
   file: string,
@@ -99,7 +100,7 @@ export function registerDiffCommand(program: Command): void {
   program
     .command("diff <file>")
     .description(
-      "Classify what the model changed since a baseline as compatible / breaking-for-clients (wire contract) / breaking-for-data (the destructive migration gate). Exits 0 compatible, 1 breaking, 2 when it cannot diff. See docs/tools.md.",
+      "Classify what the model changed since a baseline as compatible / breaking-for-clients (wire contract) / breaking-for-data (the destructive migration gate). Without --baseline or --git the migrations/ chain is the baseline, and the wire is not compared. Exits 0 compatible, 1 breaking, 2 when it cannot diff or did not compare the wire. See docs/tools.md.",
     )
     .option("--baseline <old.ddd>", "diff against this previous model")
     .option(

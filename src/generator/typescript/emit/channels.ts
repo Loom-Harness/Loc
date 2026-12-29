@@ -46,6 +46,7 @@ import {
   CHANNEL_CONSUMER,
   CHANNEL_RECONNECT,
   RABBIT_CONFIRM_TIMEOUT_MS,
+  REDIS_HELD_MESSAGES,
 } from "../../_channels/delivery-policy.js";
 import { decodeField, type WireValueObjectFields } from "../../_channels/wire-codec.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed, tsPrivate } from "../../_imports/ts.js";
@@ -83,8 +84,9 @@ function consumeLines(o: {
   queues: boolean;
   streamsQueued: boolean;
   hasFanOut: boolean;
+  streams: boolean;
 }): string[] {
-  const delivered = o.hasFanOut ? "delivered" : "event";
+  const delivered = o.streams ? "delivered" : "event";
   const run = o.queues
     ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
         o.streamsQueued
@@ -147,6 +149,8 @@ export function renderChannelsModule(
   // time by each replica in a group of its own, for its browsers alone.
   const fansOut = (b: BrokerBinding): boolean => fansOutToReplicas(b, streamed);
   const hasFanOut = unique.some(fansOut);
+  // The browsers' frame of an event goes out once, however often its delivery runs.
+  const streams = streamed.size > 0;
   const queues = queued.size > 0;
   // A queued event never reaches the dispatcher's browser tee on arrival.
   const streamsQueued = [...queued].some((e) => streamed.has(e));
@@ -259,7 +263,8 @@ export function renderChannelsModule(
       "/** The publish/subscribe seam every transport implements — in-process,",
       " * the broker drivers, and the realtime relay all sit on this",
       " * interface.  `group` is null for broadcast (every subscriber sees every",
-      " * envelope); a group name makes replicas competing consumers.",
+      " * envelope); a group name makes replicas competing consumers.  The handler's",
+      " * `again`: it ran on this envelope before, and the database was away.",
       " *",
       " * `subscribe` resolves only once the broker has ACKNOWLEDGED the",
       " * subscription, which is what lets boot block until the consumer is",
@@ -272,7 +277,7 @@ export function renderChannelsModule(
       "  subscribe(",
       "    address: string,",
       "    group: string | null,",
-      "    handler: (envelope: EventEnvelope) => Promise<void>,",
+      "    handler: (envelope: EventEnvelope, again?: boolean) => Promise<void>,",
       ...(hasKafka
         ? [
             "    /** Kafka only: a NEW consumer group starts at the earliest offset",
@@ -355,7 +360,39 @@ export function renderChannelsModule(
             "  // hold the request that raised it.",
             `  const pub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3, enableOfflineQueue: false });`,
             `  const sub = new ${T.Redis}(url, { lazyConnect: false, maxRetriesPerRequest: 3 });`,
-            "  const handlers = new Map<string, Set<(e: EventEnvelope) => Promise<void>>>();",
+            "  const handlers = new Map<string, Set<(envelope: EventEnvelope, again?: boolean) => Promise<void>>>();",
+            "  let closing = false;",
+            "  /** Deliveries that wait for the database: redis keeps no message, so they are",
+            "   *  held here, up to a limit. */",
+            "  let held = 0;",
+            "  const deliver = async (address: string, envelope: EventEnvelope, h: (envelope: EventEnvelope, again?: boolean) => Promise<void>): Promise<void> => {",
+            "    const failed = (err: unknown): void => {",
+            "      baseLogger.warn({",
+            '        event: "channel_consume_failed",',
+            "        address,",
+            "        type: envelope.type,",
+            "        error: err instanceof Error ? err.message : String(err),",
+            "      });",
+            "    };",
+            "    let holding = false;",
+            "    const hold = (): boolean => {",
+            `      if (!holding && held < ${REDIS_HELD_MESSAGES}) {`,
+            "        holding = true;",
+            "        held++;",
+            "      }",
+            "      return holding;",
+            "    };",
+            "    try {",
+            `      const delivered = await ${T.awaitDatabase}((again) => h(envelope, again), {`,
+            "        waiting: failed,",
+            "        alive: () => !closing && hold(),",
+            "      });",
+            '      if (delivered.ended === "failed") failed(delivered.error);',
+            '      if (delivered.ended === "left") failed("the database is away; envelope discarded");',
+            "    } finally {",
+            "      if (holding) held--;",
+            "    }",
+            "  };",
             "  // A publisher that has not yet connected is the boot race, not an outage:",
             "  // a publish waits (bounded) for the first connection, and fails fast after.",
             "  const connected = new Promise<void>((resolve) => {",
@@ -372,16 +409,7 @@ export function renderChannelsModule(
             '      baseLogger.warn({ event: "channel_consume_failed", address, error: "malformed envelope" });',
             "      return;",
             "    }",
-            "    for (const h of set) {",
-            "      void h(envelope).catch((err) => {",
-            "        baseLogger.warn({",
-            '          event: "channel_consume_failed",',
-            "          address,",
-            "          type: envelope.type,",
-            "          error: err instanceof Error ? err.message : String(err),",
-            "        });",
-            "      });",
-            "    }",
+            "    for (const h of set) void deliver(address, envelope, h);",
             "  });",
             "  return {",
             "    async publish(address, envelope) {",
@@ -405,6 +433,7 @@ export function renderChannelsModule(
             "      };",
             "    },",
             "    async close() {",
+            "      closing = true;",
             "      await Promise.allSettled([pub.quit(), sub.quit()]);",
             "    },",
             "  };",
@@ -441,7 +470,7 @@ export function renderChannelsModule(
             "  type Subscription = {",
             "    address: string;",
             "    queue: string;",
-            "    handler: (e: EventEnvelope) => Promise<void>;",
+            "    handler: (envelope: EventEnvelope, again?: boolean) => Promise<void>;",
             "    cancelled: boolean;",
             "  };",
             `  let connPromise: Promise<${TT.amqp}.ChannelModel> | null = null;`,
@@ -456,6 +485,8 @@ export function renderChannelsModule(
             "  // comes back, so a broker restart never needs a service restart.",
             "  const subscriptions: Subscription[] = [];",
             "  const consumerTags: string[] = [];",
+            "  /** The broker hands out again what was not acknowledged on one of these. */",
+            `  const closed = new WeakSet<${TT.amqp}.Channel>();`,
             "  const forget = (): void => {",
             "    const conn = connPromise;",
             "    connPromise = null;",
@@ -505,6 +536,7 @@ export function renderChannelsModule(
             "        // The broker can close the channel alone (a refused declare, a handler that",
             "        // outlasts its consumer timeout), and it stays closed.",
             '        created.on("close", () => {',
+            "          closed.add(created);",
             "          if (connPromise !== conn || closing) return;",
             "          forget();",
             "          void reconnect();",
@@ -598,7 +630,20 @@ export function renderChannelsModule(
             "          return;",
             "        }",
             "        try {",
-            "          await handler(envelope);",
+            "          // While the database is away the message waits, unacknowledged and with",
+            "          // no attempt spent; the ones behind it wait in the queue.",
+            `          const delivered = await ${T.awaitDatabase}((again) => handler(envelope, again), {`,
+            "            waiting: (err) =>",
+            "              baseLogger.warn({",
+            '                event: "channel_consume_failed",',
+            "                address,",
+            "                type: envelope.type,",
+            "                error: err instanceof Error ? err.message : String(err),",
+            "              }),",
+            "            alive: () => !closing && !sub.cancelled && !closed.has(ch),",
+            "          });",
+            '          if (delivered.ended === "left") return;',
+            '          if (delivered.ended === "failed") throw delivered.error;',
             "          ch.ack(msg);",
             "        } catch (err) {",
             `          const attempts = Number(msg.properties.headers?.["${RUNTIME_HEADERS.deliveryAttempts}"] ?? 0) + 1;`,
@@ -808,7 +853,7 @@ export function renderChannelsModule(
             "        // committed offsets resumes from them either way.",
             "        await consumer.subscribe({ topic: address, fromBeginning: opts?.fromBeginning === true });",
             "        await consumer.run({",
-            "          eachMessage: async ({ message }) => {",
+            "          eachMessage: async ({ message, heartbeat }) => {",
             '            const raw = message.value?.toString() ?? "";',
             "            const key = message.key ? message.key.toString() : null;",
             "            let envelope: EventEnvelope;",
@@ -820,9 +865,27 @@ export function renderChannelsModule(
             '              baseLogger.warn({ event: "channel_dead_lettered", address, error: "malformed envelope" });',
             "              return;",
             "            }",
-            "            try {",
-            "              await handler(envelope);",
-            "            } catch (err) {",
+            "            // While the database is away the record waits and its offset does not",
+            "            // move.  The heartbeats keep the partition; one that is refused ends",
+            "            // the wait, and the group hands the record out again.",
+            `            const delivered = await ${T.awaitDatabase}((again) => handler(envelope, again), {`,
+            "              waiting: (err) =>",
+            "                baseLogger.warn({",
+            '                  event: "channel_consume_failed",',
+            "                  address,",
+            "                  type: envelope.type,",
+            "                  error: err instanceof Error ? err.message : String(err),",
+            "                }),",
+            "              alive: async () => {",
+            "                if (closing || cancelled) return false;",
+            "                await heartbeat();",
+            "                return true;",
+            "              },",
+            "            });",
+            "            // Thrown, so that the offset stays: nothing else keeps the record.",
+            '            if (delivered.ended === "left") throw new Error("the consumer stopped while its database was away");',
+            '            if (delivered.ended === "failed") {',
+            "              const err = delivered.error;",
             "              // v1 log + park: keep the partition moving (a raw retry",
             "              // would stall every record behind the poisoned one).",
             "              await park(address, raw, key);",
@@ -1267,8 +1330,8 @@ export function renderChannelsModule(
       hasKafka
         ? // Kafka consumption always rides the deployable's group (design
           // §4: per-deployable groups realise broadcast across deployables).
-          '      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope) => {'
-        : "      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope) => {",
+          `      await t.subscribe(b.address, b.queue || (b.transport as string) === "kafka" ? b.group : null, async (envelope${streams ? ", again" : ""}) => {`
+        : `      await t.subscribe(b.address, b.queue ? b.group : null, async (envelope${streams ? ", again" : ""}) => {`,
       "        // Typed decode, not a cast: `envelope.data` is JSON and the",
       "        // event's fields are not.  An envelope that is not one of its",
       "        // channel's events is REFUSED loudly rather than dispatched (an",
@@ -1287,10 +1350,10 @@ export function renderChannelsModule(
       "          return;",
       "        }",
       // A fanned-out event reaches the browsers from the replica's own group.
-      hasFanOut
-        ? "        const delivered = b.fanOut ? { ...event, __streamed: true } : event;"
+      streams
+        ? `        const delivered = again${hasFanOut ? " || b.fanOut" : ""} ? { ...event, __streamed: true } : event;`
         : null,
-      ...consumeLines({ carriesOrigin, queues, streamsQueued, hasFanOut }),
+      ...consumeLines({ carriesOrigin, queues, streamsQueued, hasFanOut, streams }),
       "        baseLogger.info({",
       '          event: "channel_consumed",',
       "          address: b.address,",

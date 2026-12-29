@@ -212,9 +212,9 @@ export interface SortableHeaderSpec {
   sortKey: StateRef;
   /** Page-state field holding the active direction (`"asc"` / `"desc"`). */
   sortDir: StateRef;
-  /** Render the shared `SortHeader` component (`react/sort-header.ts`) instead of
-   *  the button written out: the reference frontend and pack. */
-  asComponent?: boolean;
+  /** The tag of the shared `SortHeader` component (`react/sort-header.ts`), which
+   *  the reference frontend and pack render instead of the button written out. */
+  component?: string;
 }
 
 /** What a target needs to sort a `Table`'s rows client-side (the
@@ -680,6 +680,12 @@ export interface VariantMatchSpec {
   answer?: { path: string; absent: boolean };
   /** The ui takes new rendering: an arm runs only for the failure it names. */
   live?: boolean;
+  /** How the file spells the class a failed call throws (`ApiError`). */
+  apiError?: string;
+  /** … the function that shows a refusal in a toast. */
+  refusalToast?: string;
+  /** … the class of an error about an earlier save. */
+  earlierSave?: string;
 }
 
 /** The binding a target makes for one data access a body performs, produced by
@@ -725,6 +731,8 @@ export interface TranslateSpec {
   key: string;
   message: string;
   values?: ReadonlyArray<{ name: string; expr: string }>;
+  /** The runtime function's name, on the JS frontends. */
+  fn?: string;
 }
 
 /** Per-target lowering interface.  An implementation is selected by
@@ -1537,6 +1545,11 @@ export interface WalkerTarget {
    *  `signOut`), as a reference the file's import follows from.  Undefined for a
    *  name that is neither, and without the seam: the bare name is written. */
   importedCallee?(name: string, extern: boolean): string | undefined;
+
+  /** `name` from the module `from` (`../lib/format`), as a reference the file's
+   *  import follows from.  Read through `nameFrom` / `typeFrom`; without the seam
+   *  the bare name is written. */
+  reference?(from: string, name: string, kind?: "type"): string;
 
   /** OPTIONAL — whole-expression override, consulted by `emitExpr` before
    *  anything else.  A string return is used verbatim as the expression in

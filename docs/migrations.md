@@ -157,7 +157,7 @@ column's: it says nothing about rows that already hold NULL.
   **rename that also changes type**. The block is isolated from the domain model
   and ledger-style: it stays in source permanently and becomes a no-op once the
   rename is baked into the baseline snapshot (the next diff finds no old column to
-  rename), so no separate applied-history file is needed. Structural checks reject
+  rename). Structural checks reject
   a self-rename and duplicate rename source/target (`loom.rename-*`,
   `loom.migration-duplicate-name`). See
   [#3340](https://github.com/Loom-Harness/Loc/issues/3340).
@@ -172,6 +172,27 @@ column's: it says nothing about rows that already hold NULL.
   ALTER TABLE "orders" RENAME COLUMN "qty" TO "quantity";
   ALTER TABLE "orders" RENAME COLUMN "shipped_at" TO "fulfilled_at";
   ```
+
+  The model may declare a **new field under the old name**. The step then moves
+  the old column, and the old name is added as a new, empty one:
+
+  ```ddd
+  aggregate Order has crud { cust: string?  buyer: string? }   // was: cust: string
+  migration "buyer" { Order.cust -> buyer }
+  ```
+  ```sql
+  ALTER TABLE "orders"."orders" RENAME COLUMN "cust" TO "buyer";
+  ALTER TABLE "orders"."orders" ALTER COLUMN "buyer" DROP NOT NULL;
+  ALTER TABLE "orders"."orders" ADD COLUMN "cust" TEXT NULL;
+  ```
+
+  The columns alone cannot say whether such a step has run, so a settled step is
+  recorded in the snapshot's `appliedDataMigrations` ledger
+  (`<block>#rename:<Aggregate>.<old>-><new>`) and does not run again; a step a later
+  one undoes (`x -> y`, then `y -> x`) moves nothing. In a `sharedTable` hierarchy
+  the column may also store another subtype's field of that name; the step is then
+  refused with `loom.migration-shared-table-rows`, which spells the `sql` step that
+  moves one subtype's rows.
 
   A **value-object field** renames by its field name too. The relational
   backends store it as one column per leaf, so the rename becomes one
@@ -2270,8 +2291,9 @@ refusing module and derives it as under `--allow-destructive` instead of throwin
 on the first. Everything else is `compatible`. A rename declared in a `migration`
 block is one rename on both sides: a compatible `RENAME COLUMN`, and a single
 `property-renamed` wire change, which is still breaking for clients. With no flag
-the committed chain is the schema baseline. The command exits `1` on a breaking
-change; see [`tools.md`](tools.md) § `diff`.
+the committed chain is the schema baseline and the wire is not compared. The
+command exits `1` on a breaking change and `2` when it finds none but did not
+compare the wire; see [`tools.md`](tools.md) § `diff`.
 
 See [`loom-artifacts.md`](loom-artifacts.md) for the full set of derived artifacts and
 [`technical.md`](technical.md) § Phase ⑨ for the orchestration walk-through.

@@ -1,1 +1,0 @@
-d GET /api/audit_entries/notes/{id} (no row)

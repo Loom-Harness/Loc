@@ -37,6 +37,20 @@ export const messages = {
     `\`${p.gate}\`.  '${p.principal}' holds the role '${p.role}' and that role's grants, and no other claim, ` +
     `so every run would answer 403.  Admit '${p.role}' in the gate, grant the role the permission it asks for, ` +
     `or run the block as a principal whose role passes it.`,
+  "loom.service-gate-unsatisfiable#reference": (p: {
+    entry: unknown;
+    principal: unknown;
+    role: unknown;
+    field: unknown;
+    target: unknown;
+    gate: unknown;
+  }) =>
+    `'${p.entry}' saves '${p.field}' in a block that runs as '${p.principal}'. The save checks that the ` +
+    `'${p.target}' it names exists by reading it, and that read is gated by \`requires ${p.gate}\`, which can ` +
+    `never admit '${p.principal}': it holds the role '${p.role}' and that role's grants, and no other claim. So ` +
+    `every run would be refused as a reference to a missing row, though the row exists.  Admit '${p.role}' in ` +
+    `the read gate, run the block as a principal whose role passes it, or store the id as given: declare ` +
+    `'${p.field}' \`unchecked\`.`,
   "loom.role-service-principal#duplicate": (p: { name: unknown }) =>
     `Service principal 'user ${p.name}' is declared twice.`,
   "loom.role-service-principal#setting": (p: { name: unknown; key: unknown }) =>

@@ -1,5 +1,6 @@
 import { type AstNode, AstUtils } from "langium";
 import { contextMembers } from "../../language/builtin-libraries.js";
+import { boundArgs } from "../../language/callee-params.js";
 import { matchedEnum, matchStmtHasElse } from "../../language/enum-match.js";
 import { factoryRecordFields, isFactoryMember } from "../../language/factory-call.js";
 import { foreignContextOf } from "../../language/foreign-context.js";
@@ -1847,11 +1848,11 @@ function lowerWorkflowStatementInner(
       if (resourceKind) {
         const verb = lv.tail[0]!;
         const verbDef = findVerb(resourceKind, verb);
-        const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+        const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
         // An operation of an in-system api the resource is bound to is the
         // typed call, its answer discarded.
         const api = boundApiOf(lv.head, env).boundApi;
-        const argNames = (lv.args ?? []).map((a) => a.name || undefined);
+        const argNames = boundArgs(lv).map((a) => a.name || undefined);
         const remote = api ? remoteApiCall(api, lv.head, verb, args, argNames) : undefined;
         if (remote) return { stmt: { kind: "resource-call", call: remote.call }, envAfter: env };
         return {
@@ -1884,7 +1885,7 @@ function lowerWorkflowStatementInner(
       if (!env.locals.has(lv.head)) {
         const svc = findDomainServiceByName(env, lv.head);
         if (svc) {
-          const callArgs = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+          const callArgs = boundArgs(lv).map((a) => lowerExpr(a.value, env));
           const op = lv.tail[0]!;
           return {
             stmt: {
@@ -1911,8 +1912,8 @@ function lowerWorkflowStatementInner(
           env,
           lv.head,
           lv.tail[0]!,
-          (lv.args ?? []).map((a) => lowerExpr(a.value, env)),
-          (lv.args ?? []).map((a) => a.name || undefined),
+          boundArgs(lv).map((a) => lowerExpr(a.value, env)),
+          boundArgs(lv).map((a) => a.name || undefined),
         );
         if (port) return { stmt: { kind: "resource-call", call: port }, envAfter: env };
       }
@@ -1991,7 +1992,7 @@ function lowerWorkflowStatementInner(
         };
       }
       // `name.op(args)` — op-call on a let binding.
-      const args = (lv.args ?? []).map((a) => lowerExpr(a.value, env));
+      const args = boundArgs(lv).map((a) => lowerExpr(a.value, env));
       const local = env.locals.get(lv.head);
       const rowPatch =
         lv.tail[0] === "patch" && local ? rowPatchStmt(aggName, args, env) : undefined;
@@ -2000,7 +2001,7 @@ function lowerWorkflowStatementInner(
         : local
           ? patchCallArgs(
               lv.tail[0]!,
-              lv.args ?? [],
+              boundArgs(lv),
               args,
               {
                 kind: "ref",
@@ -2308,7 +2309,7 @@ function matchProjectionRead(
       return undefined;
     return {
       projectionName: head,
-      args: call.args.map((a) => a.value),
+      args: boundArgs(call).map((a) => a.value),
       ...(read.member === "get" ? { single: true as const } : {}),
     };
   }

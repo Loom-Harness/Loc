@@ -2970,7 +2970,8 @@ A frontend with `auth: ui` whose system has an `auth { oidc }` block renders
 only its Sign in screen until a session exists, so its emitted `e2e/` suite
 signs in once before any test runs. `e2e/global-setup.ts` opens the app, reads
 the API origin off the app's own `/auth/me` probe, starts that backend's
-`/auth/login`, fills the IdP's login form (`#username`, `#password`,
+`/auth/login` with the app as its `returnTo` (several frontends can share one
+backend), fills the IdP's login form (`#username`, `#password`,
 `#kc-login` — the generated dev Keycloak realm's form, which the playground's
 emulated provider serves too) and saves the session to `e2e/.auth/state.json`
 (git-ignored). Every test starts from that session (`use.storageState`), and
@@ -2978,7 +2979,7 @@ each smoke case asserts the app's `/auth/me` probe answered a principal, so a
 smoke case cannot pass on the Sign in screen.
 
 ```ddd
-deployable web { platform: web design: mantine  targets: api  ui: Shop  port: 3001  auth: ui }
+deployable web { platform: web design: shadcn  targets: api  ui: Shop  port: 3001  auth: ui }
 test e2e "a signed-in user creates a customer" against web {
   let c = ui.customers.create({ name: "Eve" })
 }

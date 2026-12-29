@@ -126,14 +126,14 @@ export function mikroSchemaFilters(
   // several declarations) are ONE filter: their conditions conjoin.
   for (const r of scope.restrictions) {
     if (r.predicate === undefined) continue;
-    slot(r).base.push(whereToMikroFilter(r.predicate, FILTER_USER, host.associations, pool));
+    slot(r).base.push(whereToMikroFilter(r.predicate, FILTER_USER, host, pool));
   }
   if (isTphBase(host, pool)) {
     const concretes = tphConcreteAggregates(host, pool);
     for (const { discriminator, restriction } of scope.subtypeRestrictions) {
       if (restriction.predicate === undefined) continue;
       const owner = concretes.find((c) => discriminatorValue(c, pool) === discriminator) ?? host;
-      const cond = whereToMikroFilter(restriction.predicate, FILTER_USER, owner.associations, pool);
+      const cond = whereToMikroFilter(restriction.predicate, FILTER_USER, owner, pool);
       slot(restriction).guarded.push({
         concrete: owner.name,
         cond: `{ $or: [{ kind: { $ne: ${JSON.stringify(discriminator)} } }, ${cond}] }`,

@@ -1,5 +1,6 @@
 // `loom.resource-api-args` — a call on another deployable's api whose arguments
-// are not the ones the operation takes.
+// are not the ones the operation takes; `loom.call-arg-unknown` — a named
+// argument of one that is not the path value at its position.
 //
 // `orders.getOrderById(id)` calls a typed client function: its arguments are the
 // operation's path values in order, then its request body as one object.  The
@@ -23,6 +24,20 @@ export function validateRemoteCallArgs(ctx: BoundedContextIR, diags: LoomDiagnos
     const name = `${op.resourceName}.${call.name}`;
     const path = op.params.filter((p) => p.location === "path");
     const needsBody = op.params.some((p) => p.location === "body" && p.type.kind !== "optional");
+    const names = call.argNames ?? [];
+    const misplaced = names.findIndex((n, i) => n !== undefined && n !== path[i]?.name);
+    if (misplaced >= 0) {
+      diags.push({
+        severity: "error",
+        code: "loom.call-arg-unknown",
+        message: diagMessage("loom.call-arg-unknown#positional", {
+          name: names[misplaced],
+          label: `'${name}'`,
+        }),
+        source,
+        origin: expr.origin,
+      });
+    }
     const least = path.length + (needsBody ? 1 : 0);
     if (call.args.length < least) {
       diags.push({

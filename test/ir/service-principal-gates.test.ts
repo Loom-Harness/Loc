@@ -173,6 +173,94 @@ describe("loom.service-gate-unsatisfiable", () => {
   });
 });
 
+describe("loom.service-gate-unsatisfiable for a reference the block saves", () => {
+  const BOOK = "let b = Booking.create(room: cmd.room)";
+  /** `Desk.Booking` names a `Rooms.Room`, whose read gate a save asks as its writer. */
+  const refs = (o: { read?: string; field?: string; body?: string; sends?: boolean }) => `
+system S {
+  roles { booker grants [roomsRead]  auditor }
+  user { id: string  role: string  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+  user Booker { role: booker }
+  user Auditor { role: auditor }
+  subdomain D {
+    permissions { roomsRead  roomsDrop }
+    context Rooms has handlers {
+      aggregate Room { name: string  create(name: string) requires true { name := name } }
+      policy { read Room requires ${o.read ?? "currentUser.role == auditor"} }
+    }
+    context Desk has handlers {
+      aggregate Booking {
+        room: ${o.field ?? "Rooms.Room id"}
+        note: string = ""
+        create(room: Rooms.Room id${o.field?.includes("?") ? "?" : ""}) requires true { room := room }
+        operation move(to: Rooms.Room id) requires true { room := to }
+        operation annotate(text: string) requires true { note := text }
+      }
+      command Book { booking: Booking id  room: Rooms.Room id${o.field?.includes("?") ? "?" : ""}  other: Rooms.Room id }
+      command Keep { room: Rooms.Room id }
+      commandHandler RunKeep(k: Keep) requires true { let b = Booking.create(room: k.room) }
+      commandHandler Run(cmd: Book) requires true { ${o.body ?? asBooker(BOOK)} }
+      command Start { room: Rooms.Room id }
+      workflow W { create(s: Start) requires true { ${o.sends ? asBooker("send Keep { room: s.room }") : ""} } }
+    }
+  }
+  api A has routes(of: D) { route POST "/go" send Desk.Book }
+  storage pg { type: postgres }
+  resource rooms { for: Rooms, kind: state, use: pg }
+  resource desk { for: Desk, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Rooms, Desk]  dataSources: [rooms, desk]  serves: A  port: 4000  auth: required }
+}
+language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms } }`;
+  type Refs = Parameters<typeof refs>[0];
+  const errors = async (o: Refs) =>
+    (await validate(refs(o))).diagnostics.filter((d) => d.severity === "error");
+
+  const AUDITOR = `currentUser.role == "auditor"`;
+  it.each<[string, Refs, string?]>([
+    ["a create", {}],
+    ["an operation", { body: asBooker("let b = Booking.get(cmd.booking)  b.move(to: cmd.other)") }],
+    [
+      "a permission the role does not grant",
+      { read: "currentUser.permissions.contains(roomsDrop)" },
+      `currentUser.permissions.contains("d.roomsDrop")`,
+    ],
+    [
+      "a gate only the system principal passes",
+      { read: "currentUser.isSystem" },
+      "currentUser.isSystem",
+    ],
+    ["the handler of a command a workflow's block sends", { body: "", sends: true }],
+  ])("refuses %s", async (_name, o, gate = AUDITOR) => {
+    const found = await errors(o);
+    expect(found.map((d) => d.code)).toEqual(["loom.service-gate-unsatisfiable"]);
+    expect(found[0]!.message).toContain("saves 'Booking.room'");
+    expect(found[0]!.message).toContain("'Rooms.Room'");
+    expect(found[0]!.message).toContain(`requires ${gate}`);
+  });
+
+  it.each<[string, Refs]>([
+    ["a gate that names its role", { read: "currentUser.role == booker" }],
+    ["a permission its role grants", { read: "currentUser.permissions.contains(roomsRead)" }],
+    ["a gate on its id, which the model does not hold", { read: `currentUser.id == "x"` }],
+    ["an ungated read", { read: "true" }],
+    ["an unchecked reference", { field: "Rooms.Room id unchecked" }],
+    ["a reference that may be empty", { field: "Rooms.Room id?" }],
+    [
+      "an operation that writes no reference",
+      { body: asBooker(`let b = Booking.get(cmd.booking)  b.annotate(text: "x")`) },
+    ],
+    [
+      "the innermost block's principal",
+      { body: asBooker(`with currentUser = Auditor { ${BOOK} }`) },
+    ],
+    ["the same save as the caller", { body: BOOK }],
+    ["a cause block in the block", { body: asBooker(`with currentUser = cause { ${BOOK} }`) }],
+  ])("admits %s", async (_name, o) => {
+    expect((await errors(o)).map((d) => `${d.code}: ${d.message}`)).toEqual([]);
+  });
+});
+
 describe("a public route in a tenant system", () => {
   it("reaches no tenant data through the block either", async () => {
     const { diagnostics } = await validate(`
