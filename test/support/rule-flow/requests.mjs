@@ -16,7 +16,7 @@ export const REQUEST_KINDS = [
   "create-body", "create-gate", "create-emit", "service", "observer-guard", "observer-body", "stamp", "event",
   "fold", "view-where", "view-select", "view-group", "criterion", "row-rule", "whole-value",
   "secret", "document", "loop", "branch", "chain", "second-row", "sort", "early-return",
-  "read-back", "count-back", "if-let", "match", "reference",
+  "read-back", "count-back", "if-let", "match", "reference", "update",
 ];
 
 const MASK = `mask unless ${HR}`;
@@ -319,7 +319,12 @@ export function requestGroup(i, seed, fixed) {
     [1, () => "open-stream"],
     [1, () => "stream-operation"],
     [0.6, () => "delete"],
+    [0.8, () => "update"],
   ]);
+  // A partial update: what it writes beside its `patch(…)` it writes whatever was sent.
+  const update = doing === "update"
+    ? `operation update(n: int, paz: int) { patch(n, paz)  ${slot("update", "", () => pick(["", "copyN()", "m := n", `paz := ${num({ ...self, ints: ["n"], strs: [] })}`, `if (${cond({ ...self, ints: ["n"], strs: [] })}) { hi() }`]))} }`
+    : slot("update", "", () => "");
   used.add(doing === "pin" ? "handler" : doing);
   const sent = { row: "$row", other: "$other", q: "$q", s: "$s", g: "$g", tag: "$tag" };
   const { q, s, g } = sent;
@@ -331,6 +336,7 @@ export function requestGroup(i, seed, fixed) {
     query: { method: "GET", path: `/${N("find")}?row=$row&tag=$tag&q=$q&s=$s&g=$g&page=1&pageSize=2` },
     "open-stream": { method: "POST", path: `/${N("open")}`, body: sent },
     "stream-operation": { method: "POST", path: `/${N("acc")}/$acc/add`, body: { q, s } },
+    update: { method: "POST", path: `/${N("row")}/$row/update`, body: { n: q } },
     delete: { method: "DELETE", path: `/${N("row")}/$row` },
   }[doing];
 
@@ -368,6 +374,7 @@ export function requestGroup(i, seed, fixed) {
       operation setPay(k: int) { pay := k }
       operation tell(k: int) { emit ${N("Ev")} { row: id, tag: tag, x: k, h: pay } }
       ${op()}
+      ${update}
       ${said("unique", "") ?? ""}
       ${stamp}
       ${observer}

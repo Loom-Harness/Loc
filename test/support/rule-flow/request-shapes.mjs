@@ -67,6 +67,12 @@ export const REQUEST_SHAPES = {
   "a criterion on what the request leaves alone": { verdict: "open", doing: "workflow", flow: `${send("Go")}  send Back@ { row: row }`, big: "this.m > 5", back: "let bs = Row@.all(Big@())  for w in bs { w.hi() }" },
   "rows read before the request writes": { verdict: "open", doing: "handler", go: "let bs = Row@.all(Big@())  for w in bs { w.hi() }  e.setN(cmd.q)" },
 
+  // A partial update that leaves the hidden field out; `?` marks a gate asked only when it is sent.
+  "a partial update": { verdict: gate("Row@.update<paz?"), doing: "update" },
+  "a partial update that writes the field too": { verdict: gate("Row@.update<paz"), doing: "update", update: "paz := n" },
+  "a partial update that writes it by a call": { verdict: gate("Row@.update<paz"), doing: "update", update: "copyN()" },
+  "a partial update after another write": { verdict: gate("Row@.update<paz?", "Go@<Row@.pay"), doing: "handler", update: "operation update(n: int, paz: int) { patch(n, paz)  pay := m }", go: "e.setM(cmd.q)  e.update(cmd.s, cmd.s)" },
+
   // References and keys.
   "a reference a request sends, copied": { verdict: gate("Go@<Row@.boss"), doing: "handler", go: "e.setNear(cmd.other)  e.copyNear()" },
   "a hidden reference compared": { verdict: refused, doing: "handler", go: "if e.boss == cmd.other { e.setN(1) }", hidden: ["boss"] },

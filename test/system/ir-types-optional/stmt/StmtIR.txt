@@ -4,6 +4,7 @@
 [emit].inOrg
 [if].overEnum — only a `match` written over an enum value, which a frozen target refuses
 [requires].maskLookup — only on the gate enrichment puts ahead of a lookup by a masked field
+[requires].maskWriteIfSent — only beside `maskWriteOf`, where `patch(…)` alone writes the field
 [requires].maskWriteOf
 [return].armVariants
 [return].variantShape

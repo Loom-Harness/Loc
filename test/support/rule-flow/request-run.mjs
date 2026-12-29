@@ -106,7 +106,7 @@ describe("Requests e2e", () => { it("seed against d", async () => {
     const at = { ...w, ids: { ...w.ids, other: w.ids[a.other]! } };
     const body = g.call.body && Object.fromEntries(Object.entries(g.call.body).map(([k, x]) => {
       const text = fill(at, a, x as string);
-      return [k, k === "q" || k === "s" ? Number(text) : text];
+      return [k, x === "$q" || x === "$s" ? Number(text) : text];
     }));
     return req("staff", g.call.method, fill(at, a, g.call.path), body);
   };

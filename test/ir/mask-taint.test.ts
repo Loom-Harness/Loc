@@ -9,6 +9,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
+import { maskWritePresenceParam } from "../../src/ir/util/op-gates.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -272,6 +273,44 @@ describe("visibility taint — write sinks", () => {
     const count = (a: typeof agg) =>
       a.operations.find((o) => o.name === "update")!.statements.length;
     expect(count(again)).toBe(count(agg));
+  });
+
+  // When a gate runs is not to be read off a status without a caller for each case; the
+  // booted tier sends them (`test/system/rule-flow.test.ts`).
+  it("the gate of a partial update waits for the field only where `patch(…)` alone writes it", async () => {
+    const ifSent = async (rest: string, members = "") => {
+      const { agg } = await enriched(`system S {
+  roles { hr }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers {
+    aggregate P {
+      name: string  total: int mask unless currentUser.role == hr
+      create(name: string) { total := 1 }
+      private operation settle() { total := 7 }
+      operation update(name: string, total: int) { patch(name, total)  ${rest} }
+      ${members}
+    }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+}
+language Domain { term P { plural: Ps } }`);
+      const update = agg.operations.find((o) => o.name === "update")!;
+      return update.statements.flatMap((s) =>
+        s.kind === "requires" && s.maskWriteOf === "total"
+          ? [maskWritePresenceParam(update, s)]
+          : [],
+      );
+    };
+    expect(await ifSent("")).toEqual(["total"]);
+    expect(await ifSent("name := name")).toEqual(["total"]);
+    expect(await ifSent("total := 7")).toEqual([undefined]);
+    expect(await ifSent('if name == "" { total := 7 }')).toEqual([undefined]);
+    expect(await ifSent("settle()")).toEqual([undefined]);
+    expect(await ifSent("", "stamp onUpdate { total := 7 }")).toEqual([undefined]);
+    expect(await ifSent("", "stamp onCreate { total := 7 }")).toEqual(["total"]);
   });
 
   it("the write gate is the mask predicate alone — no comparison with the stored value", async () => {
