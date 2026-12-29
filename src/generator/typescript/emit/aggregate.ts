@@ -18,6 +18,8 @@ import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
+import { copiedParts, withPartCopies } from "../../../ir/plan/part-copies.js";
+import { type PartWrites, partWritesOf } from "../../../ir/plan/part-writes.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
 import type {
@@ -62,7 +64,7 @@ import { HOOK_CONTRACT_NOTE } from "../../_hatch-note.js";
 import { domainFloorCode, nodeRulePointer } from "../../_i18n/domain-floor.js";
 import { floorRuleText } from "../../_i18n/rule-text.js";
 import { spellMarkers } from "../../_imports/symbol.js";
-import { tsImportSlot } from "../../_imports/ts.js";
+import { tsImportSlot, tsPrivate } from "../../_imports/ts.js";
 import { provenancedEntries } from "../../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES, tsBackingSlot } from "../../_symbols/plan.js";
 import { constructionSeededFields } from "../../construction-default.js";
@@ -87,6 +89,7 @@ import {
   type TraceCtx,
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
 import { tsRuleParams } from "../wire-policy-ts.js";
 import {
   isBareCurrentUserRef,
@@ -165,6 +168,10 @@ interface EntityShape {
    *  takes them under `_imported`, and the insert keeps them. */
   importable?: string[];
   contains: ContainmentIR[];
+  /** The aggregate's parts some body changes in place (`partWritesOf`). */
+  partWrites: PartWrites;
+  /** A part some body puts in a second place (`part-copies.ts`). */
+  copied?: boolean;
   derived: DerivedIR[];
   invariants: InvariantIR[];
   functions: FunctionIR[];
@@ -176,6 +183,8 @@ interface EntityShape {
   /** True when the aggregate is `persistedAs: eventLog` — gates the
    *  fold/rehydrate emission and flips `emit` to push-and-apply. */
   eventSourced?: boolean;
+  /** A part of an event-sourced aggregate, whose folds build it. */
+  foldsParts?: boolean;
   /** The tenant metadata the event-sourced stream carries
    *  (`stream-tenancy.ts`) — the repository adopts it onto the folded
    *  instance's `tenantOwned` fields. */
@@ -228,6 +237,7 @@ export function renderAggregate(
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
   );
+  const classes = partsRendered.map((p) => `${p}\n\n`).join("") + rootRendered;
   // Every name the classes use from another module is a reference in their
   // text; the import finalizer fills the slots from it.
   return (
@@ -239,15 +249,37 @@ export function renderAggregate(
       tsImportSlot(barrel("services")),
       tsImportSlot(barrel("events")),
       tsImportSlot(NODE_MODULES.errors, {
-        order: ["DisallowedError", "DomainError", "ForbiddenError", "assertKept"],
+        order: [
+          "DisallowedError",
+          "DomainError",
+          "ForbiddenError",
+          "assertKept",
+          "heldPart",
+          "partOf",
+        ],
       }),
       tsImportSlot(NODE_MODULES.provenance),
       tsImportSlot(obsModule("als")),
       tsImportSlot(authModule("user-types")),
       "",
-      partsRendered.map((p) => `${p}\n`).join("\n") + rootRendered,
+      ...partHooks(classes),
+      classes,
     ) + "\n\n"
   );
+}
+
+/** The keys of what an aggregate's bodies do to its parts.  The module exports none,
+ *  so code outside it, which holds a row's parts as the classes themselves, cannot
+ *  change one past the operation's gates. */
+function partHooks(classes: string): string[] {
+  const used = ["assign", "copy", "settle"].filter((hook) => classes.includes(`[${hook}$](`));
+  return used.length === 0
+    ? []
+    : [
+        "// Only this module changes a part: the keys are not exported.",
+        ...used.map((hook) => `const ${hook}$: unique symbol = Symbol("${hook}");`),
+        "",
+      ];
 }
 
 /** The name of the generated private invariant-check method.  It is
@@ -278,11 +310,12 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createInputs: createInputFields(a),
     createParams: createBodyParams(a),
     inputOnlyParams: inputOnlyCreateParams(a),
-    createBody: createBodyStatements(a),
+    createBody: withPartCopies(a, createBodyStatements(a)),
     createBodyWrites: createBodyWrites(a).length > 0,
     createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
     contains: a.contains,
+    partWrites: partWritesOf(a),
     // A field, containment or callable called `inspect` takes the name: the synthesized
     // debug string (a declared one beside it is refused) gives way.
     derived: [...a.fields, ...a.contains, ...a.operations, ...a.functions].some(
@@ -292,8 +325,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
       : a.derived,
     invariants: a.invariants,
     functions: a.functions,
-    operations: a.operations,
-    appliers: a.appliers,
+    operations: a.operations.map((o) => ({ ...o, statements: withPartCopies(a, o.statements) })),
+    appliers: a.appliers?.map((p) => ({ ...p, statements: withPartCopies(a, p.statements) })),
     eventSourced: a.persistedAs === "eventLog",
     streamTenant: isTenantScopedStream(a) ? streamTenantMetadata(a) : undefined,
     creates: a.creates,
@@ -327,6 +360,9 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createBodyCalls: false,
     createUsesUser: false,
     contains: p.contains,
+    partWrites: partWritesOf(root),
+    copied: copiedParts(root).has(p.name),
+    foldsParts: root.persistedAs === "eventLog",
     derived: p.derived,
     invariants: p.invariants,
     functions: p.functions,
@@ -442,12 +478,19 @@ function renderEntity(
   recordedInLineage = false,
 ): string {
   const assertName = invariantHelperName(e);
+  // Only an entity with rules is checked as it is built.  `checked` also holds for an
+  // aggregate without rules of its own whose bodies change parts: the end of the body
+  // asks those parts.
+  const ruled = e.invariants.length > 0;
+  const trusted = ruled ? ", true" : "";
+  const settling = e.contains.filter((c) => e.partWrites.settled.has(c.partName));
+  const checked = ruled || (e.isRoot && settling.length > 0);
   // The check after `op`'s body.  A break there is the model's bug, except
   // after an update that only stores what the request carried
   // (`invariantBreakIsDefect`).
   const assertAfter = (op: OperationIR): string => {
     const check = `this.${assertName}(${emitTrace ? JSON.stringify(op.name) : ""})`;
-    return e.invariants.length > 0 && invariantBreakIsDefect(op)
+    return invariantBreakIsDefect(op)
       ? `${T.assertKept}(${JSON.stringify(`${e.name}.${op.name}`)}, () => ${check})`
       : check;
   };
@@ -513,7 +556,9 @@ function renderEntity(
     ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
     ...e.contains.map((c) => `${c.name}: ${containsType(c)}`),
   ].filter((s): s is string => s != null);
-  const stateLiteral = `{ ${stateFields.join("; ")} }`;
+  const state = tsPrivate(`${e.name}State`);
+  const ctorParams = (skip: string): string =>
+    `state: ${state}${ruled ? `, skipInvariants${skip}` : ""}`;
 
   // The op-body `new <Part>` factory (`_create`) defaults a part's OWN nested
   // containments — a freshly-constructed part starts with none, and callers
@@ -532,22 +577,10 @@ function renderEntity(
   // stays required here (its default is applied on the create-input path, not
   // by this factory), and `_rehydrate` keeps the full contract — the store
   // always has a value for every column.
-  const hasContains = e.contains.length > 0;
   const optionalFields = e.fields.filter((f) => f.type.kind === "optional");
-  const createStateLiteral =
-    hasContains || isNested || optionalFields.length > 0
-      ? `{ ${[
-          `id: ${TT.Ids}.${e.name}Id`,
-          parentIdField(isNested),
-          ...e.fields.map(
-            (f) => `${f.name}${f.type.kind === "optional" ? "?" : ""}: ${renderModuleType(f.type)}`,
-          ),
-          ...provFields.map((f) => `${tsProvSibling(f.name)}: ${TT.ProvLineage} | null`),
-          ...e.contains.map((c) => `${c.name}?: ${containsType(c)}`),
-        ]
-          .filter((s): s is string => s != null)
-          .join("; ")} }`
-      : stateLiteral;
+  const mayOmit = [...optionalFields, ...e.contains].map((m) => JSON.stringify(m.name)).join(" | ");
+  const createState =
+    mayOmit === "" ? state : `Omit<${state}, ${mayOmit}> & Partial<Pick<${state}, ${mayOmit}>>`;
   // Callee is `new this` for an extern-root base class (the static factory is
   // polymorphic so `<Agg>Base._create` constructs the concrete subclass and
   // never forward-references it), else the plain `new <Agg>` form.
@@ -598,7 +631,7 @@ function renderEntity(
   }
   for (const f of e.fields) {
     ctorAssignments.push(
-      `    this.${tsBackingSlot(f.name)} = ${ownValue(`state.${f.name}`, f.type)};`,
+      `    this.${tsBackingSlot(f.name)} = ${tsBare(ownValue(`state.${f.name}`, f.type))};`,
     );
   }
   for (const f of provFields) {
@@ -621,13 +654,15 @@ function renderEntity(
   // A root is constructed from a create's input, which the rules refuse; a part
   // is only ever built by a body, whose break is a bug.
   const initCheck = `this.${assertName}(${emitTrace ? '"<init>"' : ""})`;
-  ctorAssignments.push(
-    "    if (!skipInvariants) {",
-    e.isRoot || e.invariants.length === 0
-      ? `      ${initCheck};`
-      : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
-    "    }",
-  );
+  if (ruled) {
+    ctorAssignments.push(
+      "    if (!skipInvariants) {",
+      e.isRoot
+        ? `      ${initCheck};`
+        : `      ${T.assertKept}(${JSON.stringify(e.name)}, () => ${initCheck});`,
+      "    }",
+    );
+  }
 
   const getters: string[] = [];
   getters.push(`  get id(): ${TT.Ids}.${e.name}Id { return this._id; }`);
@@ -640,7 +675,7 @@ function renderEntity(
     const type = renderModuleType(f.type);
     const slot = `this.${tsBackingSlot(f.name)}`;
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return ${holdsDates(f.type) ? ownValue(slot, f.type) : slot}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(f.name)}(): ${e.isRoot ? type : readOnlyListType(type, f.type)} { return ${holdsDates(f.type) ? tsBare(ownValue(slot, f.type)) : slot}; }`,
     );
   }
   for (const f of provFields) {
@@ -655,7 +690,7 @@ function renderEntity(
   }
   for (const d of e.derived) {
     getters.push(
-      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${ownValueOf(renderModuleExpr(d.expr), d.expr, d.type)}; }`,
+      `  get ${DOMAIN_NAMES.ts.field(d.name)}(): ${renderModuleType(d.type)} { return ${tsBare(ownValueOf(renderModuleExpr(d.expr), d.expr, d.type))}; }`,
     );
   }
   // `JSON.stringify` would send every stored field, masked and `secret` ones
@@ -717,10 +752,11 @@ function renderEntity(
     // block form (domain-services.md rev. 4) emits its lowered statements.
     if ("expr" in fn.body) {
       return [
-        `${head} { return ${ownValueOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType)}; }`,
+        `${head} { return ${tsBare(ownValueOf(renderModuleExpr(fn.body.expr, foldCtx), fn.body.expr, fn.returnType))}; }`,
+        "",
       ];
     }
-    return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`];
+    return [`${head} {`, renderTsStatements(fn.body.stmts, false, undefined, foldCtx), `  }`, ""];
   });
 
   // Extern extension points (extern-domain-extension-point.md §3a,
@@ -760,7 +796,7 @@ function renderEntity(
   // to such an operation (`loom.exists-outside-query#guarded-call`).
   const whenGate = (op: (typeof e.operations)[number]): string | null =>
     op.when && !readsRepository(op.when)
-      ? `    if (!(${renderModuleExpr(op.when)})) throw new ${T.DisallowedError}(${JSON.stringify(
+      ? `    if (${tsNot(renderModuleExpr(op.when))}) throw new ${T.DisallowedError}(${JSON.stringify(
           disallowedDetail(op.name, e.name),
         )});`
       : null;
@@ -828,7 +864,7 @@ function renderEntity(
         ops.push(`    return this.${hookName}(${callArgs});`);
       } else {
         ops.push(`    this.${hookName}(${callArgs});`);
-        ops.push(`    ${assertAfter(op)};`);
+        if (checked) ops.push(`    ${assertAfter(op)};`);
       }
       ops.push("  }");
       ops.push("");
@@ -882,7 +918,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(op.returnType && e.invariants.length > 0
+      ...(op.returnType && checked
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -937,12 +973,86 @@ function renderEntity(
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
-    if (!op.returnType) {
+    if (!op.returnType && checked) {
       ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
     ops.push("");
   }
+
+  // The parts a body changed keep their own rules first.  `settle$` leaves each
+  // part untouched again, checked or not: a fold's changes were kept when they
+  // were raised.
+  const settleParts = (check: string): string[] =>
+    settling.map((c) => {
+      const slot = `this.${tsBackingSlot(c.name)}`;
+      const args = [check, ...(emitTrace ? [check === "false" ? '"<fold>"' : "__op"] : [])];
+      return c.collection
+        ? `    for (const part of ${slot}) part[settle$](${args.join(", ")});`
+        : `    ${slot}?.[settle$](${args.join(", ")});`;
+    });
+  const changed = e.isRoot ? undefined : e.partWrites.written.get(e.name);
+  const settles = !e.isRoot && e.partWrites.settled.has(e.name);
+  const tracked = settles && changed !== undefined && ruled;
+  const memberType = (name: string): string => {
+    const f = e.fields.find((x) => x.name === name);
+    const c = e.contains.find((x) => x.name === name);
+    return f ? renderModuleType(f.type) : c ? containsType(c) : "never";
+  };
+  const partWriteBlock = [
+    ...(changed
+      ? [
+          "  /** @internal The aggregate changes this part in place; its rules are checked at the end of the body. */",
+          `  [assign$](changes: { ${[...changed].map((m) => `${m}?: ${memberType(m)}`).join("; ")} }): void {`,
+          ...[...changed].map(
+            (m) => `    if (changes.${m} !== undefined) this.${tsBackingSlot(m)} = changes.${m};`,
+          ),
+          ...(tracked ? ["    this._touched$ = true;"] : []),
+          "  }",
+          "",
+        ]
+      : []),
+    ...(settles
+      ? [
+          "  /** @internal The end of a body: the rules of each part it changed. */",
+          `  [settle$](check: boolean${emitTrace ? ", __op: string" : ""}): void {`,
+          ...settleParts("check"),
+          ...(tracked
+            ? [
+                `    if (check && this._touched$) this.${assertName}(${emitTrace ? "__op" : ""});`,
+                "    this._touched$ = false;",
+              ]
+            : []),
+          "  }",
+          "",
+        ]
+      : []),
+  ];
+  if (e.copied) {
+    // The fold of an event gives a copy the id every fold of it gives.
+    const mints = e.foldsParts;
+    const state = [
+      `id: ${mints ? `${T.Ids}.${e.name}Id(id() ?? ${T.Ids}.new${e.name}Id())` : `${T.Ids}.new${e.name}Id()`}`,
+      "parentId: this._parentId",
+      ...e.fields.map((f) => `${f.name}: this.${tsBackingSlot(f.name)}`),
+      ...provFields.map(
+        (f) => `${tsProvSibling(f.name)}: this.${tsBackingSlot(tsProvSibling(f.name))}`,
+      ),
+      ...e.contains.map((c) => {
+        const slot = `this.${tsBackingSlot(c.name)}`;
+        return `${c.name}: ${c.collection ? `${slot}.map((part) => part[copy$](${mints ? "id" : ""}))` : `${slot}?.[copy$](${mints ? "id" : ""}) ?? null`}`;
+      }),
+    ].join(", ");
+    partWriteBlock.push(
+      "  /** @internal A part of its own with the value of this one, for the body that puts it in a second place. */",
+      `  [copy$](${mints ? "id: () => string | undefined" : ""}): ${e.name} {`,
+      `    ${tracked ? "const copy = " : "return "}${e.name}._rehydrate({ ${state} });`,
+      ...(tracked ? ["    copy._touched$ = this._touched$;", "    return copy;"] : []),
+      "  }",
+      "",
+    );
+  }
+  if (tracked) fieldDecls.push("  private _touched$ = false;");
 
   // When `--trace` is on, each invariant binds its boolean to a temp so
   // both pass and fail outcomes log before the conditional throw fires
@@ -964,8 +1074,8 @@ function renderEntity(
       : `${text}, "invariant"`;
     if (!emitTrace) {
       const check = inv.guard
-        ? `if ((${renderModuleExpr(inv.guard)}) && !(${renderModuleExpr(inv.expr)}))`
-        : `if (!(${renderModuleExpr(inv.expr)}))`;
+        ? `if (${tsAndOperand(renderModuleExpr(inv.guard), inv.guard)} && ${tsNot(renderModuleExpr(inv.expr))})`
+        : `if (${tsNot(renderModuleExpr(inv.expr))})`;
       return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
     }
     const ok = `__holds_${i}`;
@@ -1148,7 +1258,7 @@ function renderEntity(
   const newSelfCallee = isExternRoot ? "new this" : `new ${e.name}`;
   const factoryHead = (name: string, param: string, ret: string): string =>
     isExternRoot
-      ? `  static ${name}<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, ${param}): T {`
+      ? `  static ${name}<T extends ${className}>(this: new (${ctorParams("?: boolean")}) => T, ${param}): T {`
       : `  static ${name}(${param}): ${ret} {`;
   // Event-sourced create factory (appliers A2.2): an event-sourced
   // aggregate is constructed from its creation event, not by writing state.
@@ -1178,7 +1288,7 @@ function renderEntity(
       }),
       ...provFields.map((f) => `${f.name}_provenance: null`),
       ...e.contains.map((c) => `${c.name}: ${c.collection ? "[]" : "null"}`),
-    ].join(", ")} } as unknown as ${stateLiteral}`;
+    ].join(", ")} } as unknown as ${state}`;
   const esCreate = e.creates?.[0];
   const esCreateFactory =
     e.isRoot && e.eventSourced && esCreate
@@ -1190,11 +1300,11 @@ function renderEntity(
               .join("; ")} }`,
             e.name,
           ),
-          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}, true`)};`,
+          `    const inst = ${newSelf(`${emptyShell(`id: ${T.Ids}.new${e.name}Id()`)}${trusted}`)};`,
           `    inst._init(${esCreate.params.map((p) => `input.${p.name}`).join(", ")});`,
-          emitTrace
-            ? `    inst.${assertName}(${JSON.stringify(esCreate.name)});`
-            : `    inst.${assertName}();`,
+          ...(checked
+            ? [`    inst.${assertName}(${emitTrace ? JSON.stringify(esCreate.name) : ""});`]
+            : []),
           `    return inst;`,
           `  }`,
           "",
@@ -1236,8 +1346,7 @@ function renderEntity(
   // An operation the create body calls judges the invariants at its own end,
   // before the row is whole; this slot holds that check back until the body is
   // done.  Only a body that calls one needs it.
-  const buildingSlot =
-    e.invariants.length > 0 && e.createBodyCalls ? clearOfFields("_building") : undefined;
+  const buildingSlot = checked && e.createBodyCalls ? clearOfFields("_building") : undefined;
   if (buildingSlot) fieldDecls.push(`  private ${buildingSlot} = false;`);
   const importedInputType =
     importable.size === 0
@@ -1297,7 +1406,7 @@ function renderEntity(
           ...e.contains.map((c) => `      ${c.name}: ${c.collection ? "[]" : "null"},`),
           // Invariants are judged once, on the whole row: after the stamps
           // that wait for the instance and after a body that changes it.
-          stampAssigns.length > 0 || e.createBodyWrites ? "    }, true);" : "    });",
+          `    }${stampAssigns.length > 0 || e.createBodyWrites ? trusted : ""});`,
           ...stampAssigns,
           ...(stampAssigns.length > 0 && !e.createBodyWrites
             ? [`    inst.${assertName}(${emitTrace ? '"<init>"' : ""});`]
@@ -1316,7 +1425,7 @@ function renderEntity(
               ]
             : []),
           ...(buildingSlot ? [`    inst.${buildingSlot} = false;`] : []),
-          ...(e.createBodyWrites
+          ...(e.createBodyWrites && checked
             ? [`    inst.${assertName}(${emitTrace ? '"create"' : ""});`]
             : []),
           ...(bindInstance ? ["    return inst;"] : []),
@@ -1498,6 +1607,12 @@ function renderEntity(
               "",
             ];
           }),
+          "  /** Record an event and fold it, so the state shows it before the command returns. */",
+          `  private _raise(ev: ${TT.Events}.DomainEvent): void {`,
+          "    this._events.push(ev);",
+          "    this._apply(ev);",
+          "  }",
+          "",
           `  private _apply(ev: ${TT.Events}.DomainEvent): void {`,
           ...(foldsParts ? ["    this._foldOrdinal = 0;"] : []),
           "    switch (ev.type) {",
@@ -1511,10 +1626,10 @@ function renderEntity(
           "  }",
           "",
           isExternRoot
-            ? `  static _fromEvents<T extends ${className}>(this: new (state: ${stateLiteral}, skipInvariants?: boolean) => T, id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): T {`
+            ? `  static _fromEvents<T extends ${className}>(this: new (${ctorParams("?: boolean")}) => T, id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): T {`
             : `  static _fromEvents(id: ${TT.Ids}.${e.name}Id, events: ${TT.Events}.DomainEvent[]): ${e.name} {`,
           isExternRoot
-            ? `    const inst = new this(${emptyShell("id")}, true);`
+            ? `    const inst = new this(${emptyShell("id")}${trusted});`
             : `    const inst = ${e.name}._rehydrate(${emptyShell("id")});`,
           ...(foldsParts
             ? [
@@ -1525,6 +1640,7 @@ function renderEntity(
               ]
             : ["    for (const ev of events) inst._apply(ev);"]),
           "    inst._streamVersion = events.length;",
+          ...settleParts("false").map((l) => l.replaceAll("this.", "inst.")),
           "    return inst;",
           "  }",
           "",
@@ -1532,14 +1648,21 @@ function renderEntity(
       : [];
 
   return lines(
+    `interface ${state} {`,
+    ...stateFields.map((s) => `  ${s};`),
+    "}",
+    "",
     `export ${isExternRoot ? "abstract " : ""}class ${className} {`,
     ...fieldDecls,
-    `  ${ctorVis} constructor(state: ${stateLiteral}, skipInvariants = false) {`,
+    "",
+    `  ${ctorVis} constructor(${ctorParams(" = false")}) {`,
     ...ctorAssignments,
     "  }",
     "",
     ...getters,
+    "",
     ...externHookLines,
+    ...(externHookLines.length > 0 ? [""] : []),
     ...fns,
     ...ops,
     ...provDrain,
@@ -1554,24 +1677,32 @@ function renderEntity(
     // each call site (ctor → "<init>", per-op → op name, extern public
     // wrapper → "extern") so the invariant_evaluated trace line carries
     // op context.  Trace off: byte-identical no-arg signature.
-    emitTrace
-      ? `  private ${assertName}(__op: string): void {`
-      : `  private ${assertName}(): void {`,
-    ...(buildingSlot ? [`    if (this.${buildingSlot}) return;`] : []),
-    ...invariants,
+    ...(checked
+      ? [
+          `  private ${assertName}(${emitTrace ? "__op: string" : ""}): void {`,
+          ...(buildingSlot ? [`    if (this.${buildingSlot}) return;`] : []),
+          ...(e.isRoot ? settleParts("true") : []),
+          ...invariants,
+          "  }",
+          "",
+        ]
+      : []),
+    ...partWriteBlock,
+    ...(e.isRoot
+      ? []
+      : [
+          factoryHead("_create", `state: ${createState}`, e.name),
+          `    return ${createBody};`,
+          "  }",
+          "",
+        ]),
+    ruled
+      ? "  /** @internal Repository only: a stored row is trusted, so no rule is checked. */"
+      : "  /** @internal Repository only: a stored row is trusted. */",
+    factoryHead("_rehydrate", `state: ${state}`, e.name),
+    `    return ${newSelf(`state${trusted}`)};`,
     "  }",
-    "",
-    factoryHead("_create", `state: ${createStateLiteral}`, e.name),
-    `    return ${createBody};`,
-    "  }",
-    "",
-    "  /** Reconstitution from the store — trusts persisted state, so no",
-    "   *  invariant run: invariants guard transitions (create + operations),",
-    "   *  not loads.  Repository hydration only; domain code constructs via",
-    "   *  `create`/`_create`, which assert. */",
-    factoryHead("_rehydrate", `state: ${stateLiteral}`, e.name),
-    `    return ${newSelf("state, true")};`,
-    "  }",
+    ...(createFactory.length + esCreateFactory.length > 0 ? [""] : []),
     ...createFactory,
     ...esCreateFactory,
     "}",

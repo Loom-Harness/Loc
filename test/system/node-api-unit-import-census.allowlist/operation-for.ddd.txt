@@ -1,0 +1,4 @@
+operation-for.ddd d/a/routes.ts repository c/basket.repository
+operation-for.ddd d/a/routes.ts repository c/dinner.repository
+operation-for.ddd d/a/routes.ts repository c/guest.repository
+operation-for.ddd d/a/routes.ts repository c/invitation.repository

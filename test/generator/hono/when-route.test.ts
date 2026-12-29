@@ -6,6 +6,7 @@
 // `GET /{id}/can_<op>` companion returns `{ allowed }` for UI enablement.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFiles } from "../../_helpers/generate.js";
 import { nodeFile } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
@@ -35,7 +36,7 @@ describe("hono routes — when canCommand gate", () => {
     );
     // The route declares the 409 outcome.
     const api = [...files].find(([k]) => k.endsWith("-api/routes.ts"))![1];
-    expect(api).toContain(
+    expect(writeOutRefusals(api)).toContain(
       '409: { description: "Conflict", content: { "application/problem+json": { schema: ProblemDetails } } },',
     );
   });

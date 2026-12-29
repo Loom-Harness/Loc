@@ -142,8 +142,8 @@ export const messages = {
     `\`published\` on '${p.name}' is redundant: a root-level declaration is the shared kernel, and ` +
     `every context already uses it. Drop the word from \`${p.kind} ${p.name}\`.`,
   "loom.unresolved-lvalue-head": (p: { head: unknown }) => `Cannot resolve '${p.head}'.`,
-  "loom.duplicate-let": (p: { name: unknown; what: unknown }) =>
-    `'let ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +
+  "loom.duplicate-let": (p: { keyword: "let" | "for"; name: unknown; what: unknown }) =>
+    `'${p.keyword} ${p.name}' rebinds a name ${p.what} already binds in this body. Java and C# refuse a ` +
     "local that redeclares or shadows another — pick a new name.",
   // The lowering backstop (`ir/validate/checks/unresolved-type-checks.ts`): an
   // expression whose type the typing pass could not work out, in a model no

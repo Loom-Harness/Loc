@@ -1,9 +1,7 @@
-// Writes and rebindings a target cannot render: an assignment whose head is a
-// local (`loom.assign-to-local`), a write through a local holding a part
-// (`loom.assign-through-local-unsupported`), and a `let` that rebinds a name
-// already bound in its body (`loom.duplicate-let`).  Each used to validate
-// clean and lower to a write to a member that does not exist, or to a
-// redeclared local — a compile error or a silent runtime bug on every backend.
+// Writes and rebindings the language refuses: an assignment whose head is a
+// local (`loom.assign-to-local`), a write through a local that holds a part
+// and is no reference to it (`loom.assign-through-local`), and a `let` that rebinds a name
+// already bound in its body (`loom.duplicate-let`).
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
@@ -38,13 +36,13 @@ describe("an assignment writes a member, never a local", () => {
     ]);
   });
 
-  it("refuses a write through a local holding a part (#5179)", async () => {
+  it("refuses a write through a local holding a part picked out of a list", async () => {
     const src = model(`operation finish(code: string) {
       precondition tasks.any(t => t.code == code)
       let task = tasks.where(t => t.code == code).first
       task.status := Done
     }`);
-    expect(await codes(src)).toEqual(["loom.assign-through-local-unsupported"]);
+    expect(await codes(src)).toEqual(["loom.assign-through-local"]);
   });
 
   it("accepts a head that names a member, even when a local shadows it", async () => {

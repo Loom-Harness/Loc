@@ -157,7 +157,7 @@ A named rule's user-facing text is keyed by **what it is**, not by its wording: 
 ```ts
 // node — http/project.routes.ts (the wire rung) and domain/project.ts (the floor)
 .refine((data: any) => data.total <= 100000, { path: ["total"], message: "A project cannot exceed its budget", params: { code: "Projects.Project.rule.withinBudget", reads: ["total"], pointed: true } })
-if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { "total": this._total });
+if (!(this._total <= 100000)) throw new DomainError("A project cannot exceed its budget", "invariant", "Projects.Project.rule.withinBudget", "/total", { total: this._total });
 ```
 
 A rule with its own message never reads `chrome.ruleNotMet`. In another language, a rule nobody translated reads that language's `chrome.ruleNotMet` around the English name.
@@ -576,7 +576,7 @@ The guard is evaluated first; the predicate is only asserted when the guard is t
 == node
 ```ts
 // <context>/order.ts
-if ((this._taxRate > 0) && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
+if (this._taxRate > 0 && !([...this._note].length > 0)) throw new DomainError("Business rule violated");
 ```
 ```ts
 // <api>/order.routes.ts — the wire layer renders it as a Zod refine (implication form)
@@ -730,7 +730,7 @@ aggregate Order is optimisticallyConcurrent {
 ```ts
 // <context>/order.ts — `display` getter + the SYNTHESISED `inspect`/toString
 get display(): string { return "Order " + this._note; }
-get inspect(): string { return "Order(" + "id: " + String(this._id) + ", " + "note: " + "'" + this._note + "'" + ", " + "qty: " + String(this._qty) + ", " + "ssn: " + "<redacted>" + ", " + "version: " + String(this._version) + ")"; }
+get inspect(): string { return `Order(id: ${this._id}, note: '${this._note}', qty: ${this._qty}, ssn: <redacted>, version: ${this._version})`; }
 toString(): string { return this.inspect; }
 [Symbol.for("nodejs.util.inspect.custom")](): string { return this.inspect; }
 ```

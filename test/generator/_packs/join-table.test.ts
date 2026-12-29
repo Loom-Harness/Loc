@@ -53,7 +53,7 @@ describe("reference-collection join tables (TS/Hono)", () => {
     expect(trainersTable).not.toMatch(/caught/);
   });
 
-  it("hydrates from the join table ordered by the target FK id and diff-syncs rows on save", async () => {
+  it("hydrates from the join table ordered by the target FK id and inserts pairs on save", async () => {
     const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
       "roster/trainer.repository.ts",
     )!;
@@ -63,9 +63,8 @@ describe("reference-collection join tables (TS/Hono)", () => {
       /from\(schema\.trainerParty\)\.where\(eq\(schema\.trainerParty\.trainerId, id\)\)\.orderBy\(schema\.trainerParty\.pokemonId\)/,
     );
     expect(repo).toMatch(/Ids\.PokemonId\(row\.targetId\)/);
-    // save: delete removed pairs, then insert current ones — the pair IS
-    // the whole row, so it's a plain composite-PK no-op upsert (no payload)
-    expect(repo).toMatch(/removedPartyIds/);
+    // save: the pair is the whole row, so an insert that meets it does nothing
+    // (which pairs are written: test/behavioral/part-batches.mjs)
     expect(repo).not.toMatch(/ordinal/);
     expect(repo).toMatch(
       /onConflictDoNothing\(\{ target: \[schema\.trainerParty\.trainerId, schema\.trainerParty\.pokemonId\] \}\)/,

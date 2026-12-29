@@ -61,18 +61,13 @@ import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import {
-  reasonPhrase,
-  wireCode,
-  wireFixedDetail,
-  wireStatus,
-  wireTitle,
-} from "../../../ir/util/wire-policy.js";
+import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { noticeType } from "../../../util/read-model-notice.js";
 import { WORK } from "./body-frame.js";
 import { foldSeedLines, toColumn, unwrapOptional, voLeafValues } from "./fold-row-start.js";
+import { problemResponseLines } from "./problem-responses.js";
 import {
   foldIntoProjectionStore,
   openProjectionStore,
@@ -698,8 +693,6 @@ function emitProjectionRoutes(
     const gated = statuses.list.length > 0;
     const recorded = recordsProjection(p, ctx);
     const as = recorded ? "recorded" : "answered";
-    const problemLine = (status: number): string =>
-      `        ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
     // A read is mounted only where the deployable serves it
     // (`servesDerivedRoute`): an api covers the context and no explicit route
     // owns the slot.
@@ -719,7 +712,7 @@ function emitProjectionRoutes(
       out.push(
         `        200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.listResponse(p.name)} } } },`,
       );
-      out.push(...statuses.list.map(problemLine));
+      out.push(...problemResponseLines("        ", statuses.list));
       out.push(`      },`);
     } else {
       out.push(
@@ -754,7 +747,7 @@ function emitProjectionRoutes(
     out.push(
       `        200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
     );
-    out.push(...statuses.byKey.map(problemLine));
+    out.push(...problemResponseLines("        ", statuses.byKey));
     out.push(`      },`);
     out.push(`    }),`);
     out.push(`    async (__c) => {`);

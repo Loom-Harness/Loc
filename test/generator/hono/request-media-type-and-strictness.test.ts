@@ -16,6 +16,7 @@
 // Register: https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/schemathesis-findings-2026-08.md (F1, F7).
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateSystemFiles } from "../../_helpers/index.js";
 
 const SRC = `
@@ -128,17 +129,20 @@ describe("hono request boundary — media-type gate (F1)", () => {
     const { api: agg, workflows } = await routers();
     // create (POST /orders), the named operation, and the crud update all
     // carry a body; the workflow command route does too.
-    const declared = (src: string): number => (src.match(/^ +415: \{ description:/gm) ?? []).length;
+    const declared = (src: string): number =>
+      (writeOutRefusals(src).match(/^ +415: \{ description:/gm) ?? []).length;
     const bodies = (src: string): number =>
       (src.match(/const \w+ = \w+\.req\.valid\("json"\)/g) ?? []).length;
     expect(bodies(agg), "the fixture must exercise several body routes").toBeGreaterThan(1);
     expect(declared(agg)).toBe(bodies(agg));
     expect(declared(workflows)).toBe(bodies(workflows));
-    expect(agg).toContain('415: { description: "Unsupported Media Type"');
+    expect(writeOutRefusals(agg)).toContain('415: { description: "Unsupported Media Type"');
     // A read/delete route has no body to refuse — the GET-by-id route block
     // must not have picked one up.
     const getById = agg.slice(agg.indexOf('operationId: "getOrderById"'));
-    expect(getById.slice(0, getById.indexOf("serve(app,") + 1)).not.toContain("415:");
+    expect(writeOutRefusals(getById.slice(0, getById.indexOf("serve(app,") + 1))).not.toContain(
+      "415:",
+    );
   });
 });
 

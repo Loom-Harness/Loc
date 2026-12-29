@@ -1,0 +1,6 @@
+{
+  "kind": "refusal",
+  "why": "A `for` in an operation or `apply` (#3380) is refused on every frozen target (loom.target-frozen-unsupported); the emitter's statement switch gets the arm that says so. Output unchanged: the frozen-output lock is identical.",
+  "reviewUntil": "2027-01-26",
+  "hash": "edb56f16c54a1c12961cd2110294da1f03808310991f57c8053b01d1949b5e19"
+}

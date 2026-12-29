@@ -58,9 +58,7 @@ describe("Hono/Drizzle event-sourced creation (persistedAs: eventLog + create)",
     expect(domain).toContain("return inst;");
     // _init runs the emit-only body: record-and-fold the creation event.
     expect(domain).toContain("private _init(owner: string): void {");
-    expect(domain).toMatch(
-      /const event: Events\.DomainEvent = \{ type: "Opened", account: this\._id, owner: owner \};\s*this\._events\.push\(event\);\s*this\._apply\(event\);/,
-    );
+    expect(domain).toContain('this._raise({ type: "Opened", account: this._id, owner });');
     // No field-based state-writing create factory.
     expect(domain).not.toContain("static create(input: { owner: string; balance: number })");
   });

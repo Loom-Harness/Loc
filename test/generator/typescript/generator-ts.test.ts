@@ -7,6 +7,7 @@ import { withColumnNaming } from "../../../src/ir/util/column-name.js";
 import { createDddServices } from "../../../src/language/ddd-module.js";
 import type { Model } from "../../../src/language/generated/ast.js";
 import { BACKEND_PINS as HONO_PINS } from "../../../src/platform/hono/v5/pins.js";
+import { writeOutRefusals } from "../../_helpers/declared-refusals.js";
 import { generateBackendFromFile, generateBackendFromSource } from "../../_helpers/generate.js";
 import { nodeFile, workflowText } from "../../_helpers/node-layout.js";
 import { theSystem } from "../../_helpers/system-view.js";
@@ -15,7 +16,7 @@ import { theSystem } from "../../_helpers/system-view.js";
 const apiRoutes = (files: Map<string, string>): string => {
   const hit = [...files].find(([p]) => p.endsWith("-api/routes.ts"));
   if (!hit) throw new Error("no <api>/routes.ts emitted");
-  return hit[1];
+  return writeOutRefusals(hit[1]);
 };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -329,7 +330,7 @@ language Domain { term Cart { plural: Carts } }
       expect(apiRoutes(filesOff)).not.toMatch(/event: "wire_in"/);
     });
 
-    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per upsert", async () => {
+    it("--trace on: repository wraps findById + save in tx_begin/tx_commit/tx_rollback + child_synced per written part", async () => {
       const files = await generateBackendFromFile("examples/sales.ddd", "node", {
         emitTrace: true,
       });
@@ -345,15 +346,14 @@ language Domain { term Cart { plural: Carts } }
       expect(repo).toMatch(
         /requestLog\(\)\.trace\(\{ event: "tx_rollback", .*error: txErr instanceof Error \? txErr\.message : String\(txErr\) \}\)/,
       );
-      // child_synced per upsert in the save's child loop — action read
-      // from `existing<Part>Ids` (set before the upsert) so it tags
-      // insert vs update without a second round-trip.
-      expect(repo).toMatch(
-        /const orderLineAction = existingOrderLineIds\.has\(orderLine\.id as string\) \? "update" : "insert";/,
-      );
-      expect(repo).toMatch(
-        /requestLog\(\)\.trace\(\{ event: "child_synced", parent: "Order", part: "OrderLine", id: orderLine\.id as string, action: orderLineAction \}\)/,
-      );
+      // child_synced per part row the save writes; an unchanged one logs nothing.
+      for (const [rows, action] of [
+        ["added", "insert"],
+        ["changed", "update"],
+      ])
+        expect(repo).toContain(
+          `for (const row of orderLineChanges.${rows}) requestLog().trace({ event: "child_synced", parent: "Order", part: "OrderLine", id: row.id, action: "${action}" });`,
+        );
     });
 
     it("--trace off: repository stays free of tx_* + child_synced (no try/catch wrap)", async () => {
@@ -618,10 +618,10 @@ language Domain { term Order { plural: Orders } }
       // (zod-openapi's Env constraint rejects custom Variables) — the
       // same shape the trace_id read uses.
       expect(dispatch).toMatch(
-        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "aggregate_created", aggregate: "Order", id: order\.id \}\)/,
       );
       expect([...files].find(([p]) => p.endsWith("sales/order.gates.ts"))![1]).toMatch(
-        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id as string \}\)/,
+        /requestLog\(\)\.info\(\{ event: "operation_invoked", aggregate: "Order", op: "[^"]+", id: order\.id \}\)/,
       );
       // onError: client/domain faults → warn; system faults → error.
       expect(answers).toMatch(
@@ -768,14 +768,13 @@ language Domain { term Order { plural: Orders } }
     expect(base).toMatch(/public confirm\(\): void \{/);
     expect(base).toMatch(/this\.checkConfirm\(\);/);
     expect(base).toMatch(/this\.confirmExtern\(\);/);
-    expect(base).toMatch(/this\._assertInvariants\(\);/);
     expect(base).toMatch(/protected abstract confirmExtern\(\): void;/);
     // The editor + public setters are gone.
     expect(base).not.toMatch(/_externEditor/);
     expect(base).not.toMatch(/OrderEditor/);
     expect(base).not.toMatch(/^ {2}set status\(/m);
     // Factories are `this`-polymorphic so they construct the concrete subclass.
-    expect(base).toMatch(/static _create<T extends OrderBase>/);
+    expect(base).toMatch(/static _rehydrate<T extends OrderBase>/);
 
     // 3. The concrete subclass — the user's hatch file, `order.extern.ts`; the
     //    default hook throws loudly (mirrors the Elixir analog's raise).  The

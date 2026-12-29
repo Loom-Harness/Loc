@@ -1360,8 +1360,7 @@ subdomain Support {
 == node
 ```ts
 // <context>/ticket.ts — auto-generated inspect; ssn is redacted, subject is not
-get inspect(): string { return "Ticket(" + "id: " + String(this._id) + ", " + "subject: " + "'" + this._subject + "'"
-  + ", " + "ssn: " + "<redacted>" + /* … */ ")"; }
+get inspect(): string { return `Ticket(id: ${this._id}, subject: '${this._subject}', ssn: <redacted>, …)`; }
 ```
 == elixir
 ```elixir

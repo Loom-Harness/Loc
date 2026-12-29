@@ -177,7 +177,6 @@ export function stateCtx(opts: {
     collectedTestids: new Set(),
     usesCodeBlock: false,
     usesFileUpload: false,
-    usesFragment: false,
     externFunctions: new Set(),
     usedExternFunctions: new Set(),
     usedActions: new Set(),

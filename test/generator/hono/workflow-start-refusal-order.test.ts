@@ -34,8 +34,9 @@ describe("node: a refused workflow start", () => {
     const files = await generateSystemFiles(SRC);
     const workflows = files.get("d/http/workflows.ts") ?? workflowText(files);
     const refusal = workflows.indexOf("problem.workflow-already-started");
-    const put = workflows.indexOf('"receipts/"');
+    const put = workflows.indexOf("receipts/");
     expect(refusal).toBeGreaterThan(0);
+    expect(workflows.slice(put - 1)).toMatch(/^`receipts\/\$\{/);
     expect(put).toBeGreaterThan(refusal);
   });
 });

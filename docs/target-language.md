@@ -186,7 +186,12 @@ aggregate Box    has crud   // no plural declared: listBox, GET /box
 - The `bytes(max: N)` limit applies wherever the value persists: stored fields and outbox rows.
 - The reserved-names list holds only names the generated code binds: one curated table, refused by one `loom.*` code identically on every target. Names of the ambient platform (`Entity`, `Table`, `Query`, `Sort`, .NET's `File`, `Timer`, `Action`) stay legal; the generators import only what they use and qualify the rest. `aggregate User` is legal.
 - A slot that can point at only one declaration kind is a real reference, resolved and checked by the linker (`channelSource { for: OrderFeed }`), not a free name.
-- Coming: writing a contained part's own field (`bill.city := t`) is refused in `version 1`. A part change that keeps the part's id comes after `version 1`.
+- A contained part is changed in place and keeps its id: a single part through its path (`bill.city := t`), a part of a list through a reference by its id (`let l = lines.get(line)  l.qty := q`), which answers 404 for an id the list does not hold. The invariants of every part the body changed, then the aggregate's, run once, at the end of the body.
+- A stored part put in a second place, or once more in its own list, is a copy with a new id. A write through a reference to a part the body has taken out before is refused; where the body only may have, the request fails with a 500 when the part is gone.
+- A write to a field through one reference ends a null test made on it through another, since both may name one part. A write through a local that hides a member of the same name is refused.
+- A write through a selection that is not a reference (`lines.where(…).first`) is refused, and so is a write to an id. A part declares no `operation`. In an event-sourced aggregate the write stands in `apply`. Frozen targets refuse a part write.
+- An operation takes a `for` over a list it holds: a parameter, a list field, a contained list, or a list made from one. The `apply` of an event-sourced aggregate takes one too, over a list of the event or of the row. Over a contained list the variable is a reference to each part in turn (`for l in lines { l.qty := 0 }`), and the invariants run once, at the end of the body.
+- A loop that changes the list it walks is refused, whether the write stands in its body, in an operation it calls or in the fold of an event it emits. A loop over the rows of a read stands in a workflow or handler body only. Frozen targets refuse a `for` in an operation or an `apply`.
 
 ## 3. Commands, queries, routes and the wire
 

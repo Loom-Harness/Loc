@@ -13,8 +13,8 @@
   "note": "A `create` body that changes the row is rendered on node only; the frozen backends refuse it (`loom.target-frozen-unsupported`).",
   "typing": {
     "ir-differs": {
-      "n": 1,
-      "why": "a bare `null` literal (`gift: null`) in a create call: the pass types it never?, the IR's untyped null literal carries the string placeholder"
+      "n": 2,
+      "why": "a bare `null` literal (`gift: null` in a create call, `slip != null` in a body): the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }
 }

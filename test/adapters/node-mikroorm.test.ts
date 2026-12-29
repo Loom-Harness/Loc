@@ -428,7 +428,7 @@ language Domain { term Order { plural: Orders } }
 // ---------------------------------------------------------------------------
 // `Id[]` reference-collection associations (wave 1) — persist as composite-PK
 // pivot Row entities (the MikroORM analogue of the drizzle join table): bulk-
-// loaded on read, full-list-replaced on save, pivot rows cleared on delete.
+// loaded on read, changed pairs written on save, pivot rows cleared on delete.
 // ---------------------------------------------------------------------------
 describe("mikroorm — reference-collection associations (Id[] pivot tables)", () => {
   const ASSOC_SRC = `system M {
@@ -468,7 +468,7 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
     expect(entities).toContain("TrainerPartyRowSchema]");
   });
 
-  it("bulk-loads on read, full-replaces on save, and clears pivot rows on delete", async () => {
+  it("bulk-loads on read, writes the changed pivot rows on save, and clears them on delete", async () => {
     const { files } = await emit(ASSOC_SRC);
     const repo = files.get("api/o/trainer.repository.ts")!;
     // findById — inline load of the target-id list.
@@ -478,13 +478,12 @@ language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Train
     // Array read — bulk-load into a per-owner map.
     expect(repo).toContain("const partyByOwner = new Map<string, Ids.PokemonId[]>();");
     expect(repo).toContain("const party = partyByOwner.get(row.id) ?? [];");
-    // Save — full-list replace (delete owner rows, insert the current set).
+    // Save — only the pairs that left are deleted and only the new ones inserted.
     expect(repo).toContain(
-      "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string });",
+      "await em.nativeDelete(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: { $in: batch } });",
     );
-    expect(repo).toContain(
-      "await em.insert(TrainerPartyRow, { trainerId: trainer.id as string, pokemonId: t as string });",
-    );
+    expect(repo).toContain("of batches(trainerPartyChanges.added)");
+    expect(repo).toContain("await em.insertMany(TrainerPartyRow, batch);");
     // Delete — clear pivot rows (no FK cascade) then the root.
     expect(repo).toContain("await em.nativeDelete(TrainerPartyRow, { trainerId: id as string });");
     // The `party` column is NOT on the aggregate Row (it lives in the pivot).
@@ -845,12 +844,11 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
     expect(repo).toContain("em.find(OrderLineRow, { parentId: { $in: orderIds } }");
     // Singular optional containment → nullable local.
     expect(repo).toContain("const shipping = shippingByParent.get(row.id) ?? null;");
-    // Save diff-syncs: delete removed child rows, upsert current.
-    expect(repo).toContain("await em.upsertMany(OrderLineRow, order.lines.map((orderLine) =>");
-    expect(repo).toContain("!currentOrderLineIds.has(row.id)");
-    expect(repo).toContain(
-      "await em.nativeDelete(OrderLineRow, { id: { $in: removedOrderLineIds } });",
-    );
+    // Save diff-syncs: delete removed child rows, upsert the changed and the new.
+    expect(repo).toContain("of batches(orderLineChanges.removed.map((row) => row.id))");
+    expect(repo).toContain("await em.nativeDelete(OrderLineRow, { id: { $in: batch } });");
+    expect(repo).toContain("of batches([...orderLineChanges.changed, ...orderLineChanges.added])");
+    expect(repo).toContain("await em.upsertMany(OrderLineRow, batch);");
     // Delete clears child rows before the root.
     expect(repo).toContain("await em.nativeDelete(OrderLineRow, { parentId: id as string });");
   });
@@ -907,8 +905,8 @@ language Domain { term Order { plural: Orders } term Box { plural: Boxes } term 
     const { files } = await emit(NESTED_SRC);
     const repo = files.get("api/o/order.repository.ts")!;
     // Save recurses into box.items, stamping the nested FK from tree position.
-    expect(repo).toContain("for (const box of order.boxes)");
-    expect(repo).toContain("await em.upsertMany(ItemRow, box.items.map((item) =>");
+    expect(repo).toContain("order.boxes.flatMap((box) => box.items.map((item) =>");
+    expect(repo).toContain("await em.upsertMany(ItemRow, batch);");
     expect(repo).toContain("parentId: box.id as string");
     // Delete cascades deepest-first (no DB FK): collect box ids, clear items.
     expect(repo).toContain("const boxIds = (await em.find(BoxRow,");
@@ -1447,7 +1445,8 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
     expect(repo).not.toContain('{ kind: "CreditCard" }');
     // …with the containment child-table hydrate + diff-sync.
     expect(repo).toContain("ChargeRow");
-    expect(repo).toContain("await em.upsertMany(ChargeRow, creditCard.charges.map((charge) =>");
+    expect(repo).toContain("const chargeRows = creditCard.charges.map((charge) =>");
+    expect(repo).toContain("await em.upsertMany(ChargeRow, batch);");
     expect(repo).toContain("await em.nativeDelete(ChargeRow,");
   });
 

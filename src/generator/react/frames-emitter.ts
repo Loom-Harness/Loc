@@ -30,6 +30,7 @@ import { namedArgValue } from "../_walker/shared/args.js";
 import { walkBodyToTsx } from "./body-walker.js";
 import { hostKey, type SubframedRoutes } from "./pages-emitter.js";
 import { currentUserBinding } from "./public-pages.js";
+import { spelledWithImports } from "./react-symbols.js";
 import type { ImportVM } from "./templating/view-models.js";
 import { renderStoreWiring, storeImports } from "./walker/page-shell.js";
 
@@ -82,9 +83,13 @@ function walkSlot(
     undefined,
     visitors,
   );
+  const spelled = spelledWithImports(tsx);
+  for (const [from, names] of imports) {
+    spelled.imports.set(from, new Set([...names, ...(spelled.imports.get(from) ?? [])]));
+  }
   return {
-    jsx: tsx,
-    imports,
+    jsx: spelled.code,
+    imports: spelled.imports,
     usesNavigate,
     usesRouterLink,
     usesCurrentUser,

@@ -676,6 +676,7 @@ function docStmtUnsupported(s: StmtIR, allowFnCall: boolean, agg: AggregateIR): 
     // a `default:` so a new `StmtIR` kind is a decision, not a silent refusal.
     case "call":
     case "append":
+    case "for-each":
     case "if":
     case "variant-match":
       return true;

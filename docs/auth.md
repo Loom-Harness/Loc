@@ -1547,7 +1547,7 @@ in phase ⑦:
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations.  What a query answers this caller is redacted already; what one answers inside `with currentUser = …` was redacted for that principal, so it is refused here |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value, a write past a `return` it decided included | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations, every turn of a loop and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write.  In a part the caller picked (`let l = lines.get(line)`) every write of a masked field is gated, a constant too: the caller chose which value it replaces |
 | a predicate that picks the rows of every read: a capability `filter`, and a policy rule's `when` and `where`, an `exists` in one included (`allow local on Memo as m where m.desk == currentUser.desk`) | refused (`loom.mask-flow`), on every target, unless the field is read through `exposed(…)`: `where exposed(m.desk) == currentUser.desk`.  The rows a caller gets tell the value, also when they are compared with the caller's own claim, and a gate would refuse the callers the rule is for.  A rule that holds only for callers the mask admits (`when currentUser.role == hr`, or that test before the field in the `where`) needs none.  A field the compiler picks rows by, the tenant field or the `createdBy` of `allow own`, cannot carry a mask |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
@@ -1569,6 +1569,14 @@ no `requires` admits it, a `derived` over it is refused rather than redacted,
 and a read that filters by it is refused rather than gated.  What `internal` and
 `secret` each promise is in
 [Domain modeling](language-reference/03-domain-modeling.md#what-internal-and-secret-promise).
+
+A value is followed through every body the operation reaches: a `private operation` or
+a `function` called as a statement or inside an expression, a `derived` member of the
+root, a part, a base or a value object, a lambda, and a body that calls itself.  So is
+what decided that a body runs: an arm of a ternary or a `match`, the second operand of
+`&&`, `||` and `??`, a turn of a loop, and what stands after an early `return`.  Taking a
+part out of its list counts as a refusal decided by the references to that part, since a
+part that is referred to stays.
 
 Every inherited gate is the mask predicate alone.  It reads only `currentUser`
 (`loom.field-mask-not-current-user`), never the row or the value the caller
@@ -1700,7 +1708,9 @@ decides, for a caller the mask refuses, is an error (`loom.mask-flow`):
   `derived`, a `function` or a called operation;
 - a declared error, a `fail` or a not-found that a branch on it leads to;
 - the rule of a value object, a new part or a new row built from it;
-- `.first` of rows it selected, and a load by a masked id;
+- a rule that stands after a `return` it decided, in a branch or in a loop;
+- `.first` of rows it selected, a load by a masked id, and a part found by one
+  (`lines.get(pick.line)`);
 - the same in a body that runs for this caller: a called operation, a sent
   command, a `with currentUser = …` block, whose principal's rights do not help;
 - an `invariant` that compares it, for every operation that writes something the
@@ -1726,13 +1736,12 @@ if (!(this._price >= (this._cost))) throw new DomainError("Above cost", /* … *
 ```
 
 A `secret` may decide a refusal without `exposed(…)`: checking a guess against it
-is what it is for.
+is what it is for.  Finding a row or a part by one with `get` is no such check, and
+is refused (`loom.mask-flow`) for every caller unless the key is written
+`exposed(…)`.
 
 **What a mask does not promise.**  A masked value can still be inferred from:
 
-- *what a call did.*  `if cost > 100 { emit Review { … } }` or
-  `if cost > 100 { price := 100 }` shows in the event or in the new price, and
-  a rule of the row may refuse what the branch wrote;
 - *which declared error a handler took*, once the sender stores it.  Recording
   "rejected" after a limit check is an ordinary thing to do, and a refusal has no
   `exposed(…)` to mark it with.  The same fact computed as a value has one, and so is

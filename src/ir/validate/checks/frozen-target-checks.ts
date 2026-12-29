@@ -67,6 +67,7 @@ import { moneyDisplayValue, moneyOpPlan, moneySumPlan } from "../../plan/money-o
 import { hasObservers } from "../../plan/observers.js";
 import { orgSwitchCallsOf } from "../../plan/org-switch.js";
 import { pageCallsOf } from "../../plan/page-calls.js";
+import { partWritesOf, selectsPartById } from "../../plan/part-writes.js";
 import { isPublicPage } from "../../plan/public-pages.js";
 import {
   authoredRoutesToScaffoldedQueryReads,
@@ -219,6 +220,16 @@ const isNewMemberName = (name: string): boolean =>
  *  always could. */
 const isNewOperationName = (name: string): boolean =>
   isNewMemberName(name) || CONTRACT_VERBS.has(name);
+
+/** Whether a body holds a `for`. */
+function loops(stmts: readonly StmtIR[]): boolean {
+  let found = false;
+  for (const s of stmts)
+    walkStmtsDeep(s, (n) => {
+      found ||= n.kind === "for-each";
+    });
+  return found;
+}
 
 function keywordNamedMembers(ctx: BoundedContextIR): ConstructUse[] {
   const uses: ConstructUse[] = [];
@@ -1642,6 +1653,24 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return [...uses.values()];
     },
   },
+  "stmt:for@body": {
+    label: "`for` over a held list",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts" || !b.aggregate || b.alias || !loops(b.stmts)) return;
+        uses.push({
+          what:
+            b.kind === "applier"
+              ? `'apply(${b.decl.event})' of '${b.aggregate.name}'`
+              : `operation '${b.aggregate.name}.${b.member}'`,
+          source: `${ctx.name}/${b.aggregate.name}`,
+          origin: "origin" in b.decl ? b.decl.origin : undefined,
+        });
+      });
+      return uses;
+    },
+  },
   "stmt:ignoring@create": {
     label: "`ignoring` on a create",
     backend: (ctx) => {
@@ -1657,6 +1686,13 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return [...uses.values()];
     },
+  },
+  "stmt:partWrite@body": {
+    label: "changing a contained part in place (`lines.get(id)`, `bill.city := t`)",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => partWritesOf(a).written.size > 0 || selectsPartById(a))
+        .map((a) => ({ what: `aggregate '${a.name}'`, source: `${ctx.name}/${a.name}` })),
   },
   "stmt:patch@operationBody": {
     label:

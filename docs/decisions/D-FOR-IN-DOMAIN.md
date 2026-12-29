@@ -1,6 +1,6 @@
 # D-FOR-IN-DOMAIN — `for` in a domain body is an honest gap with a successor; `variant-match` and `if let` outside their home are permanent refusals
 
-**Reference:** [ch 06 § `for` & `if let` — workflow bodies only](../language-reference/06-behavior-and-statements.md#for--if-let--workflow-bodies-only)
+**Reference:** [ch 06 § `for` — a loop over a list](../language-reference/06-behavior-and-statements.md#for--a-loop-over-a-list)
 
 **Status:** applied — the proposed default took effect 2026-09-13 (merged to `main` 2026-09-11 in #2863; no override recorded by 2026-09-28; flipped by Wave C5 packet 5.0).
 
@@ -84,4 +84,14 @@ body is a gap and not supported yet, and leaves out the successor's id: an autho
 cannot do anything with a work-tracking id. This record names the successor:
 M-T5.30 (#3380).
 
-**Enforced by:** `test/language/validators/stmt-placement.test.ts`
+**Amendment (2026-12-27, #3380).** `for` is legal in an aggregate `operation`
+and in its `apply`, over a list the body holds: a parameter, a list of the event,
+a list field, a contained list, or a list made from one. Over a contained list the variable refers to the part, so
+`for l in lines { l.qty := 0 }` changes each part in place. The invariants run
+once, at the end of the body. The body may not change the list it walks
+(`loom.for-changes-list`). A loop over the rows of a read stays in workflow and
+handler bodies, which save each row; a projection fold, a `function`, a lifecycle body
+and a domain service take no loop (`loom.for-placement`). The frozen backends
+refuse it (`loom.target-frozen-unsupported`).
+
+**Enforced by:** `test/language/validation/operation-for.test.ts`, `test/language/validators/stmt-placement.test.ts`

@@ -85,6 +85,12 @@ import {
   type WithExpr,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import {
+  inPartWritingBody,
+  isPartGetSuffix,
+  isPartReference,
+  readsContainment,
+} from "../part-reference.js";
 import { isPatchOperation } from "../patch-stmt.js";
 import { classifyRepoArg, queryNamesOf } from "../repo-query-arg.js";
 import {
@@ -105,7 +111,7 @@ import {
 import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
-import { changeableDecl } from "../typing/ty.js";
+import { changeableDecl, isPartTy } from "../typing/ty.js";
 import { canPromoteLiteralTo, pathString } from "./_shared.js";
 import { type Misfit, misfit } from "./branch-values.js";
 import { recordFieldTypes, resolveRecordDecl } from "./builder-call.js";
@@ -313,6 +319,7 @@ function checkCallChain(
   accept: ValidationAcceptor,
   admit?: ArgAdmit,
 ): void {
+  checkPartGets(chain, env, accept, admit);
   const first = chain.suffixes[0];
   if (first && isCallSuffix(first) && isNameRef(chain.head)) {
     // Free call at the front (`fee(args)`).  Member accesses on its return
@@ -395,6 +402,39 @@ function checkCallChain(
     }
     curType = suffixType(s);
   }
+}
+
+/** `lines.get(id)`: one id of that part, on a containment itself, in a body that
+ *  may change the part. */
+function checkPartGets(
+  chain: PostfixChain,
+  env: Env,
+  accept: ValidationAcceptor,
+  admit?: ArgAdmit,
+): void {
+  chain.suffixes.forEach((s, i) => {
+    if (!isMemberSuffix(s) || !isPartGetSuffix(s)) return;
+    const part = typingFor(chain).synthAt(s);
+    if (part?.kind !== "record" || part.shape.of !== "part") return;
+    const list = chain.suffixes
+      .slice(0, i)
+      .reduce((path, x) => `${path}${x.$cstNode?.text ?? ""}`, chain.head.$cstNode?.text ?? "");
+    if (!inPartWritingBody(s))
+      accept("error", diagMessage("loom.part-get-placement#body", { list }), {
+        node: s,
+        property: "member",
+        code: "loom.part-get-placement",
+      });
+    else if (!readsContainment(s))
+      accept("error", diagMessage("loom.part-get-placement#receiver", { list }), {
+        node: s,
+        property: "member",
+        code: "loom.part-get-placement",
+      });
+    const label = `'${list}.get'`;
+    if (s.args.length !== 1) reportCount(label, 1, s.args.length, s, accept);
+    else checkArgType(T.id(part.shape.ref), s.args[0]!.value, 0, env, label, accept, admit);
+  });
 }
 
 /** The arguments of `Scoring.share(a, b)` and `Bank.quote(m)`: the head names a
@@ -561,20 +601,20 @@ function checkSendFields(send: SendRhs, env: Env, accept: ValidationAcceptor): v
   }
 }
 
-/** An assignment whose path goes into a value object or a contained part.  A value
- *  object is immutable: the model replaces it, which runs its invariants.  A part has no
- *  write to one of its fields yet.  The first holder on the path decides, because it is the
- *  one the aggregate can replace.  A page's state is no stored value: a write into it
- *  renders as a replacement.  Returns true when it refused. */
+/** An assignment whose path goes into a value object, which is immutable: the
+ *  model replaces it, which runs its invariants.  The first value object on the
+ *  path decides, because it is the one its holder can replace.  A page's state
+ *  is no stored value: a write into it renders as a replacement.  Returns true
+ *  when it refused. */
 function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcceptor): boolean {
   if (AstUtils.getContainerOfType(stmt, isUi) || AstUtils.getContainerOfType(stmt, isComponent))
     return false;
   const lv = stmt.target;
-  // A head that names a local is `loom.assign-through-local-unsupported`'s.
+  // A head that names a local is `loom.assign-through-local`'s, unless it refers to a part.
   const owner = AstUtils.getContainerOfType(stmt, isAggregate);
   if (!lv.thisRef && !(owner && declaresDataMember(owner, lv.head))) {
     const bound = env.resolve(lv.head)?.origin;
-    if (isLetStmt(bound) || isParameter(bound)) return false;
+    if ((isLetStmt(bound) && !isPartReference(bound)) || isParameter(bound)) return false;
   }
   const steps = typingFor(lv).lvalueStepsAt(lv) ?? [];
   const path = [lv.head, ...lv.tail];
@@ -582,12 +622,8 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
     const t = steps[i + 1];
     return t?.kind === "optional" ? t.inner : t;
   };
-  const isPart = (t: Ty | undefined): boolean => t?.kind === "record" && t.shape.of === "part";
-  const first = path.slice(0, -1).findIndex((_, i) => {
-    const t = holder(i);
-    return t?.kind === "valueobject" || isPart(t);
-  });
-  if (first < 0) return false;
+  const first = path.slice(0, -1).findIndex((_, i) => holder(i)?.kind === "valueobject");
+  if (first < 0) return checkPartPresent(lv, steps, accept);
 
   const value = stmt.value?.$cstNode?.text ?? "…";
   const target = path.join(".");
@@ -600,40 +636,39 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
           ? `${target} - ${value}`
           : `${target}.where(x => x != ${value})`
         : value;
-  // `bill := Bill { …, geo: Geo { …, lat: 1 } }`, from the innermost holder out; a value
-  // object is copied instead: `addr := addr with { geo: addr.geo with { lat: 1 } }`.
-  const part = isPart(holder(first));
+  // `addr := addr with { geo: addr.geo with { lat: 1 } }`, from the innermost holder out.
   let whole = `${path.at(-1)}: ${written}`;
   for (let i = path.length - 2; i >= first; i--) {
     const at = path.slice(0, i + 1).join(".");
-    const built = part ? `${typeToString(holder(i)!)} { …, ` : `${at} with { `;
-    whole = `${i === first ? `${at} :=` : `${path[i]}:`} ${built}${whole} }`;
+    whole = `${i === first ? `${at} :=` : `${path[i]}:`} ${at} with { ${whole} }`;
   }
-  const info = { node: stmt, property: "target" as const };
-  const type = typeToString(holder(first)!);
-  const p = { path: pathString(lv), holder: path.slice(0, first + 1).join("."), type, whole };
-  if (part)
-    accept(
-      "error",
-      diagMessage("loom.assign-into-part-unsupported", {
-        path: p.path,
-        holder: p.holder,
-        type: p.type,
-        whole: p.whole,
-      }),
-      { ...info, code: "loom.assign-into-part-unsupported" },
-    );
-  else
-    accept(
-      "error",
-      diagMessage("loom.assign-into-value-object", {
-        path: p.path,
-        holder: p.holder,
-        type: p.type,
-        whole: p.whole,
-      }),
-      { ...info, code: "loom.assign-into-value-object" },
-    );
+  accept(
+    "error",
+    diagMessage("loom.assign-into-value-object", {
+      path: pathString(lv),
+      holder: path.slice(0, first + 1).join("."),
+      type: typeToString(holder(first)!),
+      whole,
+    }),
+    { node: stmt, property: "target", code: "loom.assign-into-value-object" },
+  );
+  return true;
+}
+
+/** An optional part is written only where a test has found it there, as it is
+ *  read.  Returns true when it refused. */
+function checkPartPresent(lv: LValue, steps: readonly Ty[], accept: ValidationAcceptor): boolean {
+  const at = steps.slice(1, -1).findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
+  if (at < 0) return false;
+  accept(
+    "error",
+    diagMessage("loom.nullable-receiver#write", {
+      path: pathString(lv),
+      holder: [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join("."),
+      type: typeToString(steps[at + 1]!),
+    }),
+    { node: lv, code: "loom.nullable-receiver" },
+  );
   return true;
 }
 

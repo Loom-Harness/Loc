@@ -99,7 +99,7 @@ import {
 } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { sortableFields } from "../../../ir/util/sortable-fields.js";
-import { fieldFixedMessage, reasonPhrase } from "../../../ir/util/wire-policy.js";
+import { fieldFixedMessage } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { servedPerContext } from "../../../util/builtin-aggregates.js";
 import { sizeDescription } from "../../../util/exact-decimal.js";
@@ -107,6 +107,7 @@ import { lowerFirst, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderUse } from "./error-ladder.js";
+import { problemResponseLines } from "./problem-responses.js";
 import {
   enumSchemaDecls,
   PROVENANCE_LINEAGE_DECL,
@@ -165,11 +166,12 @@ function emitHistoryRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: z.array(${T.AuditEntryResponse}) } } },`,
   );
-  for (const status of historyRouteStatuses(find, { structuralErrorStatuses: statuses })) {
-    out.push(
-      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
+  out.push(
+    ...problemResponseLines(
+      "      ",
+      historyRouteStatuses(find, { structuralErrorStatuses: statuses }),
+    ),
+  );
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (c) => {`);

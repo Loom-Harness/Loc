@@ -297,6 +297,7 @@ const REJ = { kind: "entity", name: "Rejected", declKind: "aggregate" } as const
 const STR = { kind: "primitive", name: "string" } as const;
 const readOf = (name: string) =>
   stmt("assign", {
+    target: { segments: ["x"] },
     value: { kind: "ref", name, refKind: "match-binding", type: STR },
   });
 
@@ -346,7 +347,9 @@ describe("renderStmtsWith — `variant-match` dispatch", () => {
           subject: { kind: "ref", name: "n", refKind: "param" },
           subjectType: { kind: "optional", inner: STR },
           subjectShape: "absence",
-          arms: [{ varType: STR, binding: "s", body: [stmt("assign")] }],
+          arms: [
+            { varType: STR, binding: "s", body: [stmt("assign", { target: { segments: ["x"] } })] },
+          ],
           elseBody: [stmt("emit")],
         }),
       ],
@@ -364,7 +367,7 @@ describe("renderStmtsWith — `variant-match` dispatch", () => {
           subject: { kind: "ref", name: "n", refKind: "param" },
           subjectType: { kind: "optional", inner: STR },
           subjectShape: "absence",
-          arms: [{ varType: STR, body: [stmt("assign")] }],
+          arms: [{ varType: STR, body: [stmt("assign", { target: { segments: ["x"] } })] }],
         }),
       ],
       target,
