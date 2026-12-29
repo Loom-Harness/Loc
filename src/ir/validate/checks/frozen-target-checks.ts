@@ -1631,20 +1631,23 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "call:gatedOperation@body": {
     label: "a call of an operation that has a `requires` or reads the caller",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((agg) =>
-        [...agg.operations, ...agg.creates]
-          .filter(
-            (op) =>
-              op.statements.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
-              operationCallsIn(op.statements).some((c) => c.called !== undefined),
-          )
-          .map((op) => ({
-            what: `'${agg.name}.${op.name}'`,
-            source: `${ctx.name}/${agg.name}`,
-            origin: op.origin,
-          })),
-      ),
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.kind !== "operation" && b.kind !== "create") return;
+        if (b.form !== "stmts" || !b.aggregate) return;
+        if (
+          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
+          operationCallsIn(b.stmts).some((c) => c.called !== undefined)
+        )
+          uses.push({
+            what: `'${b.aggregate.name}.${b.decl.name}'`,
+            source: `${ctx.name}/${b.aggregate.name}`,
+            origin: b.decl.origin,
+          });
+      });
+      return uses;
+    },
   },
   "stmt:for@body": {
     label: "`for` over a held list",

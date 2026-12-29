@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "ae8a1fb55423e897799ae00f59ec57b15c53c9833b9aad81f8b4f7dec20d0dc5"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does. The shared call kinds gained operations of a part, which this target refuses at the declaration; the new case falls through to the plain call and renders nothing (#5179).",
+  "reviewUntil": "2027-01-28",
+  "hash": "2dd65d53877ab8c4f783245bae06cfe98245c1df0f795ad1a7e54518d0de89d3"
 }

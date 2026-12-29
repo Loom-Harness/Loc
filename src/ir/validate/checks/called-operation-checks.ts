@@ -92,63 +92,60 @@ function checkPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 
 export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   checkPlacement(ctx, diags);
-  for (const agg of ctx.aggregates) {
+  eachContextBody(ctx, {}, (b) => {
+    if (b.kind !== "operation" && b.kind !== "part-operation" && b.kind !== "create") return;
+    const agg = b.aggregate;
+    if (b.form !== "stmts" || !agg) return;
+    const caller = b.decl;
+    const calls = operationCallsIn(b.stmts);
     const source = `${ctx.name}/${agg.name}`;
     const eventSourced = agg.persistedAs === "eventLog";
-    const callers = [
-      ...[...agg.operations, ...(agg.creates ?? [])].map((op) => [op.name, op] as const),
-      ...agg.parts.flatMap((p) =>
-        p.operations.map((op) => [calledKey({ part: p.name, name: op.name }), op] as const),
-      ),
-    ];
-    for (const [callerName, caller] of callers) {
-      const where = `${agg.name}.${callerName}`;
-      const told = new Set<string>();
-      for (const call of operationCallsIn(caller.statements)) {
-        const { called, part } = call;
-        const name = calledKey(call);
-        const declared =
-          part === undefined ? agg.operations : agg.parts.find((p) => p.name === part)?.operations;
-        const callee = declared?.find((o) => o.name === call.name);
-        if (!callee || told.has(name)) continue;
-        const judged = called?.judged === true;
-        const looksUp =
-          asksForRow(callee.when) ||
-          (judged && operationGates(callee).some((g) => asksForRow(g.expr)));
-        const at = { where, called: `${agg.name}.${name}` };
-        const untold = eventSourced && caller.kind === "create" && called?.readsCaller === true;
-        if (looksUp || untold) {
-          told.add(name);
-          diags.push({
-            severity: "error",
-            code: "loom.called-operation-gate-invalid",
-            message: looksUp
-              ? diagMessage("loom.called-operation-gate-invalid#lookup", at)
-              : diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at),
-            source,
-            origin: caller.origin,
-          });
-        } else if (
-          isPermissionQueryOp(caller) &&
-          (judged ||
-            operationGates(caller).some(
-              (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
-            ))
-        ) {
-          told.add(name);
-          diags.push({
-            severity: "warning",
-            code: "loom.called-operation-gate-not-in-can",
-            message: diagMessage("loom.called-operation-gate-not-in-can", {
-              where,
-              called: name,
-              op: caller.name,
-            }),
-            source,
-            origin: caller.origin,
-          });
-        }
+    const where = b.source.split("/").slice(1).join(".");
+    const told = new Set<string>();
+    for (const call of calls) {
+      const { called, part } = call;
+      const name = calledKey(call);
+      const declared =
+        part === undefined ? agg.operations : agg.parts.find((p) => p.name === part)?.operations;
+      const callee = declared?.find((o) => o.name === call.name);
+      if (!callee || told.has(name)) continue;
+      const judged = called?.judged === true;
+      const looksUp =
+        asksForRow(callee.when) ||
+        (judged && operationGates(callee).some((g) => asksForRow(g.expr)));
+      const at = { where, called: `${agg.name}.${name}` };
+      const untold = eventSourced && caller.kind === "create" && called?.readsCaller === true;
+      if (looksUp || untold) {
+        told.add(name);
+        diags.push({
+          severity: "error",
+          code: "loom.called-operation-gate-invalid",
+          message: looksUp
+            ? diagMessage("loom.called-operation-gate-invalid#lookup", at)
+            : diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at),
+          source,
+          origin: caller.origin,
+        });
+      } else if (
+        isPermissionQueryOp(caller) &&
+        (judged ||
+          operationGates(caller).some(
+            (g) => g.calledOp === name && (gateReadsParam(g) || readsRepository(g.expr)),
+          ))
+      ) {
+        told.add(name);
+        diags.push({
+          severity: "warning",
+          code: "loom.called-operation-gate-not-in-can",
+          message: diagMessage("loom.called-operation-gate-not-in-can", {
+            where,
+            called: name,
+            op: caller.name,
+          }),
+          source,
+          origin: caller.origin,
+        });
       }
     }
-  }
+  });
 }

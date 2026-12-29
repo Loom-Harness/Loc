@@ -43,7 +43,12 @@ import {
   isThisRef,
   isVariantStmtArm,
 } from "../generated/ast.js";
-import { type AnyOperation, declaredOutside, isAnyOperation, partOperation } from "../operation-decl.js";
+import {
+  type AnyOperation,
+  declaredOutside,
+  isAnyOperation,
+  partOperation,
+} from "../operation-decl.js";
 import { isPartReference } from "../part-reference.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
