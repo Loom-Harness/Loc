@@ -420,7 +420,7 @@ describe("statementExprMarks", () => {
     expect(dupChunk!.slice(dupMarks[0]!.start, dupMarks[0]!.end)).toBe("this._unique");
   });
 
-  it("a traced precondition anchors into (or honestly skips) the `__holds_N` binding line", () => {
+  it("a traced precondition anchors into (or honestly skips) its `if` line", () => {
     const stmt: StmtIR = {
       kind: "precondition",
       expr: { kind: "ref", name: "isActive", refKind: "this-prop", origin },
@@ -428,14 +428,13 @@ describe("statementExprMarks", () => {
     };
     const traceCtx = { emitTrace: true, aggregate: "Widget", op: "touch" };
     const [chunk] = renderTsStatementChunks([stmt], false, traceCtx);
-    // Multi-line chunk: `const __holds_0 = (this._isActive);` on line 1,
-    // then a trace-log line repeating the SOURCE text `"isActive"` (not the
-    // rendered `this._isActive`), then the conditional throw.
-    expect(chunk).toContain("const __holds_0 = (this._isActive);");
+    // Multi-line chunk: the check on line 1, then trace-log lines repeating
+    // the SOURCE text `"isActive"` (not the rendered `this._isActive`).
+    expect(chunk).toContain("if (!this._isActive) {");
     const marks = statementExprMarks(stmt, chunk!);
     // `this._isActive` appears exactly once in the whole chunk (the JSON
     // source-text echo is `"isActive"`, not `this._isActive`), so the anchor
-    // resolves cleanly into the __pre_0_ok binding.
+    // resolves cleanly into the check.
     expect(marks).toHaveLength(1);
     expect(chunk!.slice(marks[0]!.start, marks[0]!.end)).toBe("this._isActive");
   });
