@@ -110,6 +110,7 @@ export function maskedRowPredicates(
     const scope = {
       memberLabel: (o: string | undefined, m: string): Label => names.memberLabel(o ?? agg.name, m),
       functionOf: (o: string | undefined, n: string) => names.functionOf(o ?? agg.name, n),
+      insideOf: names.insideOf,
     };
     for (const access of ["read", "write"] as const) {
       for (const { rule, generated, e } of partsOf(agg, access, ctx, sys)) {

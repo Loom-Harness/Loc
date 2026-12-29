@@ -14,6 +14,7 @@
 [repo-run].synthCriterion
 [repo-run].synthLoadPlan
 [repo-run].synthSort
+[requires].maskWriteOf — only on the gate enrichment puts ahead of a request that fills a masked field
 [requires].readGateOf
 [variant-match].arms.discardsInArm
 [variant-match].discardsInElse

@@ -146,8 +146,10 @@ describe("MikroORM transactional outbox", () => {
     type Row = { id: string; type: string; dispatchedAt: Date | null; attempts: number };
     const row = (id: string, type: string): Row => ({ id, type, dispatchedAt: null, attempts: 0 });
     const rows = [row("s1", "Stuck"), row("s2", "Stuck"), row("o1", "Other"), row("o2", "Other")];
+    const settled: string[] = [];
     const em = {
       fork: () => em,
+      getConnection: () => ({ execute: async (sql: string) => settled.push(sql) }),
       transactional: (body: (tx: unknown) => Promise<void>) => body(em),
       find: async (_: unknown, where: { type: { $nin: string[] } }, { limit }: { limit: number }) =>
         rows.filter((r) => !r.dispatchedAt && !where.type.$nin.includes(r.type)).slice(0, limit),
@@ -171,6 +173,7 @@ describe("MikroORM transactional outbox", () => {
       settling: (_: unknown, body: () => unknown) => body(),
       LoomOutboxRow: {},
       LockMode: {},
+      RENAME_STORED: "rename",
       baseLogger: { warn() {}, info() {} },
       startRelayLoop: (pass: () => Promise<boolean>) => {
         drain = pass;
@@ -189,6 +192,7 @@ describe("MikroORM transactional outbox", () => {
       // The batch of two holds only events that wait: the pass still reaches the others.
       expect(await drain()).toBe(true);
       expect(asked).toEqual(["s1", "o1", "o2"]);
+      expect(settled).toEqual(["rename"]);
       expect(rows.map((r) => [r.dispatchedAt !== null, r.attempts])).toEqual([
         [false, 0],
         [false, 0],

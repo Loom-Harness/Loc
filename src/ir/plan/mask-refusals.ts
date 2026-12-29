@@ -31,6 +31,7 @@ import {
   conditionLabel,
   type FlowScope,
   heldBy,
+  heldWrites,
   hiddenMember,
   type Label,
   labelOf,
@@ -56,6 +57,7 @@ import type {
 import { loweredAggregate } from "../types/lowered.js";
 import { branchesContain } from "../util/if-normal-form.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
+import { maskWritePresenceParam } from "../util/op-gates.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 import { maskScope } from "./mask-scope.js";
@@ -79,6 +81,20 @@ export interface MaskedRefusals {
   found: MaskedRefusal[];
   /** Every `exposed(…)` a refusal is decided by, with what it accepts. */
   waived: ReadonlyMap<ExprIR, readonly string[]>;
+  /** What the requests of the context save for another principal than their caller. */
+  forOthers: SavedForOther[];
+}
+
+/** A save a request makes for another principal than its caller. */
+export interface SavedForOther {
+  /** The handler or the workflow start the caller runs. */
+  unit: string;
+  aggregate: AggregateIR;
+  in: BoundedContextIR;
+  /** The operation called; absent where the row is created. */
+  op?: OperationIR;
+  /** The gates the caller itself has passed. */
+  held: ReadonlySet<string>;
 }
 
 const NONE: Label = new Map();
@@ -165,15 +181,12 @@ function readsOf(scope: BodyScope, owner: string, exprs: readonly ExprIR[]): Rul
   return { fields: new Set(exprs.flatMap((e) => [...labelOf(e, reading).keys()])), ambient };
 }
 
-/** The gates a caller has passed where `op` writes `field`: a merge-patch
- *  update runs the gate of a masked field only when the body carries it. */
+/** The gates a caller has passed where `op` writes `field`: one that runs only when the
+ *  request carries another field says nothing here (`maskWritePresenceParam`). */
 const passedAt = (op: OperationIR, field: string): ReadonlySet<string> =>
   heldBy(
     op.statements.flatMap((s) =>
-      s.kind === "requires" &&
-      !(isMergePatchUpdate(op) && s.maskWriteOf !== undefined && s.maskWriteOf !== field)
-        ? [s.expr]
-        : [],
+      s.kind === "requires" && (maskWritePresenceParam(op, s) ?? field) === field ? [s.expr] : [],
     ),
   );
 
@@ -223,6 +236,27 @@ function savedFields(agg: AggregateIR, op: OperationIR, scope: BodyScope): strin
   ];
 }
 
+/** The same writes, each with the gates and the conditions its caller has passed there. */
+export function heldSaves(
+  agg: AggregateIR,
+  op: OperationIR,
+  scope: BodyScope,
+): { field: string; held: ReadonlySet<string> }[] {
+  const names = { ...scope, ...partNames(agg) };
+  const own = heldWrites(op, agg.name, agg.appliers ?? [], names).map(({ owner, field, held }) => ({
+    field: maskWriteKey(agg, partMemberKey(owner ?? agg.name, field)),
+    held,
+  }));
+  const after = stampedFields(agg).map((f) => ({
+    field: maskWriteKey(agg, f),
+    held: new Set<string>(),
+  }));
+  return [...own, ...after].map(({ field, held }) => ({
+    field,
+    held: new Set([...held, ...passedAt(op, field)]),
+  }));
+}
+
 /** `<Entity>.<field>` as `maskWriteOf` names it: a field of the root alone. */
 const maskWriteKey = (agg: AggregateIR, key: string): string =>
   key.startsWith(`${agg.name}.`) ? key.slice(agg.name.length + 1) : key;
@@ -243,6 +277,7 @@ export function maskedRefusals(
   };
   const found = new Map<string, MaskedRefusal>();
   const waived = new Map<ExprIR, readonly string[]>();
+  const forOthers: SavedForOther[] = [];
   const accept = (e: ExprIR, l: Label): void => {
     const vias = masked(l);
     if (vias.length > 0) waived.set(e, vias);
@@ -262,6 +297,7 @@ export function maskedRefusals(
     memberLabel: (o, m) => scope.memberLabel(o ?? owner, m),
     functionOf: (o, n) => scope.functionOf(o ?? owner, n),
     derivedOf: (o, n) => scope.derivedOf?.(o ?? owner, n),
+    ...(scope.insideOf ? { insideOf: scope.insideOf } : {}),
   });
 
   /** The masked fields that decide whether `rule` holds, for a caller who has
@@ -336,8 +372,11 @@ export function maskedRefusals(
       // The called operation's own gates admitted the other principal.
       forOther(owner, name, held) {
         const agg = at.aggregates.find((a) => a.name === owner);
-        const op = scope.operationOf(owner, name);
-        if (agg && op) save(unit, at, agg, op, "other", () => held);
+        if (!agg) return;
+        const op = name === undefined ? undefined : scope.operationOf(owner, name);
+        if (op || name === undefined)
+          forOthers.push({ unit, aggregate: agg, in: at, ...(op ? { op } : {}), held });
+        if (op) save(unit, at, agg, op, "other", () => held);
       },
       sent(context, record, from) {
         const target = contexts.find((c) => c.name === context);
@@ -394,5 +433,5 @@ export function maskedRefusals(
     const units = through.split(" ").map((key) => key.replace(/\(\)$/, ""));
     if (!units.some((unit) => found.has(keyOf({ ...refusal, unit })))) add(refusal);
   }
-  return { found: [...found.values()], waived };
+  return { found: [...found.values()], waived, forOthers };
 }

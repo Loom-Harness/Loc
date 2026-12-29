@@ -1180,6 +1180,36 @@ system P {
   } }
 }`,
   // A permission query that leaves out an argument a gate reads.
+  // An operation calls another whose gate is judged at the call: it looks a row up, and
+  // it is not in what `can` answers.
+  "loom.called-operation-gate-invalid": orderOps(
+    "operation p(l: string) requires exists Shelf as k where k.label == l { total := 1 }\n" +
+      "      operation q(l: string) { if total > 1 { p(l) } }\n    }\n" +
+      "    aggregate Shelf has crud {\n      label: string",
+  ),
+  "loom.called-operation-gate-not-in-can": orderOps(
+    'operation p() requires name == "a" { total := 1 }\n' +
+      "      operation q(n: int) when total > 0 { if n > 1 { p() } }",
+  ),
+  // A listener's command runs an operation that may call one gated on a role.
+  "loom.called-operation-gate-refuses": `
+system P {
+  roles { chief }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D { context C has handlers {
+    event Ping { o: Order id }
+    aggregate Order has crud {
+      n: int
+      operation lift(to: int) requires currentUser.role == chief { n := to }
+      operation maybe(to: int) { if to > 5 { lift(to) } }
+      operation ping() { emit Ping { o: id } }
+    }
+    command Mk { o: Order id }
+    commandHandler DoMk(c: Mk) { let x = Order.get(c.o)  x.maybe(7) }
+    workflow W { o: Order id  create(e: Ping) by e.o { send Mk { o: e.o } } }
+  } }
+}`,
   "loom.can-args": `
 system S {
   subdomain D { context Orders has handlers {
@@ -3385,6 +3415,10 @@ system S {
   deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
+  "loom.operation-call-placement": orderOps(
+    "private operation p(): int { total := 1\n return 2 }\n" +
+      "      operation q() when p() > 1 { total := 3 }",
+  ),
   "loom.operation-self-call": orderOps("operation p() { p() }"),
 
   // The expression type-checker's own refusals: the two operator arms, the
@@ -4604,9 +4638,6 @@ testCase T12 verifies R12 { covers: [ D.C.Order.ship ] }`,
   // the read-path find/projection gate (`repository.ts`) and the handler-body
   // statement (`types.ts`) — share this code, so one fixture covers the family.
   "loom.requires-not-bool": orderOps("operation p() requires name { total := total + 1 }"),
-  "loom.requires-private-operation": orderOps(
-    "private operation p() requires true { total := total + 1 }",
-  ),
 
   // `display`/`inspect` are reserved derived names that only mean something on
   // an aggregate — on a value object they are rejected.

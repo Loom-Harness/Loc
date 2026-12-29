@@ -1,5 +1,5 @@
 import type { RuleUse } from "../../util/rule-use.js";
-import type { ExprIR, VariantArmBinding, VariantSubject } from "./expr.js";
+import type { CalledOperation, ExprIR, VariantArmBinding, VariantSubject } from "./expr.js";
 import type { MessageIR } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 
@@ -20,11 +20,18 @@ export type StmtIR = (
        *  is not the operation's own exposure gate (`validateDefaultDeny`) and
        *  not a client-evaluable action gate. */
       maskWriteOf?: string;
+      /** The gate runs only when the request carries the field: a merge-patch update
+       *  whose every write of it is the one `patch(…)` makes. */
+      maskWriteIfSent?: true;
       /** Set on the gate enrichment prepends where a `requires` or `when` looks
        *  a row up by a `mask unless` field (`withLookupGates`, the same file).
        *  It answers who may ask, not who may act, so it is no exposure gate
        *  either. */
       maskLookup?: true;
+      /** Set on the gate of an operation the body calls, judged ahead of the body
+       *  (`src/ir/enrich/called-gates.ts`): that operation's name.  It is no exposure
+       *  gate of this one. */
+      calledOp?: string;
     }
   | { kind: "let"; name: string; expr: ExprIR; type: TypeIR }
   | ({
@@ -80,6 +87,8 @@ export type StmtIR = (
        *  of the target sibling operation (see the ExprIR `call` node's
        *  `targetPrivate`).  Absent (⇒ public) for `function` and the rest. */
       targetPrivate?: boolean;
+      /** Populated when `target === "private-operation"`, by enrichment. */
+      called?: CalledOperation;
     }
   /**
    * Bare expression-statement.  Used when a chained call like

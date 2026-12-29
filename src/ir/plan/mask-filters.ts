@@ -112,6 +112,7 @@ export function secretFilters(
         const owner = o ?? over;
         return owner === undefined ? undefined : own.functionOf(owner, n);
       },
+      insideOf: own.insideOf,
     };
     const label = labelOf(e, scope, (x, l) => waived.set(x, [...l.keys()]));
     for (const via of secretsIn(label)) add({ unit, via, by: "filter" });

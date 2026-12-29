@@ -26,6 +26,7 @@ import {
   NOBODY,
   partMemberKey,
   revealing,
+  valueObjectName,
 } from "./mask-flow.js";
 
 const BOOL: TypeIR = { kind: "primitive", name: "bool" };
@@ -97,6 +98,26 @@ export function allMaskPredicates(agg: MaskSource, hides?: Hides): Map<string, E
   return new Map([...partMaskPredicates(agg, hides), ...maskedReadPredicates(agg, hides)]);
 }
 
+/** The hidden members inside the value object `name`, which `agg` lists as a part, and
+ *  inside the ones it holds. */
+function insideValue(
+  agg: MaskSource,
+  masks: ReadonlyMap<string, ExprIR>,
+  name: string,
+  around: readonly string[] = [],
+): Label {
+  if (around.includes(name)) return new Map();
+  const prefix = partMemberKey(name, "");
+  const own = [...masks]
+    .filter(([key]) => key.startsWith(prefix))
+    .map(([key, pred]) => hiddenMember(name, key.slice(prefix.length), pred));
+  const held = (agg.parts?.find((p) => p.name === name)?.fields ?? []).flatMap((f) => {
+    const inner = valueObjectName(f.type);
+    return inner === undefined ? [] : [...insideValue(agg, masks, inner, [...around, name])];
+  });
+  return new Map([...own, ...held]);
+}
+
 /** The label scope of `agg`'s own expressions (`labelOf`). */
 export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): FlowScope {
   return {
@@ -108,6 +129,7 @@ export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): 
       (part === undefined ? agg : agg.parts?.find((p) => p.name === part))?.functions.find(
         (fn) => fn.name === name,
       ),
+    insideOf: (name) => insideValue(agg, masks, name),
   };
 }
 

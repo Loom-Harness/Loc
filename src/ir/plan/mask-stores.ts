@@ -22,7 +22,12 @@ import {
   partMemberKey,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
-import { existsReadGates, exposedLookups, readGatesOf } from "../enrich/mask-gates.js";
+import {
+  acceptedChoices,
+  existsReadGates,
+  exposedLookups,
+  readGatesOf,
+} from "../enrich/mask-gates.js";
 import type {
   ApplyIR,
   BoundedContextIR,
@@ -97,11 +102,14 @@ export interface Exposure {
   /** It answers a rule about the field that takes the value (an event log, a
    *  broker), whatever the value was computed from. */
   asked: boolean;
+  /** The masked fields it lets the caller choose a write of. */
+  chosen: readonly string[];
   origin?: OriginRef;
 }
 
 const FOLLOWED = "followed";
 const NO_WRITE = "writes nothing";
+const WITH_ITS_BODY = "read with the body it guards";
 const LISTED_AGAIN = "listed again under the entry point that declares it";
 const NOT_AT_RUN_TIME = "runs in no request";
 const MIGRATION = "a migration declares it, outside every context (`migrationCopies`)";
@@ -144,7 +152,7 @@ const STORES: Record<BodyKind, typeof FOLLOWED | { not: string }> = {
   "context-filter": { not: NO_WRITE },
   "write-scope": { not: NO_WRITE },
   "save-precondition": { not: NO_WRITE },
-  "observer-guard": { not: NO_WRITE },
+  "observer-guard": { not: WITH_ITS_BODY },
   "read-observer-guard": { not: NO_WRITE },
   "find-gate": { not: NO_WRITE },
   "find-filter": { not: NO_WRITE },
@@ -213,8 +221,19 @@ function follow(ctx: BoundedContextIR, scope: MaskScope) {
         if (l.size > 0 || !waived.has(e)) waived.set(e, l);
       },
     };
-    if (b.form === "stmts") followStores({ stmts: b.stmts }, owner, scope, sinks);
-    else if (b.form === "workflow") {
+    // An observer writes only where its guard holds, so what it writes tells the guard.
+    const guard = b.kind === "observer" ? b.decl.guard : undefined;
+    if (b.form === "stmts" && guard)
+      followStores(
+        { stmts: [{ kind: "if", cond: guard, thenBody: [...b.stmts] }] },
+        owner,
+        scope,
+        sinks,
+      );
+    else if (b.form === "stmts") {
+      const op = b.kind === "operation" ? { op: b.decl } : {};
+      followStores({ stmts: b.stmts, ...op }, owner, scope, sinks);
+    } else if (b.form === "workflow") {
       const answers = "returnValue" in b.decl ? b.decl.returnValue : undefined;
       const body = { workflow: b.stmts, ...(answers ? { answers } : {}) };
       followStores(body, owner, scope, sinks);
@@ -250,7 +269,9 @@ export function maskedStores(
       if (TAKES[store.exit] === "field" && carries(field, pred)) continue;
       if (store.snapshot && recordsRows(store.owner, store.field)) continue;
       const target = store.field === undefined ? store.owner : `${store.owner}.${store.field}`;
-      const key = `${store.at ?? unit}>${target}<${via}`;
+      // What a new row is given is told of once, where it is made, and not where its
+      // `create` puts it.
+      const key = `${store.fresh ? unit : (store.at ?? unit)}>${target}<${via}`;
       if (out.has(key)) continue;
       const carriable = TAKES[store.exit] === "field";
       const secret = revealsToNobody(pred);
@@ -259,7 +280,11 @@ export function maskedStores(
       out.set(key, { exit: store.exit, unit: store.at ?? unit, target, via, carriable, secret });
     }
   }
-  return [...out.values()];
+  // That there is an event or a row tells no more than a field of it does.
+  const told = new Set([...out.values()].map((l) => `${l.unit}>${l.target}<${l.via}`));
+  const byField = (l: MaskedStore): boolean =>
+    [...told].some((k) => k.startsWith(`${l.unit}>${l.target}.`) && k.endsWith(`<${l.via}`));
+  return [...out.values()].filter((l) => l.target.includes(".") || !l.carriable || !byField(l));
 }
 
 // ── Lineage ──────────────────────────────────────────────────────────────────
@@ -372,7 +397,14 @@ export function migrationCopies(loom: LoomModel): { stores: MaskedStore[]; expos
       store: () => {},
       accept: (e, waived) => {
         const at = e.origin ? { origin: e.origin } : {};
-        accepted.set(e, { source, waives: [...waived.keys()], rows: [], asked: false, ...at });
+        accepted.set(e, {
+          source,
+          waives: [...waived.keys()],
+          rows: [],
+          asked: false,
+          chosen: [],
+          ...at,
+        });
       },
     });
     const taker = maskScope(to.ctx, contexts);
@@ -676,6 +708,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);
   const asked = new Set<ExprIR>(maskedStateLoggedInClear(ctx, contextsOf(sys, ctx)).accepted);
   for (const m of sys ? brokerMasks(sys) : []) for (const w of m.writes) asked.add(w);
+  const chosen = acceptedChoices(ctx, contextsOf(sys, ctx));
   const out = new Map<ExprIR, Exposure>();
   forEachContextExpr(ctx, ({ expr, source }) => {
     if (!isExposed(expr) || out.has(expr)) return;
@@ -686,6 +719,7 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
       waives: waives.get(expr) ?? [],
       rows,
       asked: asked.has(expr),
+      chosen: chosen.get(expr) ?? [],
       ...at,
     });
   });

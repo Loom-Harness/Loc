@@ -56,6 +56,7 @@ import {
   liveHostedContexts,
   withReadsBeforeWrites,
 } from "../../enrich/builtin-hosting.js";
+import { type GateAtCall, gatesAtCalls } from "../../plan/called-operations.js";
 import { bodyGatePlan, callGates, createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { observerAppendTargets } from "../../plan/observers.js";
 import { claimOutsideCopy } from "../../plan/principal-copy.js";
@@ -73,6 +74,7 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type OperationIR,
   type PolicyReadGateIR,
   type SystemIR,
   type WorkflowStmtIR,
@@ -95,10 +97,81 @@ function gateExcludesSystem(e: ExprIR): boolean {
 /** The gate of `agg`'s `create` that never admits the system principal, if any.  An
  *  event-sourced aggregate's `create` is its first. */
 function createRefusingSystem(agg: AggregateIR): RequiresStmtIR | undefined {
-  const create =
-    canonicalCreate(agg) ?? (agg.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
-  return ladderGates(createLadder(create), "requires").find((g) => gateExcludesSystem(g.expr));
+  const create = createOf(agg);
+  if (!create) return undefined;
+  return [
+    ...ladderGates(createLadder(create), "requires"),
+    ...gatesAtCalls(agg, create).flatMap((c) => (c.certain ? [c.gate] : [])),
+  ].find((g) => gateExcludesSystem(g.expr));
 }
+
+const createOf = (agg: AggregateIR | undefined): OperationIR | undefined =>
+  canonicalCreate(agg) ?? (agg?.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+
+/** The gates judged at the calls inside the operation or `create` that `s` runs. */
+export function gatesInside(s: WorkflowStmtIR, ctx: BoundedContextIR): GateAtCall[] {
+  if (s.kind !== "op-call" && s.kind !== "factory-let") return [];
+  const agg = ctx.aggregates.find((a) => a.name === s.aggName);
+  const body = s.kind === "op-call" ? agg?.operations.find((o) => o.name === s.op) : createOf(agg);
+  return agg && body ? gatesAtCalls(agg, body) : [];
+}
+
+/** `Order.close()`, `Order.create()`: the act of `s` on an aggregate. */
+const actName = (s: WorkflowStmtIR): string =>
+  s.kind === "op-call" ? `${s.aggName}.${s.op}()` : "aggName" in s ? `${s.aggName}.create()` : "";
+
+/** A hint for each call inside an act of `statements` that may happen and whose gate `refuses`
+ *  the principal the act runs as. */
+export function hintRefusedInside(
+  statements: readonly WorkflowStmtIR[],
+  ctx: BoundedContextIR,
+  as: Runner,
+  seen: Set<string>,
+  diags: LoomDiagnostic[],
+): void {
+  for (const s of statements)
+    hintRefused(gatesInside(s, ctx), actName(s), as, seen, diags, {
+      source: `${ctx.name}/${as.entry}`,
+      origin: s.origin ?? ctx.origin,
+    });
+}
+
+/** Who runs an act, and what refuses them. */
+interface Runner {
+  entry: string;
+  principal: string;
+  refuses: (gate: ExprIR) => boolean;
+}
+
+function hintRefused(
+  gates: readonly GateAtCall[],
+  act: string,
+  as: Runner,
+  seen: Set<string>,
+  diags: LoomDiagnostic[],
+  at: Pick<LoomDiagnostic, "source" | "origin">,
+): void {
+  for (const { gate, of, certain } of gates) {
+    const key = `inside/${as.principal}/${act}/${of}`;
+    if (certain || seen.has(key) || !as.refuses(gate.expr)) continue;
+    seen.add(key);
+    diags.push({
+      severity: "warning",
+      code: "loom.called-operation-gate-refuses",
+      message: diagMessage("loom.called-operation-gate-refuses", {
+        entry: as.entry,
+        act,
+        called: of,
+        gate: gateAsWritten(gate.source),
+        principal: as.principal,
+      }),
+      ...at,
+    });
+  }
+}
+
+const certainInside = (s: WorkflowStmtIR, ctx: BoundedContextIR): RequiresStmtIR[] =>
+  gatesInside(s, ctx).flatMap((c) => (c.certain ? [c.gate] : []));
 
 /** Visit every statement of a reactor body, at any depth. */
 function eachStmt(statements: readonly WorkflowStmtIR[], visit: (s: WorkflowStmtIR) => void) {
@@ -176,7 +249,7 @@ export function sentGates(record: string, ctx: BoundedContextIR): SentGate[] {
     if ("aggName" in s) {
       for (const g of plan.beforeRead(s)) gates.push(asWritten(g, s.aggName, ctx));
     }
-    gates.push(...callGates(s, ctx, "request"));
+    gates.push(...callGates(s, ctx, "request"), ...certainInside(s, ctx));
   });
   return gates;
 }
@@ -271,8 +344,19 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
       const agg = ctx.aggregates.find((a) => a.name === aggregate);
       if (!agg || seen.has(key)) continue;
       seen.add(key);
+      const at = { source: `${ctx.name}/seed ${seed.dataset}`, origin: ctx.origin };
       const refused = createRefusingSystem(agg);
-      if (!refused) continue;
+      if (!refused) {
+        const create = createOf(agg);
+        const as = {
+          entry: `seed ${seed.dataset}`,
+          principal: "the system principal",
+          refuses: gateExcludesSystem,
+        };
+        if (create)
+          hintRefused(gatesAtCalls(agg, create), `${aggregate}.create()`, as, seen, diags, at);
+        continue;
+      }
       diags.push({
         severity: "error",
         code: "loom.seed-gate-unsatisfiable",
@@ -281,8 +365,7 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
           aggregate,
           gate: gateAsWritten(refused.source),
         }),
-        source: `${ctx.name}/seed ${seed.dataset}`,
-        origin: ctx.origin,
+        ...at,
       });
     }
   }
@@ -399,6 +482,11 @@ export function validateReactorGates(
           source: `${ctx.name}/${wf.name}`,
         });
       };
+      const asSystem = {
+        entry: wf.name,
+        principal: "the system principal",
+        refuses: gateExcludesSystem,
+      };
       const asUser = sentAsUser(body.statements);
       const asCause = sentAsUser(body.statements, "cause");
       /** The references `s` saves, as the system principal, that another
@@ -445,6 +533,7 @@ export function validateReactorGates(
               );
             }
             for (const b of sentStatements(s.record, target)) reportReferences(b, target);
+            hintRefusedInside(sentStatements(s.record, target), target, asSystem, reported, diags);
           }
           if (asCause.has(s) && s.context === ctx.name) {
             for (const gate of sentGates(s.record, ctx)) {
@@ -464,6 +553,10 @@ export function validateReactorGates(
             }
           }
           return;
+        }
+        hintRefusedInside([s], ctx, asSystem, reported, diags);
+        for (const g of certainInside(s, ctx)) {
+          if (gateExcludesSystem(g.expr)) report(`what ${actName(s)} calls`, g.source);
         }
         if (s.kind !== "op-call") return;
         const op = ctx.aggregates

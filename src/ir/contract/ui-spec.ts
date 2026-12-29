@@ -174,6 +174,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     callKind: oneOf(UI_CALL_KINDS, "a UI body calls no domain code"),
     wfScope: deny("a workflow helper never ships to a frontend"),
     targetPrivate: deny("a private operation never ships to a frontend"),
+    called: deny("a UI body calls no domain code"),
     resourceOp: record<ResourceOp>("ResourceOp", {
       resourceName: keep,
       resourceKind: keep,
@@ -227,7 +228,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
   list: { elements: exprs, elementType: typeRule, origin: drop },
   "authz-filter": { deny: "a capability filter never ships to a frontend" },
   exists: { deny: DOMAIN_READ },
-  paren: { inner: expr, can: drop, exposed: drop, origin: drop },
+  paren: { inner: expr, can: drop, typed: drop, exposed: drop, origin: drop },
   unary: { op: keep, operand: expr, origin: drop },
   binary: {
     op: keep,
@@ -289,7 +290,9 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
     expr,
     source: keep,
     maskWriteOf: deny("mask enforcement is server-side"),
+    maskWriteIfSent: deny("mask enforcement is server-side"),
     maskLookup: deny("mask enforcement is server-side"),
+    calledOp: deny("a called operation's gate is judged server-side"),
     origin: drop,
   },
   let: { name: keep, expr, type: typeRule, origin: drop },
@@ -330,6 +333,7 @@ const stmtRule: Rule = union<StmtIR>("StmtIR", {
         throw new FrontendContractError(at, "a private operation never ships to a frontend");
       return v;
     },
+    called: deny("a UI body calls no domain code"),
     origin: drop,
   },
   expression: { expr, origin: drop },

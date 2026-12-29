@@ -28,6 +28,8 @@
 [object].absent
 [object].withCopy — only where the author wrote `x with { … }`, which a frozen target refuses
 [paren].can
+[paren].can.called — only where the operation leads with the gate of one it calls
 [paren].can.row
 [paren].exposed
+[paren].typed — only on an argument put in the place of a parameter, in the gate of a called operation
 [ref].type

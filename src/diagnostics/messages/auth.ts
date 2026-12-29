@@ -107,11 +107,6 @@ export const messages = {
       ? `policy function '${p.name}' expects ${p.want} argument${p.want2}; reference it as '${p.name}(…)'.`
       : `policy function '${p.name}' expects ${p.want} argument${p.want2}, but ${p.got} ${p.got2} supplied.`,
 
-  // The three "modifier on a PRIVATE operation" warnings.  They stay three
-  // codes because each names a different thing the private operation loses;
-  // the shared half ("no HTTP entry point") is the reason, not the rule.
-  "loom.requires-private-operation": (p: { name: unknown }) =>
-    `'requires' has no effect on private operation '${p.name}' — it has no HTTP entry point, so no authorization gate is emitted.`,
   // ONE code for the `requires` gate at all five sites that used to word it
   // separately — the operation gate (`statements.ts`), the in-body `requires`
   // statement (`statements.ts` and the workflow/handler twin in `types.ts`),
@@ -367,6 +362,15 @@ export const messages = {
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
     `predicate, or drop the field from the key.`,
+  "loom.field-mask-unique-oracle#written": (p: {
+    name: unknown;
+    field: unknown;
+    writer: unknown;
+  }) =>
+    `'${p.writer}' writes a member of a \`unique\` key of '${p.name}' that has the \`mask unless\` field ` +
+    `'${p.field}' in it, so it answers 409 when another row holds the same values, which tells a value ` +
+    `the caller cannot read. Gate it with a \`requires\` that includes the mask predicate, or drop the ` +
+    `field from the key.`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>

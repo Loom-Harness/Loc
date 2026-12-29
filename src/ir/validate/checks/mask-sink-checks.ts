@@ -22,12 +22,12 @@
 //     delivery inside one deployable is unaffected;
 //   - loom.field-mask-unique-oracle — a `unique` key over a masked field makes
 //     an ungated create answer 409 for a value that exists, an existence
-//     oracle on the hidden value.  A create gated by the mask predicate itself
+//     oracle on the hidden value, and so does an operation that writes any
+//     member of the key.  One gated by the mask predicate itself
 //     is not an oracle (the caller who cannot read it is refused first).
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
-import { conjoins } from "../../enrich/mask-gates.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
 import { maskedRefusals } from "../../plan/mask-refusals.js";
@@ -43,6 +43,7 @@ import {
   migrationCopies,
   unservedLineageInputs,
 } from "../../plan/mask-stores.js";
+import { uniqueOracles } from "../../plan/mask-unique.js";
 import { projectionMaskReads } from "../../plan/projection-mask-reads.js";
 import { maskedRowPredicates } from "../../plan/row-predicate-masks.js";
 import type {
@@ -53,12 +54,9 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { loweredUniqueKey } from "../../types/lowered.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
-import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { fieldMask } from "../../util/mask-of.js";
-import { lifecycleGates } from "../../util/op-gates.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { isNeverRead } from "../../util/wire-access.js";
@@ -188,27 +186,18 @@ export function validateMaskSinks(
       source,
     });
   }
-  for (const agg of ctx.aggregates) {
-    const masked = new Map(agg.fields.filter(fieldMask).map((f) => [f.name, f] as const));
-    if (masked.size === 0) continue;
-    const createGates = lifecycleGates(canonicalCreate(agg));
-    const reported = new Set<string>();
-    for (const uk of agg.uniqueKeys ?? []) {
-      for (const col of loweredUniqueKey(uk).columns) {
-        const f = masked.get(col);
-        const mask = f && fieldMask(f);
-        if (!f || !mask || reported.has(col) || createGates.some((g) => conjoins(g.expr, mask)))
-          continue;
-        reported.add(col);
-        diags.push({
-          severity: "error",
-          code: "loom.field-mask-unique-oracle",
-          message: diagMessage("loom.field-mask-unique-oracle", { name: agg.name, field: col }),
-          source: `${ctx.name}/${agg.name}.${col}`,
-          origin: f.origin,
-        });
-      }
-    }
+  for (const { aggregate, field, writer, origin } of uniqueOracles(ctx, contexts)) {
+    const name = aggregate;
+    diags.push({
+      severity: "error",
+      code: "loom.field-mask-unique-oracle",
+      message:
+        writer === undefined
+          ? diagMessage("loom.field-mask-unique-oracle", { name, field })
+          : diagMessage("loom.field-mask-unique-oracle#written", { name, field, writer }),
+      source: `${ctx.name}/${name}.${field}`,
+      origin,
+    });
   }
 }
 
@@ -404,6 +393,14 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
         ...at,
       });
     }
+    if (e.chosen.length > 0) {
+      diags.push({
+        severity: "warning",
+        code: "loom.mask-exposed",
+        message: diagMessage("loom.mask-exposed#chosen", { fields: e.chosen.join("', '") }),
+        ...at,
+      });
+    }
     if (e.waives.length > 0 || e.asked) {
       diags.push({
         severity: "warning",
@@ -414,7 +411,7 @@ function reportExposures(found: readonly Exposure[], diags: LoomDiagnostic[]): v
             : diagMessage("loom.mask-exposed#asked"),
         ...at,
       });
-    } else if (e.rows.length === 0) {
+    } else if (e.rows.length === 0 && e.chosen.length === 0) {
       diags.push({
         severity: "error",
         code: "loom.mask-exposed-nothing",
