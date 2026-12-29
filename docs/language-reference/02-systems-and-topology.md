@@ -170,7 +170,7 @@ deployable api { platform: node  contexts: [Billing, Sales]  … }
 - **An aggregate, workflow, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
 - **Only node and React tell them apart.** A frozen target refuses the model (`loom.target-frozen-unsupported`).
 
-**Rows stored before the second event was declared** have the bare type `Placed`. The relay delivers such a row under its new name where only one event can be meant. Where both can be, it parks the row, and the log line `event_dead_lettered` names the event and the candidates. No context lists it as its dead letter, because the row does not say whose gate and masks apply. The operator does:
+**A stored row keeps its event when the names change.** Once the second `Placed` is gone, a row stored as `Sales.Placed` is delivered, listed and retried as `Placed`. A row stored before the second event was declared has the bare type `Placed`. The relay delivers such a row under its new name where only one event can be meant. Where both can be, it parks the row, and the log line `event_dead_lettered` names the event and the candidates. No context lists it as its dead letter, because the row does not say whose gate and masks apply. The operator does:
 
 ```bash
 node dist/dead-letters.js list                                          # "event": "Placed", "one_of": ["Billing.Placed", "Sales.Placed"]

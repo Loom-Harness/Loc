@@ -1,18 +1,20 @@
 // Two contexts each raise a `Placed` and a `Voided`.  `Bills` hears one `Placed`,
 // `Marks` one `Voided`,
 // `Both` hears the two, and nothing hears or carries `Sales.Voided`, so it is
-// never stored.  `namesake-rows.mjs` stores rows as the app wrote them before the
-// second context declared its events.
+// never stored.  `Settled` is one context's alone.  `namesake-rows.mjs` stores rows as
+// the app wrote them before the second context declared its events, and while a
+// second `Settled` was there.
 system NamesakeRows {
   subdomain T {
     context Billing has handlers {
       published event Placed { ref: Bill id }
       published event Voided { ref: Bill id }
-      channel Bus { carries: [Placed, Voided]  delivery: queue  retention: work }
+      published event Settled { ref: Bill id }
+      channel Bus { carries: [Placed, Voided, Settled]  delivery: queue  retention: work }
       aggregate Bill has crud, is optimisticallyConcurrent {
         n: int
         operation mark() { n := n + 1 }
-        operation place() { emit Placed { ref: id }  emit Voided { ref: id } }
+        operation place() { emit Placed { ref: id }  emit Voided { ref: id }  emit Settled { ref: id } }
       }
       command Mark { bill: Bill id }
       commandHandler Mark(cmd: Mark) {
@@ -24,9 +26,10 @@ system NamesakeRows {
         create(e: Voided) by e.ref { send Mark { bill: e.ref } }
       }
       projection Bills key: ref {
-        ref: Bill id  placed: int  voided: int
+        ref: Bill id  placed: int  voided: int  settled: int
         on(e: Placed) by e.ref { placed += 1 }
         on(e: Voided) by e.ref { voided += 1 }
+        on(e: Settled) by e.ref { settled += 1 }
       }
     }
     context Sales has handlers {

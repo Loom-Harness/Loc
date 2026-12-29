@@ -37,11 +37,9 @@ import { isFlattenedValueObject } from "../../../ir/plan/value-object-columns.js
 import type { EnrichedBoundedContextIR, ProjectionIR } from "../../../ir/types/loom-ir.js";
 import { isMaterializedProjection } from "../../../ir/types/loom-ir.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
-import { declaredEvent } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { WORK } from "./body-frame.js";
 import { foldRowProps, foldSeedLines } from "./fold-row-start.js";
-import { inTsTemplate } from "./inbox-builder.js";
 import { computedProjections } from "./read-locals.js";
 import { eachOn, onLines } from "./store-on-work.js";
 
@@ -393,17 +391,16 @@ function renderFold(a: {
         `await tx.update(${table}).set(state).where(own);`,
       ];
   const skipped = a.answers ? " false" : "";
-  const namesakes = a.p.handlers.some((h) => declaredEvent(h.event) !== h.event);
   const claimed = usingMikro
     ? [
         "    if (event.id !== undefined) {",
-        `      const claimed = await tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, a.tables, namesakes))}, [event.consumer, event.id]);`,
+        `      const claimed = await tx.execute(${JSON.stringify(inboxClaimSql("?", "?", true, a.tables))}, [event.consumer, event.id]);`,
         `      if (claimed.length === 0) return${skipped};`,
         "    }",
       ]
     : [
         "    if (event.id !== undefined) {",
-        `      const claimed = await tx.execute(${TS.sql}\`${inTsTemplate(inboxClaimSql("${event.consumer}", "${event.id}", true, a.tables, namesakes))}\`);`,
+        `      const claimed = await tx.execute(${TS.sql}\`${inboxClaimSql("${event.consumer}", "${event.id}", true, a.tables)}\`);`,
         `      if (claimed.rows.length === 0) return${skipped};`,
         "    }",
       ];

@@ -29,6 +29,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { mergedFrom } from "../util/merge-contexts.js";
+import { declaredEvent } from "../util/view-names.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldsDedupe } from "./projection-fold.js";
 import type { SystemTables } from "./system-tables.js";
@@ -44,15 +45,7 @@ export function inboxClaimSql(
   eventId: string,
   returning: boolean,
   tables: SystemTables,
-  /** Some event here is named with its context, beside a namesake: a claim made
-   *  while the event was the only one of its name has the consumer key without it,
-   *  and still counts. */
-  namesakes = false,
 ): string {
-  if (namesakes) {
-    const t = tables.ref("inbox");
-    return `insert into ${t} (consumer, event_id, received_at) select v.c, v.e, now() from (values (${consumer}::text, ${eventId}::text)) v(c, e) where not exists (select 1 from ${t} i where i.event_id = v.e and i.consumer = regexp_replace(v.c, '[.][^./]+([.][^./]+)$', '\\1')) on conflict do nothing${returning ? " returning event_id" : ""}`;
-  }
   return `insert into ${tables.ref("inbox")} (consumer, event_id, received_at) values (${consumer}, ${eventId}, now()) on conflict do nothing${returning ? " returning event_id" : ""}`;
 }
 
@@ -71,7 +64,9 @@ export type InboxConsumerKind = "fold" | "create" | "on";
  *  declare two `on` handlers for an event; a projection and a workflow's
  *  `create` starters may not).  Unique for every handler that can receive the
  *  same event id, and the same on every deployable that hosts the handler, so
- *  deployables sharing a database apply an event once between them. */
+ *  deployables sharing a database apply an event once between them.  The event is
+ *  its declared name, which a deployable that holds a namesake does not change: an
+ *  owner that hears two events of one name has one key, and no id is of both. */
 export function inboxConsumerKey(
   context: string,
   kind: InboxConsumerKind,
@@ -79,7 +74,7 @@ export function inboxConsumerKey(
   event: string,
   ordinal = 0,
 ): string {
-  return `${context}/${kind}/${owner}.${event}${ordinal > 0 ? `#${ordinal + 1}` : ""}`;
+  return `${context}/${kind}/${owner}.${declaredEvent(event)}${ordinal > 0 ? `#${ordinal + 1}` : ""}`;
 }
 
 /** The context that declares workflow or projection `owner`: one of those `ctx`

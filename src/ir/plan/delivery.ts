@@ -34,7 +34,8 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
-import { declaredEvent } from "../util/view-names.js";
+import { mergedFrom } from "../util/merge-contexts.js";
+import { declaredEvent, qualifiedEvent } from "../util/view-names.js";
 import type { BrokerBinding } from "./channel-bindings.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
@@ -319,87 +320,111 @@ export function parkUndestinedSql(tables: SystemTables): string {
   return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
 }
 
-/** What becomes of an undelivered row an event wrote while it was the only one of
- *  its name, now that the deployable names it with its context: `move` gives the
- *  row the name (and the destination that holds it), where its destination hears
- *  one event of the name; where it hears two, nothing says which the row is, so
- *  it is parked. */
-export interface BareRow {
+/** A name an undelivered row may hold for an event other than the one the
+ *  deployable gives it now.  An event is stored as `Placed` while it is the only
+ *  one of its name and as `Sales.Placed` beside another, and rows outlive the
+ *  change either way.  The one event of `to` is what the row is; where several
+ *  are, nothing says which, and it is parked. */
+export interface StoredName {
   readonly event: string;
-  /** Absent where a row names no destination (one row per event). */
+  /** The rows of this destination alone; absent for every row. */
   readonly destination?: string;
-  /** The events the row may be, with the destination of each. */
-  readonly to: readonly { readonly event: string; readonly destination?: string }[];
+  readonly to: readonly string[];
 }
 
-/** The bare rows `delivery` can meet, by event and destination. */
-export function bareRows(delivery: ReadonlyMap<string, readonly DeliveryRow[]>): BareRow[] {
-  const out = new Map<string, BareRow>();
-  for (const [event, rows] of delivery) {
+/** The other name of each event `rows` are written for.  A name with its context
+ *  is one event whatever the row's destination; a bare one is what its
+ *  destination hears. */
+export function storedNames(
+  rows: Iterable<{ readonly event: string; readonly destination?: string }>,
+  contexts: readonly BoundedContextIR[],
+): StoredName[] {
+  const homes = eventContexts(contexts);
+  const out = new Map<string, StoredName>();
+  for (const { event, destination } of rows) {
     const bare = declaredEvent(event);
-    if (bare === event) continue;
-    for (const { kind, destination } of rows) {
-      const was =
-        kind === "channel" ? destination : destination.replace(`.${event}`, () => `.${bare}`);
-      const key = `${bare} ${was}`;
-      const to = out.get(key)?.to ?? [];
-      if (to.some((x) => x.event === event && x.destination === destination)) continue;
-      out.set(key, { event: bare, destination: was, to: [...to, { event, destination }] });
-    }
+    const home = homes.get(event);
+    if (home === undefined) throw new Error(`no context declares the stored event '${event}'`);
+    const was: Omit<StoredName, "to"> =
+      bare === event
+        ? { event: qualifiedEvent(home, event) }
+        : { event: bare, ...(destination === undefined ? {} : { destination }) };
+    const key = JSON.stringify(was);
+    out.set(key, { ...was, to: [...new Set([...(out.get(key)?.to ?? []), event])] });
   }
   return [...out.values()];
 }
 
-/** The same for a store that writes one row per event. */
-export function bareEventRows(events: Iterable<string>): BareRow[] {
-  const out = new Map<string, BareRow>();
-  for (const event of events) {
-    const bare = declaredEvent(event);
-    if (bare !== event)
-      out.set(bare, { event: bare, to: [...(out.get(bare)?.to ?? []), { event }] });
-  }
-  return [...out.values()];
+/** The same of all a deployable stores: a row per destination (`delivery`), or per
+ *  event of `durable` on MikroORM. */
+export const deployableStoredNames = (
+  delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
+  durable: ReadonlySet<string>,
+  usingMikro: boolean,
+  contexts: readonly BoundedContextIR[],
+): StoredName[] =>
+  storedNames(
+    usingMikro ? [...durable].map((event) => ({ event })) : [...delivery.values()].flat(),
+    contexts,
+  );
+
+/** The context of every event `hosted` declare or reach, by the name it has. */
+function eventContexts(hosted: readonly BoundedContextIR[]): ReadonlyMap<string, string> {
+  const contexts = hosted.flatMap(mergedFrom);
+  const own = contexts.flatMap((c) => c.events.map((e) => [e.name, c.name] as const));
+  const reached = contexts.flatMap((c) =>
+    (c.foreignTypes ?? []).flatMap((f) => f.events.map((e) => [e.name, f.context] as const)),
+  );
+  return new Map([...reached, ...own]);
 }
 
 const sqlText = (s: string): string => `'${s.replaceAll("'", "''")}'`;
 
-/** The statement that settles `row`'s undelivered rows, run before a pick.  It
- *  answers the rows it parked, for the log. */
-export function settleBareRowsSql(row: BareRow, tables: SystemTables): string {
-  const owed = [
-    `type = ${sqlText(row.event)}`,
-    ...(row.destination === undefined ? [] : [`destination = ${sqlText(row.destination)}`]),
-    "dispatched_at is null",
+/** The statements that settle the undelivered rows stored under another name, run
+ *  before a pick.  One gives every row that is one event the name it has now, a
+ *  parked row too, so a list or a retry finds it; each other one parks the rows of
+ *  one name and answers them, for the log. */
+export function settleStoredNamesSql(names: readonly StoredName[], tables: SystemTables): string[] {
+  const t = tables.ref("outbox");
+  const one = names.filter((n) => n.to.length === 1);
+  const byDestination = one.some((n) => n.destination !== undefined);
+  const listed = one.map((n) => {
+    const destination = n.destination === undefined ? "null" : sqlText(n.destination);
+    return `(${[sqlText(n.event), sqlText(n.to[0]!), ...(byDestination ? [`${destination}::text`] : [])].join(", ")})`;
+  });
+  const renamed = [
+    `update ${t} d set type = m.event, payload = jsonb_set(d.payload, '{type}', to_jsonb(m.event))`,
+    `from (values ${listed.join(", ")}) m(was, event${byDestination ? ", destination" : ""})`,
+    "where d.type = m.was and d.dispatched_at is null",
+    ...(byDestination ? ["and (m.destination is null or d.destination = m.destination)"] : []),
+  ].join(" ");
+  return [
+    ...(one.length === 0 ? [] : [renamed]),
+    ...ambiguousNames(names).map(
+      (n) =>
+        `update ${t} set dead_at = now(), last_error = ${sqlText(ambiguousReason(n))} where ${rowsOf(n)} and dispatched_at is null and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`,
+    ),
   ];
-  const [to, other] = row.to;
-  if (to && !other) {
-    const set = [
-      `type = ${sqlText(to.event)}`,
-      `payload = jsonb_set(payload, '{type}', to_jsonb(${sqlText(to.event)}::text))`,
-      ...(to.destination === undefined ? [] : [`destination = ${sqlText(to.destination)}`]),
-    ];
-    return `update ${tables.ref("outbox")} set ${set.join(", ")} where ${owed.join(" and ")}`;
-  }
-  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(ambiguousReason(row))} where ${owed.join(" and ")} and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`;
 }
 
-const ambiguousReason = (row: BareRow): string =>
-  `'${row.event}' is one of ${row.to.map((x) => x.event).join(", ")}: the row does not say which`;
+const ambiguousReason = (n: StoredName): string =>
+  `'${n.event}' is one of ${n.to.join(", ")}: the row does not say which`;
+
+const rowsOf = (n: StoredName): string =>
+  [
+    `type = ${sqlText(n.event)}`,
+    ...(n.destination === undefined ? [] : [`destination = ${sqlText(n.destination)}`]),
+  ].join(" and ");
 
 /** The rows a relay parks because their name is two events' now.  No context lists
  *  one as its dead letter, whoever's tenant it has: which context's gate and masks
  *  apply is just what nobody knows.  The operator does. */
-export const ambiguousRows = (rows: readonly BareRow[]): BareRow[] =>
-  rows.filter((r) => r.to.length > 1);
+export const ambiguousNames = (names: readonly StoredName[]): StoredName[] =>
+  names.filter((n) => n.to.length > 1);
 
-/** The predicate that finds `row`'s parked rows. */
-export const ambiguousParkedSql = (row: BareRow): string =>
-  [
-    `type = ${sqlText(row.event)}`,
-    row.destination === undefined
-      ? "destination is null"
-      : `destination = ${sqlText(row.destination)}`,
-  ].join(" and ");
+/** The predicate that finds the parked rows of `n`. */
+export const ambiguousParkedSql = (n: StoredName): string =>
+  [rowsOf(n), ...(n.destination === undefined ? ["destination is null"] : [])].join(" and ");
 
 /** The parked rows of each listener, for the parked-count metric.  Across
  *  tenants: the metric carries no tenant. */
@@ -502,26 +527,35 @@ export function tenantBoundDestinations(
   rows: ReadonlyMap<string, readonly DeliveryRow[]>,
   contexts: readonly BoundedContextIR[],
 ): ReadonlyMap<string, string> {
-  const bound = new Map<string, string>();
-  for (const list of rows.values()) {
-    for (const row of list) {
-      const sub = row.subscription;
-      if (row.kind !== "listener" || !sub || sub.projection) continue;
-      const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
-      if (!wf) continue;
-      // A starter runs the workflow's `on` reactors of its event too.
-      const reactors = (wf.subscriptions ?? []).filter((o) => o.event === sub.event);
-      if (sub.trigger === "create" && reactors.length > 0) continue;
-      // Two handlers for one event are two listeners: neither is read here.
-      if (sub.trigger === "on" && reactors.length > 1) continue;
-      const statements = subscriptionHandler(wf, sub)?.statements;
-      const only = statements?.length === 1 ? statements[0] : undefined;
-      if (only?.kind !== "with-tenant") continue;
-      const org = only.org;
-      if (org.kind !== "member" || org.receiver.kind !== "ref" || org.receiver.name !== sub.param)
-        continue;
-      bound.set(row.destination, org.member);
-    }
+  // Two events of one declared name share a destination, so each says.
+  const fields = new Map<string, Set<string | undefined>>();
+  for (const row of [...rows.values()].flat()) {
+    const known = fields.get(row.destination) ?? new Set();
+    fields.set(row.destination, known.add(tenantField(row, contexts)));
   }
-  return bound;
+  return new Map(
+    [...fields].flatMap(([destination, [field, ...others]]) =>
+      field === undefined || others.length > 0 ? [] : [[destination, field] as const],
+    ),
+  );
+}
+
+/** The event field that names the one tenant the listener of `row` works in. */
+function tenantField(row: DeliveryRow, contexts: readonly BoundedContextIR[]): string | undefined {
+  const sub = row.subscription;
+  if (row.kind !== "listener" || !sub || sub.projection) return undefined;
+  const wf = contexts.flatMap((c) => c.workflows).find((w) => w.name === sub.workflow);
+  if (!wf) return undefined;
+  // A starter runs the workflow's `on` reactors of its event too.
+  const reactors = (wf.subscriptions ?? []).filter((o) => o.event === sub.event);
+  if (sub.trigger === "create" && reactors.length > 0) return undefined;
+  // Two handlers for one event are two listeners: neither is read here.
+  if (sub.trigger === "on" && reactors.length > 1) return undefined;
+  const statements = subscriptionHandler(wf, sub)?.statements;
+  const only = statements?.length === 1 ? statements[0] : undefined;
+  if (only?.kind !== "with-tenant") return undefined;
+  const org = only.org;
+  return org.kind === "member" && org.receiver.kind === "ref" && org.receiver.name === sub.param
+    ? org.member
+    : undefined;
 }

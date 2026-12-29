@@ -10,18 +10,16 @@ import { renderModuleExpr } from "../../../../generator/typescript/render-module
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
-  type BareRow,
-  bareEventRows,
-  bareRows,
   DELIVERY_ENVELOPE,
   type DeliveryRow,
   deliveryClaimByIdSql,
   deliveryPickSql,
+  deployableStoredNames,
   frameDestination,
   type ListenerOrderKey,
   parkedCountSql,
   parkUndestinedSql,
-  settleBareRowsSql,
+  settleStoredNamesSql,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
@@ -200,6 +198,10 @@ export function emitOutboxMachinery(
   /** The events the broker consumer writes listener rows for. */
   queued: ReadonlySet<string> = new Set(),
 ): string[] {
+  const settle = settleStoredNamesSql(
+    deployableStoredNames(delivery, durable, usingMikro, contexts),
+    tables,
+  );
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
   // tenants keeps the origin it was raised with (`crossOrgEmits`).
@@ -273,14 +275,7 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(
-      ...emitMikroOutboxMachinery(
-        captured,
-        redeliver,
-        settles,
-        bareEventRows(durable).map((r) => settleBareRowsSql(r, tables)),
-      ),
-    );
+    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles, settle));
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
@@ -327,7 +322,7 @@ export function emitOutboxMachinery(
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
       tenantBoundDestinations(delivery, contexts),
-      bareRows(delivery),
+      settle,
     ),
   );
   return out;
@@ -499,8 +494,14 @@ function relayIsolations(
  *  transaction (a level is fixed when a transaction begins), so that pick ends
  *  without delivering and the one row is re-claimed by id in a transaction
  *  opened at the level, where it is delivered and settled the same way. */
-const logParkedBareRows = (settled: string): string[] => [
-  `      for (const settle of SETTLE_BARE_ROWS) {`,
+const settleNamesConst = (statements: readonly string[]): string[] => [
+  `/** An event has its context in its name while another here has the same one: rows`,
+  ` *  stored before that changed get the name it has now. */`,
+  `const SETTLE_STORED_NAMES = ${JSON.stringify(statements)};`,
+];
+
+const settleStoredNames = (settled: string): string[] => [
+  `      for (const settle of SETTLE_STORED_NAMES) {`,
   `        for (const row of ${settled}) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...row });`,
   `      }`,
 ];
@@ -514,7 +515,8 @@ function emitDeliveryRelay(
   entersTenants: boolean,
   /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
   tenantBound: ReadonlyMap<string, string>,
-  bare: readonly BareRow[],
+  /** The statements for the rows stored under another name of their event. */
+  settleNames: readonly string[],
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -528,11 +530,7 @@ function emitDeliveryRelay(
   out.push(``);
   out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1", tables))};`);
   out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql(tables))};`);
-  if (bare.length > 0)
-    out.push(
-      `/** Rows written before an event here had a namesake. */`,
-      `const SETTLE_BARE_ROWS = ${JSON.stringify(bare.map((r) => settleBareRowsSql(r, tables)))};`,
-    );
+  if (settleNames.length > 0) out.push(...settleNamesConst(settleNames));
   const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
   if (pinned.length > 0) {
     out.push(
@@ -657,8 +655,8 @@ function emitDeliveryRelay(
     ),
   );
   out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
-  if (bare.length > 0)
-    out.push(...logParkedBareRows(`(await db.execute(${T.sql}.raw(settle))).rows`));
+  if (settleNames.length > 0)
+    out.push(...settleStoredNames(`(await db.execute(${T.sql}.raw(settle))).rows`));
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
@@ -737,8 +735,8 @@ function emitMikroOutboxMachinery(
   captured: string,
   redeliver: (indent: string) => string[],
   settles: boolean,
-  /** The statements for rows written before an event here had a namesake. */
-  bare: readonly string[],
+  /** The statements for the rows stored under another name of their event. */
+  settleNames: readonly string[],
 ): string[] {
   const ROW = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
   const [settle, settled] = settlingUnit(settles);
@@ -791,13 +789,7 @@ function emitMikroOutboxMachinery(
     `  };`,
     `}`,
     ``,
-    ...(bare.length === 0
-      ? []
-      : [
-          `/** Rows written before an event here had a namesake. */`,
-          `const SETTLE_BARE_ROWS = ${JSON.stringify(bare)};`,
-          ``,
-        ]),
+    ...(settleNames.length === 0 ? [] : [...settleNamesConst(settleNames), ``]),
     `export function startOutboxRelay(`,
     `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
@@ -815,7 +807,9 @@ function emitMikroOutboxMachinery(
     `    try {`,
     `      const em = db.fork();`,
     ...outboxPurgeStep(`em.nativeDelete(${ROW}, { dispatchedAt: { $lt: cutoff } })`),
-    ...(bare.length === 0 ? [] : logParkedBareRows(`await em.getConnection().execute(settle)`)),
+    ...(settleNames.length === 0
+      ? []
+      : settleStoredNames(`await em.getConnection().execute(settle)`)),
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,

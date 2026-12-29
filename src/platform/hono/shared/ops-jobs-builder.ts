@@ -28,7 +28,7 @@ import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import { fileKeyDigest } from "../../../generator/typescript/file-keys.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { ambiguousParkedSql, type BareRow } from "../../../ir/plan/delivery.js";
+import { ambiguousParkedSql, type StoredName } from "../../../ir/plan/delivery.js";
 import type {
   AgedTable,
   InDatabases,
@@ -85,8 +85,8 @@ export interface ParkedForOperator {
   readonly table: string;
   /** Under a tenancy: those with no tenant. */
   readonly untenanted: boolean;
-  /** Those whose name is two events' now (`ambiguousRows`). */
-  readonly ambiguous: readonly BareRow[];
+  /** Those whose name is two events' now (`ambiguousNames`). */
+  readonly ambiguous: readonly StoredName[];
 }
 
 /** `const <name>`: per database, its rows of `tables` as `row` spells them. */
@@ -565,20 +565,18 @@ export function renderParkedStore(
     ``,
     ...(several
       ? [
-          `/** Rows written while an event was the only one of its name, by that name and`,
-          ` *  their listener: the events each may be, and the listener of each. */`,
-          `const NAMESAKES: Readonly<Record<string, Readonly<Record<string, string | null>>>> = {`,
+          `/** The events a row stored under the bare name may be, by that name and its`,
+          ` *  listener. */`,
+          `const NAMESAKES: Readonly<Record<string, readonly string[]>> = {`,
           ...ambiguous.map(
             (r) =>
-              `  ${JSON.stringify(namesakeKey(r.event, r.destination))}: { ${r.to
-                .map((x) => `${JSON.stringify(x.event)}: ${JSON.stringify(x.destination ?? null)}`)
-                .join(", ")} },`,
+              `  ${JSON.stringify(namesakeKey(r.event, r.destination))}: ${JSON.stringify(r.to)},`,
           ),
           `};`,
           ``,
           `/** The events a parked row may be, where its name says more than one. */`,
           `export function candidatesOf(row: Parked): readonly string[] {`,
-          '  return Object.keys(NAMESAKES[`${row.event} ${row.listener ?? ""}`] ?? {});',
+          '  return NAMESAKES[`${row.event} ${row.listener ?? ""}`] ?? [];',
           `}`,
           ``,
         ]
@@ -599,14 +597,12 @@ export function renderParkedStore(
       ? [
           `/** The same for a row that may be several events, as the one \`event\` names. */`,
           `export async function retryParkedAs(conn: ${db}, row: Parked, event: string): Promise<Parked | undefined> {`,
-          '  const listener = NAMESAKES[`${row.event} ${row.listener ?? ""}`]?.[event];',
-          `  if (listener === undefined) return undefined;`,
+          `  if (!candidatesOf(row).includes(event)) return undefined;`,
           ...first(
             "changed",
             answered(
-              `update %T set type = ?, destination = ?, payload = jsonb_set(payload, '{type}', to_jsonb(?::text)), ${fresh} where id::text = ? and %W returning ${COLS}`,
+              `update %T set type = ?, payload = jsonb_set(payload, '{type}', to_jsonb(?::text)), ${fresh} where id::text = ? and %W returning ${COLS}`,
               "event",
-              "listener",
               "event",
               "row.id",
             ),

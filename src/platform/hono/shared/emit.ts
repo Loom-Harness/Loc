@@ -20,10 +20,9 @@ import {
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import {
-  ambiguousRows,
-  bareEventRows,
-  bareRows,
+  ambiguousNames,
   deliveryRows,
+  deployableStoredNames,
   listenerRows,
 } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
@@ -1947,14 +1946,7 @@ export function generateTypeScriptForContexts(
     if (workflowsDedupe(merged, chPlan.receivesDurable))
       out.set(NODE_FILES.claimDelivery, renderClaimDelivery());
     out.set(NODE_FILES.inboxPurge, renderInboxPurge());
-    writeStore(
-      NODE_FILES.inboxStore,
-      renderInboxStore(
-        usingMikro,
-        systemTables,
-        merged.events.some((e) => declaredEvent(e.name) !== e.name),
-      ),
-    );
+    writeStore(NODE_FILES.inboxStore, renderInboxStore(usingMikro, systemTables));
   }
   // What the sends to another database stored: written by `sendOnce`, and purged.
   if (sendResultPurge) {
@@ -2951,8 +2943,8 @@ export function generateTypeScriptForContexts(
     const aged = agedTables(histories);
     // MikroORM keeps one outbox row per event and no tenant on it.
     const untenanted = !usingMikro && system.sys.tenancy !== undefined && durableEvents;
-    const ambiguous = ambiguousRows(
-      usingMikro ? bareEventRows(chPlan.hostedDurable) : bareRows(delivery),
+    const ambiguous = ambiguousNames(
+      deployableStoredNames(delivery, chPlan.hostedDurable, usingMikro, contexts),
     );
     const parked =
       untenanted || ambiguous.length > 0

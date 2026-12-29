@@ -22,25 +22,18 @@ import {
 } from "../../../util/channels.js";
 import { lines } from "../../../util/code-builder.js";
 
-/** SQL inside a template literal: a backslash is written twice. */
-export const inTsTemplate = (sql: string): string => sql.replaceAll("\\", "\\\\");
-
 /** `platform/inbox.store.ts`: the claims are platform rows, of every tenant. */
-export function renderInboxStore(
-  usingMikro: boolean,
-  tables: SystemTables,
-  namesakes: boolean,
-): string {
+export function renderInboxStore(usingMikro: boolean, tables: SystemTables): string {
   const store = usingMikro
     ? {
         handle: TT.EntityManager,
-        claim: `conn.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables, namesakes))}, [consumer, eventId])`,
+        claim: `conn.execute(${JSON.stringify(inboxClaimSql("?", "?", true, tables))}, [consumer, eventId])`,
         rows: "claimed",
         prune: `conn.execute(${JSON.stringify(inboxPurgeSql("?", tables))}, [cutoff])`,
       }
     : {
         handle: TT.NodePgDatabase,
-        claim: `conn.execute(${T.sql}\`${inTsTemplate(inboxClaimSql("${consumer}", "${eventId}", true, tables, namesakes))}\`)`,
+        claim: `conn.execute(${T.sql}\`${inboxClaimSql("${consumer}", "${eventId}", true, tables)}\`)`,
         rows: "claimed.rows",
         prune: `conn.execute(${T.sql}\`${inboxPurgeSql("${cutoff}", tables)}\`)`,
       };
