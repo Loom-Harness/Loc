@@ -1,1 +1,0 @@
-d GET /api/audit_entries/orders/{id} (no row)

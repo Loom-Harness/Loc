@@ -373,14 +373,18 @@ function rowStore(
     usingMikro
       ? [`const row = await conn.findOne(${rowClass}, ${mikro});`]
       : [`const [row] = await conn.select().from(${table}).where(${where})${orderBy}.limit(1);`];
-  const byKey = `${T.eq}(${table}.${corr}, key)`;
+  const keyIs = (k: string): string => `${T.eq}(${table}.${corr}, ${k})`;
+  const byKey = keyIs("key");
+  /** The Drizzle condition that names the instance `k` of the tenant the store is
+   *  opened in, which can be none. */
+  const instanceOf = (k: string): string =>
+    scope
+      ? `${T.and}(${keyIs(k)}, tenant === null ? ${T.isNull}(${table}.${tenant}) : ${T.eq}(${table}.${tenant}, tenant))`
+      : keyIs(k);
   // The one instance of `key` a run works on.
   const oneRow = scope
-    ? [
-        `${T.and}(${byKey}, tenant === null ? ${T.isNull}(${table}.${tenant}) : ${T.eq}(${table}.${tenant}, tenant))`,
-        `{ ${corr}: key, ${tenant}: tenant }`,
-      ]
-    : [byKey, `{ ${corr}: key }`];
+    ? [instanceOf("key"), `{ ${corr}: key, ${tenant}: tenant }`]
+    : [instanceOf("key"), `{ ${corr}: key }`];
   // The rows a caller may read: its tenant's, and those no tenant started where the
   // header gate allows it.
   const visible = !scope
@@ -403,9 +407,7 @@ function rowStore(
     : [
         `      const [held] = await conn.select({ ${probedFields(probes)
           .map((f) => `${f}: ${table}.${f}`)
-          .join(
-            ", ",
-          )} }).from(${table}).where(${tenant ? `${T.and}(${T.eq}(${table}.${corr}, ${key}), ${T.eq}(${table}.${tenant}, tenant))` : `${T.eq}(${table}.${corr}, ${key})`}).limit(1);`,
+          .join(", ")} }).from(${table}).where(${instanceOf(key)}).limit(1);`,
       ];
 
   const list = usingMikro
