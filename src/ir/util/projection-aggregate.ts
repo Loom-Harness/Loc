@@ -12,7 +12,13 @@
 // ---------------------------------------------------------------------------
 
 import { intrinsicFor } from "../../util/intrinsics.js";
-import type { ExprIR, ProjectionAggregateIR, ProjectionIR, TypeIR } from "../types/loom-ir.js";
+import type {
+  ExprIR,
+  PrimitiveName,
+  ProjectionAggregateIR,
+  ProjectionIR,
+  TypeIR,
+} from "../types/loom-ir.js";
 
 export interface AggregateSelect {
   /** The projection row field this fills. */
@@ -243,6 +249,43 @@ export function aggregateHasZero(type: TypeIR): boolean {
 }
 
 const NUMBERS: ReadonlySet<string> = new Set(["int", "long", "decimal", "money"]);
+
+/** Whether a column of this type can be added up, so that `sum` / `avg` over it
+ *  means something: only a number can.  Postgres defines neither aggregate over
+ *  text (an enum's column too), `boolean`, `uuid` or an instant.  A type that is
+ *  no single column is `loom.projection-columnless-source`'s. */
+export function isSummable(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  if (inner.kind === "id" || inner.kind === "enum") return false;
+  return inner.kind !== "primitive" || NUMBERS.has(inner.name);
+}
+
+/** Whether a column of this type has a smallest and a largest value, so that
+ *  `min` / `max` over it means something.  Postgres defines neither aggregate
+ *  over `uuid`, `boolean` or `json`.  A type that is no single column
+ *  (a value object, a collection) is `loom.projection-columnless-source`'s. */
+export function hasExtremum(type: TypeIR): boolean {
+  const inner = type.kind === "optional" ? type.inner : type;
+  if (inner.kind === "id") return false;
+  return inner.kind !== "primitive" || ORDERED[inner.name];
+}
+
+const ORDERED: Readonly<Record<PrimitiveName, boolean>> = {
+  int: true,
+  long: true,
+  decimal: true,
+  money: true,
+  string: true,
+  date: true,
+  datetime: true,
+  duration: true,
+  bool: false,
+  guid: false,
+  json: false,
+  File: false,
+  AuditEntry: false,
+  bytes: false,
+};
 
 export function aggregateCoercion(s: AggregateSelect): AggregateCoercion {
   const inner = s.type.kind === "optional" ? s.type.inner : s.type;

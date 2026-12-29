@@ -48,6 +48,8 @@ import {
   aggregateHasZero,
   type GroupKey,
   groupKeyOf,
+  hasExtremum,
+  isSummable,
   sameGroupKey,
 } from "../../util/projection-aggregate.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
@@ -616,6 +618,39 @@ function validateQueryComprehension(
             field: s.field,
             op: s.aggregate.op,
             source: q.source,
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+        continue;
+      }
+      // Read off the COLUMN: an `avg`'s own type is `decimal` whatever it averages.
+      const column = arg?.memberType;
+      const ordering = s.aggregate.op === "min" || s.aggregate.op === "max";
+      if (column && ordering && !hasExtremum(column)) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-aggregate-unordered",
+          message: diagMessage("loom.projection-aggregate-unordered", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+            type: typeLabel(column.kind === "optional" ? column.inner : column),
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+        continue;
+      }
+      if (column && !ordering && !isSummable(column)) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-aggregate-not-numeric",
+          message: diagMessage("loom.projection-aggregate-not-numeric", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+            type: typeLabel(column.kind === "optional" ? column.inner : column),
           }),
           source: `${ctx.name}/${proj.name}`,
           origin: proj.origin,

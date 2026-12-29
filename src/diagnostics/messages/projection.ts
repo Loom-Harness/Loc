@@ -193,6 +193,16 @@ export const messages = {
     `computed expression. An aggregation argument must be a plain column of the ` +
     `'${p.source}' source, written '<alias>.<field>' (e.g. '${p.op}(o.total)') — ` +
     `SQL aggregates a column, not a per-row computation.`,
+  "loom.projection-aggregate-not-numeric": (p: Record<"name" | "field" | "op" | "type", unknown>) =>
+    `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' reads a '${p.type}' column, whose ` +
+    `values are not numbers, so they have no sum and no average. Aggregate an 'int', 'long', ` +
+    `'decimal' or 'money' column. To learn how many rows have a given value, 'count()' the rows a ` +
+    `'where' keeps.`,
+  "loom.projection-aggregate-unordered": (p: Record<"name" | "field" | "op" | "type", unknown>) =>
+    `projection '${p.name}': 'select ${p.field} = ${p.op}(…)' reads a '${p.type}' column, whose ` +
+    `values have no order, so none of them is the smallest or the largest. Aggregate a number, a ` +
+    `text, an enum, a date or a datetime. To learn whether any row has a given value, 'count()' ` +
+    `the rows a 'where' keeps.`,
   "loom.projection-aggregate-type-mismatch": (p: {
     name: unknown;
     field: unknown;
@@ -483,15 +493,6 @@ export const messages = {
     "available here. Use `where` to scope which rows return; use `requires` to allow / deny " +
     "the caller.",
 
-  // ----------------------------------------------------------------------
-  // src/generator/flutter/riverpod-emit.ts
-  //
-  // Phase ⑧ give-ups, not phase ④/⑦ checks: they are worded here (and route
-  // through `giveUp`, so they carry the shared degradation sentinel) because
-  // the emitter is the only layer that knows a Riverpod Notifier method cannot
-  // express the statement.  Before this they were bare `TODO(flutter
-  // full-parity)` comments with no code and no sentinel.
-  // ----------------------------------------------------------------------
   "loom.instance-read-unpaged": (p: { handler: unknown; workflow: unknown; row: unknown }) =>
     `queryHandler '${p.handler}' answers every instance of workflow '${p.workflow}' at once, a list that grows with every start. Declare it \`: ${p.row} paged\`: the body stays as it is, and its route answers \`{ items, page, pageSize, total, totalPages }\`.`,
   "loom.projection-read-unpaged": (p: { handler: unknown; projection: unknown; row: unknown }) =>
@@ -519,12 +520,6 @@ export const messages = {
   }) =>
     `queryHandler '${p.name}' pages retrieval '${p.retrieval}', whose \`sort:\` is the page's default order — but '${p.aggName}' is not a single-table relational aggregate, and its paged read is taken in memory without that order. Drop the retrieval's \`sort:\` (the client orders through the route's \`sort\`/\`dir\`), or page a criterion instead.`,
 
-  // ----------------------------------------------------------------------
-  // src/ir/validate/checks/ui-framework-checks.ts — the two LiveView
-  // component-HOISTING collisions (§18 emitter sentinels).  Both used to be a
-  // bare `throw new Error` in `liveview-emit.ts`, raised mid-generate on a
-  // `.ddd` that had just validated `0 error(s), 0 warning(s)`.
-  // ----------------------------------------------------------------------
   // src/ir/validate/checks/projection-foreign-source-checks.ts — a projection
   // joins only its own subdomain's rows, in its own deployable.
   "loom.projection-foreign-source#other-subdomain": (p: {
