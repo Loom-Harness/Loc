@@ -37,7 +37,6 @@ run time @ 07-invariants-derived-functions.md#invariant--a-checked-predicate <= 
 nothing to write @ 06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422 <= `requires` 403, then `when` 409, then `precondition` 422.
 unenforced #3844 until 2027-03-01 @ not built <= A hand-written route or a page call that sends it is a compile error.
 unenforced #3380 until 2027-03-01 @ not built <= Adding to or removing from the list inside its own loop is refused, a loop over a repository read stays in handlers, and invariants run once, at the end.
-loom.for-placement @ 06-behavior-and-statements.md#for--if-let--workflow-bodies-only <= Today `for` is refused in an operation (`loom.for-placement`).
 unenforced #5179 until 2027-03-01 @ not built <= A write through a selection that is not a reference, a write into a value object and a write from outside the aggregate are refused.
 nothing to write @ not built <= An entity part declares operations (`entity Line { qty: int  operation setQty(q: int) { qty := q } }`).
 nothing to write @ not built <= Everyone reads it, only the part's own operations write it.
