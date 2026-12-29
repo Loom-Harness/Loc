@@ -498,24 +498,26 @@ export function clientActionGates(
 }
 
 /** The request key whose PRESENCE conditions mask write gate `g` on `op`, or
- *  undefined when the gate applies unconditionally.  A merge-patch update
- *  writes a field only when the body carries its key (an absent key keeps the
- *  stored value), so its route evaluates the gate only then; every other
- *  operation always writes, so its mask gate always runs.  The key is the
- *  param name, which on a merge-patch update is the field's name. */
-export function maskWritePresenceParam(op: OperationIR, g: RequiresStmtIR): string | undefined {
-  // A field no parameter carries is written whatever the body leaves out: a stamp does.
-  return isMergePatchUpdate(op) && op.params.some((p) => p.name === g.maskWriteOf)
-    ? g.maskWriteOf
-    : undefined;
+ *  undefined when the gate applies unconditionally.  What `patch(…)` writes it
+ *  writes only when the body carries the key (an absent key keeps the stored
+ *  value), so the route evaluates the gate only then.  A field the same body
+ *  writes another way too, by an assignment, a called operation or a stamp, is
+ *  written whatever the body leaves out, and its gate always runs
+ *  (`maskWriteIfSent`, set by `applyMaskWriteGates`).  The key is the param
+ *  name, which on a merge-patch update is the field's name. */
+export function maskWritePresenceParam(
+  op: OperationIR,
+  g: Pick<RequiresStmtIR, "maskWriteOf" | "maskWriteIfSent">,
+): string | undefined {
+  return g.maskWriteIfSent && isMergePatchUpdate(op) ? g.maskWriteOf : undefined;
 }
 
 /** The masked fields of `agg` that `op` writes on every call and that hold a value
  *  on every row.  The server answers such a field `null` only to a caller who may
  *  not read it, and refuses that caller the write (403) whatever it sends.  So a
  *  loaded record tells a frontend that the caller can never run `op`, and the
- *  mask itself stays on the server.  A merge-patch update writes the field only
- *  when the body carries it, so it names none. */
+ *  mask itself stays on the server.  A field written only when the body carries it is
+ *  none of them. */
 export function maskedWrites(agg: Pick<AggregateIR, "fields">, op: OperationIR): string[] {
   return operationGates(op).flatMap((g) => {
     if (g.maskWriteOf === undefined || maskWritePresenceParam(op, g) !== undefined) return [];

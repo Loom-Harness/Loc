@@ -60,6 +60,7 @@ import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js"
 import { caughtRecord } from "../util/caught-record.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
+import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
 import {
   mapWorkflowBlocks,
@@ -86,6 +87,7 @@ import {
   type RowsRead,
   requestWrites,
   type WriteNames,
+  writeSites,
 } from "./mask-flow.js";
 import {
   allMaskPredicates,
@@ -175,10 +177,11 @@ function readMaskOf(
 // correct guess and 403 for a wrong one, an oracle on the hidden value one
 // guess at a time.
 //
-// A merge-patch update (RS-47) writes a field only when its key is present, so
-// its route evaluates the gate only then (`maskWritePresenceParam`, op-gates):
-// a patch that leaves the masked key out keeps the stored value and passes.
-// Every other operation always writes, so it requires the mask outright.
+// `patch(…)` writes a field only when the request carries its key (RS-47), so the
+// route evaluates the gate only then (`maskWritePresenceParam`, op-gates): a patch
+// that leaves the masked key out keeps the stored value and passes.  A field the body
+// writes another way too, and every field of another operation, is always written, so
+// the mask is required outright.
 
 /** A masked field an operation writes what the caller sent into. */
 interface MaskWrite {
@@ -347,6 +350,38 @@ function fieldsOfPart(agg: AggregateIR, name: string, around: readonly string[] 
   ];
 }
 
+/** The fields of the row a merge-patch update writes only when the body carries them:
+ *  those that no statement but the copy of their own parameter writes, in the body, in
+ *  what it calls or in a stamp. */
+function writtenIfSent(agg: AggregateIR, op: OperationIR, names: WriteNames): ReadonlySet<string> {
+  if (!isMergePatchUpdate(op)) return new Set();
+  const sites = writeSites(op, agg.name, agg.appliers, names);
+  if (!sites) return new Set();
+  const stamped = new Set(
+    agg.contextStamps
+      .filter((s) => stampEventsFor("update").includes(s.event))
+      .flatMap((s) => s.assignments.map((a) => a.field)),
+  );
+  const copies = (name: string, s: StmtIR | undefined): boolean =>
+    s?.kind === "assign" &&
+    s.target.segments.length === 1 &&
+    !s.target.into &&
+    s.value.kind === "ref" &&
+    s.value.refKind === "param" &&
+    s.value.name === name;
+  return new Set(
+    op.params
+      .map((p) => p.name)
+      .filter(
+        (name) =>
+          !stamped.has(name) &&
+          sites
+            .get(partMemberKey(agg.name, name))
+            ?.every((w) => w.at === undefined && copies(name, w.stmt)),
+      ),
+  );
+}
+
 const writeGateSource = (owner: string, field: string): string =>
   `mask unless — only a caller who can read ${owner}.${field} may change it`;
 
@@ -371,11 +406,13 @@ export function applyMaskWriteGates<A extends AggregateIR>(
     changed = true;
     let lead = 0;
     while (lead < op.statements.length && op.statements[lead]!.kind === "requires") lead++;
+    const ifSent = writtenIfSent(agg, op, names);
     const gates: StmtIR[] = fresh.map((w) => ({
       kind: "requires",
       expr: structuredClone(w.mask),
       source: writeGateSource(w.owner, w.field),
       maskWriteOf: w.key,
+      ...(ifSent.has(w.key) ? { maskWriteIfSent: true as const } : {}),
     }));
     return {
       ...op,

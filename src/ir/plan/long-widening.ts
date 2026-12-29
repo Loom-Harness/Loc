@@ -148,7 +148,8 @@ function toSlot(e: ExprIR, slot: TypeIR | undefined, scope: Scope): ExprIR {
     const numbers = t.variants.filter((v) => numeric(v));
     return numbers.length === 1 ? toSlot(e, numbers[0], scope) : e;
   }
-  if (e.kind === "paren") return patch(e, { inner: inSlot(e.inner) });
+  // An argument in a gate is a value of its parameter's type, whatever stands around it.
+  if (e.kind === "paren" && !e.typed) return patch(e, { inner: inSlot(e.inner) });
   if (e.kind === "ternary")
     // biome-ignore lint/suspicious/noThenProperty: `then` is the IR ternary's branch field, not a thenable.
     return patch(e, { then: inSlot(e.then), otherwise: inSlot(e.otherwise) });
@@ -293,6 +294,8 @@ function widenNode(n: Node, at: At, scope: Scope): Node {
         ),
       });
     }
+    case "paren":
+      return n.typed ? value("inner", n.typed as TypeIR) : n;
     case "new":
       return fields("fields", scope.fields(name("partName")));
     case "ternary":

@@ -92,7 +92,8 @@ interface JsonDiagnostic {
 
 An **advisory** diagnostic — a code in `src/diagnostics/advisory.ts`
 (`loom.index-suggestion`, `loom.crud-hard-delete`,
-`loom.aggregate-not-constructible`, `loom.loop-gate-not-implied`, `loom.called-operation-gate-not-in-can`) — keeps
+`loom.aggregate-not-constructible`, `loom.loop-gate-not-implied`, `loom.called-operation-gate-not-in-can`,
+`loom.called-operation-gate-refuses`) — keeps
 `severity: "warning"` but carries `advisory: true` and is counted in
 `summary.suggestions`, never `summary.warnings`.  It never affects `ok`.  The
 CLI prints the same set under its `Suggestions (N):` heading

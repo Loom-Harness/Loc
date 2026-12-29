@@ -16,6 +16,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#guards--requires-403-vs-when-409-vs-precondition-422",
   "loom.operation-call-placement": "06-behavior-and-statements.md#a-called-operations-gates",
   "loom.called-operation-gate-invalid": "06-behavior-and-statements.md#a-called-operations-gates",
+  "loom.called-operation-gate-refuses": "06-behavior-and-statements.md#a-called-operations-gates",
   "loom.called-operation-gate-not-in-can":
     "06-behavior-and-statements.md#a-called-operations-gates",
   "loom.loop-gate-not-implied":

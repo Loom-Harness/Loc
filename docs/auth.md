@@ -624,8 +624,8 @@ A request on an aggregate row is refused in one order, decided once in
 
 On a merge-patch `update` (RS-47 in `conformance-semantics.md`) a `requires`
 that reads a parameter reads the merged value — the stored one when the body
-omits the key — so it runs at step 5, as does a `mask unless` write gate (only
-when the body carries the masked key).
+omits the key — so it runs at step 5, as does a `mask unless` write gate (for
+what `patch(…)` alone writes, only when the body carries the masked key).
 
 A caller refused at step 3 gets 403 for an existing id, a missing id, a stale
 `If-Match` and a row in the wrong state alike, so the refusal reveals nothing
@@ -751,6 +751,14 @@ l[reset$called]();   // the gate, then reset()
 A gate over the caller or an argument leads.  One over the part leads where the row
 always has it (`contains bill: Bill`), and is judged at the call for a line taken by its
 id, a line of a loop, and an optional part.
+
+Hand-written code of an `extern` operation is the exception: `this.lift(to)` there runs
+`lift` without its `requires`.  Call `this.lift$called(to, currentUser)`, which asks first
+([extern.md](extern.md#hono-typescript)).
+
+A gate that never admits a listener, a seed row or a service principal is reported where the
+call always happens, as the gate of the operation itself is; where it may happen,
+`loom.called-operation-gate-refuses` is a suggestion.
 
 Two shapes are refused (`loom.called-operation-gate-invalid`): a gate judged at the
 call, or a called operation's `when`, that asks for a row (`exists`), since a body of a
@@ -1615,7 +1623,7 @@ in phase ⑦:
 | a read whose predicate or `sort:` reads a masked field — a `criterion` behind `getHandler` / a `queryHandler`'s, `commandHandler`'s or workflow `create`'s `<Agg>.find(C)` / `<Agg>.all(C)` / a retrieval, the same reads inside a `reading` domain service the body calls or answers with, or an `exists` over the masked aggregate in any of these (from another aggregate or another context) | inherits the mask as a leading `requires` (403), evaluated before the query: a 200-or-404 on a guessed value would be an existence oracle, and row order discloses an ordering key the same way.  Several masked fields in one read require all their masks (AND); a gate the body already leads with is not repeated |
 | a handler, workflow or operation result computed from a masked field: the value, a comparison or sum of it, a record field that holds it, a value chosen by a branch on it, a declared error's field | refused (`loom.mask-flow`), since no serializer redacts it.  Return the aggregate's response, hold the caller to the mask with `requires` or a branch on it (`match { currentUser.role == hr => e.pay else => null }`), or accept the one answer with `exposed(…)`.  The value is followed through `let`, functions, domain services and called operations.  What a query answers this caller is redacted already; what one answers inside `with currentUser = …` was redacted for that principal, so it is refused here |
 | an argument computed from a masked field, passed to an operation, or to the constructor of a value object, whose named rule reads it | refused (`loom.mask-flow`): the rule's refusal would answer it in `params` |
-| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value, a write past a `return` it decided included | inherits the mask as a hoisted `requires` (403); on a merge-patch update it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations, operations of a part, a domain service that takes the row, a `stamp onUpdate`, every turn of a loop and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write.  In a part the caller picked (`let l = lines.get(line)`) every write of a masked field is gated, a constant too: the caller chose which value it replaces.  A handler or a workflow is one body with the operations and commands it runs, and takes the gate for what only they together write |
+| an operation that writes a caller-supplied value into a masked field (the generic `update` among them), or anything it chose on such a value, a write past a `return` it decided included | inherits the mask as a hoisted `requires` (403); for what the `patch(…)` of an update alone writes it runs only when the body carries the masked key.  The value is followed through `let`, functions, another field written first, private operations, operations of a part, a domain service that takes the row, a `stamp onUpdate`, every turn of a loop and the events an event-sourced operation raises, and into the parts the body builds: a part put in the place of another (`main := Line { … }`, a part inside it, a whole list) writes its masked fields, the first time too.  A stored part the caller chose to put there (`main := x > 0 ? spare : main`) writes all of its masked fields.  A part added to a list, or left where it is stored, writes over nothing and is not gated, nor is a constant, which is the author's own write.  In a part the caller picked (`let l = lines.get(line)`) every write of a masked field is gated, a constant too: the caller chose which value it replaces.  A handler or a workflow is one body with the operations and commands it runs, and takes the gate for what only they together write |
 | a predicate that picks the rows of every read: a capability `filter`, and a policy rule's `when` and `where`, an `exists` in one included (`allow local on Memo as m where m.desk == currentUser.desk`) | refused (`loom.mask-flow`), on every target, unless the field is read through `exposed(…)`: `where exposed(m.desk) == currentUser.desk`.  The rows a caller gets tell the value, also when they are compared with the caller's own claim, and a gate would refuse the callers the rule is for.  A rule that holds only for callers the mask admits (`when currentUser.role == hr`, or that test before the field in the `where`) needs none.  A field the compiler picks rows by, the tenant field or the `createdBy` of `allow own`, cannot carry a mask |
 | the `requires` or `when` of an operation, `create` or `destroy` that looks a row up by a masked field: `requires exists Badge as b where b.code == guess` | inherits the mask as a leading `requires` (403): the mask runs first, before the lookup, so a right guess and a wrong one get the same answer.  `exposed(…)` around the lookup, or around the comparison in it, accepts it.  It applies to the whole gate, also where another arm of an "or" would admit the caller.  A rule on the row itself (`requires this.code == guess`) is a refusal, which [may depend on the value](#accepting-that-a-masked-value-leaves--exposed) |
 | a `create` | not a sink: a new row has no stored value to overwrite |
@@ -1921,7 +1929,9 @@ so a caller who reads the field as `null` leaves it out of the patch and the
 stored value stays.  A body that **carries** the masked key — any value,
 including the one already stored — is refused with 403 unless the caller
 satisfies the mask predicate, and nothing is written.  Any other operation that
-writes a parameter into a masked field requires the predicate outright.
+writes a parameter into a masked field requires the predicate outright.  So does an
+`update` that writes the field another way beside its `patch(…)`, by an assignment, an
+operation it calls or a stamp: that write happens whatever the body leaves out.
 
 ```ddd
 aggregate Employee is optimisticallyConcurrent, has crud {

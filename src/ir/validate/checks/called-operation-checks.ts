@@ -101,6 +101,9 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
     const source = `${ctx.name}/${agg.name}`;
     const eventSourced = agg.persistedAs === "eventLog";
     const where = b.source.split("/").slice(1).join(".");
+    const creates = caller.kind === "create";
+    const code = "loom.called-operation-gate-invalid";
+    const from = { source, origin: caller.origin };
     const told = new Set<string>();
     for (const call of calls) {
       const { called, part } = call;
@@ -110,22 +113,28 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
       const callee = declared?.find((o) => o.name === call.name);
       if (!callee || told.has(name)) continue;
       const judged = called?.judged === true;
-      const looksUp =
-        asksForRow(callee.when) ||
-        (judged && operationGates(callee).some((g) => asksForRow(g.expr)));
       const at = { where, called: `${agg.name}.${name}` };
-      const untold = eventSourced && caller.kind === "create" && called?.readsCaller === true;
-      if (looksUp || untold) {
+      const ofPart = { ...at, agg: agg.name };
+      if (asksForRow(callee.when)) {
         told.add(name);
-        diags.push({
-          severity: "error",
-          code: "loom.called-operation-gate-invalid",
-          message: looksUp
-            ? diagMessage("loom.called-operation-gate-invalid#lookup", at)
-            : diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at),
-          source,
-          origin: caller.origin,
-        });
+        const message =
+          part === undefined
+            ? diagMessage("loom.called-operation-gate-invalid#lookup-when", at)
+            : diagMessage("loom.called-operation-gate-invalid#lookup-when-part", ofPart);
+        diags.push({ severity: "error", code, message, ...from });
+      } else if (judged && operationGates(callee).some((g) => asksForRow(g.expr))) {
+        told.add(name);
+        const message =
+          part !== undefined
+            ? diagMessage("loom.called-operation-gate-invalid#lookup-part", ofPart)
+            : creates
+              ? diagMessage("loom.called-operation-gate-invalid#lookup-create", at)
+              : diagMessage("loom.called-operation-gate-invalid#lookup", at);
+        diags.push({ severity: "error", code, message, ...from });
+      } else if (eventSourced && creates && called?.readsCaller === true) {
+        told.add(name);
+        const message = diagMessage("loom.called-operation-gate-invalid#event-sourced-create", at);
+        diags.push({ severity: "error", code, message, ...from });
       } else if (
         isPermissionQueryOp(caller) &&
         (judged ||
@@ -142,8 +151,7 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
             called: name,
             op: caller.name,
           }),
-          source,
-          origin: caller.origin,
+          ...from,
         });
       }
     }

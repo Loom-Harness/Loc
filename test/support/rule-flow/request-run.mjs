@@ -106,7 +106,7 @@ describe("Requests e2e", () => { it("seed against d", async () => {
     const at = { ...w, ids: { ...w.ids, other: w.ids[a.other]! } };
     const body = g.call.body && Object.fromEntries(Object.entries(g.call.body).map(([k, x]) => {
       const text = fill(at, a, x as string);
-      return [k, k === "q" || k === "s" ? Number(text) : text];
+      return [k, x === "$q" || x === "$s" ? Number(text) : text];
     }));
     return req("staff", g.call.method, fill(at, a, g.call.path), body);
   };
@@ -224,4 +224,6 @@ const named = (message) => {
 };
 
 /** Few to one app: each brings a context of its own, and a big app is slow to bundle. */
-export const REQUESTS = { model: requestModel, suite, named, apart: true, batch: 8 };
+// Reading a model of many groups costs more than the groups apart, booting one costs the same:
+// four is the quickest.
+export const REQUESTS = { model: requestModel, suite, named, apart: true, batch: 4 };

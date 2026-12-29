@@ -1120,9 +1120,9 @@ class Sweep {
 
   /** `caller` as he is in `tenant`, once a block has entered it: the same user
    *  with the same claims.  Where a membership gives the role, he has none
-   *  there. */
+   *  there, and keeps the permissions his token carries. */
   private visiting(caller: SweepCaller, tenant: "A" | "B"): SweepCaller {
-    const role = this.facts.membership ? { role: null, permissions: [] } : {};
+    const role = this.facts.membership ? { role: null } : {};
     return { ...caller, tenant, claims: caller.claims && { ...caller.claims, ...role } };
   }
 

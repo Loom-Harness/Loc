@@ -82,8 +82,11 @@ export function bodyTypeOf(e: ExprIR): TypeIR | undefined {
       return e.type;
     case "member":
       return e.memberType;
-    case "paren":
-      return bodyTypeOf(e.inner);
+    case "paren": {
+      const inner = bodyTypeOf(e.inner);
+      if (!e.typed) return inner;
+      return e.typed.kind === "optional" && inner?.kind !== "optional" ? e.typed.inner : e.typed;
+    }
     // The ICU-format wrapper (M-T1.11) is documented as TRANSPARENT — every
     // backend renders `inner` and drops the format — so it must be transparent
     // to type probing too.  Without this arm the wrapper hides its operand's

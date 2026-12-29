@@ -15,6 +15,7 @@ system CalledOperationGates {
         name: string
         total: int immutable
         size: int managed = 0
+        seen: long managed = 0
         open: bool
         by: string managed = ""
         log: string[]
@@ -54,8 +55,25 @@ system CalledOperationGates {
         }
         operation shut() when open { open := false }
 
+        // A gate sees the argument as the called body does: an `int` given for a `long`.
+        operation notFive(k: long) requires k != 5 { seen := k }
+        operation next(q: int) { let z = q + 1  notFive(z) }
+        operation maybeFive(k: long?) requires k == null || k != 5 { seen := k ?? 0 }
+        operation passOn(q: int) { maybeFive(q) }
+
         // Its `can` query answers the called one's gate too.
         operation finish() when open { sign("f")  open := false }
+      }
+
+      query MayNext { order: Order id  q: int }
+      queryHandler MayNext(m: MayNext): bool {
+        let o = Order.get(m.order)
+        return can o.next(q: m.q)
+      }
+      query MaySee { order: Order id  k: int }
+      queryHandler MaySee(m: MaySee): bool {
+        let o = Order.get(m.order)
+        return can o.notFive(k: m.k)
       }
 
       command Bulk { order: Order id  note: string  to: int }
@@ -67,7 +85,11 @@ system CalledOperationGates {
     }
   }
 
-  api A has routes(of: D) { route POST "/bulk" send C.Bulk }
+  api A has routes(of: D) {
+    route POST "/bulk" send C.Bulk
+    route GET "/may-next" send C.MayNext
+    route GET "/may-see" send C.MaySee
+  }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
@@ -121,6 +143,19 @@ system CalledOperationGates {
     expect(A.reopenOrder(id: o.id)).toThrow(403)
     A.closeOrder(id: o.id)
     expect(A.getOrderById(id: o.id).open).toBe(true)
+  }
+
+  test e2e "a gate sees an argument as the called body does" against d {
+    as { id: "s", role: "clerk" }
+    let o = A.createOrder(name: "o", total: 1)
+    expect(A.nextOrder(id: o.id, q: 4)).toThrow(403)
+    expect(A.passOn(id: o.id, q: 5)).toThrow(403)
+    expect(A.mayNext(order: o.id, q: 4)).toBe(false)
+    expect(A.mayNext(order: o.id, q: 5)).toBe(true)
+    expect(A.maySee(order: o.id, k: 5)).toBe(false)
+    expect(A.maySee(order: o.id, k: 6)).toBe(true)
+    A.nextOrder(id: o.id, q: 5)
+    expect(A.getOrderById(id: o.id).seen).toBe(6)
   }
 
   test e2e "a caller the called operation admits runs all of it" against d {

@@ -425,6 +425,8 @@ interface Frame {
   /** The predicates the present caller is known to satisfy here; undefined
    *  where the value is asked for whoever reads it later. */
   held?: ReadonlySet<string>;
+  /** The gates that ran only if the request carries a field, by that field. */
+  heldIfSent?: ReadonlyMap<string, readonly string[]>;
   /** Set inside a block that runs as another principal or in another tenant: a
    *  gate there says nothing of the caller. */
   judgesOther?: true;
@@ -555,7 +557,7 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
       carried,
       ...built,
       ...(f.row || f.onFresh ? { fresh: true } : {}),
-      ...(f.callerSent && f.held ? { held: f.held } : {}),
+      ...(f.callerSent && f.held ? { held: heldWhere(f, to.owner, to.field) } : {}),
       ...(f.block ? { block: f.block } : {}),
     });
   }
@@ -623,6 +625,25 @@ function holding(f: Frame, cond: ExprIR): Frame {
     ? { ...f, held: new Set([...f.held, ...conjunctsOf(cond).map(exprKey)]) }
     : f;
 }
+
+/** `f` past a `requires`.  One that runs only when the request carries its field holds for
+ *  the write of that field alone. */
+function required(f: Frame, s: Extract<StmtIR, { kind: "requires" }>): Frame {
+  if (!s.maskWriteIfSent || !f.held || f.judgesOther || f.owner === undefined)
+    return s.maskWriteIfSent ? f : holding(f, s.expr);
+  const key = partMemberKey(f.owner, s.maskWriteOf!);
+  return {
+    ...f,
+    heldIfSent: new Map([...(f.heldIfSent ?? []), [key, conjunctsOf(s.expr).map(exprKey)]]),
+  };
+}
+
+/** The gates passed where `field` of `owner` is written. */
+const heldWhere = (f: Frame, owner: string, field: string | undefined) =>
+  new Set([
+    ...(f.held ?? []),
+    ...((field !== undefined && f.heldIfSent?.get(partMemberKey(owner, field))) || []),
+  ]);
 
 /** `l` without the members the present caller may read here. */
 function hidden(f: Frame, l: Label): Label {
@@ -895,8 +916,8 @@ function callOperation(
 /** The gates of an operation run before its `when`, wherever they stand. */
 function operationFlow(op: OperationIR, f: Frame): Flow {
   if (op.when && f.refuse) {
-    const gates = op.statements.flatMap((s) => (s.kind === "requires" ? [s.expr] : []));
-    rule(op.when, gates.reduce(holding, f));
+    const gates = op.statements.flatMap((s) => (s.kind === "requires" ? [s] : []));
+    rule(op.when, gates.reduce(required, f));
   }
   return blockFlow(op.statements, f);
 }
@@ -1578,7 +1599,7 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
         break;
       case "requires":
         rule(s.expr, f);
-        f = holding(f, s.expr);
+        f = required(f, s);
         break;
       case "expression":
         flowOf(s.expr, f);
@@ -1817,7 +1838,7 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         if (f.judgesOther) f.rules?.forOther(s.aggName, s.op, f.held ?? new Set());
         const result = callOperation(on, s.aggName, s.op, given);
         const gates = f.body?.operationOf(s.aggName, s.op)?.statements ?? [];
-        const passed = gates.reduce((g, x) => (x.kind === "requires" ? holding(g, x.expr) : g), on);
+        const passed = gates.reduce((g, x) => (x.kind === "requires" ? required(g, x) : g), on);
         f.written?.saved(s.aggName, passed);
         if (s.result) bind(s.result.name, result);
         break;
@@ -1910,7 +1931,9 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         // A write in it is that principal's: its gates admit it there.
         afterWorkflow(
           s.body,
-          f.callerSent ? { ...f, held: new Set(), block: s } : { ...f, judgesOther: true },
+          f.callerSent
+            ? { ...f, held: new Set(), heldIfSent: undefined, block: s }
+            : { ...f, judgesOther: true },
         );
         break;
       case "fail": {

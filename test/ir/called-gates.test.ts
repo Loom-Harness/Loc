@@ -8,6 +8,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import { operationCallsIn } from "../../src/ir/plan/called-operations.js";
 import type { AggregateIR, EnrichedLoomModel, OperationIR } from "../../src/ir/types/loom-ir.js";
 import { operationGates } from "../../src/ir/util/op-gates.js";
+import { operationTakesCaller } from "../../src/ir/util/operation-calls.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
@@ -125,6 +126,38 @@ describe("a called operation's gate is judged at the call", () => {
     expect(await placed(op)).toEqual({ leads: [], atCall });
   });
 
+  // The caller leads with the same gate, and what it reads may have changed since.
+  it.each([
+    [
+      "by an earlier turn of a loop",
+      "(ks: int[]) requires n < 5 { for k in ks { few() } }",
+      ["few"],
+    ],
+    [
+      "by an earlier call of the same branch",
+      "(b: bool) requires n < 5 { if b { few()  few() } }",
+      ["few", "few"],
+    ],
+    [
+      "by a write of the same branch",
+      "(b: bool) requires n < 5 { if b { n := 9  few() } }",
+      ["few"],
+    ],
+    [
+      "by another call of the expression",
+      "(): int requires n < 5 { return less() + less() }",
+      ["less", "less"],
+    ],
+    [
+      "by an earlier turn of a lambda",
+      "(ks: int[]): bool requires n < 5 { return ks.all(k => less() > 0) }",
+      ["less"],
+    ],
+  ])("where it was changed %s", async (_, op, atCall) => {
+    const less = "operation less(): int requires n < 5 { n := n + 1  return n }";
+    expect(await placed(op, less)).toEqual({ leads: [], atCall });
+  });
+
   it("where operations call each other in a circle", async () => {
     const order = orderIn(
       await modelOf(
@@ -142,6 +175,87 @@ describe("a called operation's gate is judged at the call", () => {
       await modelOf(ORDER("create(name: string) { n := 0  open := true  lift(1) }")),
     );
     expect(placing(order.creates[0]!)).toEqual({ leads: [], atCall: ["lift"] });
+  });
+});
+
+describe("a gate that leads the caller", () => {
+  const gateOf = async (members: string) => {
+    const order = orderIn(await modelOf(ORDER(members)));
+    return operationGates(order.operations.find((o) => o.name === "x")!)[0]?.expr;
+  };
+
+  it("compares an argument as its parameter's type, never as the one value a literal has", async () => {
+    const same = 'operation same(s: string) requires s == "a" { name := s }';
+    expect(await gateOf(`${same}  operation x() { same("b") }`)).toMatchObject({
+      left: { kind: "paren", typed: { kind: "primitive", name: "string" } },
+    });
+  });
+
+  it("holds an argument in a slot of a wider parameter's type, also what is only read", async () => {
+    const far = "operation far(k: long?) requires k == null || k != 5 { n := 1 }";
+    expect(await gateOf(`${far}  operation x(q: int) { far(q) }`)).toMatchObject({
+      left: {
+        left: {
+          kind: "paren",
+          inner: { refKind: "param", name: "q" },
+          typed: { kind: "optional", inner: { kind: "primitive", name: "long" } },
+        },
+      },
+    });
+  });
+
+  it("asks a `null` argument at the call, where the test for it narrows", async () => {
+    const opt = "operation opt(k: int?) requires k == null || k < 5 { n := 1 }";
+    expect(await placed("() { opt(null) }", opt)).toEqual({ leads: [], atCall: ["opt"] });
+  });
+
+  it("keeps an argument apart from the row the gate looks at", async () => {
+    const named =
+      "operation named(l: string) requires exists Desk as k where k.label == l { n := 1 }";
+    expect(await gateOf(`${named}  operation x(k: string) { named(k) }`)).toMatchObject({
+      kind: "exists",
+      binding: "k_",
+      where: { left: { receiver: { name: "k_" } }, right: { refKind: "param", name: "k" } },
+    });
+  });
+
+  it("is asked beside one that runs only when the request carries a field", async () => {
+    const order = orderIn(
+      await modelOf(`aggregate Order has crud {
+        name: string  n: int  pay: int mask unless currentUser.role == chief
+        operation lift(q: int) requires currentUser.role == chief { n := q }
+        operation update(name: string, pay: int) { patch(name, pay)  lift(1) }
+      }`),
+    );
+    const update = order.operations.find((o) => o.name === "update")!;
+    expect(operationGates(update).map((g) => [g.maskWriteIfSent, g.calledOp])).toEqual([
+      [true, undefined],
+      [undefined, "lift"],
+    ]);
+  });
+
+  it("is the same gate whatever it calls the row it looks at", async () => {
+    const looks = (row: string) => `requires exists Desk as ${row} where ${row}.label == "a"`;
+    expect(
+      await placed(
+        `(q: int) ${looks("d")} { if q > 1 { seen() } }`,
+        `operation seen() ${looks("k")} { n := 1 }`,
+      ),
+    ).toEqual({ leads: [], atCall: [] });
+  });
+});
+
+describe("a hand-written operation", () => {
+  it("is handed the caller where another one's gate reads them", async () => {
+    const takes = async (rest: string) => {
+      const { model, errors } = await parseString(`context C has handlers {
+        aggregate Note has crud { n: int  operation ext(q: int) extern { }  ${rest} } }`);
+      expect(errors).toEqual([]);
+      const note = enrichLoomModel(lowerModel(model)).contexts[0]!.aggregates[0]!;
+      return operationTakesCaller(note.operations.find((o) => o.name === "ext")!, note);
+    };
+    expect(await takes("operation low() requires n < 5 { n := 1 }")).toBe(false);
+    expect(await takes("operation own() requires currentUser.isSystem { n := 1 }")).toBe(true);
   });
 });
 
@@ -214,6 +328,42 @@ describe("what no place can judge", () => {
       await modelOf(ORDER(`private operation taken(): int { n := 2  return 3 }  ${member}`)),
     ).map((d) => d.code);
     expect(found).toContain("loom.operation-call-placement");
+  });
+
+  describe("a gate that never admits who runs the call", () => {
+    const EVENT = "event Ping { o: Desk id }";
+    const LISTENS = `command Mk { name: string }
+      workflow W { o: Desk id  create(e: Ping) by e.o { send Mk { name: "x" } } }`;
+    const found = async (body: string) =>
+      validateLoomModel(await modelOf(body))
+        .map((d) => d.code ?? "")
+        .filter((c) => /gate-(unsatisfiable|refuses)$/.test(c));
+    const CREATES = "create(name: string) { n := 0  open := true  lift(3) }";
+    const MAKES = "commandHandler DoMk(c: Mk) { let x = Order.create(name: c.name) }";
+
+    it("a seed row whose create always asks it", async () => {
+      const seed = 'seed default { Order { name: "s" } }';
+      expect(await found(`${ORDER(CREATES)}  ${seed}`)).toEqual(["loom.seed-gate-unsatisfiable"]);
+    });
+    it("a hint for a seed row whose create may ask it", async () => {
+      const creates = 'create(name: string) { n := 0  open := true  if name != "o" { lift(3) } }';
+      expect(await found(`${ORDER(creates)}  seed default { Order { name: "s" } }`)).toEqual([
+        "loom.called-operation-gate-refuses",
+      ]);
+    });
+    it("a listener whose command's create always asks it", async () => {
+      expect(await found(`${EVENT}  ${ORDER(CREATES)}  ${LISTENS}  ${MAKES}`)).toEqual([
+        "loom.reactor-gate-unsatisfiable",
+      ]);
+    });
+    it("a hint where the call may happen", async () => {
+      const maybe = `create(name: string) { n := 0  open := true }
+        operation maybe(to: int) { if to > 5 { lift(to) } }`;
+      const runs = "commandHandler DoMk(c: Mk) { let x = Order.create(name: c.name)  x.maybe(7) }";
+      expect(await found(`${EVENT}  ${ORDER(maybe)}  ${LISTENS}  ${runs}`)).toEqual([
+        "loom.called-operation-gate-refuses",
+      ]);
+    });
   });
 
   it("says where `can` does not know a called gate", async () => {

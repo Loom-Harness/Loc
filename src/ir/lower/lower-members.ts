@@ -18,7 +18,6 @@ import type {
   EntityPart,
   FunctionDecl,
   Invariant,
-  Operation,
   Parameter,
   Property,
   Statement,

@@ -12,7 +12,9 @@ import { requestModel } from "../support/rule-flow/requests.mjs";
 
 const gatesIn = (unit: string, statements: readonly (StmtIR | WorkflowStmtIR)[]): string[] =>
   statements.flatMap((s) =>
-    s.kind === "requires" && s.maskWriteOf ? [`${unit}<${s.maskWriteOf}`] : [],
+    s.kind === "requires" && s.maskWriteOf
+      ? [`${unit}<${s.maskWriteOf}${"maskWriteIfSent" in s ? "?" : ""}`]
+      : [],
   );
 
 async function verdict(source: string): Promise<string | string[]> {

@@ -21,7 +21,7 @@ export interface RuleFlowResult {
   refused: number;
   invalid: Record<string, number>;
   counts: Record<string, number>;
-  found: { i: number; seed: number; kind: "reads" | "writes"; text: string }[];
+  found: { i: number; seed: number; kind: "reads" | "writes" | "calls"; text: string }[];
 }
 export function anyGroup(i: number, seed: number): BodyGroup;
 export function runBodies(

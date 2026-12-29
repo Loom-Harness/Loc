@@ -48,9 +48,10 @@ import { existsReadsIn } from "../../ir/util/in-app-exists.js";
 import { isMergePatchUpdate, provenancedPatchFields } from "../../ir/util/merge-patch.js";
 import {
   createBodyUsesCurrentUser,
-  operationBodyUsesCurrentUser,
+  maskWritePresenceParam,
   type RequiresStmtIR,
 } from "../../ir/util/op-gates.js";
+import { operationTakesCaller } from "../../ir/util/operation-calls.js";
 import { enumPool, valueObjectPool } from "../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../ir/util/row-scope.js";
 import { lines } from "../../util/code-builder.js";
@@ -297,7 +298,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const asks = reads || queries(exprsOf(gates));
     const read = new Set(gates.flatMap((g) => [...gateParams(g)]));
     const params = (op?.params ?? []).filter((p) => read.has(p.name));
-    const masked = op && isMergePatchUpdate(op) ? gates.filter((g) => g.maskWriteOf) : [];
+    const masked = op ? gates.filter((g) => maskWritePresenceParam(op, g) !== undefined) : [];
     const flags = [...new Set(masked.map((g) => sentFlag(g.maskWriteOf!)))];
     const fields = [
       ...params.map((p) => `${N.field(p.name)}?: ${renderModuleType(p.type)}`),
@@ -392,7 +393,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     // A `when` that queries is not in the domain method, so it runs here.
     const state = op.when && queries([op.when]) ? op.when : undefined;
     const patch = isMergePatchUpdate(op);
-    const passesUser = operationBodyUsesCurrentUser(op);
+    const passesUser = operationTakesCaller(op, agg);
     const carried = patch ? provenancedPatchFields(op) : [];
     const params = op.params.map((p) => `${local(p.name)}: ${renderModuleType(p.type)}`);
     rung(own.may, gates.early, op);
@@ -422,9 +423,9 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
         check(
           g,
           local,
-          patch && g.maskWriteOf !== undefined
-            ? [`patch.${N.field(g.maskWriteOf)} !== undefined`]
-            : [],
+          ((key) => (key === undefined ? [] : [`patch.${N.field(key)} !== undefined`]))(
+            maskWritePresenceParam(op, g),
+          ),
         ),
       ),
       ...(pauses ? ["await onAllowed?.();"] : []),
