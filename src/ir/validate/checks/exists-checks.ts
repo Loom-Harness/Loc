@@ -17,6 +17,9 @@
 //   loom.exists-unsupported#storage   either side is not a plain relational state
 //                                     table (event-sourced, document/embedded
 //                                     shape, an inheritance hierarchy)
+//   loom.exists-create-gate-own-rows  (warning) a create gate asks that no row of its
+//                                     own aggregate exists: it sees the caller's rows
+//                                     only, so it does not keep the key free
 //
 // In a query position every backend renders the quantifier as a correlated
 // `EXISTS (SELECT 1 FROM <table> WHERE …)` subquery: the QUERY_SITES below are
@@ -31,6 +34,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { factsFor } from "../../../platform/metadata.js";
 import type { QuerySite } from "../../../platform/target-facts.js";
+import { createLadder, ladderGates } from "../../plan/gate-ladder.js";
 import { sharesStorage } from "../../plan/gathered-read.js";
 import type {
   AggregateIR,
@@ -41,7 +45,7 @@ import type {
   ExprIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
-import { loweredAggregate } from "../../types/lowered.js";
+import { loweredAggregate, loweredUniqueKey } from "../../types/lowered.js";
 import { inAppExists } from "../../util/in-app-exists.js";
 import { forEachContextExpr, forEachModelExpr } from "../../util/model-exprs.js";
 import { walkExprDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -117,6 +121,12 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
     });
   });
 
+  for (const ctx of [
+    ...loom.systems.flatMap((s) => s.subdomains.flatMap((d) => d.contexts)),
+    ...loom.contexts,
+  ])
+    for (const agg of ctx.aggregates) checkCreateGates(agg, `${ctx.name}/${agg.name}`, diags);
+
   // 3. A reference-collection membership a host cannot spell in a query.
   for (const sys of loom.systems) checkRefMembership(sys, diags);
 
@@ -126,6 +136,57 @@ export function validateExistsQuantifiers(loom: EnrichedLoomModel, diags: LoomDi
     for (const ctx of contexts) checkContext(ctx, diags, foreignLookup(ctx, contexts, sys));
   }
   for (const ctx of loom.contexts) checkContext(ctx, diags, () => undefined);
+}
+
+/** The `exists` nodes a gate needs to be false: under an odd number of `!`. */
+function negatedExists(e: ExprIR, negated = false): ExistsIR[] {
+  switch (e.kind) {
+    case "exists":
+      return negated ? [e] : [];
+    case "paren":
+      return negatedExists(e.inner, negated);
+    case "unary":
+      return e.op === "!" ? negatedExists(e.operand, !negated) : [];
+    case "binary":
+      return e.op === "&&" || e.op === "||"
+        ? [...negatedExists(e.left, negated), ...negatedExists(e.right, negated)]
+        : [];
+    default:
+      return [];
+  }
+}
+
+/** The fields of the row an `exists` quantifies over that its predicate reads. */
+function rowFields({ binding, where }: ExistsIR): Set<string> {
+  const read = new Set<string>();
+  walkExprDeep(where, (x) => {
+    if (x.kind === "member" && x.receiver.kind === "ref" && x.receiver.name === binding)
+      read.add(x.member);
+  });
+  return read;
+}
+
+/** A create gate `!exists <the aggregate itself>` reads the rows its caller may read, and
+ *  two creates at once both find none.  A `unique (…)` over fields the gate tests holds
+ *  the key, so the gate is then only the nicer refusal. */
+function checkCreateGates(agg: AggregateIR, source: string, diags: LoomDiagnostic[]): void {
+  for (const create of agg.creates ?? []) {
+    const own = ladderGates(createLadder(create), "requires")
+      .flatMap((g) => negatedExists(g.expr))
+      .filter((x) => x.aggregate === agg.name)
+      .find((x) => {
+        const read = rowFields(x);
+        return !agg.uniqueKeys.some((k) => loweredUniqueKey(k).columns.every((f) => read.has(f)));
+      });
+    if (!own) continue;
+    diags.push({
+      severity: "warning",
+      code: "loom.exists-create-gate-own-rows",
+      message: diagMessage("loom.exists-create-gate-own-rows", { aggregate: agg.name }),
+      source,
+      origin: own.origin ?? create.origin ?? agg.origin,
+    });
+  }
 }
 
 /** True when `e` tests membership of a reference collection (`X id[]`). */

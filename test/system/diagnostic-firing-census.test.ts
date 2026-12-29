@@ -2295,6 +2295,13 @@ system S {
     commandHandler Peek(cmd: Peek) {
       let e = Account.events(cmd.id)
     }`),
+  // A create gate that asks its own aggregate whether the key is free.
+  "loom.exists-create-gate-own-rows": `
+system S {
+  subdomain M { context C has handlers {
+    aggregate Loan { tool: string  create(tool: string) requires !exists Loan as o where o.tool == tool { tool := tool } }
+  } }
+}`,
   // An `exists` over another context's aggregate: a different database.
   "loom.exists-cross-context": `
 system S {

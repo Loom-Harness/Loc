@@ -22,6 +22,7 @@ import { type KnownPrincipal, serviceRefuses } from "../../util/row-scope.js";
 import { walkStmtsRunAsDeep } from "../../util/run-as.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
+  gateAsWritten,
   type ReactorReach,
   refusedReferences,
   sentGates,
@@ -91,7 +92,9 @@ export function validateServicePrincipalGates(
           principal: service,
           role: p.role,
           // A policy line is quoted whole, and it says `requires` itself.
-          gate: /\brequires\b/.test(gate.source) ? gate.source : `requires ${gate.source}`,
+          gate: gateAsWritten(
+            /\brequires\b/.test(gate.source) ? gate.source : `requires ${gate.source}`,
+          ),
         }),
         source: `${ctx.name}/${entryName(b)}`,
         origin: at.origin ?? ctx.origin,
@@ -118,7 +121,7 @@ export function validateServicePrincipalGates(
             role: p.role,
             field: r.field,
             target: r.target,
-            gate: r.gate,
+            gate: gateAsWritten(r.gate),
           }),
           source: `${ctx.name}/${entryName(b)}`,
           origin: at.origin ?? ctx.origin,

@@ -73,6 +73,7 @@ import {
   type DeclaredSystemIR,
   type ExprIR,
   exprUsesCurrentUser,
+  type PolicyReadGateIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -128,6 +129,24 @@ function readGateSource(
   return line?.replace(/^.*?\brequires\s+/s, "");
 }
 
+/** `source` with each role and permission of a caller test as its author writes it: a bare
+ *  name.  A gate's stored source holds the string the server compares. */
+export function gateAsWritten(source: string): string {
+  return source
+    .replace(/(\bcurrentUser\.role\s*[!=]=\s*)"(\w+)"/g, "$1$2")
+    .replace(/"(\w+)"(\s*[!=]=\s*currentUser\.role\b)/g, "$1$2")
+    .replace(
+      /(\bcurrentUser\.(?:roles|permissions)\.contains\(\s*)"(?:\w+\.)?(\w+)"(\s*\))/g,
+      "$1$2$3",
+    );
+}
+
+/** A gate a sent command's handler runs. */
+export type SentGate = RequiresStmtIR & {
+  /** The `policy { read X requires … }` line that writes it, on a row the handler loads. */
+  readRule?: PolicyReadGateIR;
+};
+
 /** `gate` with the predicate its `policy { read X requires … }` line writes as
  *  its source when it is the read gate of `readOf`; a read gate's own source is
  *  the refusal's label (`find byId`). */
@@ -135,21 +154,22 @@ function asWritten(
   gate: RequiresStmtIR,
   readOf: string | undefined,
   ctx: BoundedContextIR,
-): RequiresStmtIR {
+): SentGate {
   const source = readGateSource(ctx, readOf);
-  return source ? { ...gate, source } : gate;
+  const readRule = ctx.policyReadGates.find((g) => g.aggregate === readOf);
+  return source && readRule ? { ...gate, source, readRule } : gate;
 }
 
 /** The gates a record of `ctx` runs as its sender: its handler's own
  *  `requires`, the read gate of each row it loads, and those of the operations,
  *  creates and removes it calls. */
-export function sentGates(record: string, ctx: BoundedContextIR): RequiresStmtIR[] {
+export function sentGates(record: string, ctx: BoundedContextIR): SentGate[] {
   const sent = sentBody(ctx, record);
   if (!sent) return [];
   const { entry, statements } = sent;
   const asUser = sentAsUser(statements);
   const plan = bodyGatePlan(statements, ctx, "request", entry);
-  const gates: RequiresStmtIR[] = [];
+  const gates: SentGate[] = [];
   eachStmt(statements, (s) => {
     if (asUser.has(s)) return;
     if (s.kind === "requires") gates.push(asWritten(s, s.readGateOf, ctx));
@@ -259,7 +279,7 @@ export function validateSeedGates(ctx: BoundedContextIR, diags: LoomDiagnostic[]
         message: diagMessage("loom.seed-gate-unsatisfiable", {
           dataset: seed.dataset,
           aggregate,
-          gate: refused.source,
+          gate: gateAsWritten(refused.source),
         }),
         source: `${ctx.name}/seed ${seed.dataset}`,
         origin: ctx.origin,
@@ -294,7 +314,7 @@ export function validateObserverGates(ctx: BoundedContextIR, diags: LoomDiagnost
         message: diagMessage("loom.observe-gate-unsatisfiable", {
           aggregate: where,
           target: name,
-          gate: refused.source,
+          gate: gateAsWritten(refused.source),
         }),
         source: `${ctx.name}/${where}`,
         origin,
@@ -319,7 +339,9 @@ export function validateReactorGates(
         source: string,
         sent = false,
         reference?: { field: string; target: string },
+        read?: { command: string; rule: PolicyReadGateIR },
       ): void => {
+        const gate = gateAsWritten(source);
         if (reported.has(where)) return;
         reported.add(where);
         if (
@@ -334,9 +356,26 @@ export function validateReactorGates(
               workflow: wf.name,
               member: membership,
               where,
-              gate: source,
+              gate,
             }),
             source: `${ctx.name}/${wf.name}`,
+          });
+          return;
+        }
+        if (read) {
+          diags.push({
+            severity: "error",
+            code: "loom.reactor-gate-unsatisfiable",
+            message: diagMessage("loom.reactor-gate-unsatisfiable#read-rule", {
+              reactor: body.label,
+              event: body.event,
+              command: read.command,
+              aggregate: read.rule.aggregate,
+              gate,
+            }),
+            source: `${ctx.name}/${wf.name}`,
+            // The rule is what the author changes, so the message stands at its line.
+            origin: read.rule.origin,
           });
           return;
         }
@@ -349,13 +388,13 @@ export function validateReactorGates(
                 event: body.event,
                 field: reference.field,
                 target: reference.target,
-                gate: source,
+                gate,
               })
             : diagMessage("loom.reactor-gate-unsatisfiable", {
                 reactor: body.label,
                 event: body.event,
                 where,
-                gate: source,
+                gate,
               }),
           source: `${ctx.name}/${wf.name}`,
         });
@@ -393,12 +432,17 @@ export function validateReactorGates(
           const target = s.context === ctx.name ? ctx : reach.contextOf(s.context);
           if (!asUser.has(s) && target) {
             for (const gate of sentGates(s.record, target)) {
-              if (gateExcludesSystem(gate.expr))
-                report(
-                  `the command '${target === ctx ? "" : `${target.name}.`}${s.record}'`,
-                  gate.source,
-                  true,
-                );
+              if (!gateExcludesSystem(gate.expr)) continue;
+              const command = `${target === ctx ? "" : `${target.name}.`}${s.record}`;
+              report(
+                gate.readRule
+                  ? `the read of '${gate.readRule.aggregate}' by the command '${command}'`
+                  : `the command '${command}'`,
+                gate.source,
+                true,
+                undefined,
+                gate.readRule && { command, rule: gate.readRule },
+              );
             }
             for (const b of sentStatements(s.record, target)) reportReferences(b, target);
           }
@@ -412,7 +456,7 @@ export function validateReactorGates(
                 code: "loom.reactor-cause-claim",
                 message: diagMessage("loom.reactor-cause-claim", {
                   record: s.record,
-                  gate: gate.source,
+                  gate: gateAsWritten(gate.source),
                   claim,
                 }),
                 source: `${ctx.name}/${wf.name}`,

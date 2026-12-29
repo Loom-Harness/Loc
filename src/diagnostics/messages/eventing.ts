@@ -375,6 +375,18 @@ export const messages = {
     `handles will be refused with 403.  If the reactor is allowed to do this, say so in the gate: ` +
     `\`requires currentUser.isSystem || ${p.gate}\`; otherwise call an ungated operation, or move the ` +
     `check onto the command that emits '${p.event}'.`,
+  "loom.reactor-gate-unsatisfiable#read-rule": (p: {
+    reactor: unknown;
+    event: unknown;
+    command: unknown;
+    aggregate: unknown;
+    gate: unknown;
+  }) =>
+    `The rule \`read ${p.aggregate} requires ${p.gate}\` stops the command '${p.command}' that ` +
+    `reactor '${p.reactor}' sends: its handler loads the '${p.aggregate}' row as the system principal ` +
+    `(no request user: every claim is absent, \`currentUser.isSystem\` is true), which the rule never ` +
+    `admits — so every '${p.event}' this reactor handles will be refused with 403.  Let the system read ` +
+    `the row: \`read ${p.aggregate} requires currentUser.isSystem || ${p.gate}\`.`,
   "loom.reactor-gate-unsatisfiable#reference": (p: {
     reactor: unknown;
     event: unknown;

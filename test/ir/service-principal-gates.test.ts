@@ -216,14 +216,14 @@ language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms }
   const errors = async (o: Refs) =>
     (await validate(refs(o))).diagnostics.filter((d) => d.severity === "error");
 
-  const AUDITOR = `currentUser.role == "auditor"`;
+  const AUDITOR = `currentUser.role == auditor`;
   it.each<[string, Refs, string?]>([
     ["a create", {}],
     ["an operation", { body: asBooker("let b = Booking.get(cmd.booking)  b.move(to: cmd.other)") }],
     [
       "a permission the role does not grant",
       { read: "currentUser.permissions.contains(roomsDrop)" },
-      `currentUser.permissions.contains("d.roomsDrop")`,
+      "currentUser.permissions.contains(roomsDrop)",
     ],
     [
       "a gate only the system principal passes",
@@ -307,7 +307,7 @@ language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms }
     const found = await errors(o);
     expect(found.map((d) => d.code)).toEqual(["loom.service-gate-unsatisfiable"]);
     expect(found[0]!.message).toContain(says);
-    expect(found[0]!.message).toContain('currentUser.role == "auditor"');
+    expect(found[0]!.message).toContain("currentUser.role == auditor");
   });
 
   it("admits gates that name its role", async () => {
