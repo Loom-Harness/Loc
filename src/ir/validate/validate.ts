@@ -331,21 +331,27 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
-  // A check finds an enum, a value object or an event by its name, so two contexts' namesakes
-  // are told apart for it, and a message spells them as the model does.
-  const unique = {
-    ...loom,
-    systems: loom.systems.map((s) => {
-      const view = withUniqueNames(s);
-      return view === s ? s : refuseTenancyRead(view);
-    }),
-  };
-  return inLanguageOf(loom, () => validateLoomModelIn(unique, options)).map((d) => ({
-    ...d,
-    message: spelledAsDeclared(d.message),
-    source: pathAsDeclared(d.source),
-  }));
+  return inLanguageOf(loom, () => validateLoomModelIn(withUniqueSystems(loom), options)).map(
+    asDeclared,
+  );
 }
+
+/** A check finds an enum, a value object or an event by its name, so two contexts'
+ *  namesakes are told apart for it. */
+const withUniqueSystems = (loom: EnrichedLoomModel): EnrichedLoomModel => ({
+  ...loom,
+  systems: loom.systems.map((s) => {
+    const view = withUniqueNames(s);
+    return view === s ? s : refuseTenancyRead(view);
+  }),
+});
+
+/** `d`, its text spelling each declaration as the model does. */
+const asDeclared = (d: LoomDiagnostic): LoomDiagnostic => ({
+  ...d,
+  message: spelledAsDeclared(d.message),
+  source: pathAsDeclared(d.source),
+});
 
 function validateLoomModelIn(
   loom: EnrichedLoomModel,

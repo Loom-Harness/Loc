@@ -1,5 +1,7 @@
 [action].arg
 [entity].createAnswer
+[enum].declaredAs
 [id].typeName
 [id].unchecked
 [primitive].max
+[valueobject].declaredAs

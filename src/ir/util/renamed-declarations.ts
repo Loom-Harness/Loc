@@ -6,7 +6,7 @@
 
 import { genericInstanceName } from "../stdlib/generics.js";
 import { unionInstanceName } from "../stdlib/unions.js";
-import type { BoundedContextIR, ExprIR, FromContext, TypeIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, FromContext, TypeIR } from "../types/loom-ir.js";
 import { eventKey } from "./event-key.js";
 import { declaredEvent, declaredName } from "./view-names.js";
 
@@ -264,8 +264,7 @@ export function renamed<S extends Contexts>(
         if (n.refKind === "enum-value") out.enumName = enumOf(n, here);
         break;
       case "call":
-        if ((n as unknown as ExprIR & { callKind: string }).callKind === "value-object-ctor")
-          out.name = valueName(n as unknown as Named & FromContext, here);
+        if (n.callKind === "value-object-ctor") out.name = valueName(n as never, here);
         break;
       case "emit":
         if (typeof n.eventName === "string") out.eventName = eventName(n.eventName, here);

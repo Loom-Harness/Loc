@@ -18,7 +18,7 @@ import {
 } from "../../../src/ir/plan/index.js";
 import type { EventSubscriptionIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
-import { systemsOf, theSystem } from "../../_helpers/system-view.js";
+import { namedViewsOf, systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures/corpus");
@@ -187,7 +187,7 @@ describe("consumer inbox key", () => {
       } catch {
         continue; // a fixture the node backend refuses has no node handlers
       }
-      for (const sys of systemsOf(loom)) {
+      for (const sys of systemsOf(loom).flatMap(namedViewsOf)) {
         disagreements.push(...inboxDisagreements(sys).map((d) => `${feature}: ${d}`));
         const seen = new Map<string, string>();
         for (const ctx of sys.subdomains.flatMap((d) => d.contexts)) {
