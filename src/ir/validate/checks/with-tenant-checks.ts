@@ -102,7 +102,7 @@ function checkLinkEventNames(sys: SystemIR, diags: LoomDiagnostic[]): void {
           context: link.context.name,
           aggregate: link.aggregate.name,
         }),
-        source: `${ctx.name}/${event.name}`,
+        source: `${ctx.name}/${declaredEvent(event.name)}`,
         origin: event.origin,
       });
   }

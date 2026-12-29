@@ -86,6 +86,11 @@ system SharedNamesBroker {
     let paid = TradeApi.getPaid(key: bill.id)
     expect(paid.cents).toBe(7)
     expect(paid.paidBy).toBe("a deal")
+    expect(TradeApi.listPaid().items.length).toBe(1)
+    expect(TradeApi.listBooksInstances().items.length).toBe(1)
+    expect(TradeApi.getBooksInstance(id: deal.id).deal).toBe(deal.id)
+    expect(TradeApi.listBillBooksInstances().items.length).toBe(1)
+    expect(TradeApi.getBillBooksInstance(id: bill.id).bill).toBe(bill.id)
   }
 }
 language Domain { term Bill { plural: Bills } term Deal { plural: Deals } term Entry { plural: Entries } }

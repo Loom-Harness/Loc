@@ -56,5 +56,15 @@
       "unauthorized": 403,
       "authorized": 403
     }
+  },
+  "apiCaller": {
+    "//": "The incidental CRUD of the contexts is driven by the CRUD fixtures; this fixture drives what names a shared declaration.",
+    "uncalled": {
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:POST /api/deals/{id}/update": "crudishUpdate",
+      "route:DELETE /api/deals/{id}": "destroy",
+      "route:GET /api/tabs": "autoFindAll"
+    }
   }
 }

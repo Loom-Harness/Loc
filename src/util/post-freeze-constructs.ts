@@ -82,9 +82,6 @@ const SORTED = [
    *  `eventHomes` (`src/ir/util/event-key.ts`), and a broker consumer passes over
    *  the other one. */
   "event:namesake@deployable",
-  /** Two enums, value objects, ids or events of one name in one deployable
-   *  (`src/ir/plan/shared-names.ts`). */
-  "name:shared@deployable",
   /** `exists <Agg>` over an aggregate of another context on the same database:
    *  the subquery and the in-app gate read that context's rows inside its read
    *  scope (`src/ir/validate/checks/exists-checks.ts`). */
@@ -191,6 +188,9 @@ const SORTED = [
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** Two enums, value objects, ids or events of one name in one deployable
+   *  (`src/ir/plan/shared-names.ts`). */
+  "name:shared@deployable",
   /** A page that shows without sign-in, `requires true` on a ui with `auth: ui`
    *  (`src/ir/plan/public-pages.ts`). */
   "page:public@ui",

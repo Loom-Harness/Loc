@@ -618,7 +618,7 @@ describe("two contexts declaring one event name", () => {
   // is matched by its context and name wherever it is delivered.
   it.each([
     ["admitted into a column carrying the named one's mask", MASK, []],
-    ["refused into a column carrying none, as the other has", "", ["Views/View.on(Moved)"]],
+    ["refused into a column carrying none, as the other has", "", ["Views/View.on(Src.Moved)"]],
   ])("is %s, across deployables", async (_, column, expected) => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
@@ -725,7 +725,7 @@ describe("one event name declared twice with different masks", () => {
     }`);
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
-    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
+    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Src.Moved)"]);
   });
 });
 

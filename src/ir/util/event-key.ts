@@ -17,7 +17,7 @@ import type {
   UiIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
-import { qualifiedEvent } from "./view-names.js";
+import { declaredEvent, qualifiedEvent } from "./view-names.js";
 
 /** `<Context>.<Event>`. */
 export const eventKey = qualifiedEvent;
@@ -79,7 +79,8 @@ export const eventsByKey = (contexts: readonly BoundedContextIR[]): Map<string, 
 
 /** The hosted contexts that declare an event `name`, in declaration order.  A
  *  timer's `for:` takes a bare name only, so this is a search by name: one answer
- *  is the event it means, and two are refused (`loom.timer-event-shape`). */
+ *  is the event it means, and two are refused (`loom.timer-event-shape`).
+ *  Two of one declared name are two, whatever the phase calls them. */
 export const hostedDeclarers = (
   name: string,
   subdomains: readonly SystemIR["subdomains"][number][],
@@ -87,7 +88,7 @@ export const hostedDeclarers = (
 ): string[] =>
   subdomains
     .flatMap((s) => s.contexts)
-    .filter((c) => c.events.some((e) => e.name === name))
+    .filter((c) => c.events.some((e) => declaredEvent(e.name) === declaredEvent(name)))
     .map((c) => c.name)
     .filter((c) => deployables.some((d) => d.contextNames.includes(c)));
 

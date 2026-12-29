@@ -2,6 +2,7 @@
 // backend deployable and contexts, and its reference OpenAPI document.
 
 import { generateProbes, type ProbeSet } from "../../src/conformance/probes.js";
+import { withSharedNames } from "../../src/ir/plan/shared-names.js";
 import type { BoundedContextIR, DeployableIR, SystemIR } from "../../src/ir/types/loom-ir.js";
 import { renderSystemOpenApi } from "../../src/system/openapi.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
@@ -11,7 +12,13 @@ import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 export interface Loaded {
   readonly sys: SystemIR;
-  readonly backends: readonly { d: DeployableIR; contexts: BoundedContextIR[]; openapi: unknown }[];
+  readonly backends: readonly {
+    d: DeployableIR;
+    /** The system by the names `d` gives two declarations of one name. */
+    sys: SystemIR;
+    contexts: BoundedContextIR[];
+    openapi: unknown;
+  }[];
 }
 
 export async function loadSource(source: string): Promise<Loaded> {
@@ -21,10 +28,11 @@ export async function loadSource(source: string): Promise<Loaded> {
   const backends = sys.deployables.flatMap((d) => {
     const doc = docs.get(serviceSlug(d.name));
     if (!doc) return [];
-    const contexts = sys.subdomains
+    const named = withSharedNames(sys, d);
+    const contexts = named.subdomains
       .flatMap((s) => s.contexts)
       .filter((c) => d.contextNames.includes(c.name));
-    return [{ d, contexts, openapi: JSON.parse(doc) }];
+    return [{ d, sys: named, contexts, openapi: JSON.parse(doc) }];
   });
   return { sys, backends };
 }
@@ -37,7 +45,7 @@ export function probesOf(m: Loaded, deployable?: string): ProbeSet {
   const b = deployable ? m.backends.find((x) => x.d.name === deployable) : m.backends[0];
   if (!b) throw new Error(`no backend deployable ${deployable ?? ""}`);
   return generateProbes({
-    sys: m.sys,
+    sys: b.sys,
     deployable: b.d,
     contexts: b.contexts,
     openapi: b.openapi as Parameters<typeof generateProbes>[0]["openapi"],

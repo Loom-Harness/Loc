@@ -94,7 +94,8 @@ export function withUniqueValues<S extends Contexts>(sys: S): S {
       (d) => [keyOf(d), `${d.context}${APART}${d.name}`] as const,
     ),
   );
-  const view = values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE });
+  const view =
+    values.size === 0 ? sys : renamed(sys, { values, ids: NONE, events: NONE }, ANYWHERE);
   uniqueValueViews.set(sys, view);
   return view;
 }
@@ -107,12 +108,14 @@ export function withUniqueNames<S extends Contexts>(sys: S): S {
   if (known) return known as S;
   const events = new Map(shared(sys, (c) => c.events).map((d) => [keyOf(d), keyOf(d)] as const));
   const apart = withUniqueValues(sys);
-  const view = events.size === 0 ? apart : renamed(apart, { values: NONE, ids: NONE, events });
+  const view =
+    events.size === 0 ? apart : renamed(apart, { values: NONE, ids: NONE, events }, ANYWHERE);
   uniqueViews.set(sys, view);
   return view;
 }
 
 const NONE: ReadonlyMap<string, string> = new Map();
+const ANYWHERE = (): boolean => true;
 
 /** `sys` with the names {@link withUniqueNames} gave taken back. */
 export function withDeclaredNames<S extends Contexts>(sys: S): S {
@@ -127,7 +130,8 @@ export function withDeclaredNames<S extends Contexts>(sys: S): S {
     for (const e of c.events)
       if (declaredEvent(e.name) !== e.name) events.set(e.name, declaredEvent(e.name));
   }
-  const view = values.size + events.size === 0 ? sys : renamed(sys, { values, ids: NONE, events });
+  const view =
+    values.size + events.size === 0 ? sys : renamed(sys, { values, ids: NONE, events }, ANYWHERE);
   declaredViews.set(sys, view);
   return view;
 }
@@ -166,7 +170,7 @@ export function renamed<S extends Contexts>(
   sys: S,
   names: NewNames,
   /** The contexts a name read outside every context is looked for in. */
-  isHosted: (context: string) => boolean = () => true,
+  isHosted: (context: string) => boolean,
 ): S {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const index = indexOf(contexts);

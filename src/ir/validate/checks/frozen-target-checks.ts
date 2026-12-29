@@ -124,6 +124,7 @@ import { tenancySlot } from "../../util/row-scope.js";
 import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
+import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { forApiRead, isNeverRead } from "../../util/wire-access.js";
 import { commandCreateEntryResult, commandStarts } from "../../util/workflow-command-route.js";
@@ -598,7 +599,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       // The deployable's own fact, reported once.
       if (ctx.name !== d.contextNames[0]) return [];
       const names = [...eventsByKey(sys.subdomains.flatMap((s) => s.contexts)).values()];
-      const twice = (event: string): boolean => names.filter((e) => e.name === event).length > 1;
+      const twice = (event: string): boolean =>
+        names.filter((e) => declaredEvent(e.name) === declaredEvent(event)).length > 1;
       const heard = [...eventHomes(sys, d)].map(([event, home]) => [home, event] as const);
       const carried = brokerChannelBindings(d, sys).flatMap((b) =>
         [...b.events, ...(b.namesakes ?? [])].map((event) => [b.contextName, event] as const),
@@ -612,12 +614,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
         origin: d.origin,
       }));
     },
-  },
-  "name:shared@deployable": {
-    label: "a declaration whose name another one in the same deployable has too",
-    // The deployable's own fact, reported once.
-    backend: (ctx, sys, d) => (ctx.name === d.contextNames[0] ? sharedNameUses(sys, d) : []),
-    ui: (_ui, sys, d) => sharedNameUses(sys, d),
   },
   "expr:existsCrossContext@query": {
     label: "an `exists` over another context's aggregate",
@@ -1069,6 +1065,12 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),
+  },
+  "name:shared@deployable": {
+    label: "a declaration whose name another one in the same deployable has too",
+    // The deployable's own fact, reported once.
+    backend: (ctx, sys, d) => (ctx.name === d.contextNames[0] ? sharedNameUses(sys, d) : []),
+    ui: (_ui, sys, d) => sharedNameUses(sys, d),
   },
   "page:public@ui": {
     label: "a page shown without sign-in (`requires true` under `auth: ui`)",

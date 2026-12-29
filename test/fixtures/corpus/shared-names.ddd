@@ -174,6 +174,8 @@ system SharedNames {
     expect(placedDeal.kind).toBe(offer)
     expect(placedDeal.net).toBe(4)
     expect(TradeApi.getDealById(id: deal.id).heard).toBe(4)
+    expect(TradeApi.listOnDealInstances().items.length).toBe(1)
+    expect(TradeApi.getOnDealInstance(id: deal.id).deal).toBe(deal.id)
     expect(TradeApi.ordersOfKind(kind: paid).length).toBe(1)
     expect(TradeApi.paidOrders().length).toBe(1)
   }
@@ -190,6 +192,7 @@ system SharedNames {
   test e2e "a union's tag is the declared name" against d {
     as { id: "a", role: "clerk" }
     let deal = TradeApi.createDeal(title: "u1", shelved: "00000000-0000-4000-8000-00000000000b", total: { net: 3 })
+    TradeApi.hearDeal(id: deal.id, times: 1)
     let raised = TradeApi.appraiseDeal(id: deal.id, bonus: 2)
     expect(raised.type).toBe("Total")
     expect(raised.net).toBe(5)
@@ -223,7 +226,7 @@ system SharedNames {
     settle
     expect(TradeApi.listSalesDeadLetters().total).toBe(0)
     let deals = TradeApi.listDeals().items
-    expect(deals.sum(d => d.heard)).toBe(11)
+    expect(deals.sum(d => d.heard)).toBe(12)
   }
 
   test e2e "a stream keeps the declared name of its events" against d {

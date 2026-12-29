@@ -180,6 +180,77 @@
     },
     {
       "seq": 15,
+      "method": "GET",
+      "path": "/api/projections/paid",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bill": "<uuid>",
+            "cents": 7,
+            "paidBy": "a deal"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/workflows/books/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deal": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/workflows/books/instances/{id}",
+      "status": 200,
+      "body": {
+        "deal": "<uuid>"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/workflows/bill_books/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bill": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/bill_books/instances/{id}",
+      "status": 200,
+      "body": {
+        "bill": "<uuid>"
+      }
+    },
+    {
+      "seq": 20,
       "method": "PATCH",
       "path": "/api/bills",
       "status": 405,
@@ -193,7 +264,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 21,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -207,7 +278,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 22,
       "method": "POST",
       "path": "/api/bills",
       "status": 400,
@@ -221,7 +292,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 23,
       "method": "GET",
       "path": "/api/projections/paid/{id}",
       "status": 404,
@@ -235,7 +306,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 24,
       "method": "GET",
       "path": "/api/projections/placed_deals/{id}",
       "status": 404,
@@ -249,7 +320,35 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/workflows/books/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Books {id} not found",
+        "instance": "/api/workflows/books/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/workflows/bill_books/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "BillBooks {id} not found",
+        "instance": "/api/workflows/bill_books/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,
@@ -266,7 +365,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 28,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,
@@ -283,7 +382,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 29,
       "method": "POST",
       "path": "/api/bills/{id}/place",
       "status": 404,
