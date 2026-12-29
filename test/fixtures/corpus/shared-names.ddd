@@ -193,6 +193,8 @@ system SharedNames {
     expect(TradeApi.getOnDealInstance(id: deal.id).deal).toBe(deal.id)
     expect(TradeApi.getCollectInstance(id: bill.id).cents).toBe(7)
     expect(TradeApi.getCloseInstance(id: deal.id).net).toBe(4)
+    expect(TradeApi.listCollectInstances().items.first().cents).toBe(7)
+    expect(TradeApi.listCloseInstances().items.first().net).toBe(4)
     expect(TradeApi.ordersOfKind(kind: paid).length).toBe(1)
     expect(TradeApi.paidOrders().length).toBe(1)
   }
