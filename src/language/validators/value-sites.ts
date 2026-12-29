@@ -475,7 +475,7 @@ function checkPartGets(
     if (s.args.length !== 1) reportCount(label, 1, s.args.length, s, accept);
     else {
       refuseArgNames(label, s.args, accept, ["id"]);
-      else checkArgType(T.id(part.shape.ref), s.args[0]!.value, 0, env, label, accept, admit);
+      checkArgType(T.id(part.shape.ref), s.args[0]!.value, 0, env, label, accept, admit);
     }
   });
 }
