@@ -26,8 +26,8 @@ import { authGateMessage, chromeKey } from "../_walker/i18n-chrome.js";
 /** The `t(key, default)` call a session-view string reads under i18n.  The key
  *  and English default come from `SESSION_VIEW_CHROME`, so the emitted default
  *  equals the catalog entry. */
-export function sessionT(name: string): string {
-  return `t(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(authGateMessage(name))})`;
+export function sessionT(name: string, t = "t"): string {
+  return `${t}(${JSON.stringify(chromeKey(name))}, ${JSON.stringify(authGateMessage(name))})`;
 }
 
 /** The session view's loading and sign-in strings in one framework's text
@@ -49,9 +49,11 @@ export function sessionTexts(
 export function forbiddenTexts(
   i18n: boolean,
   wrap: (call: string) => string,
+  /** How the view's file spells the translation function. */
+  t = "t",
 ): { title: string; body: string } {
   return i18n
-    ? { title: wrap(sessionT("forbiddenTitle")), body: wrap(sessionT("forbiddenBody")) }
+    ? { title: wrap(sessionT("forbiddenTitle", t)), body: wrap(sessionT("forbiddenBody", t)) }
     : { title: authGateMessage("forbiddenTitle"), body: authGateMessage("forbiddenBody") };
 }
 

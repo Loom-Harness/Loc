@@ -4,6 +4,7 @@
 
 import type { UiIR } from "../../ir/types/loom-ir.js";
 import type { PageNameCtx } from "../../ir/util/page-kind.js";
+import { RETURN_TO_PARAM } from "../../util/return-to.js";
 import { smokeSpec } from "./smoke-spec.js";
 
 export const E2E_FIXTURES_TS = `// Auto-generated.
@@ -208,6 +209,24 @@ export default async function globalSetup(config: FullConfig): Promise<void> {
 }
 `;
 
+/** The live target's setup: the login names the app it returns to, as the app's
+ *  own Sign in link does.  Several frontends can share one backend, whose
+ *  `OIDC_POST_LOGIN_REDIRECT` can name only one of them. */
+const E2E_GLOBAL_SETUP_RETURNING_TS = E2E_GLOBAL_SETUP_TS.replace(
+  '    const loginUrl = meUrl.replace(ME, "/auth/login");\n',
+  () =>
+    "    // Ask to come back to this app: other frontends may share the backend.\n" +
+    '    const returnTo = encodeURIComponent(new URL("/", baseURL).href);\n' +
+    `    const loginUrl = \`\${meUrl.replace(ME, "/auth/login")}?${RETURN_TO_PARAM}=\${returnTo}\`;\n`,
+);
+
+/** `config` opening the deployable's own port unless E2E_BASE_URL names another. */
+function onPort(config: string, port: number): string {
+  return config
+    .replace("on port 3001.", () => `on port ${port}.`)
+    .replace("http://localhost:3001", () => `http://localhost:${port}`);
+}
+
 /** `e2e/.gitignore` of a signed-in suite: the saved session holds live tokens. */
 const E2E_SIGN_IN_GITIGNORE = `${STORAGE_STATE.split("/")[0]}/\n`;
 
@@ -218,16 +237,19 @@ export function e2eHarnessFiles(
   ui: UiIR,
   nameCtx: PageNameCtx,
   signIn: boolean,
-  /** See `smokeSpec`. */
-  watchesCalls = false,
+  /** The live target: its smoke spec watches the api calls (see `smokeSpec`),
+   *  its config opens the deployable's own port and its login returns to the
+   *  app.  A frozen target keeps the harness it was frozen with. */
+  live?: { readonly port: number },
 ): [path: string, content: string][] {
+  const config = signIn ? PLAYWRIGHT_CONFIG_SIGN_IN_TS : PLAYWRIGHT_CONFIG_TS;
   const files: [string, string][] = [
-    ["e2e/smoke.spec.ts", smokeSpec(ui, nameCtx, signIn, watchesCalls)],
+    ["e2e/smoke.spec.ts", smokeSpec(ui, nameCtx, signIn, live !== undefined)],
     ["e2e/fixtures.ts", E2E_FIXTURES_TS],
-    ["e2e/playwright.config.ts", signIn ? PLAYWRIGHT_CONFIG_SIGN_IN_TS : PLAYWRIGHT_CONFIG_TS],
+    ["e2e/playwright.config.ts", live ? onPort(config, live.port) : config],
   ];
   if (signIn) {
-    files.push(["e2e/global-setup.ts", E2E_GLOBAL_SETUP_TS]);
+    files.push(["e2e/global-setup.ts", live ? E2E_GLOBAL_SETUP_RETURNING_TS : E2E_GLOBAL_SETUP_TS]);
     files.push(["e2e/.gitignore", E2E_SIGN_IN_GITIGNORE]);
   }
   return files;

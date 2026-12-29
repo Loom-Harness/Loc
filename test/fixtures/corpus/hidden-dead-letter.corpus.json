@@ -12,6 +12,11 @@
   ],
   "note": "a frozen target serves every field of an event and refuses the model",
   "typing": {
+    "ir-differs": {
+      "n": 1,
+      "why": "a bare `null` literal in `this.error != null`: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    },
     "unknown{unresolved-name}": {
       "n": 2,
       "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
@@ -50,6 +55,11 @@
         "label": "a caller who is no operator cannot read the dead letters through the handler",
         "method": "GET",
         "path": "/api/stuck"
+      },
+      {
+        "label": "a caller who is no operator cannot count the dead letters through the handler",
+        "method": "GET",
+        "path": "/api/stuck/counts?text=x"
       },
       {
         "label": "a caller who is no operator cannot redrive one through the handler",

@@ -77,6 +77,13 @@ function repoRoot(): string {
   );
 }
 
+/** The version directory of a pack in the built-in `designs/<family>/<vNN>/`
+ *  tree; undefined for a user's own pack directory. */
+function builtinVersionOf(packDir: string): string | undefined {
+  const segments = path.relative(path.join(repoRoot(), "designs"), packDir).split(path.sep);
+  return segments.length === 2 && !segments[0]!.startsWith("..") ? segments[1] : undefined;
+}
+
 /** Resolve a pack identifier to an absolute pack directory.
  *  `referenceDir` is the directory the .ddd source lives in — used
  *  to anchor relative custom-pack paths.
@@ -190,14 +197,10 @@ function readPackDir(packDir: string): PackRead {
   // manifest pointing at the old version; that would silently shadow
   // sibling packs.  Bail loudly instead.  Only fires for paths that
   // match the built-in layout; arbitrary custom packs are exempt.
-  const builtinSegments = path.relative(path.join(repoRoot(), "designs"), packDir).split(path.sep);
-  if (
-    builtinSegments.length === 2 &&
-    !builtinSegments[0].startsWith("..") &&
-    manifest.version !== builtinSegments[1]
-  ) {
+  const builtinVersion = builtinVersionOf(packDir);
+  if (builtinVersion !== undefined && manifest.version !== builtinVersion) {
     throw new Error(
-      `loader: pack at ${packDir} has version="${manifest.version}" but lives under directory "${builtinSegments[1]}".  The two must match (e.g. designs/mantine/v9/pack.json must declare "version": "v9").`,
+      `loader: pack at ${packDir} has version="${manifest.version}" but lives under directory "${builtinVersion}".  The two must match (e.g. designs/mantine/v9/pack.json must declare "version": "v9").`,
     );
   }
   for (const [logicalName, fileName] of Object.entries(manifest.emits)) {
@@ -327,6 +330,6 @@ export function loadPack(
     read.sources,
     (f) => path.join(packDir, f),
     read.sharedSources,
-    options,
+    { ...options, builtin: builtinVersionOf(packDir) !== undefined },
   );
 }

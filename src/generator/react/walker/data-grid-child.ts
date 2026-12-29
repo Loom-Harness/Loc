@@ -21,46 +21,27 @@
 // be resolved here, and `data:` takes a `as T[]` cast because the walker binds
 // `rows` as `readonly T[]`.
 
-import { CHROME_T_CALL } from "../../_walker/i18n-emit.js";
-import { addImport, addImportsForPrimitive } from "../../_walker/render-primitive.js";
+import { nameFrom, typeFrom } from "../../_walker/name-from.js";
+import {
+  addImport,
+  addImportsForPrimitive,
+  registerI18nImport,
+} from "../../_walker/render-primitive.js";
 import type { DataGridChild, DataGridSpec } from "../../_walker/target.js";
 import type { WalkContext } from "../../_walker/walker-core.js";
+import { R } from "../react-symbols.js";
 import { reactStateSetter } from "./state-setter.js";
 
 export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): DataGridChild {
-  const { anyFilterable, columnVisibility } = spec;
-  const selection = spec.selection !== undefined;
-
-  addImport(ctx, "react", "useMemo", "useState");
-  if (selection) addImport(ctx, "react", "useEffect");
-  addImport(
-    ctx,
-    "@tanstack/react-table",
-    "flexRender",
-    "getCoreRowModel",
-    "getPaginationRowModel",
-    "getSortedRowModel",
-    "useReactTable",
-    ...(anyFilterable ? ["getFilteredRowModel"] : []),
-  );
-  // Type-only names are imported alongside; the emitted file uses `import type`
-  // via the shared import renderer's `type ` prefix convention where the pack
-  // supports it, else a plain value import (erased by the bundler).
-  addImport(
-    ctx,
-    "@tanstack/react-table",
-    "type ColumnDef",
-    "type SortingState",
-    ...(spec.columns.some((c) => c.numericSort) ? ["type Row"] : []),
-    ...(anyFilterable ? ["type ColumnFiltersState"] : []),
-    ...(columnVisibility ? ["type VisibilityState"] : []),
-    ...(selection ? ["type RowSelectionState"] : []),
-  );
+  const react = (name: string): string => nameFrom(ctx, "react", name);
+  const table = (name: string): string => nameFrom(ctx, "@tanstack/react-table", name);
+  const tableType = (name: string): string => typeFrom(ctx, "@tanstack/react-table", name);
 
   // React's body lands in the page's own file, so the pack's declared imports
   // join the page's import block — the behaviour `renderPrimitive` used to give
   // for free before the body render moved behind the seam.
   addImportsForPrimitive(ctx, "primitive-data-grid");
+  addImport(ctx, "@tanstack/react-table", "flexRender");
 
   // Pack-chrome i18n (M-T1.11).  The pack's grid markup may carry
   // `t("chrome.previous", …)` pager labels, and the shared chrome helpers
@@ -68,14 +49,14 @@ export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): 
   // a SEPARATE file, where the page's import map would be the wrong place).
   // React is the easy case — the child is a module decl in the PAGE's own file,
   // so `t` on the page's import block is exactly the binding it resolves
-  // against, and `plainSlots` spells `../i18n` from the page's depth.
+  // against, and `viewSlots` spells `../i18n` from the page's depth.
   // Gated on the RENDERED body so a pack that bakes in no chrome gets no
   // import; i18n off never emits the call at all, so output stays identical.
   const body = spec.renderBody();
-  if (body.includes(CHROME_T_CALL)) addImport(ctx, "../i18n", "t");
+  if (body.includes(R.t)) registerI18nImport(ctx);
 
   return {
-    moduleDecl: renderGridComponent(spec, body),
+    moduleDecl: renderGridComponent(spec, body, { react, table, tableType }),
     // The call site is a single element — the grid's own layout lives inside
     // the hoisted component, so no depth-based indentation is needed here.
     callSite: spec.selection
@@ -90,7 +71,11 @@ export function renderReactDataGridChild(spec: DataGridSpec, ctx: WalkContext): 
  *  `tsxTarget.dataGridRowVar`. */
 const ROW_VAR = "__loomRow";
 
-function renderGridComponent(spec: DataGridSpec, body: string): string {
+function renderGridComponent(
+  spec: DataGridSpec,
+  body: string,
+  { react, table, tableType }: Record<"react" | "table" | "tableType", (name: string) => string>,
+): string {
   const { componentName, columns, multiSort, columnVisibility, anyFilterable, pageSize } = spec;
   const selection = spec.selection !== undefined;
 
@@ -155,13 +140,15 @@ function renderGridComponent(spec: DataGridSpec, body: string): string {
   const allColDefs = selectCol === "" ? colDefs : `${selectCol}\n${colDefs}`;
 
   const stateDecls = [
-    `  const [sorting, setSorting] = useState<SortingState>([]);`,
-    selection ? `  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});` : "",
+    `  const [sorting, setSorting] = ${react("useState")}<${tableType("SortingState")}>([]);`,
+    selection
+      ? `  const [rowSelection, setRowSelection] = ${react("useState")}<${tableType("RowSelectionState")}>({});`
+      : "",
     anyFilterable
-      ? `  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);`
+      ? `  const [columnFilters, setColumnFilters] = ${react("useState")}<${tableType("ColumnFiltersState")}>([]);`
       : "",
     columnVisibility
-      ? `  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});`
+      ? `  const [columnVisibility, setColumnVisibility] = ${react("useState")}<${tableType("VisibilityState")}>({});`
       : "",
   ]
     .filter((l) => l !== "")
@@ -187,10 +174,10 @@ function renderGridComponent(spec: DataGridSpec, body: string): string {
     .join("\n");
 
   const rowModels = [
-    `    getCoreRowModel: getCoreRowModel(),`,
-    `    getSortedRowModel: getSortedRowModel(),`,
-    anyFilterable ? `    getFilteredRowModel: getFilteredRowModel(),` : "",
-    `    getPaginationRowModel: getPaginationRowModel(),`,
+    `    getCoreRowModel: ${table("getCoreRowModel")}(),`,
+    `    getSortedRowModel: ${table("getSortedRowModel")}(),`,
+    anyFilterable ? `    getFilteredRowModel: ${table("getFilteredRowModel")}(),` : "",
+    `    getPaginationRowModel: ${table("getPaginationRowModel")}(),`,
   ]
     .filter((l) => l !== "")
     .join("\n");
@@ -202,7 +189,7 @@ function renderGridComponent(spec: DataGridSpec, body: string): string {
   // wire shape.  The effect depends on `rowSelection` (not the derived array)
   // so it fires exactly once per selection change.
   const selectionSync = selection
-    ? `  useEffect(() => {
+    ? `  ${react("useEffect")}(() => {
     onSelectionChange(
       table
         .getSelectedRowModel()
@@ -241,7 +228,7 @@ function renderGridComponent(spec: DataGridSpec, body: string): string {
         "// read, and (unlike TanStack's alphanumeric fallback) it stays correct for",
         "// negative amounts.",
         "// biome-ignore lint/suspicious/noExplicitAny: the comparator reads through getValue and never touches the row shape.",
-        "function compareDecimal(a: Row<any>, b: Row<any>, id: string): number {",
+        `function compareDecimal(a: ${tableType("Row")}<any>, b: ${tableType("Row")}<any>, id: string): number {`,
         "  const x = Number(a.getValue(id) ?? 0);",
         "  const y = Number(b.getValue(id) ?? 0);",
         "  return x < y ? -1 : x > y ? 1 : 0;",
@@ -252,13 +239,13 @@ function renderGridComponent(spec: DataGridSpec, body: string): string {
 
   return `${decimalCmp}function ${componentName}<T extends object>(${props}) {
 ${cellRowType}${stateDecls}
-  const columns = useMemo<ColumnDef<T>[]>(
+  const columns = ${react("useMemo")}<${tableType("ColumnDef")}<T>[]>(
     () => [
 ${allColDefs}
     ],
     [],
   );
-  const table = useReactTable({
+  const table = ${table("useReactTable")}({
     data: (rows ?? []) as T[],
     columns,
     state: { ${tableState} },

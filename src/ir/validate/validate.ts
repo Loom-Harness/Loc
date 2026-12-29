@@ -619,14 +619,15 @@ function validateLoomModelIn(
     const host = systemOfContext.get(c);
     const live = host !== undefined && liveHostedContexts(host).has(c.name);
     const member = host && membershipAggregateOf(host);
+    const reach = reactorReach(rawSystemOf.get(c));
     validateReactorGates(
       withReadsBeforeWrites(c, live),
       diags,
       host,
-      reactorReach(rawSystemOf.get(c)),
+      reach,
       member?.context === c ? member.aggregate.name : undefined,
     );
-    validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, diags);
+    validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, reach, diags);
     validateSeedGates(c, diags);
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a

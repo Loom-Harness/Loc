@@ -52,6 +52,7 @@ export function renderFormField(
               ...(tokens.labelExpr ? { labelExpr: tokens.labelExpr } : {}),
               zeroTs: vm.optionalGroup.zeroTs,
               control: chrome.formControl ?? DEFAULT_FORM_CONTROL,
+              partName: chrome.partName ?? sameName,
             },
             childrenHtml,
           )
@@ -68,6 +69,7 @@ export function renderFormField(
           ? `(${a.optionsExpr}).map((o) => ({ value: o.id, label: ${a.hasDisplay ? "o.display" : "o.id"} }))`
           : undefined;
     const input = chrome.arrayInput({
+      partName: chrome.partName ?? sameName,
       control: chrome.formControl ?? DEFAULT_FORM_CONTROL,
       path: vm.path,
       testId: vm.testId,
@@ -116,6 +118,8 @@ export function renderFormField(
   return pack.render(fieldTemplate(vm, pack), { ...vm, ...chrome, ...tokens, optionsFailure });
 }
 
+const sameName = (part: string): string => part;
+
 /** Pack-chrome tokens the `field-input-*` templates share (M-T1.11).
  *
  *  Walker-built rather than VM data, because they carry the active frontend's
@@ -142,6 +146,9 @@ export interface FormFieldChrome {
   /** What stands beside a reference picker while the read of its options is
    *  failed: the reason and a way to ask again. */
   optionsFailure?: (hookVar: string, testId: string) => string;
+  /** How the file spells a form part the emitter writes (`Controller`, the
+   *  pack's `FormField`): the part's own name where absent. */
+  partName?: (part: string) => string;
   /** The active framework's opt-in group for an optional value object. */
   optionalGroup?: OptionalGroupRenderer;
   /** The active framework's collection input for a scalar / enum / reference

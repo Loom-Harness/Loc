@@ -1,3 +1,2 @@
+d POST /api/bins/removed_then_read (no row)
 d POST /api/bins/{id}/fill (wrong state)
-d POST /api/in_block (no row)
-d POST /api/removed_then_read (no row)

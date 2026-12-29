@@ -214,6 +214,10 @@ describe("agent-tool catalog", () => {
     expect(r.ok).toBe(true);
     expect(r.hasBaseline).toBe(true);
     expect(r.migrations.map((m) => m.steps.map((s) => s.op))).toEqual([["addColumn"]]);
+    // The chain holds no wire contract: unknown, not "compatible".
+    expect(r.wireCompared).toBe(false);
+    expect(r.breakingForClients).toBe(null);
+    expect(r.breaking).toBe(null);
 
     const broken = (await callTool("loom_diff", {
       source: v2,

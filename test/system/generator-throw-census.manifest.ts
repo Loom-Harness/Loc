@@ -278,10 +278,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A module offers every enum and value object its contexts can name, and `zodFor` spells a schema only through `wireSchemaRef`, so a local reference always has a declaration; an emitter that offers too little, or one name twice, is an authoring mistake the corpus diff and emitted-symbol-binding.test.ts reach.",
   },
-  "src/generator/_imports/ts.ts#plainSymbol": {
-    invariant:
-      "The plain names of a slot are the import clauses a design pack or a walker primitive declares, never text from the model; every shipped pack's clauses are rendered by the corpus diff.",
-  },
   "src/generator/_imports/ts.ts#render": {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
@@ -294,6 +290,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   "src/generator/_imports/ts.ts#resolveTsModule$2": {
     invariant:
       "Slot / marker placement is an emitter-authoring contract: every project-relative symbol is finalized under its module's emitted path, a slot is a line of its own, and every slot names a module the emitter references. No .ddd input moves any of it; TsOutputMap.assertFinal and the corpus diff pin the node tree.",
+  },
+  "src/generator/_imports/ts.ts#tsClause": {
+    invariant:
+      "The clauses are the ones the built-in shadcn pack.json declares and an emitter spells, never text from the model or a user's own pack; test/generator/_packs/template-references.test.ts loads every one of them.",
   },
   "src/generator/_imports/ts.ts#tsSpecifier": {
     invariant:
@@ -422,6 +422,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
 
   "src/generator/_walker/primitives/org-switch.ts#emitOrgSwitch": {
     guardedBy: ["loom.target-frozen-unsupported"],
+  },
+  "src/generator/_walker/render-primitive.ts#packName": {
+    invariant:
+      "Only the built-in shadcn pack holds references, and the parts an emitter writes itself are declared by its pack.json; test/generator/_packs/template-references.test.ts holds the declarations to the templates.",
   },
   "src/generator/_walker/walker-core.ts#emitExpr": {
     invariant:
@@ -1691,7 +1695,7 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#predicateEntry$2": {
     invariant:
-      "A `this.<refColl>.contains(x)` the queryable oracle admits names an aggregate root's own non-optional `X id[]` (loom.collection-field-unpersisted refuses the other positions), which always has an AssociationIR, and every whereToMikroFilter caller \u2014 context filters and the write-scope guard included \u2014 passes agg.associations, so containsMembershipFragment resolves it; every other shape is measured by test/system/predicate-position-census.test.ts.",
+      "A `this.<refColl>.contains(x)` the queryable oracle admits names an aggregate root's own non-optional `X id[]` (loom.collection-field-unpersisted refuses the other positions), which always has an AssociationIR, and every whereToMikroFilter caller \u2014 context filters and the write-scope guard included \u2014 passes the aggregate, so containsMembershipFragment resolves it; every other shape is measured by test/system/predicate-position-census.test.ts.",
   },
   "src/generator/typescript/emit/mikroorm-filter.ts#rawPredicateEntry": {
     guardedBy: ["loom.policy-row-not-queryable", "loom.criterion-not-selectable"],

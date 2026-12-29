@@ -251,7 +251,7 @@ export function renderMikroEmbeddedRepository(
     // implicit key match.
     const own = f.filter;
     const filter = own
-      ? mikroFilterOrRefuse(own, usesUser ? "currentUser" : WORK_USER, agg.associations, pool)
+      ? mikroFilterOrRefuse(own, usesUser ? "currentUser" : WORK_USER, agg, pool)
       : "{}";
     if (paged) {
       const pagedParams = [
@@ -276,7 +276,7 @@ export function renderMikroEmbeddedRepository(
           // `globalThis.Set`: a model type named `Set` is imported into this module.
           `    const ${L.sortable} = new globalThis.Set<string>([${sortable}]);`,
           `    const ${L.sortField} = ${L.sortable}.has(sort) ? sort : "id";`,
-          `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = [${mikroClientSortEntry(L.sortField, sortableFields(agg), codePointSortFields(agg.fields))}, ${mikroClientSortTieBreak()}];`,
+          `    const ${L.orderBy}: Record<string, "asc" | "desc">[] = [${mikroClientSortEntry(agg, L.sortField, sortableFields(agg), codePointSortFields(agg.fields))}, ${mikroClientSortTieBreak()}];`,
           `    const ${L.total} = await em.count(${row}, ${readArgs(filter, ignoring ? `{ ${ignoring} }` : null)});`,
           `    const ${L.totalPages} = pageSize > 0 ? Math.ceil(${L.total} / pageSize) : 0;`,
           `    const rows = await em.find(${row}, ${filter}, { limit: pageSize, offset: (page - 1) * pageSize, ${L.orderBy === "orderBy" ? "orderBy" : `orderBy: ${L.orderBy}`}${ignoring ? `, ${ignoring}` : ""} });`,
@@ -310,7 +310,7 @@ export function renderMikroEmbeddedRepository(
     return lines(
       `  async ${name}(${params}): Promise<${optional ? `${storedRowType(agg, ctx)} | null` : storedRowType(agg, ctx)}> {`,
       ...queryLines([
-        `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(f, ignoring))});`,
+        `    const row = await em.findOne(${row}, ${readArgs(filter, mikroFindOneOptions(agg, f, ignoring))});`,
         optional
           ? `    if (row === null) return null;`
           : `    if (row === null) throw new ${T.AggregateNotFoundError}(${JSON.stringify(FIND_ABSENT_DETAIL)});`,

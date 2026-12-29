@@ -4,6 +4,7 @@
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
+import { databaseAway, kitDatabase } from "../_helpers/kit-database.js";
 
 const SOURCE = `
 system Acme {
@@ -23,7 +24,10 @@ system Acme {
 }
 `;
 
-type Each = (at: { message: { value: Buffer; key: null } }) => Promise<void>;
+type Each = (at: {
+  message: { value: Buffer; key: null };
+  heartbeat: () => Promise<void>;
+}) => Promise<void>;
 type Crash = (event: { payload: { restart: boolean } }) => void;
 
 /** One broker, up or down. */
@@ -80,12 +84,13 @@ async function transportOver(Kafka: unknown) {
     "Kafka",
     "logLevel",
     "baseLogger",
+    "awaitDatabase",
     `${code}\nreturn createKafkaTransport;`,
-  )(Kafka, { NOTHING: 0 }, { info: () => {}, warn: () => {} });
+  )(Kafka, { NOTHING: 0 }, { info: () => {}, warn: () => {} }, (await kitDatabase()).awaitDatabase);
   return create("kafka://broker:9092");
 }
 
-const message = { message: { value: Buffer.from("{}"), key: null } };
+const message = { message: { value: Buffer.from("{}"), key: null }, heartbeat: async () => {} };
 
 describe("kafka transport: a broker that is down when the app starts", () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -175,5 +180,72 @@ describe("kafka transport: a broker that is down when the app starts", () => {
     broker.up = true;
     await vi.advanceTimersByTimeAsync(60_000);
     expect(broker.consumers).toHaveLength(0);
+  });
+});
+
+describe("kafka transport: a consumer whose database is away", () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** One record handed to a consumer whose database is away until `up`. */
+  async function outage(heartbeat: () => Promise<void> = async () => {}) {
+    const away = await databaseAway();
+    const { broker, Kafka } = fakeKafka();
+    const transport = await transportOver(Kafka);
+    const consumer = { up: false, ran: 0 };
+    const subscribed = transport.subscribe("orders", "api", async () => {
+      consumer.ran++;
+      if (!consumer.up) throw away;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await subscribed;
+    let ended: unknown;
+    void broker.consumers[0]!.each({ ...message, heartbeat }).then(
+      () => (ended = "offset moves"),
+      (err: Error) => (ended = err.message),
+    );
+    return { broker, transport, consumer, ended: () => ended };
+  }
+
+  it("keeps the record and its place in the group until the database is back", async () => {
+    let beats = 0;
+    const { broker, consumer, ended } = await outage(async () => void beats++);
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(ended()).toBeUndefined();
+    expect(broker.sent).toEqual([]);
+    // Well inside kafkajs' session timeout of 30 s.
+    expect(beats).toBeGreaterThan(500);
+    consumer.up = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(ended()).toBe("offset moves");
+    expect(broker.sent).toEqual([]);
+  });
+
+  it("lets the record go, unparked and its offset unmoved, when the group takes it back", async () => {
+    const { broker, consumer, ended } = await outage(async () => {
+      throw new Error("the group is rebalancing");
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ended()).toBe("the group is rebalancing");
+    expect([broker.sent, consumer.ran]).toEqual([[], 1]);
+  });
+
+  it("lets the record go, unparked and its offset unmoved, when the app stops", async () => {
+    const { broker, transport, consumer, ended } = await outage();
+    await vi.advanceTimersByTimeAsync(0);
+    await transport.close();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(ended()).toContain("the consumer stopped");
+    expect([broker.sent, consumer.ran]).toEqual([[], 1]);
+  });
+
+  it("still parks a record that fails for a reason of its own", async () => {
+    const { broker, Kafka } = fakeKafka();
+    const transport = await transportOver(Kafka);
+    await transport.subscribe("orders", "api", async () => {
+      throw new Error("the listener failed");
+    });
+    await broker.consumers[0]!.each(message);
+    expect(broker.sent).toEqual(["orders.dlq"]);
   });
 });

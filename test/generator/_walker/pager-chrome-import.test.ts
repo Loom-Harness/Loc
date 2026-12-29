@@ -14,7 +14,7 @@
 //     {t("chrome.prev", "Prev")}   {t("chrome.pageOf", "Page {page} of {pages}", …)}
 //
 // against an unresolvable name (TS2304).  `wirePackChromeImport` does not cover
-// it: that greps for `PACK_CHROME_T_CALL` (`t("pack.`), and these keys are
+// it: that greps for `PACK_CHROME_T_CALLS` (`t("pack.`), and these keys are
 // `chrome.*`.
 //
 // The invariant is not "the import line exists" but the one that actually

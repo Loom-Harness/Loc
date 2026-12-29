@@ -39,9 +39,9 @@ import { showsPicker } from "./form-fields-vm.js";
 import { CHROME_MESSAGES, chromeKey } from "./i18n-chrome.js";
 import { localizedModelText, localizedModelTextNode } from "./i18n-emit.js";
 import type { MessageEntry } from "./i18n-extract.js";
+import { nameFrom } from "./name-from.js";
 import { simpleAccessorField } from "./primitives/data-grid-shape.js";
 import { isReferencePair } from "./reference-pair.js";
-import { addImport } from "./render-primitive.js";
 import { lambdaArg, namedArgValue, stringNamed } from "./shared/args.js";
 import type { WalkContext } from "./walker-core.js";
 import type { WalkerAggregate, WalkerHome, WalkerModel } from "./walker-model.js";
@@ -96,8 +96,7 @@ function enumLabelLookup(
 ): string {
   const shared = sharedEnum(ctx, keys);
   if (shared) {
-    addImport(ctx, ENUMS_IMPORT, shared.label);
-    return `${shared.label}(${valueExpr})`;
+    return `${nameFrom(ctx, ENUMS_IMPORT, shared.label)}(${valueExpr})`;
   }
   if (ctx.target.renderEnumLabelLookup) {
     return ctx.target.renderEnumLabelLookup(enumLabelEntries(ctx, values, keys), valueExpr);
@@ -119,9 +118,8 @@ export function formFieldModelTextTokens(
   if (vm.enumValueKeys && vm.enumValuesJson) {
     const shared = sharedEnum(ctx, vm.enumValueKeys);
     if (shared) {
-      addImport(ctx, ENUMS_IMPORT, shared.label, shared.valueList);
-      out.enumLabelFn = shared.label;
-      out.enumValuesJson = shared.valueList;
+      out.enumLabelFn = nameFrom(ctx, ENUMS_IMPORT, shared.label);
+      out.enumValuesJson = nameFrom(ctx, ENUMS_IMPORT, shared.valueList);
     } else {
       out.enumLabelFn = enumLabelFn(ctx, JSON.parse(vm.enumValuesJson), vm.enumValueKeys);
     }

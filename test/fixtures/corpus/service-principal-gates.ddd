@@ -6,6 +6,11 @@
 // The gates in the block still run, for `Booker`: `confirm` also asks its argument, and
 // `cancel` asks for a role `Booker` does not hold unless the booking is a trial.
 //
+// A block that stores a reference to another context's row reads that row as its own
+// principal: `Booker` may name a room and `Auditor` may not, so the same save is refused
+// for `Auditor` like a missing row (422).  The gate also tests an id, which no model
+// holds; without that arm the compiler refuses `HoldAsAuditor`.
+//
 // The deployable platform is substituted per leg.
 system ServicePrincipalGates {
   roles { agent grants [bookingsConfirm]  auditor  guest }
@@ -16,6 +21,15 @@ system ServicePrincipalGates {
 
   subdomain Desk {
     permissions { bookingsConfirm }
+    context Rooms has handlers {
+      aggregate Room is optimisticallyConcurrent {
+        name: string
+        create(name: string) requires currentUser.role == agent { name := name }
+      }
+      policy {
+        read Room requires currentUser.role == agent || currentUser.id == "inspector"
+      }
+    }
     context Desk has handlers {
       aggregate Booking is optimisticallyConcurrent {
         guest: string
@@ -36,9 +50,19 @@ system ServicePrincipalGates {
         }
         destroy requires currentUser.role == agent { }
       }
+      aggregate Stay is optimisticallyConcurrent {
+        guest: string
+        room: Rooms.Room id
+        create(guest: string, room: Rooms.Room id) requires true {
+          guest := guest
+          room := room
+        }
+        operation move(to: Rooms.Room id) requires true { room := to }
+      }
       criterion OfGuest(g: string) of Booking = guest == g
       policy {
         read Booking requires currentUser.role == agent
+        read Stay requires true
       }
 
       command RequestBooking { guest: string  amount: int  trial: bool }
@@ -84,6 +108,22 @@ system ServicePrincipalGates {
         }
       }
 
+      command HoldRoom { guest: string  room: Rooms.Room id }
+      commandHandler HoldAsBooker(cmd: HoldRoom) requires true {
+        with currentUser = Booker { let s = Stay.create(guest: cmd.guest, room: cmd.room) }
+      }
+      command AuditRoom { guest: string  room: Rooms.Room id }
+      commandHandler HoldAsAuditor(cmd: AuditRoom) requires true {
+        with currentUser = Auditor { let s = Stay.create(guest: cmd.guest, room: cmd.room) }
+      }
+      command SwapRoom { id: Stay id  room: Rooms.Room id }
+      commandHandler SwapAsAuditor(cmd: SwapRoom) requires true {
+        with currentUser = Auditor {
+          let s = Stay.get(cmd.id)
+          s.move(to: cmd.room)
+        }
+      }
+
       command DropBookings { guest: string }
       commandHandler Drop(cmd: DropBookings) requires true {
         with currentUser = Booker {
@@ -108,13 +148,17 @@ system ServicePrincipalGates {
     route POST "/book/spend" send Desk.PublicSpend
     route POST "/book/drop" send Desk.DropBookings
     route POST "/book/{id}/loaded" send Desk.ConfirmLoaded
+    route POST "/hold" send Desk.HoldRoom
+    route POST "/hold/audit" send Desk.AuditRoom
+    route POST "/hold/swap" send Desk.SwapRoom
   }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
+  resource roomsState { for: Rooms, kind: state, use: pg }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Desk]
-    dataSources: [deskState]
+    contexts: [Rooms, Desk]
+    dataSources: [roomsState, deskState]
     serves: DeskApi
     port: 4000
     auth: required
@@ -160,5 +204,34 @@ system ServicePrincipalGates {
     DeskApi.drop(guest: "gus")
     expect(DeskApi.listBookings().total).toBe(0)
   }
+
+  test e2e "a reference saved in the block is read as the block's principal" against d {
+    as { id: "bo", role: "agent", permissions: [] }
+    let blue = DeskApi.createRoom(name: "Blue")
+    let red = DeskApi.createRoom(name: "Red")
+    expect(DeskApi.getRoomById(id: blue.id).name).toBe("Blue")
+    expect(DeskApi.listRooms().total).toBe(2)
+
+    // The guest may not read a room, and holds one through `Booker`, who may.
+    as { id: "gus", role: "guest", permissions: [] }
+    expect(DeskApi.getRoomById(id: blue.id)).toThrow(403)
+    expect(DeskApi.createStay(guest: "gus", room: blue.id)).toThrow(422)
+    DeskApi.holdAsBooker(guest: "gus", room: blue.id)
+    let stay = DeskApi.listStays().items.first
+    expect(stay.room).toBe(blue.id)
+
+    // `Auditor` may not read a room either: both saves are refused, and nothing is kept.
+    expect(DeskApi.holdAsAuditor(guest: "gus", room: blue.id)).toThrow(422)
+    expect(DeskApi.swapAsAuditor(id: stay.id, room: red.id)).toThrow(422)
+    expect(DeskApi.moveStay(id: stay.id, to: red.id)).toThrow(422)
+    expect(DeskApi.listStays().total).toBe(1)
+    expect(DeskApi.getStayById(id: stay.id).room).toBe(blue.id)
+
+    // The caller's own role changes nothing: the block still runs as `Auditor`.
+    as { id: "bo", role: "agent", permissions: [] }
+    expect(DeskApi.swapAsAuditor(id: stay.id, room: red.id)).toThrow(422)
+    DeskApi.moveStay(id: stay.id, to: red.id)
+    expect(DeskApi.getStayById(id: stay.id).room).toBe(red.id)
+  }
 }
-language Domain { term Booking { plural: Bookings } }
+language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms }  term Stay { plural: Stays } }

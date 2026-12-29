@@ -32,6 +32,7 @@ import { typingFor } from "../typing/shared.js";
 import { canPromoteLiteralTo } from "./_shared.js";
 import { misfit } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
+import { refuseArgNames } from "./value-sites.js";
 
 export function checkMatchExpressions(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
@@ -102,6 +103,7 @@ export function checkMatcherArity(model: Model, accept: ValidationAcceptor): voi
     if (!ms.call) continue;
     const sig = intrinsicMatcherSig(ms.member);
     if (!sig) continue;
+    refuseArgNames(`'${ms.member}'`, ms.args, accept);
     // `toThrow` has variable arity (0 = any throw, 1 = pinned HTTP status or
     // failure rung); `checkExpectMatcher` enforces its argument rules.
     if (ms.member === "toThrow") continue;

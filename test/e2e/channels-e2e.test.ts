@@ -23,6 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withPlurals } from "../_helpers/plurals.js";
 import { asRoot } from "../_helpers/versioned.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
+import { databaseOutageWitness } from "./support/database-outage.js";
 import { listedRows } from "./support/listed-rows.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
@@ -285,6 +286,13 @@ describe.skipIf(!ENABLED)(`cross-deployable broker delivery (channels-e2e, ${LEG
       "correlated Fulfil instance on shipApi",
     );
   }, 120_000);
+
+  databaseOutageWitness({
+    producer: `http://localhost:${SALES_PORT}`,
+    consumer: `http://localhost:${SHIP_PORT}`,
+    postgres: PG_NAME,
+    logs: () => readFileSync(join(dir, "ship_api.log"), "utf8"),
+  });
 
   it("carries a timer tick to a consumer on another deployable", async () => {
     // salesApi owns the timer; only shipApi reacts to its tick.  A tick

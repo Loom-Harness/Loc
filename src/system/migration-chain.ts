@@ -8,7 +8,12 @@ import { snake, upperFirst } from "../util/naming.js";
 export { MIGRATIONS_DIR };
 
 import { deltaRecords, type MigrationDelta } from "./migrations-builder.js";
-import { canonicalSnapshot, memorySnapshotStore, type SnapshotStore } from "./snapshot.js";
+import {
+  canonicalSnapshot,
+  memorySnapshotStore,
+  type RecordedColumnRename,
+  type SnapshotStore,
+} from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
 // The migration chain — the committed record of every schema generation
@@ -469,7 +474,24 @@ export function kebabName(pascal: string): string {
 export function headSnapshots(chain: MigrationChain): SnapshotStore {
   const head: Record<string, SchemaSnapshot> = {};
   for (const e of chain.entries) head[entryChainKey(e)] = e.schema;
-  return memorySnapshotStore(head);
+  return { ...memorySnapshotStore(head), columnRenames: () => recordedColumnRenames(chain) };
+}
+
+/** Every column rename the entries carried out, each under the place its table
+ *  has at the head. */
+function recordedColumnRenames(chain: MigrationChain): RecordedColumnRename[] {
+  let out: RecordedColumnRename[] = [];
+  for (const s of chain.entries.flatMap((e) => e.steps)) {
+    if (s.op === "renameColumn") {
+      out.push({ schema: s.schema, table: s.table, from: s.from, to: s.to });
+    } else if (s.op === "renameTable") {
+      const fromSchema = s.fromSchema === undefined ? s.schema : (s.fromSchema ?? undefined);
+      out = out.map((r) =>
+        r.table === s.from && r.schema === fromSchema ? { ...r, table: s.to, schema: s.schema } : r,
+      );
+    }
+  }
+  return out;
 }
 
 /** The chains as the backends consume them: one `MigrationsIR` per entry, in

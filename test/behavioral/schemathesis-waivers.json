@@ -10,14 +10,13 @@
       "check": "negative_data_rejection",
       "operations": "^GET ",
       "backends": [
-        "node",
         "python",
         "java",
         "dotnet",
         "elixir"
       ],
       "kind": "by-design",
-      "reason": "F9 — schemathesis counts an unknown QUERY parameter as a schema-violating request that the API accepted. Ignoring unrecognised query parameters is ordinary HTTP behaviour and deliberate here; recorded so the decision is visible rather than silently filtered out of the check set. Reproduces identically on all five backends (elixir measured 2026-10-11 on its paged reads), which is the evidence that it is the DECISION and not one backend's router."
+      "reason": "F9 — schemathesis counts an unknown QUERY parameter as a schema-violating request that the API accepted. The backends this rule claims ignore unrecognised query parameters, which is ordinary HTTP behaviour; recorded so it is visible rather than silently filtered out of the check set. It reproduces identically on each of them, which is the evidence that it is not one backend's router. node is not claimed: its routes refuse an unknown query key."
     },
     {
       "id": "W27",

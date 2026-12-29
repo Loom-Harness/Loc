@@ -29,8 +29,10 @@ export interface ArrayInputField {
    *  are of `element`. */
   input: { kind: "choice"; optionsTs: string } | { kind: "scalar"; element: FormScalarKind };
   /** The JS expression naming the form's react-hook-form control where the
-   *  input renders (the React renderer's `<Controller control={…}>`). */
+   *  input renders (the React renderer's `<${f.partName("Controller")} control={…}>`). */
   control: string;
+  /** How the file spells a form part (`Controller`, the pack's `FormField`). */
+  partName: (part: string) => string;
 }
 
 export type ArrayInputRenderer = (f: ArrayInputField) => string;
@@ -50,7 +52,7 @@ const label = (f: ArrayInputField, open: string, close: string): string =>
 const react: ArrayInputRenderer = (f) => {
   if (f.input.kind === "choice") {
     return [
-      `<Controller control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
+      `<${f.partName("Controller")} control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
       `            <fieldset data-testid="${f.testId}"><legend>${label(f, "{", "}")}</legend>`,
       `              {(${f.input.optionsTs}).map((__o) => (`,
       `                <label key={__o.value}><input type="checkbox" data-testid={\`${f.testId}-option-\${__o.value}\`} checked={((__list.value ?? []) as string[]).includes(__o.value)} onChange={(e) => __list.onChange(e.currentTarget.checked ? [...((__list.value ?? []) as string[]), __o.value] : ((__list.value ?? []) as string[]).filter((__v) => __v !== __o.value))} /> {__o.label}</label>`,
@@ -60,7 +62,7 @@ const react: ArrayInputRenderer = (f) => {
     ].join("\n");
   }
   return [
-    `<Controller control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
+    `<${f.partName("Controller")} control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
     `            <label>${label(f, "{", "}")} <input data-testid="${f.testId}" defaultValue={((__list.value ?? []) as unknown[]).join(", ")} onChange={(e) => __list.onChange(${splitItems("e.currentTarget.value", f.input.element)})} /></label>`,
     "          )} />",
   ].join("\n");
@@ -69,14 +71,15 @@ const react: ArrayInputRenderer = (f) => {
 /** React on the live pack: the pack's own field parts, so a list looks like the
  *  inputs around it and says why it was refused. */
 const reactField: ArrayInputRenderer = (f) => {
+  const part = f.partName;
   const labelled = label(f, "{", "}");
   const field = (inner: readonly string[]): string =>
     [
-      `<FormField control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
-      "            <FormItem>",
+      `<${part("FormField")} control={${f.control}} name="${f.path}" render={({ field: __list }) => (`,
+      `            <${part("FormItem")}>`,
       ...inner,
-      "              <FormMessage />",
-      "            </FormItem>",
+      `              <${part("FormMessage")} />`,
+      `            </${part("FormItem")}>`,
       "          )} />",
     ].join("\n");
   if (f.input.kind === "choice")
@@ -88,10 +91,10 @@ const reactField: ArrayInputRenderer = (f) => {
       "              </fieldset>",
     ]);
   return field([
-    `              <FormLabel>${labelled}</FormLabel>`,
-    "              <FormControl>",
-    `                <Input data-testid="${f.testId}" defaultValue={((__list.value ?? []) as unknown[]).join(", ")} onChange={(e) => __list.onChange(${splitItems("e.currentTarget.value", f.input.element)})} />`,
-    "              </FormControl>",
+    `              <${part("FormLabel")}>${labelled}</${part("FormLabel")}>`,
+    `              <${part("FormControl")}>`,
+    `                <${part("Input")} data-testid="${f.testId}" defaultValue={((__list.value ?? []) as unknown[]).join(", ")} onChange={(e) => __list.onChange(${splitItems("e.currentTarget.value", f.input.element)})} />`,
+    `              </${part("FormControl")}>`,
   ]);
 };
 

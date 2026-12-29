@@ -34,6 +34,7 @@ const READERS = [
   "generator/python/auth-emit.ts",
   "generator/java/emit/auth.ts",
   "generator/_frontend/auth-ui.ts",
+  "generator/_frontend/e2e-harness.ts",
   "generator/feliz/auth-gate.ts",
   "generator/feliz/from-contract.ts",
   "generator/flutter/auth-gate.ts",

@@ -1,0 +1,268 @@
+{
+  "case": "projection-minmax-values",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "GET",
+      "path": "/api/projections/span",
+      "status": 200,
+      "body": {
+        "code": null,
+        "first": null,
+        "last": null,
+        "lines": 0,
+        "paid": null,
+        "tier": null
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/projections/by_tier",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/orders-window?since=<timestamp>",
+      "status": 200,
+      "body": {
+        "last": null,
+        "open": false
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/projections/span",
+      "status": 200,
+      "body": {
+        "code": "O-3",
+        "first": "<timestamp>",
+        "last": "<timestamp>",
+        "lines": 4,
+        "paid": "<timestamp>",
+        "tier": "Gold"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "O-2",
+        "id": "<volatile:key>",
+        "lines": 4,
+        "paidAt": null,
+        "placedAt": "<timestamp>",
+        "tier": "Gold"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/projections/by_tier",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "O-1",
+            "first": "<timestamp>",
+            "last": "<timestamp>",
+            "paid": "<timestamp>",
+            "tier": "Gold"
+          },
+          {
+            "code": "O-3",
+            "first": "<timestamp>",
+            "last": "<timestamp>",
+            "paid": null,
+            "tier": "Silver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/orders-window?since=<timestamp>",
+      "status": 200,
+      "body": {
+        "last": "<timestamp>",
+        "open": true
+      }
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/orders-window?since=<timestamp>",
+      "status": 200,
+      "body": {
+        "last": "<timestamp>",
+        "open": false
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/orders/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/projections/span",
+      "status": 200,
+      "body": {
+        "code": "O-3",
+        "first": "<timestamp>",
+        "last": "<timestamp>",
+        "lines": 4,
+        "paid": "<timestamp>",
+        "tier": "Gold"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/orders",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "O-1",
+            "id": "<volatile:key>",
+            "lines": 2,
+            "paidAt": "<timestamp>",
+            "placedAt": "<timestamp>",
+            "tier": "Gold"
+          },
+          {
+            "code": "O-2",
+            "id": "<volatile:key>",
+            "lines": 4,
+            "paidAt": null,
+            "placedAt": "<timestamp>",
+            "tier": "Gold"
+          },
+          {
+            "code": "O-3",
+            "id": "<volatile:key>",
+            "lines": 1,
+            "paidAt": null,
+            "placedAt": "<timestamp>",
+            "tier": "Silver"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 14,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "DELETE",
+      "path": "/api/orders/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/projections/span",
+      "status": 200,
+      "body": {
+        "code": null,
+        "first": null,
+        "last": null,
+        "lines": 0,
+        "paid": null,
+        "tier": null
+      }
+    },
+    {
+      "seq": 18,
+      "method": "PATCH",
+      "path": "/api/orders-window",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/orders-window",
+        "instance": "/api/orders-window",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

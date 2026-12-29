@@ -42,8 +42,10 @@ import {
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
+import { spellMarkers } from "../../_imports/symbol.js";
 import type { LoadedPack } from "../../_packs/loader.js";
 import { isBuiltinFrozenPack } from "../../_packs/pack-defects.js";
+import { ROUTER_PACKAGE } from "../../_packs/stack-runtime.js";
 import { chromeMessage, opDialogChrome, operationToastName } from "../../_walker/i18n-chrome.js";
 import { localizedPageTitle } from "../../_walker/i18n-emit.js";
 import {
@@ -52,8 +54,8 @@ import {
   storeHookName,
   storeMemberLocal,
 } from "../../_walker/js-target-helpers.js";
+import { nameFrom } from "../../_walker/name-from.js";
 import {
-  addImportToMap,
   I18N_MODULE,
   needsPackChromeT,
   takeDecimalImport,
@@ -98,7 +100,6 @@ import {
   hookSlots,
   oneHopRef,
   placeComponents,
-  plainSlots,
   R,
   RecordTypes,
   reactSlot,
@@ -106,12 +107,13 @@ import {
   recordSlots,
   routeParamsSlot,
   routerSlot,
+  viewSlots,
   visitSlot,
 } from "../react-symbols.js";
 import { routeParamPlan } from "../route-params.js";
 import { ABSENT, StateTypes, stateType } from "../state-type.js";
-import { importsSaidIn, srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
-import { aliasEffects, componentTags, type ModelNames, unshadowShell } from "./shadowing.js";
+import { srcPrefixFrom, takeReactSpecifiers } from "./import-lines.js";
+import { aliasImports, componentTags, type ModelNames, unshadowShell } from "./shadowing.js";
 import { indentJsx } from "./shared/args.js";
 import { reactStateNow, reactStateSetter } from "./state-setter.js";
 import { asExpression, CLOCK_READ_JS, tsxTarget } from "./tsx-target.js";
@@ -140,13 +142,7 @@ function renderActionMutations(actionMutations: readonly ActionMutationState[]):
 } {
   const from = (m: ActionMutationState): string => `../api/${m.aggCamel}`;
   return {
-    imports: hookSlots(
-      actionMutations.map((m) => ({
-        from: from(m),
-        name: m.hookName,
-        plain: m.importOnly === true,
-      })),
-    ),
+    imports: hookSlots(actionMutations.map((m) => ({ from: from(m), name: m.hookName }))),
     decls: actionMutations
       .filter((m) => !m.importOnly)
       .map(
@@ -374,8 +370,8 @@ export function renderCustomLayoutPage(
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
       ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
-    ].sort();
-    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
+    ];
+    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${bySpelling(deps).join(", ")}]);\n`;
     seenDerived.add(d.name);
   }
   // Named-action handlers → hoisted `const <name> = (<p>?) => { … }` consts
@@ -529,16 +525,14 @@ export function renderCustomLayoutPage(
   // success toast) binds a `t` this page's import block must carry — and that
   // block is serialized on the next line.  Which is why the form wiring runs
   // here rather than further down with the rest of the page assembly.
-  if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
-  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
-    addImportToMap(imports, I18N_MODULE, "t");
-  }
-  // The forbidden view reads its text through `t` under i18n.
-  if (requires && i18nPrefix) addImportToMap(imports, I18N_MODULE, "t");
+  if (needsPackChromeT(form.moduleScope))
+    nameFrom({ target: tsxTarget, imports }, I18N_MODULE, "t");
   // Drain the walked body's react-hook imports (a hoisted DataGrid child needs
   // `useMemo`/`useState`/`useEffect`) so they merge into the shell's single
   // react import line below instead of emitting a second, clashing one.
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
+  // The router has a line of its own.
+  imports.delete(ROUTER_PACKAGE);
   // Same drain, same reason: the shell is the single owner of this file's
   // `Decimal` binding, so the active pack's `field-input-money` declaration is
   // absorbed here rather than serialized beside the shell's own line.  See
@@ -609,6 +603,7 @@ export function renderCustomLayoutPage(
     usedStores: storeUses,
     storeReserved,
     model,
+    imports,
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = effectiveUsesState
@@ -659,26 +654,26 @@ export function renderCustomLayoutPage(
   const tail = pending
     ? `${actionRuns}${titleEffect}${route.guard}${gate.guard}${pending}${actionLines}`
     : `${actionLines}${titleEffect}${route.guard}${gate.guard}`;
-  const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
+  const component = `
 export default function ${pageName}() {
 ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedLines}${apiHookDecls}${actionWiring.decls}${form.decls}${tail}  return (
     ${indentJsx(asExpression(tsx), "    ")}
   );
 }
 `;
-  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
-  const packImports = plainSlots(
-    isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
-  );
+  const belowImports = `${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
   return finishView(belowImports, {
     path: emitPath,
-    slots: [
+    slots: (code) => [
       authSlot(),
-      reactSlot(belowImports, bodyReactSpecifiers),
+      reactSlot(component, bodyReactSpecifiers, code),
       decimalSlot(packDeclaresDecimal),
-      routerSlot(usesRouterLink),
+      routerSlot(usesRouterLink, code),
       visitSlot(),
-      ...packImports,
+      ...viewSlots(imports, code, {
+        references: pack.references,
+        whole: isBuiltinFrozenPack(pack.manifest.name),
+      }),
       ...apiHookImports,
       ...(cells?.slots() ?? []),
       ...actionWiring.imports,
@@ -695,8 +690,8 @@ ${paramsLine}${navigateLine}${gate.binding}${store.decls}${stateLines}${derivedL
 /** What `finishView` writes above a page's or component's code. */
 interface ViewHead {
   readonly path: string;
-  /** The import slots ahead of the user components'. */
-  readonly slots: readonly string[];
+  /** The import slots of the finished `code` ahead of the user components'. */
+  readonly slots: (code: string) => readonly string[];
   /** The ones after them and the extern functions'. */
   readonly lastSlots: readonly string[];
   /** The page's or component's name. */
@@ -709,11 +704,12 @@ interface ViewHead {
  *  follow from the references `below` holds, and the names the model shares with
  *  the shell are kept apart (`./shadowing.ts`). */
 function finishView(below: string, head: ViewHead): string {
-  const code = aliasEffects(below, head.model);
+  const code = aliasImports(below, head.model);
+  const slots = head.slots(code);
   const file = (tags: ReadonlyMap<string, string>): string =>
     [
       "// Auto-generated.  Do not edit by hand.",
-      ...head.slots,
+      ...slots,
       ...[...tags]
         .sort(([, a], [, b]) => (a < b ? -1 : 1))
         .map(([c]) => componentSlot(c, head.externComponents)),
@@ -771,7 +767,7 @@ function renderPageGate(
   // `unknown`) because an `unknown` claim can't be indexed/called past one hop.
   const user = currentUserBinding(visitors);
   // The Forbidden short-circuit only fires for a page-level `requires`.
-  const text = forbiddenTexts(i18n, (call) => `{${call}}`);
+  const text = forbiddenTexts(i18n, (call) => `{${call}}`, R.t);
   const forbidden = requires
     ? [
         `  if (!(${renderGateExpr(requires, "currentUser")})) {`,
@@ -864,6 +860,35 @@ function formGenericsFor(requestType: string, formStateType: string | undefined)
   return formStateType ? `${formStateType}, unknown, ${requestType}` : requestType;
 }
 
+/** The names a form's declarations take from its api module.  A pack whose
+ *  templates hold references gets them as such. */
+function formNames(
+  pack: LoadedPack,
+  apiModule: string,
+  state: FormOfState,
+  names: { requestSchema: string; mutationHook: string },
+): { formGenerics: string; requestSchema: string; mutationHook: string } {
+  const spelled = (name: string): string => (pack.references ? oneHopRef(apiModule, name) : name);
+  const requestSchema = spelled(names.requestSchema);
+  return {
+    formGenerics: formGenericsFor(requestSchema, state.formStateType),
+    requestSchema,
+    mutationHook: spelled(names.mutationHook),
+  };
+}
+
+/** The names of a record a form picks from. */
+function idTargetNames(pack: LoadedPack, target: FormOfState["idTargets"][number]) {
+  const hook = `use${target.name}Options`;
+  return {
+    name: target.name,
+    nameCamel: lowerFirst(target.name),
+    namePlural: plural(target.name),
+    hookVar: idTargetHookVar(target),
+    optionsHook: pack.references ? oneHopRef(`../api/${lowerFirst(target.name)}`, hook) : hook,
+  };
+}
+
 type FormWiring = {
   /** Page-scope const declarations (the `useForm` destructure, the
    *  mutation hook, idTarget `use<X>List` calls) emitted above the
@@ -895,7 +920,10 @@ function renderFormOfWiring(
   }
   const { agg, idTargets, useController, defaultValuesTs, fieldArrays, onSubmitJs } = state;
   const tplCtx = {
-    formGenerics: formGenericsFor(`Create${agg.name}Request`, state.formStateType),
+    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
+      requestSchema: `Create${agg.name}Request`,
+      mutationHook: `useCreate${agg.name}`,
+    }),
     aggregateName: agg.name,
     aggregateNameCamel: lowerFirst(agg.name),
     pluralAggregateName: plural(agg.name),
@@ -903,12 +931,7 @@ function renderFormOfWiring(
     humanAgg: humanize(agg.name),
     humanAggLower: humanize(agg.name).toLowerCase(),
     srcImportPrefix,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     fieldArrays,
     useController,
     defaultValuesTs,
@@ -938,7 +961,10 @@ function renderFormOpWiring(
     state;
   const opPascal = upperFirst(op.name);
   const tplCtx = {
-    formGenerics: formGenericsFor(`${op.baseName}Request`, state.formStateType),
+    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
+      requestSchema: `${op.baseName}Request`,
+      mutationHook: `use${op.baseName}`,
+    }),
     // Present iff a this-relative default seeded from the loaded record: the
     // component takes a `record: <recordType>` prop and its `defaultValues`
     // reads it (`record.<field>`).  Absent → no record prop (default path).
@@ -982,12 +1008,7 @@ function renderFormOpWiring(
     errorTestid: `${routeSegmentFor(agg.name)}-op-${op.name}${FORM_ERROR_TESTID_SUFFIX}`,
     srcImportPrefix,
     fieldArrays,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     useController,
     defaultValuesTs,
     hasParams: fieldHtmls.length > 0,
@@ -1049,18 +1070,16 @@ function renderFormRunsWiring(
   // `api/workflows.ts` exported.
   const wfPascal = state.requestBase;
   const tplCtx = {
-    formGenerics: formGenericsFor(`${wfPascal}Request`, state.formStateType),
+    ...formNames(pack, "../api/workflows", state, {
+      requestSchema: `${wfPascal}Request`,
+      mutationHook: `use${wfPascal}Workflow`,
+    }),
     workflowName: workflow.name,
     workflowPascal: wfPascal,
     humanWorkflow: humanize(workflow.name),
     srcImportPrefix,
     fieldArrays,
-    idTargets: idTargets.map((t) => ({
-      name: t.name,
-      nameCamel: lowerFirst(t.name),
-      namePlural: plural(t.name),
-      hookVar: idTargetHookVar(t),
-    })),
+    idTargets: idTargets.map((t) => idTargetNames(pack, t)),
     useController,
     defaultValuesTs,
     hasDefaultOnSubmit: onSubmitJs === null,
@@ -1236,8 +1255,8 @@ export function renderUserComponentFile(
       // store cell changes, so the memo must depend on it or it goes stale.
       ...storeReads.map((r) => storeMemberLocal(r.store, r.member, storeReserved)),
       ...localeDep(d.expr, cells ? i18nPrefix : undefined, imports),
-    ].sort();
-    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${[...new Set(deps)].join(", ")}]);\n`;
+    ];
+    derivedLines += `  const ${d.name} = ${R.useMemo}(() => ${exprStr}, [${bySpelling(deps).join(", ")}]);\n`;
     seenDerived.add(d.name);
   }
   // Named-action handlers → hoisted `const <name> = … =>` consts (same as the
@@ -1352,11 +1371,11 @@ export function renderUserComponentFile(
   );
   // See the page renderer above: a pack fragment's chrome binds `t` in this
   // file, and the import block is rendered on the next line.
-  if (needsPackChromeT(form.moduleScope)) addImportToMap(imports, I18N_MODULE, "t");
-  if (cells && i18nPrefix && state.some((f) => holdsText(f.init))) {
-    addImportToMap(imports, I18N_MODULE, "t");
-  }
+  if (needsPackChromeT(form.moduleScope))
+    nameFrom({ target: tsxTarget, imports }, I18N_MODULE, "t");
   const bodyReactSpecifiers = takeReactSpecifiers(imports);
+  // The router has a line of its own.
+  imports.delete(ROUTER_PACKAGE);
   const packDeclaresDecimal = takeDecimalImport(imports);
   // An action reads the loaded record too, so it is declared below the guard
   // that narrows it; the hooks of the ones that await stay above it.
@@ -1431,6 +1450,7 @@ export function renderUserComponentFile(
     usedStores: storeUses,
     storeReserved,
     model,
+    imports,
     ...(cells && i18nPrefix !== undefined ? { i18nPrefix } : {}),
   };
   const stateLines = compUsesState
@@ -1467,27 +1487,27 @@ export function renderUserComponentFile(
   // A body that is one slot is an embedded expression (`{view}`), which a
   // `return` would read as an object.
   const rendered = isBuiltinFrozenPack(pack.manifest.name) ? tsx : asExpression(tsx);
-  const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}
+  const component = `
 export default function ${name}(${propDestructure}) {
 ${navigateLine}${gate.binding}${store.decls}${actionWiring.decls}${form.decls}${stateLines}${derivedLines}${apiHookDecls}${actionRuns}${pending}${actionLines}  return (
     ${indentJsx(rendered, "    ")}
   );
 }
 `;
-  if (/\buseCell</.test(stateLines)) addImportToMap(imports, "../platform/use-cell", "useCell");
-  const packImports = plainSlots(
-    isBuiltinFrozenPack(pack.manifest.name) ? imports : importsSaidIn(belowImports, imports),
-  );
+  const belowImports = `${propsType}${form.moduleScope}${moduleDecls === "" ? "" : `${moduleDecls}\n`}${component}`;
   return finishView(belowImports, {
     path: `src/components/${name}.tsx`,
-    slots: [
+    slots: (code) => [
       authSlot(),
-      reactSlot(belowImports, bodyReactSpecifiers),
+      reactSlot(component, bodyReactSpecifiers, code),
       decimalSlot(packDeclaresDecimal),
       reactTypeSlot(),
-      routerSlot(usesRouterLink),
+      routerSlot(usesRouterLink, code),
       visitSlot(),
-      ...packImports,
+      ...viewSlots(imports, code, {
+        references: pack.references,
+        whole: isBuiltinFrozenPack(pack.manifest.name),
+      }),
       ...apiHookImports,
       actionTypeSlot(),
       ...recordSlots(new Set([...names.records, ...(cells?.names.records ?? [])])),
@@ -1645,10 +1665,10 @@ function liftActionRuns(
 ): { actionRuns: string; actionLines: string } {
   let actionRuns = "";
   const actionLines = source.replace(
-    /^( *)const (\w+) = useAction\(/gm,
+    new RegExp(`^( *)const (\\w+) = ${R.useAction.replace(/\|/g, "\\|")}\\(`, "gm"),
     (_line, indent: string, name: string) => {
       const run = `__${name}Run__0`;
-      actionRuns += `${indent}const ${run} = useActionRun();\n`;
+      actionRuns += `${indent}const ${run} = ${R.useActionRun}();\n`;
       return `${indent}const ${name} = ${run}(`;
     },
   );
@@ -1715,10 +1735,20 @@ function renderUseState(
     field.init !== undefined
       ? renderInitExpr(field.init, pack, session, scope)
       : zeroValueForType(field.type);
-  if (cell)
-    return `const [${field.name}, ${setter}, ${reactStateNow(field.name)}] = useCell<${tsType}>(${init});`;
+  const useCell =
+    cell &&
+    nameFrom({ target: tsxTarget, imports: scope.imports }, "../platform/use-cell", "useCell");
+  if (useCell)
+    return `const [${field.name}, ${setter}, ${reactStateNow(field.name)}] = ${useCell}<${tsType}>(${init});`;
   return `const [${field.name}, ${setter}] = ${R.useState}<${tsType}>(${init});`;
 }
+
+/** `deps` without repeats, in the order of the names they spell. */
+const bySpelling = (deps: readonly string[]): string[] =>
+  [...new Set(deps)]
+    .map((dep) => [spellMarkers(dep), dep] as const)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, dep]) => dep);
 
 /** A memo that holds a translated text reads it again after a locale switch. */
 function localeDep(
@@ -1727,8 +1757,7 @@ function localeDep(
   imports: Map<string, Set<string>>,
 ): readonly string[] {
   if (i18nPrefix === undefined || !holdsText(expr)) return [];
-  addImportToMap(imports, I18N_MODULE, "getLocale");
-  return ["getLocale()"];
+  return [`${nameFrom({ target: tsxTarget, imports }, I18N_MODULE, "getLocale")}()`];
 }
 
 /** Whether an expression reads the translation runtime. */
@@ -1742,12 +1771,13 @@ function holdsText(expr: ExprIR | undefined): boolean {
 
 /** What a state initializer can read from the page around it: a route
  *  parameter and a store field.  A read of either records onto the shell's own
- *  sets, so the shell declares what the initializer names.  `model` tells a value
+ *  sets, so the shell declares what the initializer names, and `imports` takes the
+ *  names it writes.  `model` tells a value
  *  object's construction from a component's; `i18nPrefix` is set where a text is
  *  translated. */
 type InitScope = Pick<
   WalkContext,
-  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model" | "i18nPrefix"
+  "paramNames" | "usedParams" | "usedStores" | "storeReserved" | "model" | "i18nPrefix" | "imports"
 >;
 
 /** Render a state-field initializer ExprIR as a JS expression string.  Reuses
@@ -1761,7 +1791,8 @@ function renderInitExpr(
 ): string {
   const dummy: WalkContext = {
     target: tsxTarget,
-    imports: new Map(),
+    // A frozen pack's page imports nothing for an initializer.
+    imports: isBuiltinFrozenPack(pack.manifest.name) ? new Map() : scope.imports,
     pack,
     ...(scope.i18nPrefix !== undefined ? { i18nPrefix: scope.i18nPrefix } : {}),
     paramNames: scope.paramNames,
