@@ -5,7 +5,8 @@
 // of an event-sourced row, and the live event stream.
 //
 //   - `reads`: the worlds differ in one hidden field, and the same request is sent in both.
-//     All that is seen is the same.
+//     All that is seen is the same.  A `secret` may decide whether a request is refused
+//     (docs/auth.md), so for one that holds where both worlds answer alike.
 //   - `writes`: the worlds are equal, and two requests differ in what they send.  Where both
 //     are accepted, the hidden fields of what was there before hold the same.  Which row a
 //     request is for is the caller's to say, so that one is the same.
@@ -103,7 +104,7 @@ describe("Requests e2e", () => { it("seed against d", async () => {
       .replace(/\\d{4}-\\d\\d-\\d\\dT[\\d:.]+Z/g, "TIME")
       .replace(/"(traceId|trace_id|requestId|request_id)":"[^"]*"/g, "");
   };
-  const counts = { reads: 0, writes: 0, accepted: 0, forbidden: 0, refused: 0, failed: 0, live: 0 };
+  const counts = { reads: 0, writes: 0, accepted: 0, forbidden: 0, refused: 0, failed: 0, live: 0, decided: 0 };
   const settle = (g: any) => (g.emits ? sleep(${"12"}) : undefined);
   const see = async (g: any, w: World, a: any) => {
     const from = live.length;
@@ -127,11 +128,13 @@ describe("Requests e2e", () => { it("seed against d", async () => {
       for (let page = 1, pages = 1; page <= pages; page++) {
         let p = await req("staff", "GET", "/" + l + "?page=" + page + "&pageSize=100");
         if (p.status === 422) p = await req("staff", "GET", "/" + l);
+        // A list that filters on a masked field is refused as a whole, in both worlds.
+        if (p.status === 403) { seen["list " + l] = "403"; break; }
         if (p.status !== 200) throw new Error("the list " + l + ": " + p.status + " " + p.text);
         all.push(...(Array.isArray(p.json) ? p.json : p.json.items));
         pages = p.json.totalPages ?? 1;
       }
-      seen["list " + l] = mine(all);
+      seen["list " + l] ??= mine(all);
     }
     if (g.find) for (const page of [1, 2]) await look("page " + page, fill(w, { page }, g.find));
     if (g.emits) seen.live = JSON.stringify(live.slice(from).filter((e) => e.data.includes(w.tag)));
@@ -161,6 +164,8 @@ describe("Requests e2e", () => { it("seed against d", async () => {
         const f = g.hidden[(t - Math.floor(t / 3)) % g.hidden.length]!;
         const w = { ...v, [f]: f === "tok" || f === "vs" ? (v[f] === "a" ? "b" : "a") : next() < 0.3 ? 9 : (v[f] + 1 + int(9)) % 10 };
         const [x, y] = [await see(g, await make(g, v), a), await see(g, await make(g, w), a)];
+        const [sx, sy] = [x, y].map((o) => Number(o.answer!.slice(0, 3)));
+        if ((f === "tok" || f === "vs") && sx !== sy && sx! < 500 && sy! < 500) { counts.decided++; continue; }
         const differs = Object.keys(x).filter((k) => x[k] !== y[k]);
         if (differs.length > 0) found.push({ i: g.i, seed: g.seed, kind: "reads", field: f, v, w, args: a, differs, x: x[differs[0]!], y: y[differs[0]!] });
       } else {

@@ -40,6 +40,16 @@ export async function bootApp(_db: unknown, opts: object): Promise<BootedApp> {
 }
 `;
 
+/** The model as the fast host plans it.  The host declines a deployable on MikroORM, for want
+ *  of a database; the wrapper above brings one.  The files are already generated. */
+const hosted = (loom) => ({
+  ...loom,
+  systems: loom.systems.map((s) => ({
+    ...s,
+    deployables: s.deployables.map((d) => ({ ...d, persistence: undefined })),
+  })),
+});
+
 /** `kit` with the generated app on MikroORM.  `migrationStatements` is the fast host's. */
 export const onMikroOrm = (kit) => ({
   ...kit,
@@ -63,7 +73,7 @@ export const onMikroOrm = (kit) => ({
         const manifest = JSON.parse(files.get(at("package.json")));
         manifest.dependencies["drizzle-orm"] = "0.45.0";
         files.set(at("package.json"), JSON.stringify(manifest));
-        return host.run({ ...model, emission: { ...model.emission, files } });
+        return host.run({ ...model, loom: hosted(model.loom), emission: { ...model.emission, files } });
       },
       close: () => host.close(),
     };
