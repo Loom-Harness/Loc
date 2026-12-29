@@ -397,7 +397,7 @@ A value of up to 15 digits is exact in a JSON number, so it is sent as one; a lo
 
 **Input is never rounded.** A request value with more decimals than `s`, or more digits before the point than `p - s`, is a 422 at its field. The same holds for `money`: `"1.23456"` is refused.
 
-**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its size is a 422 (`problem.arithmetic-overflow`) and nothing is stored. The size is checked where the value is written, so it holds alike in a column, a document, an embedded part, a list, a value object, an event stream and a parked delivery. The same check holds for `money`; an `int` and a `long` are checked by the arithmetic itself.
+**A computed value is rounded once, where it is stored or sent**, half-even to `s` decimals. In between it keeps every digit. A result too large for its size is a 422 (`problem.arithmetic-overflow`) and nothing is stored. The size is checked where the value is written, so it holds alike in a column, a document, an embedded part, a list, a value object, an event stream and a parked delivery. A stream stores events, so its save checks the state they fold to. The same check holds for `money`; an `int` and a `long` are checked by the arithmetic itself.
 
 **A read answers no number outside its declared size.** A sum can outgrow the size of what it adds up, and a JSON number would lose its last digits there. So the read fails with an error that names the field, and a sum is declared with a larger size:
 

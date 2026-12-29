@@ -38,9 +38,34 @@ system DecimalStoredShapes {
         operation scale(by: decimal(9, 4)) { emit Scaled { reel: id, p: p * by } }
         apply(e: Wound) { p := e.p }
         apply(e: Scaled) { p := e.p }
+        // Each event fits, and what they fold to may not.
+        m: money = 0
+        contains turns: Turn[]
+        entity Turn { q: decimal(5, 2) }
+        operation add(x: decimal(5, 2)) { emit Added { reel: id, x: x } }
+        operation pay(x: money) { emit Paid { reel: id, x: x } }
+        operation turn(x: decimal(5, 2)) { emit Turned { reel: id, x: x } }
+        apply(e: Added) { p := p + e.x }
+        apply(e: Paid) { m := m + e.x }
+        apply(e: Turned) { turns += Turn { q: e.x + e.x } }
       }
       event Wound { reel: Reel id  p: decimal(5, 2) }
       event Scaled { reel: Reel id  p: decimal(5, 2) }
+      event Added { reel: Reel id  x: decimal(5, 2) }
+      event Paid { reel: Reel id  x: money }
+      event Turned { reel: Reel id  x: decimal(5, 2) }
+
+      // The state of a workflow kept as a stream.
+      workflow Till persistedAs: eventLog {
+        crate: Crate id
+        sum: decimal(5, 2)
+        create(crate: Crate id, x: decimal(5, 2)) {
+          emit Rung { crate: crate, x: x }
+          emit Rung { crate: crate, x: x }
+        }
+        apply(e: Rung) { sum := sum + e.x }
+      }
+      event Rung { crate: Crate id  x: decimal(5, 2) }
 
       // Parked in the outbox until its listener has run.
       aggregate Tally is optimisticallyConcurrent {
@@ -130,6 +155,22 @@ system DecimalStoredShapes {
     expect(WorkApi.listHeard().total).toBe(1)
     expect(WorkApi.getTallyById(id: t.id).p).toBe(500)
     expect(WorkApi.listTallies().total).toBe(1)
+  }
+
+  test e2e "a stream refuses the event whose state would not fit" against d {
+    let r = WorkApi.createReel(p: 900)
+    WorkApi.addReel(id: r.id, x: 50)
+    expect(WorkApi.addReel(id: r.id, x: 60)).toThrow(422)
+    WorkApi.payReel(id: r.id, x: "999999999999999.0")
+    expect(WorkApi.payReel(id: r.id, x: "999999999999999.0")).toThrow(422)
+    WorkApi.turnReel(id: r.id, x: 400)
+    expect(WorkApi.turnReel(id: r.id, x: 600)).toThrow(422)
+    expect(WorkApi.getReelById(id: r.id).p).toBe(950)
+    expect(WorkApi.reelEvents(id: r.id).total).toBe(4)
+    let c = WorkApi.createCrate(p: 1)
+    expect(WorkApi.startTill(crate: c.id, x: 600)).toThrow(422)
+    WorkApi.startTill(crate: c.id, x: 400)
+    expect(WorkApi.getTillInstance(id: c.id).sum).toBe(800)
   }
 
   test e2e "a read answers no number outside its declared size" against d {

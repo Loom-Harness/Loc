@@ -118,9 +118,6 @@ export const messages = {
   "loom.tenant-compare-unfollowed#carried": (p: { where: unknown; compare: unknown }) =>
     `\`${p.compare}\` in ${p.where} compares whole value objects that hold a tenant: two that name no tenant would be ` +
     `equal.  Compare their fields one by one.`,
-  "loom.tenant-compare-unfollowed#argument": (p: { where: unknown; compare: unknown }) =>
-    `\`${p.compare}\` in ${p.where} is an argument of a read, and a caller may lack that claim: the read would answer the rows ` +
-    `that hold no value either.  Declare the parameter without \`?\` and pass \`${p.compare} ?? <a value no row has>\`.`,
   "loom.cross-tenant-write": (p: { where: unknown; what: unknown; row: unknown }) =>
     `'${p.what}' in ${p.where} writes '${p.row}', which was read with \`ignoring tenantOwned\` and may ` +
     `belong to any tenant.  The clause widens the read only.  Write it inside that row's tenant: ` +

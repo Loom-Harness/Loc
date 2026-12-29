@@ -831,13 +831,23 @@ What the rule cannot be written into is refused (`loom.tenant-compare-unfollowed
 | `Pick.of(a) == Pick.of(b)`: both sides call something | `let x = Pick.of(a)`, then `x == Pick.of(b)` |
 | `requires orgs.where(x => x != o).count() > 0`: inside a value a condition computes | `orgs.any(x => x != o)`, or `o != null && …` beside it |
 | `card.place == at`: value objects that hold a tenant | compare their fields |
-| `Card.all(Desk(currentUser.desk))` with `Desk(d: string?)`: a claim that can be absent as an argument | declare `d: string` and pass `currentUser.desk ?? "none"` |
 
 The rule is part of the model a live backend is emitted from, so a table, a document and a
 stream answer the same rows on both adapters. The first filter:
 
 ```ts
 and((user.operatingTenant != null ? sql`true` : sql`false`), eq(schema.papers.org, user.operatingTenant))
+```
+
+Two references that both name no tenant are not equal either, so `if org != o { … }` counts
+null to null as a change. To ask whether a reference changed, test for null beside it:
+
+```ddd
+operation assign(o: Org id?) {
+  let same = org == o || (org == null && o == null)
+  if !same { moves := moves + 1 }
+  org := o
+}
 ```
 
 A compare with `null` asks whether there is a tenant and is left as written. So is the

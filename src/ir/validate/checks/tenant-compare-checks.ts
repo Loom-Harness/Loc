@@ -1,5 +1,7 @@
 // `loom.tenant-compare-unfollowed`: a compare the rule "a missing claim never grants
 // anything" cannot be written into (`plan/absent-claims.ts`), so the author says it.
+// `loom.current-user-claim-argument`: a read handed a claim the caller may lack, which would
+// find the rows that hold no value.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { unfollowedCompares } from "../../plan/absent-claims.js";
@@ -45,8 +47,8 @@ export function validateTenantCompares(sys: SystemIR, diags: LoomDiagnostic[]): 
       case "argument":
         diags.push({
           severity: "error",
-          code: "loom.tenant-compare-unfollowed",
-          message: diagMessage("loom.tenant-compare-unfollowed#argument", { where, compare: text }),
+          code: "loom.current-user-claim-argument",
+          message: diagMessage("loom.current-user-claim-argument", { where, argument: text }),
           ...at,
         });
         break;

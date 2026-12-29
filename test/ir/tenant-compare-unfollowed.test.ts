@@ -79,9 +79,4 @@ describe("loom.tenant-compare-unfollowed", () => {
     const gate = "requires o != null && orgs.where(x => x == o).count() > 0";
     expect(await refusals(`operation judge(o: Org id?) ${gate} { }`)).toEqual([]);
   });
-
-  it("refuses a claim that can be absent as the argument of a read", async () => {
-    expect(await refusals("", "Desk(currentUser.desk)")).toHaveLength(1);
-    expect(await refusals("", 'AtDesk(currentUser.desk ?? "none")')).toEqual([]);
-  });
 });

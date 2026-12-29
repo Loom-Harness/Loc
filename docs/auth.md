@@ -2171,8 +2171,22 @@ In a body the caller's tenant is held to the same sentence: `==` with it is fals
 a tenant, and `!=` is true, so `if row.org != currentTenant { … }` still refuses. The rule
 goes by the type, so a parameter, a branch, a local, a list and a domain service follow it,
 and a compare that cannot is refused ([tenancy.md](tenancy.md#comparing-tenants)). Any other optional claim is an ordinary
-optional value in a body, but not as the argument of a read: `loom.tenant-compare-unfollowed`
-asks for a parameter without `?`.
+optional value in a body, but not as the argument of a read, where it would find the rows that
+hold no value either. That is refused (`loom.current-user-claim-argument`), through a local and a
+domain service too. Read the claim in the criterion, or ask for it first:
+
+```ddd
+criterion AtDesk(d: string?) of Visit = this.desk == d
+criterion Mine of Visit = this.desk == currentUser.desk
+
+queryHandler Here(q: Here): int { return Visit.all(AtDesk(currentUser.desk)).count() }   // refused
+queryHandler Here(q: Here): int { return Visit.all(Mine).count() }
+queryHandler Here(q: Here): int requires currentUser.desk != null {
+  return Visit.all(AtDesk(currentUser.desk)).count()
+}
+```
+
+The rest of the rule on one model:
 
 ```ddd
 user { id: string  tenantId: Org id  desk: string? }

@@ -19,6 +19,7 @@ import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampInsertCall } from "./emit/audit-stamp.js";
 import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
+import { foldedSizeCheck } from "./folded-size.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
 import {
@@ -145,6 +146,7 @@ export function buildEventSourcedRepositoryFile(
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
 
+  const folded = foldedSizeCheck(agg, ctx);
   const classStr = lines(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     // Explicit field declarations + constructor assignments, not
@@ -214,6 +216,7 @@ export function buildEventSourcedRepositoryFile(
     ...attach,
     `    const pending = aggregate.pullEvents();`,
     `    if (pending.length > 0) {`,
+    ...folded.call.map((l) => `      ${l}`),
     // Expected-version append (M-T6.98): continue from the version THIS handle
     // was folded to, not from a `max(version)` re-read here — a re-read lets a
     // handle loaded before another append commit a decision taken on its
@@ -324,6 +327,7 @@ export function buildEventSourcedRepositoryFile(
       : []),
     `}`,
     "",
+    ...folded.functions,
     // Stream (de)serialisers — module-level switch over the event types
     // this aggregate folds.  `eventToData` strips the `type` tag and
     // serialises domain values to JSON; `rowToEvent` rebuilds the tagged,

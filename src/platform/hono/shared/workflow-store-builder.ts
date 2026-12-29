@@ -29,6 +29,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { DOMAIN_NAMES, tsTableConst } from "../../../generator/_symbols/plan.js";
 import { mikroWorkflowRowClass } from "../../../generator/typescript/emit/mikroorm.js";
+import { fitsStatement } from "../../../generator/typescript/folded-size.js";
 import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { memoryPageLines, storePageLines } from "../../../generator/typescript/list-page.js";
 import { STORE_WORK } from "../../../generator/typescript/open-repository.js";
@@ -207,6 +208,8 @@ function streamStore(
   const h = esHelperNames(wf);
   const checked = args.refsOf(wf).filter((r) => r.probes.length > 0);
   const state = stateTypeName(wf);
+  // A folded state that does not fit is refused before its events are stored.
+  const fits = fitsStatement("state", wf.stateFields ?? [], ctx);
   const helpers = emitWorkflowFoldHelpers(wf, ctx, {
     usingMikro,
     ...(streamContextOf ? { resolveStreamContext: streamContextOf } : {}),
@@ -251,17 +254,22 @@ function streamStore(
     "    },",
     "    /** Append those of `events` this workflow folds. */",
     `    async append(key: string, events: ${TT.Events}.DomainEvent[]): Promise<void> {`,
-    ...(checked.length > 0
+    ...(checked.length > 0 || fits !== undefined
       ? [
           `      const own = events.filter((e) => ${h.foldedSet}.has(e.type));`,
           `      const prior = await ${h.load}(conn, key${scope ? ", tenant" : ""});`,
-          ...admitEventLines(
-            checked.filter((r) => r.record === wf.name).flatMap((r) => r.probes),
-            checked
-              .filter((r) => r.record !== wf.name)
-              .map((r) => ({ event: r.record, probes: r.probes })),
-            { work: onDatabaseOf(wf, args), events: "own", prior: "prior", pad: "      " },
-          ),
+          ...(checked.length > 0
+            ? admitEventLines(
+                checked.filter((r) => r.record === wf.name).flatMap((r) => r.probes),
+                checked
+                  .filter((r) => r.record !== wf.name)
+                  .map((r) => ({ event: r.record, probes: r.probes })),
+                { work: onDatabaseOf(wf, args), events: "own", prior: "prior", pad: "      " },
+              )
+            : []),
+          ...(fits !== undefined
+            ? [`      const state = ${h.fold}(key, [...prior, ...own]);`, `    ${fits}`]
+            : []),
           `      await ${h.append}(conn, key, own${scope ? ", tenant" : ""});`,
         ]
       : [

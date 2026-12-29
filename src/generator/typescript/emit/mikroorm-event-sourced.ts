@@ -19,6 +19,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
+import { foldedSizeCheck } from "../folded-size.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -166,6 +167,7 @@ export function renderMikroEventSourcedRepository(
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
+  const folded = foldedSizeCheck(agg, ctx);
   const body = lines(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
@@ -203,6 +205,7 @@ export function renderMikroEventSourcedRepository(
     ...attach,
     PENDING_EVENTS,
     "    if (pendingEvents.length > 0) {",
+    ...folded.call.map((l) => `      ${l}`),
     "      const streamId = aggregate.id as string;",
     // Expected-version append (M-T6.98) — continue from the version THIS
     // handle was folded to (the drizzle store's twin, see
@@ -276,6 +279,7 @@ export function renderMikroEventSourcedRepository(
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
     "}",
     "",
+    ...folded.functions,
     `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,
     "  switch (ev.type) {",
     ...eventToDataArms,

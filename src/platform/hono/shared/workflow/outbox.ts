@@ -5,6 +5,7 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
+import { holdsFractions } from "../../../../generator/typescript/folded-size.js";
 import { authModule, barrel } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
@@ -147,42 +148,6 @@ function outboxPurgeStep(del: string): string[] {
     `        }`,
     `      }`,
   ];
-}
-
-/** Whether a value of `t` holds a `decimal` or a `money`, on its own or in a list or
- *  value object. */
-function holdsFractions(
-  t: TypeIR,
-  ctx: BoundedContextIR,
-  entered: readonly string[] = [],
-): boolean {
-  switch (t.kind) {
-    case "optional":
-      return holdsFractions(t.inner, ctx, entered);
-    case "array":
-      return holdsFractions(t.element, ctx, entered);
-    case "primitive":
-      return t.name === "decimal" || t.name === "money";
-    case "valueobject": {
-      if (entered.includes(t.name)) return false;
-      const object = findValueObjectInScope(ctx, t.name);
-      return !!object?.fields.some((f) => holdsFractions(f.type, ctx, [...entered, t.name]));
-    }
-    // None of these holds a number, or no event field is declared as one.
-    case "id":
-    case "enum":
-    case "entity":
-    case "genericInstance":
-    case "union":
-    case "slot":
-    case "action":
-    case "none":
-      return false;
-    default: {
-      const never: never = t;
-      return never;
-    }
-  }
 }
 
 /** `storedEvent(event)`: the durable events whose numbers a row holds in their declared

@@ -25,7 +25,7 @@
 // A predicate over claims every caller has is left as written.
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
-import type { ExprIR, SystemIR } from "../types/loom-ir.js";
+import type { DomainServiceOperationIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { catalogueRoleNames } from "../util/role-names.js";
 import {
@@ -137,7 +137,8 @@ export interface UnfollowedCompare {
   /** `repeated`: a side that calls something cannot stand twice.  `inside`: a condition
    *  holds the compare inside a value it computes, where true and false are not what
    *  decides it.  `carried`: whole value objects that hold a tenant are compared.
-   *  `argument`: a claim that can be absent is the value a read compares its rows with. */
+   *  `argument`: no tenant at all, a claim that can be absent is what a read compares its
+   *  rows with. */
   readonly why: "repeated" | "inside" | "carried" | "argument";
   readonly context: string;
   /** The names of the declarations around it inside the context, the outermost first. */
@@ -152,10 +153,52 @@ export function unfollowedCompares(sys: SystemIR): readonly UnfollowedCompare[] 
   const reading = claimReadingOf(sys);
   if (!reading) return [];
   const contexts = new Set<object>(sys.subdomains.flatMap((s) => s.contexts));
-  const rewrite = new Rewrite(reading, true, compares, contexts);
+  const rewrite = new Rewrite(reading, true, compares, contexts, readsOfServices(sys));
   rewrite.of(sys.subdomains);
   return rewrite.unfollowed;
 }
+
+/** Which arguments of a service's operation it may hand to a read while they are absent. */
+type ServiceReads = (service: string, op: string) => ReadonlySet<number>;
+
+function readsOfServices(sys: SystemIR): ServiceReads {
+  const operations = new Map<string, DomainServiceOperationIR[]>();
+  for (const { name, operations: ops } of sys.subdomains.flatMap((s) =>
+    s.contexts.flatMap((c) => c.domainServices),
+  ))
+    for (const op of ops) {
+      const key = `${name}.${op.name}`;
+      operations.set(key, [...(operations.get(key) ?? []), op]);
+    }
+  const known = new Map<string, Set<number>>();
+  const reads: ServiceReads = (service, op) => {
+    const key = `${service}.${op}`;
+    const seen = known.get(key);
+    if (seen) return seen;
+    const found = new Set<number>();
+    known.set(key, found);
+    for (const { params, body } of operations.get(key) ?? [])
+      params.forEach(({ name, type }, i) => {
+        if (type.kind !== "optional") return;
+        // The parameter stands for a claim the caller lacks.
+        const walk = new Rewrite(ABSENT, true, undefined, undefined, reads);
+        walk.of(body, { claims: new Map([[name, [absentClaim(name)]]]), held: new Set() });
+        if (walk.unfollowed.length > 0) found.add(i);
+      });
+    return found;
+  };
+  return reads;
+}
+
+const ABSENT: ClaimReading = { mayLack: () => true, present };
+const PRINCIPAL = { kind: "entity", name: "__User__", declKind: "principal" } as const;
+const absentClaim = (member: string): ClaimRead => ({
+  kind: "member",
+  receiver: { kind: "ref", name: "currentUser", refKind: "current-user", type: PRINCIPAL },
+  member,
+  receiverType: PRINCIPAL,
+  memberType: { kind: "optional", inner: { kind: "primitive", name: "string" } },
+});
 
 /** Rebuilds only what holds a rewritten predicate: any other node keeps its
  *  identity, and a node two owners share stays shared. */
@@ -172,6 +215,7 @@ class Rewrite {
     private readonly reads: boolean,
     private readonly compares?: TenantCompares,
     private readonly contexts?: ReadonlySet<object>,
+    private readonly services?: ServiceReads,
   ) {}
 
   of<T>(node: T, scope: Scope = TOP): T {
@@ -207,10 +251,21 @@ class Rewrite {
     const out = list.map((item) => {
       const next = this.of(item, scope);
       changed ||= next !== item;
-      scope = this.binding(item, scope);
+      scope = this.afterStatement(item, scope);
       return next;
     });
     return changed ? out : list;
+  }
+
+  /** What a later statement knows: a local, what `requires …` has let pass, and what an
+   *  `if … { return … }` has not. */
+  private afterStatement(stmt: unknown, scope: Scope): Scope {
+    const bound = this.binding(stmt, scope);
+    if (!isObject(stmt)) return bound;
+    if (stmt.kind === "requires") return this.where(stmt.expr, true, bound);
+    const then = stmt.kind === "if" && !stmt.elseBody ? (stmt.thenBody as unknown[]) : [];
+    const last = then.at(-1);
+    return isObject(last) && last.kind === "return" ? this.where(stmt.cond, false, bound) : bound;
   }
 
   private binding(stmt: unknown, scope: Scope): Scope {
@@ -226,7 +281,7 @@ class Rewrite {
   }
 
   private fields(node: Fields, scope: Scope): Fields {
-    for (const arg of readArguments(node))
+    for (const arg of this.readArguments(node))
       if (this.reads && this.mayBeAbsentClaim(arg, scope)) this.refuse("argument", arg);
     let out = node;
     const set = (key: string, value: unknown): void => {
@@ -262,10 +317,30 @@ class Rewrite {
     return false;
   }
 
+  /** `scope` where `condition` was found to be `want`, for as long as the caller stays: the
+   *  claims it shows, and no value of a row, which a later statement may change. */
+  private where(condition: unknown, want: boolean, scope: Scope): Scope {
+    if (!isExpr(condition)) return scope;
+    const shown = heldWhere(condition, want).filter(
+      (key) =>
+        scope.claims.has(key) ||
+        (key.startsWith(CLAIM) && !this.compares?.claims.has(key.slice(CLAIM.length))),
+    );
+    return shown.length === 0 ? scope : { ...scope, held: new Set([...scope.held, ...shown]) };
+  }
+
   /** The scope of `node[key]`: the right side of `&&` and `||` runs only where the
-   *  left side is true, or false. */
+   *  left side is true, or false, and a branch where its condition is. */
   private beside(node: Fields, key: string, scope: Scope): Scope {
     if (node.kind === "lambda") return { ...scope, held: without(scope.held, String(node.param)) };
+    if (node.kind === "if" || node.kind === "ternary") {
+      if (key === "thenBody" || key === "then") return this.where(node.cond, true, scope);
+      if (key === "elseBody" || key === "otherwise") return this.where(node.cond, false, scope);
+      return scope;
+    }
+    // The value a body answers is computed after its statements.
+    if (key === "returnValue" && Array.isArray(node.statements))
+      return node.statements.reduce<Scope>((s, stmt) => this.afterStatement(stmt, s), scope);
     return key === "right" && isExpr(node) && node.kind === "binary"
       ? this.after(node, scope)
       : scope;
@@ -299,14 +374,32 @@ class Rewrite {
     return { kind: "paren", inner };
   }
 
+  /** The values `node` hands to a read of rows, itself or through a service. */
+  private readArguments(node: Fields): readonly ExprIR[] {
+    if (Array.isArray(node.retrievalArgs)) return node.retrievalArgs;
+    if (node.kind !== "call") return [];
+    const call = node as unknown as Extract<ExprIR, { kind: "call" }>;
+    if (call.callKind === "repo-read") return call.args;
+    if (call.callKind !== "domain-service") return [];
+    const reads = this.services?.(call.serviceRef.service, call.serviceRef.op);
+    return call.args.filter((_, i) => reads?.has(i));
+  }
+
   /** A claim the caller can lack, still optional where it is handed over.  A tenant is
    *  not one: the compare it reaches asks for it. */
   private mayBeAbsentClaim(e: ExprIR, scope: Scope): boolean {
     if (e.kind === "paren") return this.mayBeAbsentClaim(e.inner, scope);
     if (e.kind === "ternary")
       return this.mayBeAbsentClaim(e.then, scope) || this.mayBeAbsentClaim(e.otherwise, scope);
+    if (e.kind === "coalesce") return this.mayBeAbsentClaim(e.fallback, scope);
+    // What a call answers for an absent claim is not known here, so it may be absent too.
+    if (e.kind === "call" || e.kind === "method-call")
+      return (
+        (e.resultType === undefined || e.resultType.kind === "optional") &&
+        e.args.some((a) => this.mayBeAbsentClaim(a, scope))
+      );
     const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
-    if (type?.kind !== "optional") return false;
+    if (type?.kind !== "optional" || isHeld(e, scope.held)) return false;
     if (type.inner.kind === "id" && type.inner.targetName === this.compares?.registry) return false;
     return absentableClaims(e, this.reading, scope.claims).length > 0;
   }
@@ -370,11 +463,8 @@ class Rewrite {
   }
 }
 
-/** The values `node` hands to a read of rows. */
-function readArguments(node: Fields): readonly ExprIR[] {
-  if (Array.isArray(node.retrievalArgs)) return node.retrievalArgs;
-  return node.kind === "call" && node.callKind === "repo-read" ? (node.args as ExprIR[]) : [];
-}
+/** How `heldKey` names a claim. */
+const CLAIM = "currentUser.";
 
 const withoutNot = (e: ExprIR): ExprIR =>
   e.kind === "paren"
