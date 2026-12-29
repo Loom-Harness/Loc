@@ -175,6 +175,14 @@
       "textProbe": "action"
     },
     {
+      "name": "shared-names-ui",
+      "ddd": "test/behavioral/shared-names-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "shared-names"
+    },
+    {
       "name": "public-pages-ui",
       "ddd": "test/behavioral/public-pages-ui.ddd",
       "api": false,

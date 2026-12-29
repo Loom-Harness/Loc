@@ -31,7 +31,7 @@ import type {
   ValueObject,
   Workflow,
 } from "../../../language/generated/ast.js";
-import { isPayloadDecl } from "../../../language/generated/ast.js";
+import { isEnumDecl, isPayloadDecl, isValueObject } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
@@ -1931,12 +1931,19 @@ function variantName(t: TypeAtom): string {
 
 /** A synthesised reference is re-read by name where it lands, and a page sees
  *  no context's records; an error record the operation returns is therefore
- *  carried to its declaration (the operation's context, else the file root). */
+ *  carried to its declaration (the operation's context, else the file root).  An
+ *  enum or a value object of the context is spelled with it, since another context
+ *  the page serves may declare the name too. */
 function withRecordTarget(t: TypeRef, agg: Aggregate): TypeRef {
   const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
   if (base.$type !== "NamedType" || !base.target) return t;
   const name = base.target.$refText;
-  const ctx = agg.$container as { members?: readonly AstNode[] } | undefined;
+  const ctx = agg.$container as { name?: string; members?: readonly AstNode[] } | undefined;
+  const value = ctx?.members?.find((m) => (isEnumDecl(m) || isValueObject(m)) && m.name === name);
+  if (value) {
+    base.target = { $refText: `${ctx!.name}.${name}`, ref: value } as never;
+    return t;
+  }
   const root = AstUtils.findRootNode(agg) as { members?: readonly AstNode[] };
   const decl = [...(ctx?.members ?? []), ...(root.members ?? [])].find(
     (m) => isPayloadDecl(m) && m.name === name,

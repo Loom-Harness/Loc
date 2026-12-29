@@ -683,8 +683,10 @@ export function renderParkedJob(parked: ParkedForOperator): string {
       ? [
           `      const named = verb === "retry" ? (await ${store("listParked")}(db)).find((r) => r.id === id) : undefined;`,
           `      const one_of = named ? ${candidates}(named) : [];`,
-          `      if (named && one_of.length > 0 ? !one_of.includes(as ?? "") : named && as !== undefined)`,
-          "        throw new Error(one_of.length > 0 ? `'${named.event}' is one of ${one_of.join(\", \")}: say which with --as=${one_of[0]}` : `'${named.event}' is one event: retry it without --as`);",
+          `      if (named && one_of.length > 0 && !one_of.includes(as ?? ""))`,
+          "        throw new Error(`'${named.event}' is one of ${one_of.join(\", \")}: say which with --as=${one_of[0]}`);",
+          `      if (named && one_of.length === 0 && as !== undefined)`,
+          "        throw new Error(`'${named.event}' is one event: retry it without --as`);",
           `      const row = await (named && as !== undefined ? ${store("retryParkedAs")}(db, named, as) : (verb === "retry" ? ${store("retryParked")} : ${store("discardParked")})(db, id!));`,
         ]
       : [

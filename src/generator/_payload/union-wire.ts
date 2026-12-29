@@ -115,7 +115,8 @@ function recordFields(v: TypeIR, ctx: BoundedContextIR): UnionMemberField[] | nu
   }
   if (v.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, v.name);
-    return vo ? wireToMembers(valueObjectWire(vo)) : null;
+    // As the value object's own component has it: its stored fields.
+    return vo ? wireToMembers(valueObjectWire(vo).filter((f) => f.source !== "derived")) : null;
   }
   return null;
 }

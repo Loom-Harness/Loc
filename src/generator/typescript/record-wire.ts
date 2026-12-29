@@ -216,6 +216,9 @@ function unanswerable(what: string): Error {
  *  from the types its context's bodies answer. */
 interface Declared {
   readonly records: Map<string, readonly FieldIR[] | "value-object">;
+  /** The value objects a union answers: tagged, one is its members and no longer
+   *  an instance of its class. */
+  readonly arms: Set<string>;
   json: boolean;
   file: boolean;
 }
@@ -239,7 +242,10 @@ function collect(t: TypeIR, ctx: BoundedContextIR, into: Declared): void {
       collect(t.arg, ctx, into);
       return;
     case "union":
-      for (const v of t.variants) collect(v, ctx, into);
+      for (const v of t.variants) {
+        collect(v, ctx, into);
+        if (v.kind === "valueobject") into.arms.add(v.name);
+      }
       return;
     case "entity": {
       // An error's body is a problem, not an answer.
@@ -274,7 +280,12 @@ export function renderRecordWires(
    *  recorded. */
   servedOf: (record: string) => ServedLines | undefined = () => undefined,
 ): string | null {
-  const declared: Declared = { records: new Map(), json: false, file: false };
+  const declared: Declared = {
+    records: new Map(),
+    arms: new Set(),
+    json: false,
+    file: false,
+  };
   for (const t of answers) collect(t, ctx, declared);
   const fns = [...declared.records]
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -282,7 +293,9 @@ export function renderRecordWires(
       fields === "value-object"
         ? wireFunction(
             recordWireName(name),
-            wireType({ kind: "valueobject", name }, ctx),
+            declared.arms.has(name)
+              ? `{ ${recordMembers(findValueObjectInScope(ctx, name)?.fields ?? [], ctx).join("; ")} }`
+              : wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )
         : recordWireFunction(recordWireName(name), fields, ctx, undefined, servedOf(name)),
