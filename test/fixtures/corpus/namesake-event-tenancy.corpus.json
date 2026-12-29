@@ -46,5 +46,12 @@
     "getById GET /api/posts/{id}": "admitsEveryCaller",
     "operation POST /api/plans/{id}/note": "sharedTenancyIdentity",
     "operation POST /api/posts/{id}/publish": "admitsEveryCaller"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
   }
 }
