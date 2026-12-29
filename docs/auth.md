@@ -2168,9 +2168,11 @@ given the claim. The row condition of a read (a find's or a criterion's `where`)
 too: a row the condition cannot decide is not answered.
 
 In a body the caller's tenant is held to the same sentence: `==` with it is false without
-a tenant, and `!=` is true, so `if row.org != currentTenant { … }` still refuses
-([tenancy.md](tenancy.md#comparing-tenants)). Any other optional claim is an ordinary
-optional value in a body.
+a tenant, and `!=` is true, so `if row.org != currentTenant { … }` still refuses. The rule
+goes by the type, so a parameter, a branch, a local, a list and a domain service follow it,
+and a compare that cannot is refused ([tenancy.md](tenancy.md#comparing-tenants)). Any other optional claim is an ordinary
+optional value in a body, but not as the argument of a read: `loom.tenant-compare-unfollowed`
+asks for a parameter without `?`.
 
 ```ddd
 user { id: string  tenantId: Org id  desk: string? }

@@ -1,0 +1,15 @@
+system S {
+  user { id: string  tenantId: Org id }
+  subdomain M {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org { name: string }
+      valueObject Place { org: Org id?  floor: int }
+      aggregate Card {
+        place: Place?
+        mark: string = ""
+        operation put(at: Place) { mark := place == at ? "same" : "other" }
+      }
+    }
+  }
+}

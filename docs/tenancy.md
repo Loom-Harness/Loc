@@ -772,6 +772,9 @@ scoped.
 
 ## Comparing tenants
 
+An id is one text however a caller spells it: a claim, a requested tenant, a path, a query
+and a body are read in lower case, the spelling the database answers.
+
 A caller can work without a tenant (a token without the claim, a request that names none,
 a timer), and a row can name none. They share nothing: a compare with the caller's tenant
 is false without a tenant. One rule covers every place: **A missing claim never grants anything.**
@@ -796,10 +799,36 @@ if card.org != currentTenant { return Refused { } }
 | `row.org != currentTenant` in a body | wherever `==` does not |
 | `this.org != currentTenant` in a filter, a criterion, a gate or a mask | both have a tenant and they differ |
 
-The same holds for the tenancy's claim (`currentUser.tenantId`), for a local bound to
-either, and where the tenant arrives as an argument (`criterion Of(org: Org id) of Card =
-this.org == org`). The rule is part of the model a live backend is emitted from, so a
-table, a document and a stream answer the same rows on both adapters. The first filter:
+The rule reads the types of the two sides: a compare of two references to the registry is
+false when either names no tenant, wherever the reference came from. So it holds for the
+tenancy's claim (`currentUser.tenantId`), a local, a branch, a parameter, an element of a
+list and a domain service alike:
+
+```ddd
+criterion Of(org: Org id?) of Card = this.org == org          // Of(currentTenant): no row without one
+let mine = flag ? currentTenant : currentUser.tenantId
+card.org == mine                                               // false without a tenant
+[mine].contains(card.org)                                      // false when the card names none
+domainService Tenants { operation same(a: Org id?, b: Org id?): bool { return a == b } }
+```
+
+```ts
+const ofCriterion = (org: Ids.OrgId | null) =>
+  and(isNotNull(schema.cards.org), (org == null ? isNull(schema.cards.org) : eq(schema.cards.org, org)));
+same(a: Ids.OrgId | null, b: Ids.OrgId | null): boolean { return ((a !== null) && (a === b)); }
+```
+
+What the rule cannot be written into is refused (`loom.tenant-compare-unfollowed`):
+
+| Refused | Write |
+|---|---|
+| `Pick.of(a) == Pick.of(b)`: both sides call something | `let x = Pick.of(a)`, then `x == Pick.of(b)` |
+| `requires orgs.where(x => x != o).count() > 0`: inside a value a condition computes | `orgs.any(x => x != o)`, or `o != null && …` beside it |
+| `card.place == at`: value objects that hold a tenant | compare their fields |
+| `Card.all(Desk(currentUser.desk))` with `Desk(d: string?)`: a claim that can be absent as an argument | declare `d: string` and pass `currentUser.desk ?? "none"` |
+
+The rule is part of the model a live backend is emitted from, so a table, a document and a
+stream answer the same rows on both adapters. The first filter:
 
 ```ts
 and((user.operatingTenant != null ? sql`true` : sql`false`), eq(schema.papers.org, user.operatingTenant))

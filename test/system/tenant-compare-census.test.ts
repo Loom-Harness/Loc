@@ -44,11 +44,34 @@ const asks = (e: unknown, claim: string): boolean => {
 
 interface Found {
   compares: number;
+  /** Compares of two references that name no claim. */
+  pairs: number;
   open: string[];
 }
 
-/** The compares under `root` with the caller's tenant that hold for two that have none. */
-function census(root: unknown, claims: readonly string[], where: string, found: Found): void {
+/** Whether `e` asks somewhere if `side` is there. */
+const asksFor = (e: unknown, side: ExprIR): boolean => {
+  if (!isObject(e)) return false;
+  const text = (x: ExprIR): string =>
+    JSON.stringify(bare(x), (k, v) => (k === "origin" ? undefined : v));
+  if (e.kind === "binary" && (e.op === "==" || e.op === "!=")) {
+    const { left, right } = e as unknown as Binary;
+    if (isNull(right) && text(left) === text(side)) return true;
+  }
+  return Object.values(e).some((v) => asksFor(v, side));
+};
+
+/** The compares under `root` that hold for two that have no tenant: with the caller's
+ *  tenant, or of two references to the registry that can both be absent. */
+function census(
+  root: unknown,
+  claims: readonly string[],
+  registry: string | undefined,
+  where: string,
+  found: Found,
+): void {
+  const optionalTenant = (t: Binary["leftType"]): boolean =>
+    t?.kind === "optional" && t.inner.kind === "id" && t.inner.targetName === registry;
   const seen = new WeakSet<object>();
   const visit = (node: unknown, asked: readonly unknown[], streamRows: boolean, at: string) => {
     if (!isObject(node)) return;
@@ -71,6 +94,14 @@ function census(root: unknown, claims: readonly string[], where: string, found: 
           !rows &&
           (bare(other).kind === "literal" || (type !== undefined && type.kind !== "optional"));
         if (!alwaysThere && !asked.some((a) => asks(a, claim))) found.open.push(`${where}${here}`);
+      } else if (
+        (e.op === "==" || e.op === "!=") &&
+        optionalTenant(e.leftType) &&
+        optionalTenant(e.rightType)
+      ) {
+        found.pairs++;
+        if (!asked.some((a) => asksFor(a, e.left) || asksFor(a, e.right)))
+          found.open.push(`${where}${here}`);
       }
       if (e.op === "&&" || e.op === "||") {
         visit(e.left, [...asked, e.right], rows, here);
@@ -94,13 +125,13 @@ function openCompares(name: string, loom: EnrichedLoomModel, found: Found): void
     for (const d of declared.deployables) {
       if (d.platform !== "node") continue;
       const view = viewForEmission(declared, d);
-      census(view.subdomains, callerTenantClaims(view), name, found);
+      census(view.subdomains, callerTenantClaims(view), view.tenancy?.registryName, name, found);
     }
 }
 
 describe("a tenant compare is false without a tenant", () => {
   it.each([0, 1, 2, 3])("in every view a live deployable is emitted from (%i)", async (k) => {
-    const found: Found = { compares: 0, open: [] };
+    const found: Found = { compares: 0, pairs: 0, open: [] };
     for (const [i, c] of live.entries())
       if (i % 4 === k)
         openCompares(c.id, await buildLoomModel(corpusSourceFor(c.id, "node")), found);
@@ -108,8 +139,16 @@ describe("a tenant compare is false without a tenant", () => {
     expectReach("tenant compares", found.compares, 20);
   });
 
+  it("of two references that can both be absent", async () => {
+    const found: Found = { compares: 0, pairs: 0, open: [] };
+    const loom = await buildLoomModel(corpusSourceFor("tenant-compare", "node"));
+    openCompares("tenant-compare", loom, found);
+    expect(found.open).toEqual([]);
+    expectReach("pairs of references", found.pairs, 5);
+  });
+
   it("on the rows of a runtime table, which can belong to no tenant", async () => {
-    const found: Found = { compares: 0, open: [] };
+    const found: Found = { compares: 0, pairs: 0, open: [] };
     openCompares("dead letters", await buildLoomModel(LETTERS), found);
     expect(found.open).toEqual([]);
     expectReach("tenant compares", found.compares, 3);

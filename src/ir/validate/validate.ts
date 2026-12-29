@@ -218,6 +218,7 @@ import {
 } from "./checks/table-name-checks.js";
 import { validateTargetCapabilities } from "./checks/target-capability-checks.js";
 import { validateTenancy } from "./checks/tenancy-checks.js";
+import { validateTenantCompares } from "./checks/tenant-compare-checks.js";
 import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
@@ -366,6 +367,7 @@ function validateLoomModelIn(
   validateE2EUiCalls(loom, diags);
   for (const sys of loom.systems) {
     validateSystem(sys, diags);
+    perTenancy(sys, diags, validateTenantCompares);
     validateUnservedApis(sys, diags);
     validateServedApiContexts(sys, diags);
     validateServedRouteDuplicates(sys, diags);

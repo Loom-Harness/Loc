@@ -19,13 +19,14 @@
 // `test/ir/absent-claims.test.ts` holds the list against the model's bodies.
 //
 // The row condition of a read follows the same rule, as SQL answers it, so a table, a
-// document and a stream answer the same rows.  In a body a compare with the caller's
-// tenant is written out too (`tenant-compare.ts`): `==` is false without a tenant.
+// document and a stream answer the same rows.  In a body a compare of two references to
+// the registry is written out too (`tenant-compare.ts`): `==` is false without a tenant.
 //
 // A predicate over claims every caller has is left as written.
 
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import type { ExprIR, SystemIR } from "../types/loom-ir.js";
+import type { OriginRef } from "../types/origin.js";
 import { catalogueRoleNames } from "../util/role-names.js";
 import {
   absentableClaims,
@@ -36,16 +37,19 @@ import {
   type ClaimRead,
   type ClaimReading,
   present,
+  type ReferenceReading,
 } from "../util/row-scope.js";
+import { walkExprDeep } from "../util/walk.js";
 import { membershipRole } from "./membership-role.js";
 import {
   callerTenantClaims,
-  callerTenantRead,
+  comparesCarriers,
+  heldKey,
   heldWhere,
+  isRepeatable,
   type TenantCompares,
-  type TenantLocals,
+  tenantCompareOf,
   tenantComparesOf,
-  tenantToAskFor,
 } from "./tenant-compare.js";
 
 /** Which claims a caller of `sys` can lack, or undefined when none. */
@@ -119,16 +123,39 @@ type Fields = Record<string, unknown>;
 const isObject = (v: unknown): v is Fields => typeof v === "object" && v !== null;
 const isExpr = (v: unknown): v is ExprIR => isObject(v) && typeof v.kind === "string";
 
-/** What is in scope at a node: the locals computed from a claim, those that are the
- *  caller's tenant, and the values a condition around it shows to be present. */
+/** What is in scope at a node: the locals computed from a claim, and the values a
+ *  condition around it shows to be present. */
 interface Scope {
   readonly claims: ClaimLocals;
-  readonly tenants: TenantLocals;
   readonly held: ReadonlySet<string>;
 }
-const TOP: Scope = { claims: new Map(), tenants: new Map(), held: new Set() };
-const isTop = (s: Scope): boolean =>
-  s.claims.size === 0 && s.tenants.size === 0 && s.held.size === 0;
+const TOP: Scope = { claims: new Map(), held: new Set() };
+const isTop = (s: Scope): boolean => s.claims.size === 0 && s.held.size === 0;
+
+/** A tenant compare the rule cannot be written into (`unfollowedCompares`). */
+export interface UnfollowedCompare {
+  /** `repeated`: a side that calls something cannot stand twice.  `inside`: a condition
+   *  holds the compare inside a value it computes, where true and false are not what
+   *  decides it.  `carried`: whole value objects that hold a tenant are compared.
+   *  `argument`: a claim that can be absent is the value a read compares its rows with. */
+  readonly why: "repeated" | "inside" | "carried" | "argument";
+  readonly context: string;
+  /** The names of the declarations around it inside the context, the outermost first. */
+  readonly path: readonly string[];
+  readonly origin: OriginRef | undefined;
+  readonly compare: ExprIR;
+}
+
+/** The tenant compares of `sys` that must be written another way. */
+export function unfollowedCompares(sys: SystemIR): readonly UnfollowedCompare[] {
+  const compares = tenantComparesOf(sys);
+  const reading = claimReadingOf(sys);
+  if (!reading) return [];
+  const contexts = new Set<object>(sys.subdomains.flatMap((s) => s.contexts));
+  const rewrite = new Rewrite(reading, true, compares, contexts);
+  rewrite.of(sys.subdomains);
+  return rewrite.unfollowed;
+}
 
 /** Rebuilds only what holds a rewritten predicate: any other node keeps its
  *  identity, and a node two owners share stays shared. */
@@ -136,6 +163,9 @@ class Rewrite {
   private readonly done = new WeakMap<object, unknown>();
   /** The context the walk is in: a type that names none is of it. */
   private home = "";
+  readonly unfollowed: UnfollowedCompare[] = [];
+  private path: readonly string[] = [];
+  private origin: OriginRef | undefined;
   constructor(
     private readonly reading: ClaimReading,
     /** Whether the row conditions of reads are rewritten too. */
@@ -152,11 +182,19 @@ class Rewrite {
     const shared = isTop(scope);
     if (shared && this.done.has(node)) return this.done.get(node) as T;
     if (shared) this.done.set(node, node);
+    const path = this.path;
+    const origin = this.origin;
+    if (this.contexts?.has(node)) this.path = [];
+    else if (typeof node.name === "string" && (!("kind" in node) || "params" in node))
+      this.path = [...path, node.name];
+    if (node.origin) this.origin = node.origin as OriginRef;
     const out = Array.isArray(node)
       ? this.items(node, scope)
       : Object.getPrototypeOf(node) === Object.prototype
         ? this.compared(this.fields(node, scope), scope)
         : node;
+    this.path = path;
+    this.origin = origin;
     if (shared) this.done.set(node, out);
     return out as T;
   }
@@ -179,16 +217,17 @@ class Rewrite {
     if (!isObject(stmt) || (stmt.kind !== "let" && stmt.kind !== "expr-let")) return scope;
     const name = stmt.name as string;
     const value = stmt.expr as ExprIR;
-    let { claims, tenants } = scope;
-    const read = absentableClaims(value, this.reading, claims);
-    if (read.length > 0 || claims.has(name)) claims = new Map([...claims, [name, read]]);
-    const tenant = this.compares && callerTenantRead(value, this.compares, tenants);
-    if (tenant) tenants = new Map([...tenants, [name, tenant]]);
-    else if (tenants.has(name)) tenants = new Map([...tenants].filter(([n]) => n !== name));
-    return { ...scope, claims, tenants };
+    const read = absentableClaims(value, this.reading, scope.claims);
+    const claims =
+      read.length > 0 || scope.claims.has(name)
+        ? new Map([...scope.claims, [name, read]])
+        : scope.claims;
+    return { claims, held: without(scope.held, name) };
   }
 
   private fields(node: Fields, scope: Scope): Fields {
+    for (const arg of readArguments(node))
+      if (this.reads && this.mayBeAbsentClaim(arg, scope)) this.refuse("argument", arg);
     let out = node;
     const set = (key: string, value: unknown): void => {
       if (value === node[key]) return;
@@ -226,6 +265,7 @@ class Rewrite {
   /** The scope of `node[key]`: the right side of `&&` and `||` runs only where the
    *  left side is true, or false. */
   private beside(node: Fields, key: string, scope: Scope): Scope {
+    if (node.kind === "lambda") return { ...scope, held: without(scope.held, String(node.param)) };
     return key === "right" && isExpr(node) && node.kind === "binary"
       ? this.after(node, scope)
       : scope;
@@ -241,17 +281,70 @@ class Rewrite {
     return isExpr(node) ? this.compare(node, scope) : node;
   }
 
-  /** `node`, or the tenant compare it is with the question whether there is a tenant:
+  /** `e`, or the tenant compare it is with the question whether there is a tenant:
    *  `==` is false without one and `!=` is its opposite. */
-  private compare(e: ExprIR, scope: Scope): ExprIR {
-    if (!this.compares || (e.kind !== "binary" && e.kind !== "method-call")) return e;
-    const asked = tenantToAskFor(e, this.compares, this.home, scope.tenants, scope.held);
-    if (asked === undefined) return e;
-    const differs = e.kind === "binary" && e.op === "!=";
-    const inner = differs
+  private compare(e: ExprIR, { held }: Scope): ExprIR {
+    if (!this.compares) return e;
+    if (comparesCarriers(e, this.compares, this.home)) this.refuse("carried", e);
+    const compare = tenantCompareOf(e, this.compares, this.home);
+    if (!compare || compare.anchored || compare.absentable.some((x) => isHeld(x, held))) return e;
+    const asked = compare.absentable.find(isRepeatable);
+    if (asked === undefined) {
+      this.refuse("repeated", e);
+      return e;
+    }
+    const inner = compare.differs
       ? anyOf([{ ...present(asked), op: "==" } as ExprIR, e])
       : allOf([present(asked), e]);
     return { kind: "paren", inner };
+  }
+
+  /** A claim the caller can lack, still optional where it is handed over.  A tenant is
+   *  not one: the compare it reaches asks for it. */
+  private mayBeAbsentClaim(e: ExprIR, scope: Scope): boolean {
+    if (e.kind === "paren") return this.mayBeAbsentClaim(e.inner, scope);
+    if (e.kind === "ternary")
+      return this.mayBeAbsentClaim(e.then, scope) || this.mayBeAbsentClaim(e.otherwise, scope);
+    const type = e.kind === "member" ? e.memberType : e.kind === "ref" ? e.type : undefined;
+    if (type?.kind !== "optional") return false;
+    if (type.inner.kind === "id" && type.inner.targetName === this.compares?.registry) return false;
+    return absentableClaims(e, this.reading, scope.claims).length > 0;
+  }
+
+  private refuse(why: UnfollowedCompare["why"], compare: ExprIR): void {
+    const context = this.home;
+    this.unfollowed.push({ why, context, path: this.path, origin: this.origin, compare });
+  }
+
+  /** How the tenant compares of a condition written here read. */
+  private references(scope: Scope): ReferenceReading | undefined {
+    const { compares, home } = this;
+    if (!compares) return undefined;
+    /** The sides of `e` that `e` alone does not show to be there. */
+    const open = (e: ExprIR, held: ReadonlySet<string>): readonly ExprIR[] => {
+      const compare = tenantCompareOf(e, compares, home);
+      if (!compare) return [];
+      const absent = compare.absentable.filter((x) => !isHeld(x, held));
+      if (compare.differs) return absent;
+      if (compare.anchored || absent.length < compare.absentable.length) return [];
+      return [absent.find(isRepeatable) ?? absent[0]!];
+    };
+    return {
+      within: (e) => someExpr(e, (n) => open(n, scope.held).length > 0),
+      shown: (e) => heldWhere(e, true),
+      definite: (atom, shown) => {
+        const held = new Set([...scope.held, ...shown]);
+        const compare = withoutNot(atom);
+        if (tenantCompareOf(compare, compares, home)) {
+          const asked = open(compare, held);
+          if (!asked.every(isRepeatable)) this.refuse("repeated", atom);
+          return allOf([...asked.map(present), atom]);
+        }
+        const inside = findExpr(atom, (n) => open(n, held).length > 0);
+        if (inside) this.refuse("inside", inside);
+        return atom;
+      },
+    };
   }
 
   private split(split: Fields, scope: Scope): Fields {
@@ -270,29 +363,46 @@ class Rewrite {
   }
 
   private predicate(e: ExprIR, scope: Scope): ExprIR {
-    return this.references(admitsOnlyOnTrue(e, this.reading, scope.claims), scope);
-  }
-
-  /** The compares of a registry reference with an argument, where the condition needs
-   *  them true. */
-  private references(e: ExprIR, scope: Scope): ExprIR {
-    if (!this.compares) return e;
-    if (e.kind === "paren") {
-      const inner = this.references(e.inner, scope);
-      return inner === e.inner ? e : { ...e, inner };
-    }
-    if (e.kind === "exists") {
-      const where = this.references(e.where, TOP);
-      return where === e.where ? e : { ...e, where };
-    }
-    if (e.kind !== "binary") return e;
-    if (e.op === "==") return this.compare(e, scope);
-    if (e.op !== "&&" && e.op !== "||") return e;
-    const left = this.references(e.left, scope);
-    const right = this.references(e.right, this.after(e, scope));
-    return left === e.left && right === e.right ? e : { ...e, left, right };
+    const { compares, home } = this;
+    const carried = compares && findExpr(e, (n) => comparesCarriers(n, compares, home));
+    if (carried) this.refuse("carried", carried);
+    return admitsOnlyOnTrue(e, this.reading, scope.claims, this.references(scope));
   }
 }
+
+/** The values `node` hands to a read of rows. */
+function readArguments(node: Fields): readonly ExprIR[] {
+  if (Array.isArray(node.retrievalArgs)) return node.retrievalArgs;
+  return node.kind === "call" && node.callKind === "repo-read" ? (node.args as ExprIR[]) : [];
+}
+
+const withoutNot = (e: ExprIR): ExprIR =>
+  e.kind === "paren"
+    ? withoutNot(e.inner)
+    : e.kind === "unary" && e.op === "!"
+      ? withoutNot(e.operand)
+      : e;
+
+const isHeld = (e: ExprIR, held: ReadonlySet<string>): boolean => {
+  const key = heldKey(e);
+  return key !== undefined && held.has(key);
+};
+
+/** `held` where `name` is bound anew. */
+function without(held: ReadonlySet<string>, name: string): ReadonlySet<string> {
+  const kept = [...held].filter((key) => key !== name && !key.startsWith(`${name}.`));
+  return kept.length === held.size ? held : new Set(kept);
+}
+
+function findExpr(e: ExprIR, is: (n: ExprIR) => boolean): ExprIR | undefined {
+  let found: ExprIR | undefined;
+  walkExprDeep(e, (n) => {
+    if (found === undefined && is(n)) found = n;
+  });
+  return found;
+}
+
+const someExpr = (e: ExprIR, is: (n: ExprIR) => boolean): boolean => findExpr(e, is) !== undefined;
 
 /** Whether `node[key]` is the row condition of a read: a find's or a projection's
  *  `filter`, a retrieval's `where`, a criterion's body. */

@@ -232,7 +232,7 @@ describe("a compare with the caller's tenant", () => {
     ];
     const tenanted = {
       tenancy: { registryName: "Org", claimField: "tenantId" },
-      subdomains: [{ contexts: [{ aggregates: [], workflows: [{ body }] }] }],
+      subdomains: [{ contexts: [{ aggregates: [], valueObjects: [], workflows: [{ body }] }] }],
       uis: [],
     } as unknown as SystemIR;
     const view = claimAwareView(tenanted) as unknown as {
@@ -287,6 +287,7 @@ const NOT_A_GRANT: Readonly<Record<string, string>> = {
   returnValue: "the answer of a handler",
   retrievalArgs: "an argument of a read",
   "precondition:expr": "a rule of the domain, answered 422",
+  "let:expr": "the same, in an operation",
   "expr-let:expr": "the value of a local; the predicate that reads the local is a grant",
   "selects.expr": "a value a read shows",
 };

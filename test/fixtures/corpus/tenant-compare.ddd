@@ -56,10 +56,38 @@ system TenantCompare {
           let mine = currentTenant
           mark := org == currentTenant ? "own" : org != mine ? "other" : "neither"
         }
+        // The tenant through a branch, a list, a parameter and a service.
+        operation branch(flag: bool) {
+          let mine = flag ? currentTenant : currentUser.tenantId
+          mark := org == mine ? "own" : "other"
+        }
+        operation listed() {
+          let mine = currentTenant
+          mark := [mine].contains(org) ? "own" : "other"
+        }
+        operation serve() { mark := Tenants.same(org, currentTenant) ? "own" : "other" }
+        operation claim(by: Org id?) requires org != by { mark := "claimed" }
+      }
+      domainService Tenants {
+        operation same(a: Org id?, b: Org id?): bool { return a == b }
       }
       criterion Own of Card = this.org == currentTenant
       criterion Foreign of Card = this.org != currentTenant
       criterion Of(org: Org id) of Card = this.org == org
+      criterion Maybe(org: Org id?) of Card = this.org == org
+      criterion Others(org: Org id?) of Card = !(this.org == org)
+      criterion MaybeDeed(org: Org id?) of Deed = this.org == org
+      criterion OtherDeed(org: Org id?) of Deed = this.org != org
+      query Counted { }
+      response Counts { maybe: int  others: int  maybeDeeds: int  otherDeeds: int }
+      queryHandler Counted(q: Counted): Counts {
+        return Counts {
+          maybe: Card.all(Maybe(currentTenant)).count(),
+          others: Card.all(Others(currentTenant)).count(),
+          maybeDeeds: Deed.all(MaybeDeed(currentTenant)).count(),
+          otherDeeds: Deed.all(OtherDeed(currentTenant)).count()
+        }
+      }
       query OwnCards { }
       queryHandler OwnCards(q: OwnCards): int { return Card.all(Own).count() }
       query ForeignCards { }
@@ -69,6 +97,7 @@ system TenantCompare {
     }
   }
   api OfficeApi has routes(of: Core) {
+    route GET "/counted" send Office.Counted
     route GET "/cards/own" send Office.OwnCards
     route GET "/cards/foreign" send Office.ForeignCards
     route GET "/cards/mine" send Office.CardsOfMine
@@ -135,6 +164,55 @@ system TenantCompare {
     expect(OfficeApi.ownCards()).toBe(0)
     expect(OfficeApi.foreignCards()).toBe(0)
     expect(OfficeApi.cardsOfMine()).toBe(0)
+  }
+
+  test e2e "nor is it true through a branch, a list, a parameter or a service" against d {
+    let acme = "00000000-0000-4000-8000-0000000000a1"
+    let other = "00000000-0000-4000-8000-0000000000b2"
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let own = OfficeApi.createCard(title: "own", org: acme)
+    let loose = OfficeApi.createCard(title: "loose")
+    let looseDeed = OfficeApi.createDeed(title: "loose")
+    OfficeApi.branchCard(id: own.id, flag: true)
+    expect(OfficeApi.getCardById(id: own.id).mark).toBe("own")
+    OfficeApi.listedCard(id: loose.id)
+    expect(OfficeApi.getCardById(id: loose.id).mark).toBe("other")
+    OfficeApi.serveCard(id: own.id)
+    expect(OfficeApi.getCardById(id: own.id).mark).toBe("own")
+    expect(OfficeApi.claimCard(id: own.id, by: acme)).toThrow(403)
+    expect(OfficeApi.claimCard(id: loose.id, by: acme)).toThrow(403)
+    OfficeApi.claimCard(id: own.id, by: other)
+    // This card, and the one the test above created.
+    expect(OfficeApi.counted().maybe).toBe(2)
+    expect(OfficeApi.counted().others).toBe(0)
+
+    as { id: "zed", role: "clerk" }
+    OfficeApi.branchCard(id: loose.id, flag: true)
+    expect(OfficeApi.getCardById(id: loose.id).mark).toBe("other")
+    OfficeApi.branchCard(id: loose.id, flag: false)
+    expect(OfficeApi.getCardById(id: loose.id).mark).toBe("other")
+    OfficeApi.listedCard(id: loose.id)
+    expect(OfficeApi.getCardById(id: loose.id).mark).toBe("other")
+    OfficeApi.serveCard(id: loose.id)
+    expect(OfficeApi.getCardById(id: loose.id).mark).toBe("other")
+    expect(OfficeApi.counted().maybe).toBe(0)
+    expect(OfficeApi.counted().others).toBe(0)
+    expect(OfficeApi.counted().maybeDeeds).toBe(0)
+    expect(OfficeApi.counted().otherDeeds).toBe(0)
+  }
+
+  test e2e "an id is one text however a caller spells it" against d {
+    let acme = "00000000-0000-4000-8000-0000000000A1"
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000A1", role: "clerk" }
+    let card = OfficeApi.createCard(title: "own", org: acme)
+    expect(OfficeApi.getCardById(id: card.id).org).toBe("00000000-0000-4000-8000-0000000000a1")
+    OfficeApi.judgeCard(id: card.id)
+    expect(OfficeApi.getCardById(id: card.id).mark).toBe("own")
+    OfficeApi.listedCard(id: card.id)
+    expect(OfficeApi.getCardById(id: card.id).mark).toBe("own")
+    expect(OfficeApi.claimCard(id: card.id, by: acme)).toThrow(403)
+    let entry = OfficeApi.createEntry(title: "own", org: acme)
+    expect(OfficeApi.getEntryById(id: entry.id).title).toBe("own")
   }
 }
 

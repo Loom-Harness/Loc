@@ -1,22 +1,27 @@
 // Tenant compares (docs/tenancy.md → "Comparing tenants").
 //
 // "No tenant" is a value a caller and a row can both have, and it is no tenant they
-// share: a compare with the caller's tenant holds only where there is one.  The rule
-// is written into the model, so the SQL of both adapters and the in-memory reads of a
-// document or a stream render the same expression and none decides it:
+// share: two references to the registry are equal only where there is one.  The rule
+// reads the types of the two sides, never where a value came from, so a parameter, a
+// local, a branch and a domain service need no rule of their own.  It is written into the
+// model, so the SQL of both adapters and the in-memory reads of a document or a stream
+// render the same expression and none decides it:
 //
 //   row.org == currentTenant    currentTenant != null && row.org == currentTenant
 //   row.org != currentTenant    !(row.org == currentTenant)
+//   orgs.contains(mine)         mine != null && orgs.contains(mine)
 //
-// A row filter admits only on true (`admitsOnlyOnTrue`), so there `!=` asks for a
-// tenant too.  `currentTenant` is typed as present and may arrive as an argument, so a
-// compare of a registry reference that can be absent with one that cannot asks for the
-// first.  `test/system/tenant-compare-census.test.ts` holds every compare to this.
+// A filter, a gate and a mask admit only on true, so there `!=` asks for both sides.
+// `currentTenant` is typed as present and may be absent, so a type that is not optional
+// shows nothing: only a stored tenant and a literal are known to be there.  A compare
+// that cannot be written this way is refused (`loom.tenant-compare-unfollowed`).
+// `test/system/tenant-compare-census.test.ts` holds every compare to this.
 
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import type { ClaimRead } from "../util/row-scope.js";
 import { tenantField } from "../util/tenant-field.js";
+import { walkExprDeep } from "../util/walk.js";
 
 /** The principal members that hold the caller's tenant in `sys`. */
 export function callerTenantClaims(sys: Pick<SystemIR, "tenancy">): readonly string[] {
@@ -36,9 +41,11 @@ export interface TenantCompares {
    *  tenant: the column is NOT NULL, so a compare with it asks for nothing.  The rows of a runtime table and of a
    *  stream can have none, and the registry's own id is the tenant's. */
   readonly owned: ReadonlyMap<string, string>;
+  /** The value objects (`<Context>.<ValueObject>`) that hold a reference to the registry. */
+  readonly carriers: ReadonlySet<string>;
 }
 
-const aggregateKey = (context: string, name: string): string => `${context}.${name}`;
+const declarationKey = (context: string, name: string): string => `${context}.${name}`;
 
 export function tenantComparesOf(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
@@ -47,87 +54,146 @@ export function tenantComparesOf(
   const owned = new Map<string, string>();
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
     for (const agg of ctx.aggregates) {
-      const key = aggregateKey(ctx.name, agg.name);
+      const key = declarationKey(ctx.name, agg.name);
       const field = tenantField(agg);
       if (agg.name === sys.tenancy.registryName) owned.set(key, "id");
       else if (field?.type.kind === "id" && !field.optional && agg.persistedAs !== "eventLog")
         owned.set(key, field.name);
     }
+  const { registryName: registry } = sys.tenancy;
   return {
     claims: new Set(callerTenantClaims(sys)),
-    registry: sys.tenancy.registryName,
+    registry,
     owned,
+    carriers: carriersOf(sys, registry),
   };
 }
 
-/** The locals bound to the caller's tenant itself. */
-export type TenantLocals = ReadonlyMap<string, ClaimRead>;
+function carriersOf(sys: Pick<SystemIR, "subdomains">, registry: string): ReadonlySet<string> {
+  const objects = sys.subdomains.flatMap((s) =>
+    s.contexts.flatMap((c) => c.valueObjects.map((object) => ({ home: c.name, object }))),
+  );
+  const carriers = new Set<string>();
+  // Value objects nest without a cycle, so as many rounds as there are reach all.
+  for (let before = -1; before !== carriers.size; ) {
+    before = carriers.size;
+    for (const { home, object } of objects)
+      if (object.fields.some((f) => names(f.type, registry) || carries(f.type, carriers, home)))
+        carriers.add(declarationKey(home, object.name));
+  }
+  return carriers;
+}
+
+/** Whether `t` is a reference to the registry, a list of them included. */
+const names = (t: TypeIR | undefined, registry: string): boolean =>
+  t?.kind === "optional"
+    ? names(t.inner, registry)
+    : t?.kind === "array"
+      ? names(t.element, registry)
+      : t?.kind === "id" && t.targetName === registry;
+
+const carries = (t: TypeIR | undefined, carriers: ReadonlySet<string>, home: string): boolean =>
+  t?.kind === "optional"
+    ? carries(t.inner, carriers, home)
+    : t?.kind === "array"
+      ? carries(t.element, carriers, home)
+      : t?.kind === "valueobject" && carriers.has(declarationKey(t.context ?? home, t.name));
+
+/** Whether `e` compares whole value objects that hold a reference to the registry: they
+ *  are equal field by field, so two without a tenant would be. */
+export function comparesCarriers(e: ExprIR, { carriers }: TenantCompares, home: string): boolean {
+  if (e.kind === "method-call" && e.member === "contains")
+    return carries(e.receiverType, carriers, home);
+  if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return false;
+  if (isNull(bare(e.left)) || isNull(bare(e.right))) return false;
+  return carries(e.leftType, carriers, home) || carries(e.rightType, carriers, home);
+}
 
 const bare = (e: ExprIR): ExprIR => (e.kind === "paren" ? bare(e.inner) : e);
 const isNull = (e: ExprIR): boolean => e.kind === "literal" && e.lit === "null";
 
-/** The caller's tenant, when `e` is a read of it. */
-export function callerTenantRead(
-  e: ExprIR,
-  tenant: TenantCompares,
-  locals: TenantLocals,
-): ClaimRead | undefined {
-  const x = bare(e);
-  if (x.kind === "ref" && x.refKind !== "param") return locals.get(x.name);
-  return x.kind === "member" &&
-    x.receiver.kind === "ref" &&
-    x.receiver.refKind === "current-user" &&
-    tenant.claims.has(x.member)
-    ? x
-    : undefined;
+/** A read of the caller's tenant itself. */
+const isCallerTenant = (x: ExprIR, { claims }: TenantCompares): boolean =>
+  x.kind === "member" &&
+  x.receiver.kind === "ref" &&
+  x.receiver.refKind === "current-user" &&
+  claims.has(x.member);
+
+/** A compare of two references to the registry. */
+export interface TenantCompare {
+  /** `!=`; `==` and `contains` are not. */
+  readonly differs: boolean;
+  /** Each side that can be absent, the one to ask first at the front. */
+  readonly absentable: readonly ExprIR[];
+  /** One side is always there, so `==` holds for no two that are absent. */
+  readonly anchored: boolean;
 }
 
-/** What must be present for the tenant compare `e` to hold, or undefined where `e`
- *  compares no tenant or a conjunct beside it already asks.  `home` is the context `e`
- *  is written in. */
-export function tenantToAskFor(
+/** The tenant compare `e` is, `e` being written in the context `home`. */
+export function tenantCompareOf(
   e: ExprIR,
   tenant: TenantCompares,
   home: string,
-  locals: TenantLocals,
-  held: ReadonlySet<string>,
-): ExprIR | undefined {
+): TenantCompare | undefined {
+  const { registry } = tenant;
   if (e.kind === "method-call" && e.member === "contains" && e.args.length === 1) {
-    const read = callerTenantRead(e.args[0]!, tenant, locals);
-    return read && !held.has(heldKey(read)!) ? read : undefined;
+    const sought = bare(e.args[0]!);
+    if (!names(e.receiverType, registry) && !isCallerTenant(sought, tenant)) return undefined;
+    const there = isAlwaysThere(sought, tenant, home);
+    return { differs: false, absentable: there ? [] : [sought], anchored: there };
   }
   if (e.kind !== "binary" || (e.op !== "==" && e.op !== "!=")) return undefined;
-  const sides = [bare(e.left), bare(e.right)] as const;
+  const sides = [bare(e.left), bare(e.right)];
   if (sides.some(isNull)) return undefined;
-  const read =
-    callerTenantRead(sides[0], tenant, locals) ?? callerTenantRead(sides[1], tenant, locals);
-  if (read && e.op === "==" && sides.some((x) => isOwnedTenant(x, tenant, home))) return undefined;
-  const asked = read ?? absentReference(e, sides, tenant.registry);
-  const key = asked && heldKey(asked);
-  return key !== undefined && !held.has(key) ? asked : undefined;
+  if (
+    !names(e.leftType, registry) &&
+    !names(e.rightType, registry) &&
+    !sides.some((x) => isCallerTenant(x, tenant))
+  )
+    return undefined;
+  const absentable = sides.filter((x) => !isAlwaysThere(x, tenant, home));
+  // The caller's tenant is asked first, and then the row's own value, which SQL reads
+  // from a column where an argument would be a bound value.
+  const rank = (x: ExprIR): number =>
+    isCallerTenant(x, tenant) ? 0 : heldKey(x)?.startsWith("this") ? 1 : isRepeatable(x) ? 2 : 3;
+  return {
+    differs: e.op === "!=",
+    absentable: [...absentable].sort((a, b) => rank(a) - rank(b)),
+    anchored: absentable.length < sides.length,
+  };
 }
 
-/** The tenant of a row that always has one. */
-function isOwnedTenant(x: ExprIR, { owned }: TenantCompares, home: string): boolean {
+/** A literal, or the tenant of a row that always has one. */
+function isAlwaysThere(x: ExprIR, { owned }: TenantCompares, home: string): boolean {
+  if (x.kind === "literal") return true;
   return (
     x.kind === "member" &&
     x.receiverType.kind === "entity" &&
-    owned.get(aggregateKey(x.receiverType.context ?? home, x.receiverType.name)) === x.member
+    owned.get(declarationKey(x.receiverType.context ?? home, x.receiverType.name)) === x.member
   );
 }
 
-/** The side that can be absent, where a registry reference that can be is compared
- *  with one that cannot. */
-function absentReference(
-  e: Extract<ExprIR, { kind: "binary" }>,
-  sides: readonly [ExprIR, ExprIR],
-  registry: string,
-): ExprIR | undefined {
-  const names = (t: TypeIR | undefined): boolean => t?.kind === "id" && t.targetName === registry;
-  const mayBeAbsent = (t: TypeIR | undefined): boolean => t?.kind === "optional" && names(t.inner);
-  if (mayBeAbsent(e.leftType) && names(e.rightType)) return sides[0];
-  if (mayBeAbsent(e.rightType) && names(e.leftType)) return sides[1];
-  return undefined;
+/** The kinds that read a value and call nothing. */
+const READS: ReadonlySet<ExprIR["kind"]> = new Set([
+  "literal",
+  "this",
+  "id",
+  "ref",
+  "paren",
+  "member",
+  "unary",
+  "binary",
+  "coalesce",
+  "ternary",
+]);
+
+/** Whether `e` can stand twice: it calls nothing. */
+export function isRepeatable(e: ExprIR): boolean {
+  let reads = true;
+  walkExprDeep(e, (n) => {
+    reads &&= READS.has(n.kind);
+  });
+  return reads;
 }
 
 /** A name for a value read twice without a second effect: a name or a path of members. */
