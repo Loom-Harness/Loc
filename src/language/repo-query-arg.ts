@@ -15,6 +15,7 @@
 
 import {
   type BoundedContext,
+  type CallSuffix,
   type Expression,
   isCallSuffix,
   isCriterion,
@@ -26,16 +27,17 @@ import {
 /** A bare `Name` / `Name(args)` reference, before it is known to name a query. */
 export interface QueryRef {
   name: string;
-  args: Expression[];
+  /** The `(args)` of the parameterised form. */
+  call?: CallSuffix;
 }
 
 /** The `Name` / `Name(args)` shape of an argument, or `undefined`. */
 export function queryRefOf(e: Expression | undefined): QueryRef | undefined {
   if (!e) return undefined;
-  if (isNameRef(e)) return { name: e.name, args: [] };
+  if (isNameRef(e)) return { name: e.name };
   if (isPostfixChain(e) && isNameRef(e.head) && e.suffixes.length === 1) {
     const s = e.suffixes[0]!;
-    if (isCallSuffix(s)) return { name: e.head.name, args: (s.args ?? []).map((a) => a.value) };
+    if (isCallSuffix(s)) return { name: e.head.name, call: s };
   }
   return undefined;
 }

@@ -3,6 +3,10 @@
 // `secret` promise"): its `payload` is the stored event, shown to whoever may
 // read `DeadLetter`, without them.  The stored row keeps them: `retry` delivers
 // the event whole, and its reaction reads both.
+//
+// `error` is stored as `last_error`: the letters are also counted by predicates
+// whose SQL names that column itself (a string function, a text ordering, the
+// outer row of an `exists`).
 system HiddenDeadLetter {
   roles { operator }
   user { id: string  role: string }
@@ -40,9 +44,21 @@ system HiddenDeadLetter {
         let r = DeadLetter.all()
         return r
       }
+      criterion Mentions(text: string) of DeadLetter = this.error != null && this.error.contains(text)
+      criterion ErrorAfter(text: string) of DeadLetter = this.error > text
+      criterion NotedError() of DeadLetter = exists Note as n where n.text == this.error
+      response LetterCount { mentioning: int, after: int, noted: int }
+      query LetterCounts { text: string }
+      queryHandler LetterCounts(q: LetterCounts): LetterCount {
+        let mentioning = DeadLetter.all(Mentions(q.text))
+        let after = DeadLetter.all(ErrorAfter(q.text))
+        let noted = DeadLetter.all(NotedError)
+        return LetterCount { mentioning: mentioning.count, after: after.count, noted: noted.count }
+      }
     }
   }
   api HallsApi has routes(of: Ops) {
+    route GET "/stuck/counts" send Halls.LetterCounts { text: query "text" }
     route GET "/stuck" send Halls.Stuck
     route POST "/redrive/{id}" send Halls.Redrive
   }
@@ -64,6 +80,18 @@ system HiddenDeadLetter {
     HallsApi.ringNote(id: note.id, tone: "t-hidden")
     expect(settle).toPark()
     expect(HallsApi.stuck().items.first().type).toBe("Rung")
+
+    // The parked error is "send Halls.Answer failed by the test (fail send)".
+    let found = HallsApi.letterCounts(text: "failed by")
+    expect(found.mentioning).toBe(1)
+    expect(found.after).toBe(1)
+    expect(found.noted).toBe(0)
+    let missed = HallsApi.letterCounts(text: "timed out")
+    expect(missed.mentioning).toBe(0)
+    expect(missed.after).toBe(0)
+    let copy = HallsApi.createNote(text: "send Halls.Answer failed by the test (fail send)")
+    expect(HallsApi.letterCounts(text: "failed by").noted).toBe(1)
+    HallsApi.destroyNote(id: copy.id)
 
     // The row's own reads and writes are untouched by the parked reaction.
     expect(HallsApi.listBellInstances().items.count()).toBe(0)

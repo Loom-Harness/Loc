@@ -562,7 +562,7 @@ A derived value, an invariant, a function and an operation with its gates see th
 
 ### Named call arguments
 
-A call to a `function`, an `operation` or a domain-service operation binds its arguments to the callee's parameters by position, or by name when written `name: value`. Names may come in any order; the call means the same as the positional spelling:
+A call binds its arguments to the callee's parameters by position, or by name when written `name: value`. This holds for every callee with declared parameters (a `function`, an `operation`, a domain-service or `port` operation, a `criterion`, `retrieval`, `policy` or parameterised `projection`, a page, component or store `action`, a resource verb) and in every body that can write the call. Names may come in any order; the call means the same as the positional spelling:
 
 ```ddd
 function g(a: int, b: int): int = a - b
@@ -572,6 +572,14 @@ function f(): int = g(b: 1, a: 2)    // = g(2, 1)
 ```ts
 public f(): number { return this.g(2, 1); }
 ```
+
+On a row a handler loaded, `e.two(b: 1, a: c.x)` over `operation two(a: int, b: int)` generates:
+
+```ts
+twoOrder(work, e, c.x, 1);
+```
+
+A built-in callee takes its arguments by position (`navigate("/orders")`, `Order.remove(o)`, `toBe(1)`), and a name there is refused with the same code; a read by id may write `id:`.
 
 A name that is not a parameter is `loom.call-arg-unknown`; a parameter given twice (by position and by name, or by two equal names) is `loom.call-arg-duplicate`; the count is still `loom.call-arg-count`.
 

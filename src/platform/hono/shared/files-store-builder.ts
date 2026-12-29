@@ -453,15 +453,20 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    let facts: { contentType: string; size: number } | undefined = own;",
       "    if (!facts && mintedFor(file.key, work, false)) {",
       "      const as = await mayRead(work, file.key);",
-      `      if (as !== null) facts = (await ${get}(file.key)) ?? undefined;`,
       ...(o.uploads
         ? [
+            "      // The record is asked before the object is read.  The cleanup deletes the",
+            "      // object first and its record last, so a record that is already gone means",
+            "      // the read finds nothing; read the other way round, a file deleted in",
+            "      // between would be taken.",
+            `      const late = as === "uploader" && (await ${records}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key));`,
+            `      if (as !== null && !late) facts = (await ${get}(file.key)) ?? undefined;`,
             "      // The writer's own upload, but too old to take, or deleted for its age.",
-            `      if (as === "uploader" && (!facts || ((await ${records}.run((db) => ${T.uploadExpired}(db, file.key))) && !(await isHeld(work, file.key))))) {`,
+            '      if (as === "uploader" && !facts) {',
             `        throw new ${T.DomainError}(${JSON.stringify(UPLOAD_EXPIRED)}, "precondition", "field.upload-expired", pointerTo(file, path, holder));`,
             "      }",
           ]
-        : []),
+        : [`      if (as !== null) facts = (await ${get}(file.key)) ?? undefined;`]),
       "    }",
       "    if (!facts) {",
       `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,

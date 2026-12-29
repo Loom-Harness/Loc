@@ -92,8 +92,10 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
   }
   const failures: Failure[] = [];
   let errored = false;
+  let attack: ProbeStep["after"];
   for (let i = 0; i < probe.steps.length; i++) {
     const step = probe.steps[i]!;
+    if (step.after && step.after !== attack) continue;
     let answer: Answer;
     try {
       answer = await send(set, probe, step, vars, claims, env);
@@ -109,6 +111,9 @@ export async function runProbe(set: ProbeSet, probe: Probe, env: RunEnv): Promis
       });
       errored = true;
       break;
+    }
+    if (step.role === "attack") {
+      attack = answer.status >= 200 && answer.status < 300 ? "accepted" : "refused";
     }
     const failed = checkAll(step, answer, vars, probe.tier);
     for (const [k, ptr] of Object.entries(step.save ?? {})) {
@@ -161,6 +166,9 @@ async function send(
   env: RunEnv,
 ): Promise<Answer> {
   const path = fillString(step.path, vars, encodeURIComponent);
+  // An id no answer gave: a 404 for the placeholder would read as a hidden row.
+  const unfilled = /\{\{[^}]+\}\}/.exec(path);
+  if (unfilled) throw new Error(`no earlier answer gave ${unfilled[0]}`);
   const headers: Record<string, string> = {};
   for (const [k, v] of Object.entries(step.headers ?? {})) headers[k] = fillString(v, vars);
   const token = await tokenFor(step.as, claims, vars, set, env);

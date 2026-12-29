@@ -171,6 +171,7 @@ const FOREIGN_FIXTURES = [
   "unchecked-reference",
   "foreign-id-check",
   "projection-shared-events",
+  "service-principal-gates",
   "sibling-read-policy",
   "ref-in-process-held",
   "ref-in-process-target",

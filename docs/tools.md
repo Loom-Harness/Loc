@@ -806,7 +806,18 @@ ddd diff model.ddd                            # against the committed migrations
 `--git <ref>` reads every `.ddd` of that commit, so the old entry's `import`s
 resolve to the old files and a multi-file project diffs as a whole. With no
 flag the committed `migrations/` chain is the baseline; the chain records a
-schema, not a wire contract, so that run classifies only the data side.
+schema, not a wire contract, so that run classifies only the data side. It
+says so, and never answers "compatible": it exits `1` on a change that breaks
+data and `2` otherwise.
+
+```text
+Diff against the migration chain in migrations:
+  no schema changes
+  the wire was NOT compared: the migration chain records the schema, not the wire contract; pass --baseline <old.ddd> or --git <ref> to compare it
+Undecided: no change that breaks data, but a change that breaks clients would not show.
+```
+
+To gate a pull request, pass `--git <base>`, which compares both sides.
 
 Both models' reference documents are rendered from the model, so `ddd diff`
 needs no generated or installed backend. A change that only moves what a
@@ -844,11 +855,14 @@ BREAKING for clients and data.
 
 The exit code is the gate: `0` compatible, `1` breaking, `2` when it cannot
 diff (the model or the baseline does not load, or there is no baseline at
-all). `--json` prints the toolkit's `DiffReport` (the shape `loom_diff`
+all) or found nothing breaking but did not compare the wire (the baseline is
+the chain, or the baseline's system is not in the model). `--json` prints the toolkit's `DiffReport` (the shape `loom_diff`
 returns; the CLI and the MCP tool share one core, `diffModels` in
 `src/api/evolve.ts`), plus a `baseline` field naming where the baseline came
 from. Each wire change and migration carries `class`, and the report carries
-`breakingForClients` and `breakingForData`.
+`breakingForClients` and `breakingForData`. `wireCompared` says whether the
+wire was compared; when it is `false`, `breakingForClients` is `null`, and so
+is `breaking` unless the data side breaks.
 
 ### Cross-backend data migrations
 

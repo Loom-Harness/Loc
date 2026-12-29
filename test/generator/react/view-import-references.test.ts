@@ -12,13 +12,13 @@ const app = (ui: string): string => `
       enforcement: opt
       oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") }
     }
-    subdomain M { context Sales has handlers { aggregate Order { code: string } } }
+    subdomain M { context Sales has handlers { aggregate Order { code: string  operation close() { } } } }
     api SalesApi has routes(of: M)
     ui WebApp { ${ui} }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000, auth: required }
-    deployable web { platform: web, design: shadcn, targets: api, ui: WebApp, port: 3001, auth: ui }
+    deployable web { platform: web, design: shadcn, targets: api, ui: WebApp${ui.includes("SalesApi.") ? " { SalesApi: api }" : ""}, port: 3001, auth: ui }
   }
 `;
 
@@ -65,6 +65,37 @@ describe("the imports of a view follow from its references", () => {
       }`);
     expect(home).not.toContain("lib/toast");
     expect(home).toContain('import { signOut } from "../auth/session";');
+  });
+
+  it("the translation function a state cell hides is renamed in the pack's text too", async () => {
+    const home = await page(
+      `
+      page Home(id: Order id) {
+        route: "/orders/:id"
+        state { t: string = "a" }
+        body: Stack {
+          Text { "Hello" }, Text { t }, OperationForm { SalesApi.closeOrder }
+        }
+      }`,
+    );
+    expect(home).toContain('import { t as translate } from "../i18n";');
+    expect(home).toContain('translate("pack.shadcn.noParameters.');
+    expect(home).toContain('translate("WebApp.page.Home.text.');
+    expect(home).not.toMatch(/(?<![\w$.])t\(/);
+  });
+
+  it("the translation function an action's parameter hides is renamed in a store", async () => {
+    const cart = await page(
+      `
+      store Cart {
+        state { note: string = "", title: string = "" }
+        action write(t: string) { note := t  title := label(Order) }
+      }
+      page Home { route: "/" body: Button { "Go", onClick: go } action go() { Cart.write("x") } }`,
+      "web/src/stores/cart.ts",
+    );
+    expect(cart).toContain('import { t as translate } from "../i18n";');
+    expect(cart).toContain("translate(");
   });
 
   it("decimal.js is imported where a component's prop names the class", async () => {

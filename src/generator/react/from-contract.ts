@@ -521,7 +521,12 @@ function reactProject(
     out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
 
-  for (const [path, content] of e2eHarnessFiles(ui, pageCtx, e2eSignsIn(authUi, host), livePack)) {
+  for (const [path, content] of e2eHarnessFiles(
+    ui,
+    pageCtx,
+    e2eSignsIn(authUi, host),
+    livePack ? { port: host.port } : undefined,
+  )) {
     out.set(path, content);
   }
   out.set("e2e/package.json", e2ePackageJson(e2ePackageName(host.system, host.deployable)));

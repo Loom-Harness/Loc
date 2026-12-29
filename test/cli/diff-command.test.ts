@@ -54,8 +54,9 @@ function project(files: Record<string, string>): string {
 
 interface Report {
   ok: boolean;
-  breaking: boolean;
-  breakingForClients: boolean;
+  wireCompared: boolean;
+  breaking: boolean | null;
+  breakingForClients: boolean | null;
   breakingForData: boolean;
   baseline: { kind: string };
   wireChanges: { kind: string; field?: string; class: string }[];
@@ -314,7 +315,8 @@ describe("ddd diff — baselines", SPAWNING, () => {
   it("with no flag the committed migrations/ chain is the schema baseline", () => {
     const dir = project({ "app.ddd": model(BASE_FIELDS) });
     expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
-    expect(run(["diff", "app.ddd"], dir).status).toBe(0);
+    // Nothing breaks the data, and the wire was not compared: not "compatible".
+    expect(run(["diff", "app.ddd"], dir).status).toBe(2);
 
     fs.writeFileSync(
       path.join(dir, "app.ddd"),
@@ -325,8 +327,48 @@ describe("ddd diff — baselines", SPAWNING, () => {
     expect(report.baseline.kind).toBe("chain");
     // The chain records a schema, not a wire contract: only the data side.
     expect(report.wireChanges).toEqual([]);
+    expect(report.wireCompared).toBe(false);
+    expect(report.breakingForClients).toBe(null);
     expect(report.breakingForData).toBe(true);
+    expect(report.breaking).toBe(true);
     expect(r.status).toBe(1);
+  });
+
+  it("against the chain a renamed served field with no column is not called compatible", () => {
+    const old = model("label: string  derived a: string = label");
+    const next = model("label: string  derived b: string = label");
+    const dir = project({ "app.ddd": old, "old.ddd": old });
+    expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
+    fs.writeFileSync(path.join(dir, "app.ddd"), asRoot(next));
+
+    const text = run(["diff", "app.ddd"], dir);
+    expect(text.stdout).toContain("the wire was NOT compared");
+    expect(text.stdout).not.toContain("Compatible");
+    expect(text.stdout).not.toContain("no wire");
+    expect(text.status).toBe(2);
+
+    const json = run(["diff", "app.ddd", "--json"], dir);
+    const report = JSON.parse(json.stdout) as Report;
+    expect(report.wireCompared).toBe(false);
+    expect(report.breakingForClients).toBe(null);
+    expect(report.breaking).toBe(null);
+    expect(json.status).toBe(2);
+
+    // The same change against a model does compare the wire.
+    const file = run(["diff", "app.ddd", "--baseline", "old.ddd", "--json"], dir);
+    const compared = JSON.parse(file.stdout) as Report;
+    expect(compared.wireCompared).toBe(true);
+    expect(compared.breakingForClients).toBe(true);
+    expect(file.status).toBe(1);
+  });
+
+  it("a baseline whose system is not in the model is not called compatible", () => {
+    const { status, report } = diffJson(
+      model(BASE_FIELDS),
+      model(BASE_FIELDS).replace("system S ", "system T "),
+    );
+    expect(report.wireCompared).toBe(false);
+    expect(status).not.toBe(0);
   });
 
   it("a derived index the chain does not have yet is compatible", () => {
@@ -359,8 +401,10 @@ describe("ddd diff — baselines", SPAWNING, () => {
       ["compatible", ["addIndex"]],
     ]);
     expect(report.migrations[0]!.steps[0]!.sql).toContain('USING gin ("scan" jsonb_path_ops)');
-    expect(report.breaking).toBe(false);
-    expect(r.status).toBe(0);
+    expect(report.breakingForData).toBe(false);
+    // The chain holds no wire contract, so the whole change is undecided.
+    expect(report.breaking).toBe(null);
+    expect(r.status).toBe(2);
   });
 
   it("with no baseline at all it refuses (exit 2) rather than answer compatible", () => {

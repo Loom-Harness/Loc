@@ -20,8 +20,10 @@ import { nearestName } from "../../util/edit-distance.js";
 import { repositoryName } from "../../util/naming.js";
 import { repositoryVerb } from "../../util/repository-contract.js";
 import { findVerb } from "../../util/resource-verbs.js";
+import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names.js";
 import { contextMembers } from "../builtin-libraries.js";
 import { bindCallArgs } from "../call-args.js";
+import { calleeParams, resourceNamed, workflowFunction } from "../callee-params.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type AssignOrCallStmt,
@@ -155,10 +157,36 @@ function siteCheck(node: AstNode): SiteCheck | undefined {
     if (lv.call && lv.tail.length === 1 && !lv.thisRef)
       return (env, accept) => {
         checkResourceCall(resourceHandle(lv, lv.head, env), lv.head, lv.tail[0]!, lv, env, accept);
+        // `Order.remove(o)`; a row's own `remove` operation has a value as its head.
+        if (lv.tail[0] === "remove" && namesRepository(lv, env))
+          refuseArgNames(`'${lv.head}.remove'`, lv.args, accept);
+      };
+    if (lv.call && lv.tail.length === 0 && VIEW_EFFECTS.has(lv.head))
+      return (_env, accept) => {
+        if (!calleeParams(lv)) refuseArgNames(`'${lv.head}'`, lv.args, accept);
       };
   }
   return undefined;
 }
+
+/** Whether the head of `Order.remove(o)` is a repository: the aggregate's own name or its
+ *  repository's, and no value nearer. */
+function namesRepository(lv: LValue, env: Env): boolean {
+  if (env.resolve(lv.head)) return false;
+  const ctx = AstUtils.getContainerOfType(lv, isBoundedContext);
+  return !!ctx?.members.some(
+    (m) => isAggregate(m) && (m.name === lv.head || repositoryName(m.name) === lv.head),
+  );
+}
+
+/** The view effects a page calls, each with its arguments in a fixed order. */
+const VIEW_EFFECTS: ReadonlySet<string> = new Set([
+  "navigate",
+  "refetch",
+  "signIn",
+  "signOut",
+  "toast",
+]);
 
 /** A capability's body is a template, checked once spliced into each host; a
  *  `test e2e` body's calls are HTTP requests with their own gates. */
@@ -353,7 +381,8 @@ function checkCallChain(
       // declared in another file.
       (bound || freeCallPredicate(name, env)
         ? undefined
-        : typingFor(chain).index.find("function", name, chain));
+        : typingFor(chain).index.find("function", name, chain)) ??
+      workflowFunction(chain, name);
     if (fn) {
       checkCallArgs(
         fn.params,
@@ -365,21 +394,24 @@ function checkCallChain(
         admit,
       );
     } else {
-      // Criterion / policy-function predicate (`InRegion(r)`, `CanApprove(c)`).
-      // Its ARITY is already checked model-wide (loom.criterion-arity /
-      // checkPolicyFns), so only type-check the args — and only when the arity
-      // lines up, to avoid mis-pairing after a separately-reported miscount.
-      const predParams = freeCallPredicate(chain.head.name, env);
-      if (predParams && predParams.length === first.args.length) {
-        checkArgTypesPositional(
-          predParams,
-          first.args.map((a) => a.value),
-          env,
-          `'${chain.head.name}'`,
+      // Criterion / policy-function predicate (`InRegion(r)`, `CanApprove(c)`),
+      // or a retrieval / parameterised projection.  The ARITY has its own gates
+      // (loom.criterion-arity, checkPolicyFns, the read checks), so the args are
+      // bound and type-checked only when it lines up, to avoid mis-pairing after
+      // a separately-reported miscount.
+      const predParams = freeCallPredicate(name, env);
+      const params = predParams ?? calleeParams(first);
+      if (params && params.length === first.args.length) {
+        const ordered = bindOrReport(
+          params.map((p) => p.name),
+          first.args,
+          `'${name}'`,
           accept,
-          admit,
         );
-      }
+        if (ordered && predParams)
+          checkArgTypesPositional(predParams, ordered, env, `'${name}'`, accept, admit);
+      } else if (!params && ROW_FUNCTIONS.has(name))
+        refuseArgNames(`'${name}'`, first.args, accept);
     }
     return;
   }
@@ -390,6 +422,7 @@ function checkCallChain(
     }
     if (checkResourceCall(typeOf(head, env), head.name, first.member, first, env, accept)) return;
     if (checkRepositoryRead(chain, head.name, first, env, accept, admit)) return;
+    if (checkRowRead(chain, head.name, first, env, accept)) return;
   }
   // Member-call chain (`recv.method(args)`): thread the running receiver type.
   let curType: Ty = typeOf(chain.head, env);
@@ -433,8 +466,32 @@ function checkPartGets(
       });
     const label = `'${list}.get'`;
     if (s.args.length !== 1) reportCount(label, 1, s.args.length, s, accept);
-    else checkArgType(T.id(part.shape.ref), s.args[0]!.value, 0, env, label, accept, admit);
+    else {
+      refuseArgNames(label, s.args, accept, ["id"]);
+      checkArgType(T.id(part.shape.ref), s.args[0]!.value, 0, env, label, accept, admit);
+    }
   });
+}
+
+/** The built-in functions over a row (`typeName(o)`, `changes(before, after)`). */
+const ROW_FUNCTIONS: ReadonlySet<string> = new Set([TYPE_NAME_FN, SNAPSHOT_FN, CHANGES_FN]);
+
+/** The key of `Totals.get(k)` and `Fulfilment.instance(k)`: a row of a projection or a
+ *  workflow.  A projection's key may be named. */
+function checkRowRead(
+  chain: PostfixChain,
+  head: string,
+  s: MemberSuffix,
+  env: Env,
+  accept: ValidationAcceptor,
+): boolean {
+  if (env.resolve(head)) return false;
+  const ctx = AstUtils.getContainerOfType(chain, isBoundedContext);
+  const source = ctx?.members.find((m) => (isProjection(m) || isWorkflow(m)) && m.name === head);
+  if (!isProjection(source) && !isWorkflow(source)) return false;
+  const key = isProjection(source) ? source.key : undefined;
+  refuseArgNames(`'${head}.${s.member}'`, s.args, accept, key ? [key] : []);
+  return true;
 }
 
 /** The arguments of `Scoring.share(a, b)` and `Bank.quote(m)`: the head names a
@@ -494,6 +551,7 @@ export function checkFiredAction(
   const type = bound.type.kind === "optional" ? bound.type.inner : bound.type;
   if (type.kind !== "action") return false;
   const wanted = type.arg ? 1 : 0;
+  refuseArgNames(label, args, accept);
   if (args.length !== wanted) reportCount(label, wanted, args.length, node, accept);
   else if (type.arg) checkArgType(type.arg, args[0]!.value, 0, env, label, accept, admit);
   return true;
@@ -948,10 +1006,7 @@ function checkProjectionSelects(p: Projection, accept: ValidationAcceptor): void
  *  context and nothing nearer. */
 function resourceHandle(node: AstNode, name: string, env: Env): Ty | undefined {
   if (env.resolve(name)) return undefined;
-  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
-  const ref = typingFor(node)
-    .index.resourcesFor(ctx)
-    .find((r) => r.name === name);
+  const ref = resourceNamed(node, name);
   return ref && { kind: "record", shape: { of: "resource", ref } };
 }
 
@@ -985,9 +1040,15 @@ function checkResourceCall(
     reportCount(label, def.params.length, call.args.length, call, accept);
     return true;
   }
+  const ordered = bindOrReport(
+    def.params.map((p) => p.name),
+    call.args,
+    label,
+    accept,
+  );
   def.params.forEach((p, i) => {
-    if (p.type === "string")
-      checkArgType(T.prim("string"), call.args[i]!.value, i, env, label, accept);
+    if (ordered && p.type === "string")
+      checkArgType(T.prim("string"), ordered[i]!, i, env, label, accept);
   });
   return true;
 }
@@ -1042,6 +1103,7 @@ function checkRepositoryRead(
     reportCount(label, 1, s.args.length, s, accept);
     return true;
   }
+  refuseArgNames(label, s.args, accept, ["id", "page"]);
   const query = classifyRepoArg(id.value, queryNamesOf(ctx));
   if (query === "criterion" || query === "retrieval") return true;
   checkArgType(T.id(agg), id.value, 0, env, label, accept, admit);
@@ -1168,6 +1230,59 @@ function reportCount(
   );
 }
 
+/** The values of a call with as many arguments as parameters, in the parameters' order, or
+ *  `undefined` after reporting a name that is no parameter or one given twice. */
+function bindOrReport(
+  names: readonly string[],
+  callArgs: readonly CallArg[],
+  label: string,
+  accept: ValidationAcceptor,
+): Expression[] | undefined {
+  const bound = bindCallArgs(names, callArgs);
+  for (const i of bound.unknown) {
+    accept(
+      "error",
+      diagMessage("loom.call-arg-unknown", {
+        name: callArgs[i]!.name,
+        label,
+        params: names.join(", "),
+      }),
+      { node: callArgs[i]!, property: "name", code: "loom.call-arg-unknown" },
+    );
+  }
+  for (const i of bound.duplicate) {
+    const at = callArgs[i]!;
+    accept(
+      "error",
+      diagMessage("loom.call-arg-duplicate", {
+        label,
+        param: at.name ?? names[i] ?? String(i + 1),
+      }),
+      { node: at, code: "loom.call-arg-duplicate" },
+    );
+  }
+  if (bound.unknown.length > 0 || bound.duplicate.length > 0) return undefined;
+  return bound.byParam.flatMap((i) => (i === undefined ? [] : [callArgs[i]!.value]));
+}
+
+/** Refuse a name on an argument of a callee that takes its arguments by position.  `names`
+ *  are the ones each position may still be written with (`Order.get(id: x)`). */
+export function refuseArgNames(
+  label: string,
+  args: readonly CallArg[],
+  accept: ValidationAcceptor,
+  names: readonly string[] = [],
+): void {
+  args.forEach((a, i) => {
+    if (!a.name || a.name === names[i]) return;
+    accept("error", diagMessage("loom.call-arg-unknown#positional", { name: a.name, label }), {
+      node: a,
+      property: "name",
+      code: "loom.call-arg-unknown",
+    });
+  });
+}
+
 export function checkCallArgs(
   params: Parameter[],
   callArgs: readonly CallArg[],
@@ -1188,34 +1303,13 @@ export function checkCallArgs(
     reportCount(label, params.length, callArgs.length, node, accept);
     return;
   }
-  const bound = bindCallArgs(
+  const ordered = bindOrReport(
     params.map((p) => p.name),
     callArgs,
+    label,
+    accept,
   );
-  for (const i of bound.unknown) {
-    accept(
-      "error",
-      diagMessage("loom.call-arg-unknown", {
-        name: callArgs[i]!.name,
-        label,
-        params: params.map((p) => p.name).join(", "),
-      }),
-      { node: callArgs[i]!, property: "name", code: "loom.call-arg-unknown" },
-    );
-  }
-  for (const i of bound.duplicate) {
-    const at = callArgs[i]!;
-    accept(
-      "error",
-      diagMessage("loom.call-arg-duplicate", {
-        label,
-        param: at.name ?? params[i]?.name ?? String(i + 1),
-      }),
-      { node: at, code: "loom.call-arg-duplicate" },
-    );
-  }
-  if (bound.unknown.length > 0 || bound.duplicate.length > 0) return;
+  if (!ordered) return;
   // Type-check each argument against the parameter it is bound to.
-  const ordered = bound.byParam.map((i) => callArgs[i!]!.value);
   checkArgTypesPositional(params, ordered, env, label, accept, admit);
 }

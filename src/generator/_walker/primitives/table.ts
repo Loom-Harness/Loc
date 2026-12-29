@@ -19,8 +19,9 @@ import {
   localizedModelText,
   localizedPositionalTranslation,
 } from "../i18n-emit.js";
+import { nameFrom } from "../name-from.js";
 import { isReferencePair } from "../reference-pair.js";
-import { addImport, registerI18nImport, renderPrimitive } from "../render-primitive.js";
+import { registerI18nImport, renderPrimitive } from "../render-primitive.js";
 import {
   actionRefArg,
   boolNamed,
@@ -47,6 +48,8 @@ import {
   walk,
 } from "../walker-core.js";
 import { emitQueryView } from "./controls.js";
+
+const SORT_HEADER = "../lib/sort-header";
 
 /** `t()` returns a `string`, so the interpolation seam is told so — the two
  *  targets that read `exprType` then skip the redundant coercion around an
@@ -514,15 +517,14 @@ function emitColumn(
         field,
         sortKey: sortRefs.sortKeyRef,
         sortDir: sortRefs.sortDirRef,
-        ...(isReferencePair(ctx) ? { asComponent: true } : {}),
+        ...(isReferencePair(ctx) ? { component: nameFrom(ctx, SORT_HEADER, "SortHeader") } : {}),
       });
       headerMarkup = true;
       // The header cell states the order; the arrow only draws it.
       if (isReferencePair(ctx)) {
         const key = ctx.target.renderStateRead(sortRefs.sortKeyRef, "template");
         const dir = ctx.target.renderStateRead(sortRefs.sortDirRef, "template");
-        ariaSortAttr = ` aria-sort={ariaSort(${JSON.stringify(field)}, ${key}, ${dir})}`;
-        addImport(ctx, "../lib/sort-header", "SortHeader", "ariaSort");
+        ariaSortAttr = ` aria-sort={${nameFrom(ctx, SORT_HEADER, "ariaSort")}(${JSON.stringify(field)}, ${key}, ${dir})}`;
       }
     }
   }
@@ -631,7 +633,7 @@ function pagerChrome(ctx: WalkContext): PagerChrome {
   // `{t("chrome.prev", "Prev")}` against an unresolvable name (TS2304).
   //
   // `wirePackChromeImport` did not cover it either — it greps for
-  // `PACK_CHROME_T_CALL` (`t("pack.`), and these keys are `chrome.*`.
+  // `PACK_CHROME_T_CALLS` (`t("pack.`), and these keys are `chrome.*`.
   //
   // Gated on `i18nPrefix` so an i18n-free body emits no import and stays
   // byte-identical; a target with no import map (Feliz compiles one F# file)

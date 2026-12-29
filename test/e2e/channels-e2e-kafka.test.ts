@@ -37,6 +37,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { asRoot } from "../_helpers/versioned.js";
+import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
@@ -355,6 +356,14 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     const salesLog = readFileSync(join(dir, `sales_api-${SALES_PORT}.log`), "utf8");
     expect((salesLog.match(/channel_published/g) ?? []).length).toBe(ORDERS * 2);
   }, 120_000);
+
+  databaseOutageWitness({
+    producer: `http://localhost:${SALES_PORT}`,
+    consumer: `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: "loom-channels-kf-pg",
+    logs: () =>
+      REPLICA_PORTS.map((p) => readFileSync(join(dir, `ship_api-${p}.log`), "utf8")).join(""),
+  });
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),

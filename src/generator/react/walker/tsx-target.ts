@@ -48,6 +48,7 @@ import {
   storeHookName,
   upperFirstName,
 } from "../../_walker/js-target-helpers.js";
+import { nameFrom } from "../../_walker/name-from.js";
 import { isReferencePair } from "../../_walker/reference-pair.js";
 import { addImport } from "../../_walker/render-primitive.js";
 import type {
@@ -58,7 +59,14 @@ import type {
   StateRef,
   VariantMatchSpec,
 } from "../../_walker/target.js";
-import { componentRef, externFunctionRef, R, storeHookRef } from "../react-symbols.js";
+import {
+  componentRef,
+  externFunctionRef,
+  oneHopRef,
+  oneHopTypeRef,
+  R,
+  storeHookRef,
+} from "../react-symbols.js";
 import {
   admitsBothAbsences,
   isJson,
@@ -205,6 +213,9 @@ export const tsxTarget: LiveWalkerTarget = {
 
   componentTag: componentRef,
 
+  reference: (from, name, kind) =>
+    kind === "type" ? oneHopTypeRef(from, name) : oneHopRef(from, name),
+
   importedCallee(name, extern) {
     if (extern) return externFunctionRef(name);
     return name === "toast" || name === "signOut" || name === "signIn" ? R[name] : undefined;
@@ -261,9 +272,9 @@ export const tsxTarget: LiveWalkerTarget = {
     const setK = reactStateSetter(k);
     const setD = reactStateSetter(d);
     const q = JSON.stringify(field);
-    if (spec.asComponent) {
+    if (spec.component) {
       const onSort = `(key, dir) => { ${setK}(key); ${setD}(dir); }`;
-      return `<SortHeader field=${q} sortKey={${k}} sortDir={${d}} onSort={${onSort}}>${header}</SortHeader>`;
+      return `<${spec.component} field=${q} sortKey={${k}} sortDir={${d}} onSort={${onSort}}>${header}</${spec.component}>`;
     }
     const onClick =
       `() => { if (${k} === ${q}) { ${setD}(${d} === "asc" ? "desc" : "asc"); } ` +
@@ -375,10 +386,10 @@ export const tsxTarget: LiveWalkerTarget = {
   /** `<RefLabel>` from `src/lib/ref-label.tsx` (`react/ref-label-runtime.ts`)
    *  — the pack's `IdValue` becomes its children, i.e. the fallback. */
   renderRefLabelWrap(spec, ctx) {
-    addImport(ctx, "../lib/ref-label", "RefLabel");
+    const tag = nameFrom(ctx, "../lib/ref-label", "RefLabel");
     return {
-      open: `<RefLabel path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
-      close: "</RefLabel>",
+      open: `<${tag} path=${JSON.stringify(spec.apiPath)} id={ ${spec.idExpr} }>`,
+      close: `</${tag}>`,
     };
   },
 
@@ -655,8 +666,7 @@ export const tsxTarget: LiveWalkerTarget = {
   /** `LocaleSwitcher {}` → the generated `src/lib/locale-switcher.tsx`
    *  component, a named export the walker's import map carries. */
   renderLocaleSwitcher(_call, ctx) {
-    addImport(ctx, "../lib/locale-switcher", "LocaleSwitcher");
-    return "<LocaleSwitcher />";
+    return `<${nameFrom(ctx, "../lib/locale-switcher", "LocaleSwitcher")} />`;
   },
 
   renderCurrentUser() {
@@ -664,13 +674,11 @@ export const tsxTarget: LiveWalkerTarget = {
   },
 
   renderOrgSwitch(_call, ctx) {
-    addImport(ctx, "../components/OrgSwitch", "OrgSwitch");
-    return "<OrgSwitch />";
+    return `<${nameFrom(ctx, "../components/OrgSwitch", "OrgSwitch")} />`;
   },
 
   renderApps(_call, ctx) {
-    addImport(ctx, "../lib/apps", "Apps");
-    return "<Apps />";
+    return `<${nameFrom(ctx, "../lib/apps", "Apps")} />`;
   },
 
   // --- Markup seams ---------------------------------------------------------

@@ -179,7 +179,7 @@ describe("a money form field brings no second decimal.js import", () => {
 describe("the FormState alias rides a type-only import specifier", () => {
   // The alias is a `type` export (`export type CreateAFormState = z.input<…>`),
   // and under `verbatimModuleSyntax` a plain VALUE import of a type is TS1484.
-  // So the walker registers the alias through `addTypeImport`, which stores the
+  // So the walker registers the alias through `typeFrom`, which stores the
   // inline `type X` import SPECIFIER — valid TS on every frontend.  A create
   // form and an operation form register it at different call sites.
   it.each([

@@ -130,6 +130,7 @@ import { pagedListReads } from "../../../ir/util/paged-run.js";
 import {
   type AggregateSelect,
   aggregateCoercion,
+  aggregateHasZero,
   GROUP_KEY_TRANSFORM_INTRINSIC,
   type GroupKey,
   type GroupKeySelect,
@@ -899,7 +900,7 @@ function emitQueryProjectionRoute(
     setup.push(
       `    qb.orderBy([${groupSql.map((g) => `{ [${TS.raw}(${JSON.stringify(g)})]: "asc" }`).join(", ")}]);`,
     );
-    const rowType = groupedRowType(grouped, snake);
+    const rowType = groupedRowType(grouped, snake, true);
     // `mapResults: false`.  MikroORM's default result mapping renames DB columns
     // back to ENTITY PROPERTY names, which silently rewrites any select alias
     // that happens to be a real column: a `customer_id` grouping key came back
@@ -922,7 +923,7 @@ function emitQueryProjectionRoute(
             ],
           ),
           ...grouped.aggregates.map(
-            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${snake(sel.field)}`)],
+            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${snake(sel.field)}`, true)],
           ),
         ],
       ),
@@ -944,13 +945,13 @@ function emitQueryProjectionRoute(
     if (fromGate) setup.push(`    if (!(${gateExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
-    const rowType = aggregateRowType(aggregates, snake);
+    const rowType = aggregateRowType(aggregates, snake, true);
     // `mapResults: false` — see the grouped branch above.
     const query = sourceQuery(setup, `qb.execute<${rowType}[]>("all", false)`);
     body.push(`    const [row] = await ${query};`);
     const call = rowWire(
       [{ name: "row", type: `${rowType} | undefined`, value: "row" }],
-      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${snake(sel.field)}`)]),
+      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${snake(sel.field)}`, true)]),
     );
     body.push(`    const projected = ${call};`);
     return finish();
@@ -977,13 +978,13 @@ function emitQueryProjectionRoute(
     } else body.push(`    const rows = await ${query};`);
     eachRow(
       rowWire(
-        [{ name: "r", type: groupedRowType(grouped, (n) => n), value: "r" }],
+        [{ name: "r", type: groupedRowType(grouped, (n) => n, false), value: "r" }],
         [
           ...grouped.keys.map(
             (k): RowField => [k.field, coerceGroupKey(k, `r.${k.field}`, groupKeyOrThrow(k.expr))],
           ),
           ...grouped.aggregates.map(
-            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${sel.field}`)],
+            (sel): RowField => [sel.field, coerceAggregate(sel, `r.${sel.field}`, false)],
           ),
         ],
       ),
@@ -1012,11 +1013,11 @@ function emitQueryProjectionRoute(
       [
         {
           name: "row",
-          type: `${aggregateRowType(aggregates, (n) => n)} | undefined`,
+          type: `${aggregateRowType(aggregates, (n) => n, false)} | undefined`,
           value: "row",
         },
       ],
-      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${sel.field}`)]),
+      aggregates.map((sel) => [sel.field, coerceAggregate(sel, `row?.${sel.field}`, false)]),
     );
     body.push(`    const projected = ${call};`);
     return finish();
@@ -1440,8 +1441,22 @@ const rowTypeOf = (name: string, ctx: BoundedContextIR): string => {
 const aggregateRowType = (
   aggregates: readonly AggregateSelect[],
   key: (field: string) => string,
+  usingMikro: boolean,
 ): string =>
-  `{ ${aggregates.map((a) => `${key(a.field)}: string | number${readsLong(a) ? " | bigint" : ""} | null`).join("; ")} }`;
+  `{ ${aggregates.map((a) => `${key(a.field)}: ${aggregateStoredType(a, usingMikro)} | null`).join("; ")} }`;
+
+/** What the driver answers for one aggregate that is not NULL.  An instant is a
+ *  `Date` through drizzle, whose `min` / `max` decode as their column does, and
+ *  text through a raw MikroORM select, which decodes nothing. */
+function aggregateStoredType(a: AggregateSelect, usingMikro: boolean): string {
+  if (readsLong(a)) return "string | number | bigint";
+  if (aggregateHasZero(a.type)) return "string | number";
+  const inner = present(a.type);
+  if (isInstant(inner)) return usingMikro ? "string" : "Date";
+  return groupKeyStoredType(inner);
+}
+
+const isInstant = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "datetime";
 
 /** `min` / `max` of a `long` column comes back as the column's own type. */
 const readsLong = (a: AggregateSelect): boolean =>
@@ -1452,6 +1467,7 @@ const readsLong = (a: AggregateSelect): boolean =>
 function groupedRowType(
   g: { keys: readonly GroupKeySelect[]; aggregates: readonly AggregateSelect[] },
   key: (field: string) => string,
+  usingMikro: boolean,
 ): string {
   const keys = g.keys.map((k) => {
     const type = groupKeyOrThrow(k.expr).transform
@@ -1459,7 +1475,7 @@ function groupedRowType(
       : `${groupKeyStoredType(present(k.type))}${keyIsNullable(k) ? " | null" : ""}`;
     return `${key(k.field)}: ${type}`;
   });
-  return `{ ${[...keys, aggregateRowType(g.aggregates, key).slice(2, -2)].join("; ")} }`;
+  return `{ ${[...keys, aggregateRowType(g.aggregates, key, usingMikro).slice(2, -2)].join("; ")} }`;
 }
 
 /** What a grouping column holds: an enum, an id and a `numeric` are text. */
@@ -1625,14 +1641,14 @@ function directSourceTable(
  *  non-column argument.  Swallowing it would drop the filter and answer a
  *  plausible WRONG number. */
 function mikroFilterFor(filter: ExprIR, p: ProjectionIR, ctx: EnrichedBoundedContextIR): string {
-  // The source aggregate's associations travel with the predicate so a
-  // `this.<refColl>.contains(x)` membership can name its join table — the same
-  // handle the repository finds pass.  A raw-table source (`from <Workflow>` /
-  // `from <Projection>`) carries none, and cannot express the shape anyway.
+  // The source aggregate travels with the predicate, as from a repository find:
+  // it names the join table of a `this.<refColl>.contains(x)` membership and the
+  // columns of a raw fragment.  A raw-table source (`from <Workflow>` /
+  // `from <Projection>`) has none.
   return whereToMikroFilter(
     filter,
     "currentUser",
-    projectionSourceAggregate(p, ctx)?.associations ?? [],
+    projectionSourceAggregate(p, ctx),
     ctx.aggregates,
   );
 }
@@ -1769,9 +1785,19 @@ function aggregateColumn(arg: ExprIR, sourceTable: string, col: ColumnOf): strin
  *  `count` is the one operator with a meaningful zero: counting no rows is 0,
  *  not absent.  `sum` over no rows is `NULL` in SQL; Loom's row type decides
  *  whether that surfaces as a zero or as `null`, and a non-optional declared
- *  field means zero. */
-function coerceAggregate(sel: AggregateSelect, expr: string): string {
+ *  field means zero.
+ *
+ *  Only a number has that zero.  The `min` / `max` of any other column is one of
+ *  its values, written as a grouping key of that type is, and a required field
+ *  with no value to answer is refused. */
+function coerceAggregate(sel: AggregateSelect, expr: string, usingMikro: boolean): string {
   const c = aggregateCoercion(sel);
+  if (!aggregateHasZero(sel.type)) {
+    const inner = present(sel.type);
+    const read = usingMikro && isInstant(inner) ? `new Date(${expr})` : expr;
+    const absentValue = c.optional ? "null" : refusal(sel.field);
+    return `${expr} == null ? ${absentValue} : ${groupKeyWireExpr(inner, read)}`;
+  }
   // An integral declared field (`count` included) is checked against its type's
   // range (`D-LONG-AVG-DEFAULTS`): `sum(int)` and `count(*)` are bigints in SQL,
   // so a value can outgrow the `format: int32` the field publishes, and a sum of
@@ -1797,8 +1823,7 @@ function coerceAggregate(sel: AggregateSelect, expr: string): string {
       ? `${expr} == null ? null : ${tsExact(sizeOf(sel.type), "projection-read", expr)}`
       : tsExact(sizeOf(sel.type), "projection-read", `${expr} ?? 0`);
   }
-  if (c.optional) return `${expr} == null ? null : ${c.asString ? "String" : "Number"}(${expr})`;
-  return c.asString ? `String(${expr} ?? "0")` : `Number(${expr} ?? 0)`;
+  return c.optional ? `${expr} == null ? null : Number(${expr})` : `Number(${expr} ?? 0)`;
 }
 
 /** A projection `source` that is another read MODEL (a workflow's saga-state row
@@ -1939,7 +1964,8 @@ function coerceGroupKey(
   return optional ? `${expr} == null ? null : ${coerced}` : coerced;
 }
 
-/** The non-null coercion for one grouping key's declared inner type. */
+/** The non-null coercion of one column's value — a grouping key, or the `min` /
+ *  `max` of a column that is no number — to its declared inner type. */
 function groupKeyWireExpr(inner: TypeIR, expr: string): string {
   if (inner.kind === "id") return `String(${expr})`;
   if (inner.kind === "enum")

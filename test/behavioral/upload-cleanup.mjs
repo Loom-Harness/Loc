@@ -18,7 +18,7 @@
 // databases.  `run-mikroorm.mjs` runs it on both adapters.
 
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, linkSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -287,6 +287,41 @@ async function runOn(persistence) {
     check("race: a save during the deletion takes no file that goes",
       answers.length > 0 && lost.length === 0 && answers.every((a) => a.status === 422) && racing.every((f) => !there(f)),
       { statuses: [...new Set(answers.map((a) => a.status))], lost: lost.length, left: racing.filter(there).length });
+
+    // The same with the save stopped inside its read of the object, while a whole
+    // look deletes it.  The store reads the bytes, then the type beside them: a
+    // pipe in the type's place holds the save between the two.  A save that is
+    // refused before it reads the object never opens the pipe.
+    const stopped = await upload();
+    await age(stopped, 72);
+    mustLook();
+    await waitOut();
+    const type = join(files, `${stopped.key}.meta.json`);
+    const pipe = join(genDir, "type.pipe");
+    if (!existsSync(type)) throw new Error("the store keeps no type beside the bytes");
+    rmSync(type);
+    execFileSync("mkfifo", [pipe]);
+    linkSync(pipe, type); // The look unlinks the store's name; the pipe keeps its other one.
+    let answer;
+    const late = send("POST", "/api/docs", { title: "late", body: stopped }).then((r) => (answer = r));
+    let writer;
+    await until("the save reads the object or is answered", () => {
+      try {
+        writer = openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
+      } catch (err) {
+        if (err.code !== "ENXIO") throw err; // ENXIO: no reader yet
+      }
+      return writer !== undefined || answer !== undefined;
+    });
+    mustLook();
+    if (writer !== undefined) {
+      writeSync(writer, J({ contentType: "text/plain" }));
+      closeSync(writer);
+    }
+    await late;
+    check("race: a save stopped in its read of the object takes no file that goes",
+      answer.status === 422 && answer.body?.errors?.[0]?.code === "field.upload-expired" && !there(stopped) && (await record(stopped)) === "gone",
+      { answer, heldInRead: writer !== undefined, there: there(stopped), record: await record(stopped) });
 
     // --- refusal ----------------------------------------------------------------
     const refused = (res, pointer) =>

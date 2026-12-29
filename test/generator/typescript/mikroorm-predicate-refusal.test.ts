@@ -89,7 +89,9 @@ describe("mikroorm: an out-of-subset predicate is refused, never stubbed", () =>
 
   it("names the lowering's reason in the refusal", () => {
     expect(() =>
-      withColumnNaming("reference-id", () => mikroFilterOrRefuse(outOfSubset, "currentUser", [])),
+      withColumnNaming("reference-id", () =>
+        mikroFilterOrRefuse(outOfSubset, "currentUser", undefined),
+      ),
     ).toThrow(/mikroorm-filter: predicate \(mikroorm: unsupported value 'list' in find\)/);
   });
 });

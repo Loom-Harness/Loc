@@ -9,12 +9,22 @@ import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
 // baseline came from.
 // ---------------------------------------------------------------------------
 
+/** A column rename a chain's entries carried out, under the table's name now. */
+export interface RecordedColumnRename {
+  schema?: string;
+  table: string;
+  from: string;
+  to: string;
+}
+
 export interface SnapshotStore {
   /** The module's baseline schema, or `null` when it has none yet. */
   read(module: string): SchemaSnapshot | null;
   /** Every chain key the store holds a baseline for, when it can list them —
    *  how a chain whose context left the model is found. */
   keys?(): readonly string[];
+  /** The column renames recorded so far, when the store is read off a chain. */
+  columnRenames?(): readonly RecordedColumnRename[];
 }
 
 export function memorySnapshotStore(initial: Record<string, SchemaSnapshot> = {}): SnapshotStore {

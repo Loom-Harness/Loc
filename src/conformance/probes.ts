@@ -161,6 +161,10 @@ export interface ProbeStep {
   /** Statuses on which the request is sent again for a few seconds: state the
    *  server may write after its answer (the founder's invite). */
   readonly retryOn?: readonly number[];
+  /** Sent only where the probe's last attack was `accepted` (2xx) or `refused`
+   *  (anything else): a rule a right server may keep by refusing the request,
+   *  or by taking it and doing what the rule says. */
+  readonly after?: "accepted" | "refused";
 }
 
 /** A principal template: claims by `user` field name.  `{{tenant:A}}` and
@@ -1234,8 +1238,11 @@ class Generator {
     };
     if (entry.kind === "create") {
       if (stance !== "tenantOwned" || !this.tenantField) return;
-      // The tenant column is stamped from the principal: a body naming
-      // another tenant is ignored, so the other tenant cannot read the row.
+      // The tenant column is stamped from the principal.  A server refuses a
+      // body naming another tenant (RS-50), or ignores the field and writes the
+      // caller's tenant, so the other tenant cannot read the row.  A refusal
+      // counts only where the same body without the field is taken: one for
+      // any other reason says nothing about the tenant.
       const read = this.entryOf("getById", aggName);
       if (read?.trigger.via !== "http") return;
       const s = this.seed(aggName, "A", "row");
@@ -1255,7 +1262,8 @@ class Generator {
         },
         tier: "model",
         entry,
-        title: "a create naming another tenant in its body still writes the caller's tenant",
+        title:
+          "a create naming another tenant in its body is refused or writes the caller's tenant",
         principals: {
           A: this.principal(this.grantAll(entry), "A"),
           B: this.principal(this.grantAll(read), "B"),
@@ -1263,8 +1271,10 @@ class Generator {
         steps: [
           ...s.steps.slice(0, -1),
           { ...smuggled, expect: [{ kind: "status", in: [200, 201, 400, 422] }] },
+          { ...last, save: {}, after: "refused" },
           {
             role: "check",
+            after: "accepted",
             as: { principal: "B" },
             method: "GET",
             path: rowPath(read).replace("{id}", `{{${s.idVar}}}`),

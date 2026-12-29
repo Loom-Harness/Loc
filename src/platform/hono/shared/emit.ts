@@ -27,7 +27,6 @@ import {
   bodyIsolation,
   channelPlan,
   deployableNeedsInbox,
-  fansOutToReplicas,
   foldsDedupe,
   keepsSendResults,
   type MembershipRolePlan,
@@ -2178,7 +2177,7 @@ export function generateTypeScriptForContexts(
       merged,
       system.sys,
       !!noticeBackplane(channelBindings, system.deployable.name),
-      channelBindings.some((b) => fansOutToReplicas(b, chPlan.streamedFromBroker)),
+      chPlan.streamedFromBroker.size > 0,
       system.sys && requiresSignIn(system.deployable, system.sys)
         ? visitorStreamTypes(merged, system.sys)
         : undefined,
@@ -3147,6 +3146,7 @@ export function generateTypeScriptForContexts(
   // consumers.  A deployable with no wired bindings stays byte-identical.
   const hasChannels = channelBindings.length > 0;
   if (hasChannels) {
+    out.set(NODE_FILES.awaitDatabase, kitFile("node", NODE_FILES.awaitDatabase));
     out.set(
       NODE_FILES.channels,
       renderChannelsModule(
