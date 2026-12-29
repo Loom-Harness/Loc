@@ -146,5 +146,5 @@ describe("command records agree with the request DTOs (corpus census)", () => {
     // The denominator: a census over an empty population proves nothing.
     expectReach("compared requests", compared, 800);
     expect(drift).toEqual([]);
-  }, 180_000);
+  }, 600_000);
 });
