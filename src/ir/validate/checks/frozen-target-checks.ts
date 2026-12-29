@@ -36,6 +36,7 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
+import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
@@ -523,6 +524,25 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           });
         }
       }
+      return uses;
+    },
+  },
+  "call:gatedOperation@body": {
+    label: "a call of an operation that has a `requires` or reads the caller",
+    backend: (ctx) => {
+      const uses: ConstructUse[] = [];
+      eachContextBody(ctx, {}, (b) => {
+        if (b.form !== "stmts" || (b.kind !== "operation" && b.kind !== "create")) return;
+        const judges =
+          b.stmts.some((s) => s.kind === "requires" && s.calledOp !== undefined) ||
+          operationCallsIn(b.stmts).some((c) => c.called !== undefined);
+        if (!b.aggregate || b.alias || !judges) return;
+        uses.push({
+          what: `'${b.aggregate.name}.${b.decl.name}'`,
+          source: `${ctx.name}/${b.aggregate.name}`,
+          origin: b.decl.origin,
+        });
+      });
       return uses;
     },
   },

@@ -147,7 +147,7 @@ end
 ```
 ::: end
 
-A `private operation` is invoked from another op as a bare call (an operation that calls itself draws the warning `loom.operation-self-call`, *Operation 'again' calls itself*) — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = op_recompute(record)` against a module-local `defp op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **One narrow refusal on Elixir:** a private operation whose body reads `currentUser` is rejected with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
+A `private operation` is invoked from another op as a bare call (an operation that calls itself draws the warning `loom.operation-self-call`, *Operation 'again' calls itself*) — `recompute()` lowers to `this.recompute()` (TS/.NET/Java), `self._recompute()` (Python) and, on Elixir, to `record = op_recompute(record)` against a module-local `defp op_recompute/1` carrying the callee's body as a PURE struct transform (the caller's persist tail writes the columns it assigned). The public twin `recompute_order/2` is not used for this: it persists, and calling it mid-operation would commit a partial write inside the caller's optimistic-lock window. **A private operation whose body reads `currentUser`** is handed the caller on node, and refused on the frozen backends with `loom.target-frozen-unsupported`. Elixir also names it with `loom.vanilla-op-call-actor` — the helper takes no actor and the caller binds `current_user` only when its own body reads the principal, so the generated project would not compile. Move the `currentUser` read up into the routed operation.
 
 **One save, one transaction.** Saving an aggregate commits its state, the outbox rows of its durable events, and its audit and provenance rows together; the other events are dispatched in-process after the commit.
 
@@ -388,6 +388,29 @@ serve(app,
 ```
 
 The mutating route evaluates the same predicate post-load before the body runs; false there throws `DisallowedError` → 409. See [`../criterion.md`](../criterion.md) for `when`'s relationship to reusable criteria.
+
+### A called operation's gates
+
+An operation or `create` may call another operation of its aggregate, a `private operation` included. The called one's checks must pass: its `requires` (403), then its `when` (409), then its `precondition`s (422). Nothing is stored when one refuses.
+
+```ddd
+operation lift(to: int) requires currentUser.role == chief { total := to }
+operation always(to: int) { lift(to) }                       // judged ahead of the body
+operation maybe(to: int) { if to > 10 { lift(to) } }         // judged at the call
+```
+
+```ts
+// node — order.ts
+public maybe(to: number, currentUser: User): void {
+  if (to > 10) {
+    this.lift$called(to, currentUser);
+  }
+}
+```
+
+No other place calls an operation: a `when`, a `requires`, a `function` or a `stamp` that does is `loom.operation-call-placement`, since it would change the row while it reads.
+
+Which of the two it is, and what `can` answers, is in [auth.md → An operation that calls another](../auth.md#an-operation-that-calls-another).
 
 ### A loop over a read that the gate does not cover
 

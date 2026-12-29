@@ -207,6 +207,22 @@ two files:
   }
   ```
 
+**Calling another operation from the hook.** `this.lift(5)` runs `lift` without its
+`requires`: that gate is asked by whoever calls, and here the caller is your code.  For each
+operation with a `requires`, the base class has a `protected` twin that asks first, and the
+hook is handed the caller for it:
+
+```ddd
+operation lift(to: int) requires currentUser.role == chief { total := to }
+operation adjust(to: int) extern { }
+```
+
+```ts
+protected override adjustExtern(to: number, currentUser: User): void {
+  this.lift$called(to, currentUser);   // 403 for a caller `lift` refuses, and nothing is stored
+}
+```
+
 Everyone still imports the concrete `Order` from `<context>/order`, so nothing
 else changes.  Because `confirmExtern` is `abstract`, a **missing implementation
 is a compile error** (and, if a stub is left in, a loud runtime `throw`) — and a

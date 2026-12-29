@@ -15,7 +15,7 @@ import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../../type
 import { isMacroEmitted, macroNameOf } from "../../types/origin.js";
 import { aggregateSegment } from "../../util/api-surface.js";
 import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
-import { esCreateGateUnsupportedOn, fromMask } from "../../util/op-gates.js";
+import { esCreateGateUnsupportedOn, isDerivedGate } from "../../util/op-gates.js";
 import { byIdRouteFind } from "../../util/read-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -75,12 +75,20 @@ export function validateDefaultDeny(sys: DeclaredSystemIR, diags: LoomDiagnostic
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   // A handler's enrichment-added read gate authorizes the read, not the
   // exposure, so it is not the handler's own `requires`.
-  // A gate a mask puts on an operation (`fromMask`) is not its exposure gate
+  // A gate a mask or a called operation puts on it (`isDerivedGate`) is not its exposure gate
   // either.
   const isGated = (
-    statements: { kind: string; readGateOf?: string; maskWriteOf?: string; maskLookup?: true }[],
+    statements: {
+      kind: string;
+      readGateOf?: string;
+      maskWriteOf?: string;
+      maskLookup?: true;
+      calledOp?: string;
+    }[],
   ): boolean =>
-    statements.some((s) => s.kind === "requires" && s.readGateOf === undefined && !fromMask(s));
+    statements.some(
+      (s) => s.kind === "requires" && s.readGateOf === undefined && !isDerivedGate(s),
+    );
   for (const sd of sys.subdomains) {
     for (const c of sd.contexts) {
       if (!guarded.has(c.name)) continue;

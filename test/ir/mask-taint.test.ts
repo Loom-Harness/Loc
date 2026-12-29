@@ -9,6 +9,7 @@ import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { ExprIR } from "../../src/ir/types/loom-ir.js";
 import { snapshotFields } from "../../src/ir/util/audit-history.js";
 import { wireMask } from "../../src/ir/util/mask-of.js";
+import { maskWritePresenceParam } from "../../src/ir/util/op-gates.js";
 import { responseMaskPlan, responseWireFor } from "../../src/ir/util/response-wire.js";
 import { walkExprDeep } from "../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -268,10 +269,88 @@ describe("visibility taint — write sinks", () => {
 
   it("enrichment is idempotent", async () => {
     const { agg } = await enriched(sys(""));
-    const again = applyMaskWriteGates(agg);
+    const again = applyMaskWriteGates(agg, {});
     const count = (a: typeof agg) =>
       a.operations.find((o) => o.name === "update")!.statements.length;
     expect(count(again)).toBe(count(agg));
+  });
+
+  // When a gate runs is not to be read off a status without a caller for each case; the
+  // booted tier sends them (`test/system/rule-flow.test.ts`).
+  it("the gate of a partial update waits for the field only where `patch(…)` alone writes it", async () => {
+    const ifSent = async (rest: string, members = "") => {
+      const { agg } = await enriched(`system S {
+  roles { hr }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers {
+    aggregate P {
+      name: string  total: int mask unless currentUser.role == hr
+      create(name: string) { total := 1 }
+      private operation settle() { total := 7 }
+      operation update(name: string, total: int) { patch(name, total)  ${rest} }
+      ${members}
+    }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+}
+language Domain { term P { plural: Ps } }`);
+      const update = agg.operations.find((o) => o.name === "update")!;
+      return update.statements.flatMap((s) =>
+        s.kind === "requires" && s.maskWriteOf === "total"
+          ? [maskWritePresenceParam(update, s)]
+          : [],
+      );
+    };
+    expect(await ifSent("")).toEqual(["total"]);
+    expect(await ifSent("name := name")).toEqual(["total"]);
+    expect(await ifSent("total := 7")).toEqual([undefined]);
+    expect(await ifSent('if name == "" { total := 7 }')).toEqual([undefined]);
+    expect(await ifSent("settle()")).toEqual([undefined]);
+    expect(await ifSent("", "stamp onUpdate { total := 7 }")).toEqual([undefined]);
+    expect(await ifSent("", "stamp onCreate { total := 7 }")).toEqual(["total"]);
+  });
+
+  // Refused models: nothing is generated that a booted tier could ask.
+  it("what a partial update leaves out is as hidden for the caller of a block for another principal", async () => {
+    const HR = "currentUser.role == hr";
+    const sys = (body: string, call: string) => `system S {
+  roles { hr }
+  user { id: string  role: string }
+  user Bot { role: hr }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain M { context C has handlers {
+    aggregate P {
+      name: int  total: int mask unless ${HR}
+      create(name: int) { total := 1 }
+      operation update(name: int, total: int) requires ${HR} { patch(name, total)  ${body} }
+    }
+    command Edit { p: P id  name: int  total: int }
+    commandHandler Edit(c: Edit) { let p = P.get(c.p)  ${call} }
+  } }
+  storage db { type: postgres }
+  resource st { for: C, kind: state, use: db }
+  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+}
+language Domain { term P { plural: Ps } }`;
+    const rule = "precondition total > name";
+    const block = "with currentUser = Bot { p.update(c) }";
+    expect(await errorCodes(sys(rule, "p.update(c)"))).toEqual([]);
+    expect(await errorCodes(sys("", block))).toEqual([]);
+    expect(await errorCodes(sys(rule, block))).toEqual(["loom.mask-flow"]);
+    // With no gate: refused where a caller asks, and where it is left for others.  The
+    // `params` of a rule with a name are answered by the operation and by its own handler.
+    const alone = (body: string) =>
+      errorCodes(sys(body, "").replace(`requires ${HR} { patch`, "{ patch"));
+    const flow = "loom.mask-flow";
+    expect(await alone("")).toEqual([]);
+    expect(await alone(rule)).toEqual([flow]);
+    expect(await alone("precondition high: total > name")).toEqual([flow, flow, flow]);
+    expect(await alone("name := total")).toEqual([flow]);
+    // No gate stands for whoever reads the clear field later.
+    expect(await errorCodes(sys("name := total", "p.update(c)"))).toEqual(["loom.mask-flow"]);
   });
 
   it("the write gate is the mask predicate alone — no comparison with the stored value", async () => {
@@ -417,7 +496,76 @@ language Domain { term P { plural: Ps } }
       "aggregate P has crud {",
       "aggregate P has crud(updateOnly: true) {\n      create(name: string, ssn: string) requires currentUser.role == hr { name := name  ssn := ssn }",
     );
+    // The update writes the member too, and its gate comes with it.
     expect(await codes(gated)).not.toContain("loom.field-mask-unique-oracle");
+    // One that leaves the masked member out still meets the key.
+    expect(await codes(gated.replace("unique (ssn)", "unique (name, ssn)"))).toContain(
+      "loom.field-mask-unique-oracle",
+    );
+  });
+
+  it("an operation that brings a deleted row back meets the key again", async () => {
+    const sys = (gate: string) =>
+      sinkSys(`unique (ssn)\n      operation reopen() ${gate} { isDeleted := false }`).replace(
+        "aggregate P has crud {",
+        "aggregate P is softDeletable has crud(updateOnly: true) {\n      create(name: string, ssn: string) requires currentUser.role == hr { name := name  ssn := ssn }",
+      );
+    const code = "loom.field-mask-unique-oracle";
+    expect(await codes(sys(""))).toContain(code);
+    expect(await codes(sys("requires currentUser.role == hr"))).not.toContain(code);
+  });
+
+  // A `unique` rule refuses the model, so nothing is generated to send a request to.
+  describe("whose right a write of a key's member counts for", () => {
+    const code = "loom.field-mask-unique-oracle";
+    const HR = "currentUser.role == hr";
+    const sys = (move: string, handler = "") =>
+      sinkSys(`unique (name, ssn)\n      operation move(v: string) ${move}`)
+        .replace(
+          "aggregate P has crud {",
+          `${handler}\n    aggregate P {
+      create(name: string, ssn: string) requires ${HR} { }`,
+        )
+        .replace("auth {", "user Bot { role: hr }\n  auth {");
+    const gated = `requires ${HR} { name := v }`;
+    const go = (body: string, gate = "") =>
+      `command Go { p: P id  v: string }
+    commandHandler Go(c: Go) ${gate} { ${body} }`;
+
+    it.each([
+      ["a branch on the mask", `{ if ${HR} { name := v } }`],
+      ["a gate", gated],
+      ["another member outside the key", "{ let k = v }"],
+    ])("%s admits it", async (_, move) => {
+      expect(await errorCodes(sys(move))).toEqual([]);
+    });
+
+    it.each([
+      ["the other branch", `{ if ${HR} { name := v } else { name := "x" } }`],
+      ["a branch on something else", '{ if v == "x" { name := v } }'],
+      ["a write after the branch", `{ if ${HR} { name := v }  name := "x" }`],
+    ])("%s does not", async (_, move) => {
+      expect(await codes(sys(move))).toContain(code);
+    });
+
+    const block = (body: string) => `with currentUser = Bot { ${body} }`;
+    it.each([
+      ["a call", go(`let p = P.get(c.p)  ${block("p.move(c.v)")}`)],
+      ["a create", go(block("let p = P.create(name: c.v, ssn: c.v)"))],
+    ])("a block for another principal does not admit its caller: %s", async (_, handler) => {
+      expect(await errorCodes(sys(gated, handler))).toEqual([code]);
+      const own = handler.replace("(c: Go)", `(c: Go) requires ${HR}`);
+      expect(await errorCodes(sys(gated, own))).toEqual([]);
+    });
+
+    it("nor a workflow's, where it sends the command that calls it", async () => {
+      const inner = go("let p = P.get(c.p)  p.move(c.v)");
+      const flow = (body: string) =>
+        `${inner}\n    workflow Out { create(p: P id, v: string) { ${body} } }`;
+      const send = "send Go { p: p, v: v }";
+      expect(await errorCodes(sys(gated, flow(send)))).toEqual([]);
+      expect(await errorCodes(sys(gated, flow(block(send))))).toEqual([code]);
+    });
   });
 });
 

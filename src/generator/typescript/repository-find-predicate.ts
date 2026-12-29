@@ -57,7 +57,13 @@ import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES, tsHeldTableConst, tsTableConst } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
-import { columnTypeOf, filterListOperand, filterOperand, mayBeNull } from "./filter-operand.js";
+import {
+  columnTypeOf,
+  filterListOperand,
+  filterOperand,
+  integerOperand,
+  mayBeNull,
+} from "./filter-operand.js";
 import { barrel } from "./layout.js";
 import { WORK_USER } from "./open-repository.js";
 import { TS_INTRINSIC_RENDERERS } from "./render-expr.js";
@@ -697,12 +703,15 @@ export function lowerToDrizzle(
   ): string {
     if (colExpr.startsWith(T.sql)) return rendered;
     if (e.kind === "paren") return boundValue(e.inner, rendered, column, colExpr, present);
+    const columnType = columnTypeOf(column);
+    const nullable = !present && mayBeNull(e);
+    const integer = columnType && integerOperand(columnType, e, rendered, nullable);
+    if (integer && renderColumnRef(e) === null) return integer;
     if (e.kind === "literal") {
       return e.lit === "decimal" && rendered === e.value ? JSON.stringify(e.value) : rendered;
     }
-    const type = columnTypeOf(column);
-    if (!type || renderColumnRef(e) !== null) return rendered;
-    return filterOperand(type, rendered, !present && mayBeNull(e));
+    if (!columnType || renderColumnRef(e) !== null) return rendered;
+    return filterOperand(columnType, rendered, nullable);
   }
 
   function renderValue(e: ExprIR): string | null {

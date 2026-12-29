@@ -9,7 +9,13 @@ import {
 import { valueObjectEqualityPlan } from "../../ir/plan/value-object-equality.js";
 import { genericShape } from "../../ir/stdlib/generics.js";
 import { variantTag } from "../../ir/stdlib/unions.js";
-import type { BinOp, ExprIR, LiteralKind, TypeIR } from "../../ir/types/loom-ir.js";
+import type {
+  BinOp,
+  CalledOperation,
+  ExprIR,
+  LiteralKind,
+  TypeIR,
+} from "../../ir/types/loom-ir.js";
 import { isPartGet } from "../../ir/util/collection-op-site.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
@@ -297,6 +303,10 @@ const DEFAULT: TsRenderContext = { thisName: "this" };
 const TS_TARGET: LiveExprTarget<TsRenderContext> = {
   // `can o.op()`: the operation's gates, then the write scope its load applies.
   intercept: (e, ctx) => {
+    if (e.kind === "paren" && e.typed)
+      // Without the `null` of an optional: no test around a cast narrows it, and one that
+      // may be absent is compared with `null` first.
+      return `(${renderModuleExpr(e.inner, ctx)} as ${renderModuleType(e.typed.kind === "optional" ? e.typed.inner : e.typed)})`;
     const probe = e.kind === "paren" && e.can ? ctx.mayWrite?.(e.can) : undefined;
     return e.kind === "paren" && probe
       ? `(${renderModuleExpr(e.inner, ctx)} && ${probe})`
@@ -770,6 +780,18 @@ function receiverText(text: string): string {
   return /^[\w$.]+$/.test(text) ? text : `(${text})`;
 }
 
+/** The method an operation is called through where its `requires` is judged at the call.  A
+ *  model name holds no `$`. */
+export const judgedMethod = (op: string): string =>
+  `${escapeTargetMember("ts", lowerFirst(op))}$called`;
+
+/** A call of the sibling operation `op`, without its receiver.  One that reads the caller
+ *  takes them last. */
+export function siblingCall(op: string, args: string, called?: CalledOperation): string {
+  const method = called?.judged ? judgedMethod(op) : escapeTargetMember("ts", lowerFirst(op));
+  return `${method}(${[args, called?.readsCaller ? "currentUser" : ""].filter(Boolean).join(", ")})`;
+}
+
 function renderCall(
   args: string[],
   e: Extract<ExprIR, { kind: "call" }>,
@@ -785,8 +807,9 @@ function renderCall(
   switch (e.callKind) {
     case "value-object-ctor":
       return `new ${typeName(ctx, e.name)}(${argList})`;
-    case "function":
     case "private-operation":
+      return `${ctx.thisName}.${siblingCall(e.name, argList, e.called)}`;
+    case "function":
       return fromOutside
         ? `${ctx.thisName}.${escapeTargetMember("ts", lowerFirst(e.name))}(${argList})`
         : `this.${escapeTargetMember("ts", lowerFirst(e.name))}(${argList})`;

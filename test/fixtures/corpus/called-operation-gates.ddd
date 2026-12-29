@@ -1,0 +1,199 @@
+// An operation called by another body of its row owes what a caller of its route owes: its
+// `requires` is judged, whoever calls it, and a refusal (403) stores nothing
+// (docs/auth.md → "An operation that calls another").
+// Where the call always happens and the gate reads nothing the body has changed, it leads
+// the caller's own gates; everywhere else it is judged at the call.
+// The deployable platform is substituted per leg.
+system CalledOperationGates {
+  roles { clerk chief }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain D {
+    context C has handlers {
+      aggregate Order is optimisticallyConcurrent has crud {
+        name: string
+        total: int immutable
+        size: int managed = 0
+        seen: long managed = 0
+        open: bool
+        by: string managed = ""
+        log: string[]
+
+        create(name: string, total: int) {
+          open := true
+          if total > 100 { lift(total) }
+        }
+
+        operation lift(to: int) requires currentUser.role == chief { total := to }
+        operation small(to: int) requires to < 50 { size := to }
+        operation reopen() requires !open { open := true }
+        private operation sign(note: string) requires currentUser.role == chief {
+          by := currentUser.id
+          log += note
+        }
+        private operation taken(n: int): int requires currentUser.role == chief {
+          total := total - n
+          return total
+        }
+
+        // Judged ahead: the call always happens.
+        operation always(to: int) { log += "always"  lift(to) }
+        operation inside() { log += "inside"  sign("s") }
+        operation passed(q: int) { let twice = q * 2  small(twice) }
+        operation chain(to: int) { always(to) }
+
+        // Judged at the call: a branch, a loop, an expression, a changed field, a `return` before it.
+        operation maybe(to: int) { log += "maybe"  if to > 10 { lift(to) } }
+        operation each(tos: int[]) { log += "each"  for t in tos { lift(t) } }
+        operation takes(n: int): int { log += "takes"  return n > 0 ? taken(n) : 0 }
+        operation close() { open := false  reopen() }
+        operation unlessClosed(to: int): string {
+          if !open { return "closed" }
+          lift(to)
+          return "lifted"
+        }
+        operation shut() when open { open := false }
+
+        // A gate sees the argument as the called body does: an `int` given for a `long`.
+        operation notFive(k: long) requires k != 5 { seen := k }
+        operation next(q: int) { let z = q + 1  notFive(z) }
+        operation maybeFive(k: long?) requires k == null || k != 5 { seen := k ?? 0 }
+        operation passOn(q: int) { maybeFive(q) }
+
+        // So does a gate that looks a row up: an `int` against a `long` column, and the reverse.
+        operation seenBy(q: int) requires exists Order as r where r.seen == q { log += "seen" }
+        operation sizedBy(q: long) requires exists Order as r where r.size < q { log += "sized" }
+        operation seenAfter(q: int) { log += "after"  seenBy(q) }
+
+        // Its `can` query answers the called one's gate too.
+        operation finish() when open { sign("f")  open := false }
+      }
+
+      query MayNext { order: Order id  q: int }
+      queryHandler MayNext(m: MayNext): bool {
+        let o = Order.get(m.order)
+        return can o.next(q: m.q)
+      }
+      query MaySee { order: Order id  k: int }
+      queryHandler MaySee(m: MaySee): bool {
+        let o = Order.get(m.order)
+        return can o.notFive(k: m.k)
+      }
+
+      command Bulk { order: Order id  note: string  to: int }
+      commandHandler Bulk(c: Bulk) {
+        let n = Order.create(name: c.note, total: 1)
+        let o = Order.get(c.order)
+        o.maybe(c.to)
+      }
+    }
+  }
+
+  api A has routes(of: D) {
+    route POST "/bulk" send C.Bulk
+    route GET "/may-next" send C.MayNext
+    route GET "/may-see" send C.MaySee
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a caller the called operation refuses is refused, and nothing is stored" against d {
+    as { id: "s", role: "clerk" }
+    let o = A.createOrder(name: "o", total: 1)
+    expect(A.liftOrder(id: o.id, to: 2)).toThrow(403)
+    expect(A.alwaysOrder(id: o.id, to: 2)).toThrow(403)
+    expect(A.insideOrder(id: o.id)).toThrow(403)
+    expect(A.chainOrder(id: o.id, to: 2)).toThrow(403)
+    expect(A.maybeOrder(id: o.id, to: 20)).toThrow(403)
+    expect(A.eachOrder(id: o.id, tos: [5])).toThrow(403)
+    expect(A.takesOrder(id: o.id, n: 1)).toThrow(403)
+    expect(A.unlessClosed(id: o.id, to: 2)).toThrow(403)
+    expect(A.canFinishOrder(id: o.id).allowed).toBe(false)
+    expect(A.finishOrder(id: o.id)).toThrow(403)
+    expect(A.createOrder(name: "p", total: 101)).toThrow(403)
+    expect(A.bulk(order: o.id, note: "made", to: 20)).toThrow(403)
+    let read = A.getOrderById(id: o.id)
+    expect(read.total).toBe(1)
+    expect(read.by).toBe("")
+    expect(read.log.count).toBe(0)
+    expect(A.listOrders().items.count).toBe(1)
+  }
+
+  test e2e "a call that does not happen asks nothing" against d {
+    as { id: "s", role: "clerk" }
+    let o = A.createOrder(name: "o", total: 1)
+    A.maybeOrder(id: o.id, to: 5)
+    A.eachOrder(id: o.id, tos: [])
+    expect(A.takesOrder(id: o.id, n: 0)).toBe(0)
+    A.shutOrder(id: o.id)
+    expect(A.unlessClosed(id: o.id, to: 2)).toBe("closed")
+    expect(A.getOrderById(id: o.id).log.count).toBe(3)
+  }
+
+  test e2e "a gate reads the arguments of the call, and the row as the body has left it" against d {
+    as { id: "s", role: "clerk" }
+    let o = A.createOrder(name: "o", total: 1)
+    expect(A.passedOrder(id: o.id, q: 25)).toThrow(403)
+    A.passedOrder(id: o.id, q: 24)
+    expect(A.getOrderById(id: o.id).size).toBe(48)
+    expect(A.smallOrder(id: o.id, to: 50)).toThrow(403)
+    A.smallOrder(id: o.id, to: 49)
+    expect(A.getOrderById(id: o.id).size).toBe(49)
+    expect(A.reopenOrder(id: o.id)).toThrow(403)
+    A.closeOrder(id: o.id)
+    expect(A.getOrderById(id: o.id).open).toBe(true)
+  }
+
+  test e2e "a gate sees an argument as the called body does" against d {
+    as { id: "s", role: "clerk" }
+    let o = A.createOrder(name: "o", total: 1)
+    expect(A.notFive(id: o.id, k: 5)).toThrow(403)
+    expect(A.maybeFive(id: o.id, k: 5)).toThrow(403)
+    expect(A.nextOrder(id: o.id, q: 4)).toThrow(403)
+    expect(A.passOn(id: o.id, q: 5)).toThrow(403)
+    expect(A.mayNext(order: o.id, q: 4)).toBe(false)
+    expect(A.mayNext(order: o.id, q: 5)).toBe(true)
+    expect(A.maySee(order: o.id, k: 5)).toBe(false)
+    expect(A.maySee(order: o.id, k: 6)).toBe(true)
+    A.nextOrder(id: o.id, q: 5)
+    expect(A.getOrderById(id: o.id).seen).toBe(6)
+    expect(A.seenBy(id: o.id, q: 5)).toThrow(403)
+    expect(A.seenAfter(id: o.id, q: 5)).toThrow(403)
+    expect(A.sizedBy(id: o.id, q: 0)).toThrow(403)
+    A.seenBy(id: o.id, q: 6)
+    A.seenAfter(id: o.id, q: 6)
+    A.sizedBy(id: o.id, q: 1)
+    expect(A.getOrderById(id: o.id).log.count).toBe(4)
+  }
+
+  test e2e "a caller the called operation admits runs all of it" against d {
+    as { id: "h", role: "chief" }
+    let o = A.createOrder(name: "o", total: 101)
+    A.chainOrder(id: o.id, to: 7)
+    A.insideOrder(id: o.id)
+    A.maybeOrder(id: o.id, to: 20)
+    A.eachOrder(id: o.id, tos: [30, 40])
+    expect(A.takesOrder(id: o.id, n: 3)).toBe(37)
+    expect(A.unlessClosed(id: o.id, to: 60)).toBe("lifted")
+    A.bulk(order: o.id, note: "made", to: 70)
+    expect(A.canFinishOrder(id: o.id).allowed).toBe(true)
+    A.finishOrder(id: o.id)
+    let read = A.getOrderById(id: o.id)
+    expect(read.total).toBe(70)
+    expect(read.by).toBe("h")
+    expect(read.open).toBe(false)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}

@@ -16,6 +16,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bodyGroup, modelOf } from "./bodies.mjs";
 import { chainGroup } from "./chains.mjs";
+import { anyRequest } from "./request-shapes.mjs";
+import { typeErrors } from "./type-check.mjs";
 
 const STAFF = '{ id: "00000000-0000-0000-0000-000000000002", role: "staff" }';
 const HR = '{ id: "00000000-0000-0000-0000-000000000001", role: "hr" }';
@@ -143,23 +145,49 @@ const rngText = () =>
     .replace("export function rng(seed)", "function rng(seed: number)");
 
 /** The number of the group a diagnostic is about: its line, else a name it gives. */
-function groupOf(d, starts) {
+function groupOf(d, starts, named) {
   const line = d.range?.start?.line;
   if (line !== undefined) {
     const at = starts.filter((s) => s.line <= line).at(-1);
     if (at?.i !== undefined) return at.i;
   }
-  const named = /\b(?:[oO](\d+)(?:Emp)?|p(\d+)[a-h])\b/.exec(d.message);
-  return named ? Number(named[1] ?? named[2]) : undefined;
+  return named(d.message);
 }
+
+/** Bodies of one operation (`bodies.mjs`, `chains.mjs`, `shapes.mjs`). */
+export const BODIES = {
+  batch: 60,
+  model: modelOf,
+  suite,
+  named: (message) => {
+    const m = /\b(?:[oO](\d+)(?:Emp)?|p(\d+)[a-h])\b/.exec(message);
+    return m ? Number(m[1] ?? m[2]) : undefined;
+  },
+};
 
 const RULE = /^loom\.(mask|field-mask)/;
 
+/** The `groups` the compiler takes, each asked about by itself: they share no declaration,
+ *  and a model of many is slow to read. */
+async function takenAlone(kit, of, groups, result) {
+  const left = [];
+  for (const g of groups) {
+    const source = of.model([g]);
+    const loaded = await kit.loadMigratableSource(kit.prepare?.(source) ?? source);
+    const errors = loaded.error?.filter((x) => x.severity === "error") ?? [];
+    const other = errors.find((d) => !RULE.test(d.code));
+    if (other) result.invalid[other.code] = (result.invalid[other.code] ?? 0) + 1;
+    else if (errors.length > 0) result.refused++;
+    else left.push(g);
+  }
+  return left;
+}
+
 /** Compile `groups` without those the compiler refuses. */
-async function compiled(kit, groups, rules, result) {
+async function compiled(kit, of, groups, rules, result) {
   let left = groups;
   for (;;) {
-    const source = modelOf(left, rules);
+    const source = kit.prepare?.(of.model(left, rules)) ?? of.model(left, rules);
     const loaded = await kit.loadMigratableSource(source);
     if (!loaded.error) return { left, loaded, source };
     const starts = source.split("\n").flatMap((l, line) => {
@@ -168,7 +196,7 @@ async function compiled(kit, groups, rules, result) {
     });
     const gone = new Map();
     for (const d of loaded.error.filter((x) => x.severity === "error")) {
-      const i = groupOf(d, starts);
+      const i = groupOf(d, starts, of.named);
       if (i === undefined) throw new Error(`no body is named by: ${d.code} ${d.message}`);
       if (!gone.has(i) || !RULE.test(d.code)) gone.set(i, d);
     }
@@ -188,23 +216,31 @@ export const anyGroup = (i, seed) => (i % 3 === 0 ? bodyGroup : chainGroup)(i, s
 /** Run `count` bodies from `seed`, or the given `groups`.  `kit` is the toolkit, from
  *  `src/` or from `out/`. */
 export async function runBodies(kit, options) {
-  const { seed = 1, count = 0, batch = 60, trials = 12, from = 0, log = () => {} } = options;
-  const groups =
+  const { seed = 1, count = 0, trials = 12, from = 0, log = () => {} } = options;
+  const of = options.of ?? BODIES;
+  const make = of.group ?? (of === BODIES ? anyGroup : anyRequest);
+  const batch = options.batch ?? of.batch;
+  const all =
     options.groups ??
-    Array.from({ length: count }, (_, k) => anyGroup(from + k, (seed * 1_000_003 + from + k) >>> 0));
-  const result = { bodies: groups.length, run: 0, refused: 0, invalid: {}, found: [], counts: {} };
+    Array.from({ length: count }, (_, k) => make(from + k, (seed * 1_000_003 + from + k) >>> 0));
+  const result = { bodies: all.length, run: 0, refused: 0, invalid: {}, found: [], counts: {} };
+  const groups = of.apart ? await takenAlone(kit, of, all, result) : all;
   const host = kit.createFastHost({ keepWarm: true, timeoutMs: 600_000 });
   try {
     for (let b = 0; b < groups.length; b += batch) {
       const rules = options.rules ?? (b / batch) % 2 === 1;
-      const { left, loaded, source } = await compiled(kit, groups.slice(b, b + batch), rules, result);
+      const { left, loaded, source } = await compiled(kit, of, groups.slice(b, b + batch), rules, result);
       if (left.length === 0) continue;
       const emission = await kit.emit(source, loaded.loom);
       const files = new Map(emission.files);
+      if (of.types) {
+        const wrong = typeErrors(files, of.types);
+        if (wrong.length > 0) throw new Error(`the app does not type-check:\n${wrong.slice(0, 8).join("\n")}`);
+      }
       const path = [...files.keys()].find((f) => f.endsWith(".e2e.test.ts"));
       const out = join(tmpdir(), `rule-flow-${process.pid}-${b}.json`);
       const text = files.get(path);
-      files.set(path, text.slice(0, text.indexOf("\ndescribe(")) + suite(left, trials, seed, out));
+      files.set(path, text.slice(0, text.indexOf("\ndescribe(")) + of.suite(left, trials, seed, out, { HR, STAFF, rng: rngText() }));
       const report = await host.run({ ...loaded, emission: { ...emission, files } });
       const failed = report.results.find((r) => r.status !== "pass");
       if (report.error || failed) {

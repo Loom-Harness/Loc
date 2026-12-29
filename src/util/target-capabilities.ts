@@ -497,6 +497,12 @@ const refused = (slug: TargetRefusalSlug): CapabilityVerdict => ({ verdict: "ref
 
 const owned = (code: string): CapabilityVerdict => ({ verdict: "owned", code });
 
+/** A private operation that reads the caller is handed them by the operation
+ *  that calls it, on the live backend. */
+const CALLED_READS_CALLER_FROZEN = {
+  "call:private-op-reads-principal@operation": owned("loom.target-frozen-unsupported"),
+};
+
 /** The owned-only rows a framework shares unless it says otherwise.  Every
  *  frontend renders these; the per-framework overrides below name the
  *  exceptions, each with the older check that refuses them. */
@@ -769,6 +775,7 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
   backendScopes: ["names:csharp-members"],
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    ...CALLED_READS_CALLER_FROZEN,
     // The in-memory runner over a tenant event stream applies no tenant
     // filter, on either persistence adapter.
     "retrieval:tenant-scoped@event-sourced": refused("tenant-event-retrieval-unscoped"),
@@ -787,6 +794,7 @@ const DOTNET_BACKEND: TargetCapabilityTable = {
 const PYTHON_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    ...CALLED_READS_CALLER_FROZEN,
     // The SQLAlchemy repositories guard the UPDATE / DELETE of a relational or
     // embedded row with a lock-and-check statement of the write's own
     // transaction; a document or event-stream aggregate stays refused through
@@ -801,6 +809,7 @@ const PYTHON_BACKEND: TargetCapabilityTable = {
 const JAVA_BACKEND: TargetCapabilityTable = {
   backend: {
     ...STATIC_HOST_BACKEND_ROWS,
+    ...CALLED_READS_CALLER_FROZEN,
     // The JPA adapter guards the UPDATE / DELETE of a relational or embedded row
     // with a lock-and-check statement of the write's own transaction; a document
     // or event-stream aggregate stays refused through
