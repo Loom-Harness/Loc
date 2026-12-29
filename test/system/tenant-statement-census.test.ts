@@ -23,6 +23,7 @@ const CASES = [
 ] as const;
 
 const WRITE = /\.(?:update|delete)\(schema\.|\.native(?:Update|Delete)\(/;
+const UPSERT = /\.onConflictDoUpdate\(|\bem\.upsert(?:Many)?\(/;
 const READ = /\.from\(schema\.|\bem\.find(?:One)?\(/;
 
 interface Statement {
@@ -51,6 +52,15 @@ function conditionsOf(text: string): string {
   return text.slice(from.index, at);
 }
 
+/** What an upsert finds the row it overwrites by: its conflict key, and the condition on
+ *  the update.  The values it sets name the tenant too, and hold nothing back. */
+function overwritesBy(text: string): string {
+  const key =
+    /\btarget: (\[[^\]]*\]|[\w.]+)|\bonConflictFields: (\[[^\]]*\])/.exec(text)?.[0] ?? "";
+  const only = text.indexOf("setWhere:");
+  return only < 0 ? key : key + text.slice(only);
+}
+
 /** A read that drops the tenant filter (`ignoring tenantOwned`) must not ask for it. */
 const DROPS = /IgnoringTenantOwned$/;
 
@@ -70,6 +80,11 @@ describe.each([undefined, "mikroorm"] as const)("a statement on tenant data (%s)
         for (const s of statements(files.get(path)!, WRITE)) {
           seen++;
           if (!/tenant/i.test(conditionsOf(s.text)))
+            open.push(`${agg.name}.${s.method}: ${s.text}`);
+        }
+        for (const s of statements(files.get(path)!, UPSERT)) {
+          seen++;
+          if (!/tenant/i.test(overwritesBy(s.text)))
             open.push(`${agg.name}.${s.method}: ${s.text}`);
         }
         if (!document) continue;
