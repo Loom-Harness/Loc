@@ -7,7 +7,7 @@ import { AddLineRequest, ConfirmOrderRequest, OrderResponse, UpdateOrderRequest,
 import { useProductOptions } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { ORDER_STATUS_VALUES, orderStatusLabel } from "../../lib/enums";
+import { orderStatusLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { ReadFailure } from "../../lib/read-failure";
@@ -176,10 +176,10 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateOrderRequest>({
     resolver: zodResolver(UpdateOrderRequest),
-    defaultValues: { customerId: record.customerId, status: record.status, placedAt: record.placedAt },
+    defaultValues: { customerId: record.customerId, placedAt: record.placedAt },
   });
   const setOpen = (opening: boolean) => {
-    if (opening) form.reset({ customerId: record.customerId, status: record.status, placedAt: record.placedAt });
+    if (opening) form.reset({ customerId: record.customerId, placedAt: record.placedAt });
     setDraft(opening ? mutation.begin({ id, rowVersion: record.rowVersion }) : undefined);
   };
   return (
@@ -214,29 +214,6 @@ function UpdateOrderDialog({ mutation, id, record }: { mutation: ReturnType<type
               <FormControl>
                 <Input data-testid="orders-op-update-input-customerId" {...field} value={(field.value as string) ?? ""} />
               </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-              <FormField
-          control={form.control}
-          name="status"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{ t("Orders.Order.field.status", "Status") }</FormLabel>
-              <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
-                <FormControl>
-                  <SelectTrigger data-testid="orders-op-update-input-status">
-                    <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
-                  </SelectTrigger>
-                </FormControl>
-                <SelectContent>
-                  { ORDER_STATUS_VALUES.map((value: string) => (
-                    <SelectItem key={value} value={value}>{ orderStatusLabel(value) }</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
               <FormMessage />
             </FormItem>
           )}

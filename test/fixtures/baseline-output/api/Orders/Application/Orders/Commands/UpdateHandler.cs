@@ -23,7 +23,7 @@ public sealed class UpdateHandler : ICommandHandler<UpdateCommand, Unit>
     {
         var order = await _orders.GetByIdAsync(command.Id, cancellationToken)
             ?? throw new AggregateNotFoundException($"Order {command.Id} not found");
-        order.Update((command.PatchedKeys.Contains("customerId") ? command.CustomerId : order.CustomerId), (command.PatchedKeys.Contains("status") ? command.Status : order.Status), (command.PatchedKeys.Contains("placedAt") ? command.PlacedAt : order.PlacedAt));
+        order.Update((command.PatchedKeys.Contains("customerId") ? command.CustomerId : order.CustomerId), (command.PatchedKeys.Contains("placedAt") ? command.PlacedAt : order.PlacedAt));
         await _orders.SaveAsync(order, RequestContext.Current?.ExpectedVersion, cancellationToken);
         return Unit.Value;
     }

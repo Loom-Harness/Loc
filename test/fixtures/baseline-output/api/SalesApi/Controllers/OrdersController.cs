@@ -127,7 +127,6 @@ public sealed class OrdersController : ControllerBase
         var command = new UpdateCommand(
             new OrderId(id),
             (request.CustomerId is null ? default! : request.CustomerId!),
-            (request.Status is null ? default! : request.Status!.Value),
             (request.PlacedAt is null ? default! : DateTime.TryParse(request.PlacedAt!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
                 ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
                 : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt!}\"", "field.rule")),
