@@ -18,5 +18,10 @@
     "app": "find-bypass/d",
     "failure": "sweep: tenancy read Note GET /api/notes/unfiltered",
     "why": "the handler reads `ignoring *`"
+  },
+  {
+    "app": "service-principal-gates/d",
+    "failure": "sweep: gate write Booking POST /api/book/cancel",
+    "why": "the handler is `requires true` and its author runs the block as a service principal the gate admits; a refusal in the block answers no value it read (docs/language-reference/17-auth.md#work-a-visitor-may-not-do-themselves)"
   }
 ]
