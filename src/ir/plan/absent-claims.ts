@@ -377,8 +377,8 @@ class Rewrite {
   /** The values `node` hands to a read of rows, itself or through a service. */
   private readArguments(node: Fields): readonly ExprIR[] {
     if (Array.isArray(node.retrievalArgs)) return node.retrievalArgs;
-    if (node.kind !== "call") return [];
-    const call = node as unknown as Extract<ExprIR, { kind: "call" }>;
+    const call: unknown = node;
+    if (!isExpr(call) || call.kind !== "call") return [];
     if (call.callKind === "repo-read") return call.args;
     if (call.callKind !== "domain-service") return [];
     const reads = this.services?.(call.serviceRef.service, call.serviceRef.op);

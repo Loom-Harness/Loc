@@ -44,6 +44,10 @@ describe("loom.current-user-claim-argument", () => {
     ["a local", "{ let t = currentUser.desk  return Card.all(Desk(t)).count() }"],
     ["a service's answer", "{ return Card.all(Desk(Pick.of(currentUser.desk))).count() }"],
     ["a local of one", "{ let t = Pick.of(currentUser.desk)  return Card.all(Desk(t)).count() }"],
+    [
+      "a default that can be null",
+      "{ let x: string? = null  return Card.all(Desk(currentUser.desk ?? x)).count() }",
+    ],
     ["a branch", '{ return Card.all(Desk(q.flag ? currentUser.desk : "none")).count() }'],
     [
       "a `match`",
