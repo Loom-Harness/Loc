@@ -23,7 +23,10 @@ const ROOT = join(fileURLToPath(import.meta.url), "../..");
 const REFUSED = [
   // A timer names its event at system level, where nothing says which of two it is.
   /^error loom\.timer-event-shape: .* each declare an event of that name/,
+  // A hand-written SQL step belongs to the one module, where there is one.
+  /^MigrationSqlScopeError: .* no module affinity in a multi-module system/,
 ];
+const rightly = (said) => said.every((t) => REFUSED.some((known) => known.test(t)));
 /** What the unhosted context rightly adds. */
 const ADDED = [
   // No resource gives an unhosted context a schema, so two of them share the public one.
@@ -37,6 +40,9 @@ const KNOWN = {
   "change-audited.ddd unhosted last": "#9040",
   "exists-cross-context.ddd unhosted first": "#9040",
   "listener-cause.ddd unhosted first": "#9040",
+  "scaffold-get-find.ddd unhosted last": "#9040",
+  "scaffold-get.ddd unhosted last": "#9040",
+  "workflow-entry-gates.ddd unhosted first": "#9040",
 };
 const DIRS = ["test/fixtures/corpus", "examples", "web/src/examples", "journey"];
 
@@ -214,11 +220,12 @@ async function sweep(file) {
       const variant = `hosted ${at} ${persistence}`;
       const beside = await tried(model, contexts);
       if (beside.threw) {
-        say(variant, "threw", beside.threw);
+        if (rightly([beside.threw])) say(variant, "refused, rightly");
+        else say(variant, "threw", beside.threw);
         continue;
       }
       if (beside.refused) {
-        if (beside.errors.every((t) => REFUSED.some((known) => known.test(t)))) {
+        if (rightly(beside.errors)) {
           say(variant, "refused, rightly");
           continue;
         }

@@ -99,7 +99,7 @@ export function sharedNames(sys: SystemIR, dep: DeployableIR): SharedNames {
   const refused: { decl: NamedDecl; name: string; taken: NamedDecl }[] = [];
   const rename = (decl: NamedDecl, name: string, into: Map<string, string>, given: string) => {
     const holder = taken.claim(name, decl);
-    if (holder && keyOf(holder) !== keyOf(decl)) refused.push({ decl, name: given, taken: holder });
+    if (holder && keyOf(holder) !== keyOf(decl)) refused.push({ decl, name, taken: holder });
     into.set(keyOf(decl), given);
   };
 

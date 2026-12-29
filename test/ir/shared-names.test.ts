@@ -70,6 +70,19 @@ describe("the names a deployable gives", () => {
     expect(m.refused.map((d) => d.code)).toEqual(["loom.foreign-name-clash"]);
     expect(m.refused[0]!.message).toContain("'B.Kind' as 'BKind', and 'A.BKind' has that name");
   });
+
+  it("refuses one that an event has which is only heard here", async () => {
+    const far = `${KIND.Far}  published event ADone { row: Row id }`;
+    const a = `${KIND.A}  projection Rows key: row { row: Far.Row id  n: int  on(e: Far.ADone) by e.row { n += 1 } }`;
+    const clash = async (p: Parameters<typeof model>[0]) =>
+      (await model(p)).refused
+        .filter((d) => d.code === "loom.foreign-name-clash")
+        .map((d) => d.message);
+    const [said, ...rest] = await clash({ far, a });
+    expect(rest).toEqual([]);
+    expect(said).toContain("'A.Done' as 'ADone', and 'Far.ADone' has that name");
+    expect(await clash({ far })).toEqual([]);
+  });
 });
 
 describe("a union of namesakes", () => {
