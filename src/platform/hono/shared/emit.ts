@@ -4218,19 +4218,19 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${`(work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")}`});
+const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")});
 `
       : cfg.databases
         ? `// One relay per database, each draining that database's outbox.  A
 // relayed event reaches a context of another database on that context's own
-// connection (\`onDatabase\`).
+// connection.
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${`${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name })`},
+  ${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name }),
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
-        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${`(work) => ${guarded(inProcessChain("work"), "work")}`});\n`
+        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(inProcessChain("work"), "work")});\n`
     : ""
 }${
   hasTimers
