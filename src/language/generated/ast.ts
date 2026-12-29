@@ -4209,7 +4209,7 @@ export function isTableRename(item: unknown): item is TableRename {
     return reflection.isInstance(item, TableRename.$type);
 }
 
-export type Targetable = ActionDecl | Adapter | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Operation | Page | PayloadDecl | PermissionDecl | PolicyDecl | PortDecl | PortOperation | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
+export type Targetable = ActionDecl | Adapter | Aggregate | Api | Area | BoundedContext | Capability | Channel | ChannelSource | CommandHandler | Component | Containment | Create | Criterion | Deployable | DerivedProp | Destroy | DomainService | DomainServiceOperation | EntityPart | EnumDecl | EnumValue | EventDecl | FunctionDecl | Invariant | Operation | Page | PartOperation | PayloadDecl | PermissionDecl | PolicyDecl | PortDecl | PortOperation | PreconditionStmt | Projection | Property | QueryHandler | Repository | Resource | Retrieval | StateField | Storage | Store | Subdomain | TimerSource | Ui | UiFunction | UserField | ValueObject | Workflow | WorkflowCreateDecl;
 
 export const Targetable = {
     $type: 'Targetable'
@@ -7565,7 +7565,7 @@ export class DddAstReflection extends langium.AbstractAstReflection {
                     optional: true
                 }
             },
-            superTypes: [EntityPartMember.$type]
+            superTypes: [EntityPartMember.$type, Targetable.$type]
         },
         PayloadDecl: {
             name: PayloadDecl.$type,

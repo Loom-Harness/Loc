@@ -142,12 +142,15 @@
   "apiCaller": {
     "//": "The fixture drives the operations; the scaffolded update, delete and list are driven by other fixtures.",
     "uncalled": {
+      "route:GET /api/rels/{id}/can_change_qty": "gateProbe",
       "route:POST /api/rels/{id}/update": "crudishUpdate",
       "route:DELETE /api/rels/{id}": "destroy",
       "route:GET /api/rels": "autoFindAll",
+      "route:GET /api/embs/{id}/can_change_qty": "gateProbe",
       "route:POST /api/embs/{id}/update": "crudishUpdate",
       "route:DELETE /api/embs/{id}": "destroy",
       "route:GET /api/embs": "autoFindAll",
+      "route:GET /api/docs/{id}/can_change_qty": "gateProbe",
       "route:POST /api/docs/{id}/update": "crudishUpdate",
       "route:DELETE /api/docs/{id}": "destroy",
       "route:GET /api/docs": "autoFindAll"

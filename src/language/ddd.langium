@@ -1087,7 +1087,7 @@ ContextQualifiedName returns string:
 // pins this union against every AST type that carries a `name`.
 type Targetable =
     Subdomain | BoundedContext | Aggregate | EntityPart | ValueObject | EnumDecl | EnumValue
-  | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
+  | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation | PartOperation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
