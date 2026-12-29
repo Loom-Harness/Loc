@@ -67,6 +67,7 @@ import {
   type ContractResponseField,
   contractResponsesFor,
 } from "../util/declared-response.js";
+import { eventKey } from "../util/event-key.js";
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
@@ -841,16 +842,20 @@ function buildFrontendContractIn(
   );
   markStoreHooks(uis);
   markAwaitedWrites(sys, [...uis.flatMap(awaitingHosts), ...rootComponents]);
-  const eventNames = new Set(sys.uis.flatMap((u) => u.notifications.map((n) => n.eventType)));
+  const heard = new Set(
+    sys.uis.flatMap((u) => u.notifications.map((n) => eventKey(n.contextName, n.eventType))),
+  );
   // A client decodes the events its contexts declare (Flutter's wire models)
   // as well as the ones a notification names.
   const exposed = new Set(contexts.map((c) => c.name));
   const events: ContractRecord[] = [];
   for (const ctx of sys.subdomains.flatMap((sd) => sd.contexts)) {
     for (const ev of ctx.events) {
-      if (!exposed.has(ctx.name) && !eventNames.has(ev.name)) continue;
-      if (events.some((e) => e.name === ev.name)) continue;
-      events.push({
+      if (!exposed.has(ctx.name) && !heard.has(eventKey(ctx.name, ev.name))) continue;
+      // Two contexts may expose a name; the one a notification names answers.
+      const held = events.findIndex((e) => e.name === ev.name);
+      if (held >= 0 && !heard.has(eventKey(ctx.name, ev.name))) continue;
+      events.splice(held < 0 ? events.length : held, held < 0 ? 0 : 1, {
         ...as<ContractRecord>(
           eventRule,
           { ...ev, fields: forApiRead(ev.fields) },
@@ -901,7 +906,7 @@ function buildFrontendContractIn(
 
 /** Add the value objects and enums the contract names, to a fixpoint: a value
  *  object's own fields can name more.  Of two contexts declaring one name, the
- *  one the client `reads` gives it. */
+ *  one the client `reads` gives it, else one of a context this system serves. */
 function closeOverNamedTypes(
   model: EnrichedLoomModel,
   sys: EnrichedSystemIR,
@@ -910,8 +915,11 @@ function closeOverNamedTypes(
 ): void {
   const allContexts = [...sys.subdomains.flatMap((sd) => sd.contexts), ...model.contexts];
   const byPrecedence = [
-    ...allContexts.filter((c) => reads?.has(c.name)),
-    ...allContexts.filter((c) => !reads?.has(c.name)),
+    ...new Set([
+      ...allContexts.filter((c) => reads?.has(c.name)),
+      ...exposedContexts(sys),
+      ...allContexts,
+    ]),
   ];
   const vos = new Map<string, ValueObjectIR>();
   const enums = new Map<string, EnumIR>();

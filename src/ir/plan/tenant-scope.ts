@@ -18,13 +18,14 @@ import type {
   AggregateIR,
   BoundedContextIR,
   DomainServiceOperationIR,
-  EventIR,
   ExprIR,
   SystemIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
+import type { HeardEvent } from "../util/event-key.js";
+import { homeOf } from "../util/home-of.js";
 import { tenancySlot } from "../util/row-scope.js";
 import { reactorBodies } from "../util/system-principal.js";
 import { tenantField } from "../util/tenant-field.js";
@@ -69,11 +70,12 @@ export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): Tenantle
   const out: TenantlessBody[] = [];
   for (const wf of ctx.workflows ?? []) {
     for (const body of reactorBodies(wf)) {
-      const reason: TenantlessReason | undefined = ticks.has(body.event)
-        ? "timer"
-        : isCrossTenantEvent(body.event, ctx, sys)
-          ? "cross-tenant-event"
-          : undefined;
+      const reason: TenantlessReason | undefined =
+        body.eventContext === undefined && ticks.has(body.event)
+          ? "timer"
+          : isCrossTenantEvent(body, ctx, sys)
+            ? "cross-tenant-event"
+            : undefined;
       if (reason) out.push({ workflow: wf, ...body, reason });
     }
   }
@@ -95,7 +97,7 @@ export function sendIsTenantFree(
   if (entered.has(record)) return true;
   const sent = sentHandler(ctx, record);
   if (sent?.kind !== "command" || sent.handler.extern) return false;
-  const sharedEvent = (name: string): boolean => isCrossTenantEvent(name, ctx, sys);
+  const sharedEvent = (name: string): boolean => isCrossTenantEvent({ event: name }, ctx, sys);
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (!agg || classifyTenantStance(agg, sys) !== "crossTenant") return false;
@@ -171,31 +173,18 @@ export function sendIsTenantFree(
   return free;
 }
 
-/** True when the event `name` carries no tenant under `sys` (`eventOrg`) — found
- *  in `ctx` first, then in any context of `sys`. */
+/** True when the event `heard`, named in `ctx`, carries no tenant under `sys`
+ *  (`eventOrg`). */
 export function isCrossTenantEvent(
-  name: string,
-  ctx: Pick<BoundedContextIR, "events">,
+  heard: HeardEvent,
+  ctx: BoundedContextIR,
   sys: SystemIR,
 ): boolean {
-  const ev = eventNamed(name, ctx, sys);
+  const contexts = sys.subdomains.flatMap((s) => s.contexts);
+  const ev = homeOf({ context: heard.eventContext }, ctx, contexts)?.events.find(
+    (e) => e.name === heard.event,
+  );
   return sys.tenancy !== undefined && ev !== undefined && eventOrg(sys, ev) === "none";
-}
-
-function eventNamed(
-  name: string,
-  ctx: Pick<BoundedContextIR, "events">,
-  sys: SystemIR,
-): EventIR | undefined {
-  const own = ctx.events.find((e) => e.name === name);
-  if (own) return own;
-  for (const sub of sys.subdomains) {
-    for (const c of sub.contexts) {
-      const e = c.events.find((x) => x.name === name);
-      if (e) return e;
-    }
-  }
-  return undefined;
 }
 
 /** Where a scope row's tenant comes from: `self` — the registry row is its

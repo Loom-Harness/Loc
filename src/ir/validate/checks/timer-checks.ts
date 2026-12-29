@@ -12,7 +12,7 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
-import { reactedEventNames, timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
+import { timerOwner, timerTickEndpoints } from "../../enrich/hosting-facts.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,
@@ -21,6 +21,7 @@ import type {
   TimerSourceIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
+import { eventKey, hostedDeclarers, reactedEvents } from "../../util/event-key.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -69,6 +70,21 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
     const eventDecl = ctx?.events.find((e) => e.name === ts.event);
 
     // ── loom.timer-event-shape ──────────────────────────────────────────────
+    // `for:` names the event by its bare name, which must mean one that runs.
+    const hosts = hostedDeclarers(ts.event, sys.subdomains, sys.deployables);
+    if (hosts.length > 1) {
+      diags.push({
+        severity: "error",
+        code: "loom.timer-event-shape",
+        message: diagMessage("loom.timer-event-shape#two-contexts", {
+          name: ts.name,
+          event: ts.event,
+          contexts: hosts.map((c) => `'${c}'`).join(" and "),
+        }),
+        source: sys.name,
+      });
+      continue;
+    }
     if (ctx && eventDecl) {
       const emitted = collectEmittedEvents(ctx);
       if (emitted.has(ts.event)) {
@@ -167,7 +183,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
     if (ctx) {
       if (sys.deployables.length === 0) {
         const reactedAnywhere = sys.subdomains.some((sub) =>
-          sub.contexts.some((c) => reactedEventNames(c).has(ts.event)),
+          sub.contexts.some((c) => reactedEvents(c).has(eventKey(ts.context, ts.event))),
         );
         if (!reactedAnywhere) pushUnbound(ts, sys, diags);
       } else {

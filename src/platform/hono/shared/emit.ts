@@ -1386,7 +1386,12 @@ export function generateTypeScriptForContexts(
   // every push to `main` between #2944 and this change.
   const knownEventNames = new Set(mergedBase.events.map((e) => e.name));
   const foreignConsumedEvents = resolveForeignEvents(
-    [...mergedSubscriptions.map((s) => s.event), ...channelBindings.flatMap((b) => b.events)],
+    [
+      ...mergedSubscriptions,
+      ...channelBindings.flatMap((b) =>
+        b.events.map((event) => ({ event, eventContext: b.contextName })),
+      ),
+    ],
     knownEventNames,
     system.sys,
   );
@@ -1398,7 +1403,7 @@ export function generateTypeScriptForContexts(
   const foreignValues = foreignValueTypes(
     foreignValueTypeSeeds(foreignConsumedEvents, contexts),
     system.sys,
-    mergedBase,
+    { ...mergedBase, eventContexts: channelBindings.map((b) => b.contextName) },
   );
   const merged: EnrichedBoundedContextIR = {
     ...withForeignValueTypes(mergedBase, foreignValues),
@@ -1893,7 +1898,7 @@ export function generateTypeScriptForContexts(
     streamContextOf: resolveStreamContext,
     databaseOf: (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
     refsOf: (wf) =>
-      workflowHolders(wf, sysContexts).map((h) => ({
+      workflowHolders(wf, merged).map((h) => ({
         record: h.name,
         probes: stateProbesFor(
           h,
@@ -2309,7 +2314,7 @@ export function generateTypeScriptForContexts(
     writeStore(NODE_FILES.partnerStore, renderPartnersStore(partnerLink, usingMikro));
   }
   if (closable && system) {
-    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys));
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys, merged.events));
   }
   const place = (
     ctxName: string,
@@ -3163,7 +3168,7 @@ export function generateTypeScriptForContexts(
         merged.events,
         valueObjectPool(merged),
         authRequired,
-        orglessEventNames(system.sys),
+        orglessEventNames(system.sys, merged.events),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
         usingMikro ? undefined : chPlan.queuedFromBroker,
@@ -3186,7 +3191,8 @@ export function generateTypeScriptForContexts(
     hasChannels &&
     !!system &&
     ownedTimers.some(
-      (ts) => brokerBoundChannelsCarrying(system.sys, system.deployable, ts.event).length > 0,
+      (ts) =>
+        brokerBoundChannelsCarrying(system.sys, system.deployable, ts.context, ts.event).length > 0,
     );
 
   const storedNumbers = new Set([...out.values()].flatMap(storedNumberFunctions));

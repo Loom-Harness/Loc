@@ -174,23 +174,25 @@ describe("the ambient decl index reaches into `subdomain > context`", () => {
     const beta = ir.systems[0].subdomains.flatMap((s) => s.contexts).find((c) => c.name === "Beta");
     const payment = beta?.aggregates.find((a) => a.name === "Payment");
     const update = payment?.operations.find((o) => o.name === "update");
-    expect(update?.params[0].type).toEqual({ kind: "valueobject", name: "Cost" });
+    expect(update?.params[0].type).toEqual({ kind: "valueobject", name: "Cost", context: "Alpha" });
   });
 
-  it("the consuming context carries its siblings' value objects as a lookup pool", async () => {
+  it("the consuming context carries the foreign value objects it reaches, by declaring context", async () => {
     const ir = await irFor(src);
     const contexts = ir.systems[0].subdomains.flatMap((s) => s.contexts);
     const beta = contexts.find((c) => c.name === "Beta");
     const alpha = contexts.find((c) => c.name === "Alpha");
     expect(beta?.valueObjects.map((v) => v.name)).toEqual([]);
-    expect(beta?.siblingValueObjects?.map((v) => v.name)).toEqual(["Cost"]);
-    // Own declarations are never duplicated into the sibling pool.
-    expect(alpha?.siblingValueObjects ?? []).toEqual([]);
+    expect(beta?.foreignTypes?.map((f) => [f.context, f.valueObjects.map((v) => v.name)])).toEqual([
+      ["Alpha", ["Cost"]],
+    ]);
+    // A context that names no foreign type carries none.
+    expect(alpha?.foreignTypes).toBeUndefined();
   });
 
-  it("a single-context model grows no sibling pool at all", async () => {
+  it("a single-context model carries no foreign types", async () => {
     const ir = await irFor(sameContextSrc);
     const alpha = ir.systems[0].subdomains.flatMap((s) => s.contexts)[0];
-    expect(alpha.siblingValueObjects).toBeUndefined();
+    expect(alpha.foreignTypes).toBeUndefined();
   });
 });

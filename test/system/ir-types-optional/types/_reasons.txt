@@ -1,3 +1,4 @@
 `TypeIR.primitive.max`: present only on a `bytes(max: N)`.
 Kept: `unchecked` on the `id` arm is absent on a checked reference.
 `entity.createAnswer`: set only on what a `create` over an api answers
+Kept: the declaring context of a reference (`FromContext`), absent for an own or root declaration.

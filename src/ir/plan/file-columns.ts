@@ -25,6 +25,7 @@ import { columnOf, ownerKeyColumn, valueColumn } from "../util/column-name.js";
 import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
+import { foreignValueObjects } from "../util/reachable-types.js";
 import {
   effectiveSavingShape,
   resolveContextSchema,
@@ -45,7 +46,7 @@ export interface FileStep {
 }
 export type FilePath = readonly FileStep[];
 
-type ValueObjectsOf = Pick<EnrichedBoundedContextIR, "valueObjects" | "siblingValueObjects">;
+type ValueObjectsOf = Pick<EnrichedBoundedContextIR, "valueObjects" | "foreignTypes">;
 
 /** The ways to a `File` inside a value of type `t`: whether the value itself is
  *  a list, and the members below it (none when the value is the file). */
@@ -60,9 +61,7 @@ function filesInType(
   }
   if (typeIsFile(t)) return [{ many: false, below: [] }];
   if (t.kind !== "valueobject" || open.includes(t.name)) return [];
-  const vo = [...ctx.valueObjects, ...(ctx.siblingValueObjects ?? [])].find(
-    (v) => v.name === t.name,
-  );
+  const vo = [...ctx.valueObjects, ...foreignValueObjects(ctx)].find((v) => v.name === t.name);
   return filesInFields(vo?.fields ?? [], ctx, [...open, t.name]).map((below) => ({
     many: false,
     below,
@@ -145,7 +144,7 @@ export function bodyRaisedFilePaths(
 
 /** Whether an event of `ctx` carries a `File`. */
 export const eventsCarryFiles = (
-  ctx: Pick<EnrichedBoundedContextIR, "events" | "valueObjects" | "siblingValueObjects">,
+  ctx: Pick<EnrichedBoundedContextIR, "events" | "valueObjects" | "foreignTypes">,
 ): boolean => ctx.events.some((e) => filesInFields(e.fields, ctx).length > 0);
 
 /** One `File` in a stored column. */

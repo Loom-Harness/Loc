@@ -1,0 +1,2 @@
+namesake-contexts.ddd d/trade-api/routes.ts repository billing/order.repository
+namesake-contexts.ddd d/trade-api/routes.ts repository shipping/parcel.repository

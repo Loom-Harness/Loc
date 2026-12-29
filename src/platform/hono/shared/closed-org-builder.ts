@@ -12,7 +12,7 @@ import { readingBeside } from "../../../generator/typescript/emit/database-handl
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
-import type { SystemIR } from "../../../ir/types/loom-ir.js";
+import type { EventIR, SystemIR } from "../../../ir/types/loom-ir.js";
 
 /** The statement `createApp` binds the middleware's registry read with.
  *  `database` names the registry's database on a deployable with several: the
@@ -24,9 +24,10 @@ export function bindTenantStatesLine(database: string | undefined): string {
   return `  ${bind}((org, handle) => ${open}(${readingBeside(database)}, ${scope}("may the tenant be entered")).stateOf(org));`;
 }
 
-/** `host/closed-tenants.ts`: the wrapper every delivery path runs behind. */
-export function renderClosedOrgDelivery(sys: SystemIR): string {
-  const orgless = JSON.stringify([...orglessEventNames(sys)].sort());
+/** `host/closed-tenants.ts`: the wrapper every delivery path runs behind.
+ *  `events`: the events the deployable dispatches. */
+export function renderClosedOrgDelivery(sys: SystemIR, events: readonly EventIR[]): string {
+  const orgless = JSON.stringify([...orglessEventNames(sys, events)].sort());
   const dispatcher = TT.DomainEventDispatcher;
   return [
     `/** The events that carry no tenant, whichever org raised them. */`,

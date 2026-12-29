@@ -325,6 +325,15 @@ export interface RetrievalIR extends Sourced, Bypassing, CriterionReified {
   loadPlan: LoadPlanIR;
 }
 
+/** What one context declares that another's references reach. */
+export interface ForeignTypesIR {
+  /** The declaring context. */
+  context: string;
+  valueObjects: ValueObjectIR[];
+  enums: EnumIR[];
+  events: EventIR[];
+}
+
 export interface BoundedContextIR extends Sourced {
   name: string;
   /** Set when the context writes `has multitenancy`, with the registry it names
@@ -419,35 +428,14 @@ export interface BoundedContextIR extends Sourced {
    *  `httpStatus UniquenessConflict -> 422` retargets both. Populated by
    *  `enrichLoomModel`; undefined in single-context (no-api) lowering. */
   structuralErrorStatuses?: Record<string, number>;
-  /** Value objects declared in the OTHER contexts of the same system — the
-   *  pool an emitter needs to look up a `valueobject` this context merely
-   *  REFERENCES.  A cross-context VO reference is legal and resolves at
-   *  lowering (`aggregate Payment { paid: Money }` in context Beta against
-   *  `valueObject Money` in context Alpha — the README's own Quick Example
-   *  shape), but the declaration stays in its own context, so
-   *  `ctx.valueObjects` alone cannot answer "what does this file have to
-   *  declare".  Emitters that materialise a per-file copy of each referenced
-   *  VO (the .NET request/response DTO records, the JSX frontends'
-   *  per-aggregate api modules) resolve the name through
-   *  `ctx.valueObjects` ∪ this, then keep only what the aggregate's wire
-   *  shape actually reaches.  Own names shadow; first declaration wins on a
-   *  cross-context collision (the validator owns the ambiguity diagnostic).
-   *  Populated by `enrichLoomModel`; undefined when the model has a single
-   *  context. */
-  siblingValueObjects?: ValueObjectIR[];
-  /** Enums declared in the OTHER contexts of the same system — the enum twin
-   *  of `siblingValueObjects`, and populated the same way.  An emitter that
-   *  must MATERIALISE a referenced enum (a route file's
+  /** The declarations of OTHER contexts of the system that this context's
+   *  references reach, grouped by the context declaring them.  An emitter that
+   *  writes a copy of each type a file names (a DTO record, a route file's
    *  `const <E>Schema = z.enum([...])`, a migration's `CHECK (<col> IN (...))`)
-   *  resolves the name through `enumPool(ctx)`; without this it saw only
-   *  `ctx.enums` and a cross-context enum silently resolved to nothing.  Own
-   *  names shadow.  Undefined when the model has a single context. */
-  siblingEnums?: EnumIR[];
-  /** Events declared in the OTHER contexts of the same system, which a fold, a
-   *  reaction or a handler here may name.  Read it through `eventsNamed`
-   *  (`ir/util/events-named.ts`).  Undefined when the model has a single
-   *  context. */
-  siblingEvents?: EventIR[];
+   *  reads them with the context's own through `valueObjectPool` / `enumPool` /
+   *  `eventsNamed`.  Set by enrichment (`ir/enrich/foreign-types.ts`);
+   *  undefined when the context reaches none. */
+  foreignTypes?: ForeignTypesIR[];
   /** `policy { allow <level> on X [when …] }` read rules declared in this
    *  context (tenancy.md, D-SHARING).  Consumed by enrichment
    *  (`applyPolicyScopes`), which composes them into the aggregate's tenancy

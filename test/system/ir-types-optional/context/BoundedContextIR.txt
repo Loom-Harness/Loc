@@ -2,11 +2,9 @@ derivedSurface
 derivedSurface.writtenRoutes
 errorStatusOverrides
 explicitRouteSlots
+foreignTypes
 joinsTenancy
 joinsTenancy.registry
 readObservers
 readsBeforeWrites
-siblingEnums
-siblingEvents
-siblingValueObjects
 structuralErrorStatuses

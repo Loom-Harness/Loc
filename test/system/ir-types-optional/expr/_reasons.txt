@@ -9,3 +9,4 @@ unknown-permission sentinel, and an `object` `absent` only
 where a constructed command leaves an optional field out.  A
 variant arm carries `ok` only when it is the `Ok` arm of an operation that
 answers nothing.
+Kept: an `exists`'s `context`, absent for an aggregate of the body's own context.

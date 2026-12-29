@@ -6,3 +6,4 @@ present only on a body that answers from the branches of its last statement
 in a form the frozen targets refuse;
 `rateLimit` (command handler, query handler, create):
 present only on a header with a `rateLimited(…)` clause.
+Kept: the `eventContext` of a reactor and an event-started create, absent for an event of the workflow's own context.

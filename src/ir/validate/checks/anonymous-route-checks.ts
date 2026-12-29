@@ -37,7 +37,9 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
         if (t.kind === "workflowInstance") return [t.workflow];
         if (t.kind === "projectionRows") {
           const fold = ctxByName.get(t.context)?.projections.find((p) => p.name === t.projection);
-          return fold && foldTenancyVerdict(fold, sys) === "exempt" ? [] : [t.projection];
+          return fold && foldTenancyVerdict(fold, t.context, sys) === "exempt"
+            ? []
+            : [t.projection];
         }
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);
         return agg && classifyTenantStance(agg, sys) === "tenantOwned" ? [t.aggregate] : [];
