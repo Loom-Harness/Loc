@@ -380,32 +380,35 @@ function eventContexts(hosted: readonly BoundedContextIR[]): ReadonlyMap<string,
 
 const sqlText = (s: string): string => `'${s.replaceAll("'", "''")}'`;
 
-/** The statements that settle the undelivered rows stored under another name, run
- *  before a pick.  One gives every row that is one event the name it has now, a
- *  parked row too, so a list or a retry finds it; each other one parks the rows of
- *  one name and answers them, for the log. */
-export function settleStoredNamesSql(names: readonly StoredName[], tables: SystemTables): string[] {
-  const t = tables.ref("outbox");
+/** Gives every undelivered row that is one event the name it has now, before a
+ *  pick; a parked row too, so a list or a retry finds it.  Undefined where no row
+ *  can hold another name. */
+export function renameStoredSql(
+  names: readonly StoredName[],
+  tables: SystemTables,
+): string | undefined {
   const one = names.filter((n) => n.to.length === 1);
+  if (one.length === 0) return undefined;
   const byDestination = one.some((n) => n.destination !== undefined);
   const listed = one.map((n) => {
     const destination = n.destination === undefined ? "null" : sqlText(n.destination);
     return `(${[sqlText(n.event), sqlText(n.to[0]!), ...(byDestination ? [`${destination}::text`] : [])].join(", ")})`;
   });
-  const renamed = [
-    `update ${t} d set type = m.event, payload = jsonb_set(d.payload, '{type}', to_jsonb(m.event))`,
+  return [
+    `update ${tables.ref("outbox")} d set type = m.event, payload = jsonb_set(d.payload, '{type}', to_jsonb(m.event))`,
     `from (values ${listed.join(", ")}) m(was, event${byDestination ? ", destination" : ""})`,
     "where d.type = m.was and d.dispatched_at is null",
     ...(byDestination ? ["and (m.destination is null or d.destination = m.destination)"] : []),
   ].join(" ");
-  return [
-    ...(one.length === 0 ? [] : [renamed]),
-    ...ambiguousNames(names).map(
-      (n) =>
-        `update ${t} set dead_at = now(), last_error = ${sqlText(ambiguousReason(n))} where ${rowsOf(n)} and dispatched_at is null and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`,
-    ),
-  ];
 }
+
+/** Parks the undelivered rows of each name that is two events' now, before a pick,
+ *  and answers them, for the log. */
+export const parkAmbiguousSql = (names: readonly StoredName[], tables: SystemTables): string[] =>
+  ambiguousNames(names).map(
+    (n) =>
+      `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(ambiguousReason(n))} where ${rowsOf(n)} and dispatched_at is null and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`,
+  );
 
 const ambiguousReason = (n: StoredName): string =>
   `'${n.event}' is one of ${n.to.join(", ")}: the row does not say which`;

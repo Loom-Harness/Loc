@@ -17,9 +17,11 @@ import {
   deployableStoredNames,
   frameDestination,
   type ListenerOrderKey,
+  parkAmbiguousSql,
   parkedCountSql,
   parkUndestinedSql,
-  settleStoredNamesSql,
+  renameStoredSql,
+  type StoredName,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
@@ -198,9 +200,18 @@ export function emitOutboxMachinery(
   /** The events the broker consumer writes listener rows for. */
   queued: ReadonlySet<string> = new Set(),
 ): string[] {
-  const settle = settleStoredNamesSql(
+  const settling = settleStored(
     deployableStoredNames(delivery, durable, usingMikro, contexts),
     tables,
+    usingMikro
+      ? (sql) => {
+          const run = `em.getConnection().execute(${sql})`;
+          return { run, rows: `await ${run}` };
+        }
+      : (sql) => {
+          const run = `db.execute(${T.sql}.raw(${sql}))`;
+          return { run, rows: `(await ${run}).rows` };
+        },
   );
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
@@ -275,7 +286,7 @@ export function emitOutboxMachinery(
   out.push(...emitOutboxRetention());
   out.push(``);
   if (usingMikro) {
-    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles, settle));
+    out.push(...emitMikroOutboxMachinery(captured, redeliver, settles, settling));
     return out;
   }
   out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
@@ -322,7 +333,7 @@ export function emitOutboxMachinery(
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
       tenantBoundDestinations(delivery, contexts),
-      settle,
+      settling,
     ),
   );
   return out;
@@ -480,6 +491,49 @@ function relayIsolations(
   return levels;
 }
 
+/** The statements for rows stored under another name of their event, as constants of
+ *  the module and as steps of a relay's pass. */
+interface Settling {
+  readonly consts: readonly string[];
+  readonly steps: readonly string[];
+}
+
+function settleStored(
+  stored: readonly StoredName[],
+  tables: SystemTables,
+  /** Runs a statement, given as an expression, and answers its rows. */
+  run: (statement: string) => { readonly run: string; readonly rows: string },
+): Settling {
+  const rename = renameStoredSql(stored, tables);
+  const park = parkAmbiguousSql(stored, tables);
+  return {
+    consts: [
+      ...(rename === undefined
+        ? []
+        : [
+            `/** An event is stored as \`<Context>.<Event>\` while another here has its name. */`,
+            `const RENAME_STORED = ${JSON.stringify(rename)};`,
+          ]),
+      ...(park.length === 0
+        ? []
+        : [
+            `/** Rows whose name two events have now. */`,
+            `const PARK_AMBIGUOUS = ${JSON.stringify(park)};`,
+          ]),
+    ],
+    steps: [
+      ...(rename === undefined ? [] : [`      await ${run("RENAME_STORED").run};`]),
+      ...(park.length === 0
+        ? []
+        : [
+            `      for (const park of PARK_AMBIGUOUS) {`,
+            `        for (const row of ${run("park").rows}) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...row });`,
+            `      }`,
+          ]),
+    ],
+  };
+}
+
 /** The relay: one row per transaction, claimed with the plan's per-key pick
  *  (`deliveryPickSql`), delivered inside a savepoint to the one listener or
  *  channel the row names, and marked done in the same transaction — so a
@@ -494,18 +548,6 @@ function relayIsolations(
  *  transaction (a level is fixed when a transaction begins), so that pick ends
  *  without delivering and the one row is re-claimed by id in a transaction
  *  opened at the level, where it is delivered and settled the same way. */
-const settleNamesConst = (statements: readonly string[]): string[] => [
-  `/** An event has its context in its name while another here has the same one: rows`,
-  ` *  stored before that changed get the name it has now. */`,
-  `const SETTLE_STORED_NAMES = ${JSON.stringify(statements)};`,
-];
-
-const settleStoredNames = (settled: string): string[] => [
-  `      for (const settle of SETTLE_STORED_NAMES) {`,
-  `        for (const row of ${settled}) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...row });`,
-  `      }`,
-];
-
 function emitDeliveryRelay(
   tables: SystemTables,
   carriesOrigin: boolean,
@@ -516,7 +558,7 @@ function emitDeliveryRelay(
   /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
   tenantBound: ReadonlyMap<string, string>,
   /** The statements for the rows stored under another name of their event. */
-  settleNames: readonly string[],
+  settling: Settling,
 ): string[] {
   const out: string[] = [];
   out.push(`type OutboxClaim = {`);
@@ -530,7 +572,7 @@ function emitDeliveryRelay(
   out.push(``);
   out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1", tables))};`);
   out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql(tables))};`);
-  if (settleNames.length > 0) out.push(...settleNamesConst(settleNames));
+  out.push(...settling.consts);
   const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
   if (pinned.length > 0) {
     out.push(
@@ -655,8 +697,7 @@ function emitDeliveryRelay(
     ),
   );
   out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
-  if (settleNames.length > 0)
-    out.push(...settleStoredNames(`(await db.execute(${T.sql}.raw(settle))).rows`));
+  out.push(...settling.steps);
   out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
   out.push(`        let halted: unknown;`);
   out.push(`        let more = true;`);
@@ -736,7 +777,7 @@ function emitMikroOutboxMachinery(
   redeliver: (indent: string) => string[],
   settles: boolean,
   /** The statements for the rows stored under another name of their event. */
-  settleNames: readonly string[],
+  settling: Settling,
 ): string[] {
   const ROW = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
   const [settle, settled] = settlingUnit(settles);
@@ -789,7 +830,8 @@ function emitMikroOutboxMachinery(
     `  };`,
     `}`,
     ``,
-    ...(settleNames.length === 0 ? [] : [...settleNamesConst(settleNames), ``]),
+    ...settling.consts,
+    ...(settling.consts.length > 0 ? [""] : []),
     `export function startOutboxRelay(`,
     `  db: ${TT.EntityManager},`,
     `  inner: ${TT.DomainEventDispatcher},`,
@@ -807,9 +849,7 @@ function emitMikroOutboxMachinery(
     `    try {`,
     `      const em = db.fork();`,
     ...outboxPurgeStep(`em.nativeDelete(${ROW}, { dispatchedAt: { $lt: cutoff } })`),
-    ...(settleNames.length === 0
-      ? []
-      : settleStoredNames(`await em.getConnection().execute(settle)`)),
+    ...settling.steps,
     // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
     // transaction, exactly like the drizzle relay above.
     `      let halted: unknown;`,

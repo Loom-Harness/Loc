@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { inboxConsumerKey } from "../../src/ir/plan/consumer-inbox.js";
-import { settleStoredNamesSql, storedNames } from "../../src/ir/plan/delivery.js";
+import { parkAmbiguousSql, renameStoredSql, storedNames } from "../../src/ir/plan/delivery.js";
 import { sharedNames, withSharedNames } from "../../src/ir/plan/shared-names.js";
 import { unionReturn, variantTag } from "../../src/ir/stdlib/unions.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -200,8 +200,8 @@ describe("a row stored under the other name of its event", () => {
       { event: "Placed", destination: "Sales/fold/Deals.Placed", to: ["Sales.Placed"] },
       { event: "Placed", destination: "Sales/fold/Bills.Placed", to: ["Billing.Placed"] },
     ]);
-    const [sql, ...rest] = settleStoredNamesSql(names, tables);
-    expect(rest).toEqual([]);
+    const sql = renameStoredSql(names, tables);
+    expect(parkAmbiguousSql(names, tables)).toEqual([]);
     expect(sql).toContain("('Placed', 'Sales.Placed', 'Sales/fold/Deals.Placed'::text)");
     expect(sql).not.toContain("dead_at");
   });
@@ -214,8 +214,8 @@ describe("a row stored under the other name of its event", () => {
         two,
       );
       expect(names.map((n) => n.to)).toEqual([heard]);
-      const [sql, ...rest] = settleStoredNamesSql(names, tables);
-      expect(rest).toEqual([]);
+      const [sql, ...rest] = parkAmbiguousSql(names, tables);
+      expect([rest, renameStoredSql(names, tables)]).toEqual([[], undefined]);
       expect(sql).toContain("set dead_at = now()");
       expect(sql).not.toContain("set type");
     }
@@ -227,8 +227,9 @@ describe("a row stored under the other name of its event", () => {
       [context("Sales", "Placed")],
     );
     expect(names).toEqual([{ event: "Sales.Placed", to: ["Placed"] }]);
-    const [sql] = settleStoredNamesSql(names, tables);
-    expect(sql).toContain("(values ('Sales.Placed', 'Placed')) m(was, event)");
+    expect(renameStoredSql(names, tables)).toContain(
+      "(values ('Sales.Placed', 'Placed')) m(was, event)",
+    );
   });
 
   it("is never of an event no context declares", () => {
