@@ -350,7 +350,6 @@ loom.projection-abstract-source-unsupported
 loom.projection-accumulate-optional
 loom.projection-aggregate-arity
 loom.projection-aggregate-type-mismatch
-loom.projection-aggregate-unordered
 loom.projection-columnless-source
 loom.projection-cross-context-source-unsupported
 loom.projection-document-source-capability-filtered
