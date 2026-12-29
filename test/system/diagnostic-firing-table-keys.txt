@@ -326,6 +326,9 @@ loom.param-default-unsupported
 loom.parameter-default-type-mismatch
 loom.parse-error
 loom.part-get-placement
+loom.part-operation-call
+loom.part-operation-emit
+loom.part-operation-event-sourced
 loom.part-write-lost
 loom.partnership-no-tenancy
 loom.partnership-not-bound

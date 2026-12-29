@@ -25,6 +25,7 @@ system PartWriteGates {
           operation pay(s: int) { sal := s }
           operation clear() { sal := 0 }
           operation carry() { pay(qty) }
+          operation noted(): string { return note }
         }
         entity Pick { line: Line id mask unless currentUser.role == hr }
         operation fill(note: string) {
@@ -56,6 +57,7 @@ system PartWriteGates {
         operation pay(line: Line id, sal: int) { let l = lines.get(line)  l.pay(sal) }
         operation wipe(line: Line id) { let l = lines.get(line)  l.clear() }
         operation payAll(sal: int) { for l in lines { l.pay(sal) } }
+        operation noteOf(line: Line id): string { let l = lines.get(line)  return l.noted() }
         operation carry(qty: int) { for l in lines { l.carry()  for k in lines { k.count(qty) } } }
 
         // The part a masked id names.
@@ -112,6 +114,7 @@ system PartWriteGates {
 
     as { id: "s", role: "staff" }
     A.countBy(id: t.id, line: line.id, qty: 5)
+    expect(A.noteOf(id: t.id, line: line.id)).toBe("mine")
     expect(A.payTeam(id: t.id, line: line.id, sal: 1)).toThrow(403)
     expect(A.wipeTeam(id: t.id, line: line.id)).toThrow(403)
     expect(A.payAll(id: t.id, sal: 1)).toThrow(403)

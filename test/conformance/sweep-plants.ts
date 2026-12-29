@@ -200,6 +200,33 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     ],
   },
   {
+    name: "a masked field written through a part operation without its gate",
+    model: "part-write-gates",
+    app: "d",
+    finding: "mask write Team.Line.sal POST /api/teams/{id}/pay",
+    edits: [
+      {
+        file: "c/team.gates.ts",
+        find: 'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "hr")) as boolean)) throw new ForbiddenError("Forbidden: mask unless — only a caller who can read Line.sal may change it");',
+        replace: "",
+        everywhere: true,
+      },
+    ],
+  },
+  {
+    name: "a masked field answered through the result of a part operation",
+    model: "part-write-gates",
+    app: "d",
+    finding: "mask read Team.Line.sal POST /api/teams/{id}/note_of",
+    edits: [
+      {
+        file: "c/team.ts",
+        find: "    return this._note;",
+        replace: "    return String(this._sal);",
+      },
+    ],
+  },
+  {
     name: "a called operation's gate skipped at the call",
     model: "called-operation-gates",
     app: "d",

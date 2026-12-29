@@ -187,7 +187,12 @@ function carries(field: FieldIR | undefined, pred: ExprIR): boolean {
   return conjunctsOf(pred).every((t) => own.has(exprKey(t)));
 }
 
-const unitOf = (b: Body): string => b.source.split("/").slice(1).join(".");
+/** A part's operation goes by its part, as the bodies that call it name it (`Line.pay`). */
+const unitOf = (b: Body): string =>
+  b.source
+    .split("/")
+    .slice(b.kind === "part-operation" ? 2 : 1)
+    .join(".");
 
 /** The entity, projection or workflow a body's own members belong to. */
 function ownerOf(b: Body): string | undefined {
