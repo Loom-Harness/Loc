@@ -83,7 +83,7 @@ function onMikroorm(model) {
 
 async function runOn(persistence) {
   const checks = [];
-  // Drizzle has two roles, the audit store, and an outbox for in-process listeners.
+  // Drizzle has two roles and the audit store.
   const twoRoles = persistence === "drizzle";
   const check = (name, ok, detail) => checks.push({ name: `${persistence}: ${name}`, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), "loom-ops-jobs-"));
@@ -242,7 +242,7 @@ async function runOn(persistence) {
 
     // Close, and let the relay settle the closing's own events.
     await as("ann", A1)("POST", `/api/orgs/${A1}/close`, {});
-    for (let i = 0; twoRoles && i < 200; i++) {
+    for (let i = 0; i < 200; i++) {
       if ((await client.query("select 1 from d.__outbox where dispatched_at is null")).rows.length === 0) break;
       await sleep(50);
     }
@@ -271,7 +271,7 @@ async function runOn(persistence) {
     const line = purge.events.find((e) => e.event === "tenant_purged");
     const purged = byTable(line?.rows);
     const parts = ["people.line", "people.remark", "people.page_tags", "people.shelf_pinned"];
-    const expected = [...(twoRoles ? ["d.__outbox"] : []), "d.__upload", "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.provenance_records", "people.shelves", ...parts];
+    const expected = ["d.__outbox", "d.__upload", "people.accounts", "people.drafts", "people.folders", "people.members", "people.pages", "people.partners", "people.provenance_records", "people.shelves", ...parts];
     check("run again, it deletes what was planned, table by table",
       purge.status === 0 && expected.every((t) => purged[t] > 0) && same(line.rows, planned?.rows), { purge, planned });
     const after = await dump();
@@ -331,6 +331,29 @@ async function runOn(persistence) {
     const now = await dump();
     check("only audit entries and access records older than the retention go",
       audit.status === 0 && only && Object.keys(counts).length === aged.length && Object.keys(rest).every((t) => aged.some(([a]) => a === t) || same(rest[t], now[t])), { audit, totals });
+
+    // The parked deliveries of no tenant.  The server runs, so its relay may park a
+    // retried one again: a retry is seen by the old park time being gone.
+    const park = async (tenant) =>
+      (await client.query(
+        "insert into d.__outbox (id, type, payload, attempts, message_id, kind, destination, order_key, tenant, occurred_at, dead_at, last_error) values (gen_random_uuid(), 'Gone', '{\"secret\":1}', 5, gen_random_uuid(), 'effect', 'nobody', 'k', $1, '2020-01-01', '2020-01-02', 'why') returning id::text as id",
+        [tenant],
+      )).rows[0].id;
+    const [back, away, owned] = [await park(null), await park(null), await park(A2)];
+    const parkedAt = async (id) => (await client.query("select dead_at::text as at from d.__outbox where id = $1", [id])).rows[0]?.at;
+    const old = await parkedAt(back);
+    const list = job("dead-letters", ["list"]);
+    const mine = list.events.filter((e) => [back, away, owned].includes(e.id));
+    check("the parked deliveries of no tenant are listed, without their payload",
+      list.status === 0 && same(mine.map((e) => e.id).sort(), [back, away].sort()) && mine.every((e) => e.attempts === 5 && e.reason === "why" && e.event === "Gone") && !list.events.some((e) => JSON.stringify(e).includes("secret")), list);
+    const unsure = job("dead-letters", ["discard", away]);
+    check("nothing is discarded without --confirm", unsure.status === 1 && (await parkedAt(away)) !== undefined, unsure);
+    const discarded = job("dead-letters", ["discard", away, "--confirm"]);
+    check("discard deletes the one named", discarded.status === 0 && (await parkedAt(away)) === undefined && (await parkedAt(back)) === old, discarded);
+    const retried = job("dead-letters", ["retry", back, "--confirm"]);
+    check("retry gives the one named back to the relay", retried.status === 0 && (await parkedAt(back)) !== old, retried);
+    const others = [job("dead-letters", ["retry", owned, "--confirm"]), job("dead-letters", ["discard", owned, "--confirm"])];
+    check("a tenant's own is not the operator's to retry or discard", others.every((r) => r.status === 1) && (await parkedAt(owned)) === old, others);
   } catch (err) {
     check("harness", false, `${err instanceof Error ? err.stack : err}\n${err?.stdout ?? ""}${err?.stderr ?? ""}\n${log.slice(-2000)}`);
   } finally {

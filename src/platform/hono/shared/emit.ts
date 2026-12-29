@@ -2974,7 +2974,7 @@ export function generateTypeScriptForContexts(
     if (jobs.tenant || jobs.aged.length > 0)
       writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
     if (jobs.parkedIn) {
-      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn, jobs.persistence));
       out.set(NODE_FILES.deadLettersJob, renderParkedJob());
     }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
