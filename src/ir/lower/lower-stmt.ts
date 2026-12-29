@@ -21,6 +21,7 @@ import {
   isBoundedContext,
   isEmitStmt,
   isEventDecl,
+  isForStmt,
   isIfStmt,
   isLetStmt,
   isMatchExpr,
@@ -39,6 +40,7 @@ import { upperFirst } from "../../util/naming.js";
 import { findVerb } from "../resource-verbs.js";
 import { typeKey, variantTag as unionVariantTag } from "../stdlib/unions.js";
 import type { ExprIR, PathIR, ReturnVariantIR, StmtIR, TypeIR } from "../types/loom-ir.js";
+import { isPartGet } from "../util/collection-op-site.js";
 import { enumArms } from "./lower-enum-match.js";
 import {
   ambientResourceKind,
@@ -57,6 +59,7 @@ import {
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
+import { assignTarget, partReferencePath, walkedPartPath } from "./lower-part-write.js";
 import {
   cstText,
   type Env,
@@ -182,10 +185,29 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // promotes: `let z: long = 1`).
     const t = stmt.type ? lowerType(stmt.type, env) : passType(stmt.expr, env);
     const expr = stmt.type ? lowerExprAsDeclared(stmt.expr, t, env) : lowerExpr(stmt.expr, env);
-    const next = withLocal(env, stmt.name, "let", t);
+    const partPath = isPartGet(expr) ? partReferencePath(expr, env) : undefined;
+    const next = withLocal(env, stmt.name, "let", t, partPath ? { partPath } : undefined);
     return {
       stmt: { kind: "let", name: stmt.name, expr, type: t },
       envAfter: next,
+    };
+  }
+  if (isForStmt(stmt)) {
+    const iterable = lowerExpr(stmt.iterable, env);
+    const list = passType(stmt.iterable, env);
+    // `loom.for-not-list` refuses anything else.
+    const elementType = list.kind === "array" ? list.element : list;
+    const partPath = walkedPartPath(iterable, elementType, env);
+    const row = withLocal(env, stmt.var, "let", elementType, partPath ? { partPath } : undefined);
+    return {
+      stmt: {
+        kind: "for-each",
+        var: stmt.var,
+        iterable,
+        elementType,
+        body: lowerStatements(stmt.body, row),
+      },
+      envAfter: env,
     };
   }
   if (isMatchStmt(stmt)) {
@@ -611,11 +633,12 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         envAfter: env,
       };
     }
-    const path: PathIR = { segments: [lv.head, ...lv.tail] };
-    if (stmt.op !== ":=" && stmt.value && (env.aggregate || env.workflow) && !lv.tail.length) {
+    const path = assignTarget(lv, env);
+    const counts = lv.tail.length === 0 ? env.aggregate || env.workflow : path.into;
+    if (stmt.op !== ":=" && stmt.value && counts) {
       const type = passType(lv, env);
       if (type.kind !== "array")
-        return { stmt: ownSum(stmt, stmt.value, type, env), envAfter: env };
+        return { stmt: ownSum(stmt, stmt.value, path, type, env), envAfter: env };
     }
     const prov = provSiteFor(path, stmt.value, stmt, env, stmt.op);
     if (stmt.op === ":=") {
@@ -666,7 +689,7 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
  *  checks. */
 export function ownSumValue(
   value: Expression,
-  name: string,
+  left: ExprIR,
   op: "+" | "-",
   type: TypeIR,
   env: Env,
@@ -678,7 +701,7 @@ export function ownSumValue(
   return {
     kind: "binary",
     op,
-    left: { kind: "ref", name, refKind: "this-prop", type },
+    left,
     right,
     leftType: type,
     rightType: promoted ? type : written,
@@ -686,26 +709,36 @@ export function ownSumValue(
   };
 }
 
-/** `n += v` / `n -= v` on a scalar member of an aggregate or a workflow: the
- *  assignment `n := n + v`, so every reader of an assignment (a write gate, a
- *  mask, provenance, a backend's statement table) sees the one form. */
+/** `n += v` / `n -= v` on a scalar member of an aggregate, one of its parts or a
+ *  workflow: the assignment `n := n + v`, so every reader of an assignment (a
+ *  write gate, a mask, provenance, a backend's statement table) sees the one form. */
 function ownSum(
   stmt: AssignOrCallStmt,
   value: Expression,
+  target: PathIR,
   type: TypeIR,
   env: Env,
 ): Extract<StmtIR, { kind: "assign" }> {
-  const name = stmt.target.head;
   const op = stmt.op === "+=" ? "+" : "-";
-  const target: PathIR = { segments: [name] };
+  const { into } = target;
+  const left: ExprIR = into
+    ? {
+        kind: "member",
+        receiver: into.ref,
+        member: into.member,
+        receiverType: { kind: "entity", name: into.part, declKind: "part" },
+        memberType: type,
+      }
+    : { kind: "ref", name: stmt.target.head, refKind: "this-prop", type };
   // The write's rule is the whole sum: `n += q` and `n -= q` are two rules.
   const text = isBinaryChain(value) ? `(${cstText(value)})` : cstText(value);
+  const written = [stmt.target.head, ...stmt.target.tail].join(".");
   return {
     kind: "assign",
     target,
-    value: ownSumValue(value, name, op, type, env),
+    value: ownSumValue(value, left, op, type, env),
     targetType: type,
-    prov: provSiteFor(target, value, stmt, env, ":=", { op, text: `${name} ${op} ${text}` }),
+    prov: provSiteFor(target, value, stmt, env, ":=", { op, text: `${written} ${op} ${text}` }),
   };
 }
 

@@ -31,6 +31,7 @@
 // schemathesis' `status_code_conformance` reads with the same suspicion).
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { elixirOperationsAt } from "../_helpers/elixir-openapi-ops.js";
 import { generateSystemFiles, generateSystemFilesOnBackends } from "../_helpers/generate.js";
 import { javaDocumentedRoutes } from "../_helpers/java-openapi-annotations.js";
@@ -119,7 +120,7 @@ async function fileMatching(re: RegExp): Promise<string> {
 const statuses = {
   /** Hono: a `createRoute({ … responses: { 204: …, 400: … } })` block. */
   async node(routeFile: RegExp, path: string, method?: string): Promise<number[]> {
-    const src = await fileMatching(routeFile);
+    const src = writeOutRefusals(await fileMatching(routeFile));
     const at = method
       ? src.indexOf(`method: "${method}",\n      path: "${path}"`)
       : src.indexOf(`path: "${path}"`);

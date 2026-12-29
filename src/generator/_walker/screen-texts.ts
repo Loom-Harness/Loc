@@ -397,6 +397,12 @@ export function withScreenTexts(ui: UiIR): {
           statements(s.thenBody, site);
           statements(s.elseBody ?? [], site);
           break;
+        case "for-each": {
+          value(s.iterable, site);
+          const scope = new Map([...site.scope, [s.var, null] as const]);
+          statements(s.body, { ...site, scope });
+          break;
+        }
         case "precondition":
         case "requires":
         case "expression":

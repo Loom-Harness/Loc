@@ -83,8 +83,9 @@ describe("Hono/Drizzle event-sourcing emission (persistedAs: eventLog)", () => {
   it("makes a command emit record-and-fold (push + _apply)", async () => {
     const domain = nodeFile(await generate(), "domain/account.ts")!;
     // The deposit body's emit pushes the event AND folds it via _apply.
+    expect(domain).toContain('this._raise({ type: "Deposited", account: this._id, amount });');
     expect(domain).toMatch(
-      /const event: Events\.DomainEvent = \{ type: "Deposited", account: this\._id, amount: amount \};\s*this\._events\.push\(event\);\s*this\._apply\(event\);/,
+      /private _raise\(ev: Events\.DomainEvent\): void \{\s*this\._events\.push\(ev\);\s*this\._apply\(ev\);/,
     );
     // The fold itself mutates state (balance := balance + e.amount).
     expect(uncheckedInt(domain)).toContain("this._balance = this._balance + e.amount;");

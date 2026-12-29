@@ -39,6 +39,7 @@ import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { type ChildTable, type ChildTableWrites, childTableWrites } from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
@@ -61,7 +62,6 @@ import {
   projectFieldEntries,
   projectionObject,
   provColumnEntries,
-  valueCollectionRows,
 } from "../repository-save-builder.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
@@ -112,10 +112,8 @@ const N = DOMAIN_NAMES.ts;
 // `Id[]` reference-collection associations (many-to-many pivot tables).  The
 // domain aggregate carries the collection as a bare `<field>` in `_rehydrate`
 // (hydrateRootExpr emits `${f.name}`), so each read loads the target-id list
-// from the pivot table into that local; the save does a full-list replace (set
-// semantics — delete every owner row, insert the current list).  Mirrors the
-// drizzle join-table path; the aggregate delete also clears the owner's pivot
-// rows.
+// from the pivot table into that local; the save writes the pairs that differ
+// (`child-rows.ts`).  The aggregate delete also clears the owner's pivot rows.
 // ---------------------------------------------------------------------------
 
 /** Bulk-load lines: each association → a `<field>ByOwner` map keyed by owner
@@ -168,24 +166,6 @@ function assocInlineLoadLines(
     const oc = joinColumnName(a.ownerFk);
     const tc = joinColumnName(a.targetFk);
     return `${indent}const ${storedLocal(a.fieldName)} = (await ${emVar}.find(${jc}, { ${oc}: ${ownerIdExpr} }, { orderBy: { ${tc}: "asc" } })).map((jr) => ${T.Ids}.${a.targetAgg}Id(jr.${tc}));`;
-  });
-}
-
-/** Full-list-replace save of every association's pivot rows (set semantics). */
-
-function assocSaveLines(agg: EnrichedAggregateIR, emVar: string, indent: string): string[] {
-  return (agg.associations ?? []).flatMap((a) => {
-    const jc = rowRef(joinRowClassOf(a));
-    const oc = joinColumnName(a.ownerFk);
-    const tc = joinColumnName(a.targetFk);
-    return [
-      `${indent}// Full-list replace of the '${a.fieldName}' reference set.`,
-      `${indent}await ${emVar}.nativeDelete(${jc}, { ${oc}: aggregate.id as string });`,
-      // `X id[]` is a set: an id given twice is one join row, as on drizzle.
-      `${indent}for (const t of new globalThis.Set(aggregate.${a.fieldName})) {`,
-      `${indent}  await ${emVar}.insert(${jc}, { ${oc}: aggregate.id as string, ${tc}: t as string });`,
-      `${indent}}`,
-    ];
   });
 }
 
@@ -468,96 +448,37 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
   );
 }
 
-/** Diff-sync each containment's child rows on save: delete the rows the owner no
- *  longer holds, upsert the current set (id is the PK), each in one statement per
- *  batch whatever the number of rows, then RECURSE into each
- *  part's own nested containments keyed by that part instance's id.  The
- *  MikroORM analogue of the drizzle `syncContain`: the locals are named after the
- *  part and numbered for `spellLocals`, and a NESTED part's `parentId`
- *  is stamped from tree position (the enclosing loop variable's id) rather than
- *  the object's own — a freshly-built nested part has no reliable parentId. */
-
-function containSaveLines(
-  agg: EnrichedAggregateIR,
-  ctx: EnrichedBoundedContextIR,
-  emVar: string,
-  indent: string,
-): string[] {
-  let syncs = 0;
-  const sync = (
-    containments: readonly ContainmentIR[],
-    ownerExpr: string,
-    ownerIdExpr: string,
-    ind: string,
-    depth: number,
-  ): string[] =>
-    containments.flatMap((c) => {
-      const part = partForContainment(agg, c);
-      if (!part) return [];
-      const prow = partRow(part.name);
-      const nth = syncs++;
-      const existing = `__existing${N.type(c.name)}__${nth}`;
-      const currentIds = `__current${part.name}Ids__${nth}`;
-      const loopVar = `__${N.stem(part.name)}__${nth}`;
-      const removed = `__removed${part.name}Ids__${nth}`;
-      const itemsRef = c.collection
-        ? `${ownerExpr}.${N.prop(c.name)}`
-        : `(${ownerExpr}.${N.prop(c.name)} ? [${ownerExpr}.${N.prop(c.name)}] : [])`;
-      // Root-level part keeps its own `parentId`; a nested part FKs to the
-      // enclosing loop variable's id (tree position).
-      const parentIdExpr = depth === 0 ? undefined : `${ownerExpr}.id as string`;
-      const perChild = [
-        ...mikroValueCollectionSyncLines(
-          part,
-          loopVar,
-          `${loopVar}.id as string`,
-          emVar,
-          `${ind}  `,
-          ctx,
-          true,
-        ),
-        ...sync(part.contains, loopVar, `${loopVar}.id as string`, `${ind}  `, depth + 1),
-      ];
-      return [
-        `${ind}// Full child sync of the '${c.name}' containment.`,
-        `${ind}const ${existing} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${ind}const ${currentIds} = new globalThis.Set(${itemsRef}.map((e) => e.id as string));`,
-        `${ind}const ${removed} = ${existing}.filter((r) => !${currentIds}.has(r.id)).map((r) => r.id);`,
-        `${ind}if (${removed}.length > 0) await ${emVar}.nativeDelete(${prow}, { id: { $in: ${removed} } });`,
-        // Every child in one upsert (`upsertMany` splits a long list itself), then
-        // each child's own rows.
-        `${ind}if (${currentIds}.size > 0) await ${emVar}.upsertMany(${prow}, ${itemsRef}.map((${loopVar}) => (${partProjection(part, loopVar, ctx, parentIdExpr)})));`,
-        ...(perChild.length > 0
-          ? [`${ind}for (const ${loopVar} of ${itemsRef}) {`, ...perChild, `${ind}}`]
-          : []),
-      ];
-    });
-  return sync(agg.contains ?? [], "aggregate", "aggregate.id as string", indent, 0);
-}
-
-/** Replace each value-object collection of `owner` (the root or an entity
- *  part) in its child table: delete the owner's rows, then insert the current
- *  list with its ordinals — the rows `valueCollectionRows` derives for both node
- *  adapters. */
-function mikroValueCollectionSyncLines(
-  owner: { name: string; fields: readonly FieldIR[] },
-  ownerExpr: string,
-  ownerIdExpr: string,
-  emVar: string,
-  indent: string,
-  ctx: EnrichedBoundedContextIR,
-  isPart = false,
-): string[] {
-  return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
-    ({ vc, list, items, rowFields }) => {
-      const cls = rowRef(valueCollectionRowClassOf(vc));
-      return [
-        `${indent}await ${emVar}.nativeDelete(${cls}, { parentId: ${ownerIdExpr} });`,
-        `${indent}const ${list} = ${items} ?? [];`,
-        `${indent}if (${list}.length > 0) await ${emVar}.insertMany(${cls}, ${list}.map((e, i) => ({ ${rowFields} })));`,
-      ];
+/** The statements of the tables below the root on MikroORM (`child-rows.ts`). */
+function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
+  const rowOf = (table: ChildTable): string =>
+    table.kind === "part"
+      ? partRow(table.part.name)
+      : rowRef(
+          table.kind === "values"
+            ? valueCollectionRowClassOf(table.list)
+            : joinRowClassOf(table.assoc),
+        );
+  const ownerColumn = (table: ChildTable): string =>
+    table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId";
+  return {
+    partRow: (part, varExpr, parentId) => partProjection(part, varExpr, ctx, parentId),
+    stored: (table, owners) => {
+      const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
+      const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
+      return `await em.find(${rowOf(table)}, { ${ownerColumn(table)}: ${owner} }${order})`;
     },
-  );
+    remove: (table, ids) => {
+      const where =
+        table.kind === "refs"
+          ? `${ownerColumn(table)}: aggregate.id as string, ${table.by}`
+          : table.kind === "part"
+            ? "id"
+            : "parentId";
+      return `await em.nativeDelete(${rowOf(table)}, { ${where}: { $in: ${ids} } });`;
+    },
+    write: (table, rows) =>
+      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows});`,
+  };
 }
 
 /** Recursive cascade-delete of a subtree of contained child rows.  The
@@ -1076,16 +997,7 @@ export function renderMikroRepository(
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
-      ...(hasAssocs ? assocSaveLines(agg, "em", "    ") : []),
-      ...(hasContains ? containSaveLines(agg, ctx, "em", "    ") : []),
-      ...mikroValueCollectionSyncLines(
-        agg,
-        "aggregate",
-        "aggregate.id as string",
-        "em",
-        "    ",
-        ctx,
-      ),
+      ...childTableWrites(agg, ctx, mikroChildWrites(ctx), "    "),
     ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,

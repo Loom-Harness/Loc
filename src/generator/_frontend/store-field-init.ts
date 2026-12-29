@@ -20,6 +20,7 @@ import { diagMessage } from "../../diagnostics/messages.js";
 import type { ExprIR, StateFieldIR } from "../../ir/types/loom-ir.js";
 import { storeInitNonConstant } from "../../ir/util/store-init.js";
 import { nullishOperand } from "../_expr/coalesce.js";
+import { FRONTEND_DECIMAL } from "../_expr/js-decimal.js";
 import { jsLongConvert, jsLongLiteral } from "../_expr/js-long.js";
 import { defaultInitForJs } from "../_walker/js-target-helpers.js";
 
@@ -33,8 +34,8 @@ import { defaultInitForJs } from "../_walker/js-target-helpers.js";
  *
  *  No per-frontend renderer is needed: this subset is plain JS operator syntax,
  *  identical on react / vue / svelte / angular. */
-function renderStoreInit(e: ExprIR, field: string, inRecord = false): string {
-  const r = (x: ExprIR): string => renderStoreInit(x, field, inRecord);
+function renderStoreInit(e: ExprIR, field: string, decimal: string, inRecord = false): string {
+  const r = (x: ExprIR): string => renderStoreInit(x, field, decimal, inRecord);
   switch (e.kind) {
     case "literal":
       if (e.lit === "string") return JSON.stringify(e.value);
@@ -43,7 +44,7 @@ function renderStoreInit(e: ExprIR, field: string, inRecord = false): string {
       if (e.lit === "long") return jsLongLiteral(e.value);
       // The caller constructs a money field's value; one inside a value object is
       // constructed here.
-      if (e.lit === "money" && inRecord) return `new Decimal(${JSON.stringify(e.value)})`;
+      if (e.lit === "money" && inRecord) return `new ${decimal}(${JSON.stringify(e.value)})`;
       return e.value;
     case "list":
       return `[${e.elements.map(r).join(", ")}]`;
@@ -69,7 +70,7 @@ function renderStoreInit(e: ExprIR, field: string, inRecord = false): string {
       break;
     case "call": {
       if (e.callKind !== "value-object-ctor") break;
-      const value = (a: ExprIR): string => renderStoreInit(a, field, true);
+      const value = (a: ExprIR): string => renderStoreInit(a, field, decimal, true);
       return `{ ${e.args.map((a, i) => `${e.argNames?.[i]}: ${value(a)}`).join(", ")} }`;
     }
     // Not constants: refused by `loom.store-init-not-constant`.
@@ -105,12 +106,12 @@ function renderStoreInit(e: ExprIR, field: string, inRecord = false): string {
  *  rather than assigned raw (a bare number is a TS2322 against the
  *  `Decimal`-typed slot): a literal by its exact text, any other constant by
  *  its computed value. */
-export function storeFieldInitJs(field: StateFieldIR): string {
-  if (field.init === undefined) return defaultInitForJs(field.type);
-  const init = renderStoreInit(field.init, field.name);
+export function storeFieldInitJs(field: StateFieldIR, decimal: string = FRONTEND_DECIMAL): string {
+  if (field.init === undefined) return defaultInitForJs(field.type, decimal);
+  const init = renderStoreInit(field.init, field.name, decimal);
   if (field.type.kind === "primitive" && field.type.name === "money") {
     const literal = field.init.kind === "literal" ? JSON.stringify(init) : init;
-    return `new Decimal(${literal})`;
+    return `new ${decimal}(${literal})`;
   }
   return init;
 }

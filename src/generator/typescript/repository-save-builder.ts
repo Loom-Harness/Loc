@@ -20,20 +20,16 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
-import {
-  isValueCollectionType,
-  type ValueCollectionIR,
-  valueCollectionsFor,
-} from "../../ir/util/value-collections.js";
+import { isValueCollectionType } from "../../ir/util/value-collections.js";
 import { builtinDescriptor, runtimeTableStore } from "../../util/builtin-aggregates.js";
 import { lines } from "../../util/code-builder.js";
 import { nestedKey } from "../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
 import { PERSISTED_NAME } from "../../util/save-precondition.js";
-import { jsGlobal } from "../_imports/ts.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
+import { type ChildTable, type ChildTableWrites, childTableWrites } from "./child-rows.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { appendsMayRaise, observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
@@ -46,7 +42,6 @@ import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
 import { domainClassType } from "./render-module-expr.js";
-import { associationsOf } from "./repository-associations-builder.js";
 import { storedRowRead } from "./repository-find-builder.js";
 import {
   drizzleKindPredicate,
@@ -70,190 +65,63 @@ const N = DOMAIN_NAMES.ts;
 /** Who the rows of a save are stamped with. */
 export const STAMP = `${T.stampedBy}(this.#work.caller)`;
 
-/** The rows each value-object collection of `owner` (the aggregate root or an
- *  entity part) writes to its child table: per collection, the list local, the
- *  owner's list it reads, and the row object over one element `e` at index `i`
- *  (`parentId`, `ordinal`, the element's leaf props).  Both node adapters
- *  render their writes from these rows.  A part's lists are named for their
- *  child table, so a part's `tags` never shadows the root's. */
-export function valueCollectionRows(
-  owner: { name: string; fields: readonly FieldIR[] },
-  ownerExpr: string,
-  ownerIdExpr: string,
-  ctx: BoundedContextIR,
-  isPart = false,
-): { vc: ValueCollectionIR; list: string; items: string; rowFields: string }[] {
-  return valueCollectionsFor(owner).map((vc) => {
-    const vo = findValueObjectInScope(ctx, vc.voName);
-    const voEntries = (vo?.fields ?? []).flatMap((vf) =>
-      projectValueEntries(vf.name, vf.type, `e.${N.prop(vf.name)}`, ctx, vf.optional, true),
-    );
-    const rowFields = [
-      `parentId: ${ownerIdExpr} as string`,
-      `ordinal: i`,
-      ...voEntries.map((en) => `${en.fieldName}: ${en.expr}`),
-    ].join(", ");
-    const list = isPart ? `${vc.tableConst}List` : `${vc.fieldName}List`;
-    const items = isPart ? `${ownerExpr}.${N.prop(vc.fieldName)}` : `${ownerExpr}.${vc.fieldName}`;
-    return { vc, list, items, rowFields };
-  });
-}
-
-/** Replace each value-object collection of `owner` wholesale: the elements are
- *  identity-less, so there is nothing to diff on.  Delete every child row for
- *  this owner, then re-insert the current list with its ordinals. */
-function valueCollectionSyncLines(
-  owner: { name: string; fields: readonly FieldIR[] },
-  ownerExpr: string,
-  ownerIdExpr: string,
-  indent: string,
-  ctx: BoundedContextIR,
-  isPart = false,
-): string[] {
-  return valueCollectionRows(owner, ownerExpr, ownerIdExpr, ctx, isPart).flatMap(
-    ({ vc, list, items, rowFields }) => [
-      "",
-      `${indent}await tx.delete(${T.schema}.${vc.tableConst}).where(${T.eq}(${T.schema}.${vc.tableConst}.parentId, ${ownerIdExpr}));`,
-      `${indent}const ${list} = ${items} ?? [];`,
-      `${indent}for (const __batch of ${T.batches}(${list}.map((e, i) => ({ ${rowFields} })))) {`,
-      `${indent}  await tx.insert(${T.schema}.${vc.tableConst}).values(__batch);`,
-      `${indent}}`,
-    ],
-  );
+/** The statements of the tables below the root on Drizzle (`child-rows.ts`). */
+function drizzleChildWrites(ctx: BoundedContextIR): ChildTableWrites {
+  const tableOf = (table: ChildTable): string =>
+    `${T.schema}.${
+      table.kind === "part"
+        ? tsTableConst(table.part.name)
+        : table.kind === "values"
+          ? table.list.tableConst
+          : joinTableConstName(table.assoc)
+    }`;
+  const ownerColumn = (table: ChildTable): string =>
+    `${tableOf(table)}.${table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId"}`;
+  return {
+    partRow: (part, varExpr, parentId) => entityProjection(part, varExpr, ctx, parentId),
+    stored: (table, owners) => {
+      const where = owners
+        ? `${T.inArray}(${ownerColumn(table)}, ${owners})`
+        : `${T.eq}(${ownerColumn(table)}, aggregate.id)`;
+      const order = table.kind === "values" ? `.orderBy(${tableOf(table)}.ordinal)` : "";
+      return `await tx.select().from(${tableOf(table)}).where(${where})${order}`;
+    },
+    remove: (table, ids) => {
+      const where =
+        table.kind === "refs"
+          ? `${T.and}(${T.eq}(${ownerColumn(table)}, aggregate.id), ${T.inArray}(${tableOf(table)}.${table.by}, ${ids}))`
+          : `${T.inArray}(${tableOf(table)}.${table.kind === "part" ? "id" : "parentId"}, ${ids})`;
+      return `await tx.delete(${tableOf(table)}).where(${where});`;
+    },
+    write: (table, rows) => {
+      const insert = `await tx.insert(${tableOf(table)}).values(${rows})`;
+      if (table.kind === "values") return `${insert};`;
+      return table.kind === "part"
+        ? `${insert}.onConflictDoUpdate({ target: ${tableOf(table)}.id, set: ${T.proposed}(${tableOf(table)}, ${rows}[0]!) });`
+        : `${insert}.onConflictDoNothing({ target: [${ownerColumn(table)}, ${tableOf(table)}.${table.by}] });`;
+    },
+  };
 }
 
 /** Inner body of the save db.transaction callback at 6-space indent.
  *  Extracted so the trace-on variant can re-indent and wrap it with the
- *  outer try/catch + tx_* logs.  Also the seam where `child_synced`
- *  trace lines (--trace) are injected per child upsert. */
+ *  outer try/catch + tx_* logs. */
 function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: boolean): string[] {
   // Under TPH the upsert targets the shared base table; non-TPH aggregates
   // resolve to their own table (byte-identical output).
   const tableName = repoTableName(agg, ctx);
-  // Diff-sync one containment level and RECURSE into each part's own nested
-  // containments.  `ownerExpr`/`ownerIdExpr` are the domain object holding this
-  // collection and its id — child rows are reconciled against the DB rows whose
-  // direct-parent FK (the Drizzle `.parentId`, mapped to `<direct-parent>_id`)
-  // equals it.  A SINGLE containment is treated as a 0-or-1 list (was dropped
-  // entirely before).  The loop variable is named after the
-  // part (`orderLine`, `orderLineRow`).
-  let syncs = 0;
-  const syncContain = (
-    c: (typeof agg.contains)[number],
-    ownerExpr: string,
-    ownerIdExpr: string,
-    indent: string,
-    depth: number,
-  ): string[] => {
-    const part = agg.parts.find((p) => p.name === c.partName);
-    if (!part) return [];
-    const childTable = tsTableConst(part.name);
-    const cap = N.type(c.name);
-    // Two containments may hold the same part, so the names are numbered here
-    // and settled by `spellLocals`.
-    const nth = syncs++;
-    const existingIds = `__existing${part.name}Ids__${nth}`;
-    const currentIds = `__current${part.name}Ids__${nth}`;
-    const removedIds = `__removed${part.name}Ids__${nth}`;
-    const loopVar = `__${N.stem(part.name)}__${nth}`;
-    // A collection is already an array; a single containment becomes a 0-or-1
-    // list so the same diff-sync (insert new / update existing / delete removed)
-    // applies uniformly.
-    const itemsRef = c.collection
-      ? `${ownerExpr}.${N.prop(c.name)}`
-      : `(${ownerExpr}.${N.prop(c.name)} ? [${ownerExpr}.${N.prop(c.name)}] : [])`;
-    const body = `${indent}  `;
-    return [
-      "",
-      `${indent}const existing${cap} = await tx.select({ id: ${T.schema}.${childTable}.id }).from(${T.schema}.${childTable}).where(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}));`,
-      `${indent}const ${existingIds} = new ${jsGlobal("Set")}(existing${cap}.map((r) => r.id));`,
-      `${indent}const ${currentIds} = new ${jsGlobal("Set")}(${itemsRef}.map((e) => e.id as string));`,
-      `${indent}const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
-      `${indent}if (${removedIds}.length > 0) {`,
-      `${indent}  await tx.delete(${T.schema}.${childTable}).where(${T.and}(${T.eq}(${T.schema}.${childTable}.parentId, ${ownerIdExpr}), ${T.inArray}(${T.schema}.${childTable}.id, ${removedIds})));`,
-      `${indent}}`,
-      // Every child in one upsert per batch, then each child's own rows.
-      `${indent}for (const __batch of ${T.batches}(${itemsRef}.map((${loopVar}) => (${entityProjection(part, loopVar, ctx, depth > 0 ? ownerIdExpr : undefined)})))) {`,
-      `${body}await tx.insert(${T.schema}.${childTable}).values(__batch).onConflictDoUpdate({ target: ${T.schema}.${childTable}.id, set: ${T.proposed}(${T.schema}.${childTable}, __batch[0]!) });`,
-      `${indent}}`,
-      ...perChild(part, { loopVar, existingIds, nth }, itemsRef, indent, depth),
-    ];
-  };
-  // What is written child by child after the upsert: the trace line, the
-  // child's value collections and its own containments.
-  const perChild = (
-    part: (typeof agg.parts)[number],
-    { loopVar, existingIds, nth }: { loopVar: string; existingIds: string; nth: number },
-    itemsRef: string,
-    indent: string,
-    depth: number,
-  ): string[] => {
-    const body = `${indent}  `;
-    const action = `__${N.stem(part.name)}Action__${nth}`;
-    const inner = [
-      // Classified against the ids read before the upsert: insert or update
-      // without a second round-trip.
-      ...(emitTrace
-        ? [
-            `${body}const ${action} = ${existingIds}.has(${loopVar}.id as string) ? "update" : "insert";`,
-            `${body}${renderHonoStoreLogCall("childSynced", `parent: "${agg.name}", part: "${part.name}", id: ${loopVar}.id as string, action: ${action}`)}`,
-          ]
-        : []),
-      // This part's own value-object collections, keyed by this child's id.
-      ...valueCollectionSyncLines(part, loopVar, `${loopVar}.id`, body, ctx, true),
-      // Recurse: this part's OWN nested containments, keyed by this child's id.
-      ...part.contains.flatMap((nested) =>
-        syncContain(nested, loopVar, `${loopVar}.id`, body, depth + 1),
-      ),
-    ];
-    return inner.length === 0
-      ? []
-      : [`${indent}for (const ${loopVar} of ${itemsRef}) {`, ...inner, `${indent}}`];
-  };
-  const containBlocks = agg.contains.flatMap((c) =>
-    syncContain(c, "aggregate", "aggregate.id", "      ", 0),
-  );
-  // Diff-sync each reference collection's join table: delete pairs the
-  // aggregate no longer holds, insert the new ones (idempotent via the
-  // composite PK).  Set semantics — the wire contract for `Id<T>[]` is a
-  // set (membership only, no order), so the join row carries no payload:
-  // the composite PK is the whole row.  Deterministic read-back order is a
-  // read-time projection (ORDER BY the target FK id), not a stored column.
-  const assocBlocks = associationsOf(agg).flatMap((assoc) => {
-    const joinConst = joinTableConstName(assoc);
-    const ownerCol = joinColumnName(assoc.ownerFk);
-    const targetCol = joinColumnName(assoc.targetFk);
-    // `customerIds` and `customers` both read as customer ids.
-    const stem = N.type(assoc.fieldName).replace(/Ids?$/, "");
-    const [stored, existingIds, currentIds, removedIds, addedIds] = [
-      `stored${stem}Rows`,
-      `existing${stem}Ids`,
-      `current${stem}Ids`,
-      `removed${stem}Ids`,
-      `added${stem}Ids`,
-    ];
-    return [
-      "",
-      `      const ${stored} = await tx.select({ id: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id));`,
-      `      const ${existingIds} = new ${jsGlobal("Set")}(${stored}.map((r) => r.id));`,
-      `      const ${currentIds} = new ${jsGlobal("Set")}(aggregate.${assoc.fieldName}.map((id) => id as string));`,
-      `      const ${removedIds} = [...${existingIds}].filter((id) => !${currentIds}.has(id));`,
-      `      if (${removedIds}.length > 0) {`,
-      `        await tx.delete(${T.schema}.${joinConst}).where(${T.and}(${T.eq}(${T.schema}.${joinConst}.${ownerCol}, aggregate.id), ${T.inArray}(${T.schema}.${joinConst}.${targetCol}, ${removedIds})));`,
-      `      }`,
-      // Only the pairs the table does not hold: an unchanged set writes nothing.
-      `      const ${addedIds} = [...${currentIds}].filter((id) => !${existingIds}.has(id));`,
-      `      for (const __batch of ${T.batches}(${addedIds}.map((id) => ({ ${ownerCol}: aggregate.id as string, ${targetCol}: id })))) {`,
-      `        await tx.insert(${T.schema}.${joinConst}).values(__batch).onConflictDoNothing({ target: [${T.schema}.${joinConst}.${ownerCol}, ${T.schema}.${joinConst}.${targetCol}] });`,
-      `      }`,
-    ];
-  });
-  const valueCollectionBlocks = valueCollectionSyncLines(
+  const childWrites = childTableWrites(
     agg,
-    "aggregate",
-    "aggregate.id",
-    "      ",
     ctx,
+    drizzleChildWrites(ctx),
+    "      ",
+    emitTrace
+      ? (part, row, action) =>
+          renderHonoStoreLogCall(
+            "childSynced",
+            `parent: "${agg.name}", part: "${part.name}", id: ${row}.id, action: "${action}"`,
+          )
+      : undefined,
   );
   // Persist-time audit stamping (node-persist-time-auditing): an audited
   // aggregate's root upsert stamps createdAt/createdBy/updatedAt/updatedBy from
@@ -305,9 +173,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
         updateSet: audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow",
         kindPred,
       }),
-      ...containBlocks,
-      ...assocBlocks,
-      ...valueCollectionBlocks,
+      ...childWrites,
     ];
   }
   if (rowVersionGuarded(agg)) {
@@ -332,9 +198,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
       `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
-      ...containBlocks,
-      ...assocBlocks,
-      ...valueCollectionBlocks,
+      ...childWrites,
     ];
   }
 
@@ -350,9 +214,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
     rowGone("        ", "updated.length === 0", agg.name),
     `      }`,
-    ...containBlocks,
-    ...assocBlocks,
-    ...valueCollectionBlocks,
+    ...childWrites,
   ];
 }
 
@@ -576,7 +438,7 @@ export function projectFieldEntries(
   return projectValueEntries(f.name, f.type, value, ctx, f.optional, ofPart);
 }
 
-function projectValueEntries(
+export function projectValueEntries(
   fieldName: string,
   t: TypeIR,
   valueExpr: string,

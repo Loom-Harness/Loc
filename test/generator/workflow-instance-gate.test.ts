@@ -25,6 +25,7 @@
 // machinery at all, so this cannot pass by gating unconditionally.
 
 import { describe, expect, it } from "vitest";
+import { writeOutRefusals } from "../_helpers/declared-refusals.js";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/index.js";
 import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -56,8 +57,8 @@ const system = (platform: string, gate: string) => `system Shop {
 
 async function fileEndingWith(platform: string, gate: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, gate));
-  if (suffix.endsWith("host/workflows.ts")) return workflowText(files);
-  for (const [path, content] of files) if (path.endsWith(suffix)) return content;
+  if (suffix.endsWith("host/workflows.ts")) return writeOutRefusals(workflowText(files));
+  for (const [path, content] of files) if (path.endsWith(suffix)) return writeOutRefusals(content);
   throw new Error(`no generated file ending with ${suffix} (platform ${platform})`);
 }
 

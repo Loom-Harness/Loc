@@ -144,17 +144,12 @@ import {
 } from "../../../ir/util/projection-column.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
-import {
-  reasonPhrase,
-  wireCode,
-  wireFixedDetail,
-  wireStatus,
-  wireTitle,
-} from "../../../ir/util/wire-policy.js";
+import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { currentUserLine, names, WORK } from "./body-frame.js";
+import { problemResponseLines } from "./problem-responses.js";
 import {
   RESPONSE_PRIMITIVE,
   RESPONSE_UUID,
@@ -654,11 +649,7 @@ function emitQueryProjectionRoute(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${T}Response } } },`,
   );
-  for (const status of queryProjectionRouteStatuses(p, ctx)) {
-    out.push(
-      `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`,
-    );
-  }
+  out.push(...problemResponseLines("      ", queryProjectionRouteStatuses(p, ctx)));
   out.push(`    },`);
   out.push(`  }),`);
   const [gate] = ladderPredicates(projectionLadder(p));

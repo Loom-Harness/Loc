@@ -1,5 +1,6 @@
 // What a page file imports for the names its design pack spells as plain text.
 
+import { mapMarkers } from "../../_imports/symbol.js";
 import type { ImportMap } from "../body-walker.js";
 
 /** Remove the `"react"` entry from a walked-body import map, returning its
@@ -24,9 +25,11 @@ export function takeReactSpecifiers(imports: ImportMap): string[] {
  *  them.  A name that stands in a comment or a text counts as said, so an import a
  *  page needs is never dropped. */
 export function importsSaidIn(code: string, imports: ImportMap): ImportMap {
+  // A reference brings its own import.
+  const plain = mapMarkers(code, () => " ");
   const said = (name: string): boolean => {
     const local = name.replace(/^type /, "").replace(/^.* as /, "");
-    return new RegExp(`(?<![\\w$])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(code);
+    return new RegExp(`(?<![\\w$])${local.replace(/\$/g, "\\$")}(?![\\w$])`).test(plain);
   };
   return new Map(
     [...imports]

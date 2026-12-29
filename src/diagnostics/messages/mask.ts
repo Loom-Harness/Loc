@@ -121,6 +121,10 @@ export const messages = {
     `'${p.unit}' looks a row up by the \`secret\` field '${p.via}', so its answer tells a caller ` +
     `whether a guess is right. That is harmless for the hash of a long random token, and gives away ` +
     `a short code. Where it is harmless, accept it with \`exposed(…)\` around the key's value.`,
+  "loom.mask-flow#secret-get": (p: { unit: unknown; via: unknown }) =>
+    `'${p.unit}' finds a row or a part by the \`secret\` field '${p.via}', and is refused where there is ` +
+    `none, so its answer depends on a value nobody may read. Find it by a field that is not \`secret\`, or ` +
+    `accept it with \`exposed(…)\` around the key.`,
   "loom.mask-flow#secret-order": (p: { unit: unknown; via: unknown }) =>
     `'${p.unit}' sorts rows by the \`secret\` field '${p.via}', and the order tells its values. Sort by ` +
     `another field.`,

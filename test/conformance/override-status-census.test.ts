@@ -65,6 +65,7 @@
 // bottom of this file for what deliberately stays literal on all five.
 
 import { describe, expect, it } from "vitest";
+import { withRefusalsWrittenOut } from "../_helpers/declared-refusals.js";
 import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -468,7 +469,9 @@ function emit(platform: Platform, overridden: boolean): Promise<Map<string, stri
   const key = `${platform}:${overridden}`;
   let p = emitted.get(key);
   if (!p) {
-    p = generateSystemFiles(SOURCE(platform, overridden ? API_BODY : ""));
+    p = generateSystemFiles(SOURCE(platform, overridden ? API_BODY : "")).then(
+      withRefusalsWrittenOut,
+    );
     emitted.set(key, p);
   }
   return p;

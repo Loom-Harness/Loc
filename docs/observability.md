@@ -169,7 +169,8 @@ failed`; Spring Boot's startup-failure trace right after it carries the
 (debug).
 
 **Transactions and child sync** (trace):
-`tx_begin`, `tx_commit`, `tx_rollback`, `child_synced`.
+`tx_begin`, `tx_commit`, `tx_rollback`, `child_synced` (one per part row a
+save writes; a part that did not change logs nothing).
 
 **Health** (info / debug):
 `health_ok`, `health_degraded`.

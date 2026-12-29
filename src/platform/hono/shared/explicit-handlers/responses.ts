@@ -29,6 +29,7 @@ import {
 import { EVENT_STREAM_META_FIELDS } from "../../../../util/event-stream.js";
 import { UndeclaredNameError } from "../../../../util/undeclared-name.js";
 import { MASK_USER } from "../handler-answer.js";
+import { problemResponseLines, refusalLine } from "../problem-responses.js";
 import {
   type EntitySchemaName,
   RESPONSE_UUID,
@@ -219,13 +220,21 @@ export function routedProblemResponseLines(
   route: RouteIR,
   h: Handler,
   ctx: EnrichedBoundedContextIR,
+  /** The statuses an error arm answers with a body of its own. */
+  declared: ReadonlySet<number> = new Set(),
 ): string[] {
+  const statuses = routedErrorStatuses(route, h, ctx).filter((s) => !declared.has(s));
   const notFound = wireStatus("not-found", ctx.structuralErrorStatuses);
-  return routedErrorStatuses(route, h, ctx).map((s) => {
-    const description =
-      s === notFound ? wireTitle("not-found", ctx.structuralErrorStatuses) : reasonPhrase(s);
-    return `      ${s}: { description: ${JSON.stringify(description)}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`;
-  });
+  const title = wireTitle("not-found", ctx.structuralErrorStatuses);
+  if (!statuses.includes(notFound) || title === reasonPhrase(notFound))
+    return problemResponseLines("      ", statuses);
+  return [
+    refusalLine("      ", notFound, title),
+    ...problemResponseLines(
+      "      ",
+      statuses.filter((s) => s !== notFound),
+    ),
+  ];
 }
 
 /** The kit's reply writer of a plan (`platform/reply.ts`), and what it is told, as a

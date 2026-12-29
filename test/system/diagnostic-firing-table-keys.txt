@@ -23,8 +23,9 @@ loom.api-use-not-a-call
 loom.append-only-write
 loom.applier-impure-call
 loom.applier-stmt-invalid
-loom.assign-through-local-unsupported
+loom.assign-through-local
 loom.assign-to-derived
+loom.assign-to-id
 loom.assign-to-local
 loom.assign-type-mismatch
 loom.async-effect-subject-unsupported
@@ -170,6 +171,8 @@ loom.field-mask-unsupported
 loom.flutter-action-body-unsupported
 loom.flutter-async-effect-unsupported
 loom.flutter-deployable-missing-ui
+loom.for-changes-list
+loom.for-not-list
 loom.for-placement
 loom.foreign-internal-declaration
 loom.foreign-name-unqualified
@@ -319,6 +322,8 @@ loom.paged-query-handler-shape
 loom.param-default-unsupported
 loom.parameter-default-type-mismatch
 loom.parse-error
+loom.part-get-placement
+loom.part-write-lost
 loom.partnership-no-tenancy
 loom.partnership-not-bound
 loom.partnership-not-tenant-owned

@@ -117,10 +117,6 @@ export function emitFor(
   const emptyArg = namedArgValue(call, "empty");
   const emptyBody = emptyArg ? walk(emptyArg, ctx, depth + 1, "value") : undefined;
 
-  // TSX wraps each iteration in a keyed `<Fragment>` — flag the shell
-  // to import it.  Vue/Svelte iterate natively and never read this.
-  if (ctx.target.framework === "react") ctx.usesFragment = true;
-
   return ctx.target.renderForEach(
     collExpr,
     itemVar,

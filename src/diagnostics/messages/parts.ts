@@ -1,22 +1,31 @@
-// The `parts` family of the diagnostic-message catalog: entity parts and containment.
+// The `parts` family of the diagnostic-message catalog: entity parts, containment, and writes
+// to and loops over what an aggregate holds.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
 // `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts` fails on a
 // key filed under the wrong family.
 
-import type { MessageEntry } from "./_shared.js";
+import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
 
 type Unset = { owner: unknown; name: unknown; part: unknown };
 
 /** The code first-segments this family owns. */
-export const segments = ["entity", "containment"] as const;
+export const segments = ["entity", "containment", "part", "assign", "for"] as const;
 
 /** A part type `part` that `sites`, two or more clauses of `owner`, contain. */
 export interface Repeated {
   readonly owner: unknown;
   readonly part: unknown;
   readonly sites: unknown;
+}
+
+/** A write into the value object or part `holder`; `whole` is the assignment that replaces it. */
+export interface Into {
+  readonly path: unknown;
+  readonly holder: unknown;
+  readonly type: unknown;
+  readonly whole: unknown;
 }
 
 export const messages = {
@@ -92,4 +101,46 @@ export const messages = {
     `'${p.name}' yourself: yours replaces the macro's. Give it only the fields it may change ` +
     `(${p.others}), not the part, and change '${p.part}' rows through operations of their own that ` +
     `take the part's values as parameters.`,
+
+  // src/language/validators/value-sites.ts — `lines.get(id)`.
+  "loom.part-get-placement#body": (p: { list: unknown }) =>
+    `\`${p.list}.get(…)\` answers a part to change, so it stands in an aggregate's operation, 'create' or 'apply'. ` +
+    `To read one, write \`${p.list}.where(x => x.id == …).first\`.`,
+  "loom.part-get-placement#receiver": (p: { list: unknown }) =>
+    `\`${p.list}\` is a list made from the aggregate's parts, and \`get\` reads a containment itself: write \`<containment>.get(id)\`.`,
+  "loom.part-write-lost": (p: { name: unknown; member: unknown }) =>
+    `The write to '${p.member}' through '${p.name}' would be stored nowhere: the body took that part out of the aggregate before. ` +
+    `Write to it first, or leave the write out. A part put back is a new one: write what it should hold when you build it.`,
+  "loom.assign-to-derived": (p: { path: unknown }) =>
+    `Cannot assign to derived property '${p.path}'.`,
+  "loom.assign-to-id": (p: { path: unknown }) =>
+    `Cannot assign '${p.path}': an id is given once, when the aggregate or the part is made, and never changes.`,
+  "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>
+    `Cannot assign to '${p.name}': it is a ${p.what}, not a member. An assignment writes a ` +
+    "stored member of `this`, and a local is immutable — assign to a field, or bind the new " +
+    "value with another `let` name.",
+  "loom.assign-through-local": (p: {
+    path: unknown;
+    name: unknown;
+    what: unknown;
+    type: unknown;
+  }) =>
+    `Cannot assign '${p.path}': '${p.name}' is a ${p.what} holding a '${p.type}', not a reference to a part. ` +
+    "A body changes a part through its path from the aggregate (`bill.city := t`), or, in a list, " +
+    "by its id (`let l = lines.get(id)  l.qty := q`) or each in turn (`for l in lines { l.qty := q }`).",
+  "loom.assign-through-local#hides-member": (p: { path: unknown; name: unknown }) =>
+    `Cannot tell which part '${p.path}' changes: '${p.name}' is a local that refers to a part and also a member of the aggregate. ` +
+    `Give the local another name, or write 'this.${p.path}' for the member.`,
+  "loom.assign-into-value-object": (p: Into) =>
+    `Cannot assign '${p.path}': '${p.holder}' is a value object ('${p.type}'), which never changes. ` +
+    `Replace it, and its invariants run on the new value: \`${p.whole}\`.`,
+  "loom.assign-type-mismatch": (p: Record<"actual" | "expected", unknown> & Branched) =>
+    `Cannot assign '${p.actual}' to '${p.expected}'.${misfitBranch(p.branch)}`,
+  "loom.for-placement": (p: { owner: unknown }) =>
+    `A 'for' stands in an aggregate's operation or 'apply', where it walks a list the body holds ('for l in lines { … }'), and in a workflow ('create' / 'on') or a top-level 'commandHandler' / 'queryHandler', where it walks the rows of a read ('for o in <Aggregate>.all(<Criterion>(…))'). This one is in ${p.owner}. Move the loop to one of those; a check over a list is one expression ('lines.all(l => l.qty > 0)').`,
+  "loom.for-not-list": (p: { list: unknown; type: unknown }) =>
+    `A 'for' walks a list, and '${p.list}' is '${p.type}'.`,
+  "loom.for-changes-list": (p: { loop: unknown; list: unknown; how: unknown }) =>
+    `The loop over '${p.loop}' walks '${p.list}' and changes it on the way: its body ${p.how}. ` +
+    `Change the list after the loop ('${p.list} := ${p.list}.where(x => …)'), or walk a list made from it ('for ${p.loop} in ${p.list}.where(x => …)').`,
 } satisfies Record<string, MessageEntry>;

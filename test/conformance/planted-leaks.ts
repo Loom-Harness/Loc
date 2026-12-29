@@ -177,8 +177,8 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     edits: [
       {
         file: "billing/invoice.gates.ts",
-        find: "patch.amountDue === undefined ? writable(invoice).amountDue : patch.amountDue",
-        replace: "patch.amountDue ?? 0",
+        find: "amountDue = writable(invoice).amountDue",
+        replace: "amountDue = 0",
       },
     ],
   },

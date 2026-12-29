@@ -45,17 +45,18 @@ function coversSubject(m: VariantMatch): boolean {
   return variants.length > 0 && variants.every((v) => covered.has(typeKey(v)));
 }
 
-/** Where `s` stores, and whether it replaces what stands there. */
+/** The member of the row `s` stores into, and whether it replaces what stands there.
+ *  A write into a part stores into no member of the row: it reads the part. */
 function storeOf(s: StmtIR): { segments: readonly string[]; replaces: boolean } | undefined {
-  return s.kind === "assign" || s.kind === "add" || s.kind === "remove"
-    ? { segments: s.target.segments, replaces: s.kind === "assign" }
-    : undefined;
+  if (s.kind !== "assign" && s.kind !== "add" && s.kind !== "remove") return undefined;
+  return s.target.into ? undefined : { segments: s.target.segments, replaces: s.kind === "assign" };
 }
 
 /** The bodies a branching statement may run, one of them; an empty one where it
  *  may run none. */
 function pathsOf(s: StmtIR): (readonly StmtIR[])[] | undefined {
   if (s.kind === "if") return [s.thenBody, s.elseBody ?? []];
+  if (s.kind === "for-each") return [s.body, []];
   if (s.kind !== "variant-match") return undefined;
   const arms = s.arms.map((a) => a.body);
   return s.elseBody || !coversSubject(s) ? [...arms, s.elseBody ?? []] : arms;

@@ -33,7 +33,11 @@ function assignedByBody(
     const of = out.get(b.aggregate.name) ?? { create: [], applier: [] };
     out.set(b.aggregate.name, of);
     of[b.kind].push(
-      new Set(b.stmts.flatMap((s) => (s.kind === "assign" ? [s.target.segments[0]!] : []))),
+      new Set(
+        b.stmts.flatMap((s) =>
+          s.kind === "assign" && !s.target.into ? [s.target.segments[0]!] : [],
+        ),
+      ),
     );
   });
   return out;

@@ -122,8 +122,8 @@ describe("merge-patch update — node (Hono)", () => {
     expect(schema).toContain(
       "data.minPages === undefined || data.pages === undefined || (data.minPages <= data.pages)",
     );
-    expect(gates).toContain("patch.title === undefined ? writable(memo).title : patch.title;");
-    expect(gates).toContain("patch.note === undefined ? writable(memo).note : patch.note;");
+    expect(gates).toContain("title = writable(memo).title");
+    expect(gates).toContain("note = writable(memo).note");
   });
 
   it("answers a refused null with the missing-field sentence", async () => {
