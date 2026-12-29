@@ -170,29 +170,28 @@ function storedEventFn(
   durable: ReadonlySet<string>,
   contexts: readonly BoundedContextIR[],
 ): string[] | undefined {
-  const cases = new Map<string, string>();
-  for (const c of contexts)
-    for (const e of c.events) {
-      if (!durable.has(e.name) || cases.has(e.name)) continue;
+  // One deployable holds one event type per name (`event-key.ts`), so no case repeats.
+  const cases = contexts.flatMap((c) =>
+    c.events.flatMap((e) => {
+      if (!durable.has(e.name)) return [];
       const fields = e.fields
         .filter((f) => holdsFractions(f.type, c))
         .map((f) => {
           const type: TypeIR = f.optional ? { kind: "optional", inner: f.type } : f.type;
           return `${f.name}: ${serializeField(type, `event.${f.name}`, c)}`;
         });
-      if (fields.length > 0)
-        cases.set(
-          e.name,
-          `    case ${JSON.stringify(e.name)}: return { ...event, ${fields.join(", ")} };`,
-        );
-    }
-  if (cases.size === 0) return undefined;
+      return fields.length === 0
+        ? []
+        : [`    case ${JSON.stringify(e.name)}: return { ...event, ${fields.join(", ")} };`];
+    }),
+  );
+  if (cases.length === 0) return undefined;
   return [
     `/** \`event\` as its row keeps it: a number is stored in its declared size, and one that`,
     ` *  does not fit is refused while the write is open. */`,
     `function storedEvent(event: ${TT.Events}.DomainEvent): object {`,
     `  switch (event.type) {`,
-    ...[...cases.values()],
+    ...cases,
     `    default: return event;`,
     `  }`,
     `}`,

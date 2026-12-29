@@ -107,6 +107,7 @@ system DecimalStoredShapes {
     WorkApi.cutSheet(id: s.id, by: 0.5)
     WorkApi.measureSheet(id: s.id, by: 0.5)
     expect(WorkApi.getSheetById(id: s.id).p).toBe(0.05)
+    expect(WorkApi.listSheets().count()).toBe(1)
   }
 
   test e2e "nor does an embedded part, a stream or a parked delivery" against d {
@@ -114,19 +115,27 @@ system DecimalStoredShapes {
     expect(WorkApi.cutCrate(id: c.id, by: 3)).toThrow(422)
     WorkApi.cutCrate(id: c.id, by: 1.5)
     expect(WorkApi.getCrateById(id: c.id).boards.count()).toBe(1)
+    expect(WorkApi.listCrates().count()).toBe(1)
     let r = WorkApi.createReel(p: 500)
     expect(WorkApi.scaleReel(id: r.id, by: 3)).toThrow(422)
     WorkApi.scaleReel(id: r.id, by: 1.5)
     expect(WorkApi.getReelById(id: r.id).p).toBe(750)
+    expect(WorkApi.listReels().count()).toBe(1)
+    expect(WorkApi.reelEvents(id: r.id).total).toBe(2)
     let t = WorkApi.createTally(p: 500)
     expect(WorkApi.tellTally(id: t.id, by: 3)).toThrow(422)
     WorkApi.tellTally(id: t.id, by: 0.3333)
     settle
     expect(WorkApi.getHeard(key: t.id).share).toBe(166.65)
+    expect(WorkApi.listHeard().total).toBe(1)
+    expect(WorkApi.getTallyById(id: t.id).p).toBe(500)
+    expect(WorkApi.listTallies().total).toBe(1)
   }
 
   test e2e "a read answers no number outside its declared size" against d {
-    WorkApi.createEntry(amount: 9999999999999.99)
+    let e = WorkApi.createEntry(amount: 9999999999999.99)
+    expect(WorkApi.getEntryById(id: e.id).amount).toBe(9999999999999.99)
+    expect(WorkApi.listEntries().total).toBe(1)
     expect(WorkApi.entriesOver(limit: 0.0000001)).toBe(1)
     expect(WorkApi.getEntrySum().amount).toBe(9999999999999.99)
     WorkApi.createEntry(amount: 9999999999999.99)

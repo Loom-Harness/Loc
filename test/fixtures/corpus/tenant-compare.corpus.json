@@ -26,6 +26,7 @@
     "destroy DELETE /api/papers/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/deeds/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/papers/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/counted": "sharedTenancyIdentity",
     "explicitHandler GET /api/deeds": "sharedTenancyIdentity",
     "explicitHandler GET /api/deeds/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/entries": "sharedTenancyIdentity",
@@ -45,7 +46,7 @@
     "getById GET /api/papers/{id}": "sharedTenancyIdentity"
   },
   "authzLadder": {
-    "//": "The gate admits a clerk, which neither harness principal is, so both arms are refused.",
+    "//": "The dead letters admit a clerk, which neither harness principal is, and the claimed card names no tenant, so both arms are refused.",
     "seed": {
       "path": "/api/cards",
       "body": {
@@ -72,6 +73,14 @@
         "label": "a caller who is no clerk cannot discard one",
         "method": "POST",
         "path": "/api/dead_letters/office/{id}/discard"
+      },
+      {
+        "label": "a card of no tenant is claimed by nobody",
+        "method": "POST",
+        "path": "/api/cards/{id}/claim",
+        "body": {
+          "by": "00000000-0000-4000-8000-0000000000a1"
+        }
       }
     ],
     "arms": {

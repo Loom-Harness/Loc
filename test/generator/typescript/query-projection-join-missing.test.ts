@@ -116,7 +116,7 @@ for (const [adapter, platform] of [
       // datetime → the canonical RS-4 trim; money → the fixed wire scale.
       // Both are CALLS on the joined value, so both would throw on `null`.
       expect(armFor("signedUpAt")).toContain('.toISOString().replace(/\\.000Z$/, "Z")');
-      expect(armFor("credit")).toContain(".toFixed(4, Decimal.ROUND_HALF_EVEN)");
+      expect(armFor("credit")).toMatch(/^sentExact\(\w+\.credit, 19, 4, "credit"\)$/);
     });
   });
 }

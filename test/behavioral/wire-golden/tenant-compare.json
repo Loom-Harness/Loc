@@ -1101,6 +1101,48 @@
         "title": "Forbidden",
         "type": "about:blank"
       }
+    },
+    {
+      "seq": 94,
+      "method": "POST",
+      "path": "/api/cards/{id}/claim",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for POST /api/cards/{id}/claim",
+        "instance": "/api/cards/{id}/claim",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 95,
+      "method": "POST",
+      "path": "/api/cards/{id}/claim",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/claim",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 96,
+      "method": "POST",
+      "path": "/api/cards/{id}/claim",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/cards/{id}/claim",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
     }
   ]
 }

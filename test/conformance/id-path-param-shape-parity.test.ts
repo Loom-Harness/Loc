@@ -100,17 +100,17 @@ const sourceFor = (files: Map<string, string>, ...exts: string[]): string =>
     .map(([, v]) => v)
     .join("\n");
 
-/** Pull the one regex literal out of hono's emitted `UuidString` declaration
+/** Pull the one regex literal out of hono's emitted `UUID`, which `UuidString` checks,
  *  and compile it, so this test executes the SHIPPED predicate rather than a
  *  copy of it that could drift. */
 function honoIdPattern(files: Map<string, string>): string {
   const problemDetails = files.get("api/platform/problem-details.ts");
   expect(problemDetails, "hono emits http/problem-details.ts").toBeDefined();
-  const m =
-    /export const UuidString = z\s*\.string\(\)\s*\.regex\(\/(.+?)\/(?:,\s*"[^"]*")?\)/s.exec(
-      problemDetails!,
-    );
-  expect(m, "hono's UuidString is a regex over the dashed-hex shape").not.toBeNull();
+  const m = /^const UUID = \/(.+)\/;$/m.exec(problemDetails!);
+  expect(m, "hono's id is a regex over the dashed-hex shape").not.toBeNull();
+  expect(problemDetails).toMatch(
+    /export const UuidString = z\s*\.string\(\)\s*\.regex\(UUID,\s*"[^"]*"\)/,
+  );
   return m![1];
 }
 

@@ -287,8 +287,8 @@ export const SWEEP_PLANTS: readonly SweepPlant[] = [
     edits: [
       {
         file: "platform/auth/middleware.ts",
-        find: "$/i.test(requested)) return undefined;",
-        replace: "$/i.test(requested)) void 0;",
+        find: "const requested = readUuid(header);",
+        replace: "const requested: string | null = header;",
       },
     ],
   },

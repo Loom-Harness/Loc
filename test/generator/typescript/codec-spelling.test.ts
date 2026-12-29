@@ -116,9 +116,9 @@ describe("lineage values (#3527)", () => {
   const prim = (name: string): TypeIR => ({ kind: "primitive", name }) as TypeIR;
 
   it("writes money at the wire scale, null-guarded", () => {
-    // `Decimal` is an import-binding marker here, resolved when the file is finalized.
+    // `sentExact` is an import-binding marker here, resolved when the file is finalized.
     expect(tsLineageValue("x", prim("money"))).toMatch(
-      /^\(x == null \? null : x\.toFixed\(4, [\s\S]*\.ROUND_HALF_EVEN\)\)$/,
+      /^\(x == null \? null : [^(]*sentExact[^(]*\(x, 19, 4, "x"\)\)$/,
     );
   });
 

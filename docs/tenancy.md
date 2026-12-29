@@ -806,10 +806,16 @@ list and a domain service alike:
 
 ```ddd
 criterion Of(org: Org id?) of Card = this.org == org          // Of(currentTenant): no row without one
-let mine = flag ? currentTenant : currentUser.tenantId
-card.org == mine                                               // false without a tenant
-[mine].contains(card.org)                                      // false when the card names none
 domainService Tenants { operation same(a: Org id?, b: Org id?): bool { return a == b } }
+aggregate Card {
+  org: Org id?
+  own: bool = false
+  operation check(flag: bool) {
+    let mine = flag ? currentTenant : currentUser.tenantId
+    own := org == mine                                         // false without a tenant
+    own := [mine].contains(org)                                // false when the card names none
+  }
+}
 ```
 
 ```ts

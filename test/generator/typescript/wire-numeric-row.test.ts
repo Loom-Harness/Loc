@@ -21,6 +21,7 @@
 // Six shapes, because each is its own branch in the encoder: required,
 // optional (present and absent) and collection, for both money and decimal.
 
+import { Decimal } from "decimal.js";
 import ts from "typescript";
 import { beforeAll, describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/generate.js";
@@ -45,25 +46,7 @@ system WireDemo {
 }
 `;
 
-/** decimal.js stand-in (not a toolchain dependency), limited to what `toWire`
- *  touches.  `toString` mirrors decimal.js — scale is NOT preserved, so
- *  `String(new Decimal("2"))` is `"2"` — which is precisely the regression a
- *  `String(...)` encoder would ship.  `toFixed` is exact and refuses to round:
- *  a value with more places than asked for throws rather than silently
- *  agreeing with the encoder. */
-class FakeDecimal {
-  constructor(readonly raw: string) {}
-  toString(): string {
-    return this.raw;
-  }
-  toFixed(dp: number, _roundingMode?: number): string {
-    const neg = this.raw.startsWith("-");
-    const [int, frac = ""] = (neg ? this.raw.slice(1) : this.raw).split(".");
-    if (frac.length > dp) throw new Error(`FakeDecimal would have to round ${this.raw} to ${dp}dp`);
-    return `${neg ? "-" : ""}${int}.${frac.padEnd(dp, "0")}`;
-  }
-}
-const D = (s: string) => new FakeDecimal(s);
+const D = (s: string) => new Decimal(s);
 
 /** The body of `invoiceWire(invoice: ReadOnlyInvoice) { … }`, brace-balanced.  Fails
  *  loudly if the method moves or is renamed — better than a gate that quietly
@@ -95,16 +78,24 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
       return files.get(key) as string;
     };
     const body = extractToWire(get("/invoice.wire.ts"));
-    const js = ts.transpileModule(`export function toWire(invoice: any): unknown ${body}`, {
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
-    }).outputText;
+    const cjs = (code: string) =>
+      ts.transpileModule(code, {
+        compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+      }).outputText;
+    // The size check the encoder calls, as the project emits it.
+    const kernel: { sentExact?: unknown } = {};
+    new Function("exports", "require", cjs(get("/kernel/stored-numbers.ts")))(
+      kernel,
+      (name: string) => (name === "decimal.js" ? { Decimal, default: Decimal } : {}),
+    );
     const exports: { toWire?: ToWire } = {};
     // The kit's `wire` marks a type and returns its argument.
-    new Function("exports", "Decimal", "wire", js)(
-      exports,
-      { ROUND_HALF_EVEN: 6 },
-      (v: unknown) => v,
-    );
+    new Function(
+      "exports",
+      "sentExact",
+      "wire",
+      cjs(`export function toWire(invoice: any): unknown ${body}`),
+    )(exports, kernel.sentExact, (v: unknown) => v);
     if (!exports.toWire) throw new Error("transpiled toWire did not export");
     toWire = exports.toWire;
 
