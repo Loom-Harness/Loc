@@ -624,11 +624,34 @@ function validateQueryComprehension(
         });
         continue;
       }
-      const misfit = arg && misfitColumn(proj.name, s.field, s.aggregate.op, arg.memberType);
-      if (misfit) {
+      // Read off the COLUMN: an `avg`'s own type is `decimal` whatever it averages.
+      const column = arg?.memberType;
+      const ordering = s.aggregate.op === "min" || s.aggregate.op === "max";
+      if (column && ordering && !hasExtremum(column)) {
         diags.push({
           severity: "error",
-          ...misfit,
+          code: "loom.projection-aggregate-unordered",
+          message: diagMessage("loom.projection-aggregate-unordered", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+            type: typeLabel(column.kind === "optional" ? column.inner : column),
+          }),
+          source: `${ctx.name}/${proj.name}`,
+          origin: proj.origin,
+        });
+        continue;
+      }
+      if (column && !ordering && !isSummable(column)) {
+        diags.push({
+          severity: "error",
+          code: "loom.projection-aggregate-not-numeric",
+          message: diagMessage("loom.projection-aggregate-not-numeric", {
+            name: proj.name,
+            field: s.field,
+            op: s.aggregate.op,
+            type: typeLabel(column.kind === "optional" ? column.inner : column),
+          }),
           source: `${ctx.name}/${proj.name}`,
           origin: proj.origin,
         });
@@ -844,35 +867,6 @@ function checkAggregateDeclaredType(
     source: `${ctx.name}/${proj.name}`,
     origin: proj.origin,
   });
-}
-
-/** The refusal for an aggregation over a column whose type it has no meaning
- *  for, or `undefined`.  Read off the COLUMN's type: an `avg`'s own result type
- *  is `decimal` whatever it averages. */
-function misfitColumn(
-  name: string,
-  field: string,
-  op: ProjectionAggregateIR["op"],
-  column: TypeIR,
-): Pick<LoomDiagnostic, "code" | "message"> | undefined {
-  const params = {
-    name,
-    field,
-    op,
-    type: typeLabel(column.kind === "optional" ? column.inner : column),
-  };
-  if (op === "min" || op === "max") {
-    if (hasExtremum(column)) return undefined;
-    return {
-      code: "loom.projection-aggregate-unordered",
-      message: diagMessage("loom.projection-aggregate-unordered", params),
-    };
-  }
-  if (isSummable(column)) return undefined;
-  return {
-    code: "loom.projection-aggregate-not-numeric",
-    message: diagMessage("loom.projection-aggregate-not-numeric", params),
-  };
 }
 
 /** The GROUPED read model's shape gates (M-T4.2).  A `group by` projection
