@@ -69,8 +69,8 @@ system NumberWidths {
   }
 
   test e2e "a number is compared with a column of another number type" against d {
-    PlantApi.createMeter(name: "a", big: 2, small: 2, wide: 5, share: 2)
-    PlantApi.createMeter(name: "b", big: 1, small: 7)
+    let a = PlantApi.createMeter(name: "a", big: 2, small: 2, wide: 5, share: 2)
+    let b = PlantApi.createMeter(name: "b", big: 1, small: 7)
 
     expect(PlantApi.bigIs(q: 2).map(m => m.name).join(",")).toBe("a")
     expect(PlantApi.bigOver(q: 1.5).map(m => m.name).join(",")).toBe("a")
@@ -85,7 +85,7 @@ system NumberWidths {
     expect(PlantApi.constants().map(m => m.name).join(",")).toBe("a")
 
     let c = PlantApi.createCheck(name: "a")
-    PlantApi.createCheck(name: "b")
+    let other = PlantApi.createCheck(name: "b")
     expect(PlantApi.metered(q: 1.5).map(x => x.name).join(",")).toBe("a")
     PlantApi.matchInt(id: c.id, q: 2)
     expect(PlantApi.matchInt(id: c.id, q: 3)).toThrow(403)
@@ -94,6 +94,17 @@ system NumberWidths {
     PlantApi.matchDecimal(id: c.id, q: 1.5)
     expect(PlantApi.matchDecimal(id: c.id, q: 2.5)).toThrow(403)
     expect(PlantApi.getCheckById(id: c.id).passed).toBe(3)
+
+    // The stored number moves, and the same questions answer for the new one.
+    PlantApi.updateMeter(id: b.id, big: 4)
+    expect(PlantApi.getMeterById(id: b.id).small).toBe(7)
+    expect(PlantApi.bigOver(q: 2.5).map(m => m.name).join(",")).toBe("b")
+    PlantApi.updateCheck(id: other.id, name: "z")
+    expect(PlantApi.metered(q: 2.5).map(x => x.name).join(",")).toBe("")
+    PlantApi.destroyMeter(id: a.id)
+    expect(PlantApi.listMeters().total).toBe(1)
+    PlantApi.destroyCheck(id: other.id)
+    expect(PlantApi.listChecks().total).toBe(1)
   }
 }
 

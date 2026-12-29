@@ -422,6 +422,26 @@
     {
       "seq": 35,
       "method": "POST",
+      "path": "/api/cards/{id}/renamed",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "seven",
+        "note": "new",
+        "rowVersion": 4,
+        "title": "six"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
       "path": "/api/cards",
       "status": 201,
       "body": {
@@ -429,44 +449,24 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 38,
       "method": "POST",
       "path": "/api/workflows/retitle",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 37,
-      "method": "GET",
-      "path": "/api/cards/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "last": "",
-        "note": "keep",
-        "rowVersion": 2,
-        "title": "sent"
-      }
-    },
-    {
-      "seq": 38,
-      "method": "GET",
-      "path": "/api/cards/{id}",
-      "status": 200,
-      "body": {
-        "id": "<volatile:key>",
-        "last": "",
-        "note": "keep",
-        "rowVersion": 2,
-        "title": "sent"
-      }
-    },
-    {
       "seq": 39,
-      "method": "POST",
-      "path": "/api/workflows/annotate",
-      "status": 204,
-      "body": ""
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": "keep",
+        "rowVersion": 2,
+        "title": "sent"
+      }
     },
     {
       "seq": 40,
@@ -476,13 +476,20 @@
       "body": {
         "id": "<volatile:key>",
         "last": "",
-        "note": "noted!",
-        "rowVersion": 4,
+        "note": "keep",
+        "rowVersion": 2,
         "title": "sent"
       }
     },
     {
       "seq": 41,
+      "method": "POST",
+      "path": "/api/workflows/annotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -493,13 +500,6 @@
         "rowVersion": 4,
         "title": "sent"
       }
-    },
-    {
-      "seq": 42,
-      "method": "POST",
-      "path": "/api/workflows/unannotate",
-      "status": 204,
-      "body": ""
     },
     {
       "seq": 43,
@@ -509,13 +509,20 @@
       "body": {
         "id": "<volatile:key>",
         "last": "",
-        "note": null,
-        "rowVersion": 5,
-        "title": "bare"
+        "note": "noted!",
+        "rowVersion": 4,
+        "title": "sent"
       }
     },
     {
       "seq": 44,
+      "method": "POST",
+      "path": "/api/workflows/unannotate",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 45,
       "method": "GET",
       "path": "/api/cards/{id}",
       "status": 200,
@@ -528,7 +535,20 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/cards/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "last": "",
+        "note": null,
+        "rowVersion": 5,
+        "title": "bare"
+      }
+    },
+    {
+      "seq": 47,
       "method": "POST",
       "path": "/api/plains",
       "status": 201,
@@ -537,7 +557,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 48,
       "method": "POST",
       "path": "/api/plains/{id}/update",
       "status": 422,
@@ -558,7 +578,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 49,
       "method": "GET",
       "path": "/api/plains/{id}",
       "status": 200,
@@ -570,7 +590,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 50,
       "method": "GET",
       "path": "/api/plains",
       "status": 200,
@@ -590,7 +610,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 51,
       "method": "PATCH",
       "path": "/api/cards",
       "status": 405,
@@ -604,7 +624,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 52,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -618,7 +638,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 53,
       "method": "POST",
       "path": "/api/cards",
       "status": 400,
@@ -632,7 +652,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 54,
       "method": "POST",
       "path": "/api/cards/{id}/update",
       "status": 404,

@@ -128,6 +128,8 @@ system OperationPatch {
     expect(TrackingApi.getCardById(id: c.id).title).toBe("six")
     expect(TrackingApi.getCardById(id: c.id).note).toBe("new")
     expect(TrackingApi.getCardById(id: c.id).last).toBe("six")
+    TrackingApi.renamedCard(id: c.id, to: "seven")
+    expect(TrackingApi.getCardById(id: c.id).last).toBe("seven")
   }
 
   test e2e "a send keeps the fields it leaves out" against d {
