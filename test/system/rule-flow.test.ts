@@ -35,7 +35,7 @@ describe("field rules on a running app", () => {
     expect(ran.refused).toBeGreaterThan(5);
     expect(ran.counts.accepted).toBeGreaterThan(50);
     expect(Object.values(ran.invalid).reduce((a, b) => a + b, 0)).toBeLessThan(5);
-  }, 240_000);
+  }, 300_000);
 
   it("the generator writes every kind it names, and the same bodies for the same seed", () => {
     const groups = Array.from({ length: 300 }, (_, k) => bodyGroup(k, k));

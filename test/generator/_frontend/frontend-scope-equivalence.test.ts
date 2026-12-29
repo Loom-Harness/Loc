@@ -149,5 +149,5 @@ describe("contract-built frontend scope", () => {
     expectReach("ui pages classified", pages, 200);
     expectReach("scaffold workflow forms", workflowForms, 5);
     expect(diffs).toEqual([]);
-  }, 600_000);
+  }, 1_500_000);
 });

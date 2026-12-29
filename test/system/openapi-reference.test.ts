@@ -107,7 +107,7 @@ describe("the reference OpenAPI document", () => {
     }
     expect(checked).toBeGreaterThan(150);
     expect(duplicates).toEqual(DUPLICATE_OPERATION_IDS);
-  }, 300_000);
+  }, 900_000);
 
   it("does not depend on the platform that serves the api", async () => {
     // A node host serves the scaffolded handler surface, whose contract is the

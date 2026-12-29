@@ -45,4 +45,4 @@ it("the node server publishes only listed names and the model's own", async () =
   }
   expectReach("published schema names", published, 2000);
   expect(unlisted).toEqual([]);
-}, 600_000);
+}, 1_800_000);

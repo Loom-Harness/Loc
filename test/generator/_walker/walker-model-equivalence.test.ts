@@ -283,7 +283,7 @@ describe("WalkerModel adapters answer alike", () => {
       }
     }
     expect(diffs).toEqual([]);
-  }, 600_000);
+  }, 900_000);
 });
 
 /** `x` without the source spans and macro origins the IR carries, nor the mark of

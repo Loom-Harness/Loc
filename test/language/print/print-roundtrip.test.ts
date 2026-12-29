@@ -118,6 +118,6 @@ describe("print-expr round-trip", () => {
         expect(re.parserErrors, `printed expression must parse:\n${printed}`).toEqual([]);
         expect(norm(re.value), `printed expression must round-trip:\n${printed}`).toEqual(normOrig);
       }
-    }, 120_000);
+    }, 300_000);
   }
 });

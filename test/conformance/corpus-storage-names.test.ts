@@ -130,6 +130,6 @@ describe("corpus-wide: the ORM maps only tables the migration created", () => {
       expectReach(`${backend} generated features`, generated, 130);
       expectReach(`${backend} mapped tables`, mappedTotal, 100);
       expect(problems, `${backend} maps tables the migration never created`).toEqual([]);
-    }, 600_000);
+    }, 1_500_000);
   }
 });

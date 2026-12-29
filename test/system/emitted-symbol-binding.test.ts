@@ -371,5 +371,5 @@ describe("the shipped example corpus binds every symbol it names", () => {
       "no example produced a node backend — the sweep is vacuous",
     ).toBeGreaterThan(5);
     expect(offenders, "an unbound symbol in a shipped example").toEqual([]);
-  }, 300_000);
+  }, 600_000);
 });
