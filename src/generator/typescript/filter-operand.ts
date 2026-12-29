@@ -8,6 +8,8 @@
 // ---------------------------------------------------------------------------
 
 import type { ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import { bodyTypeOf } from "../../util/expr-body-type.js";
+import { isLong, jsLongLiteral } from "../_expr/js-long.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 
 type Encode = (value: string) => string;
@@ -91,6 +93,29 @@ export function columnTypeOf(column: ExprIR): TypeIR | undefined {
 export function filterOperand(column: TypeIR, value: string, nullable: boolean): string {
   return renderAt("filterOperand", FILTER_OPERAND, column, { value, nullable });
 }
+
+/** `rendered`, the text of `value`, as an integer column of type `column` holds
+ *  it: a `long` is a `bigint` and an `int` a `number`, and a row type takes no
+ *  other.  Undefined when the two are not an `int` and a `long`. */
+export function integerOperand(
+  column: TypeIR,
+  value: ExprIR,
+  rendered: string,
+  nullable: boolean,
+): string | undefined {
+  const type = bodyTypeOf(value);
+  let as: string | undefined;
+  if (isLong(column) && isInt(type)) as = "BigInt";
+  if (isInt(column) && isLong(type)) as = "Number";
+  if (!as) return undefined;
+  if (value.kind === "literal") return as === "BigInt" ? jsLongLiteral(value.value) : value.value;
+  return nullable ? `${rendered} == null ? null : ${as}(${rendered})` : `${as}(${rendered})`;
+}
+
+const isInt = (t: TypeIR | undefined): boolean => {
+  const p = t?.kind === "optional" ? t.inner : t;
+  return p?.kind === "primitive" && p.name === "int";
+};
 
 /** `list`, each value as a column of type `column` holds it (an optional
  *  column holds the same values as a required one). */

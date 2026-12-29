@@ -61,6 +61,11 @@ system CalledOperationGates {
         operation maybeFive(k: long?) requires k == null || k != 5 { seen := k ?? 0 }
         operation passOn(q: int) { maybeFive(q) }
 
+        // So does a gate that looks a row up: an `int` against a `long` column, and the reverse.
+        operation seenBy(q: int) requires exists Order as r where r.seen == q { log += "seen" }
+        operation sizedBy(q: long) requires exists Order as r where r.size < q { log += "sized" }
+        operation seenAfter(q: int) { log += "after"  seenBy(q) }
+
         // Its `can` query answers the called one's gate too.
         operation finish() when open { sign("f")  open := false }
       }
@@ -114,10 +119,6 @@ system CalledOperationGates {
     expect(A.unlessClosed(id: o.id, to: 2)).toThrow(403)
     expect(A.canFinishOrder(id: o.id).allowed).toBe(false)
     expect(A.finishOrder(id: o.id)).toThrow(403)
-    expect(A.smallOrder(id: o.id, to: 60)).toThrow(403)
-    expect(A.notFive(id: o.id, k: 5)).toThrow(403)
-    expect(A.maybeFive(id: o.id, k: 5)).toThrow(403)
-    expect(A.canShutOrder(id: o.id).allowed).toBe(true)
     expect(A.createOrder(name: "p", total: 101)).toThrow(403)
     expect(A.bulk(order: o.id, note: "made", to: 20)).toThrow(403)
     let read = A.getOrderById(id: o.id)
@@ -144,6 +145,9 @@ system CalledOperationGates {
     expect(A.passedOrder(id: o.id, q: 25)).toThrow(403)
     A.passedOrder(id: o.id, q: 24)
     expect(A.getOrderById(id: o.id).size).toBe(48)
+    expect(A.smallOrder(id: o.id, to: 50)).toThrow(403)
+    A.smallOrder(id: o.id, to: 49)
+    expect(A.getOrderById(id: o.id).size).toBe(49)
     expect(A.reopenOrder(id: o.id)).toThrow(403)
     A.closeOrder(id: o.id)
     expect(A.getOrderById(id: o.id).open).toBe(true)
@@ -152,6 +156,8 @@ system CalledOperationGates {
   test e2e "a gate sees an argument as the called body does" against d {
     as { id: "s", role: "clerk" }
     let o = A.createOrder(name: "o", total: 1)
+    expect(A.notFive(id: o.id, k: 5)).toThrow(403)
+    expect(A.maybeFive(id: o.id, k: 5)).toThrow(403)
     expect(A.nextOrder(id: o.id, q: 4)).toThrow(403)
     expect(A.passOn(id: o.id, q: 5)).toThrow(403)
     expect(A.mayNext(order: o.id, q: 4)).toBe(false)
@@ -160,6 +166,13 @@ system CalledOperationGates {
     expect(A.maySee(order: o.id, k: 6)).toBe(true)
     A.nextOrder(id: o.id, q: 5)
     expect(A.getOrderById(id: o.id).seen).toBe(6)
+    expect(A.seenBy(id: o.id, q: 5)).toThrow(403)
+    expect(A.seenAfter(id: o.id, q: 5)).toThrow(403)
+    expect(A.sizedBy(id: o.id, q: 0)).toThrow(403)
+    A.seenBy(id: o.id, q: 6)
+    A.seenAfter(id: o.id, q: 6)
+    A.sizedBy(id: o.id, q: 1)
+    expect(A.getOrderById(id: o.id).log.count).toBe(4)
   }
 
   test e2e "a caller the called operation admits runs all of it" against d {

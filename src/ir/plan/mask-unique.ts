@@ -2,14 +2,15 @@
 //
 // A duplicate is answered 409, so whoever writes a member of the key learns that another row
 // holds the same values, the masked one included.  Every write that can meet the key needs
-// the mask predicate as a `requires` of its own: the create, and each operation that writes
-// any member of it.
+// the mask predicate as a `requires` of its own, or stands in an `if` on it: the create, and
+// each operation that writes any member of it.
 
 import { conjunctsOf, exprKey } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   ExprIR,
+  FieldIR,
   OperationIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
@@ -19,7 +20,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { lifecycleGates } from "../util/op-gates.js";
 import { mapWorkflowBlocks } from "../util/walk.js";
 import { softDeleteFlag } from "./closed-org.js";
-import { maskWriteKey, passedAt, savedFields } from "./mask-refusals.js";
+import { heldSaves, maskedRefusals } from "./mask-refusals.js";
 import { maskScope } from "./mask-scope.js";
 import { uniqueKeyFields } from "./unique-key.js";
 
@@ -43,47 +44,61 @@ const membersOf = (agg: AggregateIR, key: NonNullable<AggregateIR["uniqueKeys"]>
   return new Set([...uniqueKeyFields(agg, key), ...(flag ? [flag] : [])]);
 };
 
+/** The masked members of the `unique` keys of `agg`, each with what decides whether a row
+ *  meets a key it is in. */
+function maskedMembers(agg: AggregateIR) {
+  const keys = (agg.uniqueKeys ?? []).map((k) => membersOf(agg, k));
+  return agg.fields.flatMap((f) => {
+    const mask = fieldMask(f);
+    const members = new Set(keys.flatMap((m) => (m.has(f.name) ? [...m] : [])));
+    return mask && members.size > 0 ? [{ f, mask, members }] : [];
+  });
+}
+
 export function uniqueOracles(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): UniqueOracle[] {
-  const out: UniqueOracle[] = [];
-  for (const agg of ctx.aggregates) {
-    const keys = agg.uniqueKeys ?? [];
-    const masked = agg.fields.flatMap((f) => {
-      const mask = fieldMask(f);
-      const members = new Set(
-        keys.map((k) => membersOf(agg, k)).flatMap((m) => (m.has(f.name) ? [...m] : [])),
-      );
-      return mask && members.size > 0 ? [{ f, mask, members }] : [];
+  const out = new Map<string, UniqueOracle>();
+  const report = (agg: AggregateIR, f: FieldIR, writer?: string): void => {
+    const found = { aggregate: agg.name, field: f.name, ...(writer ? { writer } : {}) };
+    out.set(Object.values(found).join(" "), {
+      ...found,
+      ...(f.origin ? { origin: f.origin } : {}),
     });
+  };
+  for (const agg of ctx.aggregates) {
+    const masked = maskedMembers(agg);
     if (masked.length === 0) continue;
     const scope = maskScope(ctx, contexts);
     const createHolds = new Set(
       lifecycleGates(canonicalCreate(agg)).flatMap((g) => conjunctsOf(g.expr).map(exprKey)),
     );
-    const writes = agg.operations.map((op) => ({
-      op,
-      fields: savedFields(agg, op, scope).map((key) => maskWriteKey(agg, key)),
-    }));
+    const writes = agg.operations.map((op) => ({ op, saves: heldSaves(agg, op, scope) }));
     for (const { f, mask, members } of masked) {
-      const found = {
-        aggregate: agg.name,
-        field: f.name,
-        ...(f.origin ? { origin: f.origin } : {}),
-      };
-      if (!admits(createHolds, mask)) out.push(found);
-      for (const { op, fields } of writes) {
-        const ungated = fields.some((w) => members.has(w) && !admits(passedAt(op, w), mask));
-        if (!ungated) continue;
-        if (op.visibility === "public") out.push({ ...found, writer: `${agg.name}.${op.name}` });
+      if (!admits(createHolds, mask)) report(agg, f);
+      for (const { op, saves } of writes) {
+        if (!saves.some((w) => members.has(w.field) && !admits(w.held, mask))) continue;
+        if (op.visibility === "public") report(agg, f, `${agg.name}.${op.name}`);
         // The one `n.patch(cmd)` makes has no text of its own to gate: whoever calls it does.
         else if (op.patch)
-          for (const writer of callersOf(ctx, agg.name, op, mask)) out.push({ ...found, writer });
+          for (const writer of callersOf(ctx, agg.name, op, mask)) report(agg, f, writer);
       }
     }
   }
-  return out;
+  // A block for another principal passes that principal's gates, and answers the caller.
+  if (![ctx, ...contexts].some((c) => c.aggregates.some((a) => maskedMembers(a).length > 0)))
+    return [...out.values()];
+  for (const { unit, aggregate, in: at, op, held } of maskedRefusals(ctx, contexts).forOthers) {
+    // A delete takes a row out of every key.
+    if (op && aggregate.destroys.includes(op)) continue;
+    const saves = op && heldSaves(aggregate, op, maskScope(at, contexts));
+    for (const { f, mask, members } of maskedMembers(aggregate)) {
+      if (!admits(held, mask) && (!saves || saves.some((w) => members.has(w.field))))
+        report(aggregate, f, unit);
+    }
+  }
+  return [...out.values()];
 }
 
 /** The handlers and workflow starts of `ctx` that call `op` for a caller `mask` may refuse. */
