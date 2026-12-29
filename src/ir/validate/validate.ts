@@ -24,6 +24,7 @@ import {
   validatePartConstructionOwner,
 } from "./checks/body-stmt-vocabulary.js";
 import { validateCacheReads, validateCacheTopology } from "./checks/cache-checks.js";
+import { validateCalledOperations } from "./checks/called-operation-checks.js";
 import { validateCanWriteScope } from "./checks/can-write-scope-checks.js";
 import { validateStampReadsBeforeFlush } from "./checks/capability-checks.js";
 import { validateCapabilitiesOnEventSourced } from "./checks/capability-event-sourced-checks.js";
@@ -493,6 +494,11 @@ function validateLoomModelIn(
     // through `update`.  Points at `immutable` (and `managed` for the create
     // half), which leave the operation free to assign it.
     validateUpdateGateSuggestions(sys, diags);
+    // An operation called by another body of its row: a gate nothing could judge
+    // there, and one the caller's `can` query does not answer.
+    for (const mod of sys.subdomains) {
+      for (const ctx of mod.contexts) validateCalledOperations(ctx, diags);
+    }
     // Advisory `loom.loop-gate-not-implied`: a loop over a list read calls a
     // `when`-gated operation whose gate the read's predicate does not carry.
     for (const mod of sys.subdomains) {

@@ -15,6 +15,10 @@ Source: <repo/url @ commit>. Loom: <main sha>. Target: node.
 - Coverage: which source features are modelled, which are out of scope and why.
 - Size: source LOC (domain + app layer) vs `.ddd` lines vs generated LOC.
 
+## Assumed, please check
+One line per decision the source or the user did not give, the riskiest first
+(SKILL.md, "What the compiler cannot ask").
+
 ## Refusals, classified
 | # | Kind (knowledge / decision / known gap / new gap / misleading) | Diagnostic (code + text) | What I tried | Outcome / issue |
 

@@ -1,5 +1,5 @@
 import type { AggregateIR, BoundedContextIR, TypeIR } from "../../ir/types/loom-ir.js";
-import { operationBodyUsesCurrentUser } from "../../ir/util/op-gates.js";
+import { operationTakesCaller } from "../../ir/util/operation-calls.js";
 import { lowerFirst } from "../../util/naming.js";
 import { tsImportSlot } from "../_imports/ts.js";
 import { renderOperationReturnType } from "./emit/aggregate.js";
@@ -53,7 +53,7 @@ export function buildExternSubclassFile(agg: AggregateIR, ctx: BoundedContextIR)
   const slug = lowerFirst(agg.name);
   const methods: string[] = [];
   for (const op of externOps) {
-    const usesUser = operationBodyUsesCurrentUser(op);
+    const usesUser = operationTakesCaller(op, agg);
     // Params are `_`-prefixed (unused in the throwing stub — keeps the emitted
     // file's Biome lint clean); the user renames them when filling in the body.
     const params = [

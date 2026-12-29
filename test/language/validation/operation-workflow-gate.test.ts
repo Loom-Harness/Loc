@@ -55,14 +55,12 @@ describe("operation / workflow requires gate — AST validation", () => {
     expect(errors).toEqual([]);
   });
 
-  it("warns that a gate on a private operation has no effect", async () => {
+  it("accepts a gate on a private operation: it is judged for the caller", async () => {
     const { errors, warnings } = await parseString(
       wrap("private operation close() requires currentUser.role == agent { open := false }"),
     );
     expect(errors).toEqual([]);
-    expect(warnings.some((w) => /'requires' has no effect on private operation/.test(w))).toBe(
-      true,
-    );
+    expect(warnings).toEqual([]);
   });
 
   it("rejects a non-boolean workflow create gate", async () => {

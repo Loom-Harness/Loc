@@ -20,6 +20,14 @@ export function canonicalDestroy(agg: HasDestroys): OperationIR | null {
   return agg?.destroys?.find((d) => d.canonical) ?? null;
 }
 
+/** The body `Agg.create(…)` runs: the canonical create, or the first one of an
+ *  event-sourced aggregate, whose creates are named. */
+export function factoryCreate(
+  agg: { readonly persistedAs?: string; readonly creates?: readonly OperationIR[] } | undefined,
+): OperationIR | undefined {
+  return canonicalCreate(agg) ?? (agg?.persistedAs === "eventLog" ? agg.creates?.[0] : undefined);
+}
+
 /** The name the REST create is known by: the event-sourced aggregate's named
  *  creation factory (`create open(...)` → `open`), else `create`. */
 export function restCreateName(agg: {

@@ -47,9 +47,10 @@ export const messages = {
     "outside the block does not prevent it: it is judged with the caller's role and permissions " +
     "in the tenant the request works in.  " +
     (p.membership
-      ? "Write a gate on the role or a permission inside the block " +
+      ? "Write a gate on the role inside the block " +
         "(`with currentTenant = t { requires currentUser.role == …  … }`): there it is judged by " +
-        "the caller's membership in the tenant named, and refuses who has none."
+        "the caller's membership in the tenant named, and refuses who has none.  A gate on a " +
+        "permission does not: a caller with no membership there keeps the permissions of their token."
       : "This system declares no `membership using`, so a gate inside the block sees the same " +
         "role: check the value against the tenants the caller may name before the block.") +
     "  Every entry writes a `tenant-override` audit line.",

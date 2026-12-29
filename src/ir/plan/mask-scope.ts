@@ -21,6 +21,7 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import type { LoweredFieldIR } from "../types/lowered.js";
+import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
@@ -42,6 +43,8 @@ const NONE: Label = new Map();
 
 export interface MaskScope extends BodyScope {
   redactedLabel: (owner: string, member: string) => Label;
+  /** `asked` names what is being asked about already. */
+  contentOf: (owner: string, asked?: ReadonlySet<string>) => Label;
   /** The declared field `field` of the entity, event, projection or workflow
    *  `owner`. */
   fieldOf: (owner: string, field: string) => FieldIR | undefined;
@@ -134,6 +137,8 @@ export function maskScope(
   const byName = (hs: readonly Holder[]): ReadonlyMap<string, Holder> =>
     new Map([...hs].reverse().map((h) => [h.name, h] as const));
   const entities: readonly Holder[] = [...ctx.aggregates, ...parts, ...ctx.valueObjects];
+  // A field may hold a value object another context declares.
+  const valueObjects = [ctx, ...contexts].flatMap((c) => c.valueObjects);
   const responses = responsesOf(ctx);
   const written = byName([...entities, ...rows, ...states]);
   // A query answers the present caller with its masks applied.
@@ -186,6 +191,7 @@ export function maskScope(
           : labelOf(holder.derived?.find((d) => d.name === member)?.expr, {
               memberLabel: (o, m) => scope.memberLabel(o ?? holder.name, m),
               functionOf: (o, n) => scope.functionOf(o ?? holder.name, n),
+              insideOf: scope.insideOf,
               ...unwaived,
             });
       known.set(key, label);
@@ -219,21 +225,29 @@ export function maskScope(
         ? undefined
         : (read.get(owner)?.derived?.find((d) => d.name === member)?.expr ??
           elsewhere(owner).flatMap((o) => o.derivedOf?.(owner, member) ?? [])[0]),
+    insideOf: (name) => (valueObjects.some((v) => v.name === name) ? scope.contentOf(name) : NONE),
+    createOf: (owner) => factoryCreate(aggregates.get(owner)),
+    destroyOf: (owner) => canonicalDestroy(aggregates.get(owner)) ?? undefined,
     operationOf(owner, name) {
       const agg = aggregates.get(owner);
       return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
     },
     serviceOf: (service, op) =>
       ctx.domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),
-    valueObjectOf: (name) => ctx.valueObjects.find((v) => v.name === name),
+    valueObjectOf: (name) => valueObjects.find((v) => v.name === name),
     workflowFunctionOf: (workflow, name) =>
       ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
-    contentOf(owner) {
+    contentOf(owner, asked = new Set()) {
+      // Value objects of several contexts may hold each other.
+      if (asked.has(owner)) return NONE;
+      const within = new Set([...asked, owner]);
       const others = elsewhere(owner);
-      if (others.length > 0) return join(others.map((o) => o.contentOf(owner)));
+      if (others.length > 0) return join(others.map((o) => o.contentOf(owner, within)));
       const inside = new Set<Holder>();
+      const foreign: Label[] = [];
       const enter = (name: string): void => {
         const holder = read.get(name);
+        if (!holder) foreign.push(...elsewhere(name).map((o) => o.contentOf(name, within)));
         if (!holder || inside.has(holder)) return;
         inside.add(holder);
         const entity = aggregates.get(name) ?? parts.find((p) => p.name === name);
@@ -246,9 +260,10 @@ export function maskScope(
         }
       };
       enter(owner);
-      return new Map(
-        [...inside].flatMap((e) => e.fields.flatMap((f) => [...scope.memberLabel(e.name, f.name)])),
+      const own = [...inside].flatMap((e) =>
+        e.fields.map((f) => scope.memberLabel(e.name, f.name)),
       );
+      return join([...own, ...foreign]);
     },
     isError: (tag) => errors.has(tag),
     refsTo(part) {

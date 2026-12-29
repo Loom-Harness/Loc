@@ -39,6 +39,7 @@ import {
   isPermissionQueryOp,
   lifecycleGates,
   lifecycleGatesUseCurrentUser,
+  maskWritePresenceParam,
   type RequiresStmtIR,
 } from "../../../ir/util/op-gates.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
@@ -214,7 +215,7 @@ function gatedUpdateSeam(
     return `${elixirLocal(name)} = ${lookup}`;
   });
   const ensures = gates.map((g) => {
-    const key = g.maskWriteOf;
+    const key = updateOp && maskWritePresenceParam(updateOp, g);
     const pred = renderGateCondition(g.expr, (x) => renderExpr(x, rc));
     const guarded = stmtUsesCurrentUser(g) ? `not is_nil(current_user) and (${pred})` : `(${pred})`;
     if (key === undefined) return `:ok <- ensure(${guarded}, ${denialTerm(g)})`;
