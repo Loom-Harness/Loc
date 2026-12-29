@@ -28,13 +28,14 @@ export const KINDS = [
   "let", "assign", "add", "remove", "part-write", "get", "if", "for", "return", "precondition",
   "call-statement", "call-expression", "recursion", "ternary", "match", "coalesce", "and", "or",
   "lambda", "derived", "part-derived", "part-function", "function", "value-object", "nested-part",
-  "base", "message",
+  "base", "message", "part-operation", "part-result", "part-recursion", "part-list",
 ];
 
 const INT_FIELDS = ["n", "tot", "bn"];
 const HIDDEN_FIELDS = ["pay", "pay2", "bs"];
 
-/** One group: a public operation `o<i>` and the private ones it may call. */
+/** One group: a public operation `o<i>`, the private ones it may call, and in `part` the
+ *  operations of a line it may call on one it holds. */
 export function bodyGroup(i, seed) {
   const next = rng(seed);
   const used = new Set();
@@ -55,6 +56,8 @@ export function bodyGroup(i, seed) {
   // How much of the hidden the group reads: a body that reads a little is compiled more often.
   const hides = pick([0.1, 0.3, 1]);
   const helpers = [`p${i}a`, `p${i}b`].slice(0, pick([0, 1, 1, 2]));
+
+  const onParts = [`p${i}e`, `p${i}f`].slice(0, pick([0, 1, 1, 2]));
 
   /** Where an expression stands: the names in scope by type, how deep it may still go, and
    *  the calls it may make. */
@@ -89,6 +92,12 @@ export function bodyGroup(i, seed) {
     if (s.self) used.add("recursion");
     return `${name}(${s.self ? "k - 1" : int(3)}, ${intExpr({ ...s, deep: 1, calls: [] })})`;
   };
+  /** A call of an operation of a line the body holds. */
+  const partCall = (s, statement) => {
+    used.add(statement ? "part-operation" : "part-result");
+    return `${pick(s.held)}.${pick(onParts)}(${int(3)}, ${intExpr({ ...s, deep: 1, calls: [], held: undefined })})`;
+  };
+  const callsParts = (s) => s.held && onParts.length > 0;
   const lines = (s) =>
     weighted([
       [3, () => "lines"],
@@ -117,6 +126,7 @@ export function bodyGroup(i, seed) {
       [0.5, () => `${lines(d)}.first().${pick(["v", "big"])}`],
       [0.6, () => kind("coalesce", `(opt ?? ${intExpr(d)})`)],
       ...(s.calls.length ? [[2.5, () => call(d)]] : []),
+      ...(callsParts(s) ? [[2.5, () => partCall(d)]] : []),
     ]);
   };
   const boolExpr = (s) => {
@@ -176,6 +186,7 @@ export function bodyGroup(i, seed) {
             : kind("message", `precondition r${fresh("c")}: ${boolExpr(at)}`))],
           [0.3, () => kind("value-object", `am := Am { a: ${intExpr(at)}, b: ${leaf(at)} }`)],
           ...(at.calls.length ? [[2, () => call(at, true)]] : []),
+          ...(callsParts(at) ? [[4, () => partCall(at, true)]] : []),
           ...(at.nest > 0 ? [
             [2.5, () => {
               const cond = boolExpr(at);
@@ -213,12 +224,73 @@ export function bodyGroup(i, seed) {
     const again = `if k > 0 {\n${block(inside, 1 + int(2), ret)}\nreturn ${ret(inside)}\n}`;
     return `private operation ${name}(k: int, q: int): int {\n${chance(0.8) ? again : ""}\n${block(s, int(3), ret)}\nreturn ${ret(s)}\n}`;
   });
+  // The body of a line's own operation: it names what the line has, and no more.
+  const ofLine = (s) =>
+    weighted([
+      [3, () => "v"],
+      [2.5 * hides, () => "sal"],
+      [1, () => pick(["big", "lf(1)"])],
+      [0.5 * hides, () => "dsal"],
+      [0.7, () => `subs.sum(u => u.${pick(["w", next() < hides ? "sw" : "dw"])})`],
+      [3, () => pick(s.ints)],
+      [1.5, () => String(int(10))],
+    ]);
+  const partInt = (s, deep = 1) =>
+    deep <= 0
+      ? ofLine(s)
+      : weighted([
+          [5, () => ofLine(s)],
+          [2, () => `(${ofLine(s)} + ${partInt(s, deep - 1)})`],
+          [1, () => `(${partBool(s)} ? ${ofLine(s)} : ${partInt(s, deep - 1)})`],
+          ...(s.self ? [[1.5, () => partSelf(s)]] : []),
+        ]);
+  const partBool = (s) => `${ofLine(s)} ${pick([">", "<", "=="])} ${ofLine(s)}`;
+  const partSelf = (s) => kind("part-recursion", `${pick(onParts)}(k - 1, ${ofLine(s)})`);
+  const partBlock = (s, count, nest) => {
+    const out = [];
+    let at = s;
+    for (let c = 0; c < count; c++) {
+      const inner = (extra = {}) => partBlock({ ...at, ...extra }, 1 + int(2), nest - 1);
+      out.push(
+        weighted([
+          [4, () => `${pick(["v", "sal"])} := ${partInt(at)}`],
+          [1.5, () => {
+            const name = fresh("y");
+            const text = `let ${name} = ${partInt(at)}`;
+            at = { ...at, ints: [...at.ints, name] };
+            return text;
+          }],
+          [0.6, () => `precondition ${partBool(at)}`],
+          ...(at.self ? [[2, () => partSelf(at)]] : []),
+          ...(at.walks ? [] : [[0.6, () => kind("part-list", `subs += Sub { w: ${partInt(at)}, sw: ${partInt(at)} }`)]]),
+          ...(nest > 0 ? [
+            [2, () => `if ${partBool(at)} {\n${inner()}\n}`],
+            [1.2, () => {
+              const u = fresh("u");
+              const own = `${u}.${pick(["w", "sw"])} := ${partInt({ ...at, ints: [...at.ints, `${u}.w`] })}`;
+              return kind("part-list", `for ${u} in subs {\n${own}\n${chance(0.5) ? inner({ walks: true }) : ""}\n}`);
+            }],
+            [1.2, () => `if ${partBool(at)} { return ${partInt(at)} }`],
+          ] : []),
+        ]),
+      );
+    }
+    return out.join("\n");
+  };
+  const part = onParts.map((name) => {
+    const s = { ints: ["k", "q", "q"] };
+    const self = { ...s, self: true };
+    const again = chance(0.6)
+      ? `if k > 0 {\n${partBlock(self, 1 + int(2), 1)}\nreturn ${partInt(self)}\n}\n`
+      : "";
+    return `operation ${name}(k: int, q: int): int {\n${again}${partBlock(s, 1 + int(2), 1)}\nreturn ${partInt(s)}\n}`;
+  });
   const answers = chance(0.4);
   const s = { ints: ["q", "s", "q", "s"], deep: pick([1, 1, 2]), nest: 2, calls: helpers, routed: true };
   const ret = answers ? (at) => intExpr({ ...at, deep: 1 }) : undefined;
   const body = block(s, 1 + int(3), ret);
   const op = `operation o${i}(q: int, s: int, es: int[], ln: Line id, pk: Pick id)${answers ? ": int" : ""} {\n${body}\n${answers ? `return ${ret(s)}` : ""}\n}`;
-  return { i, seed, text: [...privates, op].join("\n"), kinds: [...used] };
+  return { i, seed, text: [...privates, op].join("\n"), part: part.join("\n"), kinds: [...used] };
 }
 
 /** The model `groups` stand in.  With `rules`, its rows have invariants that compare a
@@ -259,6 +331,7 @@ export function modelOf(groups, rules = false) {
         derived big: int = v * 2
         derived dsal: int = sal + 1
         function lf(k: int): int = v + k
+${groups.map((g) => (g.part ? `//#${g.i}\n${g.part}\n` : "")).join("")}//#end
       }
       entity Sub {
         w: int

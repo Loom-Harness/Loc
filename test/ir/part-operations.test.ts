@@ -16,7 +16,7 @@ import { parseString } from "../_helpers/parse.js";
 
 async function modelOf(
   root: string,
-  { line = "", more = "", platform = "node" } = {},
+  { line = "", bill = "", creates = "", more = "", platform = "node" } = {},
 ): Promise<EnrichedLoomModel> {
   const { model, errors } = await parseString(`system S {
   roles { clerk hr }
@@ -29,12 +29,13 @@ async function modelOf(
       contains lines: Line[]
       contains bill: Bill
       contains spare: Spare?
-      create(name: string, open: bool) { bill := Bill { city: "x", locked: false }  bill.move("y") }
+      create(name: string, open: bool) { bill := Bill { city: "x", locked: false }  bill.move("y")  ${creates} }
       entity Bill {
         city: string  locked: bool
         derived free: bool = !locked
         operation move(to: string) requires !locked { city := to }
         operation shift(to: string) requires free { city := to }
+        ${bill}
       }
       entity Spare { city: string  locked: bool  operation move(to: string) requires !locked { city := to } }
       entity Mark { text: string  operation rename(s: string) { text := s } }
@@ -130,6 +131,123 @@ describe("the gate of a part operation", () => {
   ])("%s is judged at the call", async (_, op, called) => {
     const order = orderIn(await modelOf(`operation x${op}`));
     expect(placing(opOf(order, "x")).atCall).toEqual([called]);
+  });
+
+  // The caller leads with the same gate, and what it reads may have changed since.
+  it.each([
+    [
+      "by an earlier turn of a loop",
+      '(ks: int[]) requires !bill.locked { for k in ks { bill.move("a") } }',
+      ["Bill.move"],
+    ],
+    [
+      "by an earlier call of the same branch",
+      '(b: bool) requires !bill.locked { if b { bill.move("a")  bill.move("b") } }',
+      ["Bill.move", "Bill.move"],
+    ],
+    [
+      "by a write into the part",
+      '(b: bool) requires !bill.locked { if b { bill.locked := b  bill.move("a") } }',
+      ["Bill.move"],
+    ],
+    [
+      "by an operation of the row",
+      '(b: bool) requires !bill.locked { if b { close()  bill.move("a") } }  operation close() { bill.locked := true }',
+      ["Bill.move"],
+    ],
+  ])("where it was changed %s", async (_, op, atCall) => {
+    const order = orderIn(await modelOf(`operation x${op}`));
+    expect(placing(opOf(order, "x"))).toEqual({ leads: [], atCall });
+  });
+
+  it("over the caller holds for a call the body may make, once the body leads with it", async () => {
+    const x =
+      "operation x(b: bool) requires currentUser.role == clerk { if b { for l in lines { l.change(1) } } }";
+    expect(placing(opOf(orderIn(await modelOf(x)), "x"))).toEqual({ leads: [], atCall: [] });
+  });
+
+  it("is asked at each call on the lines of a loop", async () => {
+    const order = orderIn(
+      await modelOf("operation x(q: int) { for l in lines { l.few(q)  l.own()  l.few(q) } }"),
+    );
+    expect(placing(opOf(order, "x")).atCall).toEqual(["Line.few", "Line.own", "Line.few"]);
+  });
+
+  it("is asked again where a part operation calls one of its part twice", async () => {
+    const order = orderIn(await modelOf("", { line: "operation two() { own()  own() }" }));
+    const two = order.parts
+      .find((p) => p.name === "Line")!
+      .operations.find((o) => o.name === "two")!;
+    expect(placing(two)).toEqual({ leads: ["Line.own: qty < 5"], atCall: ["Line.own"] });
+  });
+
+  it("reads an argument as the called body does", async () => {
+    const line = "operation far(k: long) requires k != 5 { qty := 1 }";
+    const order = orderIn(
+      await modelOf("operation x(l: Line id, q: int) { let k = lines.get(l)  k.far(q) }", { line }),
+    );
+    expect(operationGates(opOf(order, "x"))[0]!.expr).toMatchObject({
+      left: { kind: "paren", inner: { name: "q" }, typed: { kind: "primitive", name: "long" } },
+    });
+  });
+
+  // A part operation is reached from a body alone, and a body reads no database.
+  it.each([
+    [
+      "its `requires`",
+      "operation shelved(s: string) requires exists Shelf as k where k.label == s { qty := 1 }",
+    ],
+    [
+      "its `when`",
+      "operation shelved(s: string) when exists Shelf as k where k.label == name { qty := 1 }",
+    ],
+  ])("may not ask for a row in %s, said once", async (_, line) => {
+    const m = await modelOf("operation x(s: string) { for l in lines { l.shelved(s) } }", {
+      line: line.replace("== name", '== "a"'),
+    });
+    expect(codesOf(m)).toEqual(["loom.exists-outside-query"]);
+  });
+
+  describe("that never admits who runs the call", () => {
+    const SIGN = "operation sign() requires currentUser.role == clerk { locked := true }";
+    const codes = async (creates: string, more: string, root = "") =>
+      validateLoomModel(await modelOf(root, { bill: SIGN, creates, more }))
+        .map((d) => d.code ?? "")
+        .filter((c) => /gate-(unsatisfiable|refuses)$/.test(c));
+    const SEED = 'seed default { Order { name: "s", open: true } }';
+    const listens = (runs: string) => `event Ping { o: Shelf id }  command Mk { name: string }
+      workflow W { o: Shelf id  create(e: Ping) by e.o { send Mk { name: "x" } } }
+      commandHandler DoMk(c: Mk) { let x = Order.create(name: c.name, open: true)  ${runs} }`;
+
+    it.each([
+      [
+        "a seed row whose create always calls it",
+        "bill.sign()",
+        SEED,
+        "loom.seed-gate-unsatisfiable",
+      ],
+      [
+        "a seed row whose create may call it",
+        "if open { bill.sign() }",
+        SEED,
+        "loom.called-operation-gate-refuses",
+      ],
+      [
+        "a listener whose command's create always calls it",
+        "bill.sign()",
+        listens(""),
+        "loom.reactor-gate-unsatisfiable",
+      ],
+      [
+        "a listener whose command may call it, one operation further in",
+        "",
+        listens("x.maybe()"),
+        "loom.called-operation-gate-refuses",
+      ],
+    ])("%s", async (_, creates, more, code) => {
+      const maybe = "operation maybe() { if open { bill.sign() } }";
+      expect(await codes(creates, more, maybe)).toEqual([code]);
+    });
   });
 
   it("reads the part off the caller's row where it leads", async () => {

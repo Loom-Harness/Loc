@@ -73,6 +73,7 @@ describe("field rules on a running app", () => {
   }, 240_000);
 
   // docs/auth.md → "An operation that calls another".
+  // Operations of a part included, on a single part, a line taken by its id and each of a loop.
   it("a body asks the gate of each operation it calls, at every call", async () => {
     const groups = Array.from({ length: 100 }, (_, k) => callGroup(k, 1_000_003 + k));
     const written = new Set(groups.flatMap((g) => g.kinds));
@@ -82,6 +83,9 @@ describe("field rules on a running app", () => {
     expect(ran.run).toBe(groups.length);
     expect(ran.counts.accepted).toBeGreaterThan(200);
     expect(ran.counts.forbidden).toBeGreaterThan(200);
+    // A line that is not there, and one whose `when` does not hold.
+    expect(ran.counts.missing).toBeGreaterThan(3);
+    expect(ran.counts.disallowed).toBeGreaterThan(0);
   }, 240_000);
 
   it("the request generator writes every kind it names, and the same requests for the same seed", () => {

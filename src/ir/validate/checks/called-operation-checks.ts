@@ -114,22 +114,18 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
       if (!callee || told.has(name)) continue;
       const judged = called?.judged === true;
       const at = { where, called: `${agg.name}.${name}` };
-      const ofPart = { ...at, agg: agg.name };
-      if (asksForRow(callee.when)) {
+      // An `exists` of a part operation is refused where it is declared
+      // (`loom.exists-outside-query`).
+      const looksUp = (e: ExprIR | undefined): boolean => part === undefined && asksForRow(e);
+      if (looksUp(callee.when)) {
         told.add(name);
-        const message =
-          part === undefined
-            ? diagMessage("loom.called-operation-gate-invalid#lookup-when", at)
-            : diagMessage("loom.called-operation-gate-invalid#lookup-when-part", ofPart);
+        const message = diagMessage("loom.called-operation-gate-invalid#lookup-when", at);
         diags.push({ severity: "error", code, message, ...from });
-      } else if (judged && operationGates(callee).some((g) => asksForRow(g.expr))) {
+      } else if (judged && operationGates(callee).some((g) => looksUp(g.expr))) {
         told.add(name);
-        const message =
-          part !== undefined
-            ? diagMessage("loom.called-operation-gate-invalid#lookup-part", ofPart)
-            : creates
-              ? diagMessage("loom.called-operation-gate-invalid#lookup-create", at)
-              : diagMessage("loom.called-operation-gate-invalid#lookup", at);
+        const message = creates
+          ? diagMessage("loom.called-operation-gate-invalid#lookup-create", at)
+          : diagMessage("loom.called-operation-gate-invalid#lookup", at);
         diags.push({ severity: "error", code, message, ...from });
       } else if (eventSourced && creates && called?.readsCaller === true) {
         told.add(name);

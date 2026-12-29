@@ -2,7 +2,8 @@
 // nothing of the types, so a comparison of two types that never meet shows only here.
 //
 // The app's own dependencies are not installed: what cannot be resolved is `any`, and only the
-// files of the context are asked about.
+// files of the context are asked about.  A repository is left out: it infers its rows from the
+// database library, and `npm run test:tsc-corpus` compiles it with that installed.
 
 import { dirname, join, normalize } from "node:path";
 import ts from "typescript";
@@ -45,7 +46,7 @@ export function typeErrors(files, folder) {
     });
   const roots = [...files.keys()].filter((f) => f.startsWith(folder) && f.endsWith(".ts"));
   const program = ts.createProgram(roots.map((f) => `${ROOT}/${f}`), options, host);
-  return roots.flatMap((f) =>
+  return roots.filter((f) => !f.endsWith(".repository.ts")).flatMap((f) =>
     program
       .getSemanticDiagnostics(program.getSourceFile(`${ROOT}/${f}`))
       .filter((d) => !UNRESOLVED.has(d.code))

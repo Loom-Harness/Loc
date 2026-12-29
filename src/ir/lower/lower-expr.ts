@@ -13,7 +13,6 @@ import type {
   CanExpr,
   Criterion,
   EntityPart,
-  EntityPartMember,
   EventDecl,
   Expression,
   FunctionDecl,

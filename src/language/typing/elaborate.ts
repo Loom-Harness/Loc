@@ -3082,7 +3082,7 @@ function stringifiable(t: Ty): boolean {
 // cannot prove pure (`callMayChangeState`) — and, in a chain, any operand
 // between the test and the use carrying one.
 
-function simplePathKey(e: AstNode | undefined): string | undefined {
+export function simplePathKey(e: AstNode | undefined): string | undefined {
   if (!e) return undefined;
   if (isParenExpr(e)) return simplePathKey(e.inner);
   if (isThisRef(e)) return "this";
@@ -3219,11 +3219,34 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
       }
     }
     if (isBinaryChain(parent) && narrowedInChain(parent, child, key)) return true;
-    if (isIfStmt(parent) && isStatement(child) && narrowedInIf(parent, child, key, node))
-      return true;
-    if (isStatement(child) && narrowedBySibling(parent, child, key, node)) return true;
+    const region = isStatement(child) && testedRegion(parent, child, key);
+    if (region && !changeIn(region, key, parent, node)) return true;
   }
   return false;
+}
+
+/** A null test that no longer holds where its path is read: `path` was tested, and `by` (as
+ *  written) runs after the test and may change it. */
+export interface EndedNullTest {
+  readonly path: string;
+  readonly by: string;
+}
+
+/** The null test that ended before `node` reads `key`, a path of its own when absent. */
+export function endedNullTest(
+  node: AstNode | undefined,
+  key = simplePathKey(node),
+): EndedNullTest | undefined {
+  if (!node || key === undefined) return undefined;
+  let child: AstNode = node;
+  for (let parent = child.$container; parent; child = parent, parent = child.$container) {
+    const region = isStatement(child) && testedRegion(parent, child, key);
+    const change = region && changeIn(region, key, parent, node);
+    if (!change) continue;
+    const whole = isCallSuffix(change) || isMemberSuffix(change) ? change.$container : change;
+    return { path: key, by: (whole.$cstNode?.text ?? "").replace(/\s+/g, " ").trim() };
+  }
+  return undefined;
 }
 
 // Statement null-narrowing.  A null test narrows the region of a body it
@@ -3244,23 +3267,25 @@ function isNarrowedNonNull(node: AstNode, key: string): boolean {
 // cannot change under a call.  `this.x` and a bare field `x` are the same
 // storage, so writes compare with `this.` dropped.
 
-function narrowedInIf(stmt: IfStmt, child: Statement, key: string, use: AstNode): boolean {
-  if (stmt.thenBody.includes(child))
-    return decidesNonNull(stmt.cond, key, "!=") && regionKeeps(stmt.thenBody, key, stmt, use);
-  const elseRegion: Statement[] = stmt.elseIf ? [stmt.elseIf] : stmt.elseBody;
-  if (elseRegion.includes(child))
-    return decidesNonNull(stmt.cond, key, "==") && regionKeeps(elseRegion, key, stmt, use);
-  return false;
-}
-
-function narrowedBySibling(parent: AstNode, child: Statement, key: string, use: AstNode): boolean {
-  const list = containingList(parent, child);
-  if (!list) return false;
-  const at = list.indexOf(child);
-  for (let j = at - 1; j >= 0; j--) {
-    if (guardsRest(list[j]!, key)) return regionKeeps(list.slice(j + 1), key, parent, use);
+/** The statements from a test that proves `key` non-null to the end of what it decides,
+ *  where `child` of `parent` is one of them. */
+function testedRegion(
+  parent: AstNode,
+  child: Statement,
+  key: string,
+): readonly Statement[] | undefined {
+  // The nearest test first: one repeated after a change holds again.
+  const list = containingList(parent, child) ?? [];
+  for (let j = list.indexOf(child) - 1; j >= 0; j--) {
+    if (guardsRest(list[j]!, key)) return list.slice(j + 1);
   }
-  return false;
+  if (!isIfStmt(parent)) return undefined;
+  if (parent.thenBody.includes(child) && decidesNonNull(parent.cond, key, "!="))
+    return parent.thenBody;
+  const otherwise: Statement[] = parent.elseIf ? [parent.elseIf] : parent.elseBody;
+  return otherwise.includes(child) && decidesNonNull(parent.cond, key, "==")
+    ? otherwise
+    : undefined;
 }
 
 /** The statement array of `parent` that holds `child`. */
@@ -3315,7 +3340,13 @@ function namesPart(name: string, at: AstNode): boolean {
   return false;
 }
 
-function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode, use: AstNode): boolean {
+/** The first node of `stmts`, a region of `at`, that may change `key` before `use` reads it. */
+function changeIn(
+  stmts: readonly Statement[],
+  key: string,
+  at: AstNode,
+  use: AstNode,
+): AstNode | undefined {
   // The nodes around the use, up to the region.  What stands after one of them in its
   // block runs after the use, unless a loop or a lambda brings the use round again.
   const around = new Set<unknown>();
@@ -3333,28 +3364,28 @@ function regionKeeps(stmts: readonly Statement[], key: string, at: AstNode, use:
   const opNames = reachableOperations(at);
   const stack: AstNode[] = [...before(stmts)];
   while (stack.length > 0) {
-    const n = stack.pop()!;
+    const n = stack.shift()!;
     if (isAssignOrCallStmt(n)) {
       const t = n.target;
       // The receiver and the arguments of a call are read before it runs.
-      if (t.call && state && (again || t !== use)) return false;
+      if (t.call && state && (again || t !== use)) return n;
       if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
-        if (target === written || target.startsWith(`${written}.`)) return false;
+        if (target === written || target.startsWith(`${written}.`)) return n;
         // Two names may refer to one part: `b.note := null` ends what a test on
         // `a.note` showed.
         const member = t.tail.at(-1);
-        if (member !== undefined && target.split(".").indexOf(member, 1) > 0) return false;
+        if (member !== undefined && target.split(".").indexOf(member, 1) > 0) return n;
       }
     }
-    if (state && callMayChangeState(n, opNames)) return false;
+    if (state && callMayChangeState(n, opNames)) return n;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of before(v)) if (isAstNode(x)) stack.push(x);
       if (isAstNode(v)) stack.push(v);
     }
   }
-  return true;
+  return undefined;
 }
 
 export type { Model, Statement };

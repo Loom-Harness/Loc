@@ -195,17 +195,6 @@ export const messages = {
   "loom.called-operation-gate-invalid#lookup-when": (p: { where: unknown; called: unknown }) =>
     `'${p.where}' calls '${p.called}', whose 'when' asks for a row ('exists …'), and a body of a row reads no database. ` +
     `Call '${p.called}' from the command handler.`,
-  "loom.called-operation-gate-invalid#lookup-part": (
-    p: Record<"where" | "called" | "agg", unknown>,
-  ) =>
-    `'${p.where}' calls '${p.called}', whose 'requires' asks for a row ('exists …'). ` +
-    "It would have to be asked at the call, since the part is only known there, the call does not always happen or the body changes what the gate reads, and a body of a row reads no database. " +
-    `Take the 'exists' out of '${p.called}' and write it in the 'requires' of the operation of '${p.agg}' that calls it.`,
-  "loom.called-operation-gate-invalid#lookup-when-part": (
-    p: Record<"where" | "called" | "agg", unknown>,
-  ) =>
-    `'${p.where}' calls '${p.called}', whose 'when' asks for a row ('exists …'), and a body of a row reads no database. ` +
-    `Write the 'exists' in the 'when' of the operation of '${p.agg}' that calls it.`,
   "loom.called-operation-gate-invalid#event-sourced-create": (p: {
     where: unknown;
     called: unknown;

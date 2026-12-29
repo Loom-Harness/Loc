@@ -121,3 +121,104 @@ describe("statement narrowing — refused", () => {
     expect(await codes(op)).toContain(NULLABLE);
   });
 });
+
+describe("a null test that ended says why, and what to write", () => {
+  const messages = async (body: string): Promise<string[]> => {
+    const { errors } = await parseString(
+      `system Demo { subdomain S { context C { aggregate Order has crud {
+        name: string
+        tag: string?
+        contains lines: Line[]
+        entity Box { city: string  operation move(to: string) { city := to } }
+        entity Line {
+          qty: int  note: string?
+          contains box: Box?
+          operation touch() { note := null }
+        }
+        private operation prune() { lines := lines.where(l => l.qty > 0) }
+        private operation take(s: string) { name := s }
+        operation go(line: Line id): string { let l = lines.get(line)  ${body}  return "" }
+      } } } }`,
+      { validate: true },
+    );
+    return errors;
+  };
+  const ended = (path: string, by: string) =>
+    `The null test of '${path}' no longer holds here: '${by}' runs after it and may change '${path}'.`;
+  const takeIt = (path: string, name: string) =>
+    `Take the value right after the test, \`let ${name} = ${path}\`, and use '${name}' from there on.`;
+
+  it.each([
+    ["a result", "if l.note != null { prune()  return l.note }", "l.note", "prune()", "note"],
+    [
+      "an assignment",
+      "if l.note != null { l.touch()  name := l.note }",
+      "l.note",
+      "l.touch()",
+      "note",
+    ],
+    [
+      "an argument",
+      "precondition l.note != null  prune()  take(l.note)",
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "an operand",
+      'if l.note != null { prune()  return l.note + "x" }',
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "a member read",
+      "if l.note != null { prune()  name := l.note.trim() }",
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "a branch",
+      'if l.note != null { prune()  return name == "" ? l.note : "b" }',
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    ["a field of the row", "if tag != null { prune()  return tag }", "tag", "prune()", "found"],
+    ["a write", "if tag != null { tag := null  return tag }", "tag", "tag := null", "found"],
+  ])("%s", async (_what, body, path, by, name) => {
+    const found = await messages(body);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`${ended(path, by)} ${takeIt(path, name)}`);
+  });
+
+  it.each([
+    ["a call", 'if l.box != null { prune()  l.box.move("a") }'],
+    ["a write of a part", 'if l.box != null { prune()  l.box.city := "a" }'],
+  ])("%s has to reach the stored part", async (_what, body) => {
+    const found = await messages(body);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(
+      `${ended("l.box", "prune()")} Do this before 'prune()', or test 'l.box' again after it.`,
+    );
+  });
+
+  it.each([
+    [
+      "the value taken before the call",
+      "if l.note != null { let note = l.note  prune()  return note }",
+    ],
+    [
+      "the test repeated",
+      "if l.note != null { prune()  precondition l.note != null  return l.note }",
+    ],
+    ["a part's operation before the call", 'if l.box != null { l.box.move("a")  prune() }'],
+  ])("%s is taken", async (_what, body) => {
+    expect(await messages(body)).toEqual([]);
+  });
+
+  it("says nothing of a test where there was none", async () => {
+    expect((await messages("prune()  return l.note")).join()).not.toContain("null test");
+  });
+});

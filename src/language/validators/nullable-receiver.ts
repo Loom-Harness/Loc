@@ -35,6 +35,7 @@ import {
 } from "../generated/ast.js";
 import { optionalColumnTest } from "../optional-column-test.js";
 import { typeToString } from "../type-system.js";
+import { endedNullTest, simplePathKey } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import type { Ty } from "../typing/ty.js";
 import { modelContents } from "./model-contents.js";
@@ -60,6 +61,7 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
     const typing = typingFor(chain);
     const frontend = inFrontend(chain);
     let recv = typing.synthAt(chain.head);
+    let path = simplePathKey(chain.head);
     for (const suffix of chain.suffixes) {
       const own = typing.synthAt(suffix);
       if (
@@ -76,12 +78,17 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
           diagMessage("loom.nullable-receiver", {
             member: suffix.call ? `.${suffix.member}()` : `.${suffix.member}`,
             recv: typeToString(recv),
+            ended: path === undefined ? undefined : endedNullTest(chain, path),
           }),
           { node: suffix, property: "member", code: "loom.nullable-receiver" },
         );
         break;
       }
       recv = own;
+      path =
+        path !== undefined && isMemberSuffix(suffix) && !suffix.call
+          ? `${path}.${suffix.member}`
+          : undefined;
     }
   }
 }

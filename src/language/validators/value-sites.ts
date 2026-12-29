@@ -111,7 +111,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { arithmetic, declaresDataMember } from "../typing/elaborate.js";
+import { arithmetic, declaresDataMember, endedNullTest } from "../typing/elaborate.js";
 import { isAggregateSelect } from "../typing/projection-shape.js";
 import { typingFor } from "../typing/shared.js";
 import { changeableDecl, isPartTy } from "../typing/ty.js";
@@ -232,7 +232,11 @@ function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?:
   if (type.kind === "optional") {
     accept(
       "error",
-      diagMessage("loom.nullable-receiver#with", { value, recv: typeToString(type) }),
+      diagMessage("loom.nullable-receiver#with", {
+        value,
+        recv: typeToString(type),
+        ended: endedNullTest(expr.value),
+      }),
       {
         ...info,
         code: "loom.nullable-receiver",
@@ -734,10 +738,12 @@ export function checkPartPresent(
   const holders = lv.call ? steps.slice(1) : steps.slice(1, -1);
   const at = holders.findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
   if (at < 0) return false;
+  const holder = [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join(".");
   const absent = {
     path: pathString(lv),
-    holder: [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join("."),
+    holder,
     type: typeToString(steps[at + 1]!),
+    ended: endedNullTest(lv, holder),
   };
   accept(
     "error",

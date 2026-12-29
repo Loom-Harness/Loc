@@ -15,6 +15,7 @@ import {
   isTernaryExpr,
 } from "../generated/ast.js";
 import { type Env, envForNode, type Ty, typeOf } from "../type-system.js";
+import { type EndedNullTest, endedNullTest } from "../typing/elaborate.js";
 
 /** One value an expression can answer.  `branch` is the source text of the
  *  branch that answers it (absent when the expression does not branch), and
@@ -50,12 +51,18 @@ function answers(e: Expression, branch: string | undefined, nonNull: boolean): A
   return [{ value: e, ...(branch !== undefined ? { branch, nonNull } : { nonNull }) }];
 }
 
+/** The branch as written, where it is one, and the null test the value outlived. */
+interface MisfitTail {
+  branch?: string;
+  ended?: EndedNullTest;
+}
+
 export interface Misfit {
   /** The expression that does not fit: a branch's value, or the whole. */
   node: Expression;
   type: Ty;
-  /** The branch as written, for the message; absent for the whole value. */
-  branch?: string;
+  /** What the message says beside the types (`misfitBranch`); absent when there is nothing. */
+  branch?: MisfitTail;
 }
 
 /** Types an expression whose type depends on the declaration it is spliced
@@ -79,14 +86,21 @@ export function misfit(
   if (!value) return undefined;
   const judge = (node: Expression, type: Ty): boolean =>
     type.kind !== "unknown" && !fits(type, node);
+  /** A value that fits but for its null, read where a test of it no longer holds. */
+  const tail = (node: Expression, type: Ty, branch?: string): Pick<Misfit, "branch"> => {
+    const ended =
+      type.kind === "optional" && fits(type.inner, node) ? endedNullTest(node) : undefined;
+    if (branch === undefined && !ended) return {};
+    return { branch: { ...(branch !== undefined ? { branch } : {}), ...(ended ? { ended } : {}) } };
+  };
   for (const a of answers(value, undefined, false)) {
     if (a.branch === undefined) continue;
     let type = typeAt(a.value);
     if (a.nonNull && type.kind === "optional") type = type.inner;
-    if (judge(a.value, type)) return { node: a.value, type, branch: a.branch };
+    if (judge(a.value, type)) return { node: a.value, type, ...tail(a.value, type, a.branch) };
   }
   const type = typeAt(value);
-  return judge(value, type) ? { node: value, type } : undefined;
+  return judge(value, type) ? { node: value, type, ...tail(value, type) } : undefined;
 }
 
 const isBool = (t: Ty): boolean => t.kind === "primitive" && t.name === "bool";

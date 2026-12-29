@@ -93,7 +93,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { moneyOperand } from "../typing/elaborate.js";
+import { endedNullTest, moneyOperand } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import {
   canPromoteLiteralTo,
@@ -1235,6 +1235,10 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
           left: typeToString(lt),
           right: typeToString(rt),
           hint: moneyHint,
+          ended:
+            (lt.kind === "optional" && endedNullTest(leftExprForPromotion)) ||
+            (rt.kind === "optional" && endedNullTest(rhsExpr)) ||
+            undefined,
         }),
         { ...info, code: "loom.operator-operand-mismatch" },
       );
