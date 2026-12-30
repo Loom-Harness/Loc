@@ -99,7 +99,7 @@ import {
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
-import { tsRuleParams } from "../wire-policy-ts.js";
+import { refusalWith, tsRuleParams } from "../wire-policy-ts.js";
 import {
   isBareCurrentUserRef,
   type PrincipalSeed,
@@ -324,6 +324,7 @@ export function renderAggregate(
       }),
       tsImportSlot(NODE_MODULES.provenance),
       tsImportSlot(obsModule("als")),
+      tsImportSlot(NODE_MODULES.refusedParams),
       tsImportSlot(authModule("user-types")),
       "",
       ...partHooks(classes, partOperations),
@@ -331,6 +332,61 @@ export function renderAggregate(
     ) + "\n\n"
   );
 }
+
+/** Who the factory is told creates the row, for a default or a stamp that reads it. */
+const CREATED_BY = "__by";
+
+/** What the values the factory gives fields read of the one who creates the row: their
+ *  user, their id. */
+function factoryAsks(e: EntityShape): { user: boolean; actor: boolean } {
+  const asks = { user: false, actor: false };
+  if (!e.isRoot || !e.hasCreate || e.eventSourced) return asks;
+  const inputs = new Set(e.createInputs.map((f) => f.name));
+  const checked = new Set((e.checkedStamps ?? []).map((s) => s.field));
+  const seeds = new Map(
+    (e.principalSeeds ?? [])
+      .filter(
+        (s) =>
+          e.fields.some((f) => f.name === s.field) &&
+          !inputs.has(s.field) &&
+          (e.createBody.length > 0 || checked.has(s.field)),
+      )
+      .map((s) => [s.field, s] as const),
+  );
+  const read = (value: ExprIR): void => {
+    if (!exprUsesCurrentUser(value)) return;
+    if (isBareCurrentUserRef(value)) asks.actor = true;
+    else asks.user = true;
+  };
+  for (const s of seeds.values()) asks[s.actorId ? "actor" : "user"] = true;
+  const stamped = new Set<string>();
+  for (const s of e.checkedStamps ?? []) {
+    if (inputs.has(s.field) || seeds.has(s.field)) continue;
+    if (s.readsInstance) asks.user ||= exprUsesCurrentUser(s.value);
+    else stamped.add(s.field);
+  }
+  for (const f of e.fields) {
+    if (seeds.has(f.name) || stamped.has(f.name)) continue;
+    if (!inputs.has(f.name)) {
+      if (f.default) read(f.default);
+      continue;
+    }
+    if (isRequiredCreateInput(f)) continue;
+    const omission = createOmissionValue(f);
+    if (omission.kind === "default") read(omission.expr);
+  }
+  return asks;
+}
+
+/** Whether it takes `CREATED_BY`: a create body that reads the user has it already. */
+function takesCreatedBy(e: EntityShape): boolean {
+  const { user, actor } = factoryAsks(e);
+  return actor || (user && !e.createUsesUser);
+}
+
+/** Whether the factory of `agg` is told who creates the row (`stampedBy(caller)`). */
+export const createTakesCreator = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
+  takesCreatedBy(rootShape(agg, ctx));
 
 /** The arguments are evaluated before `part`, which one of them may have put there.  The
  *  types are spelled out: `Parameters` and the other global helpers are names a type of the
@@ -1183,21 +1239,23 @@ function renderEntity(
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
     const params = code ? tsRuleParams(inv, renderModuleExpr, e, ctx) : undefined;
-    const exprSrc = code
-      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
-      : `${text}, "invariant"`;
+    const refusal = refusalWith(params, (given) =>
+      code
+        ? `new ${T.DomainError}(${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${given})`
+        : `new ${T.DomainError}(${text}, "invariant")`,
+    );
     if (!emitTrace) {
       const check = inv.guard
         ? `if (${tsAndOperand(renderModuleExpr(inv.guard), inv.guard)} && ${tsNot(renderModuleExpr(inv.expr))})`
         : `if (${tsNot(renderModuleExpr(inv.expr))})`;
-      return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
+      return `    ${check} throw ${refusal};`;
     }
     const check = tracedRule(
       inv.guard ? "      " : "    ",
       renderModuleExpr(inv.expr),
       (passed) =>
         `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${passed} });`,
-      `throw new ${T.DomainError}(${exprSrc})`,
+      `throw ${refusal}`,
     );
     return inv.guard ? `    if (${renderModuleExpr(inv.guard)}) {\n${check}\n    }` : check;
   });
@@ -1215,7 +1273,8 @@ function renderEntity(
   // A server-sourced default (`now()`, `currentUser.*`) is evaluated here too:
   // the request door fills it for a create that arrives over the wire, a
   // handler that calls the factory itself has no door.
-  let principalUsesUser = false;
+  /** What of `CREATED_BY` the values below read (`factoryAsks`). */
+  const askedFor = { user: false, actor: false };
   /** What a field holds before anything wrote it, typed to its slot. */
   const placeholderInit = (f: FieldIR): string => {
     const seed = f.optional ? "null" : serverInitSeedExpr(f.type);
@@ -1227,9 +1286,10 @@ function renderEntity(
    *  its placeholder. */
   const principalValue = (f: FieldIR, actorId: boolean, expr: string): string => {
     if (actorId) {
-      return `(${T.requestContext}()?.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
+      askedFor.actor = true;
+      return `(${CREATED_BY}.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
     }
-    principalUsesUser = true;
+    askedFor.user = true;
     return `(currentUser ? ${expr} : undefined) ?? ${placeholderInit(f)}`;
   };
   const defaultValue = (f: FieldIR, expr: ExprIR): string =>
@@ -1291,7 +1351,7 @@ function renderEntity(
     }
     const conditions: string[] = [];
     if (exprUsesCurrentUser(s.value)) {
-      principalUsesUser = true;
+      askedFor.user = true;
       conditions.push("currentUser");
     }
     if (e.importable?.includes(s.field)) {
@@ -1480,6 +1540,9 @@ function renderEntity(
   // Rendered ahead of the factory: a default that reads the principal decides
   // whether the factory binds one.
   const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
+  const asks = factoryAsks(e);
+  if (e.isRoot && (asks.user !== askedFor.user || asks.actor !== askedFor.actor))
+    throw new Error(`internal: what the factory of '${e.name}' asks of its caller was misjudged`);
   const createFactory =
     e.isRoot && e.hasCreate && !e.eventSourced
       ? [
@@ -1501,16 +1564,12 @@ function renderEntity(
                   `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderModuleType(p.type)}`,
               ),
               ...importedInputType,
-            ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
+            ].join(
+              "; ",
+            )} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}${takesCreatedBy(e) ? `, ${CREATED_BY}: { readonly currentUser: ${TT.User} | null; readonly actorId: string | null }` : ""}`,
             e.name,
           ),
-          // The factory takes the principal when the body reads it; otherwise
-          // the stamps read the ambient one.
-          ...(principalUsesUser && !e.createUsesUser
-            ? [
-                `    const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null;`,
-              ]
-            : []),
+          ...(asks.user && !e.createUsesUser ? [`    const { currentUser } = ${CREATED_BY};`] : []),
           `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...initLines,
@@ -1613,8 +1672,7 @@ function renderEntity(
 
   // Lifecycle stamps (audit / softDelete capability stamps) are NOT emitted on
   // the domain entity.  Stamping happens persist-time in the drizzle `save()`
-  // (db/audit-stamp.ts), reading the principal from the ambient request
-  // context, so the aggregate stays pure (no
+  // (db/audit-stamp.ts), with the principal of the save's `work`, so the aggregate stays pure (no
   // `_stampOnCreate`/`_stampOnUpdate`) and the route handler never stamps.
   // The audit FIELDS + getters (createdAt/createdBy/updatedAt/updatedBy) are
   // still emitted.

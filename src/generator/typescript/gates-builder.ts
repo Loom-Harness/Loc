@@ -59,11 +59,13 @@ import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
+import { createTakesCreator } from "./emit/aggregate.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsNot } from "./ts-syntax.js";
+import { refusalsAskViewer } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -244,8 +246,14 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
   const acted = `${TT.Acted}<${taken}, ${names.fresh}, ${names.changed}>`;
   /** The work the act belongs to, which its mark on the row names.  One that reads no user takes any caller's,
    *  one that is nobody included. */
-  const frame = (readsUser: boolean, used = true): string =>
-    `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : `${TT.Caller}<unknown>`}>`;
+  const frame = (readsUser: boolean, used = true, saysWho = false): string => {
+    const anyone = saysWho ? `Parameters<typeof ${T.stampedBy}>[0]` : `${TT.Caller}<unknown>`;
+    return `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : anyone}>`;
+  };
+  /** `act`, an expression that runs a rule; its refusal shows what the caller may read. */
+  const asksViewer = refusalsAskViewer(agg);
+  const refused = (act: string): string =>
+    asksViewer ? `${T.refusedTo}(${T.stampedBy}(work.caller).currentUser, () => ${act})` : act;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the
    *  type is let go: a store whose rows are a user's refuses nobody itself. */
   const existsWork = `${T.own}(work) as never`;
@@ -368,6 +376,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const create = canonicalCreate(agg) ?? (eventLogged ? agg.creates?.[0] : undefined);
     const gates = ladderGates(createLadder(create), "requires");
     const passesUser = createBodyUsesCurrentUser(agg);
+    const saysWho = createTakesCreator(agg, ctx);
     // An input a request may leave out reaches the gate as null, as a row holds it.
     const optional = new Set(
       (create?.params ?? []).filter((p) => p.type.kind === "optional").map((p) => p.name),
@@ -377,11 +386,14 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     body.push(
       "",
       `export async function ${names.create}(${[
-        frame(readsUser(gates) || passesUser),
+        frame(readsUser(gates) || passesUser, true, saysWho || asksViewer),
         `input: ${TT.CreateInput}<typeof ${A}>`,
+        // Whom the row's defaults and stamps name: the caller, unless the system creates
+        // it for somebody.
+        ...(saysWho ? [`by = ${T.stampedBy}(work.caller)`] : []),
       ].join(", ")}): Promise<${names.fresh}> {`,
       ...gates.map((g) => `  ${check(g, input)}`),
-      `  return ${T.pass}(work, ${A}.create(input${passesUser ? ", work.caller.user" : ""}), "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
+      `  return ${T.pass}(work, ${refused(`${A}.create(input${passesUser ? ", work.caller.user" : ""}${saysWho ? ", by" : ""})`)}, "new"${tenantArgs(agg, ctx)}) as unknown as ${names.fresh};`,
       "}",
     );
   }
@@ -441,14 +453,16 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
             `if (${tsNot(renderModuleExpr(state, { thisName: row, readOnlyThis: true, paramExpr: local, existsWork }))}) throw new ${T.DisallowedError}(${JSON.stringify(disallowedDetail(op.name, A))});`,
           ]
         : []),
-      `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => writable(${row}).${N.method(lowerFirst(op.name))}(${[
-        ...op.params.map((p) => local(p.name)),
-        ...(passesUser ? ["work.caller.user"] : []),
-        // A field the patch leaves out keeps its lineage.
-        ...(carried.length > 0
-          ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
-          : []),
-      ].join(", ")})${errors.length > 0 ? `, ${JSON.stringify(errors)}` : ""});`,
+      `${op.returnType ? "const result = " : ""}${T.change}(${row}, ${JSON.stringify(own.run)}, () => ${refused(
+        `writable(${row}).${N.method(lowerFirst(op.name))}(${[
+          ...op.params.map((p) => local(p.name)),
+          ...(passesUser ? ["work.caller.user"] : []),
+          // A field the patch leaves out keeps its lineage.
+          ...(carried.length > 0
+            ? [`{ ${carried.map((n) => `${n}: patch.${N.field(n)} !== undefined`).join(", ")} }`]
+            : []),
+        ].join(", ")})`,
+      )}${errors.length > 0 ? `, ${JSON.stringify(errors)}` : ""});`,
       op.returnType
         ? `return { row: ${row} as unknown as ${acted}, result };`
         : `return ${row} as unknown as ${acted};`,
@@ -458,7 +472,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
       : acted;
     const reads = readsUser(all) || passesUser;
     const sig = [
-      frame(reads),
+      frame(reads, true, asksViewer),
       `${row}: ${taken}`,
       ...(patch ? [`patch: ${own.patch}`] : params),
       ...(pauses ? [ON_ALLOWED] : []),

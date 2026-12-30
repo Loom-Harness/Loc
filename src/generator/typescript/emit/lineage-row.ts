@@ -16,13 +16,13 @@ function lineageTenant(agg: AggregateIR, row: string): string {
 }
 
 /** The members of the inserted row, spelled over names of the emitted code:
- *  `entry` is the lineage, `row` the saved aggregate and `request` the request
- *  context. */
+ *  `entry` is the lineage, `row` the saved aggregate and `trace` the ids of
+ *  the running frame (`traceIds`) and the user who writes. */
 export function lineageRowMembers(
   agg: AggregateIR,
   entry: string,
   row: string,
-  request: string,
+  trace: string,
 ): string[] {
   return [
     `traceId: ${T.randomUUID}(),`,
@@ -32,10 +32,10 @@ export function lineageRowMembers(
     `inputs: ${entry}.inputs,`,
     `computedValue: ${entry}.computedValue,`,
     "at: new Date(),",
-    `correlationId: ${request}?.correlationId ?? null,`,
-    `scopeId: ${request}?.scopeId ?? null,`,
-    `actorId: ${request}?.actorId ?? null,`,
-    `parentId: ${request}?.parentId ?? null,`,
+    `correlationId: ${trace}.correlationId,`,
+    `scopeId: ${trace}.scopeId,`,
+    `actorId: ${trace}.actorId,`,
+    `parentId: ${trace}.parentId,`,
     `${RUNTIME_ROW_TENANT}: ${lineageTenant(agg, row)},`,
   ];
 }

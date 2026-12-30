@@ -70,6 +70,7 @@ import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { appendedRowsType, appendedWriteLines } from "./emit/observe.js";
 import { aggregateModule, barrel, contextModules, NODE_MODULES, obsModule } from "./layout.js";
 import { STORE_WORK } from "./open-repository.js";
+import { OBSERVED_CALLER } from "./render-expr.js";
 import { domainTypeRef, renderModuleExpr } from "./render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "./render-stmt.js";
 import { maskPasses } from "./repository-wire-builder.js";
@@ -190,8 +191,7 @@ function servedLetterLines(
     `  const event = ${payload} as Readonly<Record<string, unknown>>;`,
     ...(usesCaller
       ? [
-          `  let currentUser: ${TT.User} | null = null;`,
-          `  try { currentUser = ${T.requireCurrentUser}(); } catch { currentUser = null; }`,
+          `  const currentUser = ${ref(tsNamed(NODE_MODULES.maskedPayload, "viewerOf"))}<${TT.User}>(${payload});`,
         ]
       : []),
     ...addRow(ctx, {
@@ -681,7 +681,7 @@ export function renderReadRecorder(
   const rowType = appendedRowsType(targets, ctx);
   const command = (name: string): string => ref(tsNamed(obsModule("command"), name));
   // The copy an entry keeps names the person, not the principal a block runs as.
-  const copy = `${command("currentPrincipalCopy")}()`;
+  const copy = `${command("callerCopy")}(${OBSERVED_CALLER})`;
   const body = reach
     .flatMap((r) => observerLines(r, owner))
     .map((l) => (auth ? l.replaceAll(copy, READER) : l))
@@ -693,14 +693,17 @@ export function renderReadRecorder(
     " *  the answer goes out. */",
     `export const ${recorderName(ctx.name)}: ${kitType("Recorder")} = (at, name, rows) =>`,
     `  ${command("runRead")}(name, async () => {`,
+    `    const work = (at as ${STORE_WORK})${database === undefined ? "" : `.on(${JSON.stringify(database)})`};`,
     ...(auth
       ? [
           "    // A read with nobody behind it (a reaction, a fold) discloses nothing to anyone.",
-          `    const ${READER} = ${command("readerCopy")}();`,
+          `    const ${READER} = ${command("readerCopy")}(work.caller);`,
           `    if (${READER} === undefined) return;`,
         ]
       : []),
-    `    const work = (at as ${STORE_WORK})${database === undefined ? "" : `.on(${JSON.stringify(database)})`};`,
+    ...(body.some((l) => l.includes(OBSERVED_CALLER))
+      ? [`    const ${OBSERVED_CALLER} = work.caller;`]
+      : []),
     ...(usesUser ? [`    const currentUser = ${T.userOf}(work.caller);`] : []),
     ...(rowType ? [`    const ${OBSERVER_APPENDED}: ${rowType}[] = [];`] : []),
     ...(raises

@@ -94,14 +94,14 @@ function overrideLines(ctx: BoundedContextIR, registry: string): string[] {
     "  if (tenant === null) return;",
     `  const { name, id } = ${command("currentCommand")}();`,
     `  const input = {`,
-    `    ...${command("auditFrame")}(),`,
+    `    ...${command("auditContext")}(work.caller),`,
     `    kind: ${ref(tsNamed(barrel("value-objects"), "AuditKind"))}.${OVERRIDE_KIND},`,
     `    targetType: ${JSON.stringify(registry)},`,
     "    targetId: tenant,",
     "    action: name,",
     "    commandId: id,",
     "    operatingTenant: tenant,",
-    `    actor: ${command("currentPrincipalCopy")}(),`,
+    `    actor: ${command("callerCopy")}(work.caller),`,
     "    at: new Date(),",
     "  };",
     `  const system = ${ref(tsNamed(authModule("callers"), "systemFor"))}(work.caller, "override record");`,
@@ -176,7 +176,7 @@ function openerLines(
     `${pad}});`,
   ];
   return [
-    `export function ${historyStoreName(agg)}(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}) {`,
+    `export function ${historyStoreName(agg)}(db: ${refType(tsNamed(NODE_MODULES.store, "Db"))}, ${does.lineage || resolvesHistoryActors(actors, ctx, agg) ? "by" : "_by"}: ${refType(tsNamed(authModule("callers"), "Anyone"))}) {`,
     `  const conn = ${kit("sqlOf")}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db);`,
     "  return {",
     ...(does.lineage
@@ -185,9 +185,9 @@ function openerLines(
           "     *  its save. */",
           `    async lineage(row: ${row}): Promise<void> {`,
           `      const lineage = (row as unknown as ${instance}).drainLineage();`,
-          `      const request = ${T.requestContext}();`,
+          `      const trace = { ...${ref(tsNamed(obsModule("als"), "traceIds"))}(), actorId: ${T.stampedBy}(by).actorId };`,
           "      for (const entry of lineage) {",
-          ...insert("        ", lineageRowMembers(agg, "entry", "row", "request")),
+          ...insert("        ", lineageRowMembers(agg, "entry", "row", "trace")),
           "      }",
           "      if (lineage.length > 0) {",
           `        ${renderHonoStoreLogCall("provenanceRecorded", `aggregate: ${type}, count: lineage.length`, T.requestLog)}`,
@@ -223,7 +223,7 @@ function trailLines(
   const resolved = tenant
     ? `${T.resolveHistoryActors}(db, rows, ${
         tenant.kind === "self" ? "String(row.id)" : `String(row.${tenant.field} ?? "")`
-      })`
+      }, by)`
     : undefined;
   const notes = [
     ...(tenant ? ["     *  Each actor is shown as the row's tenant may see them."] : []),

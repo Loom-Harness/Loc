@@ -6,6 +6,7 @@
 // method builders depend on these, never the other way around.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
+import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
   AggregateIR,
@@ -25,12 +26,14 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
+import { storedEventField } from "../../util/builtin-aggregates.js";
 import { lowerFirst, nestedKey, upperFirst } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
+import { OWN_CALLER } from "./open-repository.js";
 import { tsProvSibling } from "./prov-names.js";
 import { domainClass, domainTypeRef, renderModuleType } from "./render-module-expr.js";
 import { T } from "./ts-symbols.js";
@@ -92,7 +95,9 @@ export function hydrateRootExpr(
       // value-object collection from its id-less child table.
       fields.push(storedEntry(f.name));
     } else {
-      fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx, forceNonNull)}`);
+      fields.push(
+        `${f.name}: ${shownPayload(agg, f, ctx, hydrateFieldExpr(f, rowVar, ctx, forceNonNull))}`,
+      );
     }
   }
   fields.push(...provHydrateEntries(agg.fields, rowVar));
@@ -382,6 +387,18 @@ function hydrateValueObject(name: string, cx: ColumnRead): string {
   return storedValueObject(vo, domainTypeRef(name), args);
 }
 
+/** `value`, the column of `f`, as the caller of the repository may read it: the payload
+ *  of a stored event with masked fields asks who that is. */
+function shownPayload(
+  agg: EnrichedAggregateIR,
+  f: FieldIR,
+  ctx: BoundedContextIR,
+  value: string,
+): string {
+  if (storedEventField(agg) !== f.name || eventPayloadMasks(ctx).length === 0) return value;
+  return `${T.payloadFor}(${value}, ${T.stampedBy}(${OWN_CALLER}).currentUser)`;
+}
+
 /** Variant of `hydrateRootExpr` where ALL containments
  * (collections + singulars) are pre-loaded into per-parent maps.
  * Used by the array-returning find path to fully hydrate every root
@@ -403,7 +420,9 @@ export function hydrateRootForFindAllExpr(
     } else if (isValueCollectionType(f.type)) {
       fields.push(`${f.name}: ${storedLocal(f.name)}ByParent.get(${rowVar}.id) ?? []`);
     } else {
-      fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx, forceNonNull)}`);
+      fields.push(
+        `${f.name}: ${shownPayload(agg, f, ctx, hydrateFieldExpr(f, rowVar, ctx, forceNonNull))}`,
+      );
     }
   }
   fields.push(...provHydrateEntries(agg.fields, rowVar));

@@ -327,6 +327,25 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },
   {
+    // Each puts back what a mask hides, for the viewer it is given.
+    from: kit("refusedParams"),
+    names: ["refusedTo"],
+    only: ["gates"],
+    why: "only a gates module (`*.gates.ts`) says who a refused rule answers",
+  },
+  {
+    from: kit("maskedPayload"),
+    names: ["payloadFor"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) reads a stored event for its caller",
+  },
+  {
+    from: kit("maskedPayload"),
+    names: ["viewerOf"],
+    only: ["serializer"],
+    why: "only a serializer module (`*.wire.ts`) records whom a stored event was shown to",
+  },
+  {
     // A step after the commit that nothing repeats when it fails: right for a copy that
     // may be forgotten, wrong for anything a body means to happen.
     from: kit("work"),

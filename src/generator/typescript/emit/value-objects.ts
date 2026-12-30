@@ -29,7 +29,7 @@ import {
 import { renderTsStatements } from "../render-stmt.js";
 import { T } from "../ts-symbols.js";
 import { tsAndOperand, tsNot } from "../ts-syntax.js";
-import { tsRuleParams } from "../wire-policy-ts.js";
+import { refusalWith, tsRuleParams } from "../wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
 // Enums + value objects emitted into one file.  Enums become
@@ -127,8 +127,10 @@ function renderValueObject(
     // the generic key of an unnamed rule), and a named one the values it read,
     // so the errors[] entry a body-side breach answers can be localised too.
     const params = inv.message ? tsRuleParams(inv, expr, v, ctx) : undefined;
-    const tail = `, ${JSON.stringify(ruleCode(inv))}${params ? `, ${params}` : ""}`;
-    return `    ${check} throw new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail});`;
+    const tail = `, ${JSON.stringify(ruleCode(inv))}`;
+    const refusal = (given: string): string =>
+      `new ${T.ValueObjectInvariantError}(${JSON.stringify(v.name)}, ${JSON.stringify(text)}${tail}${given})`;
+    return `    ${check} throw ${refusalWith(params, refusal)};`;
   });
   const derived = v.derived.map(
     (d) =>

@@ -135,7 +135,7 @@ export function handlerAnnouncer(
 
   /** The history of an aggregate, opened in the handler's transaction. */
   const history = (aggregate: string): string =>
-    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(db)`;
+    `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName({ name: aggregate })))}(db, ${WORK}.caller)`;
 
   return {
     exitSaves: (owed, indent) => savesLines(owed, (e) => plan.atEnd(stmts, e.name), indent),

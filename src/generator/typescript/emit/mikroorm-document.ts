@@ -159,7 +159,7 @@ export function renderMikroDocumentRepository(
         : `${allExpr}.find(${pred ?? "() => true"})!`;
     const rowsExpr = isArray ? "result.length" : "result == null ? 0 : 1";
     // A find that already takes a `currentUser: User` param reuses it; any
-    // other find under a principal filter binds the ambient accessor
+    // other find under a principal filter binds the user of its caller
     // (fail-closed), matching `documentFindMethod` on the drizzle side.
     const needsPrincipalBind = principalBind !== null && !findUsesCurrentUser(f);
     const loadLines = [

@@ -226,8 +226,8 @@ export interface DrizzleLoweringOptions {
    *  `currentUser` parameter (the per-find `where` path threads it in). */
   principalAccessor?: string;
   /** The user the read scope of an `exists` compares with: that scope is inlined, so
-   *  the caller of the enclosing read is named here.  Defaults to the ambient user, for
-   *  code that has no `work` yet. */
+   *  the caller of the enclosing read is named here.  Defaults to the user the
+   *  predicate itself reads. */
   scopeUser?: string;
 }
 
@@ -506,7 +506,7 @@ export function lowerToDrizzle(
     const scope = drizzleScopeConjuncts(
       inner,
       innerCtx,
-      opts?.scopeUser ?? `${T.requireCurrentUser}()`,
+      opts?.scopeUser ?? opts?.principalAccessor ?? "currentUser",
     );
     const ignoring = { bypassCaps: e.ignoring };
     const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
@@ -855,8 +855,8 @@ export interface DrizzleScopeUse {
   ignoring?: FilterBypass;
   /** A write site: the `kind` scope alone, whatever restrictions a read applies. */
   write?: boolean;
-  /** Whose rows, as an expression: the caller of a repository's `work`.  Without one
-   *  the scope asks the ambient frame, for code that has no `work` yet. */
+  /** Whose rows, as an expression: the caller of a repository's `work`.  A
+   *  scope that compares with the user needs one. */
   by?: string;
 }
 
@@ -881,9 +881,11 @@ export function drizzleScopeCall(
     ...scope.restrictions.map((r) => r.predicate),
     ...scope.subtypeRestrictions.map((g) => g.restriction.predicate),
   ].some((e) => e !== undefined && exprUsesCurrentUser(e));
+  if (asksCaller && use.by === undefined)
+    throw new Error(`internal: the read scope of '${agg.name}' is opened for no caller`);
   const args = [
     ...(hasIgnoring(use.ignoring) ? [`ignoring: ${ignoringArg(use.ignoring)}`] : []),
-    ...(use.by !== undefined && asksCaller ? [`by: ${use.by}`] : []),
+    ...(asksCaller ? [`by: ${use.by}`] : []),
   ];
   return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
 }

@@ -2,16 +2,16 @@
 //
 //   openMemberships(db, systemScope("…")).isActive(user, tenant)   // the tenant gate
 //   openMemberships(db, systemScope("…")).bind(…)               // claim invites
-//   activeRole(db, user, tenant)                                   // `currentUser.role`
+//   activeRole(db, caller, user, tenant)                           // `currentUser.role`
 //
 // The first two cross tenants: the gate asks about a tenant the caller has not
 // entered, and an invite binds wherever it was made.  `activeRole` names its tenant
 // AND reads under the membership's own read scope, whose tenant floor is the tenant
-// of the frame: asked from another tenant's frame it answers no role, never one held
-// elsewhere.
+// the caller works in: asked for a caller in another tenant it answers no role, never
+// one held elsewhere.
 
 import { ref } from "../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../generator/_imports/ts.js";
+import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import {
   activeMembershipSql,
   membershipTable,
@@ -20,7 +20,7 @@ import { PG_UNIQUE_VIOLATION } from "../../../generator/_persistence/pg-sqlstate
 import { tsTableConst } from "../../../generator/_symbols/plan.js";
 import { renderCacheEvict } from "../../../generator/typescript/emit/by-id-cache.js";
 import { rowClassOf } from "../../../generator/typescript/emit/mikroorm-entities.js";
-import { barrel } from "../../../generator/typescript/layout.js";
+import { authModule, barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { drizzleScopeFnName } from "../../../generator/typescript/repository-find-predicate.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { CachedByIdRead } from "../../../ir/plan/cache.js";
@@ -88,8 +88,8 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
     ? `await conn.fork().nativeUpdate(${row}, { id: invite.id, ${plan.statusField}: ${invited} }, { ${claimed} }, { filters: false })`
     : `await conn.update(${table}).set({ ${claimed} }).where(${T.and}(${T.eq}(${table}.id, invite.id), ${T.eq}(${table}.${plan.statusField}, ${invited})))`;
   const role = usingMikro
-    ? `(await ${T.sqlOf}<${handle}>(db).fork({ keepTransactionContext: true }).findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
-    : `(await ${T.sqlOf}<${handle}>(db).select({ role: ${table}.${plan.roleField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, user), ${T.eq}(${table}.${plan.tenantField}, org), ${T.eq}(${table}.${plan.statusField}, ${active}), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(plan.aggregate)))}())).limit(1))[0]?.role ?? null`;
+    ? `(await ${ref(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${handle}>(db), by).findOne(${row}, { ${plan.tenantField}: org, ${plan.userField}: user, ${plan.statusField}: ${active} }))?.${plan.roleField} ?? null`
+    : `(await ${T.sqlOf}<${handle}>(db).select({ role: ${table}.${plan.roleField} }).from(${table}).where(${T.and}(${T.eq}(${table}.${plan.userField}, user), ${T.eq}(${table}.${plan.tenantField}, org), ${T.eq}(${table}.${plan.statusField}, ${active}), ${ref(tsNamed(barrel("read-scopes"), drizzleScopeFnName(plan.aggregate)))}({ by }))).limit(1))[0]?.role ?? null`;
   return lines(
     "// Auto-generated — the memberships, read across orgs.",
     "",
@@ -121,8 +121,8 @@ export function renderMembershipsStore(o: MembershipsStoreOptions): string {
     "  };",
     "}",
     "",
-    "/** The role of the user's active membership in `org`, asked from that tenant's frame. */",
-    `export async function activeRole(db: ${TT.Db}, user: string, org: string): Promise<string | null> {`,
+    "/** The role of the user's active membership in `org`, asked as a caller who works there. */",
+    `export async function activeRole(db: ${TT.Db}, by: ${refType(tsNamed(authModule("callers"), "SignedIn"))}, user: string, org: string): Promise<string | null> {`,
     `  return ${role};`,
     "}",
     "",

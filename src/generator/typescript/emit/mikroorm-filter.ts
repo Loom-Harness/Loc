@@ -56,24 +56,6 @@ const N = DOMAIN_NAMES.ts;
 // never as a method that compiles and throws on its first call.
 // ---------------------------------------------------------------------------
 
-/**
- * How `currentUser.<claim>` renders by default: the AMBIENT request principal.
- *
- * The always-on capability-filter path uses this — those predicates ride every
- * read, including ones whose method signature has no principal parameter, so
- * they reach the principal through the request-scoped accessor (exactly as the
- * drizzle repository's `principalAccessor: "requireCurrentUser()"` option).
- *
- * A find whose OWN `where` names `currentUser` overrides it with the string
- * `"currentUser"`: `findUsesCurrentUser` gives that find a trailing
- * `currentUser: User` parameter, and every call site — the Hono route, the CQRS
- * handler — passes the request principal into it.  The two must agree, or the
- * route calls a method with one argument more than it declares (TS2554 in the
- * GENERATED project, invisible to the toolchain's own `tsc`).
- */
-
-export const AMBIENT_PRINCIPAL = `${T.requireCurrentUser}()`;
-
 const FILTER_OP: Record<string, string> = {
   "<": "$lt",
   ">": "$gt",
@@ -453,7 +435,7 @@ function filterValue(e: ExprIR, acc: string): string {
       throw new Error(`mikroorm: unsupported ref '${e.refKind}' in find`);
     case "member":
       // `currentUser.<claim>` — a principal-referencing (tenancy) capability
-      // filter reads the ambient request principal via `requireCurrentUser()`,
+      // filter reads the user of the repository's caller,
       // exactly as the drizzle repository does; the value is compared against
       // the row column on the LHS.
       if (e.receiver.kind === "ref" && e.receiver.refKind === "current-user")
@@ -1048,7 +1030,7 @@ function orBranches(e: Extract<ExprIR, { kind: "binary" }>): ExprIR[] {
 // to every `find` / `count` / `nativeUpdate` / `nativeDelete`.  This file only
 // supplies the predicate lowering those filters (and each find's own `where`)
 // share: `whereToMikroFilter`, with `currentUser.<claim>` rendered against the
-// ambient `requireCurrentUser()` accessor.
+// caller of the read.
 //
 // A principal filter is not gated for FilterQuery-lowerability (the phase-⑦
 // predicate gate skips it), so a shape that cannot lower reaches the schema
