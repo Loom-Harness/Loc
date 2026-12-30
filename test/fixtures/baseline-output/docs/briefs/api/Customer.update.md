@@ -28,9 +28,9 @@ Each check runs only when the ones before it pass; the first refusal answers.
 
 - Invariant `username != email` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.usernameMustDifferFromEmail`.
 - Invariant `username.matches("^[a-z][a-z0-9_]*$")` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.usernameMustBeLowercaseStartingWithLetter`.
-- Invariant `username check username.length >= 3 && username.length <= 32` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters`.
-- Invariant `email check email.matches("^[^@]+@[^@]+\\.[^@]+$") && email.length <= 120` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.emailMustBeValid`.
-- Invariant `age check age >= 18 && age <= 150` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge`.
+- Invariant `username check username.length >= 3 and username.length <= 32` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters`.
+- Invariant `email check email.matches("^[^@]+@[^@]+\\.[^@]+$") and email.length <= 120` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.emailMustBeValid`.
+- Invariant `age check age >= 18 and age <= 150` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge`.
 
 The row and its reference checks commit in one transaction.
 

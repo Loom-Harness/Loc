@@ -21,7 +21,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${opts.frontend ?? "react"}
     page Board(id: Order id) {

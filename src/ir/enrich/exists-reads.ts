@@ -223,7 +223,7 @@ function membersOf(agg: AggregateIR): OperationIR[] {
   // A private operation has no handler of its own: its caller is in-app.
   return [
     ...agg.creates,
-    ...agg.operations.filter((o) => o.visibility === "public"),
+    ...agg.operations.filter((o) => o.visibility !== "private"),
     ...agg.destroys,
   ];
 }

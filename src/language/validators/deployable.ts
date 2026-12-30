@@ -668,7 +668,7 @@ function designIsQuoted(d: Deployable): boolean {
   return text.startsWith('"') || text.startsWith("'");
 }
 
-/** D-STORAGE-SPLIT: deployable `dataSources:` list validations.
+/** D-STORAGE-SPLIT: deployable `resources:` list validations.
  *    - Every listed dataSource's `for:` context must be in `contexts:`.
  *    - Per (`for:`, `kind:`) uniqueness within one deployable.
  *  Per-aggregate-strategy / kind coverage checks ("state-based
@@ -686,12 +686,12 @@ export function checkDeployableDataSources(d: Deployable, accept: ValidationAcce
     if (!contextNames.has(ctxName)) {
       accept(
         "error",
-        diagMessage("loom.datasource-context-unlisted", {
+        diagMessage("loom.resource-context-unlisted", {
           name: d.name,
           dsName: ds.name,
           ctxName,
         }),
-        { node: d, property: "dataSourceRefs", code: "loom.datasource-context-unlisted" },
+        { node: d, property: "dataSourceRefs", code: "loom.resource-context-unlisted" },
       );
       continue;
     }
@@ -700,14 +700,14 @@ export function checkDeployableDataSources(d: Deployable, accept: ValidationAcce
     if (prior) {
       accept(
         "error",
-        diagMessage("loom.datasource-duplicate", {
+        diagMessage("loom.resource-duplicate", {
           name: d.name,
           ctxName,
           kind: ds.kind,
           prior,
           dsName: ds.name,
         }),
-        { node: d, property: "dataSourceRefs", code: "loom.datasource-duplicate" },
+        { node: d, property: "dataSourceRefs", code: "loom.resource-duplicate" },
       );
     } else {
       seenKey.set(key, ds.name);

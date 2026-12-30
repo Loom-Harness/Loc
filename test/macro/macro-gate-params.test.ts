@@ -38,7 +38,7 @@ system S {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [C]  resources: [state]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Note { plural: Notes } }`);
     // Every shipped macro without the parameter gates what it writes, so the

@@ -24,7 +24,7 @@ system S { subdomain D { context C has handlers {
 api A has routes(of: D)
 storage p { type: postgres }
 resource r { for: C, kind: state, use: p }
-deployable d { platform: node contexts: [C] dataSources: [r] serves: A port: 4000 } }
+deployable d { platform: node contexts: [C] resources: [r] serves: A port: 4000 } }
 language Domain { term Box { plural: Boxes } }`;
 
 async function defects(members: string): Promise<Record<string, boolean>> {

@@ -39,7 +39,7 @@ const system = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [C]
-      dataSources: [shopState]
+      resources: [shopState]
       serves: ShopApi
       port: 3001
       auth: required tenant: user.tenantId
@@ -119,7 +119,7 @@ describe("policy deny write — drizzle non-relational shapes (embedded / docume
       deployable api {
         platform: node
         contexts: [C, Registry]
-        dataSources: [shopState, registryState, shopLog]
+        resources: [shopState, registryState, shopLog]
         serves: ShopApi
         port: 3001
         auth: required
@@ -231,7 +231,7 @@ describe("policy deny write — MikroORM blob shapes (document / event-sourced)"
       deployable api {
         platform: node { persistence: mikroorm }
         contexts: [C, Registry]
-        dataSources: [shopState, shopLog, registryState]
+        resources: [shopState, shopLog, registryState]
         serves: ShopApi
         port: 3001
         auth: required

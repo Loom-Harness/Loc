@@ -50,7 +50,7 @@ system R {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [st], port: 3000, serves: none }
 }
 `;
 

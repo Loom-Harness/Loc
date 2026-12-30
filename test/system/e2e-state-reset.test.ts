@@ -52,7 +52,7 @@ const SYS = (extra = "") => `
     deployable d {
       platform: node
       contexts: [Orders]
-      dataSources: [s]
+      resources: [s]
       serves: OrdersApi
       port: 4000
     }
@@ -458,7 +458,7 @@ describe("the backend only registers the reset route when told to", () => {
         deployable d {
           platform: ${platformSource(platform)}
           contexts: [Orders]
-          dataSources: [s]
+          resources: [s]
           serves: OrdersApi
           port: 4000
           auth: required
@@ -627,7 +627,7 @@ describe("the reset re-applies seed data", () => {
       deployable d {
         platform: ${platformSource(platform)}
         contexts: [Orders]
-        dataSources: [s]
+        resources: [s]
         serves: OrdersApi
         port: 4000
       }

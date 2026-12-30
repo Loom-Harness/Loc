@@ -44,7 +44,7 @@ describe("parse-error candidates omit name-only keywords", () => {
     // `send` or an expression (grammar `LetStmt`) — so it is that alternation's
     // first tokens, not the `Expression` rule's own.
     expect(firstError(handler("let x = ?"))).toBe(
-      "Unexpected '?'. Expected one of: 'match', '!', '-', '{', '(' (+19 more).",
+      "Unexpected '?'. Expected one of: 'match', 'not', '-', '{', '(' (+19 more).",
     );
   });
 

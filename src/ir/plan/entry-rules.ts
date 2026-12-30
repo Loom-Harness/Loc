@@ -218,7 +218,7 @@ export function entryRules(entry: Entry, args: EntryRulesArgs): EntryRules {
     saves,
     ...(update ? { update } : {}),
     concurrency: entryConcurrency(entry, agg, op),
-    ...(agg && sys.tenancy ? { floor: entryFloor(agg, sys) } : {}),
+    ...(agg && ctx && sys.tenancy ? { floor: entryFloor(agg, ctx.name, sys) } : {}),
     tenantContext: entry.principal === "caller" && tenantContextDeclared(sys),
     commits: commitsOf(entry, saves.length > 0, ctx),
     emits: emitsOf(
@@ -507,8 +507,8 @@ function aggregateSave(
 }
 
 /** The floor `agg`'s read scope starts from under `sys`'s tenancy. */
-function entryFloor(agg: AggregateIR, sys: SystemIR): EntryFloor {
-  const stance = classifyTenantStance(agg, sys);
+function entryFloor(agg: AggregateIR, context: string, sys: SystemIR): EntryFloor {
+  const stance = classifyTenantStance(agg, context, sys);
   const slot = tenancySlot(agg);
   const predicate =
     slot === undefined

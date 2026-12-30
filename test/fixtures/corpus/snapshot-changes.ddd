@@ -13,7 +13,7 @@ system SnapshotChanges {
     context Clinic has handlers {
       aggregate Patient is optimisticallyConcurrent, has handlers {
         name: string
-        diagnosis: string sensitive(health) of this mask unless currentUser.role == doctor
+        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
         changed: int = 0
         fields: string = ""
         create(name: string, diagnosis: string) {
@@ -41,7 +41,7 @@ system SnapshotChanges {
   deployable d {
     platform: __PLATFORM__
     contexts: [Clinic]
-    dataSources: [clinicState]
+    resources: [clinicState]
     serves: CareApi
     port: 4000
     auth: required

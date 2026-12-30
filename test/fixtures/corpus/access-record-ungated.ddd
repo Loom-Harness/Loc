@@ -58,7 +58,7 @@ system UngatedAccessRecords {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Books]
-    dataSources: [directoryState, booksState]
+    resources: [directoryState, booksState]
     serves: BooksApi
     port: 4000
     auth: required

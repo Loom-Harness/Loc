@@ -56,7 +56,7 @@ system Bank {
   deployable bankApi {
     platform: java
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 8081
   }

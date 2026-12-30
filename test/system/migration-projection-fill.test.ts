@@ -36,7 +36,7 @@ system Shop {
   resource st { for: Sales, kind: state, use: pg }
   resource log { for: Sales, kind: eventLog, use: pg }
   ${opts.tenancy ? "resource orgs { for: Orgs, kind: state, use: pg }" : ""}
-  deployable api { platform: node, serves: none, contexts: [Sales${opts.tenancy ? ", Orgs" : ""}], dataSources: [st, log${opts.tenancy ? ", orgs" : ""}], ${opts.tenancy ? "tenant: user.tenantId, auth: required, " : ""}port: 3000 }
+  deployable api { platform: node, serves: none, contexts: [Sales${opts.tenancy ? ", Orgs" : ""}], resources: [st, log${opts.tenancy ? ", orgs" : ""}], ${opts.tenancy ? "tenant: user.tenantId, auth: required, " : ""}port: 3000 }
 }`;
 
 const record = async (chain: MigrationChain, src: string, name: string) => ({
@@ -227,7 +227,7 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   resource orgs { for: Orgs, kind: state, use: pg }
-  deployable api { platform: node, serves: none, contexts: [Sales, Orgs], dataSources: [st, orgs], tenant: user.tenantId, auth: required, port: 3000 }
+  deployable api { platform: node, serves: none, contexts: [Sales, Orgs], resources: [st, orgs], tenant: user.tenantId, auth: required, port: 3000 }
 }`;
   const FILLED = "Tally := from Order as o select org = o.org, total = o.total";
 

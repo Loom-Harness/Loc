@@ -15,7 +15,7 @@ system S {
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   resource st2 { for: Items, kind: state, use: db }
-  deployable svc { platform: node, contexts: [Orders, Items], dataSources: [st, st2], serves: [SalesApi, StockApi], port: 3000 }
+  deployable svc { platform: node, contexts: [Orders, Items], resources: [st, st2], serves: [SalesApi, StockApi], port: 3000 }
   ui Web has ${scaffold} { framework: react }
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }`);

@@ -29,7 +29,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000 auth: required tenant: user.tenantId serves: none }
 }`;
 
 const RULES = [
@@ -116,7 +116,7 @@ system S {
   api Api has routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
   const ungated = async (policy: string) =>
     (await validate(guarded(policy))).diagnostics

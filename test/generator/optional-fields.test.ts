@@ -59,7 +59,7 @@ const SOURCE = (framework: "angular" | "svelte" | "react" | "vue", design: strin
     deployable api {
       platform: node
       contexts: [Tracking]
-      dataSources: [trackingState, trackingFiles]
+      resources: [trackingState, trackingFiles]
       serves: TrackingApi
       port: 3000
     }

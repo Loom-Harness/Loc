@@ -106,7 +106,7 @@ system PagedUiSystem {
   deployable api {
     platform: node
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 3000
   }

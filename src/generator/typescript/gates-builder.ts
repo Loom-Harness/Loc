@@ -101,7 +101,7 @@ export interface GateNames {
 /** The operations a body may run. */
 const bodyOperations = (agg: Pick<EnrichedAggregateIR, "operations">): readonly OperationIR[] =>
   // `row.patch(cmd)` is an operation lowering writes, private to the handlers.
-  agg.operations.filter((op) => op.visibility === "public" || op.patch);
+  agg.operations.filter((op) => op.visibility !== "private" || op.patch);
 
 /** The model names a gate or a parameter spells plainly. */
 const modelNames = (ctx: BoundedContextIR) => ({

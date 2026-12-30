@@ -53,7 +53,7 @@ const SRC = (
     }
     storage pg { type: postgres }
     resource st { for: Shop, kind: state, use: pg }
-    deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 5001, auth: required }
+    deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [st], serves: A, port: 5001, auth: required }
   }
 `;
 

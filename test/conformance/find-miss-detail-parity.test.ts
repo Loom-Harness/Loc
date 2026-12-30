@@ -57,7 +57,7 @@ system S {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: OrdersApi
     port: ${port}
   }

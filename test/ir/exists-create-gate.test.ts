@@ -28,10 +28,10 @@ const TAKEN = "exists Loan as o where o.tool == tool and o.returned == false";
 
 describe(CODE, () => {
   it.each([
-    ["the gate alone", `!${TAKEN}`],
-    ["in parentheses", `!(${TAKEN})`],
-    ["beside another test", `tool != "" && !(${TAKEN})`],
-    ["behind two negations of a group", `!(tool == "" || (${TAKEN}))`],
+    ["the gate alone", `not ${TAKEN}`],
+    ["in parentheses", `not (${TAKEN})`],
+    ["beside another test", `tool != "" and not (${TAKEN})`],
+    ["behind two negations of a group", `not (tool == "" or (${TAKEN}))`],
   ])("names `unique` for %s", async (_name, gate) => {
     const found = await warnings(gate);
     expect(found).toHaveLength(1);
@@ -41,7 +41,7 @@ describe(CODE, () => {
 
   it.each([
     ["a gate that needs the row", TAKEN],
-    ["a doubly negated one", `!(!(${TAKEN}))`],
+    ["a doubly negated one", `not (not (${TAKEN}))`],
     ["another aggregate", "not exists Seal as z where z.tool == tool"],
   ])("says nothing about %s", async (_name, gate) => {
     expect(await warnings(gate)).toEqual([]);

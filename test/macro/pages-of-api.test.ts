@@ -32,7 +32,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
-  deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  deployable svc { platform: node, contexts: [Ordering], resources: [orderState], serves: [SalesApi], port: 3000 }
   ${ui}
   deployable fe { platform: web, design: ${design}, targets: svc, ui: Web, port: 3001 }
 }
@@ -158,8 +158,8 @@ describe("pages(of: [Api])", () => {
     const printed = printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui);
     // Spelling of the macro's own output: the form names the write, the trigger the probe.
     expect(printed).toContain("OperationForm { SalesApi.shipOrder");
-    expect(printed).toContain("disabled: !can SalesApi.shipOrder(id: id)");
-    expect(printed).not.toContain("disabled: !can SalesApi.updateOrder");
+    expect(printed).toContain("disabled: not can SalesApi.shipOrder(id: id)");
+    expect(printed).not.toContain("disabled: not can SalesApi.updateOrder");
     const detail = (await generateSystemFiles(gated)).get("fe/src/pages/orders/detail.tsx") ?? "";
     // Wiring: one probe, the trigger's own; the form adds no second one.
     expect(detail.match(/useCanShipOrder\(/g)).toHaveLength(1);

@@ -61,7 +61,7 @@ system Rec {
   api StaffApi { route GET "/one" send Staff.One }
   storage primary { type: postgres }
   resource st { for: Staff, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Staff]  dataSources: [st]  serves: StaffApi  port: 4000 }
+  deployable d { platform: node  contexts: [Staff]  resources: [st]  serves: StaffApi  port: 4000 }
 }`;
 
 const MODULE = "~/staff/serializers";

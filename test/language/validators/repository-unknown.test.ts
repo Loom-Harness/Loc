@@ -83,7 +83,7 @@ system P {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: PLATFORM  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: PLATFORM  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }`;
 
 describe("`Agg.all()` in a context test is the list read", () => {

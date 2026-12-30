@@ -45,7 +45,7 @@ const model = (context: string, members = "", system = "", beside = "") => `syst
   resource state { for: Work, kind: state, use: pg }
   resource mail { for: Work, kind: mailer, use: smtp }
   adapter TestGate for Work.Gate
-  deployable d { platform: node contexts: [Work] dataSources: [state, mail] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state, mail] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
   ${system}
 }
 ${beside}`;
@@ -248,8 +248,8 @@ describe("an exit in another deployable, or on a broker", () => {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 auth: required }
+  deployable ordersSvc { platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] resources: [shippingState, orders] serves: ShippingApi port: 4001 auth: required }
 }`;
   const broker = (operation: string) => `system S {
   roles { hr }
@@ -265,7 +265,7 @@ describe("an exit in another deployable, or on a broker", () => {
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
   channelSource outBus { for: Out, use: bus }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A channels: [outBus] port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A channels: [outBus] port: 8080 auth: required }
 }`;
   const messages = async (src: string, code: string): Promise<string[]> => {
     const { model: ast, errors } = await parseString(src);
@@ -354,7 +354,7 @@ describe("masked state from event fields", () => {
       entity Part { cost: int ${MASK}  free: int }
       entity Draft { n: int }
       pay: int ${MASK}
-      code: int secret
+      secret code: int
       money: Tally
       other: int
       note: string
@@ -458,7 +458,7 @@ describe("masked projection columns from event fields", () => {
     projection View key: who {
       who: Acct id
       pay: int ${MASK}
-      code: int secret
+      secret code: int
       other: int
       on(e: Moved) by e.who { ${body} }
     }`;
@@ -483,8 +483,8 @@ describe("masked projection columns from event fields", () => {
       view(source, "pay := e.pay")
         .replace("pay: int }", `pay: int ${MASK} }`)
         .replace(
-          `pay: int ${MASK}\n      code`,
-          `pay: int ${MASK} and currentUser.id == currentUser.id\n      code`,
+          `pay: int ${MASK}\n      secret code`,
+          `pay: int ${MASK} and currentUser.id == currentUser.id\n      secret code`,
         );
     const refused = async (source: string) =>
       (await diagnostics(stricter(source))).filter((d) => d.message.includes("filled from")).length;
@@ -552,7 +552,7 @@ describe("masked projection columns from event fields", () => {
   it("reading a field nobody is answered does not take the event's other labels", async () => {
     const found = await diagnostics(
       view(LOG, "pay := e.pay")
-        .replace("pay: int }", "pay: int  code: int secret }")
+        .replace("pay: int }", "pay: int  secret code: int }")
         .replace("pay: 1 }", "pay: 1, code: 2 }")
         .replace("{ pay := e.pay }", "{ code := e.code }"),
     );
@@ -581,7 +581,7 @@ describe("a masked event field of another context", () => {
     storage pg { type: postgres }
     storage smtp { type: smtp, config: { from: "a@b.test" } }
     resource mail { for: Views, kind: mailer, use: smtp }
-    deployable d { platform: node contexts: [Src, Views] dataSources: [mail] serves: none port: 4000 auth: required }
+    deployable d { platform: node contexts: [Src, Views] resources: [mail] serves: none port: 4000 auth: required }
   }`;
 
   const refused = async (reader: string) => {
@@ -694,7 +694,7 @@ describe("a namesake that a reader is answered", () => {
 describe("an event whose name another context declares too", () => {
   // The two are told apart by their context while the model is judged, so what a
   // rule finds or accepts about one is the same with and without the other.
-  const judged = async (note: string, fill: string, namesake: string) => {
+  const judged = async (field: string, fill: string, namesake: string) => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
@@ -703,7 +703,7 @@ describe("an event whose name another context declares too", () => {
         context Src has handlers {
           published event Moved { ref: Item id, note: string }
           aggregate Item persistedAs: eventLog {
-            note: string ${note}
+            ${field}
             create open(note: string) { emit Moved { ref: id, note: note } }
             apply(e: Moved) { note := ${fill} }
           }
@@ -713,7 +713,7 @@ describe("an event whose name another context declares too", () => {
       api CoreApi has routes(of: Core)
       storage pg { type: postgres }
       resource log { for: Src, kind: eventLog, use: pg }
-      deployable d { platform: node contexts: [Src] dataSources: [log] serves: CoreApi port: 4000 auth: required }
+      deployable d { platform: node contexts: [Src] resources: [log] serves: CoreApi port: 4000 auth: required }
     }`);
     expect(errors).toEqual([]);
     return validateLoomModel(toLoomModel(ast))
@@ -721,16 +721,16 @@ describe("an event whose name another context declares too", () => {
       .map((d) => `${d.code} ${d.message.replaceAll("Src.Moved", "Moved")}`);
   };
   it.each([
-    ["a masked field filled from a clear one", MASK, "e.note", "'Moved.note'"],
-    ["a secret one", "secret", "e.note", "'Moved.note'"],
-    ["a field filled by `exposed(…)`", MASK, "exposed(e.note)", undefined],
-  ])("is judged alike: %s", async (_, note, fill, names) => {
-    const alone = await judged(note, fill, "");
+    ["a masked field filled from a clear one", `note: string ${MASK}`, "e.note", "'Moved.note'"],
+    ["a secret one", "secret note: string", "e.note", "'Moved.note'"],
+    ["a field filled by `exposed(…)`", `note: string ${MASK}`, "exposed(e.note)", undefined],
+  ])("is judged alike: %s", async (_, field, fill, names) => {
+    const alone = await judged(field, fill, "");
     expect(alone.map((m) => m.startsWith("loom.mask-flow ") && m.includes(names!))).toEqual(
       names === undefined ? [] : [true],
     );
     const other = "context Other { published event Moved { zz: int } }";
-    expect(await judged(note, fill, other)).toEqual(alone);
+    expect(await judged(field, fill, other)).toEqual(alone);
   });
 });
 
@@ -998,14 +998,14 @@ describe("a provenanced write through a function", () => {
 
   // A lineage records a list of parts whole, so every field of them is listed.
   it.each([
-    ["masked", MASK],
-    ["internal", "internal = 0"],
-  ])("is refused where the parts a function reads hold a %s field", async (_, hidden) => {
+    ["masked", `cost: int ${MASK}`],
+    ["internal", "internal cost: int = 0"],
+  ])("is refused where the parts a function reads hold a %s field", async (_, cost) => {
     const refused = await diagnostics(
       "",
       `total: int provenanced
       contains rows: Row[]
-      entity Row { n: int  cost: int ${hidden} }
+      entity Row { n: int  ${cost} }
       function sum(): int = rows.sum(r => r.n)
       operation order() { total := sum() }`,
     );

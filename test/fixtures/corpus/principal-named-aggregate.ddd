@@ -16,10 +16,10 @@ system PrincipalNamedAggregate {
       stamp onCreate { stampedRole := currentUser.role + ":" + email }
       aggregate User is optimisticallyConcurrent, has crud {
         email: string
-        role: string immutable
+        immutable role: string
         note: string mask unless currentUser.role == admin
-        promotedBy: string? immutable
-        stampedRole: string managed
+        immutable promotedBy: string?
+        managed stampedRole: string
         operation promote() requires currentUser.role == admin {
           role := "admin"
           promotedBy := currentUser.role
@@ -34,7 +34,7 @@ system PrincipalNamedAggregate {
     platform: __PLATFORM__
     contexts: [Accounts]
     serves: AccountsApi
-    dataSources: [accountState]
+    resources: [accountState]
     port: 4000
     auth: required
   }

@@ -108,7 +108,7 @@ system TenantCompare {
   deployable d {
     platform: __PLATFORM__
     contexts: [Office]
-    dataSources: [state, logs]
+    resources: [state, logs]
     serves: OfficeApi
     port: 4000
     auth: required

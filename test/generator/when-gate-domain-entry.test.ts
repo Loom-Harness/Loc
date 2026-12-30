@@ -43,7 +43,7 @@ system GateProbe {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
   }

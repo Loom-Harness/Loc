@@ -29,7 +29,7 @@ system LeakReadGate {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [state]
+    resources: [state]
     serves: WorkApi
     port: 4000
     auth: required

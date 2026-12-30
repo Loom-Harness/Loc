@@ -20,7 +20,7 @@ system S {
   ui W { page Home { route: "/" body: Text { "Hello" } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 3000 }
   deployable app { ${ui}, targets: api, ui: W, port: 3001 }
 }`;
 

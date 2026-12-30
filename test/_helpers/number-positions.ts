@@ -289,7 +289,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ${ui ? `ui Web { ${put(p.ui)} page P { route: "/p" ${put(p.page)} } }` : ""}
-  deployable d { platform: node, ${put(p.deployable)} contexts: [C], dataSources: [st], serves: A, port: 4000, auth: required }
+  deployable d { platform: node, ${put(p.deployable)} contexts: [C], resources: [st], serves: A, port: 4000, auth: required }
   ${ui ? "deployable w { platform: web, targets: d, ui: Web, port: 3000, design: shadcn }" : ""}
 }
 language L { term H { plural: Hs } }`;

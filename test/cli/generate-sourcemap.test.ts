@@ -36,7 +36,7 @@ system SmokeMap {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
+  deployable honoApi { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }
 }
 `);
 

@@ -45,7 +45,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     port: 8080
   }

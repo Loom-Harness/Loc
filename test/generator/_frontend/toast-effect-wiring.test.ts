@@ -48,7 +48,7 @@ system ToastWiring {
   }
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [cs], serves: CApi, port: 3000 }
   deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }
 }
 `);
@@ -84,7 +84,7 @@ system ToastNested {
   }
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [cs], serves: CApi, port: 3000 }
   deployable w { platform: web${designClauseFor(frontend)}, targets: api, ui: W, port: 3001 }
 }
 `);

@@ -31,7 +31,7 @@ system LocalsSys {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

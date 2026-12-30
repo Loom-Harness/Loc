@@ -88,7 +88,7 @@ const MODEL = `system Shop {
   storage bus { type: redis }
   resource st { for: Sales, kind: state, use: primary }
   channelSource cs { for: Lifecycle, use: bus }
-  deployable backend { platform: node, contexts: [Sales], dataSources: [st], channels: [cs], serves: SalesApi, port: 3000, auth: required }
+  deployable backend { platform: node, contexts: [Sales], resources: [st], channels: [cs], serves: SalesApi, port: 3000, auth: required }
   deployable web { platform: web, design: shadcn, targets: backend, ui: WebApp { SalesApi: backend }, port: 3001 }
   test e2e "item round-trips" against backend verifies TC_1 {
     let i = SalesApi.createItem(title: "a", state: Draft, price: { amount: 1, currency: "EUR" })

@@ -51,7 +51,7 @@ system Helpdesk {
     platform: node
     contexts: [Sales]
     serves: SalesApi
-    dataSources: [salesState]
+    resources: [salesState]
     port: 8080
     auth: required
   }
@@ -177,7 +177,7 @@ system Helpdesk {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Sales] serves: SalesApi resources: [salesState] port: 8080 auth: required }
   ui WebApp has pages(of: [SalesApi]), home {
     component OrderActions(order: Order) {
       body: Toolbar { Action { order.confirm }, Action { order.cancel } }
@@ -225,7 +225,7 @@ system People {
   ui Web has pages(of: [StaffApi]), home { }
   storage primary { type: postgres }
   resource st { for: Staff, kind: state, use: primary }
-  deployable api { platform: node contexts: [Staff] dataSources: [st] serves: StaffApi auth: required port: 3000 }
+  deployable api { platform: node contexts: [Staff] resources: [st] serves: StaffApi auth: required port: 3000 }
   deployable web { platform: web design: ${design} targets: api ui: Web { StaffApi: api } port: 3001 auth: ui }
 }
 language D { term Employee { plural: Employees } }
@@ -259,7 +259,7 @@ system Shop {
   ui Web has pages(of: [SalesApi]), home { }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi auth: required port: 3000 }
+  deployable api { platform: node contexts: [Sales] resources: [st] serves: SalesApi auth: required port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 auth: ui }
 }
 language D { term Order { plural: Orders } }

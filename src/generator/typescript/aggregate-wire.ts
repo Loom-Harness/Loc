@@ -40,7 +40,7 @@ import { TT } from "./ts-symbols.js";
 const kit = (name: "wire" | "snapshot"): string => ref(tsNamed(NODE_MODULES.wire, name));
 
 /** The masks of a part answered by itself. */
-export const partMaskPlan = (
+const partMaskPlan = (
   agg: EnrichedAggregateIR,
   part: EnrichedAggregateIR["parts"][number],
   ctx: EnrichedBoundedContextIR,

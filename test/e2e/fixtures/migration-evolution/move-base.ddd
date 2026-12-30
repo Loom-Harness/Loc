@@ -32,7 +32,7 @@ system MoveEvo {
   deployable d {
     platform: __PLATFORM__
     contexts: [A]
-    dataSources: [aState, aLog]
+    resources: [aState, aLog]
     serves: NotesApi
     port: 4000
   }

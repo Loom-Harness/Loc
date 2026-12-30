@@ -30,7 +30,7 @@ system FullstackDemo {
   ui WebApp has pages(of: [SalesApi]), home { }
   storage pg { type: postgres }
   resource tState { for: T, kind: state, use: pg }
-  deployable app { platform: dotnet design: shadcn, contexts: [T], dataSources: [tState], ui: WebApp { SalesApi: app }, port: 8080, serves: SalesApi
+  deployable app { platform: dotnet design: shadcn, contexts: [T], resources: [tState], ui: WebApp { SalesApi: app }, port: 8080, serves: SalesApi
 }
 }
 
@@ -52,7 +52,7 @@ const BACKEND_ONLY_SOURCE = `system BackendOnly {
   deployable app {
     platform: dotnet
     contexts: [T]
-    dataSources: [tState]
+    resources: [tState]
     port: 8080
     serves: none
 }

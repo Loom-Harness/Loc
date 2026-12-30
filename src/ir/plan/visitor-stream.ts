@@ -41,7 +41,7 @@ export function visitorStreamTypes(
   const publicAggregates = new Set(
     ctx.aggregates
       .filter((agg) => {
-        const stance = classifyTenantStance(agg, sys);
+        const stance = classifyTenantStance(agg, ctx.name, sys);
         return (
           (stance === "crossTenant" || stance === "unscoped") &&
           !readIsRowRuled(ctx, agg) &&

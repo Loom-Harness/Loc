@@ -116,7 +116,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: dotnet${persistence} contexts: [Probes] resources: [st] port: 3000  serves: none }
 }
 
 language Domain { term Probe { plural: Probes } }
@@ -152,7 +152,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [Probes] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: dotnet contexts: [Probes] resources: [st] port: 3000   serves: none
 }
 }
 
@@ -187,7 +187,7 @@ system S { subdomain O { context O has handlers {
   }
 } } api A has routes(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [O] serves: A dataSources: [oState] port: 8080 } }
+  deployable api { platform: dotnet contexts: [O] serves: A resources: [oState] port: 8080 } }
 
 language Domain { term Order { plural: Orders } term Tally { plural: Tallies } }
 `);

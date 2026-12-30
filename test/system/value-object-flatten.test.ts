@@ -21,7 +21,7 @@ system TV {
     }
   }
   api SApi has routes(of: S)
-  deployable h { platform: node            contexts: [C] dataSources: [cState] serves: SApi port: 3000 }
+  deployable h { platform: node            contexts: [C] resources: [cState] serves: SApi port: 3000 }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
 }

@@ -6,7 +6,7 @@ system S {
   api A has routes(of: D) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
   test e2e "t" against d {
     let h = A.createHome(at: { lat: 1, lng: 2 })
     expect((h.at with { lat: 3 }).lng).toBe(2)

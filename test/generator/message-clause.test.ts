@@ -42,7 +42,7 @@ const SOURCE = `
     ui Web { page P { route: "/" body: CreateForm { CatApi.createProduct } } }
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable api { platform: node contexts: [Cat] resources: [st] serves: CatApi port: 8080 }
     deployable web { platform: web design: shadcn targets: api ui: Web { CatApi: api } port: 3000 }
   }
 `;

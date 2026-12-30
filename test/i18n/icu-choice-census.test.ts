@@ -45,8 +45,8 @@ function system(renderer: string): string {
   const selfHosted = renderer === "feliz" || renderer === "flutter";
   const hosts =
     renderer === "elixir"
-      ? `deployable api { platform: elixir design: coreComponents contexts: [Sales] dataSources: [salesState] serves: SalesApi ui: Web { SalesApi: api } port: 3000 }`
-      : `deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
+      ? `deployable api { platform: elixir design: coreComponents contexts: [Sales] resources: [salesState] serves: SalesApi ui: Web { SalesApi: api } port: 3000 }`
+      : `deployable api { platform: node contexts: [Sales] resources: [salesState] serves: SalesApi port: 3000 }
   deployable web { platform: ${selfHosted ? renderer : "web"}${designClauseFor(renderer)} targets: api ui: Web { SalesApi: api } port: 3100 }`;
   const framework = renderer === "elixir" || selfHosted ? "" : `framework: ${renderer}`;
   return bindUiApis(`

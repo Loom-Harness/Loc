@@ -50,7 +50,7 @@ system Fake {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [state]
+    resources: [state]
     serves: WorkApi
     port: 4000
     auth: required
@@ -325,7 +325,7 @@ describe("what the sweep asks about gated rows", () => {
 
   it("the columns the two rows must share", async () => {
     const equal = [{ asked: "name", about: "name" }];
-    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+    expect(await asked(`name != "" and not (${ROW})`)).toEqual([
       { asked: "Emp", about: "Org", equal, sent: [] },
     ]);
   });
@@ -731,7 +731,7 @@ describe("the attack sweep", () => {
         api A has routes(of: D) { route POST "/keep" send C.Keep }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+        deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required }
       }`;
     const judged = async (body: string) =>
       Object.fromEntries(

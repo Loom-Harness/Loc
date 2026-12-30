@@ -68,7 +68,7 @@ system Orders {
   resource state { for: Ledger, kind: state, use: pg }
   resource files { for: Ledger, kind: objectStore, use: disk }
   resource mails { for: Ledger, kind: mailer, use: post }
-  deployable d { platform: node contexts: [Ledger] dataSources: [state, files, mails] serves: BankApi port: 4000 }
+  deployable d { platform: node contexts: [Ledger] resources: [state, files, mails] serves: BankApi port: 4000 }
 }
 language Domain {
   term Wallet { plural: Wallets }

@@ -58,7 +58,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   resource lg { for: Desk, kind: eventLog, use: pg }
-  deployable d { platform: node  contexts: [Desk]  dataSources: [st, lg]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Desk]  resources: [st, lg]  serves: A  port: 4000  auth: required }
 }
 language Domain {
   term Order { plural: Orders }

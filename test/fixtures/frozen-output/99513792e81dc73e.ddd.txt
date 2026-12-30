@@ -16,7 +16,7 @@ system Shop {
   api CatalogApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Catalog, kind: state, use: pg }
-  deployable d { platform: dotnet, contexts: [Catalog], dataSources: [shopState], port: 4000, serves: CatalogApi }
+  deployable d { platform: dotnet, contexts: [Catalog], resources: [shopState], port: 4000, serves: CatalogApi }
 }
 
 language Domain {

@@ -24,7 +24,7 @@ system RC {
   deployable rcApi {
     platform: java
     contexts: [Sales]
-    dataSources: [salesState, salesFiles, salesJobs, crm]
+    resources: [salesState, salesFiles, salesJobs, crm]
     serves: A
     port: 8081
   }

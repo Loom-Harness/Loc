@@ -83,7 +83,7 @@ system PagedNonRelational {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Ledger]
-    dataSources: [ledgerState, ledgerLog]
+    resources: [ledgerState, ledgerLog]
     serves: LedgerApi
     port: 4000
   }

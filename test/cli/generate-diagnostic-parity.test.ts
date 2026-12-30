@@ -61,7 +61,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     port: 3000
     serves: none
 }

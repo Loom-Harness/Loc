@@ -89,7 +89,7 @@ system TenantClaimName {
   deployable d {
     platform: python
     contexts: [Billing, Accounts]
-    dataSources: [billingState, accountsState]
+    resources: [billingState, accountsState]
     serves: BillingApi
     port: 4000
     auth: required

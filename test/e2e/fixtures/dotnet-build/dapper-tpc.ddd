@@ -37,7 +37,7 @@ system DapperTpc {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartyApi
     port: 8080
   }

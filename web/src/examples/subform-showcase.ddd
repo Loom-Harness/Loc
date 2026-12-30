@@ -127,7 +127,7 @@ system SubformShowcase {
   deployable api {
     platform: node
     contexts: [Ordering]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: ShopApi
     port: 3000
   }

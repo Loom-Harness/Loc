@@ -18,6 +18,6 @@ system SeedRefused {
   api A has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: __PLATFORM__  contexts: [Desk]  resources: [st]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Slot { plural: Slots } }

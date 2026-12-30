@@ -1,3 +1,0 @@
-{
-  "test/generator/_walker/collection-ops.test.ts#f5a89f6faf :: ir-differs": {"n": 1, "why": "empty `[]` literals (never[]): the IR, which has no type for \"no value\", carries its string placeholder"}
-}

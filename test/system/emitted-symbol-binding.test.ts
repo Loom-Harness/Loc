@@ -92,7 +92,7 @@ system BindNe {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -112,7 +112,7 @@ system BindMoney {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
 }
 `;
@@ -142,7 +142,7 @@ system BindBoth {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -177,7 +177,7 @@ system BindNeEmbedded {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary, shape: { Ticket: embedded } }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }
 `;
 
@@ -200,7 +200,7 @@ system BindPayloadMoney {
   api A has routes(of: D) { httpStatus Bad -> 409 }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }
 `;
 
@@ -218,7 +218,7 @@ system BindFoldedMoney {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }
 `;
 
@@ -240,7 +240,7 @@ system BindEventSourcedCreate {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   resource ev { for: C, kind: eventLog, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st, ev] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st, ev] serves: A port: 3000 }
 }
 `;
 

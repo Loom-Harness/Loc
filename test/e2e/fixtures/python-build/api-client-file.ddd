@@ -47,7 +47,7 @@ system ApiClientFile {
   deployable ordersSvc {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState, ordersFiles]
+    resources: [ordersState, ordersFiles]
     serves: OrdersApi
     port: 3000
   }
@@ -57,7 +57,7 @@ system ApiClientFile {
   deployable shippingSvc {
     platform: python
     contexts: [Shipping]
-    dataSources: [shippingState, orders]
+    resources: [shippingState, orders]
     port: 8000
     serves: ShippingApi
   }

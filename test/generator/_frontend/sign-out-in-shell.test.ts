@@ -30,7 +30,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
   ui WebApp${design === "shadcn" ? " has pages(of: [SupportApi]), home" : ""} {
     framework: ${framework}
     page About { route: "/about" body: Heading { "About" } }

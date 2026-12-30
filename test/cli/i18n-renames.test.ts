@@ -28,7 +28,7 @@ const model = (opts: { order: string; ctx?: string; field?: string; migration?: 
     storage pg { type: postgres }
     resource stSales { for: Sales, kind: state, use: pg }
     resource stBilling { for: Billing, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Sales, Billing], dataSources: [stSales, stBilling], port: 3000, serves: MApi }
+    deployable api { platform: node, contexts: [Sales, Billing], resources: [stSales, stBilling], port: 3000, serves: MApi }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
   }
   ${opts.migration ?? ""}

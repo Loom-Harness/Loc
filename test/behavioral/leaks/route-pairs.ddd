@@ -73,7 +73,7 @@ system LeakRoutePairs {
   deployable d {
     platform: node
     contexts: [Board]
-    dataSources: [state]
+    resources: [state]
     serves: BoardApi
     port: 4000
     auth: required

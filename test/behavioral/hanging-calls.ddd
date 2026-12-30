@@ -34,7 +34,7 @@ system HangingCalls {
   deployable d {
     platform: node
     contexts: [Shop]
-    dataSources: [state, payApi, shopFiles]
+    resources: [state, payApi, shopFiles]
     serves: ShopApi
     port: 4000
   }

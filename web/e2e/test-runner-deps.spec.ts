@@ -36,7 +36,7 @@ const MODEL = asRoot(`system Shop {
   ui WebApp has pages(of: [AApi]), home { }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: AApi, port: 3000 }
+  deployable api { platform: node, contexts: [Projects], resources: [appState], serves: AApi, port: 3000 }
   deployable webApp { platform: web, targets: api, ui: WebApp { AApi: api }, port: 3001, design: shadcn }
 }
 `);

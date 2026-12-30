@@ -28,8 +28,8 @@ system S {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: ${platform} contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
+  deployable ordersSvc { platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: ${platform} contexts: [Shipping] resources: [shippingState, orders] serves: ShippingApi port: 4001 }
 }`;
 
 const BARE = "orders.createOrder({ code: code })";

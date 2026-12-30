@@ -20,7 +20,7 @@ system Sys {
   storage files { type: s3, config: { bucket: "app-files" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000 serves: SalesApi }
+  deployable api { platform: node, contexts: [Sales], resources: [salesState, salesFiles], port: 3000 serves: SalesApi }
 }`;
 
 describe("hono resource-op emission", () => {

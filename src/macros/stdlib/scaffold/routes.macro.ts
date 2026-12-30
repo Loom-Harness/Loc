@@ -6,6 +6,8 @@ import {
   type Route,
   type Subdomain,
 } from "../../../language/generated/ast.js";
+import { isServedOperation } from "../../../language/served-operation.js";
+import { type BoundDecl, isBoundDecl } from "../../../language/tenancy-scope.js";
 import { plural } from "../../../util/naming.js";
 import { MEMBERSHIP_FEED_HANDLER, MEMBERSHIP_FEED_PATH } from "../../../util/principal.js";
 import { defineMacro, httpStatus, sendRoute } from "../../api/index.js";
@@ -39,6 +41,7 @@ import {
   queryRecordName,
   routeSlotOf,
   scaffoldNameConflicts,
+  targetAction,
   targetMethod,
   targetPath,
   targetRecordName,
@@ -55,11 +58,13 @@ const routedName = (r: Route): string | undefined => r.sends?.record;
  *  query and handler (`src/macros/stdlib/registry-search.ts`). */
 function registrySearchOf(
   ctx: BoundedContext,
-  registries: ReadonlySet<string> | undefined,
+  registries: readonly BoundDecl[] | undefined,
 ): { name: string; path: string } | undefined {
   const members = ctx.members ?? [];
-  const registry = members.find((m) => isAggregate(m) && registries?.has(m.name));
-  if (!registry || !isAggregate(registry)) return undefined;
+  const registry = members
+    .filter(isAggregate)
+    .find((m) => registries?.some((r) => isBoundDecl(m, r)));
+  if (!registry) return undefined;
   const name = `Search${plural(registry.name)}`;
   const has = (type: string) =>
     members.some((m) => m.$type === type && "name" in m && m.name === name);
@@ -129,6 +134,8 @@ export default defineMacro({
         out.push(sendRoute("GET", search.path, ctx.name, search.name));
       }
       for (const t of handlerTargets(ctx)) {
+        const action = targetAction(t);
+        if (action && !isServedOperation(action)) continue;
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
         // A create answers `201 { id }`; the status is declared on the api, not
@@ -207,7 +214,7 @@ export default defineMacro({
       // The tenancy's membership feed, tenant-less: the tenant switcher's "your
       // tenants" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(
-        (m) => isAggregate(m) && facts?.memberships?.has(m.name),
+        (m) => isAggregate(m) && facts?.memberships?.some((b) => isBoundDecl(m, b)),
       );
       if (holdsMembership && !authored.has(routeSlotOf("GET", MEMBERSHIP_FEED_PATH))) {
         out.push(sendRoute("GET", MEMBERSHIP_FEED_PATH, ctx.name, MEMBERSHIP_FEED_HANDLER));

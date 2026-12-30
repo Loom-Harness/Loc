@@ -79,7 +79,7 @@ export function uniqueOracles(
       if (!admits(createHolds, mask)) report(agg, f);
       for (const { op, saves } of writes) {
         if (!saves.some((w) => members.has(w.field) && !admits(w.held, mask))) continue;
-        if (op.visibility === "public") report(agg, f, `${agg.name}.${op.name}`);
+        if (op.visibility !== "private") report(agg, f, `${agg.name}.${op.name}`);
         // The one `n.patch(cmd)` makes has no text of its own to gate: whoever calls it does.
         else if (op.patch)
           for (const writer of callersOf(ctx, agg.name, op, mask)) report(agg, f, writer);

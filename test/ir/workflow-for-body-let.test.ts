@@ -41,7 +41,7 @@ system X {
   api SApi has routes(of: S)
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 3000 serves: SApi }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [r], port: 3000 serves: SApi }
 }
 
 language Domain { term Part { plural: Parts } term Order { plural: Orders } term Line { plural: Lines } }

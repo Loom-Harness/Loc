@@ -86,7 +86,7 @@ end
 ```
 ::: end
 
-**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `rowVersion: int token = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
+**Optimistic concurrency is opt-in.** An aggregate that applies `is optimisticallyConcurrent` gets `token rowVersion: int = 1`: its table carries `row_version INTEGER NOT NULL DEFAULT 1`, every save is a guarded `UPDATE … WHERE id = $1 AND row_version = $2`, and a stale write answers **409**. The `rowVersion` field rides the wire as a `token` (read and echoed back as `If-Match`). Without the capability the last write wins, except over a delete: a row deleted since it was loaded stays deleted, and the save answers **404** (**409** with the capability). `version` is an ordinary field name. A non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, collides (`loom.version-field-collision`); a plain `rowVersion: int` — what `unfold` ejects — is accepted as the counter itself. See [`../capabilities.md`](../capabilities.md).
 
 Every routed operation saves the row and bumps `rowVersion`, including an operation that changes no field.
 
@@ -466,7 +466,7 @@ An event header takes `is` items only (a macro there is `loom.macro-word-mismatc
 
 ## Event-sourced aggregates — `persistedAs: eventLog`
 
-An aggregate with `persistedAs: eventLog` in its header keeps an append-only event stream, and its state is a fold of that stream. It is bound through a `resource` of `kind: eventLog` (`loom.datasource-binding-missing` otherwise). Every backend implements it.
+An aggregate with `persistedAs: eventLog` in its header keeps an append-only event stream, and its state is a fold of that stream. It is bound through a `resource` of `kind: eventLog` (`loom.resource-binding-missing` otherwise). Every backend implements it.
 
 - **Command bodies decide and emit.** `operation`, `create` and `destroy` bodies run `precondition`s and `emit` events, and do not assign to `this`.
 - **Appliers fold.** Each `apply(e: <Event>) { … }` puts one event type into state: assignments, collection mutations, `let` and `if` only. Every emitted event needs an applier ([`apply`](06-behavior-and-statements.md#applye-event--the-event-sourcing-fold)).
@@ -694,7 +694,7 @@ key and column as `end`.
 
 ## Access modifiers
 
-Every field carries an access modifier governing its role across three shapes: the **create** input, the **update** wire, and the **read** projection. `editable` (the default, no keyword) is full client read+write. The five explicit modifiers:
+Every field carries an access modifier governing its role across three shapes: the **create** input, the **update** wire, and the **read** projection. It is one word in front of the field, on the field's own line (`internal note: string`; `loom.field-access-line`), as `private` stands in front of an operation. What says how the value is handled stays behind the type: `provenanced`, `unchecked`, `sensitive(…)`, the default, `check` and `mask unless`. `editable` (the default, no keyword) is full client read+write. The five explicit modifiers:
 
 | Modifier | Read (response) | Create input | Update wire | Stored |
 |---|---|---|---|---|
@@ -712,7 +712,7 @@ A `managed` field passed to `create` is refused (`loom.create-server-field`). A 
 A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
 
 ```ddd
-valueObject Contact { city: string  phone: string secret }
+valueObject Contact { city: string  secret phone: string }
 aggregate Account is optimisticallyConcurrent, has crud { label: string  contact: Contact }
 ```
 
@@ -738,7 +738,7 @@ contact: { city: root.contact.city }
 ```ddd
 aggregate Invite is optimisticallyConcurrent, has crud {
   email: string
-  tokenHash: string secret
+  secret tokenHash: string
   operation redeem(hash: string) { precondition tokenHash == hash }
   unique (tokenHash)
 }
@@ -803,7 +803,7 @@ word that says the field never changes.
 
 ```ddd
 aggregate Claim is optimisticallyConcurrent, has crud {
-  status: ClaimStatus immutable          // off the generic update's input …
+  immutable status: ClaimStatus          // off the generic update's input …
   description: string
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
@@ -843,7 +843,7 @@ update still writes every field.
 `managed`, which leaves it off both inputs while operations still assign it:
 
 ```ddd
-status: TicketStatus managed = New
+managed status: TicketStatus = New
 ```
 
 ```ts
@@ -857,11 +857,11 @@ context Orders {
   enum Status { Open, Closed }
   aggregate Order is optimisticallyConcurrent has crud {
     reference: string                  // editable (default)
-    slug: string immutable             // set once at creation
-    createdAt: datetime managed        // server stamps it; not client-writable
-    revision: int token                // server-owned; on reads only
-    couponCode: string secret          // accepted on write; never sent back
-    internalScore: int internal        // hidden from clients
+    immutable slug: string             // set once at creation
+    managed createdAt: datetime        // server stamps it; not client-writable
+    token revision: int                // server-owned; on reads only
+    secret couponCode: string          // accepted on write; never sent back
+    internal internalScore: int        // hidden from clients
     status: Status = Open
   }
 }
@@ -968,8 +968,8 @@ The other two sources are a `= <default>` (materialised at construction) and a `
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   title: string
-  openedAt: datetime managed       // no default: created at now
-  hits: int managed                // created at 0
+  managed openedAt: datetime       // no default: created at now
+  managed hits: int                // created at 0
   create(title: string) { }
 }
 ```
@@ -986,7 +986,7 @@ Every other type has no honest seed — `money` has no currency, an enum has no 
 context Billing {
   aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
-    total: money managed      // refused — no client param, no default, no stamp
+    managed total: money      // refused — no client param, no default, no stamp
   }
 }
 ```
@@ -1063,20 +1063,9 @@ A **performance** index (non-unique) is not a domain fact — it lives on the st
 
 ## `sensitive(...)`
 
-`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted. The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine `sensitive(...) of this secret` for a field that is both write-only and log-redacted.
+`sensitive(tag1, tag2, …)` tags a field with one or more data-category classifications. Tags are bare identifiers, opaque to the compiler — `pii`, `phi`, `cred`, `audit` are conventional but any identifier that is not a Loom keyword is accepted. The downstream effect today: the field is **redacted in the aggregate's `inspect` / `ToString()` debug form** (so it never lands in logs, exceptions, or debugger watches). A `mask unless` and a `secret` field are redacted there too. On node, a `--trace` line that reports a written value prints `<redacted>` for each of the three, and for a value object or part that holds one. It is orthogonal to access — combine it with `secret` for a field that is both write-only and log-redacted.
 
-**Whose data it is.** Every clause names the row the value is about, because an audit trail records disclosures per person and nothing in a `Visit` with a patient and a doctor says which of them its notes concern. Leaving it out is `loom.sensitive-subject-missing`, in an audited model or not.
-
-| Written | The data is about |
-|---|---|
-| `sensitive(phi) of patient` | the row the field `patient: Patient id` names. The field stands in the same declaration, or on the aggregate around a contained part |
-| `sensitive(pii) of this` on an aggregate, a projection or a workflow | that row |
-| … on a contained part | its aggregate's row |
-| … on an event | the aggregate that raised it |
-| … on a value object | the row that holds the value. A tagged field that holds the value object speaks for all of it: `contact: Contact sensitive(pii) of patient` |
-| … on a command, query or response record | nobody: nothing is recorded from a record |
-
-A name that is no reference is `loom.disclosure-subject-field`. `node scripts/codemod-sensitive-subject.mjs --write <files>` writes `of this` where a row names no other, and lists the clauses a person has to decide.
+The clause does not say whose data the field is. A disclosure entry names the row, the fields served and the reader ([`observe onDisclose`](11-capabilities-filters-stamps.md#observe-onread--ondisclose--what-an-answer-serves)); on a contained part the row is its aggregate's, on an event the aggregate that raised it. `of` after the tags is a syntax error (`loom.removed-sensitive-of`).
 
 Each tag is a category the field's subdomain declares in its `sensitivity { … }` catalogue (`loom.sensitive-tag-unknown`), and a tagged field a read serves also says who reads it — `mask unless`, `internal` or `secret` (`loom.sensitive-served-unmasked`; [Auth](17-auth.md#sensitive--field-tagging)). The tags belong to the field, not to its type: an expression that reads the field has the field's plain type.
 
@@ -1086,7 +1075,7 @@ subdomain Sales {
   context Orders {
     aggregate Order is optimisticallyConcurrent {
       reference: string
-      email: string sensitive(pii) of this secret
+      secret email: string sensitive(pii)
     }
   }
 }

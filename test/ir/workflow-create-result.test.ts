@@ -44,7 +44,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Bank, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Bank], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Bank], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Account { plural: Accounts } }
 `;

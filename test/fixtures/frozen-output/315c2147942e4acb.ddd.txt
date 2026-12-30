@@ -29,7 +29,7 @@ system S {
     platform: elixir
     design: coreComponents
     contexts: [O]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

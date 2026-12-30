@@ -49,7 +49,7 @@ system Shop {
   deployable d {
     platform: ${platformSource(opts.platform ?? "node")}
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 8080
     auth: required

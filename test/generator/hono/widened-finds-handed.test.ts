@@ -39,7 +39,7 @@ const source = (platform: string) => `system S {
   storage pg { type: postgres }
   resource o { for: Dir, kind: state, use: pg }
   resource s { for: C, kind: state, use: pg, shape: { Paper: document } }
-  deployable d { platform: ${platform} contexts: [Dir, C] dataSources: [o, s] serves: A port: 4000 auth: required tenant: user.tenantId }
+  deployable d { platform: ${platform} contexts: [Dir, C] resources: [o, s] serves: A port: 4000 auth: required tenant: user.tenantId }
 }`;
 
 describe.each([

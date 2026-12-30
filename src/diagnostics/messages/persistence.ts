@@ -232,7 +232,7 @@ export const messages = {
   "loom.find-where-not-queryable": (p: { name: unknown; findName: unknown; offending: unknown }) =>
     `repository '${p.name}' find '${p.findName}': ` +
     `where-clause is not queryable (${p.offending}). ` +
-    `Allowed: comparisons, &&/||/!, parens, ` +
+    `Allowed: comparisons, and/or/not, parens, ` +
     `'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.find-where-unknown-field": (p: {
     name: unknown;
@@ -292,7 +292,7 @@ export const messages = {
   "loom.criterion-not-selectable#not-selectable": (p: { name: unknown; offending: unknown }) =>
     `aggregate '${p.name}': a 'filter' capability predicate is not selectable (${p.offending}). ` +
     `Capability filters install at the query layer, so they must lower to the queryable subset: ` +
-    `comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, 'currentUser.<field>', literals.`,
+    `comparisons, and/or/not, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, 'currentUser.<field>', literals.`,
   "loom.criterion-not-selectable#ref-membership": (p: {
     name: unknown;
     dName: unknown;
@@ -311,10 +311,10 @@ export const messages = {
     didYouMean(p.suggestion),
   "loom.retrieval-where-not-queryable": (p: { name: unknown; offending: unknown }) =>
     `retrieval '${p.name}': where-clause is not queryable (${p.offending}). ` +
-    `Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
+    `Allowed: comparisons, and/or/not, parens, 'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.retrieval-where-not-queryable#criterion": (p: { name: unknown; offending: unknown }) =>
     `criterion '${p.name}': a repository read runs its condition in the database, and the ` +
-    `condition is not queryable (${p.offending}). Allowed: comparisons, &&/||/!, parens, ` +
+    `condition is not queryable (${p.offending}). Allowed: comparisons, and/or/not, parens, ` +
     `'this.<column>' / 'this.<vo>.<sub>' refs, parameter refs, literals.`,
   "loom.retrieval-where-unknown-field": (p: {
     name: unknown;

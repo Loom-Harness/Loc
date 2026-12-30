@@ -77,17 +77,17 @@
             },
             {
               "aggregate": "Customer",
-              "rule": "username check username.length >= 3 && username.length <= 32",
+              "rule": "username check username.length >= 3 and username.length <= 32",
               "code": "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters"
             },
             {
               "aggregate": "Customer",
-              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") && email.length <= 120",
+              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") and email.length <= 120",
               "code": "Customers.Customer.rule.emailMustBeValid"
             },
             {
               "aggregate": "Customer",
-              "rule": "age check age >= 18 && age <= 150",
+              "rule": "age check age >= 18 and age <= 150",
               "code": "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge"
             }
           ]
@@ -383,17 +383,17 @@
             },
             {
               "aggregate": "Customer",
-              "rule": "username check username.length >= 3 && username.length <= 32",
+              "rule": "username check username.length >= 3 and username.length <= 32",
               "code": "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters"
             },
             {
               "aggregate": "Customer",
-              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") && email.length <= 120",
+              "rule": "email check email.matches(\"^[^@]+@[^@]+\\\\.[^@]+$\") and email.length <= 120",
               "code": "Customers.Customer.rule.emailMustBeValid"
             },
             {
               "aggregate": "Customer",
-              "rule": "age check age >= 18 && age <= 150",
+              "rule": "age check age >= 18 and age <= 150",
               "code": "Customers.Customer.rule.customerMustBeAnAdultOfRealisticAge"
             }
           ],
@@ -1113,7 +1113,7 @@
             },
             {
               "aggregate": "Product",
-              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") && sku.length <= 40",
+              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") and sku.length <= 40",
               "code": "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes"
             }
           ]
@@ -1402,7 +1402,7 @@
             },
             {
               "aggregate": "Product",
-              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") && sku.length <= 40",
+              "rule": "sku check sku.matches(\"^[A-Z0-9][A-Z0-9-]*$\") and sku.length <= 40",
               "code": "Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes"
             }
           ],

@@ -19,7 +19,7 @@ const errors = async (ui: string): Promise<string[]> => {
   ui W { ${ui} }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable d { platform: node contexts: [C] dataSources: [r] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [r] serves: A port: 4000 }
   deployable w { platform: web targets: d ui: W design: shadcn port: 3000 }
 }
 language D { term H { plural: Hs } }`),

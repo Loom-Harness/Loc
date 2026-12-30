@@ -20,7 +20,7 @@ system MaskReads {
       aggregate Employee is optimisticallyConcurrent {
         name: string
         salary: money mask unless currentUser.role == hr
-        cost: money provenanced immutable mask unless currentUser.role == hr
+        immutable cost: money provenanced mask unless currentUser.role == hr
         create(name: string, salary: money, cost: money) { name := name  salary := salary  cost := cost }
         off: int provenanced = 0
         contains bonuses: Bonus[]
@@ -93,7 +93,7 @@ system MaskReads {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: PeopleApi
     port: 4000
     auth: required

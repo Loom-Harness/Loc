@@ -16,11 +16,11 @@ system Demo {
     context Accounts has handlers {
       aggregate Account is optimisticallyConcurrent, has crud {
         handle: string
-        slug: string immutable
-        passwordHash: string secret
-        loginCount: int managed
-        version: int token
-        adminNotes: string internal
+        immutable slug: string
+        secret passwordHash: string
+        managed loginCount: int
+        token version: int
+        internal adminNotes: string
       }
     }
   }
@@ -30,7 +30,7 @@ system Demo {
   api AccountsApi has routes(of: M)
   storage loomDb { type: postgres }
   resource accountsState { for: Accounts, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [accountsState], port: 3000, serves: AccountsApi }
+  deployable api { platform: node, contexts: [Accounts], resources: [accountsState], port: 3000, serves: AccountsApi }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }
 `;

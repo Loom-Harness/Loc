@@ -1,11 +1,11 @@
 system S {
   subdomain M {
     context C has handlers {
-      valueObject Contact { city: string  phone: string secret }
+      valueObject Contact { city: string  secret phone: string }
       event Moved { to: Contact }
     }
   }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [s]  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [s]  port: 3000 }
 }

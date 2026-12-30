@@ -36,7 +36,7 @@ const SOURCE = `system Shop {
   deployable d {
     platform: java
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     port: 4000
     serves: none
 }

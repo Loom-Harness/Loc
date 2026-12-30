@@ -1,7 +1,7 @@
 // Which aggregates the declared scopes ask about.  It lives in `util/` because
 // the conformance sweep reads it and may not import `../plan/`
-// (`test/conformance/sweep.test.ts`); it answers with names, so no stored
-// filter leaves `ir/`.
+// (`test/conformance/sweep.test.ts`); it answers with keys (`quantifiedKey`), so no
+// stored filter leaves `ir/`.
 //
 // It reads the model's declarations and asks no plan function: each
 // aggregate's row filters, and the `where` of the context's `policy` row rules,
@@ -9,6 +9,7 @@
 
 import type { BoundedContextIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
+import { quantifiedKey } from "./home-of.js";
 import { walkExprDeep } from "./walk.js";
 
 /** The aggregates a row filter or a row rule of `contexts` asks about through
@@ -23,7 +24,7 @@ export function aggregatesAskedByScopes(contexts: readonly BoundedContextIR[]): 
     ];
     for (const s of scopes)
       walkExprDeep(s, (e) => {
-        if (e.kind === "exists") asked.add(e.aggregate);
+        if (e.kind === "exists") asked.add(quantifiedKey(e, c.name));
       });
   }
   return asked;

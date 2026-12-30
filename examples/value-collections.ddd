@@ -18,7 +18,7 @@ system Invoicing {
   storage db { type: postgres }
   resource invoicingState { for: Invoicing, kind: state, use: db }
   api InvoicingApi has routes(of: Invoicing)
-  deployable invoicing { platform: node, contexts: [Invoicing], dataSources: [invoicingState], serves: InvoicingApi }
+  deployable invoicing { platform: node, contexts: [Invoicing], resources: [invoicingState], serves: InvoicingApi }
 }
 
 language Domain {

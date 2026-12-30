@@ -14,12 +14,10 @@
 // The per-aggregate stance lint needs the merged multi-file IR, so it
 // lives in `src/ir/validate/checks/tenancy-checks.ts` (phase ⑦).
 
-import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { CURRENT_TENANT_ACCESSOR, REMOVED_ORG_CONTEXT } from "../../util/principal.js";
 import {
-  isAggregate,
-  isBoundedContext,
   isComponent,
   isMacroCall,
   isMemberSuffix,
@@ -32,7 +30,8 @@ import {
   type Model,
   type System,
 } from "../generated/ast.js";
-import { declaredTenancies } from "../tenancy-scope.js";
+import { boundEntry, declaredTenancies, writtenBinding } from "../tenancy-scope.js";
+import { refuseAmbiguous } from "./ambiguous-names.js";
 import { modelContents } from "./model-contents.js";
 
 /** The entry kinds a `tenancy using` block takes. */
@@ -45,10 +44,6 @@ function checkTenancyBlocks(
   system: Pick<System, "name" | "members">,
   accept: ValidationAcceptor,
 ): void {
-  const aggregates = new Map<string, AstNode>();
-  for (const sub of system.members.filter(isSubdomain))
-    for (const ctx of sub.contexts.filter(isBoundedContext))
-      for (const m of ctx.members) if (isAggregate(m)) aggregates.set(m.name, sub);
   // A context joins a tenancy by its registry's name, so no two share one.
   const declared = declaredTenancies(system.members);
   for (const [i, t] of declared.entries()) {
@@ -63,6 +58,26 @@ function checkTenancyBlocks(
       { node: t.block, property: "registry", code: "loom.tenancy-registry-duplicate" },
     );
   }
+  // A namesake of the registry in another subdomain is no candidate; two in the
+  // block's own are.  Any context of the tenancy may hold the other two.
+  for (const t of declared) {
+    refuseAmbiguous(
+      t.registry,
+      t.candidates("registry"),
+      { node: t.block, property: "registry" },
+      accept,
+    );
+    for (const kind of TENANCY_ENTRY_KINDS) {
+      const entry = boundEntry(t, kind);
+      if (entry)
+        refuseAmbiguous(
+          entry.binding.name,
+          t.candidates(kind),
+          { node: entry.binding, property: "name" },
+          accept,
+        );
+    }
+  }
   for (const sub of system.members.filter(isSubdomain)) {
     for (const block of sub.tenancies.slice(1)) {
       accept("error", diagMessage("loom.tenancy-block-duplicate", { name: sub.name }), {
@@ -72,7 +87,11 @@ function checkTenancyBlocks(
     }
     for (const block of sub.tenancies) {
       const registry = block.registry?.$refText;
-      if (registry && aggregates.has(registry) && aggregates.get(registry) !== sub) {
+      const t = declared.find((d) => d.block === block);
+      const homes = (t?.candidates("registry") ?? []).map((a) =>
+        AstUtils.getContainerOfType(a, isSubdomain),
+      );
+      if (registry && homes.length > 0 && !homes.some((h) => h?.name === sub.name)) {
         accept(
           "error",
           diagMessage("loom.tenancy-block-registry-elsewhere", { registry, subdomain: sub.name }),
@@ -100,13 +119,16 @@ function checkTenancyBlocks(
           });
         }
         seen.add(entry.kind);
-        const bound = entry.binding?.name;
-        if (bound && !aggregates.has(bound)) {
-          accept(
-            "error",
-            diagMessage("loom.tenancy-entry-unknown-aggregate", { kind: entry.kind, name: bound }),
-            { node: entry.binding, property: "name", code: "loom.tenancy-entry-unknown-aggregate" },
-          );
+        const bound = writtenBinding(entry);
+        const kind = entry.kind as (typeof TENANCY_ENTRY_KINDS)[number];
+        if (bound && t && t.candidates(kind).length === 0) {
+          const code = "loom.tenancy-entry-unknown-aggregate";
+          const message = diagMessage("loom.tenancy-entry-unknown-aggregate", {
+            kind: entry.kind,
+            name: bound,
+          });
+          if (entry.context) accept("error", message, { node: entry, property: "context", code });
+          else accept("error", message, { node: entry.binding, property: "name", code });
         }
       }
     }
@@ -120,7 +142,7 @@ function checkTenancyJoins(system: Pick<System, "members">, accept: ValidationAc
   const registries = new Set<string>();
   for (const sub of system.members.filter(isSubdomain)) {
     for (const block of sub.tenancies) {
-      const registry = block.registry?.$refText;
+      const registry = block.registry?.$refText.split(".").pop();
       if (registry) registries.add(registry).add(`${sub.name}.${registry}`);
     }
   }

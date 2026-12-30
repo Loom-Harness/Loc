@@ -26,7 +26,7 @@ const source = (agg: string, migration = "") => `
     ui WebApp has pages(of: [MApi]), home { }
     storage pg { type: postgres }
     resource stC { for: C, kind: state, use: pg }
-    deployable api { platform: node, contexts: [C], dataSources: [stC], port: 3000, serves: MApi }
+    deployable api { platform: node, contexts: [C], resources: [stC], port: 3000, serves: MApi }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
   }
   ${migration}

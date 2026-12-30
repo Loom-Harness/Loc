@@ -37,7 +37,7 @@ system UploadTime {
   resource stageState { for: Stage, kind: state, use: primary }
   resource uploads { for: Stage, kind: objectStore, use: disk }
 
-  deployable api { platform: node, contexts: [Stage], dataSources: [stageState, uploads], serves: StageApi, port: 3000 }
+  deployable api { platform: node, contexts: [Stage], resources: [stageState, uploads], serves: StageApi, port: 3000 }
   deployable web { platform: web, targets: api, ui: WebApp { StageApi: api }, port: 3001, design: shadcn }
 }
 

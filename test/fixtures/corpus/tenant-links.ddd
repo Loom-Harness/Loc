@@ -128,7 +128,7 @@ system TenantLinks {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orgs, Directory, Links]
-    dataSources: [orgsState, directoryState, linksState]
+    resources: [orgsState, directoryState, linksState]
     serves: OpsApi
     port: 4000
     auth: required

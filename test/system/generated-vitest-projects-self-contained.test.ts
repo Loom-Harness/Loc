@@ -56,7 +56,7 @@ const SYS = `
     deployable api {
       platform: node
       contexts: [Orders]
-      dataSources: [s]
+      resources: [s]
       port: 4000
       serves: OrdersApi
 }

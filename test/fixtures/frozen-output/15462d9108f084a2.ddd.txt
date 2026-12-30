@@ -44,7 +44,7 @@ system ListEquality {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Bags]
-    dataSources: [bagsState]
+    resources: [bagsState]
     serves: BagsApi
     port: 4000
   }

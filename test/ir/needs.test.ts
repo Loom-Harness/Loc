@@ -24,7 +24,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Orders, Ledger]
-    dataSources: [ordersState, ledgerLog]
+    resources: [ordersState, ledgerLog]
     port: 3000
     serves: none
 }

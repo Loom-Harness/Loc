@@ -56,7 +56,7 @@ const system = (body: string, opts?: { auth?: boolean }) => `
     deployable api {
       platform: node { persistence: mikroorm }
       contexts: [C]
-      dataSources: [s1]
+      resources: [s1]
       serves: A
       port: 3000
       ${opts?.auth === false ? "" : "auth: required"}

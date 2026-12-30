@@ -37,7 +37,7 @@ system Children {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: none
     port: 4000
     auth: required

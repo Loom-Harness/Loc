@@ -40,7 +40,7 @@ system WhenImports {
   deployable javaApi {
     platform: java
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8082
   }

@@ -10,8 +10,8 @@ The model is a three-link chain — *storage* is the physical instance, *resourc
 storage    physical store / service     storage primarySql { type: postgres }
   ↑ use:
 resource   the configured binding        resource ordersState { for: Orders, kind: state, use: primarySql }
-  ↑ dataSources:
-deployable wires the resources it hosts  deployable api { … dataSources: [ordersState] }
+  ↑ resources:
+deployable wires the resources it hosts  deployable api { … resources: [ordersState] }
 ```
 
 Everything below is verbatim from two `generate system` runs over scratch models: an infrastructure `system Shop` (an `Orders` context on node + a `Shipping` context on python, with postgres / localDisk / rabbitmq / smtp storages and a cross-service api binding), and a route/handler model emitted once per backend (node / dotnet / python / java / elixir).
@@ -532,7 +532,7 @@ IndexSpec:      entity=ID '.' ( columns+=LooseName | '(' columns+=LooseName (','
 
 `use:` resolves to a `ResourceTarget` — a `storage`, **or an `api` declared in this same system** (the typed in-system client, below).
 
-A `resource` (formerly `dataSource` — the deployable's `dataSources:` *clause* keeps the old name) is the **configured binding**: it says context `for:` needs data of role `kind:`, served by storage `use:`. A backend deployable lists the resources it wires under `dataSources:`.
+A `resource` is the **configured binding**: it says context `for:` needs data of role `kind:`, served by storage `use:`. A backend deployable lists the resources it wires under `resources:`.
 
 ```ddd
 resource ordersState {
@@ -546,7 +546,7 @@ resource ordersState {
 
 ### The kind ↔ storage matrix
 
-`checkDataSource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
+`checkDataSource` rejects a `kind` on a storage whose `type` can't serve it (`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`; the text is in the `loom.*` catalog). The matrix (from the sourceType registry):
 
 | kind | role | compatible storage types |
 |---|---|---|
@@ -565,7 +565,7 @@ resource bad { for: Orders, kind: state, use: blobs }
 //        inMemory, mysql, postgres, or sqlite.
 ```
 
-A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.datasource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a sibling context of another database is two queries and a merge, through the read port generated in that sibling's folder ([`auth.md`](../auth.md)); a workflow `send` into another database is refused under `persistence: mikroorm` (`loom.datasource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
+A deployable keeps state in one database per Postgres storage its `state` and `eventLog` resources bind, and each context lives in exactly one of them: the database of its `kind: state` resource, else the deployable's first. A context's own database resources bind one storage, and a second storage of any other type is refused (`loom.resource-multiple-storages`). A transaction never spans two databases: each context's code runs on its own database's connection, and an event reaches a context of another database through that database's outbox relay. On node, each database runs the seed data of its own contexts and keeps its own seed marker, on either persistence (under `persistence: mikroorm` each database has its own MikroORM); a projection reading a sibling context of another database is two queries and a merge, through the read port generated in that sibling's folder ([`auth.md`](../auth.md)); a workflow `send` into another database is refused under `persistence: mikroorm` (`loom.resource-several-databases-unsupported`); a frozen target refuses a second database (`loom.target-frozen-unsupported`).
 
 Moving a context between two databases of one deployable is refused (`loom.migration-context-changes-database`): add a new context in the target database, copy the rows, and drop the old one later. Each context has its own migration chain under `migrations/contexts/<Context>/`, and each deployable one for its system tables under `migrations/deployables/<deployable>/`. On `platform: node` those system tables (`__outbox`, `__inbox`, …) and the migration ledger live in a schema named after the deployable, so several deployables can share one database.
 
@@ -719,7 +719,7 @@ export const ordersFilesDir = process.env.ORDERS_FILES_URL_DIR ?? path.join(proc
 
 The `state` resource above drives the schema-migration owner and the connection wiring for its backend; the `objectStore` / `queue` / `api` / `mailer` kinds are *consumed* from workflow bodies via an ambient handle and a closed per-kind verb vocabulary (`files.put(…)`, `jobs.enqueue(…)`, `api.get(…)`, `mail.send(to, subject, body)`) — that surface is documented in [`../resources.md`](../resources.md) ("Consuming a resource from a workflow"); see also [Workflows](13-workflows.md).
 
-### The `docs/datasources.md` artefact
+### The `docs/resources.md` artefact
 
 `generate system` emits a derived routing table — every resource's context → storage mapping, plus an unused-storage audit:
 

@@ -17,7 +17,7 @@ ${body}
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 4000 }
 }
 `);
 }
@@ -82,7 +82,7 @@ describe("ui e2e money literals (#3434)", () => {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   api SalesApi has routes(of: Sales)
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: SalesApi
+  deployable api { platform: node, contexts: [Orders], resources: [st], port: 3000, serves: SalesApi
 }
   deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   test e2e "money round trip" against webApp {

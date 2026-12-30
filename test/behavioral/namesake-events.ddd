@@ -81,19 +81,19 @@ system NamesakeEvents {
   channelSource alphaBus { for: AlphaOut, use: bus }
   channelSource betaBus { for: BetaOut, use: bus }
   deployable a {
-    platform: node  contexts: [Alpha]  dataSources: [alphaState]
+    platform: node  contexts: [Alpha]  resources: [alphaState]
     channels: [alphaBus]  serves: AlphaApi  port: 4000  auth: required
   }
   deployable b {
-    platform: node  contexts: [Beta]  dataSources: [betaState]
+    platform: node  contexts: [Beta]  resources: [betaState]
     channels: [betaBus]  serves: BetaApi  port: 4001  auth: required
   }
   deployable g {
-    platform: node  contexts: [Gamma, Epsilon]  dataSources: [gammaState, epsilonState]
+    platform: node  contexts: [Gamma, Epsilon]  resources: [gammaState, epsilonState]
     channels: [alphaBus, betaBus]  serves: none  port: 4002  auth: required
   }
   deployable d {
-    platform: node  contexts: [Delta]  dataSources: [deltaState]
+    platform: node  contexts: [Delta]  resources: [deltaState]
     channels: [alphaBus, betaBus]  serves: none  port: 4003  auth: required
   }
 }

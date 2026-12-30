@@ -54,7 +54,7 @@ system MaskHandlerResults {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: PeopleApi
     port: 4000
     auth: required

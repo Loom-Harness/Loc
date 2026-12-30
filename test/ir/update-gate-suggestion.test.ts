@@ -46,7 +46,7 @@ const sys = (statusField: string, op: string) => `
     api ClaimsApi has routes(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
+    deployable api { platform: node  contexts: [Core]  resources: [st]  serves: ClaimsApi  port: 3000  auth: required }
   }
 `;
 
@@ -68,7 +68,7 @@ describe("loom.update-gate-suggestion", () => {
   });
 
   it("does NOT fire once the field is marked `immutable` — the remedy works", async () => {
-    const d = await suggestions(sys("status: ClaimStatus immutable", GATED_APPROVE));
+    const d = await suggestions(sys("immutable status: ClaimStatus", GATED_APPROVE));
     expect(d).toEqual([]);
   });
 
@@ -153,7 +153,7 @@ describe("loom.update-gate-suggestion", () => {
     api ClaimsApi has routes(of: Claims)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: ClaimsApi  port: 3000  auth: required }
+    deployable api { platform: node  contexts: [Core]  resources: [st]  serves: ClaimsApi  port: 3000  auth: required }
   }
 `);
     expect(d).toEqual([]);
@@ -204,7 +204,7 @@ const helpdesk = (statusField: string, extra = "") => `
     api HelpdeskApi has routes(of: Support)
     storage pg { type: postgres }
     resource st { for: Core, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Core]  dataSources: [st]  serves: HelpdeskApi  port: 3000 }
+    deployable api { platform: node  contexts: [Core]  resources: [st]  serves: HelpdeskApi  port: 3000 }
   }
 `;
 
@@ -229,8 +229,8 @@ describe("loom.update-gate-suggestion — `when`-gated state machine (H-01)", ()
   });
 
   it("does NOT fire once the field is `immutable` or `managed`", async () => {
-    expect(await suggestions(helpdesk("status: TicketStatus immutable = New"))).toEqual([]);
-    expect(await suggestions(helpdesk("status: TicketStatus managed = New"))).toEqual([]);
+    expect(await suggestions(helpdesk("immutable status: TicketStatus = New"))).toEqual([]);
+    expect(await suggestions(helpdesk("managed status: TicketStatus = New"))).toEqual([]);
   });
 
   it("does NOT fire on a field only the generic update writes (`title`), nor on one an ungated operation writes", async () => {

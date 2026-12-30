@@ -56,7 +56,7 @@ const softDeleteSystem = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: SalesApi
       port: 3001
     }
@@ -97,7 +97,7 @@ const tenancySystem = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: SalesApi
       port: 3001
       auth: required tenant: user.tenantId

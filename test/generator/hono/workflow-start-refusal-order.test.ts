@@ -25,7 +25,7 @@ system T {
   storage s3 { type: s3, config: { bucket: "b" } }
   resource st { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: s3 }
-  deployable d { platform: node, contexts: [Sales], dataSources: [st, salesFiles], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Sales], resources: [st, salesFiles], serves: A, port: 4000 }
 }
 `;
 

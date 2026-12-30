@@ -20,7 +20,7 @@ system S {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent, has crud { n: string } } }
   storage db { type: ${type} }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none
 }
 }`);
 
@@ -31,7 +31,7 @@ system S {
   ui Web has pages(of: [SalesApi]), home {}
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: web targets: api ui: Web { SalesApi: api } design: ${design} port: 3001 }
 }`;
 

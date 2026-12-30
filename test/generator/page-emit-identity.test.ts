@@ -50,7 +50,7 @@ const DUPLICATE_NAME_ACROSS_AREAS = (extraDeployables: string, framework = "") =
         }
       }
     }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+    deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
     ${extraDeployables}
   }
 `);
@@ -89,7 +89,7 @@ describe("D1 — React router imports the module the page emitter wrote", () => 
           }
         }
       }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
       ${REACT}
     }
   `);
@@ -163,7 +163,7 @@ describe("D2 — the App shell imports where the conventional page really landed
             }
           }
         }
-        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+        deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
         ${REACT}
       }
     `),
@@ -277,7 +277,7 @@ describe("area-less pages keep their pre-existing identifiers", () => {
             body: Stack { Heading { "Dash", level: 1 }, testid: "dash" }
           }
         }
-        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+        deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
         ${REACT}
       }
     `),

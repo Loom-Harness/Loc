@@ -50,7 +50,7 @@ system Banking {
   deployable api {
     platform: node
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     port: 3000
     serves: AccountsApi
   }

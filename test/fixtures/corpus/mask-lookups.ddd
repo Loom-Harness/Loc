@@ -49,7 +49,7 @@ system MaskLookups {
   deployable d {
     platform: __PLATFORM__
     contexts: [Rooms]
-    dataSources: [roomsState]
+    resources: [roomsState]
     serves: OfficeApi
     port: 4000
     auth: required

@@ -56,7 +56,7 @@ system Tree {
   deployable d {
     platform: ${platformSource(platform)}${extra}
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }
@@ -111,7 +111,7 @@ system Trimmed {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }

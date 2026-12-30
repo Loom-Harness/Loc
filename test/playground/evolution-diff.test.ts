@@ -42,7 +42,7 @@ system TaskTracker {
   storage primary { type: postgres }
   resource workState { for: Work, kind: state, use: primary }
   api WorkApi has routes(of: Work)
-  deployable api { platform: node contexts: [Work] dataSources: [workState] port: 3000   serves: WorkApi
+  deployable api { platform: node contexts: [Work] resources: [workState] port: 3000   serves: WorkApi
 }
   deployable board { platform: web design: shadcn targets: api ui: Board { WorkApi: api } port: 3001 }
 }`;

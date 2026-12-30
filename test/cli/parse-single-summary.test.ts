@@ -63,7 +63,7 @@ function summaryLines(stream: string): string[] {
 }
 
 /** A model with no AST errors and one phase-⑦ WARNING: an `eventLog`
- *  resource nothing is persisted as (`loom.datasource-unused`).  Phase ④ finds
+ *  resource nothing is persisted as (`loom.resource-unused`).  Phase ④ finds
  *  nothing here, so the old first footer said `0 error(s), 0 warning(s).`
  *  about a file with a warning. */
 const IR_WARNED = `
@@ -79,7 +79,7 @@ system WarnSystem {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [st, evtLog]
+    resources: [st, evtLog]
     port: 3000
     serves: none
 }
@@ -87,7 +87,7 @@ system WarnSystem {
 `;
 
 /** The same model with the state binding removed — one phase-⑦ ERROR
- *  (`loom.datasource-binding-missing`) that phase ④ cannot see.  This is the
+ *  (`loom.resource-binding-missing`) that phase ④ cannot see.  This is the
  *  audit's exact shape: a clean AST footer above a failing run. */
 const IR_BROKEN = `
 system Shop {
@@ -114,7 +114,7 @@ describe("ddd parse — one summary, counting every phase", () => {
 
     // The warnings are really there (a vacuous pass would otherwise assert
     // `0 error(s), 0 warning(s).` and call it correct).
-    expect(stderr).toContain("loom.datasource-unused");
+    expect(stderr).toContain("loom.resource-unused");
 
     const lines = summaryLines(stderr);
     expect(lines, `expected exactly one summary, got: ${JSON.stringify(lines)}`).toHaveLength(1);
@@ -127,7 +127,7 @@ describe("ddd parse — one summary, counting every phase", () => {
   it("counts a phase-⑦ error in the single summary — no clean footer above it", () => {
     const { stderr, status } = parse(write(IR_BROKEN));
     expect(status).toBe(1);
-    expect(stderr).toContain("loom.datasource-binding-missing");
+    expect(stderr).toContain("loom.resource-binding-missing");
 
     const lines = summaryLines(stderr);
     expect(lines, `expected exactly one summary, got: ${JSON.stringify(lines)}`).toHaveLength(1);
@@ -140,7 +140,7 @@ describe("ddd parse — one summary, counting every phase", () => {
   it("prints the summary AFTER the IR diagnostics it counts", () => {
     const { stderr } = parse(write(IR_BROKEN));
     const summary = stderr.indexOf("1 error(s), 0 warning(s).");
-    const diagnostic = stderr.indexOf("loom.datasource-binding-missing");
+    const diagnostic = stderr.indexOf("loom.resource-binding-missing");
     expect(summary).toBeGreaterThan(-1);
     expect(diagnostic).toBeGreaterThan(-1);
     expect(summary, "the verdict must not precede the diagnostic").toBeGreaterThan(diagnostic);
@@ -181,7 +181,7 @@ system Both {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [st, evtLog]
+    resources: [st, evtLog]
     port: 3000
     serves: none
 }
@@ -190,7 +190,7 @@ system Both {
     );
     expect(status).toBe(0);
     expect(stderr).toContain("'when' on private operation 'quiet'");
-    expect(stderr).toContain("loom.datasource-unused");
+    expect(stderr).toContain("loom.resource-unused");
 
     const lines = summaryLines(stderr);
     expect(lines, `expected exactly one summary, got: ${JSON.stringify(lines)}`).toHaveLength(1);

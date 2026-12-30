@@ -40,7 +40,7 @@ const DOMAIN = `subdomain L { context C has handlers {
 const SYSTEM_BODY = `
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: X, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: X, port: 3000 }
 `;
 
 const CLEAN_DOMAIN = `subdomain L { context C has handlers { aggregate A has crud { n: int } } }\n`;

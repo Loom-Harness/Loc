@@ -354,7 +354,7 @@ export const messages = {
     binding: unknown;
   }) =>
     `${p.where} reads repository '${p.repoName}' where the read runs only on some paths — ` +
-    `inside a lambda, on the right of '&&' / '||' / '??', in a '?:' branch or in a 'match' arm. ` +
+    `inside a lambda, on the right of 'and' / 'or' / '??', in a '?:' branch or in a 'match' arm. ` +
     `A read inside an expression runs as a 'let' ahead of its statement, and moving this one ` +
     `there would run it where the source does not (a 'get' throws on a miss), so it is left ` +
     `unbound and every backend renders '${p.repoName}' as a bare name nothing binds. Bind the ` +
@@ -586,7 +586,7 @@ export const messages = {
     level: unknown;
     joined: unknown;
   }) =>
-    `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which runs at its data source's 'isolationLevel: ${p.level}' when it commits alone, but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})' if the handler needs that level here.`,
+    `${p.owner}: 'send ${p.record}' reaches '${p.handler}', which runs at its resource's 'isolationLevel: ${p.level}' when it commits alone, but the send joins the block's transaction, which runs at ${p.joined}.  Declare the workflow 'transactional(${p.level})' if the handler needs that level here.`,
   "loom.workflow-load-array-unsupported#domain-service": (p: {
     where: unknown;
     repoName: unknown;

@@ -165,7 +165,7 @@ system SalesSystem {
   deployable api {
     platform: node
     contexts: [Sales]
-    dataSources: [salesState, salesFiles]
+    resources: [salesState, salesFiles]
     port: 3000
     serves: SalesApi
   }

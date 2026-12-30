@@ -29,7 +29,7 @@ system HostsFeliz {
     platform: dotnet
     design: "corporate"
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     ui: WebApp
     port: 8080

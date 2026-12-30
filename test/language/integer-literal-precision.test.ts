@@ -20,7 +20,7 @@ ${member}
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: Api port: 3000 }
 }`;
 
 async function errorsFor(member: string): Promise<string[]> {

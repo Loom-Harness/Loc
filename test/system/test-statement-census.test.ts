@@ -71,7 +71,7 @@ ${at("context")}
   }
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: ${platformSource(backend)} contexts: [T] dataSources: [st] serves: TA port: 4000 }
+  deployable api { platform: ${platformSource(backend)} contexts: [T] resources: [st] serves: TA port: 4000 }
 }
 `;
 }

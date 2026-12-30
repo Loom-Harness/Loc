@@ -1,13 +1,14 @@
-// Read audit: every row an answer serves leaves a `read` entry, and every tagged
-// value the caller's mask let through a `disclosure` entry naming whose it is.
+// Read audit: every row an answer serves leaves a `read` entry, and one with a
+// tagged value the caller's mask let through a `disclosure` entry naming the row
+// and the tagged fields.
 //
 //   - a value the mask hides is neither served nor disclosed; one that is empty
-//     is both, since that there is nothing is a fact about the person;
+//     is both, since that there is nothing is a fact about the row;
 //   - a list records each of its rows; a row of a joined aggregate is recorded
 //     as that aggregate's, beside the projection's own;
 //   - a handler that only computes on a row it loaded answers no row, so it
 //     records none, and neither does a reaction, which nobody asked for;
-//   - `VisitCard` reads two patients, so its two disclosures name two people;
+//   - `VisitCard` reads two patients: its row leaves one disclosure, each patient's another;
 //   - the fields each entry lists are the wire golden's claim;
 //   - a read whose observer fails answers 500 and serves nothing.
 system ReadAuditSys {
@@ -22,13 +23,12 @@ system ReadAuditSys {
       event Admitted { visit: Visit id  patient: Patient id  reason: string }
 
       valueObject Address {
-        street: string sensitive(pii) of this
+        street: string sensitive(pii)
         city: string
       }
 
-      // The value says whose number it is, wherever it is held.
       valueObject Contact {
-        phone: string sensitive(pii) of person
+        phone: string sensitive(pii)
         person: Patient id
       }
 
@@ -38,7 +38,7 @@ system ReadAuditSys {
       }
 
       aggregate Patient {
-        name: string sensitive(pii) of this mask unless currentUser.role == medic
+        name: string sensitive(pii) mask unless currentUser.role == medic
         home: Address mask unless currentUser.role == medic
         create(name: string, home: Address) {
           name := name
@@ -49,11 +49,11 @@ system ReadAuditSys {
       aggregate Visit is readAudited, changeAudited {
         patient: Patient id
         relative: Patient id?
-        notes: string? sensitive(phi) of patient mask unless currentUser.role == medic
+        notes: string? sensitive(phi) mask unless currentUser.role == medic
         ward: string
         entity Finding {
           about: Patient id
-          text: string sensitive(phi) of about mask unless currentUser.role == medic
+          text: string sensitive(phi) mask unless currentUser.role == medic
         }
         contains findings: Finding[]
         create(patient: Patient id, relative: Patient id?, notes: string?, ward: string) {
@@ -73,7 +73,7 @@ system ReadAuditSys {
       projection Admissions key: visit {
         visit: Visit id
         patient: Patient id?
-        reason: string sensitive(phi) of patient mask unless currentUser.role == medic
+        reason: string sensitive(phi) mask unless currentUser.role == medic
         on(e: Admitted) { patient := e.patient  reason := e.reason }
       }
 
@@ -196,13 +196,13 @@ system ReadAuditSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Wards, Vault]
-    dataSources: [wardsState, vaultState]
+    resources: [wardsState, vaultState]
     serves: CareApi
     port: 4000
     auth: required
   }
 
-  test e2e "a read names its row, and a disclosure the person" against d {
+  test e2e "a read and a disclosure name the row" against d {
     as { id: "mia", role: "medic" }
     let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
     let v = CareApi.createVisit(patient: ada.id, relative: null, notes: "fever", ward: "west")
@@ -214,11 +214,9 @@ system ReadAuditSys {
     let entry = trail.where(e => e.kind == read).first()
     expect(entry.targetType).toBe("Visit")
     expect(entry.action).toBe("GetVisitById")
-    expect(entry.subjectId).toBeNull()
     expect(entry.actor).not.toBeNull()
     let shown = trail.where(e => e.kind == disclosure).first()
-    expect(shown.subjectType).toBe("Patient")
-    expect(shown.subjectId).toBe(ada.id)
+    expect(shown.targetType).toBe("Visit")
     expect(shown.commandId).toBe(entry.commandId)
 
     // Only an auditor reads the trail, by whichever route.
@@ -244,10 +242,9 @@ system ReadAuditSys {
     as { id: "ann", role: "auditor" }
     let shown = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure)
     expect(shown.count).toBe(1)
-    expect(shown.first().subjectId).toBe(eve.id)
   }
 
-  test e2e "a value object names the person its value is about" against d {
+  test e2e "a tagged field of a value object is disclosed for the row that holds it" against d {
     as { id: "mia", role: "medic" }
     let ada = CareApi.createPatient(name: "Ada", home: { street: "Elm 1", city: "Bern" })
     let r = CareApi.createReferral(contact: { phone: "555", person: ada.id })
@@ -255,7 +252,7 @@ system ReadAuditSys {
     as { id: "ann", role: "auditor" }
     let shown = CareApi.trail(row: r.id).items
     expect(shown.count).toBe(1)
-    expect(shown.first().subjectId).toBe(ada.id)
+    expect(shown.first().targetType).toBe("Referral")
   }
 
   test e2e "a list records each row it serves" against d {
@@ -287,8 +284,7 @@ system ReadAuditSys {
     expect(CareApi.cards().items.where(c => c.patientName == "Ada").count).toBeGreaterThanOrEqual(1)
     as { id: "ann", role: "auditor" }
     let card = CareApi.trail(row: v.id).items.where(e => e.targetType == "VisitCard")
-    expect(card.count).toBe(2)
-    expect(card.map(e => e.subjectId).distinct.count).toBe(2)
+    expect(card.count).toBe(1)
     let ofAda = CareApi.trail(row: ada.id).items
     expect(ofAda.count).toBe(1)
     expect(ofAda.first().targetType).toBe("Patient")
@@ -327,7 +323,6 @@ system ReadAuditSys {
     // The projection's own row, and the visit it was read from.
     expect(medic.map(e => e.targetType).distinct.count).toBe(2)
     expect(medic.count).toBe(2)
-    expect(medic.where(e => e.subjectId == ada.id).count).toBe(2)
   }
 
   test e2e "a folded row, an instance and a reaction" against d {
@@ -347,7 +342,6 @@ system ReadAuditSys {
     let trail = CareApi.trail(row: v.id).items
     expect(trail.count).toBe(1)
     expect(trail.first().targetType).toBe("Admissions")
-    expect(trail.first().subjectId).toBe(ada.id)
 
     // A page of the rows records each one it serves; a body that only reads one, none.
     as { id: "mia", role: "medic" }
@@ -357,7 +351,6 @@ system ReadAuditSys {
     expect(CareApi.trail(row: v.id).total).toBe(2)
     let paged = CareApi.trail(row: v.id).items.where(e => e.action == "AdmissionPage")
     expect(paged.count).toBe(1)
-    expect(paged.first().subjectId).toBe(ada.id)
   }
 
   test e2e "a part answered by itself, and the row's history" against d {
@@ -370,13 +363,12 @@ system ReadAuditSys {
     as { id: "ann", role: "auditor" }
     let part = CareApi.trail(row: v.id).items
     expect(part.count).toBe(2)
-    expect(part.where(e => e.kind == disclosure).first().subjectId).toBe(bob.id)
+    expect(part.where(e => e.kind == disclosure).first().targetType).toBe("Visit")
 
     // The history shows the values as recorded, to whoever may read the trail.
     expect(CareApi.getVisitHistory(id: v.id).items.count).toBe(2)
     let seen = CareApi.trail(row: v.id).items.where(e => e.kind == disclosure and e.action == "GetVisitHistory")
-    expect(seen.count).toBe(2)
-    expect(seen.map(e => e.subjectId).distinct.count).toBe(2)
+    expect(seen.count).toBe(1)
   }
 
   test e2e "a read that cannot be recorded is not answered" against d {

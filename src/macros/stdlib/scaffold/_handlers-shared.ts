@@ -1,4 +1,5 @@
 import { contextMembers } from "../../../language/builtin-libraries.js";
+import { takesCommand } from "../../../language/served-operation.js";
 // Shared selection + naming logic for the explicit application/transport
 // scaffold macros (unfoldable-api-derivation.md, A3).  `handlers`
 // (context-targeted) emits a `commandHandler` / `queryHandler` per eligible
@@ -469,13 +470,13 @@ function targetsOf(
   const out: (HandlerTarget | RequestTarget)[] = [];
   // Read side first: get-by-id.
   out.push(repo ? { kind: "getById", agg, repo } : { kind: "getById", agg });
-  // Write side: each `create` factory action.  Creates are never `private`.
+  // Write side: each `create` factory action, an `internal` one included.
   for (const create of (agg.members ?? []).filter(isCreate)) {
     out.push(repo ? { kind: "create", agg, repo, create } : { kind: "create", agg, create });
   }
-  // Public operations only — `private operation`s are internal helpers.
+  // An internal operation has its command too; `routes` leaves it unrouted.
   for (const op of (agg.members ?? []).filter(isOperation)) {
-    if (op.private) continue;
+    if (!takesCommand(op)) continue;
     out.push(repo ? { kind: "operation", agg, repo, op } : { kind: "operation", agg, op });
   }
   // Destroy: only when a canonical `destroy { }` is present (so the repo emits
@@ -485,6 +486,22 @@ function targetsOf(
     out.push(repo ? { kind: "destroy", agg, repo, destroy } : { kind: "destroy", agg, destroy });
   const holder = holderOf(agg, ctx);
   return holder === undefined ? out : out.map((t) => ({ ...t, holder }));
+}
+
+/** The member a target runs; undefined for a read. */
+export function targetAction(
+  t: HandlerTarget | RequestTarget,
+): Operation | Create | Destroy | undefined {
+  switch (t.kind) {
+    case "operation":
+      return t.op;
+    case "create":
+      return t.create;
+    case "destroy":
+      return t.destroy;
+    case "getById":
+      return undefined;
+  }
 }
 
 /** The members a create request carries, matching the IR input every

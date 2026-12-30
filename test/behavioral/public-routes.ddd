@@ -94,7 +94,7 @@ system PublicRoutes {
   deployable d {
     platform: node
     contexts: [Town]
-    dataSources: [state]
+    resources: [state]
     serves: TownApi
     port: 4000
     auth: required

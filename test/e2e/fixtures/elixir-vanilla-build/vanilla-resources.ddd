@@ -25,7 +25,7 @@ system Notify {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [ordersState, mail]
+    resources: [ordersState, mail]
     serves: OrdersApi
     port: 4000
   }

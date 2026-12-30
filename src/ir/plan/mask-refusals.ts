@@ -413,7 +413,7 @@ export function maskedRefusals(
   };
 
   for (const agg of ctx.aggregates) {
-    const operations = agg.operations.filter((o) => o.visibility === "public");
+    const operations = agg.operations.filter((o) => o.visibility !== "private");
     for (const op of [...operations, ...agg.destroys]) {
       const unit = `${agg.name}.${op.name}`;
       judge(unit, ctx, { operation: op, owner: agg.name });

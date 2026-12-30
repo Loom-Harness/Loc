@@ -57,7 +57,7 @@ system EsTenantBypass {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders, Accounts]
-    dataSources: [ordersLog, accountsState]
+    resources: [ordersLog, accountsState]
     serves: OrdersApi
     port: 4000
     auth: required

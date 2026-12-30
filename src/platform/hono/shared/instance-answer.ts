@@ -123,8 +123,6 @@ export function servedInstance(
       key,
       fields: names,
       passes: () => undefined,
-      nullable: () => true,
-      inDomain: true,
     }),
   };
 }

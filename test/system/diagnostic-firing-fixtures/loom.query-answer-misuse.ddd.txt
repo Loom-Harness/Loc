@@ -1,6 +1,6 @@
 system Clinic {
   subdomain Care { context Visits has handlers {
-    aggregate Visit has crud { ward: string  hidden: string internal }
+    aggregate Visit has crud { ward: string  internal hidden: string }
     aggregate Note has crud { text: string }
     query VisitOf { visit: Visit id }
     queryHandler VisitOfHandler(q: VisitOf): Visit { let v = Visit.get(q.visit)  return v }

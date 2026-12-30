@@ -17,7 +17,7 @@ system ScaffoldHandlersValueOps {
       aggregate Counter is optimisticallyConcurrent, has crud {
         label: string
         total: int
-        retired: bool immutable
+        immutable retired: bool
         operation bump(by: int): int {
           total := total + by
           return total
@@ -42,7 +42,7 @@ system ScaffoldHandlersValueOps {
   deployable d {
     platform: __PLATFORM__
     contexts: [Counting]
-    dataSources: [countingState]
+    resources: [countingState]
     serves: TallyApi
     port: 4000
   }

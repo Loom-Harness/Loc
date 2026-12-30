@@ -35,6 +35,7 @@ describe("tenancy — SystemIR lowering", () => {
     expect(theSystem(ir).tenancy).toEqual({
       claimField: "tenantId",
       registryName: "Organization",
+      registryContext: "Invoicing",
       subdomain: "Billing",
     });
   });
@@ -46,6 +47,7 @@ describe("tenancy — SystemIR lowering", () => {
     expect(theSystem(ir).tenancy).toEqual({
       claimField: "",
       registryName: "Organization",
+      registryContext: "Invoicing",
       subdomain: "Billing",
     });
   });

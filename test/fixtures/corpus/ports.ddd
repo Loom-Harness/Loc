@@ -115,7 +115,7 @@ system Ports {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState, mail]
+    resources: [billingState, mail]
     adapters: [FakeGateway]
     serves: BillingApi
     port: 4000

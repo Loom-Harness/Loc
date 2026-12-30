@@ -25,7 +25,7 @@
       deployable api {
         platform: dotnet
         contexts: [Tracking]
-        dataSources: [appState]
+        resources: [appState]
         serves: TrackingApi
         port: 8080
       }

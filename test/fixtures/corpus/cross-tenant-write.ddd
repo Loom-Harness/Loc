@@ -75,7 +75,7 @@ system CrossTenantWrite {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Desk]
-    dataSources: [directoryState, deskState]
+    resources: [directoryState, deskState]
     serves: DeskApi
     port: 4000
     auth: required

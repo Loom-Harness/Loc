@@ -214,7 +214,7 @@ system Shop {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
 }
 language Domain { term Item { plural: Items } }`),
     );
@@ -335,7 +335,7 @@ describe("deny-by-default", async () => {
   api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
+  deployable d { platform: node  contexts: [Ops]  resources: [opsState]  serves: OpsApi  auth: required }
 }`;
   const set = probesOf(await loadSource(withPlurals(src)));
 
@@ -370,7 +370,7 @@ describe("an entry no caller passes", async () => {
   api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required }
+  deployable d { platform: node  contexts: [Ops]  resources: [opsState]  serves: OpsApi  auth: required }
 }`;
   const set = probesOf(await loadSource(withPlurals(src)));
 
@@ -735,7 +735,7 @@ describe("what a probe expects of a server that is right", () => {
     const source = exitGateSource()
       .replace(
         "aggregate Note is tenantOwned",
-        "valueObject Home { street: string  door: string secret }\n      $&",
+        "valueObject Home { street: string  secret door: string }\n      $&",
       )
       .replace(
         "optimisticallyConcurrent has crud {",
@@ -780,7 +780,7 @@ describe("a row whose text a rule bounds by length", () => {
     ["label.trim().length > 0", (n: number) => n > 0],
     ["label.length <= 5", (n: number) => n <= 5],
     ["label.length == 10", (n: number) => n === 10],
-    ["label.length >= 3 && label.length < 6", (n: number) => n >= 3 && n < 6],
+    ["label.length >= 3 and label.length < 6", (n: number) => n >= 3 && n < 6],
   ])("is created, and its tenant probed: %s", async (rule, kept) => {
     const set = probesOf(await loadSource(withRule(rule)));
     for (const entry of noteEntries) expect(has(set, TENANT_NOTE, entry), entry).toBeDefined();
@@ -827,7 +827,7 @@ describe("a row whose text a rule holds to a pattern", () => {
     ["^[^@]+@[^@]+\\.[^@]+$", ""],
     ["^[A-Z0-9][A-Z0-9-]{0,31}$", ""],
     ["^[A-Z]{3}$", ""],
-    ["^[a-z0-9]+(-[a-z0-9]+)*$", " && label.length <= 12"],
+    ["^[a-z0-9]+(-[a-z0-9]+)*$", " and label.length <= 12"],
     ["^(?:draft|sent)-\\d{4}$", ""],
   ])("is created, and its tenant probed: %s", async (pattern, also) => {
     const rule = `label.matches(${JSON.stringify(pattern)})${also}`;
@@ -959,7 +959,7 @@ system Rota {
   deployable d {
     platform: node
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: StaffApi
     port: 4000
     auth: required

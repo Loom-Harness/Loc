@@ -77,10 +77,10 @@ describe("agent-tool catalog", () => {
 
   it("loom_read_model's wire is the exposed record; members keep what the wire hides", async () => {
     const source = asRoot(`system S {
-  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int  note: string internal } } }
+  subdomain M { context Sales has handlers { aggregate Order is optimisticallyConcurrent { total: int  internal note: string } } }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 8080   serves: none
+  deployable api { platform: node contexts: [Sales] resources: [st] port: 8080   serves: none
 }
 }`);
     const mv = (await callTool("loom_read_model", { source })) as ModelView;
@@ -154,7 +154,7 @@ describe("agent-tool catalog", () => {
     const v1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: none
 }
   subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
@@ -179,7 +179,7 @@ describe("agent-tool catalog", () => {
     const source = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: none
 }
   subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
@@ -197,7 +197,7 @@ describe("agent-tool catalog", () => {
     const v1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: none
 }
   subdomain Selling { context Sales has handlers {
     aggregate Order is optimisticallyConcurrent, has crud { reference: string }
@@ -232,7 +232,7 @@ describe("agent-tool catalog", () => {
       asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: none }
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: none }
   subdomain Selling { context Sales has handlers {
     aggregate Order has crud { ${fields} }
   } }

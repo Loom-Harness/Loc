@@ -528,6 +528,15 @@ export function homeEnv(env: Env, type: TypeIR): Env {
   return ctx ? { ...env, ctx } : env;
 }
 
+/** Where the name `written` is looked up, and the name to look for: `Context.Name` in
+ *  that context, a bare one from `env`. */
+export function writtenIn(env: Env, written: string): [Env, string] {
+  const dot = written.indexOf(".");
+  if (dot < 0) return [env, written];
+  const ctx = ambientDeclIndex.contexts.get(written.slice(0, dot));
+  return [ctx ? { ...env, ctx } : env, written.slice(dot + 1)];
+}
+
 /** Resolve a `domainService` by name — env-local context members first,
  *  then the project-global ambient index (cross-context). */
 export function findDomainServiceByName(env: Env, name: string): DomainService | undefined {
@@ -630,11 +639,12 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
     // downstream generators pick up the right `<Name>Id` symbol.
     // Tracked separately from the "genuinely unresolved" case
     // because the text is authoritative for synthesised refs.
-    const targetName = target?.name ?? base.target?.$refText ?? "Unknown";
+    const written = base.target?.$refText ?? "Unknown";
     // Such a reference to another context's aggregate still carries its context.
     const here = AstUtils.getContainerOfType(t, isBoundedContext) ?? env?.ctx;
-    const declared = target ?? findEntityByName({ ctx: here, locals: new Map() }, targetName);
-    return { kind: "id", targetName, ...from(declared) };
+    const [home, name] = writtenIn({ ctx: here, locals: new Map() }, written);
+    const declared = target ?? findEntityByName(home, name);
+    return { kind: "id", targetName: declared?.name ?? name, ...from(declared) };
   }
   if (isNamedType(base)) {
     const target = base.target?.ref;
@@ -669,17 +679,18 @@ function lowerBase(t: TypeRef | TypeAtom, env?: Env, reader = env): TypeIR {
     // index as a final fallback, so a macro-emitted param typed by a
     // sibling-document shared-kernel VO / enum still resolves here instead
     // of collapsing to `string`.
-    const refText = base.target?.$refText;
-    if (refText && env) {
-      const vo = findValueObjectByName(env, refText);
+    const written = base.target?.$refText;
+    if (written && env) {
+      const [home, refText] = writtenIn(env, written);
+      const vo = findValueObjectByName(home, refText);
       if (vo) return { kind: "valueobject", name: refText, ...from(vo) };
-      const enumDecl = findEnumByName(env, refText);
+      const enumDecl = findEnumByName(home, refText);
       if (enumDecl) return { kind: "enum", name: refText, ...from(enumDecl) };
       const record =
-        findEntityByName(env, refText) ??
-        findEventByName(env, refText) ??
-        findPayloadByName(env, refText) ??
-        findProjectionByName(env, refText);
+        findEntityByName(home, refText) ??
+        findEventByName(home, refText) ??
+        findPayloadByName(home, refText) ??
+        findProjectionByName(home, refText);
       if (record) return { ...entityTypeOf(record), ...from(record) };
     }
     return { kind: "primitive", name: "string" };

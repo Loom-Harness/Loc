@@ -25,7 +25,7 @@ system ObserveWriteSys {
       aggregate Order is optimisticallyConcurrent, has crud {
         title: string
         qty: int
-        revision: int managed
+        managed revision: int
         stamp onCreate, onUpdate { revision := revision + 1 }
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
         observe onCreate { emit Opened { order: id, qty: qty, revision: revision } }
@@ -68,7 +68,7 @@ system ObserveWriteSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: ShopApi
     port: 4000
   }

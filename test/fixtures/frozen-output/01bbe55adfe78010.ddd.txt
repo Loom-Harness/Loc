@@ -95,7 +95,7 @@ system ContainedPartRemoval {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 4000
   }

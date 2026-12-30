@@ -61,7 +61,7 @@ system VoRegexInvariant {
   deployable d {
     platform: java
     contexts: [Codes]
-    dataSources: [codesState]
+    resources: [codesState]
     serves: CodesApi
     port: 4000
   }

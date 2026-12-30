@@ -35,7 +35,7 @@ system Clinic {
   api ClinicApi has routes(of: Care)
   storage primary { type: postgres }
   resource clinicState { for: Clinic, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)} contexts: [Clinic] dataSources: [clinicState] serves: ClinicApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Clinic] resources: [clinicState] serves: ClinicApi port: 4000 }
 }
 `;
 

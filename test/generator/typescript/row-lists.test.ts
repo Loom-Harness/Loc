@@ -38,7 +38,7 @@ system S {
   api A has routes(of: D) { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${shape} }
-  deployable d { platform: node ${persistence} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node ${persistence} contexts: [C] resources: [st] serves: A port: 4000 }
 }
 language Domain { term Order { plural: Orders } term Line { plural: Lines } }`;
 

@@ -1,4 +1,4 @@
-d: concurrency on GET /api/orgs/{id} :: no claim values satisfy currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
-d: requires on POST /api/orgs :: no claim values satisfy currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
-d: tenancy-floor on GET /api/orgs :: no claim values satisfy currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
-d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: concurrency on GET /api/orgs/{id} :: no claim values satisfy (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
+d: requires on POST /api/orgs :: no claim values satisfy (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
+d: tenancy-floor on GET /api/orgs :: no claim values satisfy (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
+d: tenancy-floor on GET /api/orgs/{id} :: no claim values satisfy (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")

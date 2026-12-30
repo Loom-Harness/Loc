@@ -24,7 +24,7 @@ system HistoryReadGateClosed {
   deployable vault {
     platform: node
     contexts: [Vault]
-    dataSources: [vaultState]
+    resources: [vaultState]
     serves: VaultApi
     port: 4000
     auth: required

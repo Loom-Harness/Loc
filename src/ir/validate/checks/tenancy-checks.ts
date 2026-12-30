@@ -9,6 +9,7 @@ import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type {
   AggregateIR,
+  BoundDeclIR,
   BoundedContextIR,
   DeclaredSystemIR,
   ExprIR,
@@ -19,6 +20,7 @@ import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
+import { isRegistry, registryDecl, registryOf } from "../../util/tenancy-registry.js";
 import {
   claimNamesRegistry,
   classifyTenantStance,
@@ -55,7 +57,17 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 
 /** Display name for the claim's declared type in the mismatch message. */
 function typeName(t: TypeIR): string {
+  if (t.kind === "id") return `${t.context ? `${t.context}.` : ""}${t.targetName} id`;
   return t.kind === "primitive" ? t.name : t.kind;
+}
+
+/** How a type outside every context names the registry: with its context where another
+ *  one declares an aggregate of that name (`loom.ambiguous-name`). */
+function registrySpelling(declared: DeclaredSystemIR, registry: BoundDeclIR): string {
+  const homes = declared.subdomains
+    .flatMap((s) => s.contexts)
+    .filter((c) => c.aggregates.some((a) => a.name === registry.name));
+  return homes.length > 1 ? `${registry.context}.${registry.name}` : registry.name;
 }
 
 /** A `when` condition's identity for the duplicate check: two level rules for
@@ -455,7 +467,7 @@ function validateRootCreateGated(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (!tenancy) return;
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
-      const registry = ctx.aggregates.find((a) => a.name === tenancy.registryName);
+      const registry = ctx.aggregates.find((a) => isRegistry(tenancy, ctx.name, a.name));
       if (!registry || registry.isAbstract) continue;
       const writeGated =
         ROOT_CREATE_GATED_BY_WRITE_RULE &&
@@ -508,7 +520,7 @@ function hostsTenantData(
       if (!hosted.has(ctx.name)) continue;
       for (const agg of ctx.aggregates) {
         if (declaredOnly && agg.builtin) continue;
-        const stance = classifyTenantStance(agg, sys);
+        const stance = classifyTenantStance(agg, ctx.name, sys);
         if (stance === "tenantOwned" || stance === "registry") return true;
       }
     }
@@ -692,7 +704,12 @@ function validateWorkflowHosts(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
+/** `sys` is the view of one tenancy, `declared` the system with every context. */
+export function validateTenancy(
+  sys: SystemIR,
+  diags: LoomDiagnostic[],
+  declared: DeclaredSystemIR,
+): void {
   validateTenantSources(sys, diags);
   validateWorkflowHosts(sys, diags);
   validateRootCreateGated(sys, diags);
@@ -709,26 +726,23 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   const tenancy = sys.tenancy;
 
   // Registry existence is a LINKING concern since 1b.1 — `of <Registry>` is a
-  // real cross-reference (`registry=[Aggregate:ID]`), so an unknown name
+  // real cross-reference of the grammar, so an unknown name
   // surfaces as a Langium "could not resolve" diagnostic at parse time; no IR
   // re-check needed (an unresolved ref lowers with its `$refText`, and the
   // lookups below simply find no aggregate and skip).
   if (tenancy) {
     // The claim names a row of the registry, so it is declared `<Registry> id`:
     // the tenant stamp and the tenant filters copy and compare it as that id.
-    const registry = sys.subdomains
-      .flatMap((mod) => mod.contexts)
-      .flatMap((ctx) => ctx.aggregates)
-      .find((a) => a.name === tenancy.registryName);
+    const registry = registryOf(sys) && registryDecl(tenancy);
     const claimType = sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type;
-    if (registry && claimType && !claimNamesRegistry(claimType, registry.name)) {
+    if (registry && claimType && !claimNamesRegistry(claimType, tenancy)) {
       diags.push({
         severity: "error",
         code: "loom.tenancy-claim-type-mismatch",
         message: diagMessage("loom.tenancy-claim-type-mismatch", {
           claimField: tenancy.claimField,
           claimType: typeName(claimType),
-          registryName: registry.name,
+          registryName: registrySpelling(declared, registry),
         }),
         source: `${sys.name}/tenancy`,
       });
@@ -758,7 +772,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }
         // The registry is self-keyed: each row is a tenant, so it is not tenant
         // data (a registry in a `has multitenancy` context lands here too).
-        if (classifyTenantStance(agg, sys) === "registry" && owned) {
+        if (classifyTenantStance(agg, ctx.name, sys) === "registry" && owned) {
           diags.push({
             severity: "error",
             code: "loom.tenancy-registry-marked",
@@ -772,7 +786,10 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
         }
         // A registry read is scoped to the caller's own row.  An event-stream
         // read applies no such scope, so every caller would read every tenant.
-        if (classifyTenantStance(agg, sys) === "registry" && aggregateIsEventSourced(agg)) {
+        if (
+          classifyTenantStance(agg, ctx.name, sys) === "registry" &&
+          aggregateIsEventSourced(agg)
+        ) {
           diags.push({
             severity: "error",
             code: "loom.tenancy-registry-event-sourced-unsupported",
@@ -861,7 +878,7 @@ export function validateRegistryConstructible(sys: SystemIR, diags: LoomDiagnost
   if (!tenancy) return;
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
-      const registry = ctx.aggregates.find((a) => a.name === tenancy.registryName);
+      const registry = ctx.aggregates.find((a) => isRegistry(tenancy, ctx.name, a.name));
       if (!registry || registry.isAbstract) continue;
       if (canonicalCreate(registry) || (registry.creates ?? []).length > 0) return;
       // The construction-path question is the same one

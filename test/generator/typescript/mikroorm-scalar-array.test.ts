@@ -55,7 +55,7 @@ system M {
   deployable d {
     platform: node { persistence: mikroorm }
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

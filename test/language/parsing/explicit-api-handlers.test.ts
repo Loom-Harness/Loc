@@ -42,7 +42,7 @@ const SRC = `
     }
     storage pg { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 4000 }
+    deployable api { platform: node, contexts: [Ordering], resources: [orderingState], serves: SalesApi, port: 4000 }
   }
 `;
 
@@ -103,7 +103,7 @@ const EXTERN_SRC = `
     }
     storage pg { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 4000 }
+    deployable api { platform: node, contexts: [Ordering], resources: [orderingState], serves: SalesApi, port: 4000 }
   }
 `;
 

@@ -18,7 +18,7 @@ function source(uiExtra: string): string {
       ui WebApp has pages(of: [SalesApi]), home {
         ${uiExtra}
       }
-      deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080 }
+      deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 8080 }
       deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3000 }
     }`);
 }

@@ -48,7 +48,7 @@ ${projection}
   deployable api {
     platform: node
     contexts: [Ap]
-    dataSources: [apState]
+    resources: [apState]
     serves: ApApi
     port: 4000
   }

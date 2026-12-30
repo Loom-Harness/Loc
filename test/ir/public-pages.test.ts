@@ -28,7 +28,7 @@ system Demo {
   ui Web { framework: ${frontend} ${ui} }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
   deployable web {
     platform: web${designClauseFor(frontend)} targets: api ui: Web port: 3001${opts.authUi === false ? "" : " auth: ui"}
   }

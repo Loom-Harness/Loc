@@ -17,7 +17,7 @@ system VoUtc {
   deployable svc {
     platform: python
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 4000
   }

@@ -48,7 +48,7 @@ system Claims {
   deployable claims {
     platform: elixir design: coreComponents
     contexts: [Claims]
-    dataSources: [claimsState, claimsLog]
+    resources: [claimsState, claimsLog]
     serves: ClaimsApi
     port: 4000
   }

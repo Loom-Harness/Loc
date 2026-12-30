@@ -25,7 +25,7 @@ ${body}
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: ${platform}, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
 
 async function clashes(body: string, platform?: string): Promise<string[]> {

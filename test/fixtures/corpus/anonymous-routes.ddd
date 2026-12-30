@@ -39,7 +39,7 @@ system AnonymousRoutes {
     platform: __PLATFORM__
     contexts: [Board]
     serves: BoardApi
-    dataSources: [boardState]
+    resources: [boardState]
     port: 4000
     auth: required
   }

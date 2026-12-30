@@ -31,7 +31,7 @@ system AuditSystem {
   deployable api {
     platform: java
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 8081
   }

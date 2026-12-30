@@ -33,7 +33,7 @@ system Gatekeeper {
     platform: elixir
     design: coreComponents
     contexts: [Work]
-    dataSources: [jobState]
+    resources: [jobState]
     serves: OpsApi
     ui: WebApp
     port: 4000

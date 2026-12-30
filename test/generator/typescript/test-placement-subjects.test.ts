@@ -22,7 +22,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  deployable api { platform: node contexts: [Orders] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Orders] serves: ShopApi resources: [st] port: 8080 }
 }`;
 
 const file = (files: Map<string, string>, suffix: string): string | undefined => {

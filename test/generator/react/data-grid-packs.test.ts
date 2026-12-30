@@ -32,7 +32,7 @@ async function genPage(design: string): Promise<string> {
         page X { route: "/x"  state { people: Person[] }  body: ${GRID} }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web, targets: api, port: 3001, ui: WebApp, design: ${design} }
     }
   `),

@@ -18,7 +18,7 @@ system S {
   storage db { type: postgres }
   resource state { for: C, kind: state, use: db }
   api A has routes(of: Sub)
-  deployable api { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [state]  serves: A  port: 3000 }
   ${timer}
 }`);
   if (errors.length > 0) return errors.map(String);

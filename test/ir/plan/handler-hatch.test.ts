@@ -32,7 +32,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none
 }
 }`;
 
@@ -146,7 +146,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: ${platform}, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
   const frozen = async (platform: string) => {
     const { model } = await parseString(withPlurals(gated(platform)), { validate: false });

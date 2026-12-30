@@ -924,7 +924,7 @@ function renderEntity(
       );
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
-    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
+    const visibility = op.visibility !== "private" || op.patch ? "public" : "private";
     const usesUser = operationTakesCaller(op, e);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -1266,7 +1266,7 @@ function renderEntity(
   // Server-seeded literal defaults (RS-11): a field outside the create-input
   // set (`token`/`managed`/`internal`) whose default is a construction-time
   // constant.  Hono used to ignore these entirely and seed the TYPE ZERO, so
-  // `nm: int managed = 7` constructed at `0` and `mm: money managed =
+  // `managed nm: int = 7` constructed at `0` and `managed mm: money =
   // money("2.50")` at `null` — the latter not even type-correct against the
   // non-nullable `Decimal` in the ctor state literal (TS2322).  The ORM
   // backends already seeded the plain-literal half of this; seeding it here

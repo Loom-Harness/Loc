@@ -61,7 +61,7 @@ system InstanceViewUi {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 3000
   }

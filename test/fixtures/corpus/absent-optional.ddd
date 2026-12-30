@@ -28,7 +28,7 @@ system AbsentOptional {
   deployable d {
     platform: __PLATFORM__
     contexts: [Tracking]
-    dataSources: [trackingState]
+    resources: [trackingState]
     serves: TrackingApi
     port: 4000
   }

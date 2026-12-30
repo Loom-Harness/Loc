@@ -81,7 +81,7 @@ system PythonReservedWords {
   deployable d {
     platform: __PLATFORM__
     contexts: [Things]
-    dataSources: [thingState]
+    resources: [thingState]
     serves: SalesApi
     port: 4000
   }

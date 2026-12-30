@@ -59,7 +59,7 @@ system ResourceMailApi {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState, crm, mail]
+    resources: [salesState, crm, mail]
     serves: A
     port: 4000
   }

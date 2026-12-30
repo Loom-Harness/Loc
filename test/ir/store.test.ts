@@ -45,7 +45,7 @@ system Demo {
   deployable api {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 3000
   }
@@ -302,7 +302,7 @@ system Demo {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Web
     port: 4000
@@ -348,7 +348,7 @@ system Demo {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Web
     port: 4000
@@ -417,7 +417,7 @@ ${arms}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
 }`);
     const V1_ARMS =
@@ -491,7 +491,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
 }`);
     expect(await codesOf(compSys("feliz"))).toContain(GATE);

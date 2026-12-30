@@ -75,7 +75,7 @@ system RosterSys {
   deployable d {
     platform: node
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     serves: FleetApi
     port: 4000
   }

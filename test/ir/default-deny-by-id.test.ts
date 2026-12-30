@@ -45,7 +45,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000${opts.authRequired === false ? "" : " auth: required"} }
+  deployable api { platform: node contexts: [Vault] resources: [st] serves: Api port: 3000${opts.authRequired === false ? "" : " auth: required"} }
 }`;
 }
 
@@ -79,7 +79,7 @@ system S {
   api Api has routes(of: Fleet)
   storage pg { type: postgres }
   resource st { for: Vehicles, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vehicles] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Vehicles] resources: [st] serves: Api port: 3000 auth: required }
 }`);
     const named = diags.filter((d) => d.code === CODE).map((d) => d.source);
     expect(named.sort()).toEqual(["Vehicles/Car", "Vehicles/Van"]);

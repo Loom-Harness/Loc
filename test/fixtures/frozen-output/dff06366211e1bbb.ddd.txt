@@ -131,7 +131,7 @@ system WorkflowExpectedFailure {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BankApi
     port: 4000
   }

@@ -56,7 +56,7 @@ system FulfillmentSys {
     platform: elixir
     design: coreComponents
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 4000
   }

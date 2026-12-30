@@ -28,7 +28,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api OrdersApi has routes(of: Ops)
-  deployable d { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [opsState], serves: OrdersApi, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Orders], resources: [opsState], serves: OrdersApi, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
 }

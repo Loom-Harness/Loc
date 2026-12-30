@@ -9,11 +9,11 @@ system HiddenRowFields {
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Doors has handlers {
-      event Coded { door: Door id, name: string, code: string secret, batch: int internal }
-      event Tried { door: Door id, guess: string secret }
+      event Coded { door: Door id, name: string, secret code: string, internal batch: int }
+      event Tried { door: Door id, secret guess: string }
       aggregate Door persistedAs: eventLog {
         name: string
-        code: string secret
+        secret code: string
         create install(name: string, code: string) {
           emit Coded { door: id, name: name, code: code, batch: 7 }
         }
@@ -28,8 +28,8 @@ system HiddenRowFields {
       projection Codes key: door {
         door: Door id
         name: string
-        last: string secret
-        batch: int internal
+        secret last: string
+        internal batch: int
         double: int
         on(e: Coded) { name := e.name  last := e.code  batch := e.batch  double := e.batch * 2 }
       }
@@ -37,8 +37,8 @@ system HiddenRowFields {
       workflow Watch {
         doorId: Door id
         entries: int
-        last: string secret
-        weight: int internal
+        secret last: string
+        internal weight: int
         create(e: Coded) by e.door { last := e.code  weight := e.batch  entries := 0 }
         on(e: Tried) by e.door {
           precondition last == e.guess
@@ -54,8 +54,8 @@ system HiddenRowFields {
         doorId: Door id
         cost: money
         lock: Lock
-        floor: money internal
-        margin: money secret
+        internal floor: money
+        secret margin: money
         create(doorId: Door id, cost: money, lock: Lock): Fit {
           cost := cost
           lock := lock
@@ -64,13 +64,13 @@ system HiddenRowFields {
           return this
         }
       }
-      event Fitted { door: Door id, cost: money, lock: Lock, pin: string secret }
+      event Fitted { door: Door id, cost: money, lock: Lock, secret pin: string }
       workflow FitLog persistedAs: eventLog {
         doorId: Door id
         cost: money
         lock: Lock
-        floor: money internal
-        pin: string secret
+        internal floor: money
+        secret pin: string
         create(doorId: Door id, cost: money, lock: Lock) {
           emit Fitted { door: doorId, cost: cost, lock: lock, pin: "k-pin" }
         }
@@ -123,7 +123,7 @@ system HiddenRowFields {
   deployable d {
     platform: __PLATFORM__
     contexts: [Doors]
-    dataSources: [doorsLog]
+    resources: [doorsLog]
     serves: DoorsApi
     port: 4000
     auth: required

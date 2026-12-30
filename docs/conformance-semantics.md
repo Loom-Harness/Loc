@@ -271,7 +271,7 @@ the conforming backends, and the fix that established it.
 ### RS-11 · A created `optimisticallyConcurrent` aggregate reads back at version 1
 - **Guarantee.** A freshly-created `optimisticallyConcurrent` aggregate reads back with
   `rowVersion` = **1** — the canonical value, fixed by the capability declaration
-  `rowVersion: int token = 1` (`src/macros/prelude.ts`), mirrored to
+  `token rowVersion: int = 1` (`src/macros/prelude.ts`), mirrored to
   `row_version INTEGER NOT NULL DEFAULT 1`.
 - **Trigger.** An `optimisticallyConcurrent` aggregate created via `POST`, then read.
 - **Observable.** Every backend now reads back `1`. node stamps `version = 1`
@@ -1523,7 +1523,7 @@ the conforming backends, and the fix that established it.
   key is never dropped from the payload, so a client can tell "declared but
   unset" from "not a field of this resource" without consulting the schema.
 - **Trigger.** `absent-optional.ddd`: an aggregate with an optional scalar and
-  a null-guard invariant over it (`estimate == null || estimate >= 0`), created
+  a null-guard invariant over it (`estimate == null or estimate >= 0`), created
   by a body that omits the field entirely, then read back by id and by list.
 - **Why the structural gate can't see it.** Both spellings satisfy the same
   emitted schema — an `estimate?: number` member is happy with a null and

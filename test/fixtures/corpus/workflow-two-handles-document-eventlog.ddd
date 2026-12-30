@@ -108,7 +108,7 @@ system WorkflowTwoHandlesDocumentEventlog {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]
-    dataSources: [ledgerState, ledgerLog]
+    resources: [ledgerState, ledgerLog]
     serves: LedgerApi
     port: 4000
   }

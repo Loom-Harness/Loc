@@ -24,7 +24,7 @@ system Shop {
   deployable api {
     platform: dotnet { persistence: efcore }
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 8080
   }

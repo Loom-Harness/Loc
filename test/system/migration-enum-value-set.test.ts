@@ -47,7 +47,7 @@ const NODE = (decl: string, field: string) => `system M {
     aggregate Appt { label: string  skill: ${field}  note: string?  derived display: string = label }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }
 language Domain { term Appt { plural: Appts } }
 `;
@@ -98,7 +98,7 @@ describe("an enum's value set reaches the schema", () => {
         aggregate Appt { label: string  skill: Skill?  derived display: string = label }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+      deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
     }
 language Domain { term Appt { plural: Appts } }
 `);
@@ -119,7 +119,7 @@ language Domain { term Appt { plural: Appts } }
         aggregate Appt is optimisticallyConcurrent { label: string  shipTo: Address  derived display: string = label }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
+      deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none
 }
     }
 language Domain { term Appt { plural: Appts } }
@@ -327,7 +327,7 @@ describe("loom.migration-enum-narrowed on an unchecked column", () => {
     aggregate Appt { label: string  tags: Skill[] }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }
 language Domain { term Appt { plural: Appts } }
 `;
@@ -343,7 +343,7 @@ language Domain { term Appt { plural: Appts } }
     }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }
 language Domain { term Appt { plural: Appts } term SkillByAppt { plural: SkillByAppts } }
 `;

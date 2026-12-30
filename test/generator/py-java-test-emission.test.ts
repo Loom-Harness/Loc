@@ -45,7 +45,7 @@ system Demo {
     }
   }
   api ProjectsApi has routes(of: Projects)
-  deployable pyApi   { platform: python contexts: [Catalog] dataSources: [catalogState] serves: ProjectsApi port: 8000 }
+  deployable pyApi   { platform: python contexts: [Catalog] resources: [catalogState] serves: ProjectsApi port: 8000 }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
 }
@@ -80,7 +80,7 @@ system Demo2 {
     }
   }
   api SalesApi has routes(of: Sales)
-  deployable pyApi   { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 auth: required }
+  deployable pyApi   { platform: python contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8000 auth: required }
   storage loomDb { type: postgres }
   resource ordersState { for: Orders, kind: state, use: loomDb }
 }

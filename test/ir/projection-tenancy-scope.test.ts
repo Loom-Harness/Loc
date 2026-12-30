@@ -51,7 +51,7 @@ system R {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required${tenancy ? " tenant: user.tenantId" : ""} }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 auth: required${tenancy ? " tenant: user.tenantId" : ""} }
 }`;
 
 describe("a folded projection under a tenancy", () => {
@@ -91,7 +91,7 @@ system F3 {
   deployable d {
     platform: java
     contexts: [Orders, Reports, Accounts]
-    dataSources: [oState, aState]
+    resources: [oState, aState]
     serves: SalesApi
     port: 4000
     auth: required

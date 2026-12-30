@@ -1310,7 +1310,7 @@ language Domain { term Order { plural: Orders } }
         deployable api {
           platform: node
           contexts: [Orders]
-          dataSources: [st]
+          resources: [st]
           port: 3000
           auth: required
           serves: SalesApi
@@ -1539,7 +1539,7 @@ language Domain { term Order { plural: Orders } }
         deployable api {
           platform: node
           contexts: [Orders]
-          dataSources: [st]
+          resources: [st]
           port: 3000
           auth: required
           serves: SalesApi

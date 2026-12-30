@@ -59,7 +59,7 @@ system Demo {
   deployable api {
     platform: ${platformSource(opts.platform ?? "node")},
     contexts: [Projects],
-    dataSources: [appState],
+    resources: [appState],
     auth: required,
     port: 3000
     serves: CoreApi
@@ -226,7 +226,7 @@ system Demo {
 
   api CoreApi has routes(of: Core)
   deployable api {
-    platform: node, contexts: [Projects], dataSources: [appState],
+    platform: node, contexts: [Projects], resources: [appState],
     auth: required, port: 3000
     serves: CoreApi
   }
@@ -277,7 +277,7 @@ system Demo {
 
   api CoreApi has routes(of: Core)
   deployable api {
-    platform: node, contexts: [Projects], dataSources: [appState],
+    platform: node, contexts: [Projects], resources: [appState],
     auth: required, port: 3000
     serves: CoreApi
   }

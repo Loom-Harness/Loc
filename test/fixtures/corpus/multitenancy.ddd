@@ -53,7 +53,7 @@ system Multitenancy {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Billing, Catalog]
-    dataSources: [directoryState, billingState, catalogState]
+    resources: [directoryState, billingState, catalogState]
     serves: CoreApi
     port: 4000
     auth: required

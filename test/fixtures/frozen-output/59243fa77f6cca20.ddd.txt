@@ -115,7 +115,7 @@ system WorkflowIf {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Ranks]
-    dataSources: [ranksState]
+    resources: [ranksState]
     serves: RankApi
     port: 4000
   }

@@ -243,7 +243,7 @@ function renderDeployment(
   deployable app {
     platform: elixir,
     contexts: [${context}],
-    dataSources: [appState],${serves}
+    resources: [appState],${serves}
     ui: ${uiBinding(platform, design, api, "app")},
     port: ${BACKEND_PORT.elixir},
     design: ${design}
@@ -260,7 +260,7 @@ function renderDeployment(
   deployable api {
     platform: ${platform},
     contexts: [${context}],
-    dataSources: [appState],${serves}
+    resources: [appState],${serves}
     port: ${BACKEND_PORT[platform]}${platform === "elixir" ? ",\n    design: coreComponents" : ""}
   }
 
@@ -394,7 +394,7 @@ system ${sys} {
   deployable api {
     platform: node,
     contexts: [Accounts, Projects],
-    dataSources: [accountsState, projectsState],
+    resources: [accountsState, projectsState],
     serves: ${sys}Api,
     auth: required,
     // Which claim names the caller's organization.
