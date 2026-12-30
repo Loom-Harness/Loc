@@ -6,7 +6,10 @@
 //   * a member who has left, or whose role no longer grants the command, does
 //     nothing: the delivery fails and parks as a dead letter;
 //   * a support person's cause, admitted by the registry rung, runs with their
-//     token permissions and no role.
+//     token permissions and no role;
+//   * an event raised inside `with currentUser = Janitor { … }` has the user whose
+//     request it is as its cause, delivered at once (`Flashed`, ephemeral) or by the
+//     relay (`Filed`, durable).  The janitor's own role cannot archive.
 //
 // `FileThenLeave` ends the membership in the request that raises the event, so
 // the delivery always finds a cause who has left.
@@ -16,9 +19,11 @@ system ListenerCause {
   roles {
     admin grants [membersManage, ordersArchive]
     clerk grants [ordersRead]
+    janitor grants [ordersRead]
   }
   user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
+  user Janitor { role: janitor }
 
   subdomain Shop {
     tenancy using Org { membership using Member(manage: membersManage) }
@@ -48,6 +53,7 @@ system ListenerCause {
         archived: bool = false
 
         operation file() { emit Filed { order: id } }
+        operation flash() { emit Flashed { order: id } }
         operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
         }
@@ -66,6 +72,25 @@ system ListenerCause {
 
       event Filed { order: Order id }
       channel Filing { carries: [Filed]  retention: log }
+      event Flashed { order: Order id }
+      channel Flashes { carries: [Flashed]  delivery: broadcast  retention: ephemeral }
+
+      command FileIt { order: Order id }
+      commandHandler FileAsJanitor(cmd: FileIt): int {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.file()
+        }
+        return 1
+      }
+      command FlashIt { order: Order id }
+      commandHandler FlashAsJanitor(cmd: FlashIt): int {
+        with currentUser = Janitor {
+          let o = Order.get(cmd.order)
+          o.flash()
+        }
+        return 1
+      }
 
       command CloseFiled { order: Order id }
       commandHandler CloseTheFiled(cmd: CloseFiled): int {
@@ -78,6 +103,9 @@ system ListenerCause {
         create(e: Filed) by e.order {
           with currentUser = cause { send CloseFiled { order: e.order } }
         }
+      }
+      workflow ArchiveFlashed {
+        on(e: Flashed) { with currentUser = cause { send CloseFiled { order: e.order } } }
       }
 
       workflow FileThenLeave {
@@ -94,7 +122,10 @@ system ListenerCause {
       }
     }
   }
-  api ShopApi has routes(of: Shop)
+  api ShopApi has routes(of: Shop) {
+    route POST "/orders/file-as-janitor" send Sales.FileIt
+    route POST "/orders/flash-as-janitor" send Sales.FlashIt
+  }
   storage primary { type: postgres }
   resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Sales, kind: state, use: primary }
@@ -141,6 +172,18 @@ system ListenerCause {
     settle
     expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
   }
+
+  test e2e "the cause of an event a service principal's block raises is the user who asked" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", permissions: [] }
+    let o = ShopApi.createOrder(title: "Stool")
+    expect(ShopApi.fileAsJanitor(order: o.id)).toBe(1)
+    settle
+    expect(ShopApi.getOrderById(id: o.id).archived).toBe(true)
+    let p = ShopApi.createOrder(title: "Bench")
+    expect(ShopApi.flashAsJanitor(order: p.id)).toBe(1)
+    settle
+    expect(ShopApi.getOrderById(id: p.id).archived).toBe(true)
+  }
 }
 
 language Domain {
@@ -148,6 +191,7 @@ language Domain {
   term Member { plural: Members }
   term Order { plural: Orders }
   term ArchiveFiled { plural: ArchiveFileds }
+  term ArchiveFlashed { plural: ArchiveFlasheds }
   term FileThenLeave { plural: FileThenLeaves }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }

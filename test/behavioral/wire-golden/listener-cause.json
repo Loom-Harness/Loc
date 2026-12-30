@@ -248,6 +248,112 @@
     },
     {
       "seq": 24,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/orders/file-as-janitor",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "archived": true,
+        "id": "<volatile:key>",
+        "rowVersion": 3,
+        "title": "Stool"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/orders/flash-as-janitor",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "archived": true,
+        "id": "<volatile:key>",
+        "rowVersion": 3,
+        "title": "Bench"
+      }
+    },
+    {
+      "seq": 35,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -261,7 +367,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 36,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -275,7 +381,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 37,
       "method": "POST",
       "path": "/api/orders",
       "status": 403,
@@ -289,7 +395,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 38,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -303,7 +409,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 39,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -319,7 +425,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 40,
       "method": "POST",
       "path": "/api/orders/{id}/file",
       "status": 403,
@@ -333,7 +439,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 41,
       "method": "POST",
       "path": "/api/orders/{id}/file",
       "status": 403,
@@ -347,7 +453,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 42,
       "method": "POST",
       "path": "/api/orders/{id}/file",
       "status": 403,

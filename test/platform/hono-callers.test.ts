@@ -294,6 +294,26 @@ describe("another principal", async () => {
     expect(caller.user.id).not.toBeNull();
   });
 
+  it("raises for whoever it works for: the user who asked, or nobody", async () => {
+    const janitor = async (origin: unknown) => {
+      const work = workOf(m.reactionScope(systemPrincipalFor(origin), "acme", "x"));
+      return m.raisedBy(await run(work, { service: "Janitor" }), [Paid])[0].origin;
+    };
+    expect(await janitor({ tenant: "acme", causedBy: "ann", cause })).toMatchObject({
+      tenant: "acme",
+      causedBy: "ann",
+      cause,
+    });
+    // A timer's tick: the service principal is not the cause of its own work.
+    expect(await janitor({ tenant: "acme", causedBy: null })).toMatchObject({
+      causedBy: null,
+      cause: null,
+    });
+    const asked = m.callerOf({ id: "cleo", tenantId: "acme", role: "clerk", permissions: [] });
+    const [{ origin }] = m.raisedBy(await run(workOf(asked), { service: "Janitor" }), [Paid]);
+    expect(origin).toMatchObject({ causedBy: "cleo", cause: { id: "cleo" } });
+  });
+
   it("is the cause, or nobody with any right when there is none", async () => {
     const of = (causedBy: string | null) =>
       run(
