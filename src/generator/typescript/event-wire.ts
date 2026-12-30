@@ -4,6 +4,7 @@
 
 import type { EnrichedBoundedContextIR, EventIR, FieldIR, TypeIR } from "../../ir/types/loom-ir.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { eventIdent } from "../../ir/util/view-names.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { barrel } from "./layout.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
@@ -88,7 +89,7 @@ export function eventWireEncoders(
       .join("\n");
     return [
       `    case ${JSON.stringify(type)}: {
-      const e = event as Partial<${refType(tsNamed(barrel("events"), type))}>;
+      const e = event as Partial<${refType(tsNamed(barrel("events"), eventIdent(type)))}>;
 ${writes}
       break;
     }`,

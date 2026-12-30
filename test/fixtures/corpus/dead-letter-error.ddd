@@ -67,16 +67,16 @@ system DeadLetterError {
     settle
     HallsApi.tagNote(id: second.id, code: "t-5521")
     expect(settle).toPark()
-    let constraint = HallsApi.errorMentions(type: "Tagged", text: "duplicate key value")
+    let constraint = HallsApi.errorMentions(type: "Halls.Tagged", text: "duplicate key value")
     expect(constraint.letters).toBe(1)
     expect(constraint.mentioned).toBe(true)
-    expect(HallsApi.errorMentions(type: "Tagged", text: "t-5521").mentioned).toBe(false)
+    expect(HallsApi.errorMentions(type: "Halls.Tagged", text: "t-5521").mentioned).toBe(false)
 
     // A second letter, so the two have an order.
     let third = HallsApi.createNote(text: "attic")
     HallsApi.tagNote(id: third.id, code: "t-5521")
     expect(settle).toPark()
-    expect(HallsApi.parkedOrder(type: "Tagged").bySort).toBe(true)
+    expect(HallsApi.parkedOrder(type: "Halls.Tagged").bySort).toBe(true)
 
     // The delivery that came first did its work; the parked one did none.
     expect(HallsApi.listTags().items.count()).toBe(1)

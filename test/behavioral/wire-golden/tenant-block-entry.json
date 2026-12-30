@@ -304,9 +304,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Directory/create/take.Passed",
+            "destination": "Directory/create/take.Directory.Passed",
             "error": "Forbidden: the tenant cannot be entered (tenant \"{id}\")",
-            "type": "Passed"
+            "type": "Directory.Passed"
           }
         ],
         "settled": true

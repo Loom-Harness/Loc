@@ -16,6 +16,7 @@
 import {
   type AnswerFlow,
   type BodyScope,
+  type HiddenMember,
   operationAnswer,
   revealsToNobody,
   workflowAnswer,
@@ -30,6 +31,8 @@ export interface MaskedAnswer {
   unit: string;
   /** `<Entity>.<member>` of the masked field it was computed from. */
   via: string;
+  /** The same field, its owner and its name apart. */
+  from: HiddenMember;
   exit: keyof AnswerFlow;
   /** The field is a `secret`: no caller may read it, whatever it requires. */
   secret: boolean;
@@ -152,8 +155,8 @@ export function labelledAnswers(ctx: BoundedContextIR, scope: BodyScope): Masked
     const answer = answerOf(b, scope);
     if (!answer) return;
     for (const exit of ["result", "echoed"] as const) {
-      for (const [via, pred] of answer.flow[exit]) {
-        out.push({ unit: answer.unit, via, exit, secret: revealsToNobody(pred) });
+      for (const [via, from] of answer.flow[exit]) {
+        out.push({ unit: answer.unit, via, from, exit, secret: revealsToNobody(from.unless) });
       }
     }
   });
@@ -195,7 +198,7 @@ export function servedSecretDerived(
   return served.flatMap((owner) =>
     owner.derived.flatMap((d) =>
       [...scope.memberLabel(owner.name, d.name)]
-        .filter(([, pred]) => revealsToNobody(pred))
+        .filter(([, m]) => revealsToNobody(m.unless))
         .map(([via]) => ({ owner: owner.name, derived: d.name, via })),
     ),
   );

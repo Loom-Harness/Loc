@@ -1,0 +1,58 @@
+// Two contexts each raise a `Placed`.  `Bills` hears one, `Both` hears the two.
+// `namesake-rows.mjs` runs earlier and later versions of this app beside it on one
+// database: without the events of `Sales`, and with `Both` hearing another of the two.
+system NamesakeRows {
+  subdomain T {
+    context Billing has handlers {
+      published event Placed { ref: Bill id }
+      published event Voided { ref: Bill id }
+      published event Settled { ref: Bill id }
+      channel Bus { carries: [Placed, Voided, Settled]  delivery: queue  retention: work }
+      aggregate Bill has crud, is optimisticallyConcurrent {
+        n: int
+        operation mark() { n := n + 1 }
+        operation place() { emit Placed { ref: id }  emit Voided { ref: id }  emit Settled { ref: id } }
+      }
+      command Mark { bill: Bill id }
+      commandHandler Mark(cmd: Mark) {
+        let bill = Bill.get(cmd.bill)
+        bill.mark()
+      }
+      workflow Marks {
+        bill: Bill id
+        create(e: Voided) by e.ref { send Mark { bill: e.ref } }
+      }
+      projection Bills key: ref {
+        ref: Bill id  placed: int  voided: int  settled: int
+        on(e: Placed) by e.ref { placed += 1 }
+        on(e: Voided) by e.ref { voided += 1 }
+        on(e: Settled) by e.ref { settled += 1 }
+      }
+    }
+    context Sales has handlers {
+      published event Placed { ref: Billing.Bill id }
+      published event Voided { ref: Billing.Bill id }
+      channel Bus { carries: Placed  delivery: queue  retention: work }
+      aggregate Deal has crud, is optimisticallyConcurrent {
+        ref: Billing.Bill id
+        operation place() { emit Placed { ref: ref }  emit Voided { ref: ref } }
+      }
+      projection Both key: ref {
+        ref: Billing.Bill id  sales: int  bills: int
+        on(e: Placed) by e.ref { sales += 1 }
+        on(e: Billing.Placed) by e.ref { bills += 1 }
+      }
+    }
+  }
+  api TradeApi has routes(of: T)
+  storage pg { type: postgres }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource sales { for: Sales, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Billing, Sales]
+    resources: [billing, sales]
+    serves: TradeApi
+    port: 3000
+  }
+}

@@ -63,9 +63,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "settled": true
@@ -105,9 +105,9 @@
       "body": {
         "parked": [
           {
-            "destination": "SalesDesk/create/OnLead.Opened",
+            "destination": "SalesDesk/create/OnLead.SalesDesk.Opened",
             "error": "send SalesDesk.Follow failed by the test (fail send)",
-            "type": "Opened"
+            "type": "SalesDesk.Opened"
           }
         ],
         "settled": true
@@ -133,16 +133,16 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
             "payload": {
               "row": "<uuid>",
-              "type": "Rung",
+              "type": "Halls.Rung",
               "volume": 3
             },
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "page": 1,
@@ -159,16 +159,16 @@
       "body": {
         "attempts": 5,
         "deadAt": "<timestamp>",
-        "destination": "Halls/create/Bell.Rung",
+        "destination": "Halls/create/Bell.Halls.Rung",
         "error": "send Halls.Answer failed by the test (fail send)",
         "id": "<volatile:key>",
         "occurredAt": "<timestamp>",
         "payload": {
           "row": "<uuid>",
-          "type": "Rung",
+          "type": "Halls.Rung",
           "volume": 3
         },
-        "type": "Rung"
+        "type": "Halls.Rung"
       }
     },
     {
@@ -209,16 +209,16 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "SalesDesk/create/OnLead.Opened",
+            "destination": "SalesDesk/create/OnLead.SalesDesk.Opened",
             "error": "send SalesDesk.Follow failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
             "payload": {
               "row": "<uuid>",
-              "type": "Opened",
+              "type": "SalesDesk.Opened",
               "volume": 3
             },
-            "type": "Opened"
+            "type": "SalesDesk.Opened"
           }
         ],
         "page": 1,
@@ -235,16 +235,16 @@
       "body": {
         "attempts": 5,
         "deadAt": "<timestamp>",
-        "destination": "SalesDesk/create/OnLead.Opened",
+        "destination": "SalesDesk/create/OnLead.SalesDesk.Opened",
         "error": "send SalesDesk.Follow failed by the test (fail send)",
         "id": "<volatile:key>",
         "occurredAt": "<timestamp>",
         "payload": {
           "row": "<uuid>",
-          "type": "Opened",
+          "type": "SalesDesk.Opened",
           "volume": 3
         },
-        "type": "Opened"
+        "type": "SalesDesk.Opened"
       }
     },
     {
@@ -347,16 +347,16 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
             "payload": {
               "row": "<uuid>",
-              "type": "Rung",
+              "type": "Halls.Rung",
               "volume": 3
             },
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "page": 1,

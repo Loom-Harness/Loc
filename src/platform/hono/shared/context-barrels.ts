@@ -42,6 +42,7 @@ import {
 import { type CodeLayout, isKernelDecl } from "../../../ir/plan/code-layout.js";
 import { kernelClosure } from "../../../ir/plan/kernel-closure.js";
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { emissionSink } from "../../../util/emission-sink.js";
 import { UndeclaredNameError } from "../../../util/undeclared-name.js";
 
@@ -212,7 +213,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
       domainEventUnion(
         merged.events.map((e) => {
           const home = homeOfEvent.get(e.name);
-          return { name: home ? refType(tsNamed(home, e.name)) : e.name };
+          return { name: home ? refType(tsNamed(home, eventIdent(e.name))) : e.name };
         }),
       ),
       // The dispatcher below is a value of this module, and it hides everything a
@@ -232,7 +233,7 @@ export function renderContextBarrels(input: ContextBarrelsInput): Map<string, st
     const ids = c.aggregates
       .flatMap((a) => [a.name, ...a.parts.map((p) => p.name)])
       .map((n) => `${n}Id`);
-    const events = c.events.filter((e) => published.has(e.name)).map((e) => e.name);
+    const events = c.events.filter((e) => published.has(e.name)).map((e) => eventIdent(e.name));
     const values = [...c.enums, ...c.valueObjects]
       .filter((d) => !isKernelDecl(d) && published.has(d.name))
       .map((d) => d.name);

@@ -363,7 +363,7 @@ fill all 8 lanes.
 ```ts
 // host/outbox.ts
 /** The channels and folds: their messages go out one at a time. */
-const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new Map([["Ledger/fold/Trail.Posted", ["Ledger/fold/Trail.Posted"]]]);
+const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new Map([["Ledger/fold/Trail.Ledger.Posted", ["Ledger/fold/Trail.Ledger.Posted"]]]);
 ```
 
 #### Retries on node
@@ -379,8 +379,7 @@ fail as well, and the row would hold back its key meanwhile:
 
 - the listener's own rule refuses it: a `precondition` or an `invariant` does
   not hold;
-- the stored event does not decode: it was written in an older shape, or its
-  type is no longer declared;
+- the stored event does not decode: it was written in an older shape;
 - it enters a tenant that is closed. A tenant with no registry row is retried.
 
 ```ddd
@@ -391,6 +390,9 @@ workflow Fulfil {
   }
 }
 ```
+
+A row for a listener or a channel that this app does not have is retried and then
+parks (`no destination: …`): during a deploy a newer version beside it may have it.
 
 A broker that is away spends no attempt. Its channel rests, 1 second at first and
 30 at most, and the other destinations go on.

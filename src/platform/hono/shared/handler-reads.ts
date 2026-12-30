@@ -20,6 +20,7 @@ import {
   type QueryHandlerIR,
 } from "../../../ir/types/loom-ir.js";
 import { mergedFrom } from "../../../ir/util/merge-contexts.js";
+import { valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { type AnsweredField, type AnswerShapes, answeredRecord } from "./json-revive.js";
 import { holdsProjectionRows } from "./projection-query-routes-builder.js";
 import { projectionRowValue } from "./projection-store-builder.js";
@@ -59,7 +60,7 @@ export function rowReads<T extends WorkflowStmtTarget>(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
 ): { target: T; answered: (e: ExprIR, render: (e: ExprIR) => string) => string } {
-  const shapes: AnswerShapes = { records: new Map(), valueObjects: ctx.valueObjects };
+  const shapes: AnswerShapes = { records: new Map(), valueObjects: valueObjectPool(ctx) };
   /** What a body that answers the read `name` whole hands out, where that is not
    *  the local `name`. */
   const wholes = new Map<string, string>();

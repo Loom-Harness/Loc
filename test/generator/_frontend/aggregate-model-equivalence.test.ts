@@ -24,6 +24,7 @@ import {
   type FrontendContract,
 } from "../../../src/ir/contract/frontend-contract.js";
 import { buildFrontendHost } from "../../../src/ir/contract/host.js";
+import { withSharedNames } from "../../../src/ir/plan/shared-names.js";
 import type { AggregateIR, BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
 import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
 import { findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
@@ -95,9 +96,10 @@ function serialize(m: FrontendAggregate, probes: readonly string[]) {
 async function cells(): Promise<Cell[]> {
   const out: Cell[] = [];
   for (const { file, model } of await trackedFrontendModels()) {
-    for (const sys of systemsOf(model)) {
-      if (sys.uis.length === 0) continue;
-      for (const d of sys.deployables) {
+    for (const declared of systemsOf(model)) {
+      if (declared.uis.length === 0) continue;
+      for (const d of declared.deployables) {
+        const sys = withSharedNames(declared, d);
         if (!d.uiName || !CONTRACT_FRAMEWORKS.has(d.uiFramework ?? "")) continue;
         // The contract a deployable is emitted from: built over the contexts it reads.
         // The subject is the two adapters, so both models list the same

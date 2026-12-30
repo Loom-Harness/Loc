@@ -27,6 +27,7 @@ import type {
   EnrichedBoundedContextIR,
   EventIR,
 } from "../../ir/types/loom-ir.js";
+import { declaredEvent } from "../../ir/util/view-names.js";
 import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { EVENT_STREAM_META_FIELDS } from "../../util/event-stream.js";
@@ -126,7 +127,7 @@ export function renderEventStreamWire(
     return [
       `    case ${JSON.stringify(e.name)}:`,
       ...served.map((l) => `    ${l}`),
-      `      return ${kit("wire")}({ ${[`type: ${JSON.stringify(e.name)}`, ...fields, meta].join(", ")} });`,
+      `      return ${kit("wire")}({ ${[`type: ${JSON.stringify(declaredEvent(e.name))}`, ...fields, meta].join(", ")} });`,
     ];
   });
   return lines(

@@ -8,7 +8,7 @@ import { lines } from "../util/code-builder.js";
 // after a model change, this classifies each change as breaking for an
 // existing client or compatible.  Both documents come from the same emitter,
 // so no cross-dialect normalisation is needed: an operation is its method and
-// path, a component schema is its name.
+// path, a component schema is its name, or what an operation refers to in its place.
 //
 // Pure and browser-safe: no `node:*`, no `Date`, no Langium.
 //
@@ -25,6 +25,11 @@ import { lines } from "../util/code-builder.js";
 //   COMPATIBLE — an operation, an optional parameter, a component schema or
 //                an optional property added; a parameter or property relaxed
 //                from required to optional.
+//   COMPATIBLE — a component schema that only changed its name: nothing on the
+//                wire says the name.  Which namesake of two contexts has the bare
+//                one follows the order of `contexts:`, so two components may even
+//                swap names.  A component is therefore followed through the
+//                references of the operations, not by its name.
 // The component schemas are shared by requests and responses, so a property
 // change is classified for the stricter of the two directions; anything
 // ambiguous is breaking.
@@ -58,6 +63,7 @@ export type OpenApiChangeKind =
   | "success-status-changed"
   | "schema-removed"
   | "schema-added"
+  | "schema-renamed"
   | "property-removed"
   | "property-added-required"
   | "property-added-optional"
@@ -196,11 +202,80 @@ function successBody(op: Json): unknown {
   return isObj(r) ? bodySchema(r.content) : undefined;
 }
 
+const COMPONENT = "#/components/schemas/";
+const componentOf = (v: unknown): string | undefined =>
+  typeof v === "string" && v.startsWith(COMPONENT) ? v.slice(COMPONENT.length) : undefined;
+
+/** The component schemas of two documents, matched by where they are used. */
+class Components {
+  readonly before: Json;
+  readonly after: Json;
+  /** Per component of the old document, those the new one names in its place. */
+  private readonly inPlaceOf = new Map<string, Set<string>>();
+
+  constructor(prev: OpenApiDocument, next: OpenApiDocument) {
+    this.before = (prev.components?.schemas ?? {}) as Json;
+    this.after = (next.components?.schemas ?? {}) as Json;
+    const [a, b] = [operations(prev), operations(next)];
+    for (const [key, { path, op }] of a) {
+      const now = b.get(key);
+      if (!now) continue;
+      this.match([op.requestBody, successBody(op)], [now.op.requestBody, successBody(now.op)]);
+      const params = parameters(next, now);
+      for (const [name, p] of parameters(prev, { path, op }))
+        this.match(p.schema, params.get(name)?.schema);
+    }
+  }
+
+  private match(a: unknown, b: unknown): void {
+    const [x, y] = [componentOf(a), componentOf(b)];
+    if (x !== undefined && y !== undefined) {
+      const known = this.inPlaceOf.get(x) ?? new Set();
+      if (known.has(y)) return;
+      this.inPlaceOf.set(x, known.add(y));
+      this.match(this.before[x], this.after[y]);
+    } else if (Array.isArray(a) && Array.isArray(b)) {
+      a.forEach((v, i) => {
+        this.match(v, b[i]);
+      });
+    } else if (isObj(a) && isObj(b)) {
+      for (const k of Object.keys(a)) this.match(a[k], b[k]);
+    }
+  }
+
+  /** Whether two schemas describe the same values.  A component both documents use
+   *  under one name is the same one here: its own change is reported at it. */
+  same(a: unknown, b: unknown, assumed: ReadonlySet<string> = new Set()): boolean {
+    const [x, y] = [componentOf(a), componentOf(b)];
+    if (x !== undefined && y !== undefined) {
+      if (x === y) return true;
+      const pair = `${x} ${y}`;
+      if (assumed.has(pair)) return true;
+      return this.same(this.before[x], this.after[y], new Set(assumed).add(pair));
+    }
+    if (Array.isArray(a) && Array.isArray(b))
+      return a.length === b.length && a.every((v, i) => this.same(v, b[i], assumed));
+    if (!isObj(a) || !isObj(b)) return stable(a) === stable(b);
+    return unionKeys(a, b).every((k) => ANNOTATIONS.has(k) || this.same(a[k], b[k], assumed));
+  }
+
+  /** The new names of a component that is used under its old one nowhere, and
+   *  that changed nothing else. */
+  renamedTo(name: string): readonly string[] {
+    const now = [...(this.inPlaceOf.get(name) ?? [])];
+    const ref = (n: string): string => `${COMPONENT}${n}`;
+    return now.length > 0 && now.every((n) => n !== name && this.same(ref(name), ref(n)))
+      ? now
+      : [];
+  }
+}
+
 /** Classify every change from `prev` to `next`. */
 export function diffOpenApi(prev: OpenApiDocument, next: OpenApiDocument): OpenApiDiff {
   const changes: OpenApiChange[] = [];
   const before = operations(prev);
   const after = operations(next);
+  const schemas = new Components(prev, next);
   for (const key of [...new Set([...before.keys(), ...after.keys()])].sort()) {
     const a = before.get(key);
     const b = after.get(key);
@@ -219,16 +294,17 @@ export function diffOpenApi(prev: OpenApiDocument, next: OpenApiDocument): OpenA
         detail: `operation ${key} added`,
       });
     } else if (a && b) {
-      diffOperation(prev, next, key, a, b, changes);
+      diffOperation(prev, next, schemas, key, a, b, changes);
     }
   }
-  diffSchemas(prev, next, changes);
+  diffSchemas(schemas, changes);
   return { changes, breaking: changes.some((c) => c.breaking) };
 }
 
 function diffOperation(
   prev: OpenApiDocument,
   next: OpenApiDocument,
+  schemas: Components,
   subject: string,
   a: Operation,
   b: Operation,
@@ -273,7 +349,7 @@ function diffOperation(
       continue;
     }
     if (!x || !y) continue;
-    if (stable(x.schema) !== stable(y.schema)) {
+    if (!schemas.same(x.schema, y.schema)) {
       out.push({
         kind: "parameter-type-changed",
         breaking: true,
@@ -316,7 +392,7 @@ function diffOperation(
   } else if (ra && rb) {
     const sa = bodySchema(ra.content);
     const sb = bodySchema(rb.content);
-    if (stable(sa) !== stable(sb)) {
+    if (!schemas.same(sa, sb)) {
       out.push({
         kind: "request-body-changed",
         breaking: true,
@@ -350,7 +426,7 @@ function diffOperation(
   }
   const bodyA = successBody(a.op);
   const bodyB = successBody(b.op);
-  if (stable(bodyA) !== stable(bodyB)) {
+  if (!schemas.same(bodyA, bodyB)) {
     out.push({
       kind: "response-body-changed",
       breaking: true,
@@ -362,12 +438,24 @@ function diffOperation(
   }
 }
 
-function diffSchemas(prev: OpenApiDocument, next: OpenApiDocument, out: OpenApiChange[]): void {
-  const sa = (prev.components?.schemas ?? {}) as Json;
-  const sb = (next.components?.schemas ?? {}) as Json;
+function diffSchemas(schemas: Components, out: OpenApiChange[]): void {
+  const { before: sa, after: sb } = schemas;
+  const renamed = new Map(Object.keys(sa).map((name) => [name, schemas.renamedTo(name)]));
+  const newNames = new Set([...renamed.values()].flat());
   for (const name of unionKeys(sa, sb)) {
-    const a = sa[name];
-    const b = sb[name];
+    const to = renamed.get(name) ?? [];
+    for (const n of to)
+      out.push({
+        kind: "schema-renamed",
+        breaking: false,
+        subject: name,
+        detail: `schema ${name} is now named ${n}, and is otherwise the same`,
+        from: name,
+        to: n,
+      });
+    // What has the name now, if anything, is another component.
+    const a = to.length > 0 ? undefined : sa[name];
+    const b = newNames.has(name) && a === undefined ? undefined : sb[name];
     if (a !== undefined && b === undefined) {
       out.push({
         kind: "schema-removed",
@@ -387,17 +475,23 @@ function diffSchemas(prev: OpenApiDocument, next: OpenApiDocument, out: OpenApiC
       continue;
     }
     if (!isObj(a) || !isObj(b)) continue;
-    diffSchema(name, a, b, out);
+    diffSchema(schemas, name, a, b, out);
   }
 }
 
-function diffSchema(subject: string, a: Json, b: Json, out: OpenApiChange[]): void {
+function diffSchema(
+  schemas: Components,
+  subject: string,
+  a: Json,
+  b: Json,
+  out: OpenApiChange[],
+): void {
   const pa = isObj(a.properties) ? a.properties : undefined;
   const pb = isObj(b.properties) ? b.properties : undefined;
   if (!pa || !pb) {
     // Not an object schema on both sides (an enum, a union, an alias):
     // any structural change is a type change.
-    if (stable(a) !== stable(b)) {
+    if (!schemas.same(a, b)) {
       out.push({
         kind: "property-type-changed",
         breaking: true,
@@ -437,7 +531,7 @@ function diffSchema(subject: string, a: Json, b: Json, out: OpenApiChange[]): vo
       });
       continue;
     }
-    if (stable(x) !== stable(y)) {
+    if (!schemas.same(x, y)) {
       out.push({
         kind: "property-type-changed",
         breaking: true,

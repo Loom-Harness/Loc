@@ -17,8 +17,9 @@ import {
   workflowConsumerKey,
 } from "../../../src/ir/plan/index.js";
 import type { EventSubscriptionIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { storedEventNames } from "../../../src/ir/util/event-key.js";
 import { buildLoomModel } from "../../_helpers/index.js";
-import { systemsOf, theSystem } from "../../_helpers/system-view.js";
+import { namedViewsOf, systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
 
 const CORPUS = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures/corpus");
@@ -187,19 +188,20 @@ describe("consumer inbox key", () => {
       } catch {
         continue; // a fixture the node backend refuses has no node handlers
       }
-      for (const sys of systemsOf(loom)) {
+      for (const sys of systemsOf(loom).flatMap(namedViewsOf)) {
         disagreements.push(...inboxDisagreements(sys).map((d) => `${feature}: ${d}`));
         const seen = new Map<string, string>();
         for (const ctx of sys.subdomains.flatMap((d) => d.contexts)) {
           const subs = ctx.eventSubscriptions.filter((s) => !s.projection);
+          const storedAs = storedEventNames([ctx]);
           const keyed = [
             ...subs.map((s) => [
-              workflowConsumerKey(sys, ctx, s, subs),
+              workflowConsumerKey(sys, ctx, s, subs, storedAs(s.event)),
               `${s.workflow}.${s.trigger}(${s.param})`,
             ]),
             ...ctx.projections.flatMap((p) =>
               p.handlers.map((h) => [
-                foldConsumerKey(sys, ctx, p.name, h.event),
+                foldConsumerKey(sys, ctx, p.name, storedAs(h.event)),
                 `${p.name}.on(${h.param})`,
               ]),
             ),

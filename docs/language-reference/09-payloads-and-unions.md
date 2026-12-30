@@ -143,7 +143,7 @@ An aggregate's or part's read wire is its declared `response <Agg>Response` reco
 
 A union is a value that is **one of several distinct variants**. The inline form needs no declaration — write `A or B`or`A or B` directly in a transport position: an `operation` or `domainService` operation return, or — with at least one `error` variant — the result of a workflow `create`, a `commandHandler` or a `queryHandler`. `A or B`or B or C` flattens to one variant set; `or` is associative-commutative, so an anonymous union is **structural on its variants** (`A or B`or`A or B` ≡ `B or A`). An inline `or` anywhere else (an aggregate field, say) is rejected with `loom.union-position` — a payload field too, because no backend renders a tagged union nested inside a record (return the union from the operation, or give the payload one optional field per variant); a repeated variant (`A or B`or A`) with `loom.union-duplicate-variant`; a non-carrier variant (a `slot`) with `loom.union-variant-not-carrier`.
 
-An **operation return** is the tagged case — the producer picks the variant, so the wire carries a **`type` discriminator**. A record variant (an aggregate → its `<Agg>Response` record, a payload/event → its fields) flattens its fields alongside `type`; a scalar variant is wrapped as `{ type, value }`; the tag is the variant type's name:
+An **operation return** is the tagged case — the producer picks the variant, so the wire carries a **`type` discriminator**. A record variant (an aggregate → its `<Agg>Response` record, a payload/event → its fields) flattens its fields alongside `type`; a scalar variant is wrapped as `{ type, value }`; the tag is the variant type's declared name, without a context:
 
 ```ddd
 error OutOfStock { sku: string }

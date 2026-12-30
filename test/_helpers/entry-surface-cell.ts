@@ -7,7 +7,11 @@
 import { type EntryKind, entrySurface, httpEntries } from "../../src/ir/plan/entry-surface.js";
 import { inMatchOrder } from "../../src/ir/plan/route-order.js";
 import { routeSlot } from "../../src/ir/util/api-surface.js";
-import { contextForEmission, systemForEmission } from "../../src/system/deployable-view.js";
+import {
+  contextForEmission,
+  namedView,
+  systemForEmission,
+} from "../../src/system/deployable-view.js";
 import { kName } from "../../src/system/kubernetes.js";
 import { serviceSlug } from "../../src/util/service-slug.js";
 import {
@@ -112,7 +116,6 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
   // on demand for the sources that declare a gateway.
   let k8s: Map<string, string> | undefined;
   for (const sys of systemsOf(loom)) {
-    const contexts = sys.subdomains.flatMap((s) => s.contexts);
     for (const d of sys.deployables) {
       if (d.gathers !== undefined) {
         k8s ??= await generateGatewayFiles(cell.source, { emitKubernetes: true });
@@ -156,14 +159,17 @@ export async function censusCell(cell: Cell): Promise<CellResult> {
       deployables++;
       const backend = d.platform;
       const where = `${cell.ddd} → ${d.name}`;
-      // The model as this deployable emits it: a frozen backend's view.
-      const hosted = contexts
+      // The model as this deployable emits it: a frozen backend's view, and the
+      // names it gives two declarations of one name.
+      const view = namedView(sys, d);
+      const hosted = view.subdomains
+        .flatMap((m) => m.contexts)
         .filter((c) => d.contextNames.includes(c.name))
         .map((c) => contextForEmission(c, d, sys.apis));
       const plan = entrySurface({
         deployable: d,
         contexts: hosted,
-        sys: systemForEmission(sys, d),
+        sys: systemForEmission(view, d),
       });
       const http = httpEntries(plan);
       const planned = new Map(

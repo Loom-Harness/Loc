@@ -54,8 +54,10 @@ import {
 } from "../../../ir/util/op-gates.js";
 import { operationTakesCaller } from "../../../ir/util/operation-calls.js";
 import { opHasProvSite } from "../../../ir/util/prov-id.js";
+import { valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { gateForAnyPrincipal } from "../../../ir/util/row-scope.js";
 import { serverInitSeed } from "../../../ir/util/server-init-seed.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { runtimeTableStore } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { MONEY_SIZE } from "../../../util/exact-decimal.js";
@@ -590,7 +592,7 @@ function renderEntity(
   };
   const unprinted = unprintedMembers(
     e,
-    ctx.valueObjects,
+    valueObjectPool(ctx),
     ctx.aggregates.flatMap((a) => a.parts),
   );
   const containsType = (c: ContainmentIR): string =>
@@ -1713,7 +1715,7 @@ function renderEntity(
           ...foldPartIdBlock,
           ...applierBodies.flatMap(({ ap, body }) => {
             return [
-              `  private _apply${ap.event}(${DOMAIN_NAMES.ts.binding(ap.param)}: ${TT.Events}.${ap.event}): void {`,
+              `  private _apply${eventIdent(ap.event)}(${DOMAIN_NAMES.ts.binding(ap.param)}: ${TT.Events}.${eventIdent(ap.event)}): void {`,
               ...(body.length > 0 ? [body] : []),
               "  }",
               "",
@@ -1730,7 +1732,7 @@ function renderEntity(
           "    switch (ev.type) {",
           ...(e.appliers ?? []).flatMap((ap) => [
             `      case ${JSON.stringify(ap.event)}:`,
-            `        this._apply${ap.event}(ev as ${TT.Events}.${ap.event});`,
+            `        this._apply${eventIdent(ap.event)}(ev as ${TT.Events}.${eventIdent(ap.event)});`,
             "        break;",
           ]),
           "    }",

@@ -72,6 +72,7 @@ import {
 // ratchets COMPONENT_FILTERING_FRAMEWORKS below.
 export { COMPONENT_DEFERRALS } from "./ui-component-deferral-checks.js";
 
+import { declaredName } from "../../util/view-names.js";
 import { checkApiAnswers } from "./ui-api-answer-checks.js";
 import {
   type CallableNames,
@@ -124,7 +125,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     }
     for (const p of c.projections) projectionNames.add(p.name);
   }
-  const enumNames = allContexts(loom).flatMap((c) => c.enums.map((e) => e.name));
+  const enumNames = allContexts(loom).flatMap((c) => c.enums.map(declaredName));
   const readableProjections = readableProjectionNames(allContexts(loom));
   const workflowStarts = new Map<string, string>();
   const operationCalls = new Map(
@@ -298,7 +299,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       // global symbol space as `rootValueObjects`).
       const callableNames: CallableNames = {
         components: new Set([...loom.components, ...ui.components].map((c) => c.name)),
-        valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map((v) => v.name))),
+        valueObjects: new Set(allContexts(loom).flatMap((c) => c.valueObjects.map(declaredName))),
         functions: new Set((ui.functions ?? []).map((f) => f.name)),
       };
       const storesByName = new Map(ui.stores.map((s) => [s.name, s]));

@@ -36,9 +36,9 @@
       "body": {
         "parked": [
           {
-            "destination": "People/on/MemberEraseInTenant.MemberEraseDue",
+            "destination": "People/on/MemberEraseInTenant.People.MemberEraseDue",
             "error": "Forbidden: the tenant cannot be entered (tenant \"{id}\")",
-            "type": "MemberEraseDue"
+            "type": "People.MemberEraseDue"
           }
         ],
         "settled": true

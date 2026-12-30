@@ -53,14 +53,20 @@ export interface BrokerBinding {
   /** The carried events by name, minus {@link namesakes}. */
   events: string[];
   /** The carried events whose name stands for another context's event on this
-   *  deployable (`eventHomes`).  Nothing here listens to one, so a consumer
-   *  passes over it.  Absent when there is none. */
+   *  deployable (`eventHomes`).  In the deployable's own view nothing listens to
+   *  one, so a consumer passes over it; in the system as declared a listener may
+   *  hear it by its context (`carriedEvents`).  Absent when there is none. */
   namesakes?: string[];
   /** The channel's declared partition/ordering key field (`key:`) — a
    *  field common to the carried events.  Kafka partitions by its value
    *  (`partitionkey` ?? envelope id, design §4); other transports ignore it. */
   key?: string;
 }
+
+/** Every event `b`'s channel carries, by key, whichever names its system uses. */
+export const carriedEvents = (
+  b: Pick<BrokerBinding, "contextName" | "events" | "namesakes">,
+): string[] => [...b.events, ...(b.namesakes ?? [])].map((e) => eventKey(b.contextName, e));
 
 // The delivery/retention combos each shipped transport realises live in
 // `src/util/channels.ts` (`SHIPPED_COMBOS`), so the language validator gates a

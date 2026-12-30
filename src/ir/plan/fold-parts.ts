@@ -43,26 +43,27 @@ function writtenFields(h: ProjectionOnIR): Set<string> {
   return out;
 }
 
-const isShared = (p: ProjectionIR, h: ProjectionOnIR): boolean =>
-  p.foldSharedEvents?.includes(h.event) ?? false;
+const isShared = (h: ProjectionOnIR): boolean => h.sharedByTenants === true;
+
+const foldsShared = (p: ProjectionIR): boolean => p.handlers.some(isShared);
 
 /** The fields the shared events of `p` write. */
 function sharedFieldNames(p: ProjectionIR): Set<string> {
-  return new Set(p.handlers.filter((h) => isShared(p, h)).flatMap((h) => [...writtenFields(h)]));
+  return new Set(p.handlers.filter(isShared).flatMap((h) => [...writtenFields(h)]));
 }
 
 export function foldParts(p: ProjectionIR): FoldParts {
-  if (!p.foldSharedEvents?.length || !isMaterializedProjection(p)) return { own: p };
+  if (!foldsShared(p) || !isMaterializedProjection(p)) return { own: p };
   const fields = sharedFieldNames(p);
   const part = (shared: boolean): ProjectionIR => {
-    const { foldSharedEvents: _events, foldTenantClaim, ...rest } = p;
+    const { foldTenantClaim, ...rest } = p;
     return {
       ...rest,
       name: shared ? `${p.name}Shared` : p.name,
       stateFields: p.stateFields.filter(
         (f) => f.name === p.correlationField || fields.has(f.name) === shared,
       ),
-      handlers: p.handlers.filter((h) => isShared(p, h) === shared),
+      handlers: p.handlers.filter((h) => isShared(h) === shared),
       ...(shared || foldTenantClaim === undefined ? {} : { foldTenantClaim }),
     };
   };
@@ -72,7 +73,7 @@ export function foldParts(p: ProjectionIR): FoldParts {
 /** The part of `p` that handler `h` folds into. */
 export function foldPartOf(p: ProjectionIR, h: ProjectionOnIR): ProjectionIR {
   const { own, shared } = foldParts(p);
-  return shared && isShared(p, h) ? shared : own;
+  return shared && isShared(h) ? shared : own;
 }
 
 /** Every folded projection among `projections` as the tables that store it. */
@@ -95,18 +96,16 @@ export type FoldSplitProblem =
   | { kind: "start"; field: string };
 
 export function foldSplitProblems(p: ProjectionIR): FoldSplitProblem[] {
-  if (!p.foldSharedEvents?.length) return [];
+  if (!foldsShared(p)) return [];
   const shared = sharedFieldNames(p);
-  const own = new Set(
-    p.handlers.filter((h) => !isShared(p, h)).flatMap((h) => [...writtenFields(h)]),
-  );
+  const own = new Set(p.handlers.filter((h) => !isShared(h)).flatMap((h) => [...writtenFields(h)]));
   const both = new Set([...shared].filter((f) => own.has(f)));
   const out: FoldSplitProblem[] = [...both].map((field) => ({ kind: "both", field }));
   const columns = new Set(
     p.stateFields.map((f) => f.name).filter((f) => f !== p.correlationField && !both.has(f)),
   );
   for (const handler of p.handlers) {
-    const inShared = isShared(p, handler);
+    const inShared = isShared(handler);
     const read = new Set<string>();
     for (const st of loweredProjectionOn(handler).statements)
       walkStmtExprsDeep(st, (e) => {

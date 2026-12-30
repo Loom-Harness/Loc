@@ -618,7 +618,7 @@ describe("two contexts declaring one event name", () => {
   // is matched by its context and name wherever it is delivered.
   it.each([
     ["admitted into a column carrying the named one's mask", MASK, []],
-    ["refused into a column carrying none, as the other has", "", ["Views/View.on(Moved)"]],
+    ["refused into a column carrying none, as the other has", "", ["Views/View.on(Src.Moved)"]],
   ])("is %s, across deployables", async (_, column, expected) => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
@@ -691,6 +691,49 @@ describe("a namesake that a reader is answered", () => {
   });
 });
 
+describe("an event whose name another context declares too", () => {
+  // The two are told apart by their context while the model is judged, so what a
+  // rule finds or accepts about one is the same with and without the other.
+  const judged = async (note: string, fill: string, namesake: string) => {
+    const { model: ast, errors } = await parseString(`system S {
+      roles { hr }
+      user { id: guid  role: string }
+      auth { provider: keycloak  enforcement: opt }
+      subdomain Core {
+        context Src has handlers {
+          published event Moved { ref: Item id, note: string }
+          aggregate Item persistedAs: eventLog {
+            note: string ${note}
+            create open(note: string) { emit Moved { ref: id, note: note } }
+            apply(e: Moved) { note := ${fill} }
+          }
+        }
+        ${namesake}
+      }
+      api CoreApi has routes(of: Core)
+      storage pg { type: postgres }
+      resource log { for: Src, kind: eventLog, use: pg }
+      deployable d { platform: node contexts: [Src] resources: [log] serves: CoreApi port: 4000 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.severity === "error")
+      .map((d) => `${d.code} ${d.message.replaceAll("Src.Moved", "Moved")}`);
+  };
+  it.each([
+    ["a masked field filled from a clear one", MASK, "e.note", "'Moved.note'"],
+    ["a secret one", "secret", "e.note", "'Moved.note'"],
+    ["a field filled by `exposed(…)`", MASK, "exposed(e.note)", undefined],
+  ])("is judged alike: %s", async (_, note, fill, names) => {
+    const alone = await judged(note, fill, "");
+    expect(alone.map((m) => m.startsWith("loom.mask-flow ") && m.includes(names!))).toEqual(
+      names === undefined ? [] : [true],
+    );
+    const other = "context Other { published event Moved { zz: int } }";
+    expect(await judged(note, fill, other)).toEqual(alone);
+  });
+});
+
 describe("one event name declared twice with different masks", () => {
   // The fold names `Src`'s, so the column must carry that one's mask, whichever
   // declaration comes first.
@@ -725,7 +768,7 @@ describe("one event name declared twice with different masks", () => {
     }`);
     expect(errors).toEqual([]);
     const refused = validateLoomModel(toLoomModel(ast)).filter((d) => d.code === "loom.mask-flow");
-    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Moved)"]);
+    expect(refused.map((d) => d.source)).toEqual(["Views/View.on(Src.Moved)"]);
   });
 });
 

@@ -198,6 +198,9 @@ const SORTED = [
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live
    *  targets are checked to spell them. */
   "name:keyword@member",
+  /** Two enums, value objects, ids or events of one name in one deployable
+   *  (`src/ir/plan/shared-names.ts`). */
+  "name:shared@deployable",
   /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
    *  whose digits outrun a frozen backend's working precision. */
   "op:exactProduct@body",

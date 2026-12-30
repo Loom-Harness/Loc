@@ -1,4 +1,5 @@
 import type { BoundedContextIR, EventIR } from "../../../ir/types/loom-ir.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { tsImportSlot } from "../../_imports/ts.js";
 import { barrel } from "../layout.js";
@@ -27,7 +28,7 @@ export function renderEvents(ctx: BoundedContextIR, opts: { union?: boolean } = 
 /** `export type DomainEvent = A | B;` over `events` (`never` for none). */
 export function domainEventUnion(events: readonly { name: string }[]): string {
   return events.length > 0
-    ? `export type DomainEvent = ${events.map((e) => e.name).join(" | ")};`
+    ? `export type DomainEvent = ${events.map((e) => eventIdent(e.name)).join(" | ")};`
     : "export type DomainEvent = never;";
 }
 
@@ -71,7 +72,7 @@ export function renderEventDispatch(): string {
 
 function renderEvent(ev: EventIR): string[] {
   return [
-    `export interface ${ev.name} {`,
+    `export interface ${eventIdent(ev.name)} {`,
     `  readonly type: "${ev.name}";`,
     ...ev.fields.map((f) => `  readonly ${f.name}: ${renderModuleType(f.type)};`),
     "}",

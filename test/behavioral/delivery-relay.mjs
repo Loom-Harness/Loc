@@ -111,7 +111,7 @@ export async function run() {
     const chain = (h) => {
       const next = projectionTee(h, createInProcessDispatcher(h));
       return { ...next, dispatch: async (e) => {
-        if (e.label === "unsayable" && e.__destination === "Ledger/create/Audit.Posted") throw new Error("a \\0 byte" + "x".repeat(5000));
+        if (e.label === "unsayable" && e.__destination === "Ledger/create/Audit.Ledger.Posted") throw new Error("a \\0 byte" + "x".repeat(5000));
         if (e.__destination === noQueueFor) throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
         return next.dispatch(e);
       } };
@@ -137,8 +137,8 @@ export async function run() {
     const a = (await call("POST", "/api/accounts", { name: "a" })).id;
     const b = (await call("POST", "/api/accounts", { name: "b" })).id;
     const post = (id, label, poison = false) => call("POST", "/api/accounts/" + id + "/post", { label, poison, ghost: "00000000-0000-4000-8000-000000000000" });
-    const FOLD = "Ledger/fold/Trail.Posted";
-    const AUDIT = "Ledger/create/Audit.Posted";
+    const FOLD = "Ledger/fold/Trail.Ledger.Posted";
+    const AUDIT = "Ledger/create/Audit.Ledger.Posted";
 
     // rows: written at commit, before any relay runs.
     await post(a, "a1");
@@ -246,24 +246,25 @@ export async function run() {
     await post(old, "o1");
     await q("update d.__outbox set payload = payload - 'label' where order_key = '" + old + "'");
     const journal = (await call("POST", "/api/journals", { title: "j" })).id;
-    await q("update d.__outbox set payload = payload - 'via' where type = 'Opened'");
+    await q("update d.__outbox set payload = payload - 'via' where type = 'Ledger.Opened'");
     await post(gone, "g1");
-    await q("update d.__outbox set type = 'Sent' where order_key = '" + gone + "'");
+    await q("update d.__outbox set type = 'Ledger.Sent' where order_key = '" + gone + "'");
     relay();
     const parkedOf = async (id) => (await q("select last_error from d.__outbox where order_key = '" + id + "' and dead_at is not null")).map((r) => r.last_error);
     await until("old parked", async () => (await parkedOf(old)).length === 2 && (await parkedOf(gone)).length === 2);
     const seen = async (id) => call("GET", "/api/projections/trail/" + id).then((t) => t.seen, () => null);
     check("older shape: an event without a required field parks, and no listener applies it",
-      (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Posted has no 'label'")) &&
+      (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Ledger.Posted has no 'label'")) &&
         (await seen(old)) === null && (await entries(old)).length === 0,
       { parked: await parkedOf(old), trail: await seen(old), entries: await entries(old) });
-    const tries = (await q("select max(attempts)::int as n from d.__outbox where order_key in ('" + old + "', '" + gone + "') and dead_at is not null"))[0].n;
+    const tries = (await q("select max(attempts)::int as n from d.__outbox where order_key = '" + old + "' and dead_at is not null"))[0].n;
     check("older shape: a stored event that does not decode parks at its first try", tries === 1, tries);
-    check("older shape: an event that is no longer declared parks",
-      (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("Sent is no longer declared")), await parkedOf(gone));
+    const goneTries = (await q("select min(attempts)::int as n from d.__outbox where order_key = '" + gone + "'"))[0].n;
+    check("no destination: an event this app has no listener for is tried again, as a newer version beside it may have one, then parks",
+      (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("no destination: this app has no 'Ledger/") && e.endsWith("for Ledger.Sent")) && goneTries === 3, { parked: await parkedOf(gone), goneTries });
     const via = async () => call("GET", "/api/projections/openings/" + journal).then((o) => o.via, () => null);
     await until("opened", async () => (await via()) !== null);
-    check("older shape: a field added with a default reads it", (await via()) === "web", { via: await via(), outbox: await q("select last_error from d.__outbox where type = 'Opened'") });
+    check("older shape: a field added with a default reads it", (await via()) === "web", { via: await via(), outbox: await q("select last_error from d.__outbox where type = 'Ledger.Opened'") });
     stopRelays();
 
     // end-commit: a workflow command writes once, at its end.  Stamp posts

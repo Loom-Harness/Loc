@@ -23,6 +23,7 @@ import type {
 import { eachContextBody } from "../../util/bodies.js";
 import { eventKey, hostedDeclarers, reactedEvents } from "../../util/event-key.js";
 import { eventOrg } from "../../util/tenant-stance.js";
+import { declaredEvent } from "../../util/view-names.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -78,7 +79,7 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
         code: "loom.timer-event-shape",
         message: diagMessage("loom.timer-event-shape#two-contexts", {
           name: ts.name,
-          event: ts.event,
+          event: declaredEvent(ts.event),
           contexts: hosts.map((c) => `'${c}'`).join(" and "),
         }),
         source: sys.name,

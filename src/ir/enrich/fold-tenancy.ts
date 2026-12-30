@@ -86,15 +86,19 @@ export function foldTenancyVerdict(
   return e.org.length === 0 && e.none.length > 0 ? "exempt" : "scoped";
 }
 
-/** The tenant-less events a scoped fold folds, by the names its handlers take
- *  them under (`ProjectionIR.foldSharedEvents`). */
-export function sharedFoldEvents(
+/** The handlers of a scoped fold, those of tenant-less events marked
+ *  (`ProjectionOnIR.sharedByTenants`). */
+export function markSharedFolds(
   proj: ProjectionIR,
   context: string,
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
-): Pick<ProjectionIR, "foldSharedEvents"> {
-  const names = foldEventOrgs(proj, context, sys).none.map((n) => n.slice(n.lastIndexOf(".") + 1));
-  return names.length > 0 ? { foldSharedEvents: names } : {};
+): Pick<ProjectionIR, "handlers"> {
+  const none = new Set(foldEventOrgs(proj, context, sys).none);
+  return {
+    handlers: proj.handlers.map((h) =>
+      none.has(heardKey(h, context)) ? { ...h, sharedByTenants: true as const } : h,
+    ),
+  };
 }
 
 /** The tenancy fact of a folded projection, or undefined when its rows carry

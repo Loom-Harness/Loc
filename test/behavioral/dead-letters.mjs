@@ -138,7 +138,7 @@ export async function run() {
       const r = await app.fetch(new Request("http://x/metrics", { headers: { authorization: "Bearer scrape" } }));
       return (await r.text()).split(String.fromCharCode(10)).filter((l) => l.startsWith("outbox_parked_deliveries{"));
     };
-    const LABEL = 'outbox_parked_deliveries{listener="Orders/create/Fulfil.OrderPlaced"} 1';
+    const LABEL = 'outbox_parked_deliveries{listener="Orders/create/Fulfil.Orders.OrderPlaced"} 1';
     const counted = await parkedSamples();
     check("metric: the parked row is counted under its listener", counted.length === 1 && counted[0] === LABEL, counted);
 
@@ -146,8 +146,8 @@ export async function run() {
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter of its event, destination, attempts and error, its payload without the row's origin",
-      list.status === 200 && list.body.items.length === 1 && letter.type === "OrderPlaced" &&
-        letter.attempts === 1 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+      list.status === 200 && list.body.items.length === 1 && letter.type === "Orders.OrderPlaced" &&
+        letter.attempts === 1 && typeof letter.error === "string" && letter.destination === "Orders/create/Fulfil.Orders.OrderPlaced" &&
         letter.payload?.order === order && !("__origin" in letter.payload) && typeof letter.deadAt === "string", list);
     const byId = await send(reader, "GET", "/api/dead_letters/orders/" + letter?.id);
     check("read: the dead letter reads by id", byId.status === 200 && byId.body.id === letter?.id, byId);
@@ -218,17 +218,17 @@ export async function run() {
     await until(async () => (await parkedCount()) === 1);
     const bulk = (who, qs) => send(who, "POST", "/api/ops/dead-letters/retry" + qs);
     const noFilter = await bulk(operator, "");
-    const noGrant = await bulk(reader, "?type=OrderPlaced");
-    const foreign = await bulk(stranger, "?type=OrderPlaced");
+    const noGrant = await bulk(reader, "?type=Orders.OrderPlaced");
+    const foreign = await bulk(stranger, "?type=Orders.OrderPlaced");
     const miss = await bulk(operator, "?destination=nowhere");
     check("bulk retry: no filter is 422, no write grant 403, another tenant or a filter matching nothing retries none",
       noFilter.status === 422 && noGrant.status === 403 && foreign.status === 200 && foreign.body.retried === 0 &&
         miss.status === 200 && miss.body.retried === 0 && (await parkedCount()) === 1,
       { noFilter, noGrant, foreign, miss });
     await ok(clerk, "POST", "/api/gates/" + shut + "/update", { open: true });
-    const all = await bulk(operator, "?type=OrderPlaced");
+    const all = await bulk(operator, "?type=Orders.OrderPlaced");
     await until(async () => (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1);
-    const twice = await bulk(operator, "?type=OrderPlaced");
+    const twice = await bulk(operator, "?type=Orders.OrderPlaced");
     check("bulk retry: re-queues the matching rows, answers { retried, more }, and a repeat counts none",
       all.status === 200 && all.body.retried === 1 && all.body.more === false &&
         twice.body.retried === 0 && (await ok(clerk, "GET", "/api/gates/" + shut)).passed === 1,

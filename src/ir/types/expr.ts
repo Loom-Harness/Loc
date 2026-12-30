@@ -7,7 +7,7 @@ import type { CalledOperation } from "./members.js";
 import type { OriginRef, Written } from "./origin.js";
 import type { PageApiOpIR } from "./page-api.js";
 import type { StmtIR } from "./stmt.js";
-import type { PrimitiveName, Sourced, TypeIR } from "./types.js";
+import type { FromContext, PrimitiveName, Sourced, TypeIR } from "./types.js";
 
 // ---------------------------------------------------------------------------
 // Expressions — fully resolved, every name has a kind tag.
@@ -641,7 +641,8 @@ export type RefTarget =
     };
 
 export type CallTarget =
-  | { callKind: "function" | "value-object-ctor" | "action" | "free" }
+  | { callKind: "function" | "action" | "free" }
+  | ({ callKind: "value-object-ctor" } & FromContext)
   | {
       callKind: "workflow-fn";
       /** The enclosing workflow's name. A workflow `function` is emitted as a per-workflow-scoped

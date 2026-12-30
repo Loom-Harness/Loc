@@ -1,0 +1,70 @@
+{
+  "title": "two contexts of one deployable each declare an enum, a value object and an event of one name, and every reference keeps its own",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target gives a name to one declaration only",
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "`expect(settle).toPark()` and a bare `settle`: statement words, not values — lowering reads them off the syntax, and the pass finds no `settle` in scope"
+    }
+  },
+  "authzLadder": {
+    "//": "Neither harness principal is a clerk, so both arms are refused.  No gate reads a row, so the seeded order's id addresses the by-id routes.",
+    "seed": {
+      "path": "/api/orders",
+      "body": {
+        "code": "ladder",
+        "total": {
+          "cents": 1,
+          "currency": "EUR"
+        }
+      }
+    },
+    "gated": [
+      {
+        "label": "a caller who is no clerk cannot list the dead letters",
+        "method": "GET",
+        "path": "/api/dead_letters/sales"
+      },
+      {
+        "label": "a caller who is no clerk cannot read one",
+        "method": "GET",
+        "path": "/api/dead_letters/sales/{id}"
+      },
+      {
+        "label": "a caller who is no clerk cannot retry one",
+        "method": "POST",
+        "path": "/api/dead_letters/sales/{id}/retry"
+      },
+      {
+        "label": "a caller who is no clerk cannot discard one",
+        "method": "POST",
+        "path": "/api/dead_letters/sales/{id}/discard"
+      }
+    ],
+    "arms": {
+      "anonymous": 401,
+      "unauthorized": 403,
+      "authorized": 403
+    }
+  },
+  "apiCaller": {
+    "//": "The incidental CRUD of the contexts is driven by the CRUD fixtures; this fixture drives what names a shared declaration.",
+    "uncalled": {
+      "route:POST /api/orders/{id}/update": "crudishUpdate",
+      "route:DELETE /api/orders/{id}": "destroy",
+      "route:POST /api/deals/{id}/update": "crudishUpdate",
+      "route:DELETE /api/deals/{id}": "destroy",
+      "route:GET /api/tabs": "autoFindAll"
+    }
+  }
+}

@@ -82,7 +82,7 @@ system ReadAuditDeadLetter {
     // The masks hide the tagged fields from a clerk: nothing is disclosed.
     as { id: "cleo", role: "clerk" }
     let hidden = CareApi.stuck().items.first()
-    expect(hidden.type).toBe("Rung")
+    expect(hidden.type).toBe("Wards.Rung")
     as { id: "ann", role: "auditor" }
     expect(CareApi.trail().count).toBe(0)
 
@@ -98,7 +98,7 @@ system ReadAuditDeadLetter {
 
     // The by-id read records the same.
     as { id: "mia", role: "medic" }
-    expect(CareApi.getWardsDeadLetterById(id: letter.id).type).toBe("Rung")
+    expect(CareApi.getWardsDeadLetterById(id: letter.id).type).toBe("Wards.Rung")
     as { id: "ann", role: "auditor" }
     expect(CareApi.trail().count).toBe(2)
     expect(CareApi.listWardsAuditEntries().items.where(e => e.kind == read && e.targetType == "DeadLetter").count).toBe(0)

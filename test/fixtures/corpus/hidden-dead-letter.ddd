@@ -79,7 +79,7 @@ system HiddenDeadLetter {
     fail send Answer
     HallsApi.ringNote(id: note.id, tone: "t-hidden")
     expect(settle).toPark()
-    expect(HallsApi.stuck().items.first().type).toBe("Rung")
+    expect(HallsApi.stuck().items.first().type).toBe("Halls.Rung")
 
     // The parked error is "send Halls.Answer failed by the test (fail send)".
     let found = HallsApi.letterCounts(text: "failed by")

@@ -13,6 +13,7 @@ import { FLUTTER_UNRENDERED_PRIMITIVES } from "../../src/util/flutter-deferred-p
 import { LANGUAGE_VERSION } from "../../src/util/toolchain-version.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { expectReach } from "../_helpers/census-reach.js";
+import { contextNames, plainDiagnostic } from "../_helpers/namesake-context.js";
 import { withPlurals } from "../_helpers/plurals.js";
 import { validate } from "../_helpers/versioned.js";
 import { designClauseFor } from "../fixtures/corpus/backends.js";
@@ -7820,4 +7821,72 @@ describe("the generic code `loom.unknown` reaches no user", () => {
       ).toEqual([]);
     });
   }
+
+  // A check that compares or looks up a declaration's name must say the same
+  // because another context, hosted nowhere, declares the name too: the validator
+  // then sees both under names of its own (`withUniqueNames`).  The whole text is
+  // compared, since one code is raised at many places and a rule that goes silent
+  // at one still fires at another.
+  describe("an unrelated context's namesakes change nothing that is said", () => {
+    for (const [code, source] of Object.entries(ALL_FIXTURES)) {
+      const model = withNamesakes(source);
+      if (model === undefined || code in NAMESAKES_CHANGE) continue;
+      it(`${code}'s fixture`, async () => {
+        const read = code.startsWith("loom.version-") ? api.validate : validate;
+        const contexts = [...contextNames(source), "ZzNames"];
+        const said = async (text: string) =>
+          (await read(text, FIXTURE_HOST_OPTIONS[code])).diagnostics
+            .map((d) => plainDiagnostic(d, contexts))
+            .sort();
+        const [alone, beside] = [await said(source), await said(model)];
+        const fires = (all: readonly string[]) => all.some((d) => d.includes(` ${code}: `));
+        expect([fires(alone), fires(beside)]).toEqual([true, true]);
+        if (code in NAMESAKES_ADD) expect(beside).not.toEqual(alone);
+        else expect(beside).toEqual(alone);
+      });
+    }
+  });
 });
+
+/** The fixtures a namesake in another context turns into another model. */
+const NAMESAKES_CHANGE: Readonly<Record<string, string>> = {
+  "loom.timer-tenant-read":
+    "a timer names its event at system level and takes the first of two (#9026)",
+  "loom.ui-type-not-served": "a ui names the type bare, so two of it are `loom.ambiguous-ui-type`",
+};
+
+const SHADOWS = "the namesake shadows a declaration of the root itself";
+const BARE = "the bare name, legal while one context declares it, is ambiguous";
+
+/** The fixtures a namesake adds a defect to, or a candidate to the message of. */
+const NAMESAKES_ADD: Readonly<Record<string, string>> = {
+  "loom.action-absent-state-write": SHADOWS,
+  "loom.ambiguous-ui-type": BARE,
+  "loom.ambiguous-value-object": BARE,
+  "loom.duplicate-context-type": SHADOWS,
+  "loom.migration-enum-value-form": SHADOWS,
+  "loom.migration-enum-value-unknown": SHADOWS,
+  "loom.model-text-implicit-ambiguous": BARE,
+  "loom.published-root-level": SHADOWS,
+  "loom.reserved-type-name": "the namesake is named like the reserved type too",
+  "loom.store-lifetime-target-unsupported": BARE,
+};
+
+/** `source` with a context, hosted nowhere, that declares a namesake of each enum,
+ *  value object and event in it; undefined where it declares none. */
+function withNamesakes(source: string): string | undefined {
+  const kinds = new Map<string, string>();
+  for (const [, kind, name] of source.matchAll(/\b(enum|event|valueObject)\s+([A-Za-z]\w*)\s*[{]/g))
+    if (!kinds.has(name!)) kinds.set(name!, kind!);
+  if (kinds.size === 0) return undefined;
+  const namesakes = [...kinds].map(([name, kind]) =>
+    kind === "enum"
+      ? `published enum ${name} { zzOne, zzTwo }`
+      : `published ${kind} ${name} { zz: int }`,
+  );
+  const context = `context ZzNames { ${namesakes.join("  ")} }`;
+  const system = /\bsystem\s+\w+\s*\{/.exec(source);
+  if (!system) return `${source}\n${context}\n`;
+  const at = system.index + system[0].length;
+  return `${source.slice(0, at)} subdomain ZzSub { ${context} } ${source.slice(at)}`;
+}

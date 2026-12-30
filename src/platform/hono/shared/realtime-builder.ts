@@ -45,6 +45,7 @@ import { eventReadGates, noticeEvents } from "../../../ir/plan/row-ruled-events.
 import type { EnrichedBoundedContextIR, ExprIR, SystemIR } from "../../../ir/types/loom-ir.js";
 import { realtimeEventTypes } from "../../../ir/util/channels.js";
 import { type RealtimeRoomPlan, realtimeRoomPlan } from "../../../ir/util/realtime-rooms.js";
+import { eventAsKey } from "../../../ir/util/view-names.js";
 import { noticeType } from "../../../util/read-model-notice.js";
 
 export function buildRealtimeFile(
@@ -286,7 +287,7 @@ function visitorFrame(frame: object & { type: string }): ({ type: string } & Rec
 function buildFrameWire(redacted: Record<string, string[]>, encoders: readonly string[]): string {
   const table = Object.entries(redacted)
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([type, names]) => `  ${type}: ${JSON.stringify(names)},`)
+    .map(([type, names]) => `  ${eventAsKey(type)}: ${JSON.stringify(names)},`)
     .join("\n");
   const redaction =
     table === ""
@@ -417,12 +418,10 @@ function buildRoomScopedRealtime(typeList: string, plan: RealtimeRoomPlan): stri
   const orgRead =
     claim === "" ? "user?.operatingTenant" : `user?.operatingTenant ?? user?.${claim}`;
   const tenantList = tenantTypes.map((t) => JSON.stringify(t)).join(", ");
-  // Event names are grammar `ID`s (valid JS identifiers), so bare object keys
-  // — Biome's recommended `useLiteralKeys` rejects needless quoting.
   const idFieldEntries = tenantTypes
     .map((t) => {
       const fields = plan.eventIdFields.get(t) ?? [];
-      return `  ${t}: [${fields.map((f) => JSON.stringify(f)).join(", ")}],`;
+      return `  ${eventAsKey(t)}: [${fields.map((f) => JSON.stringify(f)).join(", ")}],`;
     })
     .join("\n");
   return `// Auto-generated.  Do not edit by hand.

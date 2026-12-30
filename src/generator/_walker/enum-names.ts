@@ -27,10 +27,8 @@ export function namedEnums(model: WalkerModel): ReadonlyMap<string, NamedEnum> {
   const out = new Map<string, NamedEnum>();
   for (const home of model.homes) {
     for (const { name, values } of enumPool(home)) {
-      const ctx = model.modelTextOwner(name, home);
-      const keys = values.map((member) =>
-        modelTextKey({ ctx, type: name, facet: "value", member }),
-      );
+      const of = model.modelTextType(name, home);
+      const keys = values.map((member) => modelTextKey({ ...of, facet: "value", member }));
       if (keys[0] === undefined || out.has(keys[0])) continue;
       let stem = lowerFirst(name);
       for (let n = 2; taken.has(stem); n++) stem = `${lowerFirst(name)}${n}`;

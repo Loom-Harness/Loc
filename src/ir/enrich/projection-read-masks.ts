@@ -37,9 +37,11 @@ export const labels = (
   accept?: Accept,
 ): Map<string, ExprIR> =>
   new Map(
-    of.flatMap((e) => [
-      ...maskedMembersRead(src, e, accept && ((x, l) => accept(x, l.keys())), masks),
-    ]),
+    of.flatMap((e) =>
+      [...maskedMembersRead(src, e, accept && ((x, l) => accept(x, l.keys())), masks)].map(
+        ([key, m]) => [key, m.unless] as const,
+      ),
+    ),
   );
 
 /** The rows `p` reads.  `row`: the ones whose masks nothing applies before the

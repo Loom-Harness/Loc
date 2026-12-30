@@ -1,0 +1,38 @@
+{
+  "title": "two events of one name, each on its own context's broker channel, reach the listeners that name them",
+  "doc": "channels",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "a frozen target gives a name to one declaration only",
+  "typing": {
+    "ir-differs": {
+      "n": 2,
+      "why": "the `null` a workflow writes for the id its entry has none of: the pass types it never?, the IR's untyped null literal carries the string placeholder",
+      "issue": "#8478"
+    }
+  },
+  "apiCaller": {
+    "//": "The incidental CRUD of the contexts is driven by the CRUD fixtures; this fixture drives what names a shared declaration.",
+    "uncalled": {
+      "route:GET /api/bills/{id}": "getById",
+      "route:POST /api/bills/{id}/update": "crudishUpdate",
+      "route:DELETE /api/bills/{id}": "destroy",
+      "route:GET /api/deals/{id}": "getById",
+      "route:POST /api/deals/{id}/update": "crudishUpdate",
+      "route:DELETE /api/deals/{id}": "destroy",
+      "route:GET /api/entries/{id}": "getById",
+      "route:POST /api/entries/{id}/update": "crudishUpdate",
+      "route:DELETE /api/entries/{id}": "destroy",
+      "route:GET /api/bills": "autoFindAll",
+      "route:GET /api/deals": "autoFindAll",
+      "route:POST /api/entries": "create"
+    }
+  }
+}

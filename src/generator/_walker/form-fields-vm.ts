@@ -54,8 +54,7 @@ export function prepareFormFieldVM(
   if (labelOwner === undefined) return vm;
   const leaf = path.split(".").pop()!;
   const labelKey = modelTextKey({
-    ctx: model.modelTextOwner(labelOwner, ctx),
-    type: labelOwner,
+    ...model.modelTextType(labelOwner, ctx),
     facet: live && vm.template === PICKER_TEMPLATE ? pickerLabelFacet(leaf) : "field",
     member: leaf,
   });
@@ -82,8 +81,8 @@ function enumValueKeysOf(
   ctx: WalkerHome,
   model: WalkerModel,
 ): string[] {
-  const owner = model.modelTextOwner(name, ctx);
-  return values.map((v) => modelTextKey({ ctx: owner, type: name, facet: "value", member: v }));
+  const owner = model.modelTextType(name, ctx);
+  return values.map((v) => modelTextKey({ ...owner, facet: "value", member: v }));
 }
 
 function prepareFormFieldVMInner(

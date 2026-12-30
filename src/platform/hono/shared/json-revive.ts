@@ -11,6 +11,7 @@ import { T } from "../../../generator/typescript/ts-symbols.js";
 import { sizeOf } from "../../../ir/enrich/codec.js";
 import { isScalarVariant, variantTag } from "../../../ir/stdlib/unions.js";
 import type { BoundedContextIR, TypeIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
+import { idTypeName } from "../../../ir/util/view-names.js";
 
 /** True when a value of type `t` is not its own JSON: it holds an instant, a
  *  money amount, a `long` or a value object. */
@@ -72,7 +73,7 @@ export function answeredValue(t: TypeIR, at: string, shapes: AnswerShapes): stri
       if (t.name === "long") return numericEncode(TS_NUMERIC, "long", "repo-read", at);
       return t.name === "datetime" ? `new Date(${at})` : at;
     case "id":
-      return `${T.Ids}.${t.targetName}Id(${at})`;
+      return `${T.Ids}.${idTypeName(t)}Id(${at})`;
     case "optional": {
       const value = answeredValue(t.inner, at, shapes);
       return value === at ? at : `(${at} == null ? null : ${value})`;

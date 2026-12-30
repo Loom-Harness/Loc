@@ -265,6 +265,55 @@ describe("broker topology — declared up front, not left to the first client", 
   // dies — a worse failure than the lost message this is fixing.  Rather than
   // restate the arguments (a second copy drifts), read them back out of the
   // node emitter's own text.
+  // The queue exists before its consumer first starts only if both files name it, and
+  // nothing booted runs a producer alone.
+  it.each([
+    "drizzle",
+    "mikroorm",
+  ])("names the queue of a consumer that hosts an event of the same name (%s)", async (persistence) => {
+    const awaited = async (own: string): Promise<unknown[]> => {
+      const files = await generateSystemFiles(`
+system Acme {
+  subdomain S {
+    context Alpha has handlers {
+      aggregate Note is optimisticallyConcurrent { n: int  operation tell() { emit Noted { note: id } } }
+      published event Noted { note: Note id }
+      channel Out { carries: Noted  delivery: queue  retention: work }
+    }
+    context Gamma has handlers {
+      aggregate Row is optimisticallyConcurrent { n: int  operation tell() { emit ${own} { row: id } } }
+      event ${own} { row: Row id }
+      projection Codes key: note { note: Alpha.Note id  seen: int  on(e: Alpha.Noted) by e.note { seen += 1 } }
+    }
+  }
+  storage pg { type: postgres }
+  storage bus { type: rabbitmq }
+  resource a { for: Alpha, kind: state, use: pg }
+  resource g { for: Gamma, kind: state, use: pg }
+  channelSource out { for: Out, use: bus }
+  deployable tells { platform: node { persistence: ${persistence} }  contexts: [Alpha]  resources: [a]  channels: [out]  serves: none  port: 3000 }
+  deployable hears { platform: node { persistence: ${persistence} }  contexts: [Gamma]  resources: [g]  channels: [out]  serves: none  port: 3001 }
+}`);
+      const defs = JSON.parse(files.get("broker-init/bus-definitions.json")!) as {
+        queues: { name: string }[];
+      };
+      const [, publisher] = [...files].find(
+        ([p, text]) => p.startsWith("tells/") && text.includes("const AWAITED_QUEUES"),
+      )!;
+      return [
+        defs.queues.map((q) => q.name),
+        JSON.parse(/const AWAITED_QUEUES[^=]*= (.*);/.exec(publisher)![1]!),
+      ];
+    };
+    const queue = "acme.Alpha.Out.hears";
+    const shared = await awaited("Noted");
+    expect(shared).toEqual([
+      ["acme.dlq.hears.acme.Alpha.Out", queue],
+      { "acme.Alpha.Out": [queue] },
+    ]);
+    expect(shared).toEqual(await awaited("Told"));
+  });
+
   it("matches the declares the node client emits, argument for argument", async () => {
     const files = await generateSystemFiles(RABBIT);
     const consumer = [...files.entries()].find(

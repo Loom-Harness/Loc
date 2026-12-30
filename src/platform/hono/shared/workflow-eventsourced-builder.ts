@@ -13,6 +13,7 @@ import {
 import {
   eventToDataFn,
   rowToEventFn,
+  streamTypeOf,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
@@ -30,7 +31,9 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
+import { mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
+import { declaredEvent, eventIdent } from "../../../ir/util/view-names.js";
 
 // ---------------------------------------------------------------------------
 // Event-sourced workflows on Hono (workflow-and-applier.md A2-S5b) — the saga
@@ -184,6 +187,7 @@ export function emitWorkflowFoldHelpers(
   // several contexts (multi-context deployable), so the shared `<ctx>_events`
   // log const must be named after the owner (matching the schema + migrations).
   const owner = opts.resolveStreamContext?.(wf.name) ?? ctx.name;
+  const rowToEvent = rowReaderOf(wf, ctx);
   const table = streamTable(owner);
   // The stream-type discriminator that carves this workflow's slice out of the
   // shared per-context event log — mirrors the ES aggregate repo's
@@ -222,7 +226,9 @@ export function emitWorkflowFoldHelpers(
   out.push(`  switch (ev.type) {`);
   for (const ap of wf.appliers ?? []) {
     out.push(`    case ${JSON.stringify(ap.event)}: {`);
-    out.push(`      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as ${TT.Events}.${ap.event};`);
+    out.push(
+      `      const ${DOMAIN_NAMES.ts.binding(ap.param)} = ev as ${TT.Events}.${eventIdent(ap.event)};`,
+    );
     out.push(`      void ${DOMAIN_NAMES.ts.binding(ap.param)};`);
     for (const s of ap.statements) out.push(renderApplierStmt(s, "      "));
     out.push(`      break;`);
@@ -273,7 +279,7 @@ export function emitWorkflowFoldHelpers(
     );
     out.push(`    .orderBy(${table}.version);`);
   }
-  out.push(`  return rows.map((r) => rowToEvent({ type: r.type, data: r.data }));`);
+  out.push(`  return rows.map((r) => ${rowToEvent}({ type: r.type, data: r.data }));`);
   out.push(`}`);
 
   // loadAll<T> — read every stream, group by correlation key, fold each.  The
@@ -308,7 +314,7 @@ export function emitWorkflowFoldHelpers(
   // whose it is is unknown, so nobody reads it.
   if (tenantless) out.push(`    if (!r.streamId.includes(${separator})) continue;`);
   out.push(`    const list = byStream.get(r.streamId) ?? [];`);
-  out.push(`    list.push(rowToEvent({ type: r.type, data: r.data }));`);
+  out.push(`    list.push(${rowToEvent}({ type: r.type, data: r.data }));`);
   out.push(`    byStream.set(r.streamId, list);`);
   out.push(`  }`);
   const streamKey = rowScope ? `id.slice(id.indexOf(${separator}) + 1)` : "id";
@@ -340,7 +346,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`    streamType: "${streamType}",`);
   out.push(`    streamId: ${streamId},`);
   out.push(`    version: ++version,`);
-  out.push(`    type: event.type,`);
+  out.push(`    type: ${streamTypeOf(wf.appliers.map((a) => ({ name: a.event })))},`);
   out.push(`    data: eventToData(event),`);
   if (rowScope) out.push(`    ${rowScope.field}: tenant,`);
   out.push(`  }));`);
@@ -366,17 +372,46 @@ export function emitWorkflowFoldHelpers(
   return out;
 }
 
+/** The functions that read a stored row back as its event.  A row holds the event's
+ *  declared name, so one function reads every workflow's stream only while the
+ *  folded events have a name each; where two contexts fold namesakes, each has its
+ *  own function over its own events. */
+function rowReaders(ctx: EnrichedBoundedContextIR): { name: string; events: EventIR[] }[] {
+  const folded = new Set(eventSourcedWorkflows(ctx.workflows).flatMap(foldedEventNames));
+  const of = (c: EnrichedBoundedContextIR) => c.events.filter((e) => folded.has(e.name));
+  const all = of(ctx);
+  if (new Set(all.map((e) => declaredEvent(e.name))).size === all.length)
+    return [{ name: "rowToEvent", events: all }];
+  return mergedFrom(ctx).flatMap((c) => {
+    const events = of(c);
+    return events.length === 0
+      ? []
+      : [{ name: `rowTo${DOMAIN_NAMES.ts.type(c.name)}Event`, events }];
+  });
+}
+
+/** The one of them that reads `wf`'s stream. */
+function rowReaderOf(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): string {
+  const folded = foldedEventNames(wf);
+  const reader = rowReaders(ctx).find((r) =>
+    folded.every((n) => r.events.some((e) => e.name === n)),
+  );
+  if (!reader) throw new Error(`no function reads the stream of workflow '${wf.name}'`);
+  return reader.name;
+}
+
 /** The shared stream (de)serialisers for every event an ES workflow in this
- *  context folds — `eventToData` (domain → JSON row) + `rowToEvent` (row →
- *  tagged domain event).  Emitted once; reuses the aggregate event store's
+ *  context folds — `eventToData` (domain → JSON row) and the functions that turn a
+ *  row back into its tagged domain event.  Reuses the aggregate event store's
  *  emitters over the union of folded event types. */
 export function emitWorkflowStreamSerializers(ctx: EnrichedBoundedContextIR): string[] {
-  const folded = new Set<string>();
-  for (const wf of eventSourcedWorkflows(ctx.workflows))
-    for (const n of foldedEventNames(wf)) folded.add(n);
-  if (folded.size === 0) return [];
-  const events: EventIR[] = ctx.events.filter((e) => folded.has(e.name));
-  return [eventToDataFn(events, ctx), "", rowToEventFn(events, ctx)];
+  const readers = rowReaders(ctx);
+  const events = readers.flatMap((r) => r.events);
+  if (events.length === 0) return [];
+  return [
+    eventToDataFn(events, ctx),
+    ...readers.flatMap((r) => ["", rowToEventFn(r.events, ctx, r.name)]),
+  ];
 }
 
 /** Helper names the ES handler emitter (workflow-builder.ts) references. */

@@ -59,7 +59,7 @@ import {
   entryErrorTags,
 } from "../../../ir/util/entry-result.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
-import { collectReachableTypes } from "../../../ir/util/reachable-types.js";
+import { collectReachableTypes, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { responseWireFor } from "../../../ir/util/response-wire.js";
 import { isWriteOnly } from "../../../ir/util/wire-access.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
@@ -327,11 +327,12 @@ function namesRequestForm(t: TypeIR, ctx: EnrichedBoundedContextIR): boolean {
       []
     );
   });
+  const pool = valueObjectPool(ctx);
   const { valueObjects } = collectReachableTypes(
     [...seeds.map((f) => f.type), ...answeredFieldTypes(t, ctx)],
-    ctx.valueObjects,
+    pool,
   );
-  return ctx.valueObjects.some(
+  return pool.some(
     (v) => valueObjects.has(v.name) && v.fields.some((f) => isWriteOnly(f) || holdsLong(f.type)),
   );
 }
