@@ -42,7 +42,7 @@ export const messages = {
     (p.ended
       ? endedNullTest(p.ended, p.endedBy)
       : ` Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
-        `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`),
+        `'<expr> != null and <expr>${p.member} …' or '<expr> == null or <expr>${p.member} …'.`),
   "loom.nullable-receiver#with": (p: {
     value: unknown;
     recv: unknown;

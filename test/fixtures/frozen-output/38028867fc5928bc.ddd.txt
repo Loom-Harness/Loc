@@ -196,7 +196,7 @@ system AcmeVue {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get
-                // idiomatic native chains: this `length >= N && length
+                // idiomatic native chains: this `length >= N and length
                 // <= M` becomes `z.string().min(3).max(32)` /
                 // `RuleFor(x => x.Username).Length(3, 32)`.
                 username: string

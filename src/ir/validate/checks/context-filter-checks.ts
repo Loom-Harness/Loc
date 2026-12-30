@@ -47,7 +47,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //      the saving-shape validator usually blocks this upstream.)
 //
 // Non-principal capability filters on a relational aggregate
-// (`filter !this.isDeleted`) ARE emitted on both backends.
+// (`filter not this.isDeleted`) ARE emitted on both backends.
 // ---------------------------------------------------------------------------
 // Java/JPA gate: a SINGLE (non-collection) containment has no clean
 // unidirectional JPA mapping with the FK on the part table (the shared

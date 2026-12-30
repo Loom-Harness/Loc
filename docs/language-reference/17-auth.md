@@ -345,7 +345,7 @@ subdomain Sales {
 if (!(((currentUser.permissions).includes("ops.cancel") || (currentUser.permissions).includes("ops.admin")))) throw new ForbiddenError(…);
 ```
 
-> The expansion is a flat `||` chain spliced into the surrounding expression, so an implied `contains(...)` inside a larger `&&` reads with `&&`'s tighter binding. Parenthesise the gate yourself when the surrounding operator matters.
+> The expansion is a flat `or` chain spliced into the surrounding expression, so an implied `contains(...)` inside a larger `and` reads with `and`'s tighter binding. Parenthesise the gate yourself when the surrounding operator matters.
 
 `.contains(x)` is an ordinary collection op (joining `count`/`sum`/`all`/`any`/`where`/`first`/`firstOrNull`) admissible on **any** array — it renders as the host's idiomatic membership test (`.includes` / `.Contains` / `in` / `Enum.member?`).
 
@@ -413,7 +413,7 @@ const currentUser = c.get("currentUser") as User;
 const aggregate = await repo.getById(Ids.TicketId(id));
 if (!(currentUser.role === "agent" || (currentUser.permissions).includes("support.ticketsClose")
    || (currentUser.permissions).includes("support.ticketsAdmin") && aggregate.priority < 10))
-  throw new ForbiddenError("Forbidden: IsAgent() || CanClose(priority)");
+  throw new ForbiddenError("Forbidden: IsAgent() or CanClose(priority)");
 aggregate.close();
 ```
 ```ts
@@ -436,7 +436,7 @@ var aggregate = await _repo.GetByIdForWriteAsync(command.Id, cancellationToken) 
 var currentUser = _currentUser.User;
 if (!(currentUser.Role == "agent" || (currentUser.Permissions).Contains("support.ticketsClose")
    || (currentUser.Permissions).Contains("support.ticketsAdmin") && aggregate.Priority < 10))
-    throw new ForbiddenException("Forbidden: IsAgent() || CanClose(priority)");
+    throw new ForbiddenException("Forbidden: IsAgent() or CanClose(priority)");
 aggregate.Close();
 ```
 An exception filter maps `ForbiddenException` → 403, `DomainException` → 422.
@@ -445,7 +445,7 @@ An exception filter maps `ForbiddenException` → 403, `DomainException` → 422
 // tickets/application/TicketService.java
 if (!(Objects.equals(currentUser.role(), "agent") || currentUser.permissions().contains("support.ticketsClose")
    || currentUser.permissions().contains("support.ticketsAdmin") && aggregate.priority() < 10))
-    throw new ForbiddenException("Forbidden: IsAgent() || CanClose(priority)");
+    throw new ForbiddenException("Forbidden: IsAgent() or CanClose(priority)");
 aggregate.close();
 ```
 `ApiExceptionAdvice` maps `ForbiddenException` → 403 via `ProblemDetail`.
@@ -454,7 +454,7 @@ aggregate.close();
 # app/<api>/<segment>.py
 if not (current_user.role == "agent" or "support.ticketsClose" in current_user.permissions
         or "support.ticketsAdmin" in current_user.permissions and ticket.priority < 10):
-    raise ForbiddenError("Forbidden: IsAgent() || CanClose(priority)")
+    raise ForbiddenError("Forbidden: IsAgent() or CanClose(priority)")
 ticket.close()
 ```
 == elixir
@@ -463,7 +463,7 @@ ticket.close()
 def close_ticket(%Ticket{} = record, params, current_user \\ nil) when is_map(params) do
   with :ok <- ensure(current_user.role == "agent" or Enum.member?(current_user.permissions, "support.ticketsClose")
                      or Enum.member?(current_user.permissions, "support.ticketsAdmin") and record.priority < 10,
-                     {:forbidden, "Forbidden: IsAgent() || CanClose(priority)"}),
+                     {:forbidden, "Forbidden: IsAgent() or CanClose(priority)"}),
        :ok <- ensure(record.status != :Closed, {:precondition_failed, "Business rule violated"}) do
     # … perform the update
   end
@@ -546,7 +546,7 @@ The call is **inlined at the gate** — no function is emitted, and the `Forbidd
 ```ts
 if (!(currentUser.role === "agent" || (currentUser.permissions).includes("support.ticketsClose")
    || (currentUser.permissions).includes("support.ticketsAdmin") && aggregate.priority < 10))
-  throw new ForbiddenError("Forbidden: IsAgent() || CanClose(priority)");
+  throw new ForbiddenError("Forbidden: IsAgent() or CanClose(priority)");
 ```
 
 | Situation | Diagnostic |
@@ -619,7 +619,7 @@ Full semantics, the registry self-scope, and the per-backend seams: [`../tenancy
 
 Visibility composes per aggregate and per access as `Base ∧ ((Reach ∧ Floor) ∨ Shares) ∧ ¬Deny` (D-SHARING):
 
-- `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `&&` / `||` / `!`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
+- `allow <level> on X [as x] [when <cond>] [where <predicate>]` gives the callers `<cond>` admits that level, narrowed to the rows `<predicate>` admits. `<cond>` reads the caller only (`currentUser` claims compared with `==` / `!=`, combined with `and` / `or` / `not`). A caller reaches the union of the levels whose `when` admits it; with no level rule the reach is `local`, and once level rules exist a caller no `when` admits reaches nothing.
 - `own` is `local` AND `createdBy == currentUser.id`; the aggregate needs `is attributed`.
 - On an aggregate with **no tenant** the floor is every row: `local` is every row and `own` every row the caller created ([example](../auth.md#rules-without-a-tenant)). Node only; a frozen backend refuses the rule (`loom.target-frozen-unsupported`). In a system with a tenancy such an aggregate is shared data, so a rule on it reads the token's `permissions` or the caller's id, not `currentUser.role` (`loom.tenancy-tenantless-gate`).
 - `allow [read|write] on X as x where <predicate>` is a **share**: it shows the rows the predicate admits whatever the caller's reach. Each alternative goes through a share record — an `exists S as s where …` tied to the row's own tenant (`s.tenant == x.tenant`), naming the caller (a column of `s` compared with `currentUser` or `currentTenant`), with `S` `tenantOwned` and no rule widening who may write it. A rule on `S` itself that names the caller lets a grantee read its grants. When a share grants write, every `create` of `S` requires `exists X for write as x where x.id == …`.
@@ -687,7 +687,7 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own tenant**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
 
-A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user and m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User || …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `!isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection reads each source under that source's full row scope (floor, reach, shares and `deny`); one served off the aggregate's host is `loom.share-host-bypass`.
+A share row belongs to the sharer's tenant; it counts only when it sits in the shared row's own tenant, so a share another tenant writes opens nothing. A plain share stays in the row's tenant: a share naming a person of another tenant opens nothing while that person operates in their own tenant. With a `tenantMembership` aggregate H in the system, a person grantee must be an active member of the sharing tenant: XShare's `create` adds `requires exists H as m where m.user == user and m.status == HStatus.active` (403), read through the tenant floor, so it is the sharer's tenant's membership row (`granteeKind != ShareGranteeKind.User or …` under `tenants: linked`). A grant opens the row, not its fields: `mask unless` still redacts by the grantee's own principal. A `softDeletable` row's shares open nothing once it is deleted: the `not isDeleted` filter ANDs onto the whole read scope, shares included. A query-time projection reads each source under that source's full row scope (floor, reach, shares and `deny`); one served off the aggregate's host is `loom.share-host-bypass`.
 
 `allow share on X [when <caller-only expr>]` decides who may create or revoke a share: XShare's `create` and `revoke` carry it as a leading `requires` (403). With no rule nobody may share. The unfold's own `requires exists X for write …` follows it (403): the row must be in the caller's operating tenant and inside X's write scope, so a colleague an `allow write own` rule keeps off the row may not share it. The share surface is XShare's own derived routes: `POST /api/<x>_shares`, `GET /api/<x>_shares` (the caller's tenant's shares and the ones addressed to it), `POST /api/<x>_shares/{id}/revoke`.
 
@@ -703,7 +703,7 @@ policy { allow share on Category when currentUser.role == manager }
 or(eq(schema.categories.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
-if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category && x.tenant == organizationContext.org");
+if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category and x.tenant == organizationContext.org");
 ```
 ::: end
 
@@ -742,7 +742,7 @@ Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bou
 ```ddd
 membership using Member(manage: membersManage, founderRole: owner)
 // unfold:
-//   operation revoke() requires currentUser.permissions.contains(membersManage) … && (currentUser.isSystem || currentUser.role == owner || this.role != owner) { … }
+//   operation revoke() requires currentUser.permissions.contains(membersManage) … and (currentUser.isSystem or currentUser.role == owner or this.role != owner) { … }
 ```
 
 ```ts
@@ -761,7 +761,7 @@ aggregate Member is tenantOwned { }
 // `isSystem`: the erase-everywhere fan-out loads each row as the system principal
 policy { read Org requires not currentUser.isSystem  read Member requires currentUser.isSystem or currentUser.permissions.contains(membersManage) }
 // unfold, among the rest:
-//   operation erase() requires currentUser.isSystem || currentUser.permissions.contains(M) { … }
+//   operation erase() requires currentUser.isSystem or currentUser.permissions.contains(M) { … }
 //   projection MyOrg requires !currentUser.isSystem { … }
 //   query MyMemberships { }
 //   queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem { … }
@@ -1123,7 +1123,7 @@ export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.
 }
 // ord/dispatch.ts — the handler evaluates the gate
 if (!((currentUser.isSystem === true) || (currentUser.permissions).includes("d.close")))
-  throw new ForbiddenError("Forbidden: currentUser.isSystem || currentUser.permissions.contains(permissions.close)");
+  throw new ForbiddenError("Forbidden: currentUser.isSystem or currentUser.permissions.contains(permissions.close)");
 o.finish();
 ```
 == dotnet

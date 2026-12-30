@@ -21,7 +21,7 @@ export const PRINCIPAL_REF_MARK = "loomPrincipalRef";
  *  `on(e)` workflow subscription, timer tick) runs as — a principal with no
  *  claims, scoped to the triggering event's tenant, whose `causedBy` names the
  *  originating user for audit and logs only.  A gate that should admit a
- *  reactor says so: `requires currentUser.isSystem || …`.
+ *  reactor says so: `requires currentUser.isSystem or …`.
  *
  *  Not a `user { }` claim and never on the wire: every backend's request
  *  principal serializes exactly as before (`/auth/me` is unchanged). */

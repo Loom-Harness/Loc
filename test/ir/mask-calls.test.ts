@@ -19,7 +19,7 @@ const GATED: Record<string, string[]> = {
   "a derived member over parts": ["pay"],
   "the answer of a body that calls itself, stored": ["pay"],
   "what decides that a body calls itself": ["pay"],
-  "a call in the second operand of ||": ["pay"],
+  "a call in the second operand of or": ["pay"],
 };
 
 async function verdict(text: string, i: number): Promise<string | string[]> {

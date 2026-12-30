@@ -62,7 +62,7 @@ ensure<"aggregate">({
         ),
       ),
       ...(ctx.facts?.tenancyRegistry
-        ? [ctx.sibling!(enumDecl(`${host.name}${ctx.facts.tenancyRegistry}Kind`, ["X"]))]
+        ? [ctx.sibling!(enumDecl(`${host.name}${ctx.facts.tenancyRegistry.name}Kind`, ["X"]))]
         : []),
     ];
   },

@@ -231,8 +231,10 @@ describe("a compare with the caller's tenant", () => {
       { kind: "assign", value: e },
     ];
     const tenanted = {
-      tenancy: { registryName: "Org", claimField: "tenantId" },
-      subdomains: [{ contexts: [{ aggregates: [], valueObjects: [], workflows: [{ body }] }] }],
+      tenancy: { registryName: "Org", registryContext: "C", claimField: "tenantId" },
+      subdomains: [
+        { contexts: [{ name: "C", aggregates: [], valueObjects: [], workflows: [{ body }] }] },
+      ],
       uis: [],
     } as unknown as SystemIR;
     const view = claimAwareView(tenanted) as unknown as {

@@ -28,17 +28,17 @@ const codes = async (platform: string, filter: string): Promise<string[]> =>
 
 describe("parameter-only query conditions", () => {
   it("admits a null test on an optional parameter on node", async () => {
-    expect(await codes("node", "kind == null || this.kind == kind")).toEqual([]);
+    expect(await codes("node", "kind == null or this.kind == kind")).toEqual([]);
   });
 
   it("refuses it on a frozen backend", async () => {
-    expect(await codes("dotnet", "kind == null || this.kind == kind")).toContain(
+    expect(await codes("dotnet", "kind == null or this.kind == kind")).toContain(
       "loom.target-frozen-unsupported",
     );
   });
 
   it("still refuses a condition with no column and no parameter", async () => {
-    expect(await codes("node", '"a" == "a" || this.kind == kind')).toContain(
+    expect(await codes("node", '"a" == "a" or this.kind == kind')).toContain(
       "loom.retrieval-where-not-queryable",
     );
   });

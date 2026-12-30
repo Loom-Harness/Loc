@@ -136,9 +136,9 @@ export function bodyGroup(i, seed) {
     return weighted([
       [6, compare],
       [1, () => `${intExpr(d)} > ${intExpr(d)}`],
-      [1, () => kind("and", `(${boolExpr(d)} && ${boolExpr(d)})`)],
-      [1, () => kind("or", `(${boolExpr(d)} || ${boolExpr(d)})`)],
-      [0.5, () => `!(${boolExpr(d)})`],
+      [1, () => kind("and", `(${boolExpr(d)} and ${boolExpr(d)})`)],
+      [1, () => kind("or", `(${boolExpr(d)} or ${boolExpr(d)})`)],
+      [0.5, () => `not (${boolExpr(d)})`],
       [0.7, () => kind("function", `fb(${leaf(d)})`)],
       [1, () => {
         const l = fresh("a");

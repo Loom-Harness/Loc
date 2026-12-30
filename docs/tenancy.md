@@ -210,6 +210,12 @@ subdomain Core {
   (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
   (`loom.tenancy-block-duplicate`); the aggregate it names is the system's
   tenant registry.
+- Another context may declare an aggregate of the same name, which plays no part
+  in the tenancy. The registry is the one of the block's own subdomain; a
+  membership or a partnership is the one of the tenancy. Where the bare name
+  still means two, it is refused (`loom.ambiguous-name`), and the context says
+  which: `tenancy using Directory.Org`, `membership using People.Member(…)`. So is
+  the bare type of a claim, `user { tenantId: Org id }`: write `Directory.Org id`.
 - The claim is not part of the block: each backend deployable names it with
   `tenant: user.<claim>` (see [Surface](#surface)). The system-level line
   `tenancy by user.<claim> of <Registry>` is refused with
@@ -843,7 +849,7 @@ What the rule cannot be written into is refused (`loom.tenant-compare-unfollowed
 | Refused | Write |
 |---|---|
 | `Pick.of(a) == Pick.of(b)`: both sides call something | `let x = Pick.of(a)`, then `x == Pick.of(b)` |
-| `requires orgs.where(x => x != o).count() > 0`: inside a value a condition computes | `orgs.any(x => x != o)`, or `o != null && …` beside it |
+| `requires orgs.where(x => x != o).count() > 0`: inside a value a condition computes | `orgs.any(x => x != o)`, or `o != null and …` beside it |
 | `card.place == at`: value objects that hold a tenant | compare their fields |
 
 The rule is part of the model a live backend is emitted from, so a table, a document and a
@@ -927,7 +933,7 @@ null. The key is therefore a unique index, `(tenant_id, plan_id) NULLS NOT
 DISTINCT`, and the table has no primary key. A caller the
 workflow's header gate admits reads it only when that gate reads token
 permissions alone: `currentUser.permissions.contains(…)` of permissions no
-`roles { }` entry grants, joined by `&&` / `||`. With no gate, or a gate that
+`roles { }` entry grants, joined by `and` / `or`. With no gate, or a gate that
 reads anything else, nobody reads it: a role belongs to one tenant.
 
 ```ddd
@@ -1560,7 +1566,7 @@ context People has handlers {
   // unfold:
   //   query SearchOrgs { q: string? }
   //   criterion SearchOrgsMatch(q: string) of Org = this.name.toLower().contains(q.toLower())
-  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged requires !currentUser.isSystem {
+  //   queryHandler SearchOrgs(query: SearchOrgs): Org paged requires not currentUser.isSystem {
   //     let result = Org.all(SearchOrgsMatch(query.q ?? ""))
   //     return result
   //   }

@@ -276,6 +276,10 @@ export function renamed<S extends Contexts>(
       out.event = eventName(n.event, ((n.eventContext ?? n.context) as string | undefined) ?? here);
     if (typeof n.eventRef === "string")
       out.eventRef = eventName(n.eventRef, (n.eventContext as string | undefined) ?? here);
+    if (typeof n.registryName === "string" && typeof n.registryContext === "string") {
+      const name = names.ids.get(keyOf({ context: n.registryContext, name: n.registryName }));
+      if (name) out.registryTypeName = name;
+    }
     if (typeof n.eventType === "string" && typeof n.contextName === "string")
       out.eventType = eventName(n.eventType, n.contextName);
     if (Array.isArray(n.carries))

@@ -19,7 +19,7 @@ import {
 } from "langium";
 import { apiContexts } from "./api-subdomain.js";
 import { builtinDocumentOf, builtinsFor } from "./builtin-libraries.js";
-import { composedFor, projectNodes } from "./composed-roots.js";
+import { composedFor, projectNodes, projectSystemMembers } from "./composed-roots.js";
 import {
   type Aggregate,
   type EntityPart,
@@ -44,10 +44,12 @@ import {
   isWorkflow,
   type Model,
   type PayloadDecl,
+  type TenancyBlock,
   type Ui,
   type UiNotification,
 } from "./generated/ast.js";
 import { localDeclarations } from "./local-decl.js";
+import { ownSubdomainAggregates } from "./tenancy-scope.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 import { apisInScope } from "./ui-apis.js";
 
@@ -251,8 +253,13 @@ export class DddScopeProvider extends DefaultScopeProvider {
     // only in workflow create params): user fields are not globally
     // exported, so without this arm the cross-ref could never link — and with
     // it a user-field name stays out of scope everywhere else.  The `registry`
-    // slot needs no arm: aggregates are exported to the global scope by bare
-    // name (collectExportedSymbols below), so the default provider resolves it.
+    // is an aggregate of the block's own subdomain, in front of a namesake
+    // elsewhere.
+    if (context.container.$type === "TenancyBlock" && context.property === "registry") {
+      const block = context.container as TenancyBlock;
+      const own = ownSubdomainAggregates(block, projectSystemMembers(block));
+      return this.createScopeForNodes(own, super.getScope(context));
+    }
     if (context.container.$type === "TenantSource" && context.property === "claim") {
       const userBlock = projectNodes(context.container).filter(isUserBlock).head();
       if (!userBlock) return EMPTY_SCOPE;
@@ -399,6 +406,8 @@ const QUALIFIABLE_SLOTS = new Set([
   "OnDecl.event",
   "ProjectionOn.event",
   "Adapter.port",
+  "ExistsExpr.aggregate",
+  "TenancyBlock.registry",
 ]);
 
 /** A slot's scope with the two name rules of a declaration reference.  A bare

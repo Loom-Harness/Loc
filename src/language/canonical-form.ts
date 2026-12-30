@@ -75,8 +75,8 @@ const byName = (parts: string[]): string[] => [...parts].sort();
 
 /** The word of each operator, by its spelling in the grammar. */
 const OPERATOR: Record<BinaryChain["ops"][number], string> = {
-  "&&": "and",
-  "||": "or",
+  and: "and",
+  or: "or",
   "??": "else",
   "==": "eq",
   "!=": "ne",
@@ -90,7 +90,7 @@ const OPERATOR: Record<BinaryChain["ops"][number], string> = {
   "/": "div",
   "%": "mod",
 };
-const PREFIX: Record<UnaryExpr["op"], string> = { "!": "not", "-": "neg" };
+const PREFIX: Record<UnaryExpr["op"], string> = { not: "not", "-": "neg" };
 type Forms<N extends { $type: string }> = {
   [T in N["$type"]]: (n: Extract<N, { $type: T }>) => string;
 };

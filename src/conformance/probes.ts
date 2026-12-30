@@ -59,6 +59,7 @@ import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
+import { isBoundAggregate, isRegistry } from "../ir/util/tenancy-registry.js";
 import { tenantField } from "../ir/util/tenant-field.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
@@ -81,6 +82,13 @@ import {
   type Want,
 } from "./eval.js";
 import { isMarker, resalted, runText, runTextLike } from "./run-text.js";
+
+/** A term of an `and` list; grouped, so it reads the same alone and joined. */
+const printWant = (w: Want): string => {
+  const text = printGateExpr(w.expr);
+  if (!w.want) return `not (${text})`;
+  return w.expr.kind === "binary" ? `(${text})` : text;
+};
 
 // ── The probe language ──────────────────────────────────────────────────────
 
@@ -754,7 +762,7 @@ class Generator {
     }
     if (!found) {
       throw new NotDerivable(
-        `no claim values satisfy ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+        `no claim values satisfy ${wants.map((w) => printWant(w)).join(" and ")}`,
       );
     }
     const claims: Record<string, unknown> = { ...base };
@@ -806,7 +814,7 @@ class Generator {
     };
     const unsatisfied = () =>
       new NotDerivable(
-        `no member of any role satisfies ${wants.map((w) => `${w.want ? "" : "not "}${printGateExpr(w.expr)}`).join(" and ")}`,
+        `no member of any role satisfies ${wants.map((w) => printWant(w)).join(" and ")}`,
       );
     const token = onToken.length > 0 ? solveFor(onToken, { [PRINCIPAL_ROLE]: null }) : {};
     if (!token) throw unsatisfied();
@@ -895,7 +903,10 @@ class Generator {
       (r) =>
         !r.part &&
         required.has(r.field) &&
-        !(this.membership && r.target === this.a.sys.tenancy?.registryName),
+        !(
+          this.membership &&
+          isRegistry(this.a.sys.tenancy, r.targetContext ?? create.owner.context, r.target)
+        ),
     );
   }
 
@@ -1072,6 +1083,11 @@ class Generator {
     );
   }
 
+  private isMembership(context: string | undefined, aggregate: string | undefined): boolean {
+    if (context === undefined || aggregate === undefined) return false;
+    return isBoundAggregate(this.membership, { name: context }, { name: aggregate });
+  }
+
   // ── seeding ──
 
   /** The steps creating a row of `aggregate` as `principal`, with its
@@ -1079,7 +1095,8 @@ class Generator {
   private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
     // Under membership a registry row a member can reach is its own tenant, which
     // the setup steps found.
-    if (this.membership && aggregate === this.a.sys.tenancy?.registryName) {
+    const home = this.entries.find((e) => e.owner.aggregate === aggregate)?.owner.context;
+    if (this.membership && isRegistry(this.a.sys.tenancy, home, aggregate)) {
       const { body, markers } = this.founding("A");
       return { steps: [], idVar: "org:A", markers, body };
     }
@@ -1128,7 +1145,7 @@ class Generator {
     for (const value of Object.values(body)) {
       if (typeof value === "string" && isMarker(value)) markers.push(value);
     }
-    if (aggregate === this.membership?.aggregate.name) {
+    if (this.membership && this.isMembership(home, aggregate)) {
       // An invite: the e-mail is optional on the wire and required by the rule.
       const address = `invite-${name}-{{run}}@probe.example`;
       body[this.membership.bind.emailField] = address;
@@ -1345,7 +1362,7 @@ class Generator {
               // the membership.
               ...(!this.isPaged(entry) ||
               (this.membership &&
-                (stance === "registry" || aggName === this.membership.aggregate.name))
+                (stance === "registry" || this.isMembership(entry.owner.context, aggName)))
                 ? []
                 : [{ kind: "json", pointer: "/total", value: 0 } as const]),
             ],
@@ -2316,7 +2333,7 @@ class Generator {
       if (v === undefined) throw new NotDerivable(`no sample value for ${field}`);
       body[field] = v;
     }
-    if (this.membership && entry.owner.aggregate === this.membership.aggregate.name) {
+    if (this.membership && this.isMembership(entry.owner.context, entry.owner.aggregate)) {
       if (entry.kind === "create") {
         body[this.membership.bind.emailField] = `invite-${name}-{{run}}@probe.example`;
       }

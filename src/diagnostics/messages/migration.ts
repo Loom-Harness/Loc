@@ -394,7 +394,7 @@ export const messages = {
     `\`requires ${p.gate}\`.  A seed runs as the system principal (no request user: every claim is ` +
     `absent, \`currentUser.isSystem\` is true), and the gate never admits that one, so the app ` +
     `would refuse its own row at first boot.  Admit it in the gate, ` +
-    `\`requires currentUser.isSystem || ${p.gate}\`, or write the row past the \`create\` with ` +
+    `\`requires currentUser.isSystem or ${p.gate}\`, or write the row past the \`create\` with ` +
     `\`seed … raw\`.`,
   "loom.seed-raw-non-literal-column": (p: { aggregate: unknown; name: unknown; value: unknown }) =>
     `seed raw '${p.aggregate}.${p.name}': a raw-seed column must be a scalar / enum / id ` +

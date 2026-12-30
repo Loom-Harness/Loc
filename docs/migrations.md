@@ -748,7 +748,7 @@ through `execute/1` — so its expression is limited to what
 | enum value | its stored text |
 | a sibling scalar field (primitive / enum / `X id`) | the quoted column |
 | `( … )`, unary `-` / `!` | the same, `!` as `NOT` |
-| `+ - * / %`, comparisons, `&&` / `\|\|` | SQL operators. String `+` is `\|\|`, `int / int` is cast to `numeric`, and `== null` / `!= null` is `IS [NOT] NULL` |
+| `+ - * / %`, comparisons, `and` / `or` | SQL operators. String `+` is `\|\|`, `int / int` is cast to `numeric`, and `== null` / `!= null` is `IS [NOT] NULL` |
 | `c ? a : b`, `a ?? b` | `CASE WHEN … THEN … ELSE … END` |
 | `datetime ± days/hours/minutes(n)` | `make_interval(…)` arithmetic |
 

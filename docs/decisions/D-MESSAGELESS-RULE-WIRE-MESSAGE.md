@@ -16,7 +16,7 @@ message does the wire carry?
 pattern)` (`src/generator/zod-refine.ts` — "Code is not in the expected
 format", "Amount must be at least 1") for a shape node chains natively, and
 node's refine default (`Invariant violated: <src>`) for a conjunction node does
-not chain (`email.matches(r) && email.length <= 120`). Wire parity, and the
+not chain (`email.matches(r) and email.length <= 120`). Wire parity, and the
 regex never leaves the server. No `errors[].code` is attached — node attaches
 none for a message-less rule, and the code is the i18n key of AUTHORED text.
 

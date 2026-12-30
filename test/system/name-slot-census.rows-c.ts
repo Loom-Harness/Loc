@@ -330,6 +330,13 @@ system S {
   "TemplateStr.strings": {
     free: "literal text segments of a template string; text, not a name",
   },
+  "TenancyEntry.context": {
+    resolves: "loom.tenancy-entry-unknown-aggregate",
+    fixture: fx(
+      `system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org { partnership using Nowhere.T() } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } } }`,
+      "Nowhere",
+    ),
+  },
   "TenancyEntry.kind": {
     resolves: "loom.tenancy-entry-kind",
     fixture: fx(

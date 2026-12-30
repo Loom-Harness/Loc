@@ -365,7 +365,7 @@ const TS_RESERVED_SRC = `
         valueObject Span {
           yield: int
           label: string
-          function within(new: int, default: int): bool = new <= yield && default >= 0
+          function within(new: int, default: int): bool = new <= yield and default >= 0
         }
 
         criterion InClass(class: string) of Thing = this.class == class
@@ -392,7 +392,7 @@ const TS_RESERVED_SRC = `
           invariant new >= 0
         }
 
-        criterion ThingsByClass(class: string, new: int) of Thing = this.class == class && this.new >= new
+        criterion ThingsByClass(class: string, new: int) of Thing = this.class == class and this.new >= new
         query ListByClass { class: string  new: int }
         queryHandler ListByClass(q: ListByClass): Thing[] {
           let r = Thing.all(ThingsByClass(q.class, q.new))

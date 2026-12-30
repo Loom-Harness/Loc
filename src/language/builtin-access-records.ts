@@ -16,21 +16,20 @@
 // read gate (`policy { read AccessRecord requires … }`).
 
 import { projectSystemMembers } from "./composed-roots.js";
-import { type BoundedContext, isAggregate, isPolicyDecl } from "./generated/ast.js";
-import { tenancyDecls, tenancyOf } from "./tenancy-scope.js";
+import { type BoundedContext, isPolicyDecl } from "./generated/ast.js";
+import { boundDecl, tenancyDecls, tenancyOf } from "./tenancy-scope.js";
 
-/** The registry of the tenancy `ctx` belongs to, as its `tenancy using` block
- *  spells it. */
-function registryName(ctx: BoundedContext): string | undefined {
-  return tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx)))?.registry || undefined;
+/** The name of the registry of the tenancy `ctx` belongs to, where `ctx` declares it. */
+function ownRegistry(ctx: BoundedContext): string | undefined {
+  const bound = boundDecl(tenancyOf(ctx, tenancyDecls(projectSystemMembers(ctx))), "registry");
+  return bound?.context === ctx.name ? bound.name : undefined;
 }
 
 /** Does `ctx` hold the tenancy registry and its read rung, so a caller may
  *  switch into a foreign tenant and the switch is recorded here? */
 export function recordsAccess(ctx: BoundedContext): boolean {
-  const registry = registryName(ctx);
+  const registry = ownRegistry(ctx);
   if (!registry) return false;
-  if (!ctx.members.some((m) => isAggregate(m) && m.name === registry)) return false;
   return ctx.members.some(
     (m) =>
       isPolicyDecl(m) &&

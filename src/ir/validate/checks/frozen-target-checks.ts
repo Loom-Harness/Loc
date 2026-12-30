@@ -110,7 +110,6 @@ import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../../util/channels.js";
 import { isListPlusItem } from "../../util/collection-op-site.js";
 import { containmentsOfPart } from "../../util/containment-parent.js";
-import { registryContextName } from "../../util/current-tenant.js";
 import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { eventHomes, eventKey, eventsByKey } from "../../util/event-key.js";
@@ -127,6 +126,7 @@ import { routedPagedRun } from "../../util/routed-handler.js";
 import { tenancySlot } from "../../util/row-scope.js";
 import { type SessionEffect, sessionEffectHosts } from "../../util/session-effects.js";
 import { isPrincipalRoleRead } from "../../util/system-principal.js";
+import { registryOf } from "../../util/tenancy-registry.js";
 import { bodyUsesPrimitive } from "../../util/uses-primitive.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkExprDeep, walkStmtsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -356,13 +356,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     // The registry rung lets a caller switch into a foreign tenant, and every such
     // switch writes the built-in `AccessRecord`, which only a live backend serves.
     backend: (ctx, sys) => {
-      if (ctx.name !== registryContextName(sys) || !switchLeavesHomeTenant(sys)) return [];
-      const registry = sys.tenancy?.registryName as string;
+      const found = registryOf(sys);
+      if (!found || ctx.name !== found.context.name || !switchLeavesHomeTenant(sys)) return [];
+      const registry = found.aggregate.name;
       return [
         {
           what: `the registry rung on '${registry}' (it writes the built-in AccessRecord)`,
           source: `${ctx.name}/${registry}`,
-          origin: ctx.aggregates.find((a) => a.name === registry)?.origin,
+          origin: found.aggregate.origin,
         },
       ];
     },

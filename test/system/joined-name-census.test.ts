@@ -28,7 +28,13 @@ const ALLOWED: Record<string, { n: number; why: string }> = {
     n: 1,
     why: "the one place that says what an event is declared as",
   },
-  "src/ir/enrich/mask-flow.ts": { n: 1, why: "`<resource>.<operation>`, a call outside the model" },
+  // An event's name reaches the second split only where no scope knows it, and then a match
+  // can only hide more.
+  "src/ir/enrich/mask-flow.ts": {
+    n: 2,
+    why: "`<resource>.<operation>`, a call outside the model; `<Context>.<Name>` of an owner",
+  },
+  "src/ir/lower/lower-types.ts": { n: 1, why: "a macro's reference, as it is written" },
   "src/ir/plan/called-operations.ts": { n: 1, why: "`<part>.<operation>` of one aggregate" },
   "src/ir/plan/long-surface.ts": { n: 1, why: "a place in a message, by its last segment" },
   "src/ir/plan/page-calls.ts": { n: 1, why: "`can <api>.<operation>`, as a page spells it" },

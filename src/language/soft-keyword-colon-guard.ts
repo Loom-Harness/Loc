@@ -28,7 +28,7 @@
 // first never saw it.
 //
 // The same shape appears one layer down in `TypeRef`, whose union / carrier
-// words (`or`, `option`, `paged`, `envelope`) are trailing too — `title:
+// words (`option`, `paged`, `envelope`) are trailing too — `title:
 // string` + `option: string` swallows identically — and in the `check … `
 // / `invariant …` **`message "…"`** clause.
 //
@@ -89,8 +89,7 @@ export const GUARDED_SOFT_KEYWORDS: readonly string[] = [
   "managed",
   "secret",
   "token",
-  // TypeRef suffixes / union: `email: string or int`, `rows: Row paged`
-  "or",
+  // TypeRef suffix: `rows: Row paged`
   "paged",
   // Property trailing clauses: `qty: int provenanced`, `ssn: string
   // sensitive(pii)`, `salary: money mask unless …`, `qty: int check qty > 0`
