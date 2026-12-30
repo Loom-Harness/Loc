@@ -16,11 +16,18 @@ system Todo {
       event TaskReopened  { task: Task id, at: datetime }
       event ProjectArchived { project: Project id, at: datetime }
 
-      aggregate Project is optimisticallyConcurrent, has crud {
+      aggregate Project is optimisticallyConcurrent {
         name: string
         description: string?
-        immutable archived: bool
+        archived: bool = false
         managed createdAt: datetime
+
+        create(name: string, description: string?) {
+          name := name
+          description := description
+        }
+        operation update(name: string, description: string?) { patch(name, description) }
+        destroy {}
 
         invariant name.length > 0
         derived display: string = name
@@ -38,15 +45,27 @@ system Todo {
 
       criterion ProjectsActive of Project = this.archived == false
 
-      aggregate Task is optimisticallyConcurrent, has crud {
+      aggregate Task is optimisticallyConcurrent {
         project: Project id
         title: string
-        immutable status: Status
+        status: Status = Open
         priority: Priority
         due: datetime?
         notes: string?
         managed createdAt: datetime
         completedAt: datetime?
+
+        create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
+          project := project
+          title := title
+          priority := priority
+          due := due
+          notes := notes
+        }
+        operation update(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
+          patch(project, title, priority, due, notes)
+        }
+        destroy {}
 
         invariant title.length > 0
         derived display: string = title
@@ -77,7 +96,7 @@ system Todo {
           // compiles the .ddd fine but emits a test that fails `tsc`
           // (build-journal Friction #4). Omit managed fields from `.create()`.
           let t = Task.create(project: "00000000-0000-0000-0000-000000000001",
-                                title: "ship it", status: Open, priority: High)
+                                title: "ship it", priority: High)
           t.complete()
           expect(t.status).toBe(Done)
           t.reopen()

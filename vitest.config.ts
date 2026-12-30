@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { stretchLimitsPlugin } from "./test/_helpers/stretch-limits.ts";
 import WeightedShardSequencer from "./test/_helpers/weighted-shard-sequencer.ts";
 
 // ── Why the suite is split into projects ─────────────────────────────────────
@@ -97,6 +98,8 @@ const EXCLUDE = ["**/node_modules/**", "test/fixtures/**"];
 // file — three copies of the suite, verified: `vitest list --filesOnly
 // --project mocked` counted all 1,889 files until the root include went.
 export default defineConfig({
+  // Off unless LOOM_STRETCH_LIMITS is set, as the coverage run does.
+  plugins: [stretchLimitsPlugin()],
   // `~/` is the generated node project's root alias; kit sources import through
   // it, so their tests resolve it to the kit tree.
   resolve: {

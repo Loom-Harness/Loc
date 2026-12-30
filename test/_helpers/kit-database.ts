@@ -4,6 +4,7 @@
 
 interface Kit {
   awaitDatabase: unknown;
+  loggedText: unknown;
   DatabaseUnavailable: new (cause: unknown) => Error;
 }
 
@@ -14,8 +15,13 @@ export async function kitDatabase(): Promise<Kit> {
   return {
     ...(await load("await-database")),
     ...(await load("obs/database")),
+    ...(await load("obs/quiet")),
   } as Kit;
 }
+
+/** The generated module's own reading of a broker message, for a test that cuts one
+ *  transport out of it. */
+export const envelopeIn = (text: string): unknown => JSON.parse(text);
 
 /** What a delivery fails with while its database is away. */
 export async function databaseAway(): Promise<Error> {

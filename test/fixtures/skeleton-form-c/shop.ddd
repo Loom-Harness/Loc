@@ -9,11 +9,22 @@ system Shop {
   auth { enforcement: opt  oidc { issuer: env("OIDC_ISSUER")  clientId: env("OIDC_CLIENT_ID")  audience: env("OIDC_AUDIENCE") } }
   subdomain S {
     context Desk has handlers {
-      aggregate Invoice is optimisticallyConcurrent, has crud {
+      aggregate Invoice is optimisticallyConcurrent {
         title: string
-        immutable amountDue: int
+        amountDue: int
         invariant amountNotNegative: amountDue >= 0
         operation writeOff() requires currentUser.role == agent { amountDue := 0 }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, amountDue: int) {
+          title := title
+          amountDue := amountDue
+        }
+
+        destroy {}
       }
     }
   }

@@ -21,15 +21,17 @@
 //   dedupe        a redelivered row applies once             → the inbox claim
 //   failing fold  a fold that failed leaves its event owed    → the propagated failure
 //   unsayable     a failure whose text a row cannot hold
-//                 parks like any other                       → failureText
+//                 parks like any other                       → letterText
 //   unrouted      an event its broker has no queue for waits,
 //                 spending no attempt; later rows of its key
 //                 wait too, everything else goes out         → UnroutedEventError
 //   undestined    a row written before the delivery columns
-//                 parks                                      → parkUndestinedSql
+//                 parks                                      → parkUndeliverableSql
 //   older shape   a row whose event lacks a required field,
-//                 or is declared no more, parks at once and is not
-//                 applied; a field with a default reads it   → reviveRelayed
+//                 parks at once and is not applied; a field
+//                 with a default reads it                    → reviveRelayed
+//   undelivered   a row of an event declared no more waits, unspent,
+//                 for a version that has it, then parks      → parkUndeliverableSql
 //   end-commit    a workflow's writes, state row and outbox
 //                 rows commit together; when its one commit
 //                 fails after its earlier writes ran, nothing
@@ -214,7 +216,7 @@ export async function run() {
     await until("unsayable parked", async () => (await said()).length === 1, 10000);
     const [why] = await said();
     check("unsayable: a failure whose text a row cannot hold spends its attempts and parks",
-      why?.attempts === 3 && why.last_error.startsWith("a  byte") && why.last_error.length === 2000, why && { ...why, last_error: why.last_error.slice(0, 20) });
+      why?.attempts === 3 && why.last_error === "Error; the log has its text", why);
 
     // unrouted: the fold's rows find no queue; the workflow's of the same events do.
     stopRelays();
@@ -227,7 +229,7 @@ export async function run() {
     const held = await q("select attempts, dead_at, next_attempt_at, last_error from d.__outbox where order_key = '" + u + "' and dispatched_at is null order by position");
     check("unrouted: an event no queue takes waits without an attempt, with its key's later rows, and the others go out",
       (await entries(u)).join() === "u1,u2" && held.length === 2 && held.every((r) => r.attempts === 0 && r.dead_at === null) &&
-        held[0].last_error === "no queue is bound" && held[0].next_attempt_at !== null && held[1].next_attempt_at === null,
+        held[0].last_error === "no queue is bound for the event" && held[0].next_attempt_at !== null && held[1].next_attempt_at === null,
       { entries: await entries(u), held });
     noQueueFor = undefined;
     await until("u folded", async () => (await pendingFor(FOLD)) === 0);
@@ -251,7 +253,7 @@ export async function run() {
     await q("update d.__outbox set type = 'Ledger.Sent' where order_key = '" + gone + "'");
     relay();
     const parkedOf = async (id) => (await q("select last_error from d.__outbox where order_key = '" + id + "' and dead_at is not null")).map((r) => r.last_error);
-    await until("old parked", async () => (await parkedOf(old)).length === 2 && (await parkedOf(gone)).length === 2);
+    await until("old parked", async () => (await parkedOf(old)).length === 2);
     const seen = async (id) => call("GET", "/api/projections/trail/" + id).then((t) => t.seen, () => null);
     check("older shape: an event without a required field parks, and no listener applies it",
       (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Ledger.Posted has no 'label'")) &&
@@ -259,9 +261,13 @@ export async function run() {
       { parked: await parkedOf(old), trail: await seen(old), entries: await entries(old) });
     const tries = (await q("select max(attempts)::int as n from d.__outbox where order_key = '" + old + "' and dead_at is not null"))[0].n;
     check("older shape: a stored event that does not decode parks at its first try", tries === 1, tries);
-    const goneTries = (await q("select min(attempts)::int as n from d.__outbox where order_key = '" + gone + "'"))[0].n;
-    check("no destination: an event this app has no listener for is tried again, as a newer version beside it may have one, then parks",
-      (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("no destination: this app has no 'Ledger/") && e.endsWith("for Ledger.Sent")) && goneTries === 3, { parked: await parkedOf(gone), goneTries });
+    const waiting = await q("select attempts, dead_at from d.__outbox where order_key = '" + gone + "'");
+    check("undelivered: an event this app has no listener for waits, unspent, as a newer version beside it may have one",
+      waiting.length === 2 && waiting.every((r) => r.attempts === 0 && r.dead_at === null), waiting);
+    await q("update d.__outbox set occurred_at = now() - interval '61 minutes' where order_key = '" + gone + "'");
+    await until("gone parked", async () => (await parkedOf(gone)).length === 2, 5000);
+    check("undelivered: after an hour it parks, and says why",
+      (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("no destination: this app has no 'Ledger/") && e.endsWith("for Ledger.Sent")), await parkedOf(gone));
     const via = async () => call("GET", "/api/projections/openings/" + journal).then((o) => o.via, () => null);
     await until("opened", async () => (await via()) !== null);
     check("older shape: a field added with a default reads it", (await via()) === "web", { via: await via(), outbox: await q("select last_error from d.__outbox where type = 'Ledger.Opened'") });

@@ -32,9 +32,12 @@ const shop = ({
   user { id: guid  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales { context Orders has handlers {
-    aggregate Order is optimisticallyConcurrent has crud {
+    aggregate Order is optimisticallyConcurrent {
       code: string
-      immutable paidAt: string = ""
+      paidAt: string = ""
+      create(code: string) { code := code }
+      operation update(code: string) { patch(code) }
+      destroy {}
       operation close() { }
       ${operation ?? 'internal operation markPaid(at: string) when paidAt == "" { paidAt := at }'}
     }

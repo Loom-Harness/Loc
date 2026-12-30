@@ -15,11 +15,11 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import { directParentName } from "../util/containment-parent.js";
 import { isTphBase, isTphConcrete, tableOwnerName } from "../util/inheritance.js";
 import { valueCollectionsFor } from "../util/value-collections.js";
 import { eventLogTable } from "./event-log.js";
 import { foldParts } from "./fold-parts.js";
+import { partKeys } from "./part-keys.js";
 
 /** The declaration whose rows a table holds. */
 export type TableHolder =
@@ -46,9 +46,9 @@ export interface PersistedTable {
     | "projection"
     | "event-log";
   readonly holder: TableHolder;
-  /** The table whose rows these belong to, on a part's, a join and a value list's
-   *  table. */
-  readonly parentTable?: string;
+  /** The tables whose rows these belong to, on a part's, a join and a value list's
+   *  table, in the order of the row's keys to them. */
+  readonly parentTables?: readonly string[];
   /** Source span of the declaration, when lowering captured one. */
   readonly origin?: OriginRef;
 }
@@ -84,14 +84,15 @@ export function persistedTablesOf(ctx: EnrichedBoundedContextIR): PersistedTable
     if (isTphBase(agg, pool)) continue;
     if ((agg.savingShape ?? "relational") !== "relational") continue;
     for (const part of agg.parts) {
-      const parent = directParentName(agg, part.name, agg.name);
       out.push({
         ...of,
         table: tableNameFor(part.name),
         owner: `entity '${part.name}' of aggregate '${agg.name}'`,
         declaredName: part.name,
         kind: "part",
-        parentTable: parent === agg.name ? root : tableNameFor(parent),
+        parentTables: partKeys(agg, part.name, tableOwnerName(agg, pool)).owners.map((o) =>
+          tableNameFor(o.references),
+        ),
       });
     }
     for (const assoc of agg.associations) {
@@ -101,7 +102,7 @@ export function persistedTablesOf(ctx: EnrichedBoundedContextIR): PersistedTable
         owner: `the join table of '${agg.name}.${assoc.fieldName}'`,
         declaredName: `${agg.name}.${assoc.fieldName}`,
         kind: "join",
-        parentTable: root,
+        parentTables: [root],
       });
     }
     for (const owner of [agg, ...agg.parts]) {
@@ -112,7 +113,7 @@ export function persistedTablesOf(ctx: EnrichedBoundedContextIR): PersistedTable
           owner: `the value-collection table of '${owner.name}.${vc.fieldName}'`,
           declaredName: `${owner.name}.${vc.fieldName}`,
           kind: "value-collection",
-          parentTable: owner === agg ? root : tableNameFor(owner.name),
+          parentTables: [owner === agg ? root : tableNameFor(owner.name)],
         });
       }
     }

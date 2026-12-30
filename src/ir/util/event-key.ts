@@ -18,7 +18,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { mergedFrom } from "./merge-contexts.js";
-import { declaredEvent, qualifiedEvent } from "./view-names.js";
+import { qualifiedEvent } from "./view-names.js";
 
 /** `<Context>.<Event>`. */
 export const eventKey = qualifiedEvent;
@@ -63,12 +63,12 @@ function heardByWorkflow(wf: WorkflowIR): HeardEvent[] {
   ];
 }
 
-const reacted = (ctx: BoundedContextIR): HeardEvent[] =>
+const reacted = (ctx: Pick<BoundedContextIR, "workflows">): HeardEvent[] =>
   (ctx.workflows ?? []).flatMap(heardByWorkflow);
 
 /** Every event a listener of `ctx` hears, as it names it: reactors, event-started
  *  `create`s and projection folds. */
-export const heardIn = (ctx: BoundedContextIR): HeardEvent[] => [
+export const heardIn = (ctx: Pick<BoundedContextIR, "workflows" | "projections">): HeardEvent[] => [
   ...reacted(ctx),
   ...(ctx.projections ?? []).flatMap((p) => p.handlers),
 ];
@@ -94,21 +94,6 @@ export const carriedKeys = (
 /** Every event of `contexts`, by key. */
 export const eventsByKey = (contexts: readonly BoundedContextIR[]): Map<string, EventIR> =>
   new Map(contexts.flatMap((c) => c.events.map((e) => [eventKey(c.name, e.name), e] as const)));
-
-/** The hosted contexts that declare an event `name`, in declaration order.  A
- *  timer's `for:` takes a bare name only, so this is a search by name: one answer
- *  is the event it means, and two are refused (`loom.timer-event-shape`).
- *  Two of one declared name are two, whatever the phase calls them. */
-export const hostedDeclarers = (
-  name: string,
-  subdomains: readonly SystemIR["subdomains"][number][],
-  deployables: readonly Pick<DeployableIR, "contextNames">[],
-): string[] =>
-  subdomains
-    .flatMap((s) => s.contexts)
-    .filter((c) => c.events.some((e) => declaredEvent(e.name) === declaredEvent(name)))
-    .map((c) => c.name)
-    .filter((c) => deployables.some((d) => d.contextNames.includes(c)));
 
 /** The uis whose browsers hear `dep`: those it serves itself, and those of a
  *  frontend that targets it. */

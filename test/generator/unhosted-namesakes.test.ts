@@ -18,18 +18,25 @@ import { withHostedNamesakes, withNamesakeContext } from "../_helpers/namesake-c
 
 const CORPUS = path.resolve(__dirname, "../fixtures/corpus");
 
-/** Models whose events, tenants and references cross contexts, and whose tenancy
- *  binds a registry, a membership and a partnership. */
+/** Models whose events, tenants, references, reads and api calls cross contexts, and
+ *  whose tenancy binds a registry, a membership and a partnership. */
 const FIXTURES = [
+  "api-call",
+  "change-audited",
   "event-org",
   "fold-operating-org",
+  "listener-cause",
   "mask-lookups",
+  "scaffold-get",
   "tenancy-registry-split",
   "tenant-links-sharing",
   "tenant-membership",
   "timer-each-tenant",
   "workflow-instance-tenancy",
   "workflow-state-references",
+  // Pages that name an aggregate, its forms, their links and a browser test.
+  "../../../examples/quickstart",
+  "../../../web/src/examples/sales-system",
 ];
 
 /** The code of every deployable.  Docs, contracts and migrations list the extra

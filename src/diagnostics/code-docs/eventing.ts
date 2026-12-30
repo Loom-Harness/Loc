@@ -24,6 +24,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
   "loom.applier-on-non-event-sourced":
     "06-behavior-and-statements.md#applye-event--the-event-sourcing-fold",
+  "loom.listener-letters-unlisted": "10-repositories-and-queries.md#the-built-in-deadletter",
   "loom.listener-at-most-once": "13-workflows.md#one-event--the-event-reactor",
   "loom.event-key-optional": "13-workflows.md#one-event--the-event-reactor",
   "loom.correlation-type-mismatch": "13-workflows.md#one-event--the-event-reactor",

@@ -3,7 +3,7 @@
 // can pull them from a single import.
 
 export { checkIconOnlyButtonName, checkImageAltText, checkThemeContrast } from "./a11y.js";
-export { checkClaimTypeNames, checkExistsNames } from "./ambiguous-names.js";
+export { checkClaimTypeNames, checkExistsNames, checkUiIdNames } from "./ambiguous-names.js";
 export { checkApiRoutes } from "./api-routes.js";
 export { checkAuthBlock } from "./auth.js";
 export { checkBindingLayout } from "./binding-layout.js";
@@ -50,6 +50,7 @@ export { checkGenericCarriers, checkSelfType } from "./generics.js";
 export { checkHandlerBodies } from "./handlers.js";
 export { checkHostedRecords } from "./hosted-records.js";
 export { checkUserVisibleConcat } from "./i18n-strings.js";
+export { checkImmutableFields } from "./immutable-fields.js";
 export { checkInheritance } from "./inheritance.js";
 export { checkLetAnnotations } from "./let-annotation.js";
 export { checkLetRebindings } from "./let-rebinding.js";

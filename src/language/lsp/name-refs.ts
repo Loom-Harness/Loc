@@ -8,7 +8,7 @@
 // here, so one resolution decides both.
 // ---------------------------------------------------------------------------
 
-import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
+import { type AstNode, AstUtils, type CstNode, CstUtils, GrammarUtils } from "langium";
 import { lookupMacro } from "../../macros/registry.js";
 import { termKey } from "../../util/naming.js";
 import { catalogueEntry, grantedPermission } from "../catalogue.js";
@@ -16,6 +16,7 @@ import { projectNodes } from "../composed-roots.js";
 import {
   isAggregate,
   isApi,
+  isBoundedContext,
   isBuilderCall,
   isCallArg,
   isCriterion,
@@ -119,6 +120,11 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
   };
   const at = (node: AstNode, property: string, index?: number): CstNode | undefined =>
     GrammarUtils.findNodeForProperty(node.$cstNode, property, index);
+  const home = AstUtils.getContainerOfType(target, isBoundedContext)?.name;
+  // `Name` or `Context.Name`, of which only the name is rewritten.
+  const names = (written: string): boolean => written === name || written === `${home}.${name}`;
+  const nameIn = (cst: CstNode | undefined): CstNode | undefined =>
+    cst && CstUtils.flattenCst(cst).toArray().at(-1);
 
   for (const node of AstUtils.streamAllContents(root)) {
     if (!node.$cstNode) continue; // macro-written: no source token
@@ -132,10 +138,10 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
         const kinds = [param.of].flat() as string[];
         const types = kinds.map((k) => (isCatalogueKind(k) ? `${k}Decl` : k));
         if (!types.includes(target.$type)) continue;
-        if (isMacroArgRef(arg.value) && arg.value.ref === name) push(at(arg.value, "ref"));
+        if (isMacroArgRef(arg.value) && names(arg.value.ref)) push(nameIn(at(arg.value, "ref")));
         if (isMacroArgRefList(arg.value)) {
           arg.value.refs.forEach((r, i) => {
-            if (r === name) push(at(arg.value, "refs", i));
+            if (names(r)) push(nameIn(at(arg.value, "refs", i)));
           });
         }
       }

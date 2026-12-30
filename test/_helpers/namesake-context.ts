@@ -10,30 +10,77 @@ const blank = (s: string): string =>
  *  namesake or the last one. */
 export type NamesakesAt = "first" | "last";
 
+/** Where the block that opens after `from` ends. */
+function blockEnd(text: string, from: number): number {
+  let at = text.indexOf("{", from);
+  for (let depth = 0; at >= 0 && at < text.length; at++) {
+    if (text[at] === "{") depth++;
+    else if (text[at] === "}" && --depth === 0) return at;
+  }
+  return text.length;
+}
+
+/** The types a ui or a component names: every `X id`, those of a parameter
+ *  list, and the arms of a `match`. */
+function uiTypes(text: string): { at: number; name: string }[] {
+  const typed = (from: number, part: string, pattern: RegExp) =>
+    [...part.matchAll(pattern)].map((m) => ({ at: from + m.index + m[0].length, name: m[1]! }));
+  return [...text.matchAll(/\b(?:ui|component)\s+[A-Z]\w*/g)].flatMap((block) => {
+    const body = text.slice(block.index, blockEnd(text, block.index));
+    return [
+      ...typed(block.index, body, /:\s*(?=([A-Z]\w*)\s+id\b)/g),
+      ...typed(block.index, body, /\baction\(\s*(?=([A-Z]\w*)\))/g),
+      // An arm of a `match` over an answer.
+      ...typed(block.index, body, /(?<![\w.])(?=([A-Z]\w*)\s+[a-z]\w*\s*=>\s*\{)/g),
+      ...[...body.matchAll(/\b(?:page|component|action|function)\s+\w+\s*\(([^)]*)\)/g)].flatMap(
+        (head) => typed(block.index + head.index, head[0], /:\s*(?=([A-Z]\w*))/g),
+      ),
+    ];
+  });
+}
+
 /** `source` with the names that stand outside every context written with theirs, which
  *  a namesake asks for (`loom.ambiguous-name`): the types of the claims, the
- *  aggregates `membership using` and `partnership using` bind, and those of another
- *  context an `exists` quantifies.  The registry of
+ *  aggregates `membership using` and `partnership using` bind, those of another
+ *  context an `exists` quantifies, the event a timer fires, the read a route of an api
+ *  answers, and the types of a ui.  The registry of
  *  `tenancy using` is found in its own subdomain, and stays bare. */
 function qualified(source: string): string {
   const text = blank(source);
   const contextAt = (at: number): string | undefined =>
     [...text.slice(0, at).matchAll(/\bcontext\s+(\w+)/g)].at(-1)?.[1];
   const homeOf = (name: string): string | undefined =>
-    contextAt(new RegExp(`\\b(?:aggregate|enum|valueObject)\\s+${name}\\b`).exec(text)?.index ?? 0);
+    contextAt(
+      new RegExp(`\\b(?:aggregate|enum|event|valueObject)\\s+${name}\\b`).exec(text)?.index ?? 0,
+    );
   const user = /\buser\s*\{/.exec(text);
   const claims: [number, number] = user ? [user.index, text.indexOf("}", user.index)] : [0, 0];
   const cuts = [
     ...[...text.matchAll(/\b(?:membership|partnership) using (?=([A-Z]\w*)\s*(?:\(|\}))/g)].map(
       (m) => ({ at: m.index + m[0].length, name: m[1]! }),
     ),
+    ...[...text.matchAll(/\btimerSource\s+\w+\s*\{[^}]*?\bfor:\s*(?=([A-Z]\w*)\b(?!\.))/g)].map(
+      (m) => ({
+        at: m.index + m[0].length,
+        name: m[1]!,
+      }),
+    ),
+    ...[...text.matchAll(/\bapi\s+\w+\s[^{]*/g)].flatMap((header) =>
+      [...header[0].matchAll(/\bof:\s*(?=([A-Z]\w*)\b)/g)].map((m) => ({
+        at: header.index + m.index + m[0].length,
+        name: m[1]!,
+      })),
+    ),
+    ...uiTypes(text),
     ...[...text.matchAll(/\bexists (?=([A-Z]\w*)\s+as\b)/g)]
       .filter((m) => contextAt(m.index) !== homeOf(m[1]!))
       .map((m) => ({ at: m.index + m[0].length, name: m[1]! })),
     ...[...text.matchAll(/:\s*(?=([A-Z]\w*))/g)]
       .filter((m) => m.index > claims[0] && m.index < claims[1])
       .map((m) => ({ at: m.index + m[0].length, name: m[1]! })),
-  ].sort((a, b) => b.at - a.at);
+  ]
+    .filter((c, i, all) => all.findIndex((o) => o.at === c.at) === i)
+    .sort((a, b) => b.at - a.at);
   return cuts.reduce((out, { at, name }) => {
     const home = homeOf(name);
     return home ? `${out.slice(0, at)}${home}.${out.slice(at)}` : out;
@@ -65,15 +112,7 @@ function withSubdomain(source: string, subdomain: string, at: NamesakesAt): stri
   const text = blank(source);
   const subdomains = [...text.matchAll(/^ *subdomain \w+ *\{/gm)];
   if (subdomains.length === 0) throw new Error("the model has no subdomain");
-  let cut = subdomains[0]!.index;
-  if (at === "last") {
-    cut = text.indexOf("{", subdomains.at(-1)!.index);
-    for (let depth = 0; ; cut++) {
-      if (text[cut] === "{") depth++;
-      else if (text[cut] === "}" && --depth === 0) break;
-    }
-    cut++;
-  }
+  const cut = at === "last" ? blockEnd(text, subdomains.at(-1)!.index) + 1 : subdomains[0]!.index;
   return `${source.slice(0, cut)}\n  ${subdomain}\n${source.slice(cut)}`;
 }
 

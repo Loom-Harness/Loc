@@ -20,6 +20,7 @@ import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
 import { copiedParts, partHost, withPartCopies } from "../../../ir/plan/part-copies.js";
+import { builtWithoutOwner, partKeys } from "../../../ir/plan/part-keys.js";
 import { type PartWrites, partWritesOf } from "../../../ir/plan/part-writes.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
@@ -40,7 +41,6 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../../ir/types/loom-ir.js";
-import { directParentName } from "../../../ir/util/containment-parent.js";
 import { disallowedDetail } from "../../../ir/util/denial-detail.js";
 import { readsRepository } from "../../../ir/util/in-app-exists.js";
 import { provenancedPatchFields } from "../../../ir/util/merge-patch.js";
@@ -191,11 +191,12 @@ interface EntityShape {
    *  (they have no factory). */
   hasCreate: boolean;
   rootName?: string;
-  /** The entity that DIRECTLY contains this part — the aggregate root for a
-   *  root-level part, a sibling part for a nested one.  Drives the `parentId`
-   *  id-type branding (`ShipmentId`, not `OrderId`, for a Label nested under
-   *  Shipment); equals `rootName` for root-level parts (byte-identical). */
-  parentName?: string;
+  /** The entities that contain the part, whose id its `parentId` is: the aggregate, a
+   *  sibling part, or several of them. */
+  parents?: readonly string[];
+  /** True when some of them is a part: a new part is then built without a parent id, which
+   *  the save takes from its place in the tree. */
+  withoutOwner?: boolean;
   fields: FieldIR[];
   /** The create factory's input fields — the aggregate's create-input
    *  contract (`createInputFields`); empty for an entity part. */
@@ -450,7 +451,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     isRoot: false,
     hasCreate: false,
     rootName: root.name,
-    parentName: directParentName(root, p.name, root.name),
+    parents: partKeys(root, p.name, root.name).owners.map((o) => o.owner),
+    withoutOwner: builtWithoutOwner(root, p.name),
     fields: p.fields,
     createInputs: [],
     createParams: [],
@@ -651,13 +653,14 @@ function renderEntity(
   const hasOwnProvWrite =
     emitProvenance && [...e.operations, { statements: e.createBody }].some(opHasProvSite);
 
-  // A NESTED part (contained by a sibling, not the root) has no parent id at
-  // construction — its FK is stamped from tree position on save — so `parentId`
-  // is optional in construction and defaulted in the ctor.  Root-level parts are
-  // byte-identical (parentName === rootName).
-  const isNested = !e.isRoot && e.parentName != null && e.parentName !== e.rootName;
+  // A part that sits in another part has no parent id at construction — its FK is
+  // stamped from tree position on save — so `parentId` is optional in construction
+  // and defaulted in the ctor.
+  const isNested = !e.isRoot && e.withoutOwner === true;
+  const parents = e.parents ?? [e.rootName];
+  const parentType = parents.map((p) => `${TT.Ids}.${p}Id`).join(" | ");
   const parentIdField = (optional: boolean): string | null =>
-    e.isRoot ? null : `parentId${optional ? "?" : ""}: ${TT.Ids}.${e.parentName ?? e.rootName}Id`;
+    e.isRoot ? null : `parentId${optional ? "?" : ""}: ${parentType}`;
 
   const stateFields = [
     `id: ${TT.Ids}.${e.name}Id`,
@@ -707,7 +710,7 @@ function renderEntity(
   const fieldDecls: string[] = [];
   fieldDecls.push(`  ${fieldVis} _id: ${TT.Ids}.${e.name}Id;`);
   if (!e.isRoot) {
-    fieldDecls.push(`  ${fieldVis} _parentId: ${TT.Ids}.${e.parentName ?? e.rootName}Id;`);
+    fieldDecls.push(`  ${fieldVis} _parentId: ${parentType};`);
   }
   if (e.isRoot) {
     fieldDecls.push(`  ${fieldVis} _events: ${TT.Events}.DomainEvent[] = [];`);
@@ -735,7 +738,7 @@ function renderEntity(
     // position on save and the real parentId is set from the DB row on hydrate.
     ctorAssignments.push(
       isNested
-        ? `    this._parentId = state.parentId ?? ${T.Ids}.new${e.parentName}Id();`
+        ? `    this._parentId = state.parentId ?? ${T.Ids}.new${parents[0]}Id();`
         : "    this._parentId = state.parentId;",
     );
   }
@@ -778,9 +781,7 @@ function renderEntity(
   const getters: string[] = [];
   getters.push(`  get id(): ${TT.Ids}.${e.name}Id { return this._id; }`);
   if (!e.isRoot) {
-    getters.push(
-      `  get parentId(): ${TT.Ids}.${e.parentName ?? e.rootName}Id { return this._parentId; }`,
-    );
+    getters.push(`  get parentId(): ${parentType} { return this._parentId; }`);
   }
   for (const f of e.fields) {
     const type = renderModuleType(f.type);

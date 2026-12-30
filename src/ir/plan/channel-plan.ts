@@ -14,6 +14,7 @@
 // delivery-policy.ts`, and the envelope and outbox constants are
 // `src/util/channels.ts`.
 
+import { DEAD_LETTER } from "../../util/builtin-type-names.js";
 import { deriveEventSubscriptions } from "../enrich/enrichments.js";
 import type {
   BoundedContextIR,
@@ -23,7 +24,7 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { backendClaimsReplicatedDeliveries, backendListenersDurable } from "../util/channels.js";
-import { carriedKeys, eventKey, heardIn, heardKey } from "../util/event-key.js";
+import { carriedKeys, eventKey, type HeardEvent, heardIn, heardKey } from "../util/event-key.js";
 import { type BrokerBinding, brokerChannelBindings, uniqueBindings } from "./channel-bindings.js";
 
 /** How an event this deployable RAISES leaves the raising transaction.
@@ -78,19 +79,25 @@ export interface ChannelPlan {
    *  (ruling 797: the browser backplane is a broadcast channel). */
   streamedFromBroker: ReadonlySet<string>;
   /** Events the broker consumer hands to the outbox relay, one delivery row per
-   *  local listener, in place of running the listeners itself. */
+   *  local listener, in place of running the listeners itself: every one a listener
+   *  hears off a `retention: log | work` channel, on a target whose listeners are
+   *  durable (`facts.durableListeners`), hosted channel or not. */
   queuedFromBroker: ReadonlySet<string>;
   /** The deployable runs a broker consumer loop: a hosted reactor consumes
    *  a broker-routed event, or its browser stream does. */
   runsBrokerConsumer: boolean;
-  /** The deployable runs an outbox tier (capture and relay): it hosts a
-   *  durable event, and either some hosted reactor, event-triggered `create`
-   *  or projection fold consumes events in-process (the relay redelivers to
-   *  them) or a wired binding carries a hosted durable event (the relay
-   *  publishes it).  With neither there is nothing to deliver to. */
+  /** The deployable maps the outbox table: it hosts a durable event, or queues one
+   *  off a broker. */
+  mapsOutbox: boolean;
+  /** The deployable runs an outbox tier (the relay, and the capture of `outboxEvents`):
+   *  it hosts a durable event, and either some hosted reactor, event-triggered `create`
+   *  or projection fold consumes events in-process (the relay redelivers to them) or a
+   *  wired binding carries a hosted durable event (the relay publishes it).  On a target
+   *  whose listeners are durable, wherever it maps the outbox: rows of a listener an
+   *  earlier version had are parked by the relay alone. */
   hasOutbox: boolean;
-  /** The events the outbox captures: every hosted durable event, once the
-   *  deployable has an outbox tier; none without one. */
+  /** The events the outbox captures: every hosted durable event, once some listener or
+   *  wired binding takes events; none where there is nothing to deliver to. */
   outboxEvents: ReadonlySet<string>;
   /** The outbox tier runs with no in-process consumer — every drained row
    *  goes to the broker. */
@@ -217,8 +224,24 @@ export function channelPlan(
       .filter((ev) => brokerEvents.has(ev)),
   );
 
-  const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
-  const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
+  // A durably carried event off the broker is queued as one delivery row per
+  // local listener, so a failing listener retries and parks as it does for a
+  // local event.
+  const queuedFromBroker = new Set(
+    backendListenersDurable(system?.deployable.platform)
+      ? bindings
+          .filter((b) => b.retention !== "ephemeral")
+          .flatMap((b) => b.events)
+          .filter((ev) => consumed.has(ev))
+      : [],
+  );
+  const captures = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
+  const mapsOutbox = hostedDurable.size > 0 || queuedFromBroker.size > 0;
+  // The table can hold rows of an earlier version of the app whose listeners are gone.
+  // Only the relay parks them.
+  const hasOutbox =
+    captures || (mapsOutbox && backendListenersDurable(system?.deployable.platform));
+  const outboxEvents: ReadonlySet<string> = captures ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
   // Redis pub/sub has no consumer group: every replica is handed each message,
   // so its listeners claim the envelope id and one of them applies it.  (Kafka
@@ -235,18 +258,6 @@ export function channelPlan(
     [...consumed].filter(
       (ev) => hostedDurable.has(ev) || foreignDurable.has(ev) || replicated.has(ev),
     ),
-  );
-
-  // A durably carried event off the broker is queued as one delivery row per
-  // local listener, so a failing listener retries and parks as it does for a
-  // local event.  It needs the outbox tier.
-  const queuedFromBroker = new Set(
-    hasOutbox && backendListenersDurable(system?.deployable.platform)
-      ? bindings
-          .filter((b) => b.retention !== "ephemeral")
-          .flatMap((b) => b.events)
-          .filter((ev) => consumed.has(ev))
-      : [],
   );
 
   const receivesDurable =
@@ -269,6 +280,7 @@ export function channelPlan(
     streamedFromBroker,
     runsBrokerConsumer: consumesFromBroker || streamedFromBroker.size > 0,
     queuedFromBroker,
+    mapsOutbox,
     hasOutbox,
     outboxEvents,
     producerOnly,
@@ -321,9 +333,35 @@ export function contextReceivesDurable(ctx: BoundedContextIR, sys?: SystemIR): b
   return false;
 }
 
+/** The events whose delivery to a listener of `ctx` can park with no context that lists the
+ *  letter: `ctx` declares no durable channel and no `read DeadLetter` line, and neither
+ *  does the context of the event have the line on the same deployable.  A letter is listed
+ *  by its listener's context and by its event's (`letterRows`). */
+export function unlistedLetters(ctx: BoundedContextIR, sys: SystemIR): HeardEvent[] {
+  const lists = (c: BoundedContextIR): boolean =>
+    (c.policyReadGates ?? []).some((g) => g.aggregate === DEAD_LETTER);
+  if (lists(ctx) || durableCarries(ctx.channels ?? []).size > 0) return [];
+  const heard = heardIn(ctx);
+  const all = sys.subdomains.flatMap((d) => d.contexts);
+  const found = new Map<string, HeardEvent>();
+  for (const deployable of sys.deployables) {
+    if (heard.length === 0 || !deployable.contextNames.includes(ctx.name)) continue;
+    if (!backendListenersDurable(deployable.platform)) continue;
+    const hosted = all.filter((c) => deployable.contextNames.includes(c.name));
+    const plan = channelPlan(hosted, { deployable, sys });
+    for (const h of heard) {
+      if (!plan.outboxEvents.has(h.event) && !plan.queuedFromBroker.has(h.event)) continue;
+      const raiser = hosted.find((c) => c.name === h.eventContext);
+      if (raiser === undefined || !lists(raiser)) found.set(heardKey(h, ctx.name), h);
+    }
+  }
+  return [...found.values()];
+}
+
 /** Per context: whether some deployable hosting `ctx` maps the outbox table —
  *  `ctx` carries a durable channel, or a deployable hosting it delivers an
- *  in-process listener durably ({@link listenerDurableEvents}).  The
+ *  in-process listener durably ({@link listenerDurableEvents}) or queues an event
+ *  off a broker (`queuedFromBroker`).  The
  *  migrations (one context at a time) and the emitters (one deployable at a
  *  time) read the same answer. */
 export function contextHasOutbox(ctx: BoundedContextIR, sys?: SystemIR): boolean {
@@ -333,7 +371,8 @@ export function contextHasOutbox(ctx: BoundedContextIR, sys?: SystemIR): boolean
   for (const deployable of sys.deployables) {
     if (!deployable.contextNames.includes(ctx.name)) continue;
     const hosted = all.filter((c) => deployable.contextNames.includes(c.name));
-    if (listenerDurableEvents(hosted, { deployable, sys }).size > 0) return true;
+    const plan = channelPlan(hosted, { deployable, sys });
+    if (plan.listenerDurable.size > 0 || plan.queuedFromBroker.size > 0) return true;
   }
   return false;
 }

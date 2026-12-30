@@ -90,6 +90,7 @@ import {
   checkIconOnlyButtonName,
   checkIdTargets,
   checkImageAltText,
+  checkImmutableFields,
   checkInheritance,
   checkIntegerLiteralPrecision,
   checkIntrinsicCalls,
@@ -159,6 +160,7 @@ import {
   checkUi,
   checkUiAggregateCalls,
   checkUiForeignTypes,
+  checkUiIdNames,
   checkUncheckedPlacement,
   checkUnhandledResults,
   checkUnions,
@@ -352,6 +354,7 @@ export class DddValidator {
     // call arguments.
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
     guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
+    guard("immutable-fields", model, () => checkImmutableFields(model, accept));
     guard("stamp-fields", model, () => checkStampFields(model, accept));
     guard("value-sites", model, () => checkValueSites(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.
@@ -580,6 +583,7 @@ export class DddValidator {
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("claim-type-names", model, () => checkClaimTypeNames(model, accept));
+    guard("ui-id-names", model, () => checkUiIdNames(model, accept));
     guard("exists-names", model, () => checkExistsNames(model, accept));
     guard("foreign-names", model, () => checkForeignNames(model, accept));
     guard("ui-foreign-types", model, () => checkUiForeignTypes(model, accept));
