@@ -7,25 +7,30 @@
 // datetimes).  `changes` is one self-contained function expression, so a call
 // needs no import wherever it stands.
 
-import { addressTenantField, rowLinksFile } from "../../../ir/plan/file-links.js";
+import { rowLinksFile } from "../../../ir/plan/file-links.js";
 import {
   type SnapshotMember,
   snapshotMemberForm,
   snapshotMembers,
 } from "../../../ir/plan/snapshot.js";
+import { rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import type { AggregateIR, BoundedContextIR } from "../../../ir/types/loom-ir.js";
 import { lines } from "../../../util/code-builder.js";
-import { rowAddressedTo, wireProjectionEntity } from "../repository-wire-builder.js";
+import { DOMAIN_NAMES } from "../../_symbols/plan.js";
+import { wireProjectionEntity } from "../repository-wire-builder.js";
 import { TT } from "../ts-symbols.js";
+
+const N = DOMAIN_NAMES.ts;
 
 /** The aggregate's `toSnapshot()` method. */
 export function renderToSnapshot(agg: AggregateIR, ctx: BoundedContextIR): string[] {
   const members = snapshotMembers(ctx, agg);
-  // It is kept, and read by others: the address of a file names the row's tenant, whoever acted.
-  const kept = addressTenantField(agg, ctx) !== undefined;
+  // It is kept, and read by others: the address of a file names the row's tenant, whoever
+  // acted, and also where a policy shares the row.
+  const tenant = ctx.linksNameTenant ? rowTenantField(agg)?.name : undefined;
   // An observer that records the snapshot says who acted; a body that compares two has nobody.
   const viewer = rowLinksFile(agg, ctx)
-    ? `${kept ? "_viewer" : "viewer"}: ${TT.User} | null = null`
+    ? `${tenant ? "_viewer" : "viewer"}: ${TT.User} | null = null`
     : "";
   const entry = (m: SnapshotMember): string => {
     switch (snapshotMemberForm(m).kind) {
@@ -36,7 +41,7 @@ export function renderToSnapshot(agg: AggregateIR, ctx: BoundedContextIR): strin
   return lines(
     "  /** The wire-shaped snapshot of this row. */",
     `  toSnapshot(${viewer}): Record<string, unknown> {`,
-    `    const now = (${wireProjectionEntity(agg, "this", ctx, { to: rowAddressedTo(agg, "this", ctx, kept ? "null" : "viewer") })}) as Record<string, any>;`,
+    `    const now = (${wireProjectionEntity(agg, "this", ctx, { to: tenant ? `null, this.${N.prop(tenant)}` : "viewer" })}) as Record<string, any>;`,
     "    return {",
     ...members.map(entry),
     "    };",

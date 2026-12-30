@@ -463,16 +463,21 @@ the cookie doesn't imply it (`platform/file-address.ts`):
 
 Which tenant that is:
 
-- For a file on a row of a tenant, the row's own. A handler that reads rows with
+- For a file answered on its row, the tenant of the row. A handler that reads rows with
   `ignoring tenantOwned`, or in a `with currentTenant` block, answers rows of tenants
-  the request doesn't work in.
+  the request doesn't work in. Whoever reads such a row sees the id of its tenant in the
+  address, which opens for the members of that tenant only.
 - For a file on a row that a policy lets other tenants read, the reader's: they open it
   from where it is shared to.
 - For a value the handler has just saved, the one it was saved in.
-- For any other value, the request's.
+- For any other value, the request's. That includes a file copied from a row into another
+  record, or selected by a projection.
 
-An address that is kept, in an event or a recorded change, names the tenant under
-`user.<claim>` as well, because others read it.
+An address that is kept, in an event or a recorded change, always names the tenant, under
+`user.<claim>` and on a shared row as well, because others read it.
+
+A file's key has one shape, the one an upload gives it. A request that sends another is
+refused with 422, wherever the file is in it.
 
 The tenant in the address only names it: the caller still has to be a member. A
 caller admitted by a registry rung instead gets 400, because that entry needs a

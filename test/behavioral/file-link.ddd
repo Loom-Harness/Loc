@@ -119,7 +119,7 @@ system FileLink {
       }
 
       // Read from other tenants too, so its reader opens the file from their own.
-      aggregate Flyer is tenantOwned, optimisticallyConcurrent has crud { file: File }
+      aggregate Flyer is tenantOwned, changeAudited, optimisticallyConcurrent has crud { file: File }
       aggregate Handout is tenantOwned, optimisticallyConcurrent has crud { flyer: Flyer id  reader: string }
       policy {
         allow read on Handout as h where h.reader == currentUser.id
