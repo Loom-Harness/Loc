@@ -265,6 +265,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.valueobject-shadows-root": (p: { name: unknown; voName: unknown }) =>
     `context '${p.name}' declares value object '${p.voName}' that shadows the root-level declaration; rename one of them.`,
+  "loom.enum-value-never-set": (p: { field: unknown; values: unknown; noun: unknown }) =>
+    `No operation sets '${p.field}' to ${p.values}, and callers cannot write the field. Add the operation, or remove the ${p.noun}.`,
   "loom.enum-shadows-root": (p: { name: unknown; eName: unknown }) =>
     `context '${p.name}' declares enum '${p.eName}' that shadows the root-level declaration; rename one of them.`,
 
