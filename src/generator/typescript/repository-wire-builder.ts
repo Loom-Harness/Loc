@@ -125,9 +125,11 @@ export function canonicalIsoExpr(dateExpr: string): string {
 /** Who the address of a stored file is written for, where it names a tenant
  *  (`ir/plan/file-links.ts`):
  *   - an expression, the principal the value is answered to, or null;
- *   - `HELD_ADDRESS`, nobody: the value keeps the address its save wrote. */
-export type AddressedTo = string | typeof HELD_ADDRESS;
-export const HELD_ADDRESS = Symbol("held");
+ *   - `ADMITTED_ADDRESS`, nobody: the value keeps the address `admitFiles` wrote.  Only
+ *     an event has been through it wherever it was raised; any other value may hold
+ *     what a client sent, so nothing but `event-wire.ts` may ask for this. */
+export type AddressedTo = string | typeof ADMITTED_ADDRESS;
+export const ADMITTED_ADDRESS = Symbol("admitted");
 
 /** The address of the stored file `expr` names, as a JS expression. */
 export const fileUrlExpr = (
@@ -136,7 +138,7 @@ export const fileUrlExpr = (
   to: AddressedTo,
 ): string => {
   if (!ctx.linksNameTenant) return `${T.fileAddress}(${expr}.key)`;
-  return to === HELD_ADDRESS ? `${expr}.url` : `${T.fileAddress}(${expr}.key, ${to})`;
+  return to === ADMITTED_ADDRESS ? `${expr}.url` : `${T.fileAddress}(${expr}.key, ${to})`;
 };
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
