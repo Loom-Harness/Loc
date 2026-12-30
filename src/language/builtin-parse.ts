@@ -143,6 +143,7 @@ function parseOperation(m: ParseMethod): DomainServiceOperation {
     stmts,
     extern: false,
     private: false,
+    internal: false,
   });
 }
 
@@ -176,7 +177,7 @@ function checks(m: ParseMethod, fail: (reason: string) => ReturnStmt): Statement
         outOfRange(
           binaryExpr(
             binaryExpr(nameRef("v"), ">", intLit(2147483647)),
-            "||",
+            "or",
             binaryExpr(neg(nameRef("v")), ">", intLit(2147483648)),
           ),
         ),
@@ -206,8 +207,8 @@ function checks(m: ParseMethod, fail: (reason: string) => ReturnStmt): Statement
           { call: true },
         );
       const eq = (name: string, n: number) => binaryExpr(nameRef(name), "==", intLit(n));
-      const or = (a: Expression, b: Expression) => binaryExpr(a, "||", b);
-      const and = (a: Expression, b: Expression) => binaryExpr(a, "&&", b);
+      const or = (a: Expression, b: Expression) => binaryExpr(a, "or", b);
+      const and = (a: Expression, b: Expression) => binaryExpr(a, "and", b);
       const rem = (n: number) => binaryExpr(nameRef("y"), "%", intLit(n));
       const leap = and(
         binaryExpr(rem(4), "==", intLit(0)),

@@ -49,7 +49,7 @@ system P {
   deployable d {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     port: 3000
     auth: required
     serves: DApi

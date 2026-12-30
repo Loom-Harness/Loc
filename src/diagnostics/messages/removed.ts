@@ -38,6 +38,10 @@ export const messages = {
     `declares ${p.registry}, and the claim moves to each deployable: \`tenant: user.${p.claim}\`.`,
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-operator-symbol": (p: { symbol: string }) =>
+    p.symbol === "!"
+      ? "`!` is spelled `not`: write `not order.closed`. `not` binds weaker than a comparison, so beside one it takes parentheses: `(not a) == b`."
+      : `\`${p.symbol}\` is spelled \`${p.symbol === "&&" ? "and" : "or"}\`.`,
   "loom.removed-repository": (p: { name: string }) =>
     `There is no \`repository\` declaration: an aggregate is read through its own name. Delete \`repository ${p.name} for …\` and write \`Order.get(id)\`, \`Order.all()\`, \`Order.getBy(code: c)\`.`,
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",
@@ -85,6 +89,8 @@ export const messages = {
     "`versioned` is spelled `optimisticallyConcurrent`. Write `is optimisticallyConcurrent`: a write then checks the version it read, and a stale one answers 409.",
   "loom.removed-extern-last": (p: { name: unknown }) =>
     `Handler '${p.name}' writes \`extern\` after its gates. It goes right after the signature: \`extern requires <expr>;\`.`,
+  "loom.removed-sensitive-of": () =>
+    "`sensitive(…)` does not say whose data a field is: leave out `of` and the word after it. A disclosure entry names the row, the fields and the reader; to store the person too, write an `observe onDisclose`.",
   "loom.removed-route-arrow": (p: { ctx: unknown; handler: unknown }) =>
     `A route sends a request record, it does not name a handler. Write \`send ${p.ctx}.<Record>\`, the \`command\` or \`query\` record '${p.handler}' takes as its one parameter.`,
   "loom.removed-macro-name": (p: { name: unknown; replacement: unknown }) =>

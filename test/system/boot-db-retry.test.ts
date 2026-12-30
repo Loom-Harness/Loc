@@ -44,15 +44,15 @@ system Acme {
   resource cState { for: C, kind: state, use: cDb }
   resource dState { for: D, kind: state, use: dDb }
   resource eState { for: E, kind: state, use: eDb }
-  deployable nodeSvc   { platform: node   contexts: [A] dataSources: [aState] port: 3000   serves: none
+  deployable nodeSvc   { platform: node   contexts: [A] resources: [aState] port: 3000   serves: none
 }
-  deployable pySvc     { platform: python contexts: [B] dataSources: [bState] port: 3001   serves: none
+  deployable pySvc     { platform: python contexts: [B] resources: [bState] port: 3001   serves: none
 }
-  deployable netSvc    { platform: dotnet contexts: [C] dataSources: [cState] port: 3002   serves: none
+  deployable netSvc    { platform: dotnet contexts: [C] resources: [cState] port: 3002   serves: none
 }
-  deployable javaSvc   { platform: java   contexts: [D] dataSources: [dState] port: 3003   serves: none
+  deployable javaSvc   { platform: java   contexts: [D] resources: [dState] port: 3003   serves: none
 }
-  deployable exSvc     { platform: elixir design: coreComponents contexts: [E] dataSources: [eState] port: 3004   serves: none
+  deployable exSvc     { platform: elixir design: coreComponents contexts: [E] resources: [eState] port: 3004   serves: none
 }
 }
 `;

@@ -44,7 +44,7 @@ const STAGE2 = `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [orderingState]
+      resources: [orderingState]
       serves: SalesApi
       port: 3000
     }
@@ -145,7 +145,7 @@ const MULTI = `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [orderingState]
+      resources: [orderingState]
       serves: SalesApi
       port: 3000
     }

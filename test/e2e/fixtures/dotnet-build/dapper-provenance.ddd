@@ -36,7 +36,7 @@ system DapperProvenance {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

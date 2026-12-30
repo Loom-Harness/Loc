@@ -51,9 +51,9 @@ system Debug {
   api OrdersApi has routes(of: Sales)
   api BillingApi has routes(of: Finance)
   api ShippingApi has routes(of: Logistics)
-  deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 }
-  deployable dotnetApi { platform: dotnet contexts: [Billing] dataSources: [billingState] serves: BillingApi port: 8080 }
-  deployable javaApi   { platform: java   contexts: [Shipping] dataSources: [shippingState] serves: ShippingApi port: 8081 }
+  deployable honoApi   { platform: node   contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 3000 }
+  deployable dotnetApi { platform: dotnet contexts: [Billing] resources: [billingState] serves: BillingApi port: 8080 }
+  deployable javaApi   { platform: java   contexts: [Shipping] resources: [shippingState] serves: ShippingApi port: 8081 }
 }
 `;
 
@@ -80,8 +80,8 @@ system Debug2 {
   api BillingApi has routes(of: Finance)
   ui SalesUi has pages(of: [OrdersApi]), home { }
   ui FinanceUi { page Home { route: "/" body: Heading { "Finance" } } }
-  deployable pyApi      { platform: python contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 8000 }
-  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] dataSources: [billingState] ui: FinanceUi port: 4000 serves: BillingApi }
+  deployable pyApi      { platform: python contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 8000 }
+  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Billing] resources: [billingState] ui: FinanceUi port: 4000 serves: BillingApi }
   deployable webApp     { platform: web design: shadcn targets: pyApi ui: SalesUi { OrdersApi: pyApi } port: 3001 }
 }
 `;

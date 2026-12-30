@@ -88,7 +88,7 @@ system NotFoundDecl {
   api NApi has routes(of: N), getRoute(of: Wallet, key: "ownerRef"), getRoute(of: WalletsMaybeByRef)
   storage pg { type: postgres }
   resource st { for: N, kind: state, use: pg }
-  deployable nodeApi { platform: node, contexts: [N], dataSources: [st], serves: NApi, port: 3000 }
+  deployable nodeApi { platform: node, contexts: [N], resources: [st], serves: NApi, port: 3000 }
 }
 
 language Domain { term Wallet { plural: Wallets } term Note { plural: Notes } }

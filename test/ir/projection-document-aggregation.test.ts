@@ -94,7 +94,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
 /** An UNTENANTED system — no `user`/`tenancy` block at all, so nothing
@@ -110,7 +110,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }`;
 
 const DOC_LAYOUT = ", shape: { Order: document }";
@@ -351,7 +351,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, shape: { Doc: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000, auth: required, tenant: user.org }
 }`;
 
   for (const platform of PLATFORMS) {

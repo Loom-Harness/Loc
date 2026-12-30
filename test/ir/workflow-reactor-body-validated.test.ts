@@ -60,7 +60,7 @@ ${body}
   }
 } } api A has routes(of: C) storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] serves: A dataSources: [st] port: 8080 } }`;
+  deployable api { platform: node contexts: [C] serves: A resources: [st] port: 8080 } }`;
 }
 
 const INLINE_FOR = `      for f in Follow.all(FollowersOf(e.author)) {

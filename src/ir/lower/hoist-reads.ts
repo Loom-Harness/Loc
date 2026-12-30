@@ -14,7 +14,7 @@
 // `Repo.all(<Criterion>)` as the collection quantifier `all(pred)`).
 //
 // Only a read the statement evaluates UNCONDITIONALLY is hoisted: moving a read
-// out of a lambda, a `?:` / `&&` / `||` / `??` right-hand side or a `match` arm
+// out of a lambda, a `?:` / `and` / `or` / `??` right-hand side or a `match` arm
 // would run it where the source does not (a `get` that throws on a miss, or a
 // read of a lambda parameter).  A read left in such a position keeps its
 // unresolved lowering, which `loom.workflow-inline-repository-call` refuses.
@@ -53,7 +53,7 @@ export interface HoistableRead {
 }
 
 /** Operators whose right-hand operands are evaluated only on some inputs. */
-const SHORT_CIRCUIT = new Set(["&&", "||", "??"]);
+const SHORT_CIRCUIT = new Set(["and", "or", "??"]);
 
 /** The repository reads `stmt` evaluates unconditionally in its OWN
  *  expressions (nested statement blocks are lowered — and hoisted — on their

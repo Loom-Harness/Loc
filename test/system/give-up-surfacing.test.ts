@@ -38,7 +38,7 @@ system X {
   }
   storage p { type: postgres }
   resource ra { for: CA, kind: state, use: p }
-  deployable api { platform: node, contexts: [CA], dataSources: [ra], port: 3000, serves: AApi }
+  deployable api { platform: node, contexts: [CA], resources: [ra], port: 3000, serves: AApi }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }
 `;
@@ -68,7 +68,7 @@ const page = (body: string, design = "shadcn") => `system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 }
   deployable w { platform: web targets: d ui: W design: ${design} port: 3000 }
 }
 language Domain { term Customer { plural: Customers } }`;

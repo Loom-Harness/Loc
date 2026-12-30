@@ -329,7 +329,7 @@ system ExpressionShowcase {
   deployable api {
     platform: node
     contexts: [Products]
-    dataSources: [productsState]
+    resources: [productsState]
     serves: CatalogApi
     port: 3000
   }

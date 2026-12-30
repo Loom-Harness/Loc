@@ -49,7 +49,7 @@ system ForeignValueHomeIds {
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: ShopApi
     port: 4000
   }

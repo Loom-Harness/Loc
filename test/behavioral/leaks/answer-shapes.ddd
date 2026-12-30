@@ -7,10 +7,10 @@ system AnswerShapes {
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Desk has handlers {
-      event Coded { note: Note id, code: string secret, batch: int internal }
+      event Coded { note: Note id, secret code: string, internal batch: int }
       aggregate Note {
         text: string
-        code: string secret
+        secret code: string
         pay: int mask unless currentUser.role == boss
         contains lines: Line[]
         entity Line { label: string  cost: int mask unless currentUser.role == boss }
@@ -23,14 +23,14 @@ system AnswerShapes {
       criterion Named(t: string) of Note = text != t
       projection Codes key: note {
         note: Note id
-        last: string secret
-        batch: int internal
+        secret last: string
+        internal batch: int
         on(e: Coded) { last := e.code  batch := e.batch }
       }
       workflow Run {
         noteId: Note id
         steps: int
-        last: string secret
+        secret last: string
         create(e: Coded) by e.note { last := e.code  steps := 1 }
       }
       query NoteList { t: string  pick: bool }
@@ -126,7 +126,7 @@ system AnswerShapes {
   deployable d {
     platform: node
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
     auth: required

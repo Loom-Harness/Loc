@@ -32,7 +32,7 @@ system WhenShop {
   deployable d {
     platform: java
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

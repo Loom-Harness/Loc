@@ -369,10 +369,10 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: shipping }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc {
-    platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000 auth: required
+    platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 3000 auth: required
   }
   deployable shippingSvc {
-    platform: ${platformSource(CALLER)} contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001 auth: required
+    platform: ${platformSource(CALLER)} contexts: [Shipping] resources: [shippingState, orders] serves: ShippingApi port: 3001 auth: required
   }
 }
 `;

@@ -17,7 +17,7 @@ system L {
   ui Web { framework: react ${pages} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: Api port: 4000 }
   deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
 }
 language Domain { term Tag { plural: Tags } term Item { plural: Items } term note { plural: notes } }

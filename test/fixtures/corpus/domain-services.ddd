@@ -141,7 +141,7 @@ system DomainSvc {
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: AccountsApi
     port: 4000
   }

@@ -20,7 +20,7 @@ system Demo {
   api OrderApi has routes(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable pyApi { platform: python contexts: [C] serves: OrderApi dataSources: [cState] port: 8000 }
+  deployable pyApi { platform: python contexts: [C] serves: OrderApi resources: [cState] port: 8000 }
 }
 
 language Domain {

@@ -37,7 +37,7 @@ system LeasingSystem {
   deployable d {
     platform: java
     contexts: [Leasing]
-    dataSources: [leasingState]
+    resources: [leasingState]
     serves: LeasingApi
     port: 4000
   }

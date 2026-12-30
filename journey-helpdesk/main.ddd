@@ -115,7 +115,7 @@ system Helpdesk {
       aggregate InternalNote is optimisticallyConcurrent {
         ticket: Ticket id
         body: string
-        author: string managed
+        managed author: string
         stamp onCreate { author := currentUser.id }
         filter currentUser.role == agent
         create(ticket: Ticket id, body: string) requires currentUser.role == agent {
@@ -154,7 +154,7 @@ system Helpdesk {
           else => 72
         }
         // Derived fields are not queryable, so the SLA deadline is stored.
-        dueAt: datetime managed
+        managed dueAt: datetime
         stamp onCreate { dueAt := now() + hours(slaHours()) }
         derived overdue: bool = isOpen and now() > dueAt
         invariant resolvedAt != null when status == Resolved
@@ -273,7 +273,7 @@ system Helpdesk {
   deployable api {
     platform: node,
     contexts: [Ticketing],
-    dataSources: [deskState, mail],
+    resources: [deskState, mail],
     auth: required,
     port: 3000
     serves: SupportApi

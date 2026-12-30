@@ -16,6 +16,7 @@ import type {
 import type { LoweredAggregateIR } from "../types/lowered.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
+  bareOwner,
   exprKey,
   type FlowScope,
   functionLabel,
@@ -113,23 +114,28 @@ function insideValue(
     .map(([key, pred]) => hiddenMember(name, key.slice(prefix.length), pred));
   const held = (agg.parts?.find((p) => p.name === name)?.fields ?? []).flatMap((f) => {
     const inner = valueObjectName(f.type);
-    return inner === undefined ? [] : [...insideValue(agg, masks, inner, [...around, name])];
+    return inner === undefined
+      ? []
+      : [...insideValue(agg, masks, bareOwner(inner), [...around, name])];
   });
   return new Map([...own, ...held]);
 }
 
 /** The label scope of `agg`'s own expressions (`labelOf`). */
 export function flowScope(agg: MaskSource, masks: ReadonlyMap<string, ExprIR>): FlowScope {
+  // `agg` lists its parts and the value objects it holds by their bare names.
+  const bare = (part: string | undefined) => part && bareOwner(part);
   return {
-    memberLabel: (part, member) => {
+    memberLabel: (owner, member) => {
+      const part = bare(owner);
       const pred = masks.get(part === undefined ? member : partMemberKey(part, member));
       return new Map(pred ? [hiddenMember(part, member, pred)] : []);
     },
     functionOf: (part, name) =>
-      (part === undefined ? agg : agg.parts?.find((p) => p.name === part))?.functions.find(
+      (part === undefined ? agg : agg.parts?.find((p) => p.name === bare(part)))?.functions.find(
         (fn) => fn.name === name,
       ),
-    insideOf: (name) => insideValue(agg, masks, name),
+    insideOf: (name) => insideValue(agg, masks, bareOwner(name)),
   };
 }
 

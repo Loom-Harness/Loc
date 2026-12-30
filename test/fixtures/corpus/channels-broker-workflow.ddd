@@ -58,7 +58,7 @@ system ChannelsBrokerWorkflowSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000

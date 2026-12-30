@@ -70,7 +70,7 @@ const system = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [C, R]
-      dataSources: [cState, rState]
+      resources: [cState, rState]
       serves: DocApi
       port: 3001
       auth: required tenant: user.tenantId

@@ -57,7 +57,7 @@ system Shop {
   api OrdersApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderLog { for: Orders, kind: eventLog, use: pg }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [orderLog], serves: OrdersApi, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Orders], resources: [orderLog], serves: OrdersApi, port: 4000 }
 }`;
 }
 

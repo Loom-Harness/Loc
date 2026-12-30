@@ -117,7 +117,7 @@ export const messages = {
     `calls something would run twice.  Bind it first: \`let tenant = …\`, then compare \`tenant\`.`,
   "loom.tenant-compare-unfollowed#inside": (p: { where: unknown; compare: unknown }) =>
     `\`${p.compare}\` in ${p.where} compares tenants inside a value the condition computes, so a missing tenant ` +
-    `could make the condition true.  Ask for each side beside the condition (\`tenant != null && …\`), or test the ` +
+    `could make the condition true.  Ask for each side beside the condition (\`tenant != null and …\`), or test the ` +
     `rows with \`any(…)\` or \`all(…)\`.`,
   "loom.tenant-compare-unfollowed#carried": (p: { where: unknown; compare: unknown }) =>
     `\`${p.compare}\` in ${p.where} compares whole value objects that hold a tenant: two that name no tenant would be ` +
@@ -255,7 +255,7 @@ export const messages = {
   }) =>
     `workflow '${p.workflow}' erases a person's '${p.member}' rows in every tenant.  It runs as the system ` +
     `principal, whose claims are all absent, and ${p.where} is gated by \`requires ${p.gate}\`, which refuses it: ` +
-    `no row would be erased.  Admit it in that gate: \`requires currentUser.isSystem || …\`.`,
+    `no row would be erased.  Admit it in that gate: \`requires currentUser.isSystem or …\`.`,
   "loom.tenant-membership-user-fields": (p: { name: unknown; missing: unknown }) =>
     `aggregate '${p.name}' is a \`tenantMembership\`, but the \`user { … }\` block has no ${p.missing}: a member is ` +
     `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +

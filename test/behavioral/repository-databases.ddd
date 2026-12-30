@@ -19,7 +19,7 @@ system TwoStores {
   deployable d {
     platform: node
     contexts: [Yard, Fleet]
-    dataSources: [yardState, fleetState]
+    resources: [yardState, fleetState]
     serves: CoreApi
     port: 4000
   }

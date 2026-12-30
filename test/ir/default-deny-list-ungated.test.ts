@@ -41,7 +41,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Vault, kind: state, use: pg }
-  deployable api { platform: node contexts: [Vault] dataSources: [st] serves: Api port: 3000 auth: required }
+  deployable api { platform: node contexts: [Vault] resources: [st] serves: Api port: 3000 auth: required }
 }`;
 }
 

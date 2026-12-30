@@ -45,10 +45,10 @@ ${body}
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: api,   use: ${bindApi ? "OrdersApi" : "ordersHttp"} }
   deployable ordersSvc {
-    platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000
+    platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: ${platformSource(callerPlatform)} contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+    platform: ${platformSource(callerPlatform)} contexts: [Shipping] resources: [shippingState, orders] port: 3001
   serves: none
   }
 }

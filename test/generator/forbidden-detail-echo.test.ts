@@ -36,7 +36,7 @@ system Helpdesk {
     platform: ${platformSource(platform)}
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [st]
+    resources: [st]
     port: 4000
     auth: required
   }

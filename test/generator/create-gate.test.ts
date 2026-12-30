@@ -29,7 +29,7 @@ system Demo {
       }
 
       aggregate Ledger is optimisticallyConcurrent {
-        balance: decimal managed
+        managed balance: decimal
         invariant balance >= 0
         operation adjust(delta: decimal) { balance := balance + delta }
       }
@@ -38,7 +38,7 @@ system Demo {
   api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
-  deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
+  deployable honoApi   { platform: node   contexts: [Catalog] resources: [catalogState] serves: ShopApi port: 3000 }
 }
 `;
 

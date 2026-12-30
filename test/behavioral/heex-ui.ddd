@@ -56,7 +56,7 @@ system HeexUiSystem {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     ui: Web
     port: 4000

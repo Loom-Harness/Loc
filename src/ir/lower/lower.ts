@@ -115,7 +115,7 @@ import { lowerLanguage, projectLanguage } from "../../language/language-terms.js
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
-import { declaredTenancies, tenancyJoin } from "../../language/tenancy-scope.js";
+import { declaredTenancies, soleDecl, tenancyJoin } from "../../language/tenancy-scope.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
@@ -202,6 +202,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { hostedDeclarers } from "../util/event-key.js";
+import { seenOutside } from "../util/home-of.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
@@ -740,15 +741,17 @@ function lowerRoute(r: Route): RouteIR {
 function lowerTenancies(members: ReadonlyArray<SystemMember>): TenancyIR[] {
   const declared = declaredTenancies(members);
   return declared.map((t): TenancyIR => {
+    const registry = soleDecl(t, "registry");
     const out: TenancyIR = {
       subdomain: t.subdomain.name,
       claimField: t.claim ?? "",
-      registryName: t.block.registry?.ref?.name ?? t.registry,
+      registryName: t.registry,
+      ...(registry ? { registryContext: registry.context } : {}),
     };
     for (const entry of t.blocks.flatMap((b) => b.entries)) {
-      const bound = entry.binding?.name;
-      if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
-        out.bindings = { ...out.bindings, [entry.kind]: bound };
+      if (entry.kind === "membership" || entry.kind === "partnership") {
+        const bound = soleDecl(t, entry.kind);
+        if (bound) out.bindings = { ...out.bindings, [entry.kind]: bound };
       }
       const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
       if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {
@@ -1484,7 +1487,14 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // one; one elsewhere is the author's, because the written route is what the
     // api serves.
     const routes = (api.routes ?? []).map(lowerRoute);
-    const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
+    // The caller stands outside the context that serves the operation.
+    const served = enrichedContexts.flatMap((c) =>
+      routedApiOperations(routes, c).map((o) => ({
+        ...o,
+        params: o.params.map((p) => ({ ...p, type: seenOutside(p.type, c) })),
+        ...(o.responseType ? { responseType: seenOutside(o.responseType, c) } : {}),
+      })),
+    );
     const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {

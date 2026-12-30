@@ -31,7 +31,7 @@ system ConsumedForeignSys {
   deployable p {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000
@@ -39,7 +39,7 @@ system ConsumedForeignSys {
   deployable d {
     platform: node
     contexts: [Reports]
-    dataSources: [reportsState]
+    resources: [reportsState]
     channels: [lifecycleBus]
     serves: ReportsApi
     port: 4001

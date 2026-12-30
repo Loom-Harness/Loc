@@ -41,9 +41,9 @@ system Split {
   resource ordersState { for: Orders, kind: state, use: primarySql }
   resource pricesState { for: Prices, kind: state, use: primarySql }
   ui WebApp has pages(of: [SalesApi]), home { }
-  deployable api        { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
-  deployable catalogApi { platform: dotnet contexts: [Prices] dataSources: [pricesState] serves: PricingApi port: 8081 }
-  deployable catalogWeb { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
+  deployable api        { platform: dotnet contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
+  deployable catalogApi { platform: dotnet contexts: [Prices] resources: [pricesState] serves: PricingApi port: 8081 }
+  deployable catalogWeb { platform: node contexts: [Products] resources: [productsState] serves: CatalogApi port: 3000 }
   deployable webApp     { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 `;

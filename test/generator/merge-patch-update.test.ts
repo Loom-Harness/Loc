@@ -44,7 +44,7 @@ system MergePatch {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
   }

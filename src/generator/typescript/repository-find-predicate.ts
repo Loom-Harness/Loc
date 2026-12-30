@@ -197,17 +197,12 @@ export function hostedContextsBeside(home: string): readonly EnrichedBoundedCont
 /** The quantified aggregate of an `exists` in `ctx`, with the context that
  *  declares it: `ctx` itself, else a hosted context. */
 function quantified(
-  name: string,
+  e: Extract<ExprIR, { kind: "exists" }>,
   ctx: EnrichedBoundedContextIR,
 ): { agg: EnrichedAggregateIR; ctx: EnrichedBoundedContextIR } | undefined {
-  const own = ctx.aggregates.find((a) => a.name === name);
-  if (own) return { agg: own, ctx };
-  for (const c of hosted.values()) {
-    if (c.name === ctx.name) continue;
-    const agg = c.aggregates.find((a) => a.name === name);
-    if (agg) return { agg, ctx: c };
-  }
-  return undefined;
+  const home = e.context === undefined || e.context === ctx.name ? ctx : hosted.get(e.context);
+  const agg = home?.aggregates.find((a) => a.name === e.aggregate);
+  return home && agg ? { agg, ctx: home } : undefined;
 }
 
 /** A parameter-only leaf as a JS condition.  A null test is loose (\`== null\`),
@@ -232,13 +227,10 @@ export interface DrizzleLoweringOptions {
   scopeUser?: string;
 }
 
-/** The aggregates of the hosted context that declares `name`, for an `exists`
- *  over another context's aggregate; `undefined` when no hosted context does. */
-export function hostedAggregatesWith(name: string): readonly EnrichedAggregateIR[] | undefined {
-  for (const c of hosted.values()) {
-    if (c.aggregates.some((a) => a.name === name)) return c.aggregates;
-  }
-  return undefined;
+/** The aggregates of the hosted context `name`, for an `exists` over one of them in
+ *  another context; `undefined` when no such context is hosted. */
+export function hostedAggregatesOf(name: string): readonly EnrichedAggregateIR[] | undefined {
+  return hosted.get(name)?.aggregates;
 }
 
 /** A `where` expression as a drizzle predicate; `null` for a shape it cannot lower. */
@@ -494,7 +486,7 @@ export function lowerToDrizzle(
    *  quantified aggregate's own read scope is inlined, never dropped: an
    *  `exists` sees only rows its caller could read. */
   function lowerExists(e: Extract<ExprIR, { kind: "exists" }>): string | null {
-    const found = quantified(e.aggregate, ctx);
+    const found = quantified(e, ctx);
     if (!found) return null;
     const { agg: inner, ctx: innerCtx } = found;
     const innerTable = repoTableName(inner, innerCtx);

@@ -19,7 +19,7 @@ system S {
   api A has routes(of: D) { route POST "/search" send C.Search }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language D { term Item { plural: Items } }`;
 
@@ -31,15 +31,15 @@ const errors = async (platform: string, filter: string, extra?: string) =>
 describe("list membership in a query condition", () => {
   it.each([
     "kinds.contains(this.kind)",
-    "!kinds.contains(this.tag)",
-    "this.kind == k || (kinds.contains(this.kind) && this.tag == null)",
+    "not kinds.contains(this.tag)",
+    "this.kind == k or (kinds.contains(this.kind) and this.tag == null)",
   ])("admits `%s` on node", async (filter) => {
     expect(await errors("node", filter)).toEqual([]);
   });
 
   it.each([
     "kinds.contains(this.kind)",
-    "this.kind == k && !kinds.contains(this.kind)",
+    "this.kind == k and not kinds.contains(this.kind)",
   ])("refuses `%s` on a frozen backend", async (filter) => {
     const found = (await errors("dotnet", filter)).filter(
       (d) => d.code === "loom.target-frozen-unsupported",

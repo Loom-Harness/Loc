@@ -117,7 +117,7 @@ system DecimalExact {
   deployable d {
     platform: python
     contexts: [Lab]
-    dataSources: [labState]
+    resources: [labState]
     serves: LabApi
     port: 4000
   }

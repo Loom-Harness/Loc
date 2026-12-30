@@ -22,7 +22,7 @@ const system = (o: { header?: string; body?: string; design?: string; aggregates
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
   ui Web ${o.header ?? "has pages(of: [SalesApi]), home"} { ${o.body ?? ""} }
-  deployable svc { platform: node contexts: [Shop] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable svc { platform: node contexts: [Shop] resources: [st] serves: SalesApi port: 3000 }
   deployable fe { platform: web design: ${o.design ?? "shadcn"} targets: svc ui: Web port: 3001 }
 }
 language Domain { term Order { plural: Orders }  term Ship { plural: Ships } }`);

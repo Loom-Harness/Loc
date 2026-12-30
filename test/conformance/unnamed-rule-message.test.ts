@@ -50,7 +50,7 @@ const fixture = (platform: string) => `system S {
   api BillingApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Billing, kind: state, use: db }
-  deployable api { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Billing] resources: [st] serves: BillingApi port: 8080 }
 }
 
 language Domain { term Customer { plural: Customers } }
@@ -113,7 +113,7 @@ describe("RS-43 — an unnamed rule answers node's sentence on every backend", (
       expect(java, `java does not send "${msg}"`).toContain(JSON.stringify(msg));
     }
     expect(java).not.toContain('"Invariant violated: count >= 1"');
-    expect(java).not.toContain('"Invariant violated: seats >= 1 && seats <= 500"');
+    expect(java).not.toContain('"Invariant violated: seats >= 1 and seats <= 500"');
   });
 
   it("elixir: an unnamed precondition denies on the errors[] rung, with node's sentence and its field-limit code", async () => {

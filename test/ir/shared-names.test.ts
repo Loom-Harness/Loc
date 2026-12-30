@@ -29,7 +29,7 @@ async function model(
     storage pg { type: postgres }
     resource a { for: A, kind: state, use: pg }
     resource b { for: B, kind: state, use: pg }
-    deployable d { platform: ${p.platform ?? "node"} contexts: [${p.hosts ?? "A, B"}] dataSources: [a, b] serves: none port: 4000 }
+    deployable d { platform: ${p.platform ?? "node"} contexts: [${p.hosts ?? "A, B"}] resources: [a, b] serves: none port: 4000 }
   }`);
   expect(errors).toEqual([]);
   const loom = toLoomModel(ast);

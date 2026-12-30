@@ -37,7 +37,7 @@ const model = (context: string, members = "") => `system S {
   api WorkApi has routes(of: Core)
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
-  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
 }`;
 
 async function found(
@@ -156,7 +156,7 @@ describe("an answer that keeps the masked value from the caller is admitted", ()
     ["a gate on the mask", query("int", "return e.pay", `requires ${HR}`)],
     ["a branch on the mask", query("int?", `return match { ${HR} => e.pay else => null }`)],
     ["a ternary on the mask", query("int", `return ${HR} ? e.pay : 0`)],
-    ["a comparison behind the mask", query("bool", `return ${HR} && e.pay > 100`)],
+    ["a comparison behind the mask", query("bool", `return ${HR} and e.pay > 100`)],
     ["an unmasked member of a part", query("int", "return e.slips.sum(s => s.no)")],
     [
       "a service that ignores the argument",
@@ -316,7 +316,7 @@ describe("a masked column of a projection's row", () => {
       subdomain Core { context Work has handlers { ${context} ${handler} } }
       api WorkApi has routes(of: Core)
       storage pg { type: postgres }  resource state { for: Work, kind: state, use: pg }
-      deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+      deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
     }`;
     const { model: ast, errors } = await parseString(source);
     expect(errors).toEqual([]);

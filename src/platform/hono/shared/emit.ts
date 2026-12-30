@@ -63,6 +63,7 @@ import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import { isBoundAggregate, registryOf } from "../../../ir/util/tenancy-registry.js";
 import type { FieldRejectionReason } from "../../../ir/util/wire-policy.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { MAX_PRECISION, MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
@@ -1690,8 +1691,8 @@ export function generateTypeScriptForContexts(
     );
   } else {
     // One schema per context (its own tables), the platform's (the
-    // deployable's runtime and history tables, the values of enums no hosted
-    // context declares), and the host's namespace of all of them.
+    // deployable's runtime and history tables, the enum values below), and the
+    // host's namespace of all of them.
     const declaredEnums = contexts.flatMap((c) =>
       c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
     );
@@ -1701,10 +1702,13 @@ export function generateTypeScriptForContexts(
         ([name]) => declaredEnums.filter(([other]) => other === name).length === 1,
       ),
     );
-    // The enums a column names and no hosted context declares.
+    // The enums whose values the platform's schema holds: those a column names and
+    // no hosted context declares, and those a column of another context names.  The
+    // schema modules re-export each other, so a value one took from the other would
+    // be read before it is set.
     const platformEnums = new Set<string>();
-    const contextSchemas = contexts.map((c) => {
-      const text = renderSchema(c, {
+    const schemaOf = (c: (typeof contexts)[number]): string =>
+      renderSchema(c, {
         systemTables,
         // `c`'s own resource, not that of the first context holding the name:
         // a built-in aggregate is held by several.
@@ -1712,16 +1716,15 @@ export function generateTypeScriptForContexts(
           resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        ownEnum: (n) => enumOwner.get(n) === c.name,
+        ownEnum: (n) => enumOwner.get(n) === c.name && !platformEnums.has(n),
         enumModule: (n) => {
-          const owner = enumOwner.get(n);
-          if (owner) return contextModules(owner).schema;
           platformEnums.add(n);
           return NODE_MODULES.platformSchema;
         },
       });
-      return { c, text };
-    });
+    // The first pass finds the enums; the second declares each in its one place.
+    for (const c of contexts) schemaOf(c);
+    const contextSchemas = contexts.map((c) => ({ c, text: schemaOf(c) }));
     const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,
@@ -2380,8 +2383,10 @@ export function generateTypeScriptForContexts(
   // The membership table's repository guards a new pending row
   // (`invite-guard.ts`).
   const members = membershipRole(system.sys);
-  const membershipTable = (agg: EnrichedAggregateIR): MembershipRolePlan | undefined =>
-    members?.aggregate.name === agg.name ? members : undefined;
+  const membershipTable = (
+    agg: EnrichedAggregateIR,
+    ctx: EnrichedBoundedContextIR,
+  ): MembershipRolePlan | undefined => (isBoundAggregate(members, ctx, agg) ? members : undefined);
   const foreignProbesFor = (
     agg: EnrichedAggregateIR,
     ctx: EnrichedBoundedContextIR,
@@ -2555,7 +2560,7 @@ export function generateTypeScriptForContexts(
                   databaseOfContext(ctx.name),
                   auditEntryActorTenant(actorHosts, agg)?.field,
                   attach,
-                  membershipTable(agg),
+                  membershipTable(agg, ctx),
                 )
         : agg.persistedAs === "eventLog"
           ? buildEventSourcedRepositoryFile(
@@ -2594,7 +2599,7 @@ export function generateTypeScriptForContexts(
                   crossOrgOf(agg).size > 0,
                   attach,
                   auditEntryActorTenant(actorHosts, agg)?.field,
-                  membershipTable(agg),
+                  membershipTable(agg, ctx),
                 );
       place(
         ctx.name,
@@ -2915,7 +2920,7 @@ export function generateTypeScriptForContexts(
   }
   // The rows behind it: each context's audit and provenance history.
   for (const c of contexts) {
-    const registry = system.sys.tenancy?.registryName;
+    const registry = registryOf(system.sys)?.aggregate.name;
     const text = renderHistoryStore(
       c,
       usingMikro,

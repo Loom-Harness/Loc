@@ -45,7 +45,7 @@ system E {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ec]
-    dataSources: [ecState]
+    resources: [ecState]
     serves: EcApi
     port: 4000
   }

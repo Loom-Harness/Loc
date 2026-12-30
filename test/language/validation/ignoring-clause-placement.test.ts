@@ -69,7 +69,7 @@ const LEGAL_READS = `
     }}
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
-    deployable api { platform: dotnet  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+    deployable api { platform: dotnet  contexts: [C]  resources: [cState]  port: 3000   serves: none
 }
   }`;
 
@@ -160,7 +160,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         }}
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
-        deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+        deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000   serves: none
 }
       }`;
     const errorsOf = async (src: string) =>
@@ -182,7 +182,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         await errorsOf(
           singleRow(
             "",
-            "return Order.find(id) ignoring * != null && Order.find(Big(min)) ignoring softDeletable == null",
+            "return Order.find(id) ignoring * != null and Order.find(Big(min)) ignoring softDeletable == null",
           ),
         ),
       ).toEqual([]);

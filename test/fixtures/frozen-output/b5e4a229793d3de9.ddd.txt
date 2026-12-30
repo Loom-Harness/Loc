@@ -15,7 +15,7 @@ system RC3 {
   api RApi has routes(of: Roster)
   storage pg { type: postgres }
   resource st { for: Roster, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Roster], dataSources: [st], serves: RApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Roster], resources: [st], serves: RApi, port: 4000 }
 }
 
 language Domain {

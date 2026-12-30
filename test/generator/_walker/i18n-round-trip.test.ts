@@ -318,10 +318,10 @@ function frontendSystem(t: FrontendTarget): string {
   const deployables =
     t.platform === "elixir"
       ? `deployable phoenixApp {
-      platform: elixir, contexts: [Cat], dataSources: [s, f], serves: ShopApi,
+      platform: elixir, contexts: [Cat], resources: [s, f], serves: ShopApi,
       design: "${t.pack}", ui: WebApp, port: 4000
     }`
-      : `deployable api { platform: node contexts: [Cat] dataSources: [s, f] serves: ShopApi port: 3000${
+      : `deployable api { platform: node contexts: [Cat] resources: [s, f] serves: ShopApi port: 3000${
           SIGN_OUT_FRAMEWORKS.has(t.framework ?? "") ? " auth: required" : ""
         } }
     deployable web {
@@ -860,7 +860,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: ${t.framework}
     page Secret { route: "/secret" requires currentUser.role == agent body: Stack { ${heading} Divider {} } }
@@ -945,7 +945,7 @@ const CHROME_SLOTS_SYSTEM = (t: FrontendTarget): string =>
           : ""
       }
     }
-    deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+    deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
     deployable web { platform: ${t.platform} design: "${t.pack}" targets: api ui: W port: 3001 }
   }`);
 
@@ -1041,7 +1041,7 @@ const backendSystem = (platform: string): string =>
     api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable api { platform: ${platformSource(platform)} contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable api { platform: ${platformSource(platform)} contexts: [Cat] resources: [st] serves: CatApi port: 8080 }
   }`);
 
 describe("i18n round trip — backend rule-key codes", () => {
@@ -1132,7 +1132,7 @@ const provSystem = (framework: string): string =>
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi }
+    deployable api { platform: node, contexts: [Ordering], resources: [orderingState], port: 3000, serves: OrderingApi }
     deployable web { platform: ${SELF_HOSTED.has(framework) ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }`);
 

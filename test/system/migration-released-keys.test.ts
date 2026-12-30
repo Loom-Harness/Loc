@@ -21,7 +21,7 @@ system S {
   storage pg { type: postgres }
   ${a === undefined ? "" : `resource aState { for: A, kind: state, use: pg${shape} }`}
   resource bState { for: B, kind: state, use: pg }
-  deployable d { platform: node, contexts: [${a === undefined ? "B" : "A, B"}], dataSources: [${a === undefined ? "bState" : "aState, bState"}], port: 3000, serves: none }
+  deployable d { platform: node, contexts: [${a === undefined ? "B" : "A, B"}], resources: [${a === undefined ? "bState" : "aState, bState"}], port: 3000, serves: none }
 }
 `;
 const V1 = model(CUST, agg("Ord", "n: int  cust: A.Cust id"));

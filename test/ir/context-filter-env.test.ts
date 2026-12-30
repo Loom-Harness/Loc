@@ -35,18 +35,18 @@ system Demo {
     aggregate Order is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
-      touchedBy: string managed
+      managed touchedBy: string
     }
     aggregate Customer is optimisticallyConcurrent, has crud {
       subject: string
       isDeleted: bool
-      touchedBy: string managed
+      managed touchedBy: string
     }
   }}
   api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: dotnet contexts: [Sales] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: dotnet contexts: [Sales] resources: [st] serves: A port: 3000 }
 }`;
 
 /** Every `this.<member>` access reachable from `e`, as `<member>:<memberType>`. */

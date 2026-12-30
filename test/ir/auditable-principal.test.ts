@@ -21,7 +21,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 auth: required }
 }`;
 
 describe("attributed beside an `aggregate User`", () => {

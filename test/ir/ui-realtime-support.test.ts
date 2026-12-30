@@ -52,7 +52,7 @@ async function realtimeWarnings(source: string): Promise<string[]> {
 // deployable whose ui names it), `feliz`, or `flutter`.
 function sys(frontend: string, backendPlatform: string): string {
   const selfHosted = frontend === "feliz" || frontend === "flutter";
-  const backendDataSources = backendPlatform === "elixir" ? "" : " dataSources: [st]";
+  const backendDataSources = backendPlatform === "elixir" ? "" : " resources: [st]";
   return bindUiApis(`
 system RtGate {
   subdomain Shipping {

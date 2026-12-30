@@ -13,13 +13,13 @@
 // It is not enough for one shape of keyword: the ones the grammar also uses
 // as a **trailing modifier** on a member.  `Property` is
 //
-//     name ':' type ( provenanced | sensitive(...) | <access> )* ('=' expr)? …
+//     name ':' type ( provenanced | unchecked | sensitive(...) )* ('=' expr)? …
 //
 // and the grammar is newline-insensitive, so a modifier-less property
 // followed by a property NAMED one of those modifiers is swallowed:
 //
 //     title: string
-//     secret: string     // parsed as `title: string secret`, then the `:`
+//     unchecked: bool    // parsed as `title: string unchecked`, then the `:`
 //                        // is a syntax error — reported on the WRONG line
 //
 // Reorder the two fields and it parses; put a `= default` on the first one
@@ -28,7 +28,7 @@
 // first never saw it.
 //
 // The same shape appears one layer down in `TypeRef`, whose union / carrier
-// words (`or`, `option`, `paged`, `envelope`) are trailing too — `title:
+// words (`option`, `paged`, `envelope`) are trailing too — `title:
 // string` + `option: string` swallows identically — and in the `check … `
 // / `invariant …` **`message "…"`** clause.
 //
@@ -79,18 +79,17 @@ import { AstUtils, type Grammar, type GrammarAST } from "langium";
  * the membership rule above.  Grouped by the trailing clause that swallowed
  * them:
  *
- * - `FieldAccess` — the property access modifier (`ddd.langium`, `FieldAccess`)
+ * - `FieldAccess` — the access word in front of a field (`ddd.langium`, `FieldAccess`)
  * - `TypeRef` — union / carrier suffix words
  */
 export const GUARDED_SOFT_KEYWORDS: readonly string[] = [
-  // FieldAccess: `amount: money secret`
+  // FieldAccess, in front of a name: `secret: string` is a field named so
   "immutable",
   "internal",
   "managed",
   "secret",
   "token",
-  // TypeRef suffixes / union: `email: string or int`, `rows: Row paged`
-  "or",
+  // TypeRef suffix: `rows: Row paged`
   "paged",
   // Property trailing clauses: `qty: int provenanced`, `ssn: string
   // sensitive(pii)`, `salary: money mask unless …`, `qty: int check qty > 0`

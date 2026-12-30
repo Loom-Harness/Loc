@@ -33,7 +33,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg${layout} }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], port: 4000, serves: none }
 }
 `;
 }
@@ -59,7 +59,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -97,7 +97,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -117,7 +117,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -141,7 +141,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -168,7 +168,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -192,7 +192,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -212,7 +212,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -238,7 +238,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -273,7 +273,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -300,7 +300,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Tag: relational, Order: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -329,7 +329,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -349,7 +349,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -370,7 +370,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -387,7 +387,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;
@@ -414,7 +414,7 @@ ${body}
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none }
 }
 `;
 
@@ -458,7 +458,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [shopState], port: 4000, serves: none
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [shopState], port: 4000, serves: none
 }
 }
 `;

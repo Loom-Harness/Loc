@@ -58,7 +58,7 @@ function src(shape: string, persistence = ""): string {
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary, shape: { Order: ${shape} } }
-    deployable api { platform: node ${persistence} contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
+    deployable api { platform: node ${persistence} contexts: [C]  resources: [cState]  port: 3000  serves: none }
   }`;
 }
 

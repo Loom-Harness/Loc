@@ -71,7 +71,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
   deployable d {
-    platform: node  contexts: [C]  dataSources: [s]
+    platform: node  contexts: [C]  resources: [s]
     serves: DApi  port: 3000  auth: required  tenant: user.tenantId
   }
 }

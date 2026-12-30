@@ -36,10 +36,10 @@ context Hospital {
   enum PatientStatus { Active, Discharged }
   aggregate Patient {
     name:      string
-    email:     string sensitive(pii) of this
-    pesel:     string sensitive(pii) of this
-    diagnosis: string sensitive(phi) of this
-    cardNo:    string sensitive(pii, cred) of this
+    email:     string sensitive(pii)
+    pesel:     string sensitive(pii)
+    diagnosis: string sensitive(phi)
+    cardNo:    string sensitive(pii, cred)
     status:    PatientStatus
     derived greeting: string = "Hello " + name
     derived emailGreeting: string = "Hi " + email
@@ -61,7 +61,7 @@ describe("sensitivity — grammar + AST capture", () => {
     model = await linkedModel(SRC);
   });
 
-  it("parses `sensitive(pii) of this` without diagnostics", () => {
+  it("parses `sensitive(pii)` without diagnostics", () => {
     // Source parses cleanly — the grammar slot accepts the modifier.
     const patient = find<Aggregate>(model, "Aggregate", "Patient");
     expect(patient).toBeDefined();
@@ -108,7 +108,7 @@ describe("sensitivity — the typing pass is tag-free", () => {
   };
 
   it("an expression over a sensitive property types as the plain type", () => {
-    // `"Hi " + email` and `cond ? email : name` read a `sensitive(pii) of this`
+    // `"Hi " + email` and `cond ? email : name` read a `sensitive(pii)`
     // property; their type is `string`, identical to the clean `"Hello " + name`.
     for (const name of ["emailGreeting", "chosen"]) {
       const t = derivedType(name);

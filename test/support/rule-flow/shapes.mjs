@@ -41,8 +41,8 @@ export const SHAPES = {
   }),
   "a call in an arm of a ternary": op("let r = pay > q ? @a(1, q) : 0", { before: effect }),
   "a call in the other arm of a ternary": op("let r = pay > q ? 0 : @a(1, q)", { before: effect }),
-  "a call in the second operand of &&": op("let r = pay > q && @a(1, q) > 0", { before: effect }),
-  "a call in the second operand of ||": op("let r = q > 5 || @a(1, 1) > 0", { before: effectOn }),
+  "a call in the second operand of and": op("let r = pay > q and @a(1, q) > 0", { before: effect }),
+  "a call in the second operand of or": op("let r = q > 5 or @a(1, 1) > 0", { before: effectOn }),
   "a call in a later arm of a match": op("let r = match { pay > q => 0, else => @a(1, q) }", { before: effect }),
   "a call for each row a lambda keeps": op(
     "let r = lines.where(l => l.sal > q).sum(l => @a(1, q))", { before: effect }),

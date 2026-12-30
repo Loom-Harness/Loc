@@ -21,7 +21,7 @@ const model = (arg: string) => `system S {
     action go() { match await A.setBill(id: id, to: ${arg}, n: 4) { Ok => bad := false else => bad := true } }
     body: Button { "Go", onClick: go }
   } }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
   deployable w { platform: web, targets: d, ui: Web { A: d }, port: 3000, design: shadcn }
 }
 language L { term Bill { plural: Bills } }`;

@@ -101,7 +101,7 @@ system RealtimeGateSys {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 4000
     auth: required

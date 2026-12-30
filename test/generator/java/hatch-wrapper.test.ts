@@ -47,7 +47,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: java, contexts: [C], dataSources: [st], serves: Api, port: 3000${auth ? ", auth: required" : ""} }
+  deployable api { platform: java, contexts: [C], resources: [st], serves: Api, port: 3000${auth ? ", auth: required" : ""} }
 }
 language Domain { term Order { plural: Orders } }
 `;

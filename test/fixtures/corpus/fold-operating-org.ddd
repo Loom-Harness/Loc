@@ -57,7 +57,7 @@ system FoldOperatingTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Plans, People]
-    dataSources: [directoryState, plansState, state]
+    resources: [directoryState, plansState, state]
     serves: PeopleApi
     port: 4000
     auth: required

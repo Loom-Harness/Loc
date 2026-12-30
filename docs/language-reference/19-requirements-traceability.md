@@ -40,7 +40,7 @@ system Shop {
   deployable apiNode {
     platform: node
     contexts: [Auth]
-    dataSources: [authState]
+    resources: [authState]
     serves: AuthApi
   }
 }

@@ -147,7 +147,7 @@ system LongInt64 {
   deployable d {
     platform: __PLATFORM__
     contexts: [Media, Meters]
-    dataSources: [mediaState, meterLog]
+    resources: [mediaState, meterLog]
     serves: MediaApi
     port: 4000
   }

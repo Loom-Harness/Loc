@@ -40,7 +40,7 @@ system PartListOrder {
   deployable d {
     platform: node
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 4000
   }

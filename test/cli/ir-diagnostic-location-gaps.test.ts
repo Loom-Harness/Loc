@@ -38,7 +38,7 @@ const SOURCE = `system Help {
   deployable d {
     platform: node
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: A
     port: 4000
     auth: required

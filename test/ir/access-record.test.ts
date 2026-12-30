@@ -40,7 +40,7 @@ system S {
   deployable d {
     platform: ${platformSource(opts.platform ?? "node")}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
     auth: required tenant: user.tenantId

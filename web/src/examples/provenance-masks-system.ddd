@@ -60,9 +60,11 @@ system Payroll {
       aggregate Department is optimisticallyConcurrent, has crud {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr or currentUser.role == admin
-        headcount: int provenanced immutable
-        payroll: money provenanced immutable mask unless currentUser.role == hr or currentUser.role == admin
-        costPerHead: money provenanced immutable mask unless currentUser.role == hr or currentUser.role == admin
+        immutable headcount: int provenanced
+        immutable payroll: money provenanced
+          mask unless currentUser.role == hr or currentUser.role == admin
+        immutable costPerHead: money provenanced
+          mask unless currentUser.role == hr or currentUser.role == admin
         derived headroom: money = budget - payroll
         derived overBudget: bool = payroll > budget
 
@@ -87,8 +89,9 @@ system Payroll {
         level: Level
         department: Department id
         salary: money mask unless currentUser.role == hr or currentUser.role == admin
-        bonus: money provenanced immutable mask unless currentUser.role == hr or currentUser.role == admin
-        rating: int provenanced immutable
+        immutable bonus: money provenanced
+          mask unless currentUser.role == hr or currentUser.role == admin
+        immutable rating: int provenanced
         derived totalComp: money = salary + bonus
         derived standing: string = rating >= 12 ? "Exceeds" : rating >= 8 ? "Meets" : "Developing"
         invariant bonusCannotExceedSalary: bonus <= salary
@@ -275,7 +278,7 @@ system Payroll {
 
   deployable api {
     platform: node, contexts: [Staff], serves: PayrollApi,
-    dataSources: [staffState], port: 3000,
+    resources: [staffState], port: 3000,
     auth: required
   }
   deployable webApp { platform: web design: shadcn targets: api ui: PayrollWeb { PayrollApi: api } port: 3001 auth: ui }

@@ -8,24 +8,28 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
 
-const model = (members: string, pin: string) => `system S {
+const model = (members: string, mask: string, word: string) => `system S {
   roles { operator }
   user { id: string  role: string }
   user Bot { role: operator }
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops { context Halls has handlers {
-    event Rung { note: Note id, pin: string ${pin} }
+    event Rung { note: Note id, ${word} pin: string ${mask} }
     channel Bells { carries: Rung  delivery: queue  retention: work }
     aggregate Note has crud { text: string }
     ${members}
   } }
   storage pg { type: postgres }
   resource st { for: Halls, kind: state, use: pg }
-  deployable d { platform: node contexts: [Halls] dataSources: [st] serves: none port: 4000 auth: required }
+  deployable d { platform: node contexts: [Halls] resources: [st] serves: none port: 4000 auth: required }
 }`;
 
-async function refusals(members: string, pin = "mask unless currentUser.role == operator") {
-  const { model: ast, errors } = await parseString(model(members, pin));
+async function refusals(
+  members: string,
+  mask = "mask unless currentUser.role == operator",
+  word = "",
+) {
+  const { model: ast, errors } = await parseString(model(members, mask, word));
   expect(errors).toEqual([]);
   return validateLoomModel(await toLoomModel(ast)).flatMap((d) =>
     d.severity === "error" ? [`${d.code} ${d.source}: ${d.message}`] : [],
@@ -50,7 +54,7 @@ describe("a read that compares a dead letter's payload", () => {
   });
 
   it.each(["internal", "secret"])("is refused over an `%s` field", async (access) => {
-    expect(await refusals(FILTER, access)).toHaveLength(1);
+    expect(await refusals(FILTER, "", access)).toHaveLength(1);
   });
 
   it("is admitted when every reader may see the whole event", async () => {

@@ -19,7 +19,7 @@ system S {
   subdomain D { context C {
     enum Status { Open, Resolved, Closed }
     aggregate Ticket has crud {
-      status: Status immutable
+      immutable status: Status
       age: int
       operation close() when status == Resolved { status := Closed }
       operation bump() { age := age + 1 }
@@ -31,7 +31,7 @@ system S {
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000  serves: none }
 }`;
 
 async function hits(source: string): Promise<string[]> {

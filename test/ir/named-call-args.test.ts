@@ -57,7 +57,7 @@ system Demo {
   resource files { for: C, kind: objectStore, use: disk }
   api A has routes(of: S)
   ui W { ${at("ui")} }
-  deployable api { platform: node contexts: [C] dataSources: [st, files] port: 3000  serves: A  adapters: [Ad] }
+  deployable api { platform: node contexts: [C] resources: [st, files] port: 3000  serves: A  adapters: [Ad] }
 }
 language Domain { term Order { plural: Orders } term Line { plural: Lines } }`;
 };

@@ -16,7 +16,7 @@ system MoneyReturn {
     platform: elixir
     design: coreComponents
     contexts: [Billing]
-    dataSources: [st]
+    resources: [st]
     serves: BillingApi
     port: 4000
   }

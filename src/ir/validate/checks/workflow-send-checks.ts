@@ -447,8 +447,8 @@ function checkDelivery(
         // The effect-keyed send renders on drizzle only.
         diags.push({
           severity: "error",
-          code: "loom.datasource-several-databases-unsupported",
-          message: diagMessage("loom.datasource-several-databases-unsupported", {
+          code: "loom.resource-several-databases-unsupported",
+          message: diagMessage("loom.resource-several-databases-unsupported", {
             owner,
             record: `${send.context}.${send.record}`,
             database: delivery.database,

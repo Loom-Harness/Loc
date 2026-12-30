@@ -21,7 +21,7 @@ system S {
 language Domain { term Order { plural: Orders } term Line { plural: Lines } term Invoice { plural: Invoices } }
 `;
 const HOST =
-  "deployable be { platform: node contexts: [Billing] dataSources: [st] serves: none port: 3000 }";
+  "deployable be { platform: node contexts: [Billing] resources: [st] serves: none port: 3000 }";
 const ORDER =
   "aggregate Order has crud { code: string  contains lines: Line[]  entity Line { sku: string } }";
 const INVOICE = "aggregate Invoice { total: int }";
@@ -75,7 +75,7 @@ describe("loom.hosted-context-without-records", () => {
         "",
         `${INVOICE.replace("aggregate Invoice", "aggregate Invoice has crud")} response InvoiceResponse { total: int } ${records}`,
         `ui Web { framework: phoenixLiveView  page New { route: "/new"  body: CreateForm { of: Invoice } } }
-         deployable be { platform: elixir design: coreComponents contexts: [Billing] dataSources: [st] serves: none ui: Web port: 4000 }`,
+         deployable be { platform: elixir design: coreComponents contexts: [Billing] resources: [st] serves: none ui: Web port: 4000 }`,
       );
     const codes = async (records: string) => (await errors(live(records))).map((d) => d.code);
     // The form names an aggregate, which every ui refuses on its own account.

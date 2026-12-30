@@ -29,7 +29,7 @@ describe("python generator — lifecycle stamps", () => {
         api A has routes(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
-        deployable api { platform: python, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
+        deployable api { platform: python, contexts: [Shop], resources: [st], serves: A, port: 8081 }
       }
     `);
     const errors = validateLoomModel(loom).filter(
@@ -60,7 +60,7 @@ describe("python generator — lifecycle stamps", () => {
         api A has routes(of: D)
         storage primary { type: postgres }
         resource elog { for: Shop, kind: eventLog, use: primary }
-        deployable api { platform: python, contexts: [Shop], dataSources: [elog], serves: A, port: 8081, auth: required }
+        deployable api { platform: python, contexts: [Shop], resources: [elog], serves: A, port: 8081, auth: required }
       }
     `);
     const errors = validateLoomModel(loom).filter(

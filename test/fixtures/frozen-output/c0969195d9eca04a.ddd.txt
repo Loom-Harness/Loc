@@ -17,7 +17,7 @@ system MoneyApp {
     framework: flutter
     page Home { route: "/" body: Heading { "App", level: 1 } }
   }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: flutter targets: api ui: App port: 3007 }
 }
 

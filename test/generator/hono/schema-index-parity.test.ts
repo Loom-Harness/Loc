@@ -36,7 +36,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [Staff]
-    dataSources: [sState]
+    resources: [sState]
     serves: PeopleApi
     port: 3001
   }
@@ -115,7 +115,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [Staff]
-    dataSources: [sState]
+    resources: [sState]
     serves: PeopleApi
     port: 3001
   }
@@ -163,7 +163,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [Directory, Staff]
-    dataSources: [dState, sState]
+    resources: [dState, sState]
     serves: PeopleApi
     port: 3001
     auth: required

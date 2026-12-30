@@ -36,7 +36,7 @@ system JavaTenancyRetrieval {
   deployable api1 {
     platform: java
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 8081
     auth: required

@@ -61,7 +61,7 @@ const SOURCE = `
     }
     storage db { type: postgres }
     resource st { for: Tracking, kind: state, use: db }
-    deployable nodeApi { platform: node contexts: [Tracking] dataSources: [st] serves: TrackingApi port: 8080 }
+    deployable nodeApi { platform: node contexts: [Tracking] resources: [st] serves: TrackingApi port: 8080 }
     deployable webApp {
       platform: web
       design: shadcn

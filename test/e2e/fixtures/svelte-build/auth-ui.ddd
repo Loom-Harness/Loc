@@ -38,7 +38,7 @@ system Helpdesk {
     platform: node
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [ticketState]
+    resources: [ticketState]
     port: 8080
     auth: required
   }

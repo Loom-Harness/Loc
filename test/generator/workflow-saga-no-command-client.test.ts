@@ -42,7 +42,7 @@ const SYS = (opts: {
     storage primary { type: postgres }
     resource a { for: A, kind: state, use: primary }
     api SApi has routes(of: S)
-    deployable api { platform: node, contexts: [A], dataSources: [a], port: 3000, serves: SApi }
+    deployable api { platform: node, contexts: [A], resources: [a], port: 3000, serves: SApi }
     deployable web { platform: web, targets: api, ui: W, port: 3001, design: ${opts.design} }
   }
 `);

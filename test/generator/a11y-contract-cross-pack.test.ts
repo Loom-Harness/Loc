@@ -66,7 +66,7 @@ const system = (pack: string, framework: string): string =>
         ? "has pages(of: [ShopApi]), home { framework: react }"
         : `{ framework: ${framework} ${STATIC_UI} }`
     }
-    deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+    deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
     deployable web { platform: web design: "${pack}" targets: api ui: WebApp port: 3005 }
   }
 `);

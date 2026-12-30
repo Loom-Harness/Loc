@@ -53,7 +53,7 @@ system TenancyRegistryShop {
     design: coreComponents
     contexts: [Accounts]
     serves: CoreApi
-    dataSources: [accountsState]
+    resources: [accountsState]
     port: 4000
     auth: required
     tenant: user.tenantId

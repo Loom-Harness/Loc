@@ -26,7 +26,7 @@ ${members}
   }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [s], port: 3000, serves: none, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [s], port: 3000, serves: none, auth: required }
 }`;
 
 const LIMIT = "rateLimited(5, per: hours(1), by: currentUser.id)";
@@ -198,7 +198,7 @@ ${members}
   api A { ${routes} }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [s], port: 3000, serves: A, auth: required }
+  deployable d { platform: node, contexts: [C], resources: [s], port: 3000, serves: A, auth: required }
 }`);
     expect(parsed.errors).toEqual([]);
     return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))

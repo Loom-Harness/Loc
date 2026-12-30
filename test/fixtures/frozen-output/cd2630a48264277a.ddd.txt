@@ -176,7 +176,7 @@ system FormSpecUi {
       aggregate Lock is optimisticallyConcurrent {
         label: string
         held: bool
-        count: int managed = 0
+        managed count: int = 0
         invariant count <= 1
         create() { }
         operation bump() {
@@ -202,7 +202,7 @@ system FormSpecUi {
   deployable api {
     platform: node
     contexts: [Cover]
-    dataSources: [coverState, coverFiles, coverLog]
+    resources: [coverState, coverFiles, coverLog]
     serves: CoverApi
     port: 3000
     auth: required

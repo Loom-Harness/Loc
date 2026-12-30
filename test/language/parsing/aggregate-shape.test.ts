@@ -98,7 +98,7 @@ system Sys {
   deployable api {
     platform: dotnet
     contexts: [Shopping]
-    dataSources: [cartEvents, cartState]
+    resources: [cartEvents, cartState]
     port: 5000
     serves: none
 }

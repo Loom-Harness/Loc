@@ -49,7 +49,7 @@ system RowRulesWithoutTenantStream {
   deployable d {
     platform: __PLATFORM__
     contexts: [Journal]
-    dataSources: [journalLog]
+    resources: [journalLog]
     serves: ShopApi
     port: 4000
     auth: required

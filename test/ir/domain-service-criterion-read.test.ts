@@ -34,7 +34,7 @@ system S {
   api A has routes(of: Banking)
   storage pg { type: postgres }
   resource s { for: Accounts, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Accounts]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [Accounts]  resources: [s]  serves: A  port: 3000 }
 }`;
 
 async function enriched(op: string, extra = "") {

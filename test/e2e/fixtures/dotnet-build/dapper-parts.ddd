@@ -43,7 +43,7 @@ system DapperParts {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8080
   }

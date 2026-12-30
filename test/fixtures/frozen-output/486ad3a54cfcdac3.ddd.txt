@@ -17,7 +17,7 @@
     deployable api {
       platform: java
       contexts: [Yard]
-      dataSources: [st]
+      resources: [st]
       serves: A
       port: 8081
     }

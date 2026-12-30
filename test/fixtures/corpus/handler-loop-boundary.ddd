@@ -40,7 +40,7 @@ system HandlerLoopBoundary {
   deployable d {
     platform: __PLATFORM__
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     port: 4000
   }

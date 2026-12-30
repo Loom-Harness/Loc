@@ -64,7 +64,7 @@ system Shop {
   deployable d {
     platform: node
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }
@@ -158,7 +158,7 @@ system Shop {
   api SalesApi has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 4000 }
+  deployable d { platform: node contexts: [Sales] resources: [st] serves: SalesApi port: 4000 }
 }`;
 
   it.each([

@@ -48,7 +48,7 @@ system Pg {
     platform: elixir
     design: coreComponents
     contexts: [Main]
-    dataSources: [mainState, mainLog]
+    resources: [mainState, mainLog]
     serves: MainApi
     port: 4000
   }

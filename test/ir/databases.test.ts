@@ -29,7 +29,7 @@ system P {
   storage ledger { type: postgres }
   storage ev { type: kafka }
 ${resources}
-  deployable shopSvc { platform: node, contexts: [Orders, Billing, Notes], serves: DApi, dataSources: [${dataSources}], port: 3000 }
+  deployable shopSvc { platform: node, contexts: [Orders, Billing, Notes], serves: DApi, resources: [${dataSources}], port: 3000 }
 }`;
 
 async function system(resources: string, dataSources: string) {

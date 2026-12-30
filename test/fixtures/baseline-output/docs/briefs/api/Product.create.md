@@ -17,7 +17,7 @@ Each check runs only when the ones before it pass; the first refusal answers.
 ### Product (insert)
 
 - Invariant `sku.trim().length > 0` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Products.Product.rule.skuIsRequired`.
-- Invariant `sku check sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes`.
+- Invariant `sku check sku.matches("^[A-Z0-9][A-Z0-9-]*$") and sku.length <= 40` on every insert and update — refused 422 `problem.field-invalid`, `errors[].code` = `Products.Product.rule.skuMustBeUpToFortyUppercaseLettersDigitsOrDashes`.
 
 The row and its reference checks commit in one transaction.
 

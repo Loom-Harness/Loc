@@ -6,7 +6,7 @@ import { applyEdits, ifParses, type TextEdit } from "../edit-engine";
 
 // ---------------------------------------------------------------------------
 // Deployable composition bindings — the multi-valued / single references a
-// deployable carries: `contexts:`, `dataSources:`, `serves:`, `targets:`, and
+// deployable carries: `contexts:`, `resources:`, `serves:`, `targets:`, and
 // `ui:`.
 //
 // Each setter is a NARROW SPLICE over the clause it edits: rewrite just the ref
@@ -184,7 +184,7 @@ export function setDeployableContexts(source: string, name: string, contexts: st
   return setRefList(source, name, { prop: "contextRefs", keyword: "contexts", bracketed: true }, contexts);
 }
 export function setDeployableDataSources(source: string, name: string, dataSources: string[]): string | null {
-  return setRefList(source, name, { prop: "dataSourceRefs", keyword: "dataSources", bracketed: true }, dataSources);
+  return setRefList(source, name, { prop: "dataSourceRefs", keyword: "resources", bracketed: true }, dataSources);
 }
 export function setDeployableServes(source: string, name: string, apis: string[]): string | null {
   return setRefList(source, name, { prop: "serves", keyword: "serves", bracketed: true }, apis);

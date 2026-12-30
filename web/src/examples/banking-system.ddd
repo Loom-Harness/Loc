@@ -182,7 +182,7 @@ system BankingSystem {
   api BankingApi has routes(of: Banking)
   deployable api {
     platform: node contexts: [Banking]
-    dataSources: [bankingState] port: 3000
+    resources: [bankingState] port: 3000
     serves: BankingApi
   }
   deployable webApp { platform: web design: shadcn targets: api ui: WebApp { BankingApi: api } port: 3001 }

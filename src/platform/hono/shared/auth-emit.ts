@@ -59,6 +59,7 @@ import type {
   UserIR,
 } from "../../../ir/types/loom-ir.js";
 import { type TenantContextPlan, tenantContextPlan } from "../../../ir/util/current-tenant.js";
+import { tenantIdType } from "../../../ir/util/tenancy-registry.js";
 import {
   frameworkReasonPhrase,
   reasonPhrase,
@@ -435,7 +436,7 @@ function renderUserTypes(
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token.",
           "   *  Null in a frame that works for no tenant, where it equals no row's tenant. */",
-          `  readonly operatingTenant: ${renderModuleType({ kind: "id", targetName: tenancy.registryName })};`,
+          `  readonly operatingTenant: ${renderModuleType(tenantIdType(tenancy, undefined))};`,
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
@@ -1395,7 +1396,7 @@ function renderSystemPrincipal(
     "/** The system principal for an event origin: no claims, `isSystem`, the",
     " *  origin's tenant, `causedBy` and the tenant a delivery between orgs was",
     " *  sent from for audit.  Gates are evaluated against it",
-    " *  normally — a gate that admits it says `currentUser.isSystem || …`.  No",
+    " *  normally — a gate that admits it says `currentUser.isSystem or …`.  No",
     " *  origin (a timer tick) ⇒ an empty tenant, which matches no tenant-owned",
     " *  row. */",
     "export function systemPrincipalFor(origin: EventOrigin | null): User {",

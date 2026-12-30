@@ -1,9 +1,9 @@
-d: requires on POST /api/orders/{id}/maybe_five :: a gate is outside what the generator evaluates: k == null || k != 5
+d: requires on POST /api/orders/{id}/maybe_five :: a gate is outside what the generator evaluates: k == null or k != 5
 d: requires on POST /api/orders/{id}/next :: a gate is outside what the generator evaluates: ((q + 1)) != 5
 d: requires on POST /api/orders/{id}/not_five :: a gate is outside what the generator evaluates: k != 5
-d: requires on POST /api/orders/{id}/pass_on :: a gate is outside what the generator evaluates: (q) == null || (q) != 5
+d: requires on POST /api/orders/{id}/pass_on :: a gate is outside what the generator evaluates: (q) == null or (q) != 5
 d: requires on POST /api/orders/{id}/passed :: a gate is outside what the generator evaluates: ((q * 2)) < 50
-d: requires on POST /api/orders/{id}/reopen :: a gate is outside what the generator evaluates: !open
+d: requires on POST /api/orders/{id}/reopen :: a gate is outside what the generator evaluates: not open
 d: requires on POST /api/orders/{id}/seen_after :: a gate is outside what the generator evaluates: <exists>
 d: requires on POST /api/orders/{id}/seen_by :: a gate is outside what the generator evaluates: <exists>
 d: requires on POST /api/orders/{id}/sized_by :: a gate is outside what the generator evaluates: <exists>

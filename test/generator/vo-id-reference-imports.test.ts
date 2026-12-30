@@ -54,7 +54,7 @@ function systemWith(body: string): string {
   deployable d {
     platform: node
     contexts: [Docking]
-    dataSources: [dockingState]
+    resources: [dockingState]
     serves: DockingApi
     port: 4000
   }
@@ -125,7 +125,7 @@ describe("a value object holding a cross-aggregate reference imports its id type
   deployable d {
     platform: node
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4000
   }

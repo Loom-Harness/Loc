@@ -114,7 +114,7 @@ system SortOrder {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Shelves]
-    dataSources: [shelvesState]
+    resources: [shelvesState]
     serves: ShopApi
     port: 4000
   }

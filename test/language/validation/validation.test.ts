@@ -899,7 +899,7 @@ language Domain { term Order { plural: Orders } }
         ui WebApp { page Home { route: "/" body: Text { "Items" } } }
         storage primary { type: postgres }
         resource tState { for: T, kind: state, use: primary }
-        deployable api { platform: node, contexts: [T], dataSources: [tState], serves: none port: 3000 }
+        deployable api { platform: node, contexts: [T], resources: [tState], serves: none port: 3000 }
         deployable mobile {
           platform: flutter
           targets: api
@@ -1223,7 +1223,7 @@ language Domain { term Order { plural: Orders } }
   // -------------------------------------------------------------------
   // DataSource declaration checks — kind ↔ storage.type compatibility
   // and per-knob compatibility.  See
-  // src/language/validators/datasource.ts.
+  // src/language/validators/resource.ts.
   // -------------------------------------------------------------------
   describe("resource configuration", () => {
     it("rejects kind: cache backed by a relational storage", async () => {
@@ -1257,7 +1257,7 @@ language Domain { term A { plural: As } }
           storage pg { type: postgres }
           resource cState { for: C, kind: state, use: pg }
           resource cApi   { for: C, kind: api,   use: CApi }
-          deployable d { platform: node contexts: [C] dataSources: [cState] serves: CApi port: 3000 }
+          deployable d { platform: node contexts: [C] resources: [cState] serves: CApi port: 3000 }
         }
       
 language Domain { term A { plural: As } }
@@ -1443,7 +1443,7 @@ describe("Loom IR validation (post-lowering)", async () => {
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [T], dataSources: [tState], serves: TApi, port: 3000
+          platform: node, contexts: [T], resources: [tState], serves: TApi, port: 3000
         }
         test e2e "t" against api {
           ${body}
@@ -1789,7 +1789,7 @@ language Domain { term Task { plural: Tasks } }
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [T], dataSources: [tState], port: 3000
+          platform: node, contexts: [T], resources: [tState], port: 3000
           serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
@@ -2032,7 +2032,7 @@ language Domain { term Customer { plural: Customers } }
         aggregate Ticket {
           subject: string
           derived display: string = subject
-          openedAt: datetime managed
+          managed openedAt: datetime
         }
         command CreateTicket { subject: string }
         commandHandler CreateTicket(cmd: CreateTicket): Ticket id {
@@ -2062,7 +2062,7 @@ language Domain { term Ticket { plural: Tickets } }
         aggregate Ticket {
           subject: string
           derived display: string = subject
-          openedAt: datetime managed
+          managed openedAt: datetime
         }
         workflow open {
           create(subject: string) {
@@ -2261,7 +2261,7 @@ language Domain { term Order { plural: Orders } }
         storage pg { type: postgres }
         resource tState { for: T, kind: state, use: pg }
         deployable api {
-          platform: dotnet, contexts: [T], dataSources: [tState],
+          platform: dotnet, contexts: [T], resources: [tState],
           port: 8080, auth: required
           serves: none
 }
@@ -2597,7 +2597,7 @@ language Domain { term A { plural: As } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [cState], port: 3000
+          platform: node, contexts: [C], resources: [cState], port: 3000
           serves: none
 }
       }
@@ -2623,7 +2623,7 @@ language Domain { term Invoice { plural: Invoices } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [cState], port: 3000
+          platform: node, contexts: [C], resources: [cState], port: 3000
           serves: none
 }
       }
@@ -2641,7 +2641,7 @@ language Domain { term A { plural: As } }
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [cState], port: 3000
+          platform: node, contexts: [C], resources: [cState], port: 3000
           serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
@@ -2681,7 +2681,7 @@ language Domain { term A { plural: As } }
         resource cLog   { for: C, kind: eventLog, use: pg }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cLog], port: 3000
+          resources: [cState, cLog], port: 3000
           serves: none
 }
       }
@@ -2710,7 +2710,7 @@ language Domain { term A { plural: As } }
         resource cLog   { for: C, kind: eventLog, use: pg }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cLog], port: 3000
+          resources: [cState, cLog], port: 3000
           serves: none
 }
       }
@@ -2738,7 +2738,7 @@ language Domain { term A { plural: As } }
         resource cCache   { for: C, kind: cache, use: r }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache], port: 3000, serves: none
+          resources: [cState, cCache], port: 3000, serves: none
         }
       }
     
@@ -2763,7 +2763,7 @@ language Domain { term A { plural: As } }
         resource cLog   { for: C, kind: eventLog, use: pg }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cLog], port: 3000
+          resources: [cState, cLog], port: 3000
           serves: none
 }
       }
@@ -2798,7 +2798,7 @@ language Domain { term A { plural: As } term B { plural: Bs } }
         resource cCache { for: C, kind: cache, use: r, ttl: 1m }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache], port: 3000
+          resources: [cState, cCache], port: 3000
           serves: none
 }
       }
@@ -2820,7 +2820,7 @@ language Domain { term A { plural: As } }
         }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState], port: 3000
+          resources: [cState], port: 3000
           serves: none
 }
       }
@@ -2844,7 +2844,7 @@ language Domain { term A { plural: As } }
         resource cCache { for: C, kind: cache, use: r, keyPrefix: "x:" }
         deployable api {
           platform: python, contexts: [C],
-          dataSources: [cState, cCache], port: 3000
+          resources: [cState, cCache], port: 3000
           serves: none
 }
       }
@@ -2866,7 +2866,7 @@ language Domain { term A { plural: As } }
         }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState], port: 3000
+          resources: [cState], port: 3000
           serves: none
 }
       }

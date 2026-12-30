@@ -76,8 +76,8 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
-  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
+  deployable salesApi { platform: node contexts: [Orders] resources: [ordersState] channels: [lifecycleBus] port: 3000  serves: none }
+  deployable shipApi  { platform: node contexts: [Shipping] resources: [shippingState] channels: [lifecycleBus] port: 3001  serves: none }
 }
 `;
 
@@ -291,8 +291,8 @@ system Acme {
   resource a { for: Alpha, kind: state, use: pg }
   resource g { for: Gamma, kind: state, use: pg }
   channelSource out { for: Out, use: bus }
-  deployable tells { platform: node { persistence: ${persistence} }  contexts: [Alpha]  dataSources: [a]  channels: [out]  serves: none  port: 3000 }
-  deployable hears { platform: node { persistence: ${persistence} }  contexts: [Gamma]  dataSources: [g]  channels: [out]  serves: none  port: 3001 }
+  deployable tells { platform: node { persistence: ${persistence} }  contexts: [Alpha]  resources: [a]  channels: [out]  serves: none  port: 3000 }
+  deployable hears { platform: node { persistence: ${persistence} }  contexts: [Gamma]  resources: [g]  channels: [out]  serves: none  port: 3001 }
 }`);
       const defs = JSON.parse(files.get("broker-init/bus-definitions.json")!) as {
         queues: { name: string }[];

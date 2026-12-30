@@ -203,7 +203,7 @@ ${enumDecl}${parts.join("\n")}
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [C] resources: [st] serves: A port: 4000 }
 }
 `;
 }
@@ -528,7 +528,7 @@ ${decls.join("\n")}
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable ${spec.deployName} { platform: __PLATFORM__ contexts: [C] resources: [st] serves: A port: 4000 }
 ${spec.ui === null ? "" : emitUi(spec.ui, spec.deployName)}}
 `;
 }

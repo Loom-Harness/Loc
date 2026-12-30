@@ -32,7 +32,7 @@ const FIXTURE = `system AcmeDel {
   deployable opsApi {
     platform: node
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 3000
   }

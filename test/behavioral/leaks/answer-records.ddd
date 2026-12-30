@@ -7,12 +7,12 @@ system AnswerRecords {
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Desk {
-      event Opened { note: Note id, code: string secret, batch: int internal }
+      event Opened { note: Note id, secret code: string, internal batch: int }
       aggregate Note {
         text: string
-        code: string secret
+        secret code: string
         contains lines: Line[]
-        entity Line { label: string  maker: string secret }
+        entity Line { label: string  secret maker: string }
         create(text: string, code: string) {
           text := text  code := code
           emit Opened { note: id, code: code, batch: 11 }
@@ -23,8 +23,8 @@ system AnswerRecords {
       workflow Run {
         noteId: Note id
         steps: int
-        last: string secret
-        weight: int internal
+        secret last: string
+        internal weight: int
         create(e: Opened) by e.note { last := e.code  weight := e.batch  steps := 1 }
       }
       response NoteResponse { text: string }
@@ -69,7 +69,7 @@ system AnswerRecords {
   deployable d {
     platform: node
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
     auth: required

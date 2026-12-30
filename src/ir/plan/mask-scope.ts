@@ -4,12 +4,15 @@
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import {
   type BodyScope,
+  bareOwner,
   entityNameOf,
   type HiddenMember,
   hiddenMember,
   type Label,
   labelOf,
   NOBODY,
+  ownerName,
+  placedOwner,
   revealsToNobody,
 } from "../enrich/mask-flow.js";
 import { conjoinPredicates } from "../enrich/mask-members.js";
@@ -111,9 +114,9 @@ const declares = (ctx: BoundedContextIR, name: string): boolean =>
 
 /** The scope of `ctx`'s bodies.  `contexts` are the system's: a query sent to
  *  another one answers a row or a response record of that context, and an `exists`
- *  may read one of its rows.  A name `ctx` does not declare is asked of every
- *  context that does, since the IR carries the name alone: a deployable hosts one
- *  of them, and joining them can only hide more.
+ *  may read one of its rows.  A name written with its context (`ownerName`) is asked
+ *  there.  A bare one `ctx` does not declare is asked of every context that does:
+ *  joining them can only hide more.
  *
  *  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present
@@ -167,7 +170,7 @@ export function maskScope(
     record.of !== undefined && record.fields.some((f) => f.name === member)
       ? scope.memberLabel(record.of, member)
       : NONE;
-  const scope: MaskScope = {
+  const byBareName: MaskScope = {
     ...unwaived,
     fieldOf(owner, field) {
       const own = written.get(owner)?.fields.find((f) => f.name === field);
@@ -212,7 +215,7 @@ export function maskScope(
           const row = held.kind === "array" ? held.element : held;
           return [
             ...(hidden ? [hiddenMember(e.name, f.name, hidden)] : []),
-            ...(row.kind === "valueobject" ? scope.contentOf(row.name) : []),
+            ...(row.kind === "valueobject" ? scope.contentOf(ownerName(row)) : []),
           ];
         }),
       );
@@ -245,13 +248,18 @@ export function maskScope(
       ctx.workflows.find((w) => w.name === workflow)?.functions?.find((f) => f.name === name),
     contentOf(owner, asked = new Set()) {
       // Value objects of several contexts may hold each other.
-      if (asked.has(owner)) return NONE;
-      const within = new Set([...asked, owner]);
+      const key = `${ctx.name}.${owner}`;
+      if (asked.has(key)) return NONE;
+      const within = new Set([...asked, key]);
       const others = elsewhere(owner);
       if (others.length > 0) return join(others.map((o) => o.contentOf(owner, within)));
       const inside = new Set<Holder>();
       const foreign: Label[] = [];
       const enter = (name: string): void => {
+        if (placedOwner(name)) {
+          foreign.push(scope.contentOf(name, within));
+          return;
+        }
         const holder = read.get(name);
         if (!holder) foreign.push(...elsewhere(name).map((o) => o.contentOf(name, within)));
         if (!holder || inside.has(holder)) return;
@@ -262,7 +270,7 @@ export function maskScope(
           const t = f.type.kind === "optional" ? f.type.inner : f.type;
           const held = t.kind === "array" ? t.element : t;
           if (held.kind === "valueobject" || (holder.of && held.kind === "entity"))
-            enter(held.name);
+            enter(ownerName(held));
         }
       };
       enter(owner);
@@ -325,17 +333,61 @@ export function maskScope(
       );
     },
   };
+  // An owner that carries its context is asked there, by its bare name.
+  const at = <T>(owner: string, ask: (scope: MaskScope, name: string) => T): T => {
+    if (written.has(owner) || read.has(owner)) return ask(byBareName, owner);
+    const home = placedIn(owner, contexts);
+    if (!home) return ask(byBareName, bareOwner(owner));
+    const { context, name } = home;
+    if (context.name === ctx.name) return ask(byBareName, name);
+    return ask(scopes.get(context.name) ?? maskScope(context, contexts, opts, scopes), name);
+  };
+  const scope: MaskScope = {
+    ...byBareName,
+    fieldOf: (owner, field) => at(owner, (s, n) => s.fieldOf(n, field)),
+    // A bare member is the body's own.
+    memberLabel: (owner, member) =>
+      owner === undefined ? NONE : at(owner, (s, n) => s.memberLabel(n, member)),
+    redactedLabel: (owner, member) => at(owner, (s, n) => s.redactedLabel(n, member)),
+    functionOf: (owner, name) =>
+      owner === undefined ? undefined : at(owner, (s, n) => s.functionOf(n, name)),
+    derivedOf: (owner, member) =>
+      owner === undefined ? undefined : at(owner, (s, n) => s.derivedOf?.(n, member)),
+    contentOf: (owner, asked) => at(owner, (s, n) => s.contentOf(n, asked)),
+    insideOf: (name) => at(name, (s, n) => s.insideOf?.(n) ?? NONE),
+    valueObjectOf: (name) => at(name, (s, n) => s.valueObjectOf(n)),
+    // What a foreign record holds is named as its own context names it.
+    partOf: (owner, member) => {
+      const part = at(owner, (s, n) => s.partOf(n, member));
+      const home = placedIn(owner, contexts)?.context.name;
+      return part === undefined || placedOwner(part) || home === undefined || home === ctx.name
+        ? part
+        : `${home}.${part}`;
+    },
+  };
   scopes.set(ctx.name, scope);
   return scope;
 }
 
-/** The contexts that declare `owner`: `ctx` alone when it does, else each other
- *  one (`maskScope`). */
+/** The declaration an owner written with its context names. */
+function placedIn(
+  owner: string,
+  contexts: readonly BoundedContextIR[],
+): { context: BoundedContextIR; name: string } | undefined {
+  const placed = placedOwner(owner);
+  const context = placed && contexts.find((c) => c.name === placed.context);
+  return context && declares(context, placed.name) ? { context, name: placed.name } : undefined;
+}
+
+/** The contexts that declare `owner`: the one it is written with, else `ctx` alone when it
+ *  does, else each other one (`maskScope`). */
 export function homesOf(
   owner: string,
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): readonly BoundedContextIR[] {
+  const placed = placedIn(owner, contexts);
+  if (placed) return [placed.context];
   const others = declares(ctx, owner) ? [] : contexts.filter((c) => declares(c, owner));
   return others.length > 0 ? others : [ctx];
 }

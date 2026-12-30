@@ -33,7 +33,7 @@ system ApkSmoke {
       }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: MobileApp port: 3006 }
 }
 

@@ -23,7 +23,7 @@ system S {
   storage pg { type: postgres }
   resource aState { for: A, kind: state, use: pg }
   resource bState { for: B, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [A, B], dataSources: [aState, bState], port: 3000, serves: none }
+  deployable d { platform: ${platform}, contexts: [A, B], resources: [aState, bState], port: 3000, serves: none }
 }
 ${block}
 `;

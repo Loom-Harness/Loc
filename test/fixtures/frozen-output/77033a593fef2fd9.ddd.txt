@@ -42,7 +42,7 @@ system ReferencedDeleteScaffolded {
   deployable d {
     platform: java
     contexts: [Stacks]
-    dataSources: [stacksState]
+    resources: [stacksState]
     serves: LibraryApi
     port: 4000
   }

@@ -50,7 +50,7 @@ system TenantChildRows {
   deployable d {
     platform: __PLATFORM__
     contexts: [Depot]
-    dataSources: [state]
+    resources: [state]
     serves: DepotApi
     port: 4000
     auth: required

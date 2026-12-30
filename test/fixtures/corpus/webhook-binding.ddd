@@ -54,7 +54,7 @@ system WebhookBinding {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     adapters: [TestSignatures]
     serves: BillingApi
     port: 4000

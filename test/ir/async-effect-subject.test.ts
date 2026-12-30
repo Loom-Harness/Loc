@@ -72,7 +72,7 @@ ${actionBody}
     }`
 }
   }
-  deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: SalesApi port: 3000 }
+  deployable api { platform: node contexts: [Ordering] resources: [orderingState] serves: SalesApi port: 3000 }
   deployable web { platform: ${platform}${designClauseFor(platform)} targets: api ui: Web port: ${port} }
 }`);
 
@@ -192,7 +192,7 @@ ${actionBody}
       body: Stack { Heading { "Edit", level: 1 }, Button { "go", onClick: go } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable web { platform: web design: mantine, targets: api, ui: App, port: 3006 }
 }`);
 

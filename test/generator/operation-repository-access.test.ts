@@ -63,7 +63,7 @@ system FieldOps {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     port: 3000
   serves: none
   }

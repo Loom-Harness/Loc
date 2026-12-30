@@ -49,7 +49,7 @@ system S {
     }
   }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, port: 3001, ui: WebApp }
 }
 `);

@@ -60,7 +60,7 @@ system Payments {
   deployable api {
     platform: __PLATFORM__
     contexts: [Wallet]
-    dataSources: [walletState]
+    resources: [walletState]
     serves: WalletApi
     port: 8000
   }

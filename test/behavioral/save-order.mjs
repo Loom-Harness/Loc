@@ -139,7 +139,7 @@ system SaveOrderForms {
   storage primary { type: postgres }
   resource state { for: Ledger, kind: state, use: primary, shape: { Emb: embedded, Doc: document } }
   resource log { for: Ledger, kind: eventLog, use: primary }
-  deployable d { platform: __PLATFORM__ contexts: [Ledger] dataSources: [state, log] serves: BankApi port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Ledger] resources: [state, log] serves: BankApi port: 4000 }
 }
 language Domain { ${FORMS.map((name) => `term ${name} { plural: ${name}s }`).join(" ")} }
 `;
@@ -208,7 +208,7 @@ system SaveOrderTenants {
   resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Ledger, kind: state, use: primary }
   deployable d {
-    platform: __PLATFORM__ contexts: [Directory, Ledger] dataSources: [directoryState, state] serves: BankApi port: 4000
+    platform: __PLATFORM__ contexts: [Directory, Ledger] resources: [directoryState, state] serves: BankApi port: 4000
     auth: required tenant: user.tenantId
   }
 }
@@ -260,7 +260,7 @@ const accounts = (name, more = "") => `
       }${more}
     }`;
 /** MikroORM refuses a command to another database
- *  (`loom.datasource-several-databases-unsupported`), so its app has no such workflow. */
+ *  (`loom.resource-several-databases-unsupported`), so its app has no such workflow. */
 const two = (persistence) => `
 system SaveOrderTwo {
   subdomain Bank {${accounts(
@@ -292,7 +292,7 @@ system SaveOrderTwo {
   storage ledger { type: postgres }
   resource mainState { for: Main, kind: state, use: primary }
   resource sideState { for: Side, kind: state, use: ledger }
-  deployable d { platform: __PLATFORM__ contexts: [Main, Side] dataSources: [mainState, sideState] serves: BankApi port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Main, Side] resources: [mainState, sideState] serves: BankApi port: 4000 }
 }
 language Domain { term MainRow { plural: MainRows } term SideRow { plural: SideRows }${persistence === "mikroorm" ? "" : " term Pay { plural: Pays } term Paid { plural: Paids }"} }
 `;

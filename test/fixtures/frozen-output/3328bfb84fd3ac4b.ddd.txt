@@ -39,7 +39,7 @@ system ServiceDecimalChain {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Underwriting]
-    dataSources: [underwritingState]
+    resources: [underwritingState]
     serves: InsuranceApi
     port: 4000
   }

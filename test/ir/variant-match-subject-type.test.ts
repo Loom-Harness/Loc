@@ -52,7 +52,7 @@ const source = (arms: string) =>
         body: Stack { Button { "Place", onClick: submit } }
       }
     }
-    deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: SalesApi port: 3000 }
+    deployable api { platform: node contexts: [Ordering] resources: [orderingState] serves: SalesApi port: 3000 }
     deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
   }`);
 

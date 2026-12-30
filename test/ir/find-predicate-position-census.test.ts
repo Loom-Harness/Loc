@@ -105,7 +105,7 @@ const SHAPES: readonly Shape[] = [
   },
   // ---- admitted: connectives over the above -------------------------------
   {
-    name: "&& / || / ! / parens over predicates",
+    name: "and / or / (not  )/ parens over predicates",
     find: "find c1(q: int): Order? where (this.live and this.qty > q) or not this.flags.active",
     admitted: true,
   },
@@ -206,7 +206,7 @@ ${finds}
       deployable api {
         platform: ${platformSource(platform)}
         contexts: [C]
-        dataSources: [cState]
+        resources: [cState]
         serves: OrdersApi
         port: 8080
       }

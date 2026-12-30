@@ -56,7 +56,7 @@ system FlutterGate {
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: ShopApi port: 8081 }
+  deployable api1 { platform: node contexts: [Shop] resources: [st] serves: ShopApi port: 8081 }
   deployable app { platform: ${frontendPlatform}${designClauseFor(framework)} targets: api1 ui: MobileApp port: 3006 }
 }
 `);

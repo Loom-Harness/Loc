@@ -31,7 +31,7 @@ const FIXTURE = `system AcmeSeed {
   deployable api {
     platform: node
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: ShopApi
     port: 3000
   }
@@ -128,7 +128,7 @@ describe("Hono seeding — raw explicit-id path", () => {
     api A has routes(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] serves: A port: 3000 }
   }
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } }
 `;
@@ -137,7 +137,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
     const seed = find(await generateSystemFiles(RAW), /\/host\/seed\.ts$/);
     // Schema-qualified, because every accepted model qualifies: a backend
     // deployable hosting a context MUST bind a dataSource for it
-    // (`loom.datasource-binding-missing`), and that binding puts the
+    // (`loom.resource-binding-missing`), and that binding puts the
     // context's tables in their own Postgres schema.  The bare
     // `INSERT INTO "customers"` this used to pin is a shape no user can
     // generate — it only existed because the fixture skipped the binding.
@@ -171,7 +171,7 @@ describe("Hono seeding — the raw INSERT is schema-qualified", () => {
     api A has routes(of: Sales)
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: A port: 3000 }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] serves: A port: 3000 }
   }
 language Domain { term Customer { plural: Customers } }
 `;
@@ -205,7 +205,7 @@ describe("Hono seeding — event-sourced aggregate (M-T6.52)", () => {
     api A has routes(of: Bank)
     storage primary { type: postgres }
     resource bankLog { for: Bank, kind: eventLog, use: primary }
-    deployable api { platform: node contexts: [Bank] dataSources: [bankLog] serves: A port: 3000 }
+    deployable api { platform: node contexts: [Bank] resources: [bankLog] serves: A port: 3000 }
   }
 language Domain { term Account { plural: Accounts } }
 `;

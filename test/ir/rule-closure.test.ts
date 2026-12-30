@@ -44,7 +44,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: none port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: none port: 4000 }
   ${system}
 }
 language Domain {
@@ -222,8 +222,8 @@ describe("what a provenanced rule covers", () => {
     ["parentheses that repeat the precedence", "q + price * 2 - 1", "(q + (price * 2)) - 1"],
     [
       "parentheses in a chain of one logical operator",
-      "q > 1 && price > 1 && q < 9 ? 1 : 2",
-      "(q > 1 && (price > 1 && (q < 9))) ? 1 : 2",
+      "q > 1 and price > 1 and q < 9 ? 1 : 2",
+      "(q > 1 and (price > 1 and (q < 9))) ? 1 : 2",
     ],
   ])("%s moves no id", async (_what, one, other) => {
     expect((await ruleOf(model({ rule: one }))).id).toBe((await ruleOf(model({ rule: other }))).id);
@@ -238,8 +238,8 @@ describe("what a provenanced rule covers", () => {
     ["a literal", "q * 2", "q * 3"],
     ["parentheses that group", "q * price + 1", "q * (price + 1)"],
     ["parentheses of a difference", "q - price - 1", "q - (price - 1)"],
-    ["a logical operator", "q > 1 && price > 1 ? 1 : 2", "q > 1 || price > 1 ? 1 : 2"],
-    ["a negation", "q > 1 ? 1 : 2", "!(q > 1) ? 1 : 2"],
+    ["a logical operator", "q > 1 and price > 1 ? 1 : 2", "q > 1 or price > 1 ? 1 : 2"],
+    ["a negation", "q > 1 ? 1 : 2", "not (q > 1) ? 1 : 2"],
   ])("%s moves the id", async (_what, one, other) => {
     expect((await ruleOf(model({ rule: one }))).id).not.toBe(
       (await ruleOf(model({ rule: other }))).id,

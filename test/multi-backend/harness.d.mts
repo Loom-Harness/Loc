@@ -9,7 +9,7 @@ export interface Stack {
   readonly base: string;
   compose(args: string): string;
   build(): number;
-  up(): void;
+  up(): Promise<void>;
   down(): void;
   diagnostics(): string;
   sql(statement: string): string;

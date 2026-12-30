@@ -108,7 +108,7 @@ system ExternHandlerContracts {
   }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  port: 4000 }
+  deployable d { platform: __PLATFORM__  contexts: [Sales]  resources: [salesState]  serves: SalesApi  port: 4000 }
 
   test e2e "every unwritten extern handler is mounted and answers 501" against d {
     expect(SalesApi.asPayload(sku: "s")).toThrow(501)

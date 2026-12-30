@@ -67,7 +67,7 @@ system RouteSources {
   deployable d {
     platform: __PLATFORM__
     contexts: [Legacy]
-    dataSources: [legacyState]
+    resources: [legacyState]
     serves: LegacyApi
     port: 4000
   }

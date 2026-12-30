@@ -41,8 +41,8 @@ system S {
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
   resource orgs { for: Sales, kind: api, use: NetApi }
-  deployable netSvc { platform: node contexts: [Orgs] dataSources: [orgState] serves: NetApi port: 3000${opts.calleeAuth ? " auth: required" : ""} }
-  deployable shopSvc { platform: ${platformSource(opts.caller)} contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi port: 3001${opts.callerAuth ? " auth: required" : ""} }
+  deployable netSvc { platform: node contexts: [Orgs] resources: [orgState] serves: NetApi port: 3000${opts.calleeAuth ? " auth: required" : ""} }
+  deployable shopSvc { platform: ${platformSource(opts.caller)} contexts: [Sales] resources: [saleState, orgs] serves: ShopApi port: 3001${opts.callerAuth ? " auth: required" : ""} }
 }`;
 
 /** The caller deployable's emitted files, joined. */

@@ -70,7 +70,7 @@ system MultiFrontend {
   deployable admin {
     platform: node
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     port: 3000
     auth: required
     serves: CatalogApi
@@ -79,7 +79,7 @@ system MultiFrontend {
   deployable storefront {
     platform: node
     contexts: [Storefront]
-    dataSources: [storefrontState]
+    resources: [storefrontState]
     port: 3002
     serves: StorefrontApi
   }

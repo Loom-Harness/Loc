@@ -86,7 +86,7 @@ import { languageOf } from "../language-terms.js";
 import { localDeclarations } from "../local-decl.js";
 import { routeContextRef, routeHandlerName, routeStartCreate } from "../route-target.js";
 import {
-  boundAggregate,
+  boundEntry,
   type TenancyDecl,
   tenancyAt,
   tenancyDecls,
@@ -424,7 +424,7 @@ export class DeclIndex {
   hasTenantMembership(from: AstNode): boolean {
     // With several tenancies the role is the one of the reader's own tenancy.
     if (this.tenancies.length > 1 && AstUtils.getContainerOfType(from, isBoundedContext))
-      return boundAggregate(tenancyAt(from, this.tenancies), "membership") !== undefined;
+      return boundEntry(tenancyAt(from, this.tenancies), "membership") !== undefined;
     return (
       this.membershipHosts.length > 0 ||
       this.membershipEntries.size > 0 ||

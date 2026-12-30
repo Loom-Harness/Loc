@@ -68,7 +68,7 @@ system MoneyCompareUi {
   deployable api {
     platform: node
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 3000
   }

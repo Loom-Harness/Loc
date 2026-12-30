@@ -102,7 +102,7 @@ const FIXTURE_DDD = `system VanillaObs {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }

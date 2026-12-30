@@ -53,7 +53,7 @@ system VoInBody {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: ShopApi
     port: 4000
   }

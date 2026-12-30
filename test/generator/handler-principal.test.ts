@@ -62,7 +62,7 @@ system Sys {
   api Api has routes(of: S) {${withUser ? USER_ROUTES : ""}
     route GET "/plain_tickets/{s}" send Tickets.FindPlain
   }
-  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  resources: [st]  port: 3000  auth: required }
 }
 `;
 
@@ -83,7 +83,7 @@ system Sys {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary, index: [Ticket.subject] }
   api Api has routes(of: S), getRoute(of: BySubject)
-  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [Tickets]  serves: Api  resources: [st]  port: 3000  auth: required }
 }
 `;
 
@@ -204,7 +204,7 @@ system Ten {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg, index: [Order.code] }
   resource accountsState { for: Accounts, kind: state, use: pg }
-  deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  dataSources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required tenant: user.tenantId }
+  deployable d { platform: elixir design: coreComponents  contexts: [Orders, Accounts]  resources: [ordersState, accountsState]  serves: OrdersApi  port: 4000  auth: required tenant: user.tenantId }
 }
 `),
     );

@@ -59,7 +59,6 @@ import { mismatchedLanguageVersion, type ScannedVersion } from "./language-versi
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
 import {
-  accessModifierAfterDefault,
   bareConditionForm,
   declaredFind,
   projectionClauseOrder,
@@ -68,6 +67,7 @@ import {
   ruleParserOf,
   sortText,
   sourceTextOf,
+  twoCallerWords,
 } from "./parse-errors.js";
 import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
@@ -195,9 +195,9 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       storageConfigKey(first, text) ??
       channelTenantClause(first, text) ??
       reservedDeclarationName(first, text) ??
-      accessModifierAfterDefault(first, text) ??
       bareConditionForm(first, text) ??
       declaredFind(first, text) ??
+      twoCallerWords(first.token.startOffset, text) ??
       projectionClauseOrder(first, text) ??
       misplacedDeclaration(first, text);
     const refined = sortText(found?.offset ?? first.token.startOffset, text) ?? found;

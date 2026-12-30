@@ -77,7 +77,7 @@ system OrgSwitchUi {
   deployable api {
     platform: node
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     serves: PeopleApi
     port: 3000
     auth: required

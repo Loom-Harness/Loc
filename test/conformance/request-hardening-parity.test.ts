@@ -50,7 +50,7 @@ system Fulfil {
   api FApi has routes(of: F), getRoute(of: ShipmentsByOrder)
   storage pg { type: postgres }
   resource st { for: F, kind: state, use: pg }
-  deployable nodeApi { platform: node, contexts: [F], dataSources: [st], serves: FApi, port: 3000 }
+  deployable nodeApi { platform: node, contexts: [F], resources: [st], serves: FApi, port: 3000 }
 }
 
 language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } }

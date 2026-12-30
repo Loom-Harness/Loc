@@ -318,8 +318,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -347,8 +345,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           },
@@ -374,8 +370,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Order"
           }

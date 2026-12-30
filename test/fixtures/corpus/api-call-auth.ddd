@@ -72,7 +72,7 @@ system ACA {
   deployable ordersSvc {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
     auth: required
@@ -80,7 +80,7 @@ system ACA {
   deployable shippingSvc {
     platform: __PLATFORM__
     contexts: [Shipping]
-    dataSources: [shippingState, orders]
+    resources: [shippingState, orders]
     serves: ShippingApi
     port: 4001
     auth: required

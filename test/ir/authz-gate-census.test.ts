@@ -847,7 +847,7 @@ system Mut {
   deployable d {
     platform: node
     contexts: [Ops]
-    dataSources: [widgetState]
+    resources: [widgetState]
     serves: OpsApi
     port: 3000
     auth: required
@@ -986,7 +986,7 @@ system MutHandler {
   deployable d {
     platform: node
     contexts: [Ops]
-    dataSources: [st]
+    resources: [st]
     serves: OpsApi
     port: 3000
     auth: required

@@ -64,7 +64,7 @@ system BypassShop {
   deployable api {
     platform: python
     contexts: [Catalog]
-    dataSources: [catState]
+    resources: [catState]
     serves: CatalogApi
     port: 8080
   }

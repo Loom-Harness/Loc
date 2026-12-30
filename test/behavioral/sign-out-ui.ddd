@@ -52,7 +52,7 @@ system SignOutUi {
   deployable api {
     platform: node
     contexts: [Customers]
-    dataSources: [customerState]
+    resources: [customerState]
     serves: SalesApi
     port: 3000
     auth: required

@@ -26,7 +26,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
   deployable web { platform: web design: mantine targets: api ui: Shop port: 3001 }
 }`;

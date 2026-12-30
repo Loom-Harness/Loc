@@ -57,7 +57,7 @@ const PARTS: Readonly<
   deployable clinics {
     platform: node
     contexts: [ClinicDirectory, ClinicPeople, Visits]
-    dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]
+    resources: [clinicDirectoryState, clinicPeopleState, visitsState]
     channels: [geoBus]
     serves: ClinicApi
     port: 4000
@@ -100,7 +100,7 @@ const PARTS: Readonly<
   deployable labs {
     platform: node
     contexts: [LabDirectory, Samples]
-    dataSources: [labDirectoryState, samplesState]
+    resources: [labDirectoryState, samplesState]
     channels: [geoBus]
     serves: LabApi
     port: 4001
@@ -172,7 +172,7 @@ ${all("subdomain")}
   deployable reference {
     platform: node
     contexts: [Geo]
-    dataSources: [geoState]
+    resources: [geoState]
     channels: [geoBus]
     serves: GeoApi
     port: 4002

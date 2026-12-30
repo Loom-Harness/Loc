@@ -83,7 +83,7 @@ system VoRootKernel {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Routing]
-    dataSources: [routingState]
+    resources: [routingState]
     serves: FreightApi
     port: 4000
   }

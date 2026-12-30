@@ -50,7 +50,7 @@ system SagaDurableCrossContext {
   deployable d {
     platform: java
     contexts: [Catalog, AdminFeed]
-    dataSources: [catalogState, adminState]
+    resources: [catalogState, adminState]
     serves: [CatalogApi, AdminApi]
     port: 4000
   }

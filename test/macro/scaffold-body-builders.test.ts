@@ -369,17 +369,17 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
   // `softDeletable`) inject exactly such `internal` fields, so this is the gate
   // that keeps `has scaffold` compiling across the multi-tenant/soft-delete
   // turn.  Managed fields (`deletedAt`) ARE on the wire and must stay; the
-  // `rowVersion: int token` counter is on the wire too but is transport-only, so
+  // `token rowVersion: int` counter is on the wire too but is transport-only, so
   // the display bodies drop it (pinned in its own describe below).
   const withAccessFields = `
     system S {
       context C {
         aggregate Widget is optimisticallyConcurrent {
           name: string
-          tenantId: string internal
-          apiKey: string secret
-          deletedAt: datetime? managed
-          revision: int token
+          internal tenantId: string
+          secret apiKey: string
+          managed deletedAt: datetime?
+          token revision: int
         }
       }
     }
@@ -410,7 +410,7 @@ describe("scaffold list/detail — internal & secret fields stay off the page", 
 
 describe("scaffold list/detail — the optimistic-concurrency counter stays off the page", () => {
   // Every non-event-sourced aggregate is `versioned` by default: the expander
-  // splices `rowVersion: int token = 1`.  That counter is transport-only (read
+  // splices `token rowVersion: int = 1`.  That counter is transport-only (read
   // for the update's If-Match precondition, never edited), so a "Row Version"
   // list column / detail row is noise.  The drop keys on the capability fact
   // (aggregate tagged `versioned` + the field's `token` access + its name) —

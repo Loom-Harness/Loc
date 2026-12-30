@@ -45,7 +45,7 @@ system Auditing {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrdersApi
     port: 4000
   }
@@ -71,7 +71,7 @@ system Plain {
     platform: elixir
     design: coreComponents
     contexts: [Stock]
-    dataSources: [itemState]
+    resources: [itemState]
     serves: StockApi
     port: 4000
   }
@@ -101,7 +101,7 @@ system DocAudit {
     platform: elixir
     design: coreComponents
     contexts: [Carts]
-    dataSources: [cartState]
+    resources: [cartState]
     serves: CartsApi
     port: 4000
   }
@@ -132,7 +132,7 @@ system MaskedAudit {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrdersApi
     port: 4000
     auth: required
@@ -162,7 +162,7 @@ system WireAudit {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrdersApi
     port: 4000
   }

@@ -129,7 +129,7 @@ describe("walker-side e2e page-object emitter", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
@@ -164,7 +164,7 @@ language Domain { term Order { plural: Orders } }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }
@@ -195,7 +195,7 @@ language Domain { term Order { plural: Orders } }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
       }

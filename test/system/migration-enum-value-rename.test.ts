@@ -42,7 +42,7 @@ const SYS = (enumDecl: string, extra = "") => `system M {
     ${extra}
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }
 language Domain { term Order { plural: Orders } term Line { plural: Lines } }
 `;
@@ -239,7 +239,7 @@ describe("enum value rename — the migration chain", () => {
     aggregate Order has crud { status: Status }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p, shape: { Note: document } }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }
 language Domain { term Note { plural: Notes } term Order { plural: Orders } }
 `;

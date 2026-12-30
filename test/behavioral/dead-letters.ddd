@@ -13,7 +13,7 @@ system DeadLetterSys {
     context Orders has handlers {
       aggregate Gate is tenantOwned, optimisticallyConcurrent has crud {
         open: bool
-        passed: int immutable
+        immutable passed: int
         operation pass() {
           precondition open
           passed := passed + 1
@@ -78,7 +78,7 @@ system DeadLetterSys {
   deployable d {
     platform: node
     contexts: [Orders, Accounts]
-    dataSources: [ordersState, accountsState]
+    resources: [ordersState, accountsState]
     serves: OpsApi
     port: 4000
     auth: required

@@ -13,7 +13,7 @@ system CreateBodyBuilds {
 
       aggregate Order {
         buyer: string
-        reference: string immutable
+        immutable reference: string
         speed: Speed
         total: money
         contains lines: Line[]
@@ -89,7 +89,7 @@ system CreateBodyBuilds {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: SalesApi
     port: 4000
   }

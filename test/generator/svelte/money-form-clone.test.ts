@@ -102,7 +102,7 @@ system Shop {
   storage db { type: postgres }
   resource ordState { for: Ordering, kind: state, use: db }
   ui WebApp { framework: svelte  page Home { route: "/"  body: Heading { "Shop" } } }
-  deployable api { platform: node contexts: [Ordering] dataSources: [ordState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Ordering] resources: [ordState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcnSvelte targets: api ui: WebApp port: 3005 }
 }
 `);

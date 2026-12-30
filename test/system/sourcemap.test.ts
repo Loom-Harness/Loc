@@ -163,16 +163,16 @@ const BACKENDS: readonly Backend[] = ["node", "dotnet", "python", "java", "elixi
  *  variant also carries the React frontend, which targets it. */
 const DEPLOYABLES: Record<Backend, string> = {
   node: [
-    "  deployable honoApi  { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }",
+    "  deployable honoApi  { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }",
     "  deployable reactApp { platform: web design: shadcn targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }",
   ].join("\n"),
   dotnet:
-    "  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
+    "  deployable dotnetApi { platform: dotnet contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }",
   python:
-    "  deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
-  java: "  deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
+    "  deployable pythonApi { platform: python contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8000 }",
+  java: "  deployable javaApi { platform: java contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] ui: PhoenixUi serves: SalesApi port: 4000 }",
+    "  deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] resources: [ordersState] ui: PhoenixUi serves: SalesApi port: 4000 }",
 };
 
 const sourceOn = (platform: Backend): string => asRoot(`${HEAD}\n${DEPLOYABLES[platform]}\n}\n`);

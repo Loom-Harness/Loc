@@ -18,7 +18,7 @@ system S {
   api FleetApi has routes(of: Fleet) { ${route} }
   storage pg { type: postgres }
   resource st { for: Fleet, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable } }
-  deployable d { platform: node contexts: [Fleet] dataSources: [st] serves: FleetApi port: 4000 }
+  deployable d { platform: node contexts: [Fleet] resources: [st] serves: FleetApi port: 4000 }
 }
 language Domain { term Car { plural: Cars } term Vehicle { plural: Vehicles } }
 `;

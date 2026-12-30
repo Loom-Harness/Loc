@@ -14,7 +14,7 @@
 //     null-safe (`p.budget?.amount`, `_frontend/optional-member.ts`), so a
 //     detail page reads an optional value object's leaves without a guard;
 //   - a text test over an optional column in a query condition
-//     (`!this.nick.contains(q)`), which lowering guards
+//     (`not this.nick.contains(q)`), which lowering guards
 //     (`language/optional-column-test.ts`);
 //   - anything in a `test` body: a null there fails the test, which is what an
 //     assertion over the value (`expect(p.office.line1).toBe(…)`) means.  A

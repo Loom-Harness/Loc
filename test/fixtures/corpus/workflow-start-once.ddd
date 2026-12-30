@@ -57,7 +57,7 @@ system WorkflowStartOnce {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [state, log]
+    resources: [state, log]
     serves: OrdersApi
     port: 4000
   }

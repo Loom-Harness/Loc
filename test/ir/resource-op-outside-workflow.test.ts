@@ -46,7 +46,7 @@ system RC {
   deployable d {
     platform: node
     contexts: [Sales]
-    dataSources: [salesState, salesFiles]
+    resources: [salesState, salesFiles]
     serves: A
     port: 4000
   }

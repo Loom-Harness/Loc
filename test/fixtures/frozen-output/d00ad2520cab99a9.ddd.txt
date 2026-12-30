@@ -55,7 +55,7 @@ system RE {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Sales, Billing, Support]
-    dataSources: [salesState, billingState, supportState, cloudFiles, diskFiles, salesJobs, crm, smtpMail, sesMail, sendgridMail]
+    resources: [salesState, billingState, supportState, cloudFiles, diskFiles, salesJobs, crm, smtpMail, sesMail, sendgridMail]
     serves: A
     port: 4000
   }

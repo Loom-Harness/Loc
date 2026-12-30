@@ -27,7 +27,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SApi resources: [st] port: 8080 auth: required }
 }`);
 }
 
@@ -50,7 +50,7 @@ system Helpdesk {
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
   ui Web has pages(of: [SApi]), home { framework: react  }
-  deployable api { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SApi resources: [st] port: 8080 auth: required }
   deployable web { platform: web design: shadcn targets: api ui: Web { SApi: api } port: 3007 auth: ui }
 }`;
 }
@@ -102,7 +102,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  deployable api { platform: java contexts: [Tickets] serves: SApi dataSources: [st] port: 8081 auth: required }
+  deployable api { platform: java contexts: [Tickets] serves: SApi resources: [st] port: 8081 auth: required }
 }`);
     const compose = (await filesFor(src)).get("docker-compose.yml")!;
     // Keycloak relocated to 8082; the Java backend keeps 8081.
@@ -196,7 +196,7 @@ system Helpdesk {
   storage p { type: postgres }
   resource r { for: Tickets, kind: state, use: p }
   api SApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] dataSources: [r] serves: SApi auth: required port: 3000 }
+  deployable api { platform: node contexts: [Tickets] resources: [r] serves: SApi auth: required port: 3000 }
 }`);
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       clients: { protocolMappers?: { name: string; config: Record<string, string> }[] }[];
@@ -238,7 +238,7 @@ system FieldOps {
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
   api OpsApi has routes(of: Ops)
-  deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
+  deployable api { platform: node contexts: [Work] resources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
     const realm = JSON.parse(files.get("keycloak/realm.json")!) as {
       clients: { protocolMappers?: { name: string; config: Record<string, string> }[] }[];
@@ -320,7 +320,7 @@ system FieldOps {
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
   api OpsApi has routes(of: Ops)
-  deployable api { platform: node contexts: [Work] dataSources: [r] serves: OpsApi auth: required port: 3000 }
+  deployable api { platform: node contexts: [Work] resources: [r] serves: OpsApi auth: required port: 3000 }
 }`);
     const verifier = files.get("api/platform/auth/oidc.ts")!;
     const read = /technicianId: claimAs\(claim\(payload, "([^"]+)"\)/.exec(verifier);
@@ -467,7 +467,7 @@ system Claims {
   }
   storage primary { type: postgres }
   resource a { for: A, kind: state, use: primary }
-  deployable api { platform: node contexts: [A] dataSources: [a] auth: required port: 3000  serves: none }
+  deployable api { platform: node contexts: [A] resources: [a] auth: required port: 3000  serves: none }
 }`);
 }
 

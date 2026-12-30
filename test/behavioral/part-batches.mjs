@@ -39,7 +39,7 @@ system Boxes {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__ contexts: [Store] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
 }
 language Domain { term Box { plural: Boxes } }
 `;
@@ -130,7 +130,7 @@ system Orders {
   api A has routes(of: S) { route POST "/add-and-clear/{order}" send Store.AddThenClear }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__ contexts: [Store] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
 }
 language Domain {
   term Item { plural: Items } term Order { plural: Orders } term Line { plural: Lines }

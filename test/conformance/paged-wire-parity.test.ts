@@ -50,7 +50,7 @@ system PagedShop {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

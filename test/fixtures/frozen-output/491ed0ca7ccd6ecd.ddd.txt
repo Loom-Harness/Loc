@@ -14,7 +14,7 @@ system Persisted {
     }
     page Home { route: "/"  body: Stack { Money { Cart.subtotal } } }
   }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 3000 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 
