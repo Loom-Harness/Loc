@@ -28,7 +28,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg ${c.resource ? `, ${c.resource}` : ""} }
   ${c.kind ? `resource extra { for: C, kind: ${c.kind}, use: pg }` : ""}
-  deployable api { platform: node, contexts: [C], dataSources: [st${c.kind ? ", extra" : ""}], port: 3000, serves: none ${c.auth ? `, auth: ${c.auth}` : ""} }
+  deployable api { platform: node, contexts: [C], resources: [st${c.kind ? ", extra" : ""}], port: 3000, serves: none ${c.auth ? `, auth: ${c.auth}` : ""} }
 }`;
 
 const agg = (header: string): string =>
@@ -63,7 +63,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ${tenant || "tenant: user.tenantId"} }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required ${tenant || "tenant: user.tenantId"} }
   ${e2e}
 }`;
 
@@ -78,7 +78,7 @@ system S {
   } }
   storage pg { ${clause} }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
 
 /** An api whose one route line is the defect. */
@@ -94,7 +94,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 8080 }
 }`;
 
 /** A ui whose members are the defect, hosted on a web deployable. */
@@ -109,7 +109,7 @@ system S {
   }
   storage loomDb { type: postgres }
   resource salesState { for: Sales, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Sales], resources: [salesState], serves: SalesApi, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: WebApp { ${binding} }, port: 3001 }
 }`);
 
@@ -123,7 +123,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering], dataSources: [os], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Ordering], resources: [os], port: 3000, serves: none
 }
 }`;
 
@@ -137,7 +137,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api Api has routes(of: M)
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
   timerSource t { for: Tick, ${clause} }
 }`;
 
@@ -161,7 +161,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 8080 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 8080 }
 }`,
       "nope: header",
     ),
@@ -250,19 +250,6 @@ system S {
       "pii",
     ),
   },
-  "SensitivityClause.subject": {
-    resolves: "loom.disclosure-subject-field",
-    fixture: slotFx(
-      `
-system S {
-  subdomain M {
-    sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(phi) of nobody internal } }
-  }
-}`,
-      "nobody",
-    ),
-  },
   "SensitivityClause.tags": {
     resolves: "loom.sensitive-tag-unknown",
     fixture: slotFx(
@@ -270,7 +257,7 @@ system S {
 system S {
   subdomain M {
     sensitivity { phi }
-    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { ssn: string sensitive(pii) of this internal } }
+    context C has handlers { aggregate Person is optimisticallyConcurrent, has crud { internal ssn: string sensitive(pii) } }
   }
 }`,
       "pii",

@@ -1,0 +1,6 @@
+// The dropped `of` clause is the point of this fixture, so keep it as written.
+system S { subdomain M { sensitivity { pii } context C has handlers {
+  aggregate Person has crud { internal ssn: string sensitive(pii)
+    // A comment keeps the rewrite of the models away from the clause.
+    of this }
+} } }

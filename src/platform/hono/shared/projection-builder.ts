@@ -621,7 +621,6 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
       tenant: tenant && `r.${tenant}`,
       fields: shape.map((f) => f.name),
       passes,
-      nullable: (f) => f !== key,
     }),
     `  return ${rowShownName(p)}(r${masks.size > 0 ? ", currentUser" : ""});`,
     "}",

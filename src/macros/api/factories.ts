@@ -342,9 +342,8 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
-     *  reference that names whose data it is, or `this` for the row itself. */
-    sensitive?: { readonly tags: readonly string[]; readonly of: string };
+    /** `sensitive(<tags…>)`: the classification tags. */
+    sensitive?: readonly string[];
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
@@ -354,8 +353,7 @@ export function field(
     ? tag(
         mkAst<SensitivityClause>({
           $type: "SensitivityClause",
-          tags: [...opts.sensitive.tags],
-          subject: opts.sensitive.of,
+          tags: [...opts.sensitive],
         }),
         origin,
       )
@@ -1672,7 +1670,7 @@ export function declaredProperties(target: Aggregate): readonly Property[] {
  *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
- * `slug: string immutable` is excluded by (2) alone; a macro-added
+ * `immutable slug: string` is excluded by (2) alone; a macro-added
  * `createdAt: datetime` is excluded by (1) regardless of whether the
  * macro thought to set `access: "managed"`.
  *

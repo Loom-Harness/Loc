@@ -13,7 +13,7 @@ export const ARTIFACT_PATHS = {
   deploymentDiagram: "docs/diagrams/deployment.mmd",
   traceabilityDiagram: "docs/diagrams/traceability.mmd",
   c4Model: "docs/architecture.c4",
-  dataSources: "docs/datasources.md",
+  dataSources: "docs/resources.md",
   traceability: "docs/traceability.md",
   coverage: "docs/coverage.md",
   gaps: "docs/gaps.md",

@@ -35,8 +35,8 @@ system P {
   ui Back { page Home { route: "/"  body: Stack { Text { "back" } } } }
   ui Ops { framework: vue  page Home { route: "/"  body: Stack { Text { "ops" } } } }
   ui Mob { framework: flutter  page Home { route: "/"  body: Stack { Text { "mob" } } } }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable api2 { platform: python contexts: [Billing] dataSources: [bt] serves: BillingApi port: 3009 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
+  deployable api2 { platform: python contexts: [Billing] resources: [bt] serves: BillingApi port: 3009 }
 ${deployables}
 }`);
 
@@ -153,7 +153,7 @@ describe("gateway — the well-formed control", () => {
 describe("gateway — the clause's shape (AST)", () => {
   it("loom.gateway-gathers-misplaced: `gathers:` on a backend", async () => {
     const src = sys(`${PARTS}
-  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 gathers: [ backoffice at "/" ] }`);
+  deployable api3 { platform: node contexts: [Orders] resources: [st] port: 3010 gathers: [ backoffice at "/" ] }`);
     expect(await codes(src)).toContain("loom.gateway-gathers-misplaced");
     expect(await codes(WELL_FORMED)).not.toContain("loom.gateway-gathers-misplaced");
   });
@@ -165,7 +165,7 @@ describe("gateway — the clause's shape (AST)", () => {
 
   it.each([
     ["contexts", "contexts: [Orders]"],
-    ["dataSources", "dataSources: [st]"],
+    ["resources", "resources: [st]"],
     ["serves", "serves: OrdersApi"],
     ["ui", "ui: Back"],
     ["hosts", "hosts: [Back]"],
@@ -207,7 +207,7 @@ describe("gateway — the clause's shape (AST)", () => {
 
   it("loom.gateway-apps-misplaced: `apps` on a non-gateway", async () => {
     const src = sys(`${PARTS}
-  deployable api3 { platform: node contexts: [Orders] dataSources: [st] port: 3010 apps { app backoffice label "Back office" }  serves: none }`);
+  deployable api3 { platform: node contexts: [Orders] resources: [st] port: 3010 apps { app backoffice label "Back office" }  serves: none }`);
     expect(await codes(src)).toContain("loom.gateway-apps-misplaced");
   });
 
