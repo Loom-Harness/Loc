@@ -68,11 +68,11 @@ function runBy(
 ): { name: string; body: readonly StmtIR[] } | undefined {
   if (s.kind === "op-call") {
     const op = agg.operations.find((o) => o.name === s.op);
-    return op && { name: `'${agg.name}.${op.name}'`, body: statementsRunBy(agg, op.statements) };
+    return op && { name: `'${agg.name}.${op.name}'`, body: statementsRunBy(agg, op) };
   }
   const create = s.kind === "factory-let" ? canonicalCreate(agg) : null;
   if (!create) return undefined;
-  return { name: `the create of '${agg.name}'`, body: statementsRunBy(agg, create.statements) };
+  return { name: `the create of '${agg.name}'`, body: statementsRunBy(agg, create) };
 }
 
 export function validateDefaultsWithoutUser(

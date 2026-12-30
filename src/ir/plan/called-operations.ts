@@ -47,9 +47,10 @@ export const calledBody = (agg: Operations, key: string): readonly StmtIR[] =>
 export const operationCallsIn = (body: readonly StmtIR[]): OperationCall[] =>
   body.flatMap((s) => callsOf(s).map((c) => c.call));
 
-/** The statements of `body` and of every operation it calls, one inside another included. */
-export function statementsRunBy(agg: Operations, body: readonly StmtIR[]): StmtIR[] {
-  const out = [...body];
+/** The statements of `op`, an operation or a `create` of `agg`, and of every operation it
+ *  calls, at any depth. */
+export function statementsRunBy(agg: Operations, op: OperationIR): StmtIR[] {
+  const out = [...op.statements];
   const seen = new Set<string>();
   for (let from = 0; from < out.length; ) {
     const calls = operationCallsIn(out.slice(from));
