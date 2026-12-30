@@ -276,9 +276,9 @@ system TenantWith {
     // The reaction entered each owing tenant once, as the system.  Alice caused it,
     // and only her own tenant is told.
     as { id: "gaud", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "auditor" }
-    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000b2").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override and e.action == "remind" and e.operatingTenant == "00000000-0000-4000-8000-0000000000b2").count).toBe(1)
     as { id: "aud", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
-    expect(CoreApi.trail().items.where(e => e.kind == override && e.action == "remind" && e.operatingTenant == "00000000-0000-4000-8000-0000000000a1").count).toBe(1)
+    expect(CoreApi.trail().items.where(e => e.kind == override and e.action == "remind" and e.operatingTenant == "00000000-0000-4000-8000-0000000000a1").count).toBe(1)
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
     // `remind` has no header gate and a shared event starts it: its instance
     // has no tenant, so nobody reads it.
@@ -317,7 +317,7 @@ system TenantWith {
     expect(before).toBe(0)
     let trail = CoreApi.trail()
     expect(trail.total).toBe(2)
-    expect(trail.items.where(e => e.kind == override && e.targetType == "Org" && e.targetId == "00000000-0000-4000-8000-0000000000d4" && e.action == "RemindOrgHandler" && e.operatingTenant == "00000000-0000-4000-8000-0000000000d4").count).toBe(2)
+    expect(trail.items.where(e => e.kind == override and e.targetType == "Org" and e.targetId == "00000000-0000-4000-8000-0000000000d4" and e.action == "RemindOrgHandler" and e.operatingTenant == "00000000-0000-4000-8000-0000000000d4").count).toBe(2)
     expect(CoreApi.listReminders().items.count).toBe(1)
     // Entries belong to the tenant entered.
     as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "auditor" }
@@ -327,8 +327,8 @@ system TenantWith {
   test e2e "an event raised in a create body reacts in the new row's tenant" against d {
     as { id: "carol", tenantId: "00000000-0000-4000-8000-0000000000c3", role: "clerk" }
     let i = CoreApi.createInvoice(number: "I-1", amountDue: 0)
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "opened").count).toBe(1)
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" && r.note == "queued").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "opened").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1" and r.note == "queued").count).toBe(1)
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
     expect(CoreApi.listReminders().items.where(r => r.invoice == "I-1").count).toBe(0)
   }
@@ -408,7 +408,7 @@ system TenantWith {
     as { id: "olive", tenantId: "00000000-0000-4000-8000-000000000e07", role: "clerk" }
     // Settled already: the arm of the error creates its own row.
     CoreApi.remindEachHandler(subject: "r3", earlier: row.id, fresh: true)
-    expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" && r.note == "settled before").count).toBe(1)
+    expect(CoreApi.listReminders().items.where(r => r.invoice == "r3 match" and r.note == "settled before").count).toBe(1)
   }
 }
 

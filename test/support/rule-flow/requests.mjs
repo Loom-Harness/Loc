@@ -170,13 +170,13 @@ export function requestGroup(i, seed, fixed) {
       group by ${kind("view-group", "r.tag")}
       select tag = r.tag, t = sum(r.${slot("viewSum", "n", () => pick(["n", "m", chance(hides) ? "pay" : "n"]))}), c = count() }`;
 
-  const criterion = `criterion ${N("In")}(t: string, k: int, g: string) of ${N("Row")} = tag == t && ${slot("criterion", "this.n > k", () => kind("criterion", where("this.", ["k", small()], "g")))}`;
+  const criterion = `criterion ${N("In")}(t: string, k: int, g: string) of ${N("Row")} = tag == t and ${slot("criterion", "this.n > k", () => kind("criterion", where("this.", ["k", small()], "g")))}`;
   const rule = !quiet && chance(0.12) && !document
-    ? kind("row-rule", `policy { allow local on ${N("Row")} as r where currentUser.role == hr || ${where("r.", [small()])} }`)
+    ? kind("row-rule", `policy { allow local on ${N("Row")} as r where currentUser.role == hr or ${where("r.", [small()])} }`)
     : "";
   // What these ask of a row, a request may have written earlier: they take nothing it sends,
   // the tag of its world included, so the rows of one world are `live` at a time.
-  const big = `criterion ${N("Big")}() of ${N("Row")} = live == 1 && ${slot("big", "this.n > 5", () => kind("criterion", where("this.", ["5", small()])))}
+  const big = `criterion ${N("Big")}() of ${N("Row")} = live == 1 and ${slot("big", "this.n > 5", () => kind("criterion", where("this.", ["5", small()])))}
     criterion ${N("Many")}() of ${N("Note")} = x > 5`;
   const sort = slot("sort", "n", () => kind("sort", pick(["n", "m", "n desc", chance(hides) ? "pay" : "tag"])));
 

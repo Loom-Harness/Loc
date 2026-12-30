@@ -473,7 +473,7 @@ commandHandler Sweep(cmd: Sweep) {
 }
 ```
 
-`criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
+`criterion StaleResolved() of Ticket = this.age > 30 and this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
 
 ## `let` & `emit`
 
@@ -775,7 +775,7 @@ aggregate Order {
     qty: int
     shipped: bool
     invariant qtyPositive: qty > 0
-    operation change(q: int) requires currentUser.role == clerk when !shipped {
+    operation change(q: int) requires currentUser.role == clerk when not shipped {
       precondition small: q < 100
       qty := q
     }

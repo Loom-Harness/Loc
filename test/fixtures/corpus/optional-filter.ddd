@@ -1,4 +1,4 @@
-// A criterion whose filters are optional: `(category == null || this.category == category)`
+// A criterion whose filters are optional: `(category == null or this.category == category)`
 // reads no column on its left side, so it is decided per call.  One criterion,
 // read two ways: as the query of `Search`, and in memory by the guard of
 // `claim`.  A present parameter filters; an absent one admits every row.
@@ -15,7 +15,7 @@ system OptionalFilterSys {
         }
       }
       criterion ItemBy(category: string?, tag: string?) of Item =
-        (category == null || this.category == category) && (tag == null || this.tag == tag)
+        (category == null or this.category == category) and (tag == null or this.tag == tag)
       query SearchQuery {
         category: string?
         tag: string?

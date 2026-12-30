@@ -35,7 +35,7 @@ describe("validator — criterion", () => {
       ctx(`
         criterion ActiveCustomer of Customer = active
         criterion InRegion(r: string) of Customer = region == r
-        criterion Eligible of Customer = ActiveCustomer && InRegion("EU")
+        criterion Eligible of Customer = ActiveCustomer and InRegion("EU")
       `),
     );
     expect(errors).toEqual([]);
@@ -68,8 +68,8 @@ describe("validator — criterion", () => {
   it("rejects a criterion reference cycle", async () => {
     const { errors } = await parseString(
       ctx(`
-        criterion A of Customer = active && B
-        criterion B of Customer = active && A
+        criterion A of Customer = active and B
+        criterion B of Customer = active and A
       `),
     );
     expect(errors.join("\n")).toMatch(/reference cycle/);

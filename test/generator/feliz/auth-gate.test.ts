@@ -97,7 +97,7 @@ describe("feliz UI auth gate", () => {
       BASE(`    page Home { route: "/"  body: Heading { "Home", level: 1 } }
     page Ops {
       route: "/ops"
-      requires currentUser.permissions.contains(ops) && currentUser.role != guest
+      requires currentUser.permissions.contains(ops) and currentUser.role != guest
       body: Heading { "Ops", level: 1 }
     }`),
     );

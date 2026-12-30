@@ -9,7 +9,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | --- | --- |
 | Validation attributes, FluentValidation, guard clauses | `invariant name: expr` (always true; an operation body that breaks it is a bug, 500), `precondition name: expr` (a refusal the caller should expect, 422, in the body), `when expr` (state gate, header), `requires expr` (who may, header) |
 | An `if (status != X) throw` at the top of a method | `operation submit() when status == Draft { … }` — one `when` per transition |
-| Domain-service check against another aggregate | `operation commit(sprint: Sprint id) requires exists Sprint as s where s.id == sprint && s.product == this.product { … }` |
+| Domain-service check against another aggregate | `operation commit(sprint: Sprint id) requires exists Sprint as s where s.id == sprint and s.product == this.product { … }` |
 | A method on a child entity | Parts declare no operations. Put the operation on the aggregate and take the part's key: `operation completeTask(name: string)`. Assigning through `let t = parts.where(…).first` is refused (#5179); rebuild the list or remove + add |
 | Appending to a child list | `tasks += Task { name: name, done: false, hours: hours }` (`lines + more` on lists is refused); replace a whole list with `lines := items.map(i => Line { … })` |
 | A loop in a method | No `for` in operation bodies (#3380). Use `map`/`where`/`sum`/`all`, or move the loop to a workflow |

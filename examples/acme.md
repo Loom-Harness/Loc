@@ -43,7 +43,7 @@ single source of truth.  Each backend's full surface is `GET /openapi.json`.
 context Products has handlers {
 
     aggregate Product is optimisticallyConcurrent, has crud {
-        sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
+        sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") and sku.length <= 40
         price: Money
         invariant skuIsRequired: sku.trim().length > 0
         derived display: string = sku
@@ -158,7 +158,7 @@ compose by id, not by reference", enforced by the validator.
 ### CustomerMgmt — validation rules at every layer
 
 The `Customer` aggregate shows the wire-boundary validation: a `check`
-on a property (`age: int check customerMustBeAnAdultOfRealisticAge: age >= 18 && age <= 150`) or an
+on a property (`age: int check customerMustBeAnAdultOfRealisticAge: age >= 18 and age <= 150`) or an
 `invariant` is enforced in the React form, at the backend route, and in
 the domain model.  A `private invariant` stays out of the wire layers
 and is enforced only in the domain.  The comments in `acme.ddd` walk

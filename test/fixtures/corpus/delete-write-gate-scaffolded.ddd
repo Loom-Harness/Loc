@@ -17,8 +17,8 @@ system DeleteWriteGateScaffolded {
         code: string
       }
       policy {
-        read Order requires currentUser.role == agent || currentUser.role == auditor
-        write Order requires currentUser.role == agent || currentUser.role == manager
+        read Order requires currentUser.role == agent or currentUser.role == auditor
+        write Order requires currentUser.role == agent or currentUser.role == manager
       }
     }
   }

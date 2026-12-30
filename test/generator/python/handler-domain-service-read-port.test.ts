@@ -56,7 +56,7 @@ system RP {
       // never touches.
       domainService Audit {
         operation bothFree(holder: string, code: string): bool {
-          return Account.find(AccountsByHolder(holder)) == null && Ledger.find(LedgersByCode(code)) == null
+          return Account.find(AccountsByHolder(holder)) == null and Ledger.find(LedgersByCode(code)) == null
         }
       }
       query CheckHolder { holder: string }

@@ -557,11 +557,11 @@ requires at least one:
 
 ```ddd
 criterion DeadLetterBy(type: string?, destination: string?) of DeadLetter =
-  (type == null || this.type == type) && (destination == null || this.destination == destination)
+  (type == null or this.type == type) and (destination == null or this.destination == destination)
 command RetryDeadLettersCommand { type: string?  destination: string? }
 response Retried { retried: int  more: bool }
 commandHandler RetryDeadLetters(cmd: RetryDeadLettersCommand): Retried {
-  precondition cmd.type != null || cmd.destination != null
+  precondition cmd.type != null or cmd.destination != null
   let letters = DeadLetter.all(DeadLetterBy(cmd.type, cmd.destination), page: { limit: 500 })
   for letter in letters { letter.retry() }
   return Retried { retried: letters.count, more: letters.count == 500 }

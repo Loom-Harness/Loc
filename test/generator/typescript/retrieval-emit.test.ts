@@ -15,7 +15,7 @@ const SRC = `
     criterion InRegion(rgn: string) of Customer = region == rgn
 
     retrieval ActiveInRegion(region: string) of Customer {
-      where ActiveCustomer && InRegion(region)
+      where ActiveCustomer and InRegion(region)
       sort:  [name asc]
     }
   }

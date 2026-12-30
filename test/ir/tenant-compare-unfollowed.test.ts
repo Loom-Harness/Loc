@@ -76,7 +76,7 @@ describe("loom.tenant-compare-unfollowed", () => {
   });
 
   it("asks beside the condition what the count cannot", async () => {
-    const gate = "requires o != null && orgs.where(x => x == o).count() > 0";
+    const gate = "requires o != null and orgs.where(x => x == o).count() > 0";
     expect(await refusals(`operation judge(o: Org id?) ${gate} { }`)).toEqual([]);
   });
 });

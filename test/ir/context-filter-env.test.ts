@@ -30,7 +30,7 @@ import { parseString } from "../_helpers/parse.js";
 const SRC = `
 system Demo {
   subdomain M { context Sales has handlers {
-    filter !this.isDeleted
+    filter not this.isDeleted
     stamp onCreate { touchedBy := this.subject }
     aggregate Order is optimisticallyConcurrent, has crud {
       subject: string

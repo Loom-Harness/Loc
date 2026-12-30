@@ -28,7 +28,7 @@ system Flow {
     }
     workflow Restock transactional: default {
       create(code: string, copies: int, scan: File?) {
-        precondition copiesMustBeBetweenOneAndFive: copies >= 1 && copies <= 5
+        precondition copiesMustBeBetweenOneAndFive: copies >= 1 and copies <= 5
         send CreateOrder { code: code, total: 0 }
       }
     }

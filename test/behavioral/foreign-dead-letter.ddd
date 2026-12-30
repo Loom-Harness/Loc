@@ -28,7 +28,7 @@ system ForeignDeadLetter {
         order: Orders.Order id unchecked
       }
       policy {
-        read DeadLetter requires currentUser.id == "ann" || currentUser.id == "bob"
+        read DeadLetter requires currentUser.id == "ann" or currentUser.id == "bob"
         write DeadLetter requires currentUser.id == "ann"
       }
       command NoteInvoice { order: Orders.Order id }

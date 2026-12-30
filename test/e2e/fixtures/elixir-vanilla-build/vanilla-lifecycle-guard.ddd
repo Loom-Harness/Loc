@@ -25,7 +25,7 @@ system LifecycleGuardUi {
         }
 
         // Principal AND row — the loaded record is the receiver.
-        destroy requires currentUser.role == manager && quantity == 0 {
+        destroy requires currentUser.role == manager and quantity == 0 {
         }
       }
 

@@ -94,12 +94,12 @@ system Todo {
       criterion InProject(projectId: Project id) of Task = this.project == projectId
 
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
-      criterion TasksOpenInProject(projectId: Project id) of Task = this.project == projectId && this.status != Done
+      criterion TasksOpenInProject(projectId: Project id) of Task = this.project == projectId and this.status != Done
 
       // Named query bundle → a `runOpenByPriority` repo method + a
       // GET /views route, filter + sort composed from a criterion.
       retrieval OpenByPriority(projectId: Project id) of Task {
-        where InProject(projectId) && this.status != Done
+        where InProject(projectId) and this.status != Done
         sort:  [priority desc, createdAt asc]
       }
 

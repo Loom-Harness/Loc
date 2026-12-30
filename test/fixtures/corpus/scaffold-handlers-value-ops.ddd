@@ -30,7 +30,7 @@ system ScaffoldHandlersValueOps {
           total := total + by
           return this
         }
-        operation retire() when !retired {
+        operation retire() when not retired {
           retired := true
         }
       }

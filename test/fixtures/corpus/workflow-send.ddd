@@ -25,7 +25,7 @@ system WorkflowSend {
         operation credit(n: int) {
           // Reads the row too, so it is a business rule on every backend (not a
           // field limit the wire rejects) when a workflow or handler calls it.
-          precondition n >= 0 && bal >= 0
+          precondition n >= 0 and bal >= 0
           bal := bal + n
           emit Credited { acct: id, n: n }
         }

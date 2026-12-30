@@ -42,7 +42,7 @@ describe("a write into a contained part", () => {
     ],
     ["a list of parts inside a part", `${L} l.marks += Mark { label: t, tags: [] }`],
     ["a single part inside one", `${L} if l.box != null { l.box.width := n }`],
-    ["two levels of them", `${L} if l.box != null && l.box.lid != null { l.box.lid.color := t }`],
+    ["two levels of them", `${L} if l.box != null and l.box.lid != null { l.box.lid.color := t }`],
     ["a single part, after a test", "if bill != null { bill.city := t }"],
     ["the same, after a precondition", "precondition bill != null  bill.city := t"],
     [

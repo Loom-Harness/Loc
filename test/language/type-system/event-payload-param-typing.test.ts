@@ -24,7 +24,7 @@ const errs = async (members: string): Promise<string[]> =>
 describe("transport-param field typing — type checks no longer suppressed", () => {
   it("flags `&&` on an int event field (create)", async () => {
     const e = await errs(
-      `workflow W { count: int  create(paid: PaymentReceived) by paid.order { let x = paid.amount && true } }`,
+      `workflow W { count: int  create(paid: PaymentReceived) by paid.order { let x = paid.amount and true } }`,
     );
     expect(
       e.some((s) => /requires boolean operands/.test(s)),
@@ -50,7 +50,9 @@ describe("transport-param field typing — type checks no longer suppressed", ()
   });
 
   it("flags `&&` on a string payload field (command create)", async () => {
-    const e = await errs(`workflow W { create settle(c: SettleOrder) { let x = c.note && true } }`);
+    const e = await errs(
+      `workflow W { create settle(c: SettleOrder) { let x = c.note and true } }`,
+    );
     expect(
       e.some((s) => /requires boolean operands/.test(s)),
       e.join("\n"),

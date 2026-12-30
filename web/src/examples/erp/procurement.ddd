@@ -108,7 +108,7 @@ subdomain Procurement {
       managed receivedAt: datetime
       notes: string?
       derived display: string = warehouseRef
-      invariant notesAreTooLong: notes == null || notes.length <= 2000
+      invariant notesAreTooLong: notes == null or notes.length <= 2000
     }
 
     criterion PendingApproval of PurchaseOrder = status == Draft

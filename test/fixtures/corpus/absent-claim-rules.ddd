@@ -24,13 +24,13 @@ system AbsentClaimRules {
       aggregate Order is optimisticallyConcurrent has crud {
         note: string
         operation close() requires currentUser.desk != "north" { note := "closed" }
-        operation reopen() requires !(currentUser.desk == "north") { note := "open" }
+        operation reopen() requires not (currentUser.desk == "north") { note := "open" }
         operation rank() requires currentUser.desk < "z" { note := "ranked" }
-        operation steer() requires !["north"].contains(currentUser.desk) { note := "routed" }
+        operation steer() requires not ["north"].contains(currentUser.desk) { note := "routed" }
         operation file() requires AwayFrom(currentUser.desk, "north") { note := "filed" }
         operation pick() requires (currentUser.desk == "north" ? false : true) { note := "picked" }
         operation sign() requires currentUser.role != clerk { note := "signed" }
-        operation either() requires currentUser.desk != "north" || currentUser.id == "una" { note := "either" }
+        operation either() requires currentUser.desk != "north" or currentUser.id == "una" { note := "either" }
         operation mark() { note := "stamped" }
         operation ask() requires currentUser.desk == null { note := "asked" }
       }
@@ -79,7 +79,7 @@ system AbsentClaimRules {
         read Report requires currentUser.desk != "north"
         allow local on Lead when currentUser.desk != "north"
         allow local on Clue when currentUser.trusted
-        allow local on Hint when !currentUser.isSystem && currentUser.trusted != true
+        allow local on Hint when not currentUser.isSystem and currentUser.trusted != true
         allow local on Visit as v where v.desk != currentUser.desk
         allow local on Trip as t where t.desk != currentUser.desk
       }
