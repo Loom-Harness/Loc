@@ -2242,7 +2242,7 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     // A part contained by a SIBLING part (not the aggregate root) is nested:
     // its enclosing parent has no id at construction time, so the FK is stamped
     // from tree position on save rather than passed here (tree-position parentId,
-    // nested-parts-alignment.md).  Matches `directParentOf(...).nested`.
+    // nested-parts-alignment.md).  Matches `builtWithoutOwner`.
     const agg = AstUtils.getContainerOfType(ent, isAggregate);
     const nested = (agg?.members ?? []).some(
       (m) =>

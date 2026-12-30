@@ -37,8 +37,9 @@ export type TenantClass = "tenant" | "mixed" | "none";
 
 export interface TableTenancy {
   readonly class: TenantClass;
-  /** The table whose rows this one's belong to, on a child table. */
-  readonly parentTable?: string;
+  /** The tables whose rows this one's belong to, on a child table: its first keys lead
+   *  to them, in this order. */
+  readonly parentTables?: readonly string[];
 }
 
 type Tenancy = Pick<SystemIR, "tenancy">;
@@ -118,7 +119,7 @@ export function contextTenantTables(
   for (const t of persistedTablesOf(ctx)) {
     out.set(t.table, {
       class: classOf(t.holder, ctx, sys),
-      ...(t.parentTable === undefined ? {} : { parentTable: t.parentTable }),
+      ...(t.parentTables === undefined ? {} : { parentTables: t.parentTables }),
     });
   }
   return out;

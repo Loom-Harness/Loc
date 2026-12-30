@@ -64,6 +64,10 @@ const SORTED = [
   /** `isolationLevel: <level>` on a command handler: the handler's transaction pins
    *  the level (`bodyIsolation`, `src/ir/plan/workflow-transaction.ts`). */
   "clause:isolation@commandHandler",
+  /** A part type contained more than once where only the live target tells the clauses
+   *  apart: by its rows in an aggregate stored as tables, or in the root and inside another
+   *  part (`partKeys`, `src/ir/plan/part-keys.ts`). */
+  "contains:repeated@aggregate",
   /** A `port` declared in a context (target-language.md §10): its adapter
    *  binding, the calls on it and their effect key render on the live
    *  targets only (`src/ir/plan/ports.ts`). */

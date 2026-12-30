@@ -1,7 +1,7 @@
-// One part type contained more than once in an aggregate.  Stored as tables it is refused
-// (`loom.containment-part-repeated-unsupported`): the embedded and document shapes and an
-// event-sourced aggregate hold each containment apart, read back as it was written, in the
-// root and inside other parts.
+// One part type contained more than once: the embedded and document shapes and an
+// event-sourced aggregate hold each containment apart on every backend, read back as it was
+// written, in the root and inside other parts.  An aggregate stored as tables is
+// `repeated-part-tables`.
 //
 // It is also where a stored part can take the place of another: when the caller chooses
 // it, the replaced part's field gates apply, as for one built from what the caller sent

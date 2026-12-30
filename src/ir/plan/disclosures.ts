@@ -55,6 +55,7 @@ import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
 import { type MaskPoint, readMasks } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
+import { builtWithoutOwner } from "./part-keys.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -809,7 +810,7 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
  *  records the aggregate's rows.
  *
  *  `unnamed` says what a record could not name from the part alone: the
- *  aggregate's row, for a part inside another part, or whom a field is about,
+ *  aggregate's row, for a part some clause holds inside another part, or whom a field is about,
  *  where that is a reference of the aggregate (`loom.disclosure-unnamed`). */
 export function recordedPart(
   part: EntityPartIR,
@@ -818,7 +819,8 @@ export function recordedPart(
 ): { readonly row: RecordedRow; readonly unnamed?: "row" | DisclosedField } | undefined {
   const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
   if (!row) return undefined;
-  if (!agg.contains.some((c) => c.partName === part.name)) return { row, unnamed: "row" };
+  // The owner of such a part may be another part, whose id says nothing of the row.
+  if (builtWithoutOwner(agg, part.name)) return { row, unnamed: "row" };
   const unnamed = row.fields.find((f) => {
     const s = f.subject;
     return (

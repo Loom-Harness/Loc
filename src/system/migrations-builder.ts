@@ -39,6 +39,7 @@ import {
   type MigrationChainUnit,
   migrationChains,
 } from "../ir/plan/migration-chains.js";
+import { CLAUSE_COLUMN, partKeys } from "../ir/plan/part-keys.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import {
@@ -122,7 +123,6 @@ import {
   valueColumn,
   withColumnNaming,
 } from "../ir/util/column-name.js";
-import { directParentOf } from "../ir/util/containment-parent.js";
 import { contextDatabase, databasesOf } from "../ir/util/databases.js";
 import { onStoringEntities } from "../ir/util/index-column.js";
 import {
@@ -188,6 +188,7 @@ import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
 import { TENANT_COLUMN } from "../util/tenant-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
+import { type ClauseRename, containmentPlan } from "./containment-migrations.js";
 import {
   type PendingRename,
   pendingRenames,
@@ -2579,7 +2580,10 @@ class MigrationStoredEventError extends MigrationDestructiveError {
 class MigrationStoredRowsError extends MigrationDestructiveError {
   constructor(
     module: string,
-    override readonly code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+    override readonly code:
+      | "loom.migration-stored-json"
+      | "loom.migration-shared-table-rows"
+      | "loom.migration-contained-rows",
     changes: readonly string[],
   ) {
     super(module, []);
@@ -2587,7 +2591,9 @@ class MigrationStoredRowsError extends MigrationDestructiveError {
     this.message =
       code === "loom.migration-stored-json"
         ? diagMessage("loom.migration-stored-json", { module, changes: lines })
-        : diagMessage("loom.migration-shared-table-rows", { module, changes: lines });
+        : code === "loom.migration-shared-table-rows"
+          ? diagMessage("loom.migration-shared-table-rows", { module, changes: lines })
+          : diagMessage("loom.migration-contained-rows", { module, changes: lines });
     this.name = "MigrationStoredRowsError";
   }
 }
@@ -2876,14 +2882,15 @@ function keyHeldBeforeRename(
 /** A child table that gains the tenant of its owner's rows, and the fill that copies it. */
 interface OwnerTenantFill {
   readonly fill: ResolvedBackfill;
-  readonly owner: { readonly schema: string | undefined; readonly table: string };
+  /** The tables its owner keys lead to: a part several entities contain has several. */
+  readonly owners: readonly { readonly schema: string | undefined; readonly table: string }[];
 }
 
 /** The tenant of the rows a child table already holds is their owner's: the key to the
  *  owner says which row that is.  So a part, a value list and a join need no declared
  *  value, only the owner does. */
 function ownerTenantFills(steps: readonly MigrationStep[]): OwnerTenantFill[] {
-  const keyOf = (add: Extract<MigrationStep, { op: "addColumn" }>): FKShape | undefined =>
+  const keysOf = (add: Extract<MigrationStep, { op: "addColumn" }>): FKShape[] =>
     steps
       .flatMap((s) =>
         (s.op === "addForeignKey" || s.op === "addColumn") &&
@@ -2893,17 +2900,23 @@ function ownerTenantFills(steps: readonly MigrationStep[]): OwnerTenantFill[] {
           ? [s.fk]
           : [],
       )
-      .find((fk) => fk.tenantColumn === add.column.name);
+      .filter((fk) => fk.tenantColumn === add.column.name);
   return steps.flatMap((s) => {
     if (s.op !== "addColumn" || !isBlockingNotNullAdd(s)) return [];
-    const key = keyOf(s);
-    if (!key) return [];
-    const owner = { schema: key.refSchema ?? s.schema, table: key.refTable };
+    const keys = keysOf(s);
+    if (keys.length === 0) return [];
+    const owners = keys.map((key) => ({ schema: key.refSchema ?? s.schema, table: key.refTable }));
     const tenant = quoteIdent(s.column.name);
-    const valueSql =
-      `(SELECT "owner".${tenant} FROM ${qualifiedSql(owner.schema, owner.table)} AS "owner" ` +
-      `WHERE "owner"."id" = ${qualifiedSql(s.schema, s.table)}.${quoteIdent(key.column)})`;
-    return [{ owner, fill: { table: s.table, schema: s.schema, column: s.column.name, valueSql } }];
+    const held = keys.map(
+      (key, i) =>
+        `(SELECT "owner".${tenant} FROM ${qualifiedSql(owners[i]!.schema, owners[i]!.table)} AS "owner" ` +
+        `WHERE "owner"."id" = ${qualifiedSql(s.schema, s.table)}.${quoteIdent(key.column)})`,
+    );
+    // Of several keys exactly one is set, so one of the reads finds a row.
+    const valueSql = held.length === 1 ? held[0]! : `COALESCE(${held.join(", ")})`;
+    return [
+      { owners, fill: { table: s.table, schema: s.schema, column: s.column.name, valueSql } },
+    ];
   });
 }
 
@@ -2917,8 +2930,8 @@ function ownersFirst(
   const of = (schema: string | undefined, table: string): OwnerTenantFill | undefined =>
     owners.find((o) => o.fill.table === table && o.fill.schema === schema);
   const depth = (o: OwnerTenantFill): number => {
-    const above = of(o.owner.schema, o.owner.table);
-    return above === undefined ? 1 : 1 + depth(above);
+    const above = o.owners.flatMap((t) => of(t.schema, t.table) ?? []);
+    return 1 + Math.max(0, ...above.map(depth));
   };
   const copied = (s: MigrationStep): OwnerTenantFill | undefined => {
     if (s.op !== "backfillColumn") return undefined;
@@ -2975,6 +2988,9 @@ export function applyDestructivePolicy(
     allowDestructive: boolean;
     module: string;
     backfills?: readonly ResolvedBackfill[];
+    /** Columns whose NULL rows are gone before the steps run, so making them NOT NULL
+     *  needs no backfill. */
+    filled?: readonly { schema?: string; table: string; column: string }[];
     /** Sink for the advisory diagnostics this pass GUESSES rather than gates —
      *  today only `loom.migration-rename-inferred`.  Optional: a caller that
      *  omits it keeps the pass's return value byte-identical, which is what
@@ -3314,6 +3330,12 @@ export function applyDestructivePolicy(
         ];
       }
       if (opts.sqlBefore?.().some((sql) => namesColumn(sql, s.table, s.name))) safeFlips.add(s);
+      if (
+        opts.filled?.some(
+          (f) => f.schema === s.schema && f.table === s.table && f.column === s.name,
+        )
+      )
+        safeFlips.add(s);
       return [s];
     }
     return [s];
@@ -4429,7 +4451,24 @@ function buildMigrationsIn(
       ];
       // Backfills (M-T2.3): woven into the policy pass so a NOT-NULL add /
       // flip with a declared backfill is the safe sequence, not a gate trip.
-      const backfills = resolveBackfills(m, options.backfillIntents ?? [], schemaOf);
+      const contained = containmentPlan(
+        diffBaseline,
+        next,
+        clauseRenames(m, declared.pending, schemaOf),
+        {
+          tables: [
+            ...tableRenamePlan.tableRenames,
+            ...partRenames.tableRenames,
+            ...respelledTableRenames(diffBaseline, next),
+          ],
+          columns: allRenames,
+        },
+        clauseRenames(m, tradedNames(options.renameIntents ?? []), schemaOf),
+      );
+      const backfills = [
+        ...resolveBackfills(m, options.backfillIntents ?? [], schemaOf),
+        ...contained.backfills,
+      ];
       const rawSteps = withoutRepointedKeys(
         diffSchema(diffBaseline, next, allRenames, [
           ...tableRenamePlan.tableRenames,
@@ -4482,6 +4521,7 @@ function buildMigrationsIn(
           classifyOnly: options.destructiveRefusals !== undefined,
           module: m.name,
           backfills,
+          filled: contained.filled,
           warnings,
         });
       let structuralSteps: MigrationStep[];
@@ -4612,7 +4652,8 @@ function buildMigrationsIn(
                 (v) => !enumRenames.some((r) => r.intent.enum === n.enumOf && r.intent.from === v),
               ),
             }))
-            .filter((n) => n.removed.length > 0);
+            // `containmentPlan` answers for the clauses' names.
+            .filter((n) => n.removed.length > 0 && n.column !== CLAUSE_COLUMN);
       if (uncovered.length > 0 && !moduleAllowDestructive) {
         const offending = structuralSteps.filter(
           (st) =>
@@ -4651,7 +4692,9 @@ function buildMigrationsIn(
             markConcurrentIndexes(
               [
                 ...newData.filter((d) => d.before).map(toExec),
+                ...contained.before.map((sql) => toExec({ sql })),
                 ...structuralSteps,
+                ...contained.after.map((sql) => toExec({ sql })),
                 // A projection new to a recorded chain is filled from current rows.
                 ...(baseline === null || unit.kind !== "context"
                   ? []
@@ -4725,7 +4768,7 @@ function buildMigrationsIn(
         options.destructiveRefusals.push(refusal);
       }
       const refuse = (
-        code: "loom.migration-stored-json" | "loom.migration-shared-table-rows",
+        code: ConstructorParameters<typeof MigrationStoredRowsError>[1],
         changes: readonly string[],
       ): void => {
         if (changes.length === 0 || moduleAllowDestructive) return;
@@ -4746,6 +4789,7 @@ function buildMigrationsIn(
           pendingSql,
         ),
       ]);
+      refuse("loom.migration-contained-rows", contained.refusals);
       const stored = recordedStoredEvents(storedWas, storedNow);
       const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
       const stamped: SchemaSnapshot = {
@@ -5465,6 +5509,51 @@ function resolveRenames(
   return out;
 }
 
+/** The declared renames of `contains` clauses.  A step names a clause of the aggregate, so a
+ *  clause of a part keeps its name. */
+function clauseRenames(
+  module: EnrichedSubdomainIR,
+  intents: readonly PendingRename[],
+  schemaOf: (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR) => string | undefined,
+): ClauseRename[] {
+  return intents.flatMap((ri) => {
+    const ctx = module.contexts.find((c) => c.name === ri.context);
+    const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
+    const clause = agg?.contains.find((c) => c.name === ri.to);
+    const part = agg?.parts.find((p) => p.name === clause?.partName);
+    if (!ctx || !agg || !part) return [];
+    const owner = partKeys(agg, part.name, tableOwnerName(agg, ctx.aggregates)).owners[0]!;
+    const schema = schemaOf(agg, ctx);
+    return [
+      {
+        table: partTableName(part),
+        ...(schema === undefined ? {} : { schema }),
+        ownerColumn: owner.column,
+        from: ri.from,
+        to: ri.to,
+        ...(ri.kept ? { kept: true } : {}),
+      },
+    ];
+  });
+}
+
+/** The declared renames that trade two names in one block (`A.x -> y  A.y -> x`), each pair
+ *  by its first step. */
+function tradedNames(intents: readonly RenameIntentIR[]): RenameIntentIR[] {
+  return intents.filter((a, i) =>
+    intents
+      .slice(i + 1)
+      .some(
+        (b) =>
+          b.migration === a.migration &&
+          b.context === a.context &&
+          b.aggregate === a.aggregate &&
+          b.from === a.to &&
+          b.to === a.from,
+      ),
+  );
+}
+
 /** The table renames of declared field renames whose field has a table of its
  *  own: a value-object list's child table and an `X id[]` join table are named
  *  `<owner>_<field>`. */
@@ -6166,11 +6255,12 @@ function withRowTenant(tables: TableShape[], ctx: EnrichedBoundedContextIR): Tab
   for (const t of tables) {
     const tenancy = classes.get(t.name);
     if (tenancy?.class !== "tenant") continue;
-    if (tenancy.parentTable !== undefined) {
+    const owners = tenancy.parentTables?.length;
+    if (owners !== undefined) {
       const at = t.columns.findIndex((c) => t.foreignKeys[0]?.column === c.name);
       t.columns.splice(at, 0, { name: TENANT_COLUMN, type: tenantColumnType(), nullable: false });
       t.foreignKeys = t.foreignKeys.map((fk, i) =>
-        i === 0 ? { ...fk, tenantColumn: TENANT_COLUMN } : fk,
+        i < owners ? { ...fk, tenantColumn: TENANT_COLUMN } : fk,
       );
     }
     if (t.primaryKey.length === 1 && t.primaryKey[0] === "id") uniqueInTenant(t);
@@ -6521,32 +6611,64 @@ function tableForPart(
   ownerName: string = parent.name,
 ): TableShape {
   const tableName = partTableName(part);
-  // A NESTED part (declared inside a sibling part — `Shipment contains label`)
-  // FKs to that sibling's table, not the aggregate root, so a collection nested
-  // below the root keeps its hierarchy instead of flattening every level onto
-  // the root (lossy: `labels.order_id` can't say which shipment owns a label).
-  // A root-level part resolves to `ownerName` (the root / TPH base), so existing
-  // single-level output is byte-identical.
-  const dp = directParentOf(parent, part.name);
-  const fkOwnerName = dp?.nested ? dp.name : ownerName;
-  const parentTable = tableNameFor(fkOwnerName);
-  const parentFk = ownerKeyColumn(fkOwnerName);
+  const { owners, clauses } = partKeys(parent, part.name, ownerName);
   const columns: ColumnShape[] = [
     { name: "id", type: idColumnType(), nullable: false },
-    { name: parentFk, type: idColumnType(), nullable: false },
+    ...owners.map((o) => ({ name: o.column, type: idColumnType(), nullable: o.nullable })),
+    ...(clauses ? [{ name: CLAUSE_COLUMN, type: { kind: "text" } as const, nullable: false }] : []),
   ];
-  const foreignKeys: FKShape[] = [{ column: parentFk, refTable: parentTable, onDelete: "cascade" }];
+  const foreignKeys: FKShape[] = owners.map((o) => ({
+    column: o.column,
+    refTable: tableNameFor(o.references),
+    onDelete: "cascade",
+  }));
   // A single containment (`contains label: Label`) holds at most one child
   // per parent, so its parent FK is UNIQUE: the database refuses a second
   // child instead of letting a backend that loads one part (has_one /
   // OneToOne / OwnsOne) read an arbitrary row.  A collection's FK is not.
-  const indexes: IndexShape[] = [
+  // Where one owner has several clauses, each single one is unique by itself.
+  const indexes: IndexShape[] = owners.flatMap((o): IndexShape[] => [
     {
-      name: `${tableName}_${parentFk}_idx`,
+      name: `${tableName}_${o.column}_idx`,
       table: tableName,
-      columns: [parentFk],
-      unique: dp?.single === true,
+      columns: [o.column],
+      unique: !clauses && o.single.length > 0,
     },
+    ...(clauses && o.single.length > 0
+      ? [
+          {
+            name: `${tableName}_${o.column}_single_uq`,
+            table: tableName,
+            columns: [o.column, CLAUSE_COLUMN],
+            unique: true,
+            predicate: `${CLAUSE_COLUMN} IN (${o.single.map(sqlStringLiteral).join(", ")})`,
+          },
+        ]
+      : []),
+  ]);
+  const keyChecks: DerivedCheck[] = [
+    ...(owners.length > 1
+      ? [
+          {
+            name: `${tableName}_owner`,
+            table: tableName,
+            columns: owners.map((o) => o.column),
+            kind: "partOwner" as const,
+            expression: `num_nonnulls(${owners.map((o) => `"${o.column}"`).join(", ")}) = 1`,
+          },
+        ]
+      : []),
+    ...(clauses
+      ? [
+          {
+            name: `${tableName}_${CLAUSE_COLUMN}_enum`,
+            table: tableName,
+            columns: [CLAUSE_COLUMN],
+            kind: "enumValues" as const,
+            expression: `"${CLAUSE_COLUMN}" IN (${clauses.map(sqlStringLiteral).join(", ")})`,
+          },
+        ]
+      : []),
   ];
 
   for (const f of part.fields) {
@@ -6572,11 +6694,13 @@ function tableForPart(
     name: tableName,
     ownerModule,
     columns,
+    containedBy: owners.map((o) => ({ column: o.column, clauses: [...o.clauses] })),
     primaryKey: ["id"],
     foreignKeys,
     indexes,
     checks: finalizeChecks(
       [
+        ...keyChecks,
         ...checksForFields(tableName, part.fields, types),
         ...enumChecksForFields(tableName, part.fields, types, enumLookup),
       ],
@@ -7012,6 +7136,15 @@ function finalizeChecks(
       continue;
     }
     seen.add(d.name);
+    if (d.kind === "partOwner") {
+      checks.push({
+        name: d.name,
+        table: d.table,
+        expression: d.expression as string,
+        kind: "partOwner",
+      });
+      continue;
+    }
     const nullable = cols.some((c) => c?.nullable === true);
     const column = d.columns[0] as string;
     checks.push({

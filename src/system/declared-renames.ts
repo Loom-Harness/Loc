@@ -1,3 +1,4 @@
+import { partTableName } from "../ir/enrich/storage-names.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -90,10 +91,27 @@ export function pendingRenames(
     const find = (s: SchemaSnapshot | null, at: typeof place): TableShape | undefined =>
       s?.tables.find((t) => t.name === at.name && t.schema === at.schema);
     const column = (name: string): string => renamedColumn(agg, r, name);
+    // Every name the value goes through, this step's and the later ones'.
+    const hops = [r.to];
+    for (const later of intents.slice(i + 1)) {
+      if (later.context !== r.context || later.aggregate !== r.aggregate) continue;
+      if (later.from === hops.at(-1)) hops.push(later.to);
+    }
+    // The step of a `contains` clause, whose name stands on the rows of its part.
+    const ofClause = agg.contains.some((c) => hops.includes(c.name));
     const live = (name: string): boolean =>
-      agg.fields.some((f) => f.name === name) || holdsColumn(find(env.next, place), column(name));
+      (ofClause && agg.contains.some((c) => c.name === name)) ||
+      agg.fields.some((f) => f.name === name) ||
+      holdsColumn(find(env.next, place), column(name));
     const stored = (name: string): boolean =>
       holdsColumn(find(env.baseline, was), column(name)) ||
+      (ofClause &&
+        agg.parts.some((p) =>
+          find(env.baseline, {
+            schema: place.schema,
+            name: partTableName(p),
+          })?.containedBy?.some((o) => o.clauses.includes(name)),
+        )) ||
       (env.baseline?.storedJson ?? []).some(
         (j) =>
           j.table === was.name &&
@@ -103,12 +121,6 @@ export function pendingRenames(
           j.type.fields.some((f) => f.name === name),
       );
 
-    // Every name the value goes through, this step's and the later ones'.
-    const hops = [r.to];
-    for (const later of intents.slice(i + 1)) {
-      if (later.context !== r.context || later.aggregate !== r.aggregate) continue;
-      if (later.from === hops.at(-1)) hops.push(later.to);
-    }
     const settled =
       formerNames(r, env.tableRenameIntents).some((name) => ledger.has(renameKey(r, name))) ||
       env.recorded.some(

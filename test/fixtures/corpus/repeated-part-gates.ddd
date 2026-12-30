@@ -1,0 +1,142 @@
+// One part type contained more than once by a tenant's aggregate stored as tables: the
+// operations a part declares run on the part of the clause they are called on, with its gate,
+// and its mask holds on every clause.  The tenant is on each part's row and in its key to
+// whichever entity contains it.  `repeated-part-tables` holds the storage of the clauses.
+// The deployable platform is substituted per leg.
+system RepeatedPartGates {
+  roles { agent staff }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org is optimisticallyConcurrent, has crud { name: string }
+      policy { write Org requires currentUser.role == agent }
+      // The tenants the callers name.
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Desk has handlers, multitenancy {
+      aggregate Job is optimisticallyConcurrent, has crud {
+        name: string
+        contains quote: Quote?
+        contains spare: Quote?
+        contains lines: Quote[]
+        contains box: Box?
+        entity Quote {
+          note: string
+          cost: int mask unless currentUser.role == agent
+          operation price(c: int) requires currentUser.role == agent { cost := c }
+          operation reword(s: string) { note := s }
+        }
+        entity Box { label: string  contains inner: Quote? }
+
+        operation fill() {
+          quote := Quote { note: "q", cost: 1 }
+          spare := Quote { note: "s", cost: 2 }
+          lines += Quote { note: "l", cost: 3 }
+          box := Box { label: "b", inner: Quote { note: "i", cost: 4 } }
+        }
+        operation priceSpare(c: int) { if spare != null { spare.price(c) } }
+        operation priceInner(c: int) { if box != null && box.inner != null { box.inner.price(c) } }
+        operation rewordAll(s: string) {
+          if quote != null { quote.reword(s + "1") }
+          if spare != null { spare.reword(s + "2") }
+          for l in lines { l.reword(s + "3") }
+          if box != null && box.inner != null { box.inner.reword(s + "4") }
+        }
+        operation rewordLine(line: Quote id, s: string) { let l = lines.get(line)  l.reword(s) }
+        operation clearSpare() { spare := null }
+      }
+    }
+  }
+
+  api DeskApi has routes(of: Core)
+  storage primary { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: primary }
+  resource deskState { for: Desk, kind: state, use: primary }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Desk]
+    dataSources: [directoryState, deskState]
+    serves: DeskApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a part's operation, gate and mask hold on the clause it is called on" against d {
+    as { id: "a", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
+    let e = DeskApi.createJob(name: "J")
+    DeskApi.fillJob(id: e.id)
+    let r = DeskApi.getJobById(id: e.id)
+    expect(r.quote.cost).toBe(1)
+    expect(r.spare.cost).toBe(2)
+    expect(r.lines.first().cost).toBe(3)
+    expect(r.box.inner.cost).toBe(4)
+
+    DeskApi.priceSpare(id: e.id, c: 20)
+    DeskApi.priceInner(id: e.id, c: 40)
+    let p = DeskApi.getJobById(id: e.id)
+    expect(p.quote.cost).toBe(1)
+    expect(p.spare.cost).toBe(20)
+    expect(p.spare.id).toBe(r.spare.id)
+    expect(p.lines.first().cost).toBe(3)
+    expect(p.box.inner.cost).toBe(40)
+    expect(p.box.inner.id).toBe(r.box.inner.id)
+
+    as { id: "s", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "staff" }
+    expect(DeskApi.priceSpare(id: e.id, c: 5)).toThrow(403)
+    expect(DeskApi.priceInner(id: e.id, c: 5)).toThrow(403)
+    DeskApi.rewordAll(id: e.id, s: "w")
+    let m = DeskApi.getJobById(id: e.id)
+    expect(m.quote.note).toBe("w1")
+    expect(m.spare.note).toBe("w2")
+    expect(m.lines.first().note).toBe("w3")
+    expect(m.box.inner.note).toBe("w4")
+    expect(m.quote.cost).toBe(null)
+    expect(m.spare.cost).toBe(null)
+    expect(m.lines.first().cost).toBe(null)
+    expect(m.box.inner.cost).toBe(null)
+    let listed = DeskApi.listJobs(page: 1, pageSize: 10).items.first()
+    expect(listed.spare.note).toBe("w2")
+    expect(listed.spare.cost).toBe(null)
+    expect(listed.box.inner.note).toBe("w4")
+    expect(listed.box.inner.cost).toBe(null)
+    // A part of another clause is not in the list.
+    expect(DeskApi.rewordLine(id: e.id, line: r.spare.id, s: "x")).toThrow(404)
+
+    DeskApi.clearSpare(id: e.id)
+    as { id: "a", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
+    let c = DeskApi.getJobById(id: e.id)
+    expect(c.spare).toBe(null)
+    expect(c.quote.cost).toBe(1)
+    expect(c.lines.first().cost).toBe(3)
+    expect(c.box.inner.cost).toBe(40)
+  }
+
+  test e2e "another tenant neither reads nor changes the parts" against d {
+    as { id: "a", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
+    let e = DeskApi.createJob(name: "J")
+    DeskApi.fillJob(id: e.id)
+    as { id: "b", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
+    expect(DeskApi.getJobById(id: e.id)).toThrow(404)
+    expect(DeskApi.priceSpare(id: e.id, c: 9)).toThrow(404)
+    expect(DeskApi.listJobs().total).toBe(0)
+    as { id: "a", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "agent" }
+    expect(DeskApi.getJobById(id: e.id).spare.cost).toBe(2)
+    DeskApi.updateJob(id: e.id, name: "K")
+    DeskApi.destroyJob(id: e.id)
+    expect(DeskApi.getJobById(id: e.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Job { plural: Jobs }
+  term Quote { plural: Quotes }
+  term Box { plural: Boxes }
+}
