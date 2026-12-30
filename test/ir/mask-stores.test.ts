@@ -694,7 +694,7 @@ describe("a namesake that a reader is answered", () => {
 describe("an event whose name another context declares too", () => {
   // The two are told apart by their context while the model is judged, so what a
   // rule finds or accepts about one is the same with and without the other.
-  const judged = async (note: string, fill: string, namesake: string) => {
+  const judged = async (field: string, fill: string, namesake: string) => {
     const { model: ast, errors } = await parseString(`system S {
       roles { hr }
       user { id: guid  role: string }
@@ -703,7 +703,7 @@ describe("an event whose name another context declares too", () => {
         context Src has handlers {
           published event Moved { ref: Item id, note: string }
           aggregate Item persistedAs: eventLog {
-            note: string ${note}
+            ${field}
             create open(note: string) { emit Moved { ref: id, note: note } }
             apply(e: Moved) { note := ${fill} }
           }
@@ -721,16 +721,16 @@ describe("an event whose name another context declares too", () => {
       .map((d) => `${d.code} ${d.message.replaceAll("Src.Moved", "Moved")}`);
   };
   it.each([
-    ["a masked field filled from a clear one", MASK, "e.note", "'Moved.note'"],
-    ["a secret one", "secret", "e.note", "'Moved.note'"],
-    ["a field filled by `exposed(…)`", MASK, "exposed(e.note)", undefined],
-  ])("is judged alike: %s", async (_, note, fill, names) => {
-    const alone = await judged(note, fill, "");
+    ["a masked field filled from a clear one", `note: string ${MASK}`, "e.note", "'Moved.note'"],
+    ["a secret one", "secret note: string", "e.note", "'Moved.note'"],
+    ["a field filled by `exposed(…)`", `note: string ${MASK}`, "exposed(e.note)", undefined],
+  ])("is judged alike: %s", async (_, field, fill, names) => {
+    const alone = await judged(field, fill, "");
     expect(alone.map((m) => m.startsWith("loom.mask-flow ") && m.includes(names!))).toEqual(
       names === undefined ? [] : [true],
     );
     const other = "context Other { published event Moved { zz: int } }";
-    expect(await judged(note, fill, other)).toEqual(alone);
+    expect(await judged(field, fill, other)).toEqual(alone);
   });
 });
 
