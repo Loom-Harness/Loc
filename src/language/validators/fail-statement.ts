@@ -63,7 +63,7 @@ function checkReturnsNoError(s: ReturnStmt, accept: ValidationAcceptor): void {
     const t = typeOf(leg, envForNode(leg));
     const errors = errorVariants(t);
     if (errors.length === 0) continue;
-    const error = errors.map(typeToString).join(", ");
+    const error = errors.map((e) => typeToString(e)).join(", ");
     if (t.kind === "union") {
       accept(
         "error",

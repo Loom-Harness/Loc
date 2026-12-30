@@ -125,7 +125,7 @@ export function checkRowPatch(row: Ty, lv: LValue, env: Env, accept: ValidationA
     const value = type.kind === "optional" ? type.inner : type;
     if (expected.kind !== "unknown" && value.kind !== "unknown" && !isAssignable(value, expected)) {
       refuse(
-        `field '${name}' of '${record.name}' is ${typeToString(type)}, '${agg.name}.${name}' is ${typeToString(expected)}`,
+        `field '${name}' of '${record.name}' is ${typeToString(type, expected)}, '${agg.name}.${name}' is ${typeToString(expected, type)}`,
       );
     }
   }
@@ -187,7 +187,7 @@ export function checkPatchCall(
           !isAssignable(value, expected)
         ) {
           refuse(
-            `field '${name}' of '${record.name}' is ${typeToString(type)}, parameter '${name}' is ${typeToString(expected)}`,
+            `field '${name}' of '${record.name}' is ${typeToString(type, expected)}, parameter '${name}' is ${typeToString(expected, type)}`,
             only,
           );
         }
