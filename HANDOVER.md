@@ -6,9 +6,15 @@ Follows `claude/handover-archa4`. Its tools and traps still hold; they are repea
 
 | PR | Branch | State |
 |---|---|---|
-| #9098 | `claude/archa3-frame-readers` @ 76730b50b | Reviewed (LAND), auto-merge armed, CI was still running. If green and not in the queue, see #9072 |
-| #9107 | `claude/archa5-file-address` @ 1b9aa9704, draft | `file-address.ts` takes the caller. The review said DO NOT LAND; findings 1 and 2 are fixed and sent back to session_01EvP37HRcH39yuQeKiwUzTb, who checks those two only |
-| #9111 | `claude/archa5-event-record` @ c07f0f549, draft | Step 6, piece 1. Pushed, not announced yet, no attack review yet |
+| #9098 | `claude/archa3-frame-readers` @ 76730b50b | Reviewed, green, in the merge queue since 10:35 UTC |
+| #9107 | `claude/archa5-file-address` @ 1b9aa9704, draft | Reviewed (LAND, findings 1 and 2 confirmed fixed). Three things to do before arming, below |
+| #9111 | `claude/archa5-event-record` @ c07f0f549, draft | Step 6, piece 1. Ready for its attack review, announced |
+
+### To do on #9107 first (the owner asked; no further review needed)
+1. A rule checked while the request body is parsed (an aggregate's invariant on create, a value object's own rule) still echoes the client's own `url` in `params`. Leave the file's `url` out there. Not started. Look at how the request schemas put a rule's params on an issue (`src/generator/zod-refine.ts` and its callers), not at `wire-policy-ts.ts`. Add the case to `file-link.mjs` with a foreign `url`.
+2. Correct the last bullet of "Who an address is written for" in the PR body: it says the server writes that address without a tenant. For a rule checked at parsing it was the client's string.
+3. File an issue: on MikroORM, creating an aggregate with a non-empty `File[]` answers 500 (22P02, invalid input syntax for type json); an empty list works. Check it on main first.
+Then: mark ready, push the last commit, arm after #9098 is on main, and merge the branch into `claude/archa5-event-record`.
 
 - When a base merges, GitHub moves the next PR to main. Mark it ready first, then push the last real commit.
 - #9107's four older, low findings are issue #9112.
@@ -17,7 +23,7 @@ Follows `claude/handover-archa4`. Its tools and traps still hold; they are repea
 ## What #9107 decided
 - `src/ir/plan/file-links.ts` says which answers link a file; `ctx.linksNameTenant` is set at the top of `generateTypeScriptForContexts`.
 - An address is always written by the server for whoever receives it. `ADMITTED_ADDRESS` (keep the value's own) is for events alone; `store-module-imports.test.ts` pins that.
-- No caller, so no tenant in the address: `snapshot(this)` in an operation's body, and a value object's rule that fails while a body is read.
+- No caller, so no tenant in the address: `snapshot(this)` in an operation's body, (and see the to-do above).
 
 ## What #9111 decided
 - `recordDurable(events, tx, origin)`: the outbox stores the origin it is handed. `raisedBy` (`auth-callers.ts`) alone decides it, a partner event's tag included (`raisedOrigin(event, origin)`).
