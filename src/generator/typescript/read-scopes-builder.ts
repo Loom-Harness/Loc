@@ -129,10 +129,11 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
       : `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean };`,
   );
   const whoseDecl = lines(
-    "/** The user a scope compares with: the caller it is given, or the ambient one for code",
-    " *  that has no `work` yet. */",
-    `const whose = (use: ScopeUse): ${TT.User} =>`,
-    `  use.by === undefined ? ${T.requireCurrentUser}() : ${T.userOf}(use.by);`,
+    "/** The user a scope compares with: the one of the caller it is given. */",
+    `function whose(use: ScopeUse): ${TT.User} {`,
+    '  if (use.by === undefined) throw new Error("a read scope that compares with the user is given its caller");',
+    `  return ${T.userOf}(use.by);`,
+    "}",
   );
   const dropsDecl = lines(
     "/** True when the read's `ignoring` clause drops the restriction a capability contributed. */",

@@ -1,0 +1,141 @@
+// An `internal` operation, create and destroy: a listener sends its command and a handler calls it.
+// Its gate is judged for each of them, and the api has no route, no permission
+// query and no contract entry for it.
+system InternalOperation {
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Sales {
+    context Orders has handlers {
+      enum Status { Open, Paid, Closed }
+      event Settled { order: Order id  at: string }
+      event Shelved { order: Order id }
+
+      aggregate Order is optimisticallyConcurrent {
+        code: string
+        immutable status: Status = Open
+        immutable paidAt: string = ""
+        create(code: string)
+        internal operation markPaid(at: string) requires currentUser.isSystem when status == Open {
+          status := Paid
+          paidAt := at
+        }
+        internal operation close(by: string) { status := Closed  paidAt := by }
+        // A sibling's body calls it by its bare name.
+        operation shut() { close("shut") }
+        // Asks for the listener.
+        operation settle(at: string) { emit Settled { order: id, at: at } }
+        operation shelve() { emit Shelved { order: id } }
+      }
+
+      // A receipt is made and dropped by the context alone.
+      event Dropped { receipt: Receipt id }
+      aggregate Receipt is optimisticallyConcurrent {
+        code: string
+        internal create(code: string) requires currentUser.isSystem
+        internal destroy requires currentUser.isSystem { }
+        operation drop() { emit Dropped { receipt: id } }
+      }
+
+      workflow settling {
+        on(e: Settled) {
+          send MarkPaid { id: e.order, at: e.at }
+          send CreateReceipt { code: "for " + e.at }
+        }
+      }
+      workflow shelving { on(e: Shelved) { send CloseOrder { id: e.order, by: "listener" } } }
+      workflow dropping { on(e: Dropped) { send DestroyReceipt { id: e.receipt } } }
+      // The author's own handlers, routed on purpose.
+      command PayNow { order: Order id }
+      response PaidNow { status: Status }
+      commandHandler PayNow(cmd: PayNow): PaidNow {
+        let o = Order.get(cmd.order)
+        o.markPaid("by hand")
+        return PaidNow { status: o.status }
+      }
+
+      command CloseNow { order: Order id }
+      response ClosedNow { by: string }
+      commandHandler CloseNow(cmd: CloseNow): ClosedNow {
+        let o = Order.get(cmd.order)
+        o.close("handler")
+        return ClosedNow { by: o.paidAt }
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales) {
+    route POST "/orders/pay-now" send Orders.PayNow
+    route POST "/orders/close-now" send Orders.CloseNow
+  }
+  storage primary { type: postgres }
+  resource ordersState { for: Orders, kind: state, use: primary }
+
+  test e2e "a listener runs it as the system" against d {
+    as { id: "bo", role: "clerk" }
+    let o = SalesApi.createOrder(code: "a")
+    SalesApi.settleOrder(id: o.id, at: "noon")
+    settle
+    let after = SalesApi.getOrderById(id: o.id)
+    expect(after.status).toBe(Paid)
+    expect(after.paidAt).toBe("noon")
+  }
+
+  test e2e "a listener runs one with no gate" against d {
+    as { id: "bo", role: "clerk" }
+    let o = SalesApi.createOrder(code: "s")
+    SalesApi.shelveOrder(id: o.id)
+    settle
+    let after = SalesApi.getOrderById(id: o.id)
+    expect(after.status).toBe(Closed)
+    expect(after.paidAt).toBe("listener")
+  }
+
+  test e2e "a listener creates and destroys what no request may" against d {
+    as { id: "bo", role: "clerk" }
+    let earlier = SalesApi.listReceipts().total
+    let o = SalesApi.createOrder(code: "e")
+    SalesApi.settleOrder(id: o.id, at: "dusk")
+    settle
+    let made = SalesApi.listReceipts()
+    expect(made.total).toBe(earlier + 1)
+    let r = SalesApi.getReceiptById(id: made.items.first().id)
+    SalesApi.dropReceipt(id: r.id)
+    settle
+    expect(SalesApi.listReceipts().total).toBe(earlier)
+  }
+
+  test e2e "a handler of a user is judged by its gate" against d {
+    as { id: "bo", role: "clerk" }
+    let o = SalesApi.createOrder(code: "b")
+    expect(SalesApi.payNow(order: o.id)).toThrow(403)
+    expect(SalesApi.getOrderById(id: o.id).status).toBe(Open)
+  }
+
+  test e2e "a handler and a sibling operation call one with no gate" against d {
+    as { id: "bo", role: "clerk" }
+    let earlier = SalesApi.listOrders().total
+    let one = SalesApi.createOrder(code: "c")
+    expect(SalesApi.closeNow(order: one.id).by).toBe("handler")
+    let two = SalesApi.createOrder(code: "d")
+    SalesApi.shutOrder(id: two.id)
+    let after = SalesApi.getOrderById(id: two.id)
+    expect(after.status).toBe(Closed)
+    expect(after.paidAt).toBe("shut")
+    expect(SalesApi.listOrders().total).toBe(earlier + 2)
+  }
+
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Orders]
+    resources: [ordersState]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Receipt { plural: Receipts }
+}

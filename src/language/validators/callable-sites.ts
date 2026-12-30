@@ -112,6 +112,15 @@ export function checkCallableSites(model: Model, accept: ValidationAcceptor): vo
 
       const property = CALLABLE_FEATURE_PROPERTY[feature];
       const label = site.label;
+      if (feature === "internal" && site.why !== "part-operation") {
+        deny(
+          accept,
+          node,
+          property,
+          diagMessage("loom.callable-modifier-not-allowed-here#internal", { label }),
+        );
+        continue;
+      }
       // One arm per deny reason — see SHAPE above for why these are spelled
       // out rather than indexed by `site.why`.
       switch (site.why) {

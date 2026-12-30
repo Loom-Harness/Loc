@@ -607,7 +607,7 @@ function rowReads(actorTenant: string | undefined): RowReads {
   if (actorTenant === undefined)
     return { many: (_em, query) => `await ${query}`, one: (_em, query) => `await ${query}` };
   const resolved = (em: string, rows: string) =>
-    `await ${T.resolveRowActors}(${em}, ${rows}, (r) => r.${actorTenant})`;
+    `await ${T.resolveRowActors}(${em}, ${rows}, (r) => r.${actorTenant}, this.#work.caller)`;
   return {
     many: (em, query) => resolved(em, `await ${query}`),
     one: (em, query) => `(${resolved(em, `[await ${query}].flatMap((r) => r ?? [])`)})[0] ?? null`,

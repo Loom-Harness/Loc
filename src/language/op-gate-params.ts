@@ -18,6 +18,7 @@ import {
   isRequiresStmt,
   type Operation,
 } from "./generated/ast.js";
+import { isServedOperation } from "./served-operation.js";
 
 /** The operation's `requires` gate expressions: the header gates, then each
  *  `requires` the body starts with. */
@@ -57,7 +58,7 @@ export function gateReadParams(op: Operation): Set<string> {
  *  alone.  The AST twin of `isPermissionQueryOp` (`src/ir/util/op-gates.ts`),
  *  read by the scaffold, which expands before the IR exists. */
 export function hasPermissionQuery(op: Operation): boolean {
-  return !op.private && op.when !== undefined && gateReadParams(op).size === 0;
+  return isServedOperation(op) && op.when !== undefined && gateReadParams(op).size === 0;
 }
 
 /** True when the api's scaffold writes `op`'s permission query, which a page may

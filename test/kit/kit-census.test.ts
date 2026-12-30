@@ -77,6 +77,8 @@ describe("runtime kit census", () => {
       // The caller of a row filter ships with a MikroORM app that has a repository;
       // the verbatim-copy check is below.
       if (f === "platform/caller-filters.ts") continue;
+      // Each ships with a model that needs it; the verbatim-copy check is below.
+      if (f === "platform/refused-params.ts" || f === "platform/masked-payload.ts") continue;
       // The guard for late store calls ships with a project that opens a store on a
       // `work`; the verbatim-copy check is below.
       if (f === "platform/late-store-calls.ts") continue;
@@ -195,6 +197,20 @@ describe("runtime kit census", () => {
       readFileSync(join(root, "platform/caller-filters.ts"), "utf8"),
     );
     expect((await shipped("")).has("d/platform/caller-filters.ts")).toBe(false);
+  });
+
+  it("a mask over what a rule reads, or over an event's field, ships its module verbatim", async () => {
+    const ruled = await generateCorpusCase("mask-rule-params", "node");
+    const parked = await generateCorpusCase("read-audit-dead-letter", "node");
+    for (const [files, name, absent] of [
+      [ruled, "refused-params", "masked-payload"],
+      [parked, "masked-payload", "refused-params"],
+    ] as const) {
+      expect(files.get(`d/platform/${name}.ts`)).toBe(
+        readFileSync(join(root, `platform/${name}.ts`), "utf8"),
+      );
+      expect(files.has(`d/platform/${absent}.ts`)).toBe(false);
+    }
   });
 
   it("the guard for late store calls ships verbatim, and only the server entry starts it", async () => {

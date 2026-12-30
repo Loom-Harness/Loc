@@ -52,7 +52,7 @@ export function renderHistoryQuery(
   const there = database === undefined ? "work" : `work.on(${JSON.stringify(database)})`;
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const repository = ref(tsNamed(repositoryModule(agg.name), `${agg.name}Repository`));
-  const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db)`;
+  const open = `${ref(tsNamed(historyStoreModule(ctx.name), historyStoreName(agg)))}(db, work.caller)`;
   // A recorded read hands its entries over held: its caller answers them or not.
   const recorded = recordsRow(agg, ctx);
   const entry = recorded

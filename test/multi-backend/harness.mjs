@@ -27,11 +27,9 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFi
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { applyGradleMirror } from "../../scripts/gradle-mirror.mjs";
+import { freePort } from "../e2e/support/ports.ts";
 
 export const CACHE_STATUS_HEADER = "x-cache-status";
-
-const PG_PORT = Number(process.env.LOOM_MB_PG_PORT ?? 55432);
-const REDIS_PORT = Number(process.env.LOOM_MB_REDIS_PORT ?? 56379);
 
 // --------------------------------------------------------------------------
 // The stack.
@@ -53,21 +51,10 @@ export function composeFacts(composeText, service) {
   return { port: Number(port), database };
 }
 
-/** Publish the store's two ports for the harness, beside the emitted file. */
-function writeOverride(out) {
-  const file = join(out, "docker-compose.multi-backend.yml");
-  writeFileSync(
-    file,
-    [
-      "services:",
-      "  db:",
-      `    ports: ["${PG_PORT}:5432"]`,
-      "  hot:",
-      `    ports: ["${REDIS_PORT}:6379"]`,
-      "",
-    ].join("\n"),
-  );
-  return file;
+/** Publish the redis on `redisPort` for the harness, beside the emitted file.  The
+ *  postgres is reached through its container (`sql`) and needs no host port. */
+function writeOverride(file, redisPort) {
+  writeFileSync(file, ["services:", "  hot:", `    ports: ["${redisPort}:6379"]`, ""].join("\n"));
 }
 
 /** Behind an HTTPS proxy, Gradle in the build stage needs the proxy as JVM
@@ -93,10 +80,11 @@ function adaptGradleForProxy(dir) {
 /** One member's stack: `out` is the generated tree, `service` its one backend
  *  deployable. */
 export function makeStack({ project, out, service }) {
-  const override = writeOverride(out);
+  const override = join(out, "docker-compose.multi-backend.yml");
+  let redisPort;
   const facts = composeFacts(readFileSync(join(out, "docker-compose.yml"), "utf8"), service);
   const compose = (args, opts = {}) =>
-    execSync(`docker compose -p ${project} -f docker-compose.yml -f ${override} ${args}`, {
+    execSync(`docker compose -p ${project} -f docker-compose.yml${redisPort ? ` -f ${override}` : ""} ${args}`, {
       cwd: out,
       stdio: "pipe",
       encoding: "utf8",
@@ -141,9 +129,13 @@ export function makeStack({ project, out, service }) {
       );
       return Math.round((Date.now() - t0) / 1000);
     },
-    up() {
+    async up() {
+      // Picked here, not before the minutes the image takes to build.
+      redisPort = await freePort();
+      writeOverride(override, redisPort);
       compose("up -d --no-build");
     },
+    redis: (...args) => redis(redisPort, args),
     down() {
       try {
         compose("down -v --remove-orphans");
@@ -219,9 +211,9 @@ function parse(buf, i = 0) {
   throw new Error(`redis: unexpected reply type ${type}`);
 }
 
-export function redis(...args) {
+function redis(port, args) {
   return new Promise((resolve, reject) => {
-    const sock = createConnection({ host: "127.0.0.1", port: REDIS_PORT });
+    const sock = createConnection({ host: "127.0.0.1", port });
     let buf = Buffer.alloc(0);
     sock.setTimeout(10_000, () => sock.destroy(new Error("redis: timeout")));
     sock.on("error", reject);
@@ -368,7 +360,7 @@ function orderTable(stack) {
 }
 
 /** The one entry key the redis holds for `id`. */
-async function entryKeyOf(id) {
+async function entryKeyOf(redis, id) {
   const keys = (await redis("KEYS", `*${id}`)) ?? [];
   if (keys.length !== 1) throw new Error(`expected one cache entry for ${id}, found ${JSON.stringify(keys)}`);
   return keys[0];
@@ -381,6 +373,7 @@ async function entryKeyOf(id) {
  * `GET /{id}` (node, docs/resources.md), so its replay cells must observe one.
  */
 export async function runScript(stack, { expectEtag = false } = {}) {
+  const { redis } = stack;
   const wire = [];
   const failures = { database: [], cache: [] };
   const cells = { database: 0, cache: 0 };
@@ -446,7 +439,7 @@ export async function runScript(stack, { expectEtag = false } = {}) {
     else {
       await redis("FLUSHALL");
       const stored = await call(stack, "GET", `/api/orders/${id}`);
-      const key = await entryKeyOf(id).catch((e) => e);
+      const key = await entryKeyOf(redis, id).catch((e) => e);
       if (key instanceof Error) fail("cache", name, key.message);
       else {
         let fp;
@@ -482,7 +475,7 @@ export async function runScript(stack, { expectEtag = false } = {}) {
     const id = created.json?.id;
     await redis("FLUSHALL");
     const first = await call(stack, "GET", `/api/orders/${id}`);
-    const key = await entryKeyOf(id).catch((e) => e);
+    const key = await entryKeyOf(redis, id).catch((e) => e);
     if (key instanceof Error) {
       fail("cache", name, key.message);
       continue;

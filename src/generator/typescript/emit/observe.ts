@@ -14,7 +14,12 @@
 // (`_writeAppended`).
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
-import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
+import {
+  eventKeepsCaller,
+  observerAppendTargets,
+  observersAt,
+  observesAt,
+} from "../../../ir/plan/observers.js";
 import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
 import type {
   AggregateIR,
@@ -38,9 +43,11 @@ import {
   repositoryModule,
 } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
+import { OBSERVED_CALLER } from "../render-expr.js";
 import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
-import { TT } from "../ts-symbols.js";
+import { T, TT } from "../ts-symbols.js";
+import { createTakesCreator } from "./created-by.js";
 
 const principalCopy = ref(tsNamed(authModule("principal-copy"), "principalCopy"));
 
@@ -62,7 +69,7 @@ function observerUsesUser(o: ObserverIR): boolean {
 }
 
 /** True when an observer of `agg` at `event` reads `currentUser`: its method
- *  then takes the ambient principal. */
+ *  then takes the principal. */
 function eventUsesUser(agg: AggregateIR, event: ObserveEventIR): boolean {
   return observersAt(agg, event).some(observerUsesUser);
 }
@@ -91,7 +98,7 @@ function heldByLines(agg: AggregateIR): string[] {
  *  (`auditRowTenant`): the registry row itself, its tenant column, or — for a
  *  row outside tenancy — the tenant the request operates in. */
 function auditOwnerExpr(agg: AggregateIR): string {
-  const operating = `${ref(tsNamed(obsModule("command"), "auditFrame"))}().operatingTenant ?? null`;
+  const operating = `${ref(tsNamed(obsModule("command"), "auditContext"))}(${OBSERVED_CALLER}).operatingTenant ?? null`;
   const t = auditRowTenant(agg);
   if (t === undefined) return operating;
   return t.kind === "self" ? "String(this.id)" : `this.${t.field} || (${operating})`;
@@ -111,6 +118,9 @@ export function observerMethodLines(
       const params = [
         ...(event === "create" ? [] : [`persisted: ${agg.name}`]),
         ...(eventUsesUser(agg, event) ? [`currentUser: ${TT.User}`] : []),
+        ...(eventKeepsCaller(agg, event)
+          ? [`${OBSERVED_CALLER}: ${refType(tsNamed(authModule("callers"), "Anyone"))}`]
+          : []),
       ];
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
@@ -154,6 +164,7 @@ export function observerCall(
   const args = [
     ...(event === "create" ? [] : [persisted]),
     ...(eventUsesUser(agg, event) ? [principal] : []),
+    ...(eventKeepsCaller(agg, event) ? ["this.#work.caller"] : []),
   ];
   return `${instance}.${METHOD[event]}(${args.join(", ")});`;
 }
@@ -212,14 +223,16 @@ export function appendedWriteLines(
       targets.length === 1
         ? rowsLocal
         : `${rowsLocal}.filter((r) => r.into === ${JSON.stringify(t)})`;
+    // The system creates it for the user whose write it follows.
+    const by = createTakesCreator(target) ? `, ${T.stampedBy}(work.caller)` : "";
     if (t !== AUDIT_ENTRY_AGGREGATE)
       return [
-        `for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input));`,
+        `for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input${by}));`,
       ];
     const tenant = tenanted ? ", tenant" : "";
     return [
       "const entries = [];",
-      `for (const { input${tenant} } of ${rows}) entries.push({ row: await ${create}(system, input)${tenant} });`,
+      `for (const { input${tenant} } of ${rows}) entries.push({ row: await ${create}(system, input${by})${tenant} });`,
       `await ${store}.insertAll(entries);`,
     ];
   };
@@ -256,8 +269,8 @@ export function writeAppendedMethodLines(
  *  that writes rows runs its work in `runCommand(name, …)` (a route through
  *  the `command(name)` middleware), so every row one invocation writes reads
  *  the same `command`; a write outside any command (a first-boot seed) reads
- *  `isPublic` false.  `currentPrincipalCopy()` is `currentUser.copy`: the copy
- *  of the bound principal, or null when none is bound — always null on a
+ *  `isPublic` false.  `callerCopy(caller)` is `currentUser.copy`: the copy
+ *  of that caller's user, or null for nobody — always null on a
  *  deployable with no sign-in (no `slots`).  `reads`: the module also carries
  *  what a read recorder runs in. */
 export function renderCommandModule(
@@ -270,7 +283,8 @@ export function renderCommandModule(
     'import { AsyncLocalStorage } from "node:async_hooks";',
     'import { randomUUID } from "node:crypto";',
     'import type { MiddlewareHandler } from "hono";',
-    `import { requestContext } from "${obsModule("als")}";`,
+    `import type { Anyone } from "${authModule("callers")}";`,
+    `import { traceIds } from "${obsModule("als")}";`,
     "",
     "/** The invocation an observer runs in (`command` in an `observe` body). */",
     "export interface Command {",
@@ -300,25 +314,22 @@ export function renderCommandModule(
     '  return commandStore.getStore() ?? { name: "", id: randomUUID(), isPublic: false };',
     "}",
     "",
-    "/** What an `AuditEntry` takes from the request it is written in. */",
-    "export function auditFrame(): { operatingTenant: string | null; correlationId: string | null } {",
+    "/** What an `AuditEntry` names beside its actor: the tenant `caller` works in, and the",
+    " *  request it is written in. */",
+    `export function auditContext(${slots ? "caller" : "_caller"}: Anyone): { operatingTenant: string | null; correlationId: string | null } {`,
     ...(slots
       ? [
-          "  const ctx = requestContext();",
-          "  const user = ctx?.currentUser as { operatingTenant?: string } | null | undefined;",
-          "  return { operatingTenant: user?.operatingTenant || null, correlationId: ctx?.correlationId ?? null };",
+          '  const user = caller.kind === "anonymous" ? null : (caller.user as { operatingTenant?: string | null });',
+          "  return { operatingTenant: user?.operatingTenant || null, correlationId: traceIds().correlationId };",
         ]
-      : [
-          "  return { operatingTenant: null, correlationId: requestContext()?.correlationId ?? null };",
-        ]),
+      : ["  return { operatingTenant: null, correlationId: traceIds().correlationId };"]),
     "}",
     "",
-    "/** `currentUser.copy`: the copy of the bound principal, or null. */",
-    "export function currentPrincipalCopy(): Record<string, unknown> | null {",
+    "/** `currentUser.copy`: the copy of the user of `caller`, or null for nobody. */",
+    `export function callerCopy(${slots ? "caller" : "_caller"}: Anyone): Record<string, unknown> | null {`,
     ...(slots
       ? [
-          "  const user = requestContext()?.currentUser as Record<string, unknown> | null | undefined;",
-          `  return user == null ? null : ${principalCopy}(user);`,
+          `  return caller.kind === "anonymous" ? null : ${principalCopy}(caller.user as unknown as Record<string, unknown>);`,
         ]
       : ["  return null;"]),
     "}",
@@ -342,9 +353,9 @@ function recordOfReadLines(slots: SystemSlots | undefined): string[] {
           " *  block runs as a service principal for them.  `null` for an anonymous caller.",
           " *  `undefined` when there is nobody: a reaction, a fold and the relay run as the",
           " *  system, and a timer enters a service principal for no one. */",
-          "export function readerCopy(): Record<string, unknown> | null | undefined {",
-          "  const user = requestContext()?.currentUser as Reader | null | undefined;",
-          "  if (user == null) return null;",
+          "export function readerCopy(caller: Anyone): Record<string, unknown> | null | undefined {",
+          '  if (caller.kind === "anonymous") return null;',
+          "  const user = caller.user as unknown as Reader;",
           "  if (user.isSystem) return undefined;",
           "  // Only a frame entered on someone's behalf keeps a cause.",
           `  if (!("causedBy" in user)) return ${principalCopy}(user);`,

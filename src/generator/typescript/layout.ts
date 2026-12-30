@@ -100,6 +100,8 @@ export const NODE_FILES = {
   gate: "platform/gate.ts",
   work: "platform/work.ts",
   callerFilters: "platform/caller-filters.ts",
+  refusedParams: "platform/refused-params.ts",
+  maskedPayload: "platform/masked-payload.ts",
   lateStoreCalls: "platform/late-store-calls.ts",
   ambientWork: "platform/ambient-work.ts",
   delivery: "platform/delivery.ts",

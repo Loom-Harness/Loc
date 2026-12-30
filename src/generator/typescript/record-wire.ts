@@ -33,6 +33,7 @@ import {
 import { normalizeHandlerReturn } from "../../ir/util/handler-contracts.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { eventIdent } from "../../ir/util/view-names.js";
+import { forApiRead } from "../../ir/util/wire-access.js";
 import { lines } from "../../util/code-builder.js";
 import { PROVENANCE_LINEAGE_FIELD, PROVENANCE_VALUE_FIELD } from "../../util/provenance-carrier.js";
 import { ref } from "../_imports/symbol.js";
@@ -216,8 +217,8 @@ function unanswerable(what: string): Error {
  *  from the types its context's bodies answer. */
 interface Declared {
   readonly records: Map<string, readonly FieldIR[] | "value-object">;
-  /** The value objects a union answers: tagged, one is its members and no longer
-   *  an instance of its class. */
+  /** The value objects a union answers: tagged, one is the members a read answers
+   *  and no longer an instance of its class. */
   readonly arms: Set<string>;
   json: boolean;
   file: boolean;
@@ -294,7 +295,7 @@ export function renderRecordWires(
         ? wireFunction(
             recordWireName(name),
             declared.arms.has(name)
-              ? `{ ${recordMembers(findValueObjectInScope(ctx, name)?.fields ?? [], ctx).join("; ")} }`
+              ? `{ ${recordMembers(forApiRead(findValueObjectInScope(ctx, name)?.fields ?? []), ctx).join("; ")} }`
               : wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )

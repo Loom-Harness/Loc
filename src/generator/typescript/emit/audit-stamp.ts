@@ -8,8 +8,8 @@
 //   - conflict branch (`set: stampUpdate<Agg>(row)`)       → stamp only the update fields,
 //                                                            createdAt/createdBy preserved (immutable)
 //
-// The principal comes from the ambient request context (`requestContext().actorId`,
-// AsyncLocalStorage in obs/als) — no `currentUser` threading.  A save with no
+// The principal is the one of the `work` the save runs on, handed in as
+// `stampedBy(work.caller)`.  A save with no
 // user behind it (a seed, a timer, a reactor) is still stamped (ruling 252): a
 // principal stamp takes the user whose request caused it (`causedBy`, the
 // system frame's actor id), else the all-zero system id, and `updatedAt` moves
@@ -46,7 +46,7 @@ import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { tsBackingSlot } from "../../_symbols/plan.js";
-import { aggregateModule, authModule, NODE_MODULES, obsModule } from "../layout.js";
+import { aggregateModule, authModule, NODE_MODULES } from "../layout.js";
 import type { TsRenderContext } from "../render-expr.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import { T, TT } from "../ts-symbols.js";
@@ -59,21 +59,21 @@ const INSTANCE_CTX: TsRenderContext = { thisName: INSTANCE };
 /** A single stamp field and the save-site expression that fills it. */
 interface StampEntry {
   field: string;
-  /** `ctx.actorId` for a bare `currentUser` value, `currentUser.<claim>` for a
-   *  claim-valued principal stamp (read off the ambient principal the helper
+  /** `by.actorId` for a bare `currentUser` value, `currentUser.<claim>` for a
+   *  claim-valued principal stamp (read off the principal the helper
    *  binds), else the rendered expression (e.g. `now()` → `new Date()`, a
    *  self read → `aggregate.<member>`). */
   valueExpr: string;
   /** True when the value reads a claim off the principal
-   *  (`currentUser.<member>`) — the helper must bind the full ambient
+   *  (`currentUser.<member>`) — the helper must bind the full
    *  principal, not just the actor id. */
   usesPrincipalClaim: boolean;
 }
 
 /** A bare `currentUser` stamp value (`createdBy := currentUser`) — the
- *  principal-ID case, stamped from the ambient `ctx.actorId`.  A member
+ *  principal-ID case, stamped from `by.actorId`.  A member
  *  access (`tenantId := currentUser.tenantId`) is NOT bare: it must read
- *  that claim off the full ambient principal instead (collapsing it to the
+ *  that claim off the full principal instead (collapsing it to the
  *  actor id stamps a guid the tenancy read filter never matches). */
 export function isBareCurrentUserRef(value: ExprIR): boolean {
   return value.kind === "ref" && value.refKind === "current-user";
@@ -94,11 +94,9 @@ function entriesFor(
     .flatMap((s) => s.assignments)
     .map((a) => ({
       field: a.field,
-      // A `currentUser` value reads the ambient principal at save time; the
-      // request-scope guard (helper-level) keeps a system/seed save unstamped.
+      // A `currentUser` value reads the principal of the save.
       // Bare `currentUser` → the actor id; `currentUser.<claim>` → the claim
-      // read off the `currentUser` local the helper binds from the ambient
-      // context (the renderer's `current-user` arm emits `currentUser`).
+      // read off the `currentUser` local the helper binds (the renderer's `current-user` arm emits `currentUser`).
       // Self reads render against the domain instance parameter.
       valueExpr: isBareCurrentUserRef(a.value)
         ? "actorId"
@@ -190,12 +188,12 @@ function instanceArg(agg: EnrichedAggregateIR, branch: StampBranch): string {
   return stampReadsAggregate(agg, branch) ? `, ${INSTANCE}` : "";
 }
 
-function rawInsertCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
-  return `${helperRef(stampInsertFn(agg))}(${row}${instanceArg(agg, "insert")}${by ? `, ${by}` : ""})`;
+function rawInsertCall(agg: EnrichedAggregateIR, row: string, by: string): string {
+  return `${helperRef(stampInsertFn(agg))}(${row}${instanceArg(agg, "insert")}, ${by})`;
 }
 
-function rawUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
-  return `${helperRef(stampUpdateFn(agg))}(${row}${instanceArg(agg, "update")}${by ? `, ${by}` : ""})`;
+function rawUpdateCall(agg: EnrichedAggregateIR, row: string, by: string): string {
+  return `${helperRef(stampUpdateFn(agg))}(${row}${instanceArg(agg, "update")}, ${by})`;
 }
 
 /** The method on the aggregate that copies a branch's stamped columns of the
@@ -210,9 +208,8 @@ function reflected(entries: readonly StampEntry[], branch: StampBranch, call: st
 }
 
 /** The save-site call stamping a row about to be INSERTed for `agg`.  `by` says who
- *  writes, as an expression (`stampedBy(work.caller)`); without one it is the ambient
- *  frame. */
-export function stampInsertCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+ *  writes, as an expression (`stampedBy(work.caller)`). */
+export function stampInsertCall(agg: EnrichedAggregateIR, row: string, by: string): string {
   return reflected(insertStampEntries(agg), "insert", rawInsertCall(agg, row, by));
 }
 
@@ -275,7 +272,7 @@ export function stampReflectLines(
 }
 
 /** The save-site call stamping a row about to be UPDATEd for `agg`. */
-export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by?: string): string {
+export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by: string): string {
   return reflected(updateStampEntries(agg), "update", rawUpdateCall(agg, row, by));
 }
 
@@ -284,11 +281,7 @@ export function stampUpdateCall(agg: EnrichedAggregateIR, row: string, by?: stri
  *  create-only fields from its result, so spreading it over `data` leaves them
  *  on their stored values; an aggregate with no update stamp writes `data`
  *  unchanged (`data` bare, the property shorthand). */
-export function stampDocumentUpdateData(
-  agg: EnrichedAggregateIR,
-  row: string,
-  by?: string,
-): string {
+export function stampDocumentUpdateData(agg: EnrichedAggregateIR, row: string, by: string): string {
   return updateStampEntries(agg).length > 0
     ? `{ ...${row}, ...${stampUpdateCall(agg, row, by)} }`
     : row;
@@ -308,16 +301,13 @@ export function renderAuditStampHelper(
   stamped: EnrichedAggregateIR[],
   /** The system id as a TS literal of the principal id type. */
   systemId: string,
-  /** The repositories use a `work` and say who writes (`stampedBy`). */
-  byCaller = false,
 ): string {
   return lines(
     "// Auto-generated.  Do not edit by hand.",
-    tsImportSlot(obsModule("als")),
     tsImportSlot(authModule("user-types")),
     tsImportSlot(NODE_MODULES.errors),
     ...stamped.map((a) => tsImportSlot(aggregateModule(a.name))),
-    ...stamped.flatMap((a) => ["", ...renderAggregateStamps(a, systemId, byCaller)]),
+    ...stamped.flatMap((a) => ["", ...renderAggregateStamps(a, systemId)]),
     "",
   );
 }
@@ -326,14 +316,8 @@ export function renderAuditStampHelper(
 const tenantlessWriteMessage = (tenantField: string): string =>
   `Forbidden: this write runs outside any request and tenant frame, so the row would carry no tenant. Run tenant work inside \`with currentTenant = o.${tenantField} { … }\`.`;
 
-function renderAggregateStamps(
-  agg: EnrichedAggregateIR,
-  systemId: string,
-  byCaller: boolean,
-): string[] {
-  // Without one, a store that is not converted still stamps for the ambient frame.
-  const by = byCaller ? `, by?: ${refType(tsNamed(authModule("callers"), "StampedBy"))}` : "";
-  const ctxLine = `  const ctx = ${byCaller ? "by ?? " : ""}${T.requestContext}();`;
+function renderAggregateStamps(agg: EnrichedAggregateIR, systemId: string): string[] {
+  const by = `, by: ${refType(tsNamed(authModule("callers"), "StampedBy"))}`;
   const insert = insertStampEntries(agg);
   const update = updateStampEntries(agg);
   const updateFields = new Set(update.map((e) => e.field));
@@ -342,16 +326,14 @@ function renderAggregateStamps(
   const createOnly = insert.map((e) => e.field).filter((f) => !updateFields.has(f));
 
   // A claim-valued principal stamp (`tenantId := currentUser.tenantId`) needs
-  // the FULL ambient principal in scope (`currentUser.<claim>`), not just the
-  // actor id — bind it from the request context, and keep a principal-less
-  // save (seed / system, or a bypassed anonymous path) unstamped, mirroring
-  // the `if (!ctx) return row;` guard.
+  // the FULL principal in scope (`currentUser.<claim>`), not just the actor id;
+  // a save by nobody (a seed, a bypassed anonymous path) stays unstamped.
   const insertNeedsPrincipal = insert.some((e) => e.usesPrincipalClaim);
   const updateNeedsPrincipal = update.some((e) => e.usesPrincipalClaim);
   // With no principal, the claim-valued stamps are left out and the rest
   // still apply.
   const principalBinding = (entries: readonly StampEntry[], base: string, cast: string) => [
-    `  const currentUser = (ctx?.currentUser ?? null) as ${TT.User} | null;`,
+    `  const currentUser = by.currentUser as ${TT.User} | null;`,
     `  if (!currentUser) return { ...${base}${entries
       .filter((e) => !e.usesPrincipalClaim)
       .map((e) => `, ${e.field}: ${e.valueExpr}`)
@@ -359,7 +341,7 @@ function renderAggregateStamps(
   ];
   const actorBinding = (entries: readonly StampEntry[]) =>
     entries.some((e) => e.valueExpr === "actorId")
-      ? [`  const actorId = ctx?.actorId ?? ${systemId};`]
+      ? [`  const actorId = by.actorId ?? ${systemId};`]
       : [];
   // A claim-valued stamp into a NOT NULL column must REFUSE a principal whose
   // claim is absent, rather than bind null and let the database raise an
@@ -393,18 +375,15 @@ function renderAggregateStamps(
   const tenantlessGuard =
     tenant?.kind === "column"
       ? [
-          `  if (!ctx?.currentUser && row.${tenant.field} == null) {`,
+          `  if (!by.currentUser && row.${tenant.field} == null) {`,
           `    throw new ${T.ForbiddenError}(${JSON.stringify(tenantlessWriteMessage(tenant.field))});`,
           "  }",
         ]
       : [];
   return [
-    `// Stamp a freshly-inserted ${agg.name} row from the ambient request principal;`,
+    `// Stamp a freshly-inserted ${agg.name} row with the principal who writes it;`,
     "// a save with no user behind it is stamped by `causedBy`, else the system id.",
     `export function ${stampInsertFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("insert")}${by}): T {`,
-    ...(tenantlessGuard.length > 0 || actorBinding(insert).length > 0 || insertNeedsPrincipal
-      ? [ctxLine]
-      : []),
     ...tenantlessGuard,
     ...actorBinding(insert),
     ...(insertNeedsPrincipal ? principalBinding(insert, "row", "") : []),
@@ -415,7 +394,6 @@ function renderAggregateStamps(
     `// Stamp an updated ${agg.name} row's mutable columns; the create-only columns`,
     "// are dropped from the result so the upsert's `set` leaves them immutable.",
     `export function ${stampUpdateFn(agg)}<T extends Record<string, unknown>>(row: T${instanceParam("update")}${by}): Partial<T> {`,
-    ...(actorBinding(update).length > 0 || updateNeedsPrincipal ? [ctxLine] : []),
     ...actorBinding(update),
     `  ${stripBinding}`,
     ...(updateNeedsPrincipal ? principalBinding(update, "rest", " as unknown as Partial<T>") : []),

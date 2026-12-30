@@ -1618,6 +1618,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
       "The Codec fact's datetime wire form carries exactly three fraction digits (RS-38, pinned by test/ir/codec.test.ts); only a change to the fact itself, never a .ddd input, reaches this throw. (src/ir/enrich/codec.ts)",
   },
 
+  "src/generator/typescript/emit/aggregate.ts#renderEntity": {
+    invariant:
+      "`factoryAsks` and the factory's own field initialisers read the same stamps and defaults of the same aggregate, so what the callers pass is what the factory takes; no .ddd input separates the two.",
+  },
+
   "src/generator/typescript/emit/channels.ts#transportFactoryLine": {
     invariant:
       "renderChannelsModule is only called when brokerChannelBindings() is non-empty, and every binding's transport is typed BrokerTransport = redis|rabbitmq|kafka (bindings skip any other storage type), so at least one driver is always wired. (src/platform/hono/shared/emit.ts:1431-1434; src/generator/_channels/bindings.ts:22,73)",
@@ -1774,6 +1779,11 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`eq` / `ne` over two Money values never reach `renderMoneyOp`: the money-op plan routes them to the value-object equality plan. (src/generator/typescript/render-expr.ts:714)",
   },
+  "src/generator/typescript/repository-find-predicate.ts#drizzleScopeCall": {
+    invariant:
+      "Every caller of a read scope passes `by`; a write scope passes none and returns ahead of the check, since it asks for the row's kind alone. A site added without it is a compiler bug, which this stops ahead of a read that no caller narrows.",
+  },
+
   "src/generator/typescript/repository-find-predicate.ts#lowerExpr": {
     invariant:
       "Exhaustive `never` default over the authz-filter discriminated union; tsc guarantees every variant is handled. (src/generator/typescript/repository-find-predicate.ts:222-225)",

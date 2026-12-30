@@ -22,7 +22,9 @@ import {
   WALKER_READ_PRIMITIVES,
   WALKER_SUB_PRIMITIVE_PARENTS,
 } from "../../../util/walker-primitive-names.js";
+import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
+import { internalActionOf } from "../../plan/internal-command.js";
 import type {
   ActionIR,
   AggregateIR,
@@ -36,7 +38,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
-import { canonicalDestroy, emitsRestCreate } from "../../util/canonical-lifecycle.js";
+import { emitsRestCreate } from "../../util/canonical-lifecycle.js";
 import { readableOperations, resolveAggregateRead } from "../../util/page-read.js";
 import type { PagedFindRoutes } from "../../util/paged-find-routes.js";
 import { typeLabel } from "../../util/type-label.js";
@@ -497,13 +499,16 @@ export function checkDestroyFormOf(
         });
         return;
       }
-      if (!canonicalDestroy(agg)) {
+      if (!emitsRestDestroy(agg)) {
+        const internal = internalActionOf(agg, "destroy");
         push(`no-destroy:${agg.name}`, {
           severity: "error",
           code: "loom.destroy-form-of-unresolved",
-          message: diagMessage("loom.destroy-form-of-unresolved#no-canonical-destroy", {
-            name: agg.name,
-          }),
+          message: internal
+            ? diagMessage("loom.destroy-form-of-unresolved#internal", { name: agg.name, internal })
+            : diagMessage("loom.destroy-form-of-unresolved#no-canonical-destroy", {
+                name: agg.name,
+              }),
           source: where,
           origin: host.origin,
         });
@@ -542,6 +547,20 @@ export function checkCreateFormOf(
       if (agg === undefined || flagged.has(agg.name)) return;
       if (emitsRestCreate(agg) && createRequestRecord(payloads, agg)) return;
       flagged.add(agg.name);
+      const internal = internalActionOf(agg, "create");
+      if (internal) {
+        diags.push({
+          severity: "error",
+          code: "loom.create-form-no-create",
+          message: diagMessage("loom.create-form-no-create#internal", {
+            name: agg.name,
+            internal,
+          }),
+          source: where,
+          origin: host.origin,
+        });
+        return;
+      }
       diags.push({
         severity: "error",
         code: "loom.create-form-no-create",

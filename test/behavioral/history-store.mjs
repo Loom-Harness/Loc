@@ -70,6 +70,8 @@ export async function run() {
         correlationId: "req-" + id, currentUser: { id, tenantId, operatingTenant, role: "admin", email: id + "@x.test" },
         actorId: id, locale: "en", startedAt: 0, scopeId: "s-" + id, parentId: null, traceId: "t", spanId: "s", log: baseLogger,
       }, () => runCommand(command, fn));
+    // The caller of the frame a step runs in, as a body holds it.
+    const me = () => ambientWork(db, NoopDomainEventDispatcher).caller;
     const accounts = (tx) => new AccountRepository(ambientWork(tx, NoopDomainEventDispatcher));
     const rows = async () => (await pg.query("select * from people.audit_entries order by at")).rows;
     const lineages = async () => (await pg.query("select * from people.provenance_records")).rows;
@@ -93,8 +95,8 @@ export async function run() {
       const a = await accounts(tx).getById(one.id);
       a.charge(5);
       await accounts(tx).save(pass(a, "changed"));
-      await openAccountHistory(tx).lineage(a);
-      await openAccountHistory(tx).lineage(a);
+      await openAccountHistory(tx, me()).lineage(a);
+      await openAccountHistory(tx, me()).lineage(a);
       return a;
     }));
     const last = (await rows()).at(-1);
@@ -110,15 +112,15 @@ export async function run() {
       const a = await accounts(tx).getById(one.id);
       a.charge(1);
       await accounts(tx).save(pass(a, "changed"));
-      await openAccountHistory(tx).lineage(a);
+      await openAccountHistory(tx, me()).lineage(a);
       throw new Error("undo");
     })).catch((err) => { if (err.message !== "undo") throw err; });
     check("atomic: a transaction that rolls back takes its rows with it",
       [(await rows()).length, (await lineages()).length].join() === kept.join(), kept);
 
-    const trail = await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(charged));
+    const trail = await as("carol", A1, A1, "read", () => openAccountHistory(db, me()).trail(charged));
     check("trail: the row's own entries, oldest first",
-      trail.map((r) => r.action).join() === "create,charge" && (await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(two))).length === 1, trail);
+      trail.map((r) => r.action).join() === "create,charge" && (await as("carol", A1, A1, "read", () => openAccountHistory(db, me()).trail(two))).length === 1, trail);
     const id = "actor_" + createHmac("sha256", ${J(KEY)}).update(A1 + "\\u0000" + "sam").digest("hex").slice(0, 24);
     check("resolved: another tenant's actor is an opaque id, the tenant's own is kept",
       trail[1].actor.id === id && trail[1].actor.role === null && !JSON.stringify(trail).includes(B1) && trail[0].actor.id === "carol", trail.map((r) => r.actor));
@@ -133,12 +135,12 @@ export async function run() {
       );
     const pages = [];
     for (let n = 1; n <= 8; n++)
-      pages.push(await as("carol", A1, A1, "read", () => openAccountHistory(db).trailPage(two, n, 1)));
+      pages.push(await as("carol", A1, A1, "read", () => openAccountHistory(db, me()).trailPage(two, n, 1)));
     check("page: entries of one instant are ordered by id, each on one page, none past the end",
       pages.slice(1).flatMap((p) => p.rows.map((r) => r.auditId)).join() === [1, 2, 3, 4, 5, 6].map(twin).join() &&
         pages[0].rows.length === 1 && pages.every((p) => p.total === 7),
       pages.map((p) => [p.total, p.rows.map((r) => r.auditId)]));
-    const whole = await as("carol", A1, A1, "read", () => openAccountHistory(db).trail(two));
+    const whole = await as("carol", A1, A1, "read", () => openAccountHistory(db, me()).trail(two));
     check("trail: entries of one instant are ordered by id",
       whole.slice(1).map((r) => r.auditId).join() === [1, 2, 3, 4, 5, 6].map(twin).join(), whole.map((r) => r.auditId));
 
@@ -147,7 +149,7 @@ export async function run() {
       await new TariffRepository(ambientWork(tx, NoopDomainEventDispatcher)).insert(pass(t, "new"));
       return t;
     }));
-    const [tariff] = await openTariffHistory(db).trail(shared);
+    const [tariff] = await openTariffHistory(db, me()).trail(shared);
     check("owner: a row no tenant owns keeps its actor as stored", tariff.actor.id === "sam", tariff);
 
     // Three calls: one that writes nothing, one through each branch.
@@ -158,7 +160,7 @@ export async function run() {
       for (const [high, low] of [[20, 5], [5, 50], [20, 30]]) {
         r.assess(high, low);
         await ratings.save(pass(r, "changed"));
-        await openRatingHistory(tx).lineage(r);
+        await openRatingHistory(tx, me()).lineage(r);
       }
     }));
     const scored = (await lineages()).filter((l) => l.field === "score").sort((a, b) => a.computed_value - b.computed_value);

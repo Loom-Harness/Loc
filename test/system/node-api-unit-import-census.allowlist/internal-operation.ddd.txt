@@ -1,0 +1,2 @@
+internal-operation.ddd d/sales-api/routes.ts repository orders/order.repository
+internal-operation.ddd d/sales-api/routes.ts repository orders/receipt.repository

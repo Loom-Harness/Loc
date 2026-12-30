@@ -4,8 +4,11 @@
 import { eventHiddenFields, eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { EventIR } from "../../../ir/types/loom-ir.js";
 import { eventKey } from "../../../ir/util/event-key.js";
+import { ref } from "../../_imports/symbol.js";
+import { tsNamed } from "../../_imports/ts.js";
+import { NODE_MODULES } from "../layout.js";
 import { renderModuleExpr } from "../render-module-expr.js";
-import { T, TT } from "../ts-symbols.js";
+import { TT } from "../ts-symbols.js";
 
 /** The one context whose events a mapping over the outbox reads. */
 export interface StoredEventHolder {
@@ -17,8 +20,9 @@ export interface StoredEventHolder {
  *  stored event into the value a caller reads.  `holder` is the context whose events
  *  the rows deliver, each by the name it is stored by.  It drops `keys` (the runtime's own) and the fields
  *  no read discloses (`eventHiddenFields`), and redacts each `mask unless` field of the event the object names in
- *  its `type`, unless the caller passes the field's predicate
- *  (`eventPayloadMasks`).  A read with no caller redacts every masked field. */
+ *  its `type`, unless the viewer passes the field's predicate
+ *  (`eventPayloadMasks`).  No caller is in sight of a column, so it answers what nobody
+ *  may read hidden, and the repository asks again for its own (`payloadFor`). */
 export function storedEventReader(keys: readonly string[], holder: StoredEventHolder): string {
   const events = holder.events.map((e) => ({ ...e, name: eventKey(holder.name, e.name) }));
   const del = (k: string): string => `delete c[${JSON.stringify(k)}];`;
@@ -35,9 +39,9 @@ export function storedEventReader(keys: readonly string[], holder: StoredEventHo
     });
     return `if (c.type === ${JSON.stringify(m.event)}) { ${lines.join(" ")} }`;
   });
-  const redact =
+  const shown =
     arms.length > 0
-      ? `let currentUser: ${TT.User} | null = null; try { currentUser = ${T.requireCurrentUser}(); } catch { currentUser = null; } ${arms.join(" else ")} `
-      : "";
-  return `(v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} ${redact}return c; }`;
+      ? `return ${ref(tsNamed(NODE_MODULES.maskedPayload, "maskedPayload"))}(c, (c, currentUser: ${TT.User} | null) => { ${arms.join(" else ")} });`
+      : "return c;";
+  return `(v) => { const o = typeof v === "string" ? JSON.parse(v) : v; if (o === null || typeof o !== "object" || Array.isArray(o)) return o; const c = { ...(o as Record<string, unknown>) }; ${drop} ${shown} }`;
 }

@@ -38,6 +38,7 @@ import {
   isValueObject,
 } from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
+import { isServedOperation } from "../../../language/served-operation.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
 import { CAPABILITIES_TAG } from "../../../util/capability-tag.js";
@@ -204,9 +205,9 @@ function removesRecordFromReads(op: Operation): boolean {
   );
 }
 
-/** The unnamed `destroy` (written, or added by `has crud`). */
+/** The unnamed `destroy` (written, or added by `has crud`) a page may offer. */
 function hasCanonicalDestroy(agg: Aggregate): boolean {
-  return agg.members.some((m) => m.$type === "Destroy" && !m.name);
+  return agg.members.some((m) => m.$type === "Destroy" && !m.name && isServedOperation(m));
 }
 
 function softDeletes(agg: Aggregate): boolean {
@@ -216,7 +217,7 @@ function softDeletes(agg: Aggregate): boolean {
 /** The operations a Detail page offers a form for. */
 function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operation[] {
   return agg.members.filter(
-    (m): m is Operation => m.$type === "Operation" && !m.private && !replaced.has(m),
+    (m): m is Operation => m.$type === "Operation" && isServedOperation(m) && !replaced.has(m),
   );
 }
 
@@ -225,7 +226,7 @@ function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operati
  *  `OperationForm(<Api>.<operation>)` and triggered by a button (the
  *  first operation's button is primary, the rest secondary).  No public
  *  operations ⇒ an empty `Group()`.
- *  public = the aggregate's non-`private` operations that the api routes.
+ *  public = the aggregate's served operations (`isServedOperation`) that the api routes.
  *
  *  ONE operation shape breaks out of the modal: a soft delete.  Once it
  *  succeeds the row is behind the capability's read filter, so the Detail page
