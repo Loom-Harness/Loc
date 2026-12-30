@@ -141,3 +141,66 @@ describe("the fold of an event-sourced aggregate", () => {
     expect(await count(again, "persistedAs: eventLog")).toBe(1);
   });
 });
+
+describe("a workflow's state", () => {
+  const flow = (members: string, header = "") =>
+    model("").replace(
+      "\n} } }",
+      `
+  workflow Shipping ${header} {
+    order: Order id
+    immutable code: string
+    seen: int
+    ${members}
+  }
+} } }`,
+    );
+  const CREATE = "create(e: Opened) by e.order { order := e.order  code := e.code }";
+  const flowCount = async (members: string, header?: string) =>
+    (await found(flow(members, header))).length;
+
+  it("is set by `create`", async () => {
+    expect(await flowCount(`${CREATE} on(e: Recoded) by e.order { seen += 1 }`)).toBe(0);
+  });
+
+  it.each([
+    ["plainly", "code := e.code"],
+    ["through `this`", "this.code := e.code"],
+    ["inside an `if`", "if seen > 1 { code := e.code }"],
+  ])("is refused in an `on`, %s", async (_, body) => {
+    const [d, ...rest] = await found(flow(`${CREATE} on(e: Recoded) by e.order { ${body} }`));
+    expect(rest).toEqual([]);
+    expect(d!.message).toContain("the workflow's 'create' sets it");
+  });
+
+  it("is refused in the fold of an event an `on` raises", async () => {
+    const start = "create(e: Opened) by e.order { emit Started { order: e.order, code: e.code } }";
+    const fold = "apply(s: Started) { order := s.order  code := s.code }";
+    const events = (src: string) =>
+      src.replace(
+        "event Opened",
+        "event Started { order: Order id, code: string }\n  event Opened",
+      );
+    const log = "persistedAs: eventLog";
+    expect(await found(events(flow(`${start} ${fold}`, log)))).toEqual([]);
+    const again = "on(e: Recoded) by e.order { emit Started { order: e.order, code: e.code } }";
+    expect(await found(events(flow(`${start} ${fold} ${again}`, log)))).toHaveLength(1);
+  });
+});
+
+it("a projection's field takes no `immutable`", async () => {
+  const src = model("").replace(
+    "\n} } }",
+    `
+  projection Codes key: order {
+    order: Order id
+    immutable code: string
+    on(e: Opened) { code := e.code }
+  }
+} } }`,
+  );
+  const { diagnostics } = await parseString(src, { validate: true });
+  expect(diagnostics.filter((d) => d.code?.toString().includes("immutable"))).toMatchObject([
+    { code: "loom.projection-immutable-field" },
+  ]);
+});
