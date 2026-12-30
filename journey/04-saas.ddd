@@ -54,6 +54,7 @@ system Todo {
       // tenantId column + per-request read filter + create stamp.
       // timestamped, attributed → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
+      // Neither aggregate declares a `destroy`, so soft delete is the only delete.
       aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
         name: string
         description: string?
@@ -64,7 +65,6 @@ system Todo {
           description := description
         }
         operation update(name: string, description: string?) { patch(name, description) }
-        destroy {}
 
         invariant name.length > 0
         derived display: string = name
@@ -96,7 +96,6 @@ system Todo {
         operation update(project: Project id, title: string, priority: Priority, due: datetime?) {
           patch(project, title, priority, due)
         }
-        destroy {}
 
         invariant title.length > 0
         derived display: string = title

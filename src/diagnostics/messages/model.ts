@@ -353,9 +353,13 @@ export const messages = {
     fName: unknown;
     opName: unknown;
     gate: unknown;
+    onCreate: boolean;
+    hasDefault: boolean;
   }) =>
-    `'${p.name}.${p.fName}' is assigned by '${p.opName}', which is gated by ${p.gate === "when" ? `its 'when' state gate` : p.gate === "precondition" ? `a 'precondition' on '${p.fName}'` : `'requires'`}, but 'crud' also takes the field on its generic 'update' and 'create', so a caller can set it there and skip that gate. ` +
-    `'has crud' is for a record without a lifecycle. Remove it, write the 'create', 'update' and 'destroy' that '${p.name}' needs, and leave '${p.fName}' out of them; the editor's "Unfold" action writes the starting text.`,
+    `'${p.name}.${p.fName}' is assigned by '${p.opName}', which is gated by ${p.gate === "when" ? `its 'when' state gate` : p.gate === "precondition" ? `a 'precondition' on '${p.fName}'` : `'requires'`}, but 'crud' also takes the field on its generic ${p.onCreate ? "'update' and 'create'" : "'update'"}, so a caller can set it there and skip that gate. ` +
+    `'has crud' is for a record without a lifecycle. Remove it and write the 'create', 'update' and 'destroy' that '${p.name}' needs, without a parameter for '${p.fName}'` +
+    (p.hasDefault ? "" : `; give '${p.fName}' a default, or set it in the body of the 'create'`) +
+    `. The editor's "Unfold" action writes the starting text.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/crud-hard-delete-checks.ts

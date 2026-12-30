@@ -8,6 +8,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type Aggregate,
@@ -17,7 +18,6 @@ import {
   isAggregate,
   isApply,
   isAssignOrCallStmt,
-  isBoundedContext,
   isCapability,
   isCreate,
   isDestroy,
@@ -26,7 +26,6 @@ import {
   isOperation,
   isProperty,
   isStampDecl,
-  type LValue,
   type Model,
   type Property,
   type StampDecl,
@@ -39,19 +38,45 @@ export function checkImmutableFields(model: Model, accept: ValidationAcceptor): 
   for (const node of modelContents(model)) {
     if (!isAssignOrCallStmt(node) || !node.op) continue;
     const stamp = AstUtils.getContainerOfType(node, isStampDecl);
-    if (stamp ? !stamp.events.includes("onUpdate") : writesWhileMade(node)) continue;
-    const field = stamp ? stampedField(stamp, node.target) : assignedField(node);
+    if (stamp) checkStamp(stamp, node, accept);
+    else if (!writesWhileMade(node)) {
+      const field = assignedField(node);
+      if (field?.access !== "immutable") continue;
+      accept(
+        "error",
+        diagMessage("loom.assign-to-immutable", {
+          path: pathString(node.target),
+          field: field.name,
+        }),
+        { node, property: "target", code: "loom.assign-to-immutable" },
+      );
+    }
+  }
+}
+
+/** A stamp on update, judged on each aggregate it lands on: a capability's is
+ *  read from the aggregate's copy, since the field may come from the aggregate
+ *  or from another capability.  The copy has no place in the source, so the
+ *  error stands on the field, or on the aggregate where the field is a copy too. */
+function checkStamp(stamp: StampDecl, stmt: AssignOrCallStmt, accept: ValidationAcceptor): void {
+  if (!stamp.events.includes("onUpdate") || isCapability(stamp.$container)) return;
+  const owner = stamp.$container;
+  const name = stmt.target.head;
+  const landsOn = isAggregate(owner) ? [owner] : owner.members.filter(isAggregate);
+  for (const agg of landsOn) {
+    const field = propertyOf(agg, name);
     if (field?.access !== "immutable") continue;
-    // An aggregate's copy of a capability's stamp and field: reported on the capability.
-    if (stamp && !node.$cstNode && !field.$cstNode) continue;
-    const path = pathString(node.target);
-    accept(
-      "error",
-      stamp
-        ? diagMessage("loom.assign-to-immutable#stamp", { path, field: field.name })
-        : diagMessage("loom.assign-to-immutable", { path, field: field.name }),
-      { node, property: "target", code: "loom.assign-to-immutable" },
-    );
+    const message = diagMessage("loom.assign-to-immutable#stamp", {
+      agg: agg.name,
+      field: name,
+      capability: (stamp as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG],
+    });
+    const code = "loom.assign-to-immutable";
+    if (stmt.$cstNode) {
+      accept("error", message, { node: stmt, property: "target", code });
+      return;
+    }
+    accept("error", message, { node: field.$cstNode ? field : agg, property: "name", code });
   }
 }
 
@@ -94,16 +119,4 @@ function assignedField(stmt: AssignOrCallStmt): Property | undefined {
     (holder.shape.of === "aggregate" || holder.shape.of === "part")
     ? propertyOf(holder.shape.ref, last)
     : undefined;
-}
-
-/** The field a stamp writes.  A context's stamp lands on each of its
- *  aggregates, and one that declares the field `immutable` decides. */
-function stampedField(stamp: StampDecl, lv: LValue): Property | undefined {
-  const name = lv.head;
-  const owner = stamp.$container;
-  if (isAggregate(owner)) return propertyOf(owner, name);
-  if (isCapability(owner)) return owner.members.filter(isProperty).find((p) => p.name === name);
-  if (!isBoundedContext(owner)) return undefined;
-  const fields = owner.members.filter(isAggregate).map((a) => propertyOf(a, name));
-  return fields.find((f) => f?.access === "immutable");
 }

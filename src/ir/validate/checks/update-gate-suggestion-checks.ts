@@ -152,6 +152,12 @@ export function validateUpdateGateSuggestions(
         // What the generic update actually writes — the fields
         // `writableUpdateFields` admitted, read off the emitted body.
         const massAssigned = assignedFieldNames(update.statements);
+        // The same fields on `create`, unless the author wrote that one.
+        const seeded = new Set(
+          agg.creates
+            .filter((c) => macroNameOf(c.origin) === "crud")
+            .flatMap((c) => [...assignedFieldNames(c.statements)]),
+        );
         if (massAssigned.size === 0) continue;
 
         // Deterministic order: declared field order, then declared operation
@@ -177,6 +183,8 @@ export function validateUpdateGateSuggestions(
               fName: f.name,
               opName: hit.op.name,
               gate: hit.gate,
+              onCreate: seeded.has(f.name),
+              hasDefault: f.default !== undefined,
             }),
             source: `${ctx.name}/${agg.name}`,
             origin: agg.origin,

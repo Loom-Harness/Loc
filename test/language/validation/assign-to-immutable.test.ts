@@ -108,6 +108,19 @@ describe("a stamp", () => {
     expect(await count("", "is coded", cap("onUpdate"))).toBe(1);
     expect(await count("", "is coded", cap("onCreate"))).toBe(0);
   });
+
+  it("of a capability, on a field another capability or the aggregate declares", async () => {
+    const caps = `capability marked { immutable mark: string }
+      capability touched { stamp onUpdate { mark := "x" } }`;
+    const [d, ...rest] = await found(model("", "is marked, touched", caps));
+    expect(rest).toEqual([]);
+    expect(d!.message).toContain("capability 'touched' cannot write 'Order.mark'");
+    // The copy has no source text: the error stands on the aggregate, not on line 1.
+    expect(d!.range.start.line).toBeGreaterThan(3);
+    const own = `capability recoded { stamp onUpdate { code := "x" } }`;
+    const [onField] = await found(model("", "is recoded", own));
+    expect(onField!.message).toContain("'Order.code'");
+  });
 });
 
 describe("the fold of an event-sourced aggregate", () => {

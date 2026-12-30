@@ -816,6 +816,7 @@ aggregate Order {
 ```ts
 // generated (node), order.ts: only the factory writes `number`
 public submit(): void {
+  if (!(this._status === OrderStatus.Draft)) throw new DisallowedError(/* … */);
   this._status = OrderStatus.Submitted;
 }
 ```

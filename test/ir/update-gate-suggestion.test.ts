@@ -62,7 +62,7 @@ describe("loom.update-gate-suggestion", () => {
     expect(d[0]!.severity).toBe("warning");
     expect(d[0]!.message).toContain("Claim.status");
     expect(d[0]!.message).toContain("approve"); // names the gated operation
-    expect(d[0]!.message).toContain("Remove it, write the 'create'"); // names the remedy
+    expect(d[0]!.message).toContain("Remove it and write the 'create'"); // names the remedy
     expect(d[0]!.message).not.toContain("immutable");
     expect(d[0]!.source).toBe("Core/Claim");
   });
@@ -268,6 +268,21 @@ describe("loom.update-gate-suggestion — `when`-gated state machine (H-01)", ()
     expect(d[0]!.message).toContain("'Ticket.status' is assigned by 'resolve'");
     expect(d[0]!.message).toContain("'when' state gate");
     expect(d[0]!.message).toContain("generic 'update' and 'create'");
+  });
+
+  it("asks for a default only where the field has none", async () => {
+    const [bare] = await suggestions(helpdesk("status: TicketStatus"));
+    expect(bare!.message).toContain("give 'status' a default");
+    const [seeded] = await suggestions(helpdesk("status: TicketStatus = New"));
+    expect(seeded!.message).not.toContain("a default");
+  });
+
+  it("names `update` alone where the author wrote the `create`", async () => {
+    const [d] = await suggestions(
+      helpdesk("status: TicketStatus = New", "create(title: string) { title := title }"),
+    );
+    expect(d!.message).toContain("generic 'update', so a caller");
+    expect(d!.message).not.toContain("'update' and 'create', so");
   });
 
   it("does NOT fire on a `managed` field, which neither input takes", async () => {

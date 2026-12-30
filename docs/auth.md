@@ -797,7 +797,8 @@ not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
 **The fix is to leave `has crud`**, which is for a record without a lifecycle.  Write the
-aggregate's own `create` and `update`, and leave the field out of both:
+aggregate's own `create` and `update`, leave the field out of both, and give it a default (or set
+it in the body of the `create`):
 
 ```ddd
 aggregate Claim is optimisticallyConcurrent {

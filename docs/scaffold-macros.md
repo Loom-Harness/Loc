@@ -698,7 +698,7 @@ so an aggregate with a guarded transition does not fit: a `requires`-gated
 `approve()` that writes `status` guards only `POST /{id}/approve`, while
 `POST /{id}/update {"status":…}` reaches the same column at whatever gate the
 *update* carries.  Such an aggregate writes its own `create`, `update` and
-`destroy` and leaves the field out of them (see [`auth.md`](auth.md) → "Guarded
+`destroy`, leaves the field out of them and gives it a default (see [`auth.md`](auth.md) → "Guarded
 state transitions"); the editor's "Unfold" action writes the starting text.
 The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
