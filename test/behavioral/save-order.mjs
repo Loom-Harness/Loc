@@ -16,6 +16,9 @@
 //   tenant    rows changed inside a `with currentTenant` block are written together as
 //             the block's caller: they are stored, and their events are raised, in its
 //             tenant; a row of the caller's own tenant is not found there
+//   caught    a hand-written body catches the failure of two saves: the row that had been
+//             stored is refused until it is loaded again, and its change is stored once;
+//             a row read while it is saved keeps the change of that save
 //   databases with two databases, two rows of either are written together
 //   apart     a refused workflow whose command to the other database has already
 //             committed says so, and does not say that it can be sent again (drizzle)
@@ -24,7 +27,7 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startTestIssuer } from "../support/bearer.mjs";
@@ -334,12 +337,154 @@ const checkTwoDatabases = (databaseUrl, persistence) =>
     }
   });
 
+const CAUGHT = `
+system Caught {
+  subdomain S {
+    context Store has handlers {
+      event Paid { purse: Purse id  n: int }
+      aggregate Purse is optimisticallyConcurrent, has crud {
+        name: string
+        bal: int
+        operation put(n: int) { bal := bal + n  emit Paid { purse: id, n: n } }
+      }
+      aggregate Note has crud { n: int }
+      command AddNote { n: int }
+      commandHandler AddNote(c: AddNote) { let note = Note.create(n: c.n) }
+      workflow Book { on(e: Paid) { send AddNote { n: e.n } } }
+      command PayBoth { a: Purse id  b: Purse id }
+      commandHandler PayBoth(c: PayBoth) { let x = Purse.get(c.a)  let y = Purse.get(c.b)  x.put(1)  y.put(1) }
+      command PayOne { a: Purse id  b: Purse id }
+      commandHandler PayOne(c: PayOne): int extern;
+      aggregate Box has crud { bal: int  operation put(n: int) { bal := bal + n } }
+      // Drizzle reads the tables of a crate without parts one after the other all the same,
+      // and its save asks for fewer, so the save is over first.
+      aggregate Crate has crud {
+        bal: int
+        tags: Tag[]
+        contains lines: Line[]
+        contains slips: Slip[]
+        contains seals: Seal[]
+        entity Line { sku: string  tags: Tag[]  contains bits: Bit[] }
+        entity Bit { n: int }
+        entity Slip { n: int }
+        entity Seal { n: int }
+        operation put(n: int) { bal := bal + n }
+      }
+      valueObject Tag { text: string }
+      command OverlapList { crate: Crate id  wait: int }
+      commandHandler OverlapList(c: OverlapList): int extern;
+      command Overlap { box: Box id }
+      commandHandler Overlap(c: Overlap): int extern;
+    }
+  }
+  api A has routes(of: S) { route POST "/pay-both" send Store.PayBoth  route POST "/pay-one" send Store.PayOne  route POST "/overlap" send Store.Overlap  route POST "/overlap-list" send Store.OverlapList }
+  storage pg { type: postgres }
+  resource st { for: Store, kind: state, use: pg }
+  deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
+}
+language Domain { term Purse { plural: Purses } term Note { plural: Notes } term Box { plural: Boxes } term Crate { plural: Crates } term Line { plural: Lines } term Bit { plural: Bits } term Slip { plural: Slips } term Seal { plural: Seals } }
+`;
+
+/** Saves both and catches the failure.  Saves the first one alone: as it is, and loaded again.
+ *  Answers how often it was refused. */
+const PAY_ONE = `
+import type { PayOneCtx, PayOneRequest, PayOneResult } from "./pay-one-handler-contract";
+import { putPurse } from "./purse.gates";
+export async function payOneImpl(request: PayOneRequest, ctx: PayOneCtx): Promise<PayOneResult> {
+  const { purses } = ctx.repositories;
+  const x = await putPurse(ctx.work, await purses.getById(request.a), 5);
+  const y = await putPurse(ctx.work, await purses.getById(request.b), 5);
+  await purses.saveAll([x, y]).catch(() => undefined);
+  let refused = 0;
+  await purses.save(x).catch(() => refused++);
+  await purses.save(await putPurse(ctx.work, await purses.getById(request.a), 5));
+  return refused;
+}
+`;
+
+/** Reads a row while it is saved, and changes what the read answers. */
+const OVERLAP = `
+import type { OverlapCtx, OverlapRequest, OverlapResult } from "./overlap-handler-contract";
+import { putBox } from "./box.gates";
+export async function overlapImpl(request: OverlapRequest, ctx: OverlapCtx): Promise<OverlapResult> {
+  const { boxes } = ctx.repositories;
+  const x = await putBox(ctx.work, await boxes.getById(request.box), 5);
+  const [read] = await Promise.all([boxes.getById(request.box), boxes.save(x)]);
+  await boxes.save(await putBox(ctx.work, read, 3));
+  return 1;
+}
+`;
+
+/** The same with a list, and the save `wait` milliseconds into it. */
+const OVERLAP_LIST = `
+import type { OverlapListCtx, OverlapListRequest, OverlapListResult } from "./overlap-list-handler-contract";
+import { putCrate } from "./crate.gates";
+export async function overlapListImpl(request: OverlapListRequest, ctx: OverlapListCtx): Promise<OverlapListResult> {
+  const { crates } = ctx.repositories;
+  const x = await putCrate(ctx.work, await crates.getById(request.crate), 5);
+  const save = async () => {
+    if (request.wait > 0) await new Promise((r) => setTimeout(r, request.wait));
+    await crates.save(x);
+  };
+  const [page] = await Promise.all([crates.all(1, 500, "id", "asc"), save()]);
+  await crates.save(await putCrate(ctx.work, page.items.find((c) => c.id === x.id)!, 3));
+  return 1;
+}
+`;
+
+const HATCHES = { "pay-one": PAY_ONE, overlap: OVERLAP, "overlap-list": OVERLAP_LIST };
+const writeHatches = (dir) => {
+  for (const [name, text] of Object.entries(HATCHES)) writeFileSync(join(dir, `store/${name}-handler-impl.ts`), text);
+};
+
+export const checkCaught = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, CAUGHT, { dir: "d", name: "save_caught", write: writeHatches }, async ({ url, post, check, log }) => {
+    const purse = async (name) => idOf(await post("/purses", { name, bal: 0 }));
+    // The first one has the lower id, so it is stored before the second one fails.
+    const [a, b] = [await purse("good"), await purse("bad")];
+    await query(url, `create function store.refuse() returns trigger language plpgsql as $f$ begin
+        if new.name = 'bad' then raise exception 'refused' using errcode = '23505'; end if; return new; end $f$;
+      create trigger refuse before update on store.purses for each row execute function store.refuse()`);
+    const answer = await post("/pay-one", { a, b });
+    const stored = (await query(url, "select name, bal, row_version from store.purses order by name")).map((r) => `${r.name} ${r.bal} v${r.row_version}`).join(", ");
+    // The listener runs after the commit.
+    let n = 0;
+    for (let tries = 0; n === 0 && tries < 100; tries++) {
+      [{ n }] = await query(url, "select count(*)::int as n from store.notes");
+      if (n === 0) await new Promise((r) => setTimeout(r, 100));
+    }
+    check(
+      "caught: a row whose save was undone with the other one's is loaded again, and stored once with its event",
+      answer.status < 300 && JSON.parse(answer.body) === 1 && stored === "bad 0 v1, good 5 v2" && n === 1,
+      { answer, stored, notes: n, log: log() },
+    );
+
+    const lost = [];
+    for (let wait = 0; wait < 24; wait++) {
+      const crate = idOf(await post("/crates", { bal: 0 }));
+      const { status } = await post("/overlap-list", { crate, wait: wait % 8 });
+      const [{ bal }] = await query(url, `select bal from store.crates where id = '${crate}'`);
+      if (status >= 300 || bal !== 8) lost.push({ wait: wait % 8, status, bal });
+    }
+    check("caught: a list read while one of its rows is saved keeps the change of that save", lost.length === 0, { runs: lost.length, first: lost.slice(0, 3), log: log(300) });
+
+    // Drizzle's by-id read of a table opens a body of its own, so it is refused instead.
+    const box = idOf(await post("/boxes", { bal: 0 }));
+    const overlap = await post("/overlap", { box });
+    const [{ bal }] = await query(url, "select bal from store.boxes");
+    check(
+      "caught: a row read while it is saved keeps the change of that save",
+      persistence === "mikroorm" ? overlap.status < 300 && bal === 8 : overlap.status === 500 && bal === 0,
+      { overlap, bal, log: log() },
+    );
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }

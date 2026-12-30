@@ -228,7 +228,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted", "readingAside", "saved", "loadedTenant", "LostRow"],
+    names: ["asLoaded", "admitted", "readingAside", "saved", "removed", "loadedTenant", "LostRow"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
@@ -331,6 +331,12 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["keep", "kept"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
+  },
+  {
+    from: kit("work"),
+    names: ["onUndone"],
+    only: ["gateRecords"],
+    why: "only `platform/gate.ts` hears that a savepoint is rolled back",
   },
   {
     // Each puts back what a mask hides, for the viewer it is given.
