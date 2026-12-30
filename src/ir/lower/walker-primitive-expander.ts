@@ -8,6 +8,7 @@
 // is no inline sentinel left to expand here.
 
 import type { AggregateIR, BoundedContextIR, DeclaredSystemIR, UiIR } from "../types/loom-ir.js";
+import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 
 /** The per-UI declaration index.  Carried as a struct so callers don't have to
  *  rethread the same derived maps; `lowerSystem` builds it once at top level. */
@@ -27,15 +28,13 @@ export function buildExpandContext(sys: DeclaredSystemIR, ui: UiIR): WalkerExpan
   const aggregatesByName = new Map<string, AggregateIR>();
   const bcByAggregate = new Map<string, BoundedContextIR>();
   const workflowsByName = new Map<string, import("../types/loom-ir.js").WorkflowIR>();
-  for (const m of sys.subdomains) {
-    for (const ctx of m.contexts) {
-      for (const agg of ctx.aggregates) {
-        aggregatesByName.set(agg.name, agg);
-        bcByAggregate.set(agg.name, ctx);
-      }
-      for (const wf of ctx.workflows) {
-        workflowsByName.set(wf.name, wf);
-      }
+  for (const ctx of uiContextsByPrecedence(sys, ui.name)) {
+    for (const agg of ctx.aggregates) {
+      aggregatesByName.set(agg.name, agg);
+      bcByAggregate.set(agg.name, ctx);
+    }
+    for (const wf of ctx.workflows) {
+      workflowsByName.set(wf.name, wf);
     }
   }
   return {

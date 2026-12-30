@@ -61,6 +61,7 @@ import {
   isSubdomain,
   isSystem,
   isTenancyBlock,
+  isTenancyEntry,
   isUi,
   isUserBlock,
   isWorkflow,
@@ -87,6 +88,7 @@ import {
   type TenancyDecl,
   tenancyAt,
 } from "../language/tenancy-scope.js";
+import { ambiguity } from "../language/validators/ambiguous-names.js";
 import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { inLanguageOf, snake } from "../util/naming.js";
@@ -261,32 +263,35 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
 // across builds) so that re-expansion after a user edit sees the
 // fresh AST.
 
+/** Every declaration of a kind by its name: two contexts may each hold one. */
+type Declared = Map<string, AstNode[]>;
+
 interface Inventory {
-  Aggregate: Map<string, AstNode>;
-  Subdomain: Map<string, AstNode>;
-  BoundedContext: Map<string, AstNode>;
-  Workflow: Map<string, AstNode>;
-  ValueObject: Map<string, AstNode>;
-  EnumDecl: Map<string, AstNode>;
+  Aggregate: Declared;
+  Subdomain: Declared;
+  BoundedContext: Declared;
+  Workflow: Declared;
+  ValueObject: Declared;
+  EnumDecl: Declared;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
    * name — the `of:` target of `pagedHandler` / `pagedRoute`. */
-  Criterion: Map<string, AstNode>;
+  Criterion: Declared;
   /** Named query bundles (`retrieval X(...) of T { … }`) keyed by name — the
    * other `of:` target of `pagedHandler` / `pagedRoute`. */
-  Retrieval: Map<string, AstNode>;
+  Retrieval: Declared;
   /** FUNCTION-form authorization predicates (`policy X(...): bool = …`) keyed
    * by name — the `requires:` target of `crud`.  The read-ladder form
    * (`policy { allow local on X }`) is deliberately excluded: it has no name
    * to call and is not a boolean gate, so a macro that splices
    * `requires <Name>()` must never resolve one. */
-  Policy: Map<string, AstNode>;
+  Policy: Declared;
   /** Declared permissions (`permissions { ordersRead }`) keyed by name — the
    *  `manage:` target of `tenantMembership` and `partnership`. */
-  Permission: Map<string, AstNode>;
+  Permission: Declared;
   /** The `roles { … }` catalogue's role names. */
-  Role: Map<string, AstNode>;
+  Role: Declared;
   /** Api declarations keyed by name — the `of:` target of the ui's `pages`. */
-  Api: Map<string, AstNode>;
+  Api: Declared;
   /** Typed capability declarations (typed-capabilities.md) keyed by name.
    * A `with <cap>` clause resolves against this when no macro matches. */
   Capability: Map<string, Capability>;
@@ -326,24 +331,31 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     expanded: new WeakSet(),
     tenancies: [],
   };
-  const scanNames = (root: Model): void => {
+  // What a file outside the project declares gives way to the project's own.
+  const outside = new Set<AstNode>();
+  const scanNames = (root: Model, own: boolean): void => {
+    const declare = (into: Declared, name: string, node: AstNode): void => {
+      const known = into.get(name) ?? [];
+      if (!own) outside.add(node);
+      into.set(name, [...(own ? known.filter((n) => !outside.has(n)) : known), node]);
+    };
     for (const node of AstUtils.streamAllContents(root)) {
       const named = node as AstNode & { name?: string };
       if (typeof named.name !== "string") continue;
-      if (isAggregate(node)) inv.Aggregate.set(named.name, node);
-      else if (isSubdomain(node)) inv.Subdomain.set(named.name, node);
-      else if (isBoundedContext(node)) inv.BoundedContext.set(named.name, node);
-      else if (isWorkflow(node)) inv.Workflow.set(named.name, node);
-      else if (node.$type === "ValueObject") inv.ValueObject.set(named.name, node);
-      else if (node.$type === "EnumDecl") inv.EnumDecl.set(named.name, node);
-      else if (isCriterion(node)) inv.Criterion.set(named.name, node);
-      else if (isRetrieval(node)) inv.Retrieval.set(named.name, node);
+      if (isAggregate(node)) declare(inv.Aggregate, named.name, node);
+      else if (isSubdomain(node)) declare(inv.Subdomain, named.name, node);
+      else if (isBoundedContext(node)) declare(inv.BoundedContext, named.name, node);
+      else if (isWorkflow(node)) declare(inv.Workflow, named.name, node);
+      else if (node.$type === "ValueObject") declare(inv.ValueObject, named.name, node);
+      else if (node.$type === "EnumDecl") declare(inv.EnumDecl, named.name, node);
+      else if (isCriterion(node)) declare(inv.Criterion, named.name, node);
+      else if (isRetrieval(node)) declare(inv.Retrieval, named.name, node);
       // Function form only — `returnType` present discriminates
       // `policy X(): bool = …` from the read-ladder `policy X { … }`.
-      else if (isPolicyDecl(node) && node.returnType) inv.Policy.set(named.name, node);
-      else if (node.$type === "PermissionDecl") inv.Permission.set(named.name, node);
-      else if (node.$type === "RoleDecl") inv.Role.set(named.name, node);
-      else if (node.$type === "Api") inv.Api.set(named.name, node);
+      else if (isPolicyDecl(node) && node.returnType) declare(inv.Policy, named.name, node);
+      else if (node.$type === "PermissionDecl") declare(inv.Permission, named.name, node);
+      else if (node.$type === "RoleDecl") declare(inv.Role, named.name, node);
+      else if (node.$type === "Api") declare(inv.Api, named.name, node);
       else if (isCapability(node)) inv.Capability.set(named.name, node);
     }
   };
@@ -369,10 +381,10 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
   const project = composedFor(model);
   for (const doc of shared?.workspace.LangiumDocuments.all ?? []) {
     const root = doc.parseResult?.value as Model | undefined;
-    if (root && root !== model && !project.includes(root)) scanNames(root);
+    if (root && root !== model && !project.includes(root)) scanNames(root, false);
   }
   for (const root of [...project, model]) {
-    scanNames(root);
+    scanNames(root, true);
     scanFacts(root);
   }
   inv.tenancies = declaredTenancies(projectMembers(model, project));
@@ -1758,14 +1770,24 @@ function bindArgs(
       failed = true;
       continue;
     }
-    const v = coerceArg(macro.name, name, arg, ps, inv, record, silentRefs);
+    const v = coerceArg(
+      macro.name,
+      name,
+      arg,
+      ps,
+      inv,
+      contextOfCall(call, inv),
+      record,
+      silentRefs,
+    );
     if (v.ok) out[name] = v.value;
     else failed = true;
   }
 
   // Fill defaults / detect missing required args.
   for (const [name, ps] of Object.entries(spec)) {
-    if (name in out) continue;
+    // A given one that names nothing has its own error.
+    if (name in out || provided.has(name)) continue;
     if ("default" in ps && ps.default !== undefined) {
       out[name] = ps.default;
     } else if (ps.kind === "refList") {
@@ -1796,6 +1818,7 @@ function coerceArg(
   arg: MacroArg,
   spec: ParamType,
   inv: Inventory,
+  context: string | undefined,
   record: DiagnosticRecorder,
   silentRefs = false,
 ): { ok: true; value: unknown } | { ok: false } {
@@ -1819,7 +1842,9 @@ function coerceArg(
         // its own lookup against the per-document inventory.
         const refText = readArgRef(v);
         if (!refText) return { ok: false };
-        const resolved = resolveRef(inv, spec.of, refText);
+        const [resolved, another] = resolveRef(inv, spec.of, refText, context);
+        // `collectUnresolvedMacroRefs` refuses it.
+        if (another) return { ok: false };
         if (!resolved) {
           if (!silentRefs) {
             record({
@@ -1847,7 +1872,8 @@ function coerceArg(
         let anyBad = false;
         for (const refText of refs) {
           if (!refText) continue;
-          const node = resolveRef(inv, spec.of, refText);
+          const [node, another] = resolveRef(inv, spec.of, refText, context);
+          if (another) return { ok: false };
           if (!node) {
             if (!silentRefs) {
               record({
@@ -1906,7 +1932,13 @@ export function resolveMacroArgs(
 
 /** One `ref` / `refList` element of a macro call, with the declaration kind
  * its param spec expects. */
-type MacroRefVisitor = (kind: RefKinds, name: string, arg: MacroArg, macroName: string) => void;
+type MacroRefVisitor = (
+  kind: RefKinds,
+  name: string,
+  arg: MacroArg,
+  macroName: string,
+  call: MacroCall,
+) => void;
 
 /** Walk every macro host in `model` and visit each `ref` / `refList` argument
  * element (name + expected declaration kind).  Shared by the validator's
@@ -1927,10 +1959,10 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
         const v = arg.value;
         if (ps.kind === "ref" && v.$type === "MacroArgRef") {
           const t = readArgRef(v);
-          if (t) visit(ps.of, t, arg, macro.name);
+          if (t) visit(ps.of, t, arg, macro.name, call);
         } else if (ps.kind === "refList" && v.$type === "MacroArgRefList") {
           for (const t of readArgRefs(v)) {
-            if (t) visit(ps.of, t, arg, macro.name);
+            if (t) visit(ps.of, t, arg, macro.name, call);
           }
         }
       }
@@ -1977,8 +2009,24 @@ export function collectUnresolvedMacroRefs(
   const inv = buildInventory(model, shared);
   const providers = new Set<string>();
   let unresolved = false;
-  forEachMacroRef(model, (kind, name, arg, macroName) => {
-    const target = resolveRef(inv, kind, name);
+  forEachMacroRef(model, (kind, name, arg, macroName, call) => {
+    const targets = resolveRef(inv, kind, name, contextOfCall(call, inv));
+    const [target, another] = targets;
+    if (another) {
+      const several = ambiguity(name, targets);
+      if (several)
+        record({
+          severity: "error",
+          code: "loom.ambiguous-name",
+          message: diagMessage("loom.ambiguous-name", {
+            name,
+            contexts: several.contexts,
+            spellings: several.spellings,
+          }),
+          node: arg,
+          property: "value",
+        });
+    }
     if (target) {
       providers.add(AstUtils.getDocument(target).uri.toString());
       return;
@@ -2016,8 +2064,9 @@ function factsOf(host: AstNode, inv: Inventory): MacroFacts {
     userIdType: inv.userIdType,
     userFields: inv.userFields,
     roles: [...inv.Role.keys()],
-    apis: [...inv.Api.values()].filter(isApi),
+    apis: [...inv.Api.values()].flat().filter(isApi),
     servedLive: (context: string) => servedLive(inv, context),
+    sharedName: (aggregate: string) => (inv.Aggregate.get(aggregate) ?? []).length > 1,
   });
 }
 
@@ -2027,12 +2076,38 @@ export function macroFacts(host: AstNode, model: Model): MacroFacts {
   return factsOf(host, buildInventory(model));
 }
 
-function resolveRef(inv: Inventory, kinds: RefKinds, name: string): AstNode | undefined {
-  for (const kind of typeof kinds === "string" ? [kinds] : kinds) {
-    const hit = inv[kind].get(name);
-    if (hit) return hit;
-  }
-  return undefined;
+/** The context whose own declarations a name in `call` means first: the one it stands
+ *  in, or that of the aggregate a `tenancy using` entry binds. */
+function contextOfCall(call: AstNode, inv: Inventory): string | undefined {
+  const own = AstUtils.getContainerOfType(call, isBoundedContext);
+  if (own) return own.name;
+  const block = AstUtils.getContainerOfType(call, isTenancyBlock);
+  const entry = block && isTenancyEntry(call.$container) ? call.$container : undefined;
+  const tenancy = entry && inv.tenancies.find((t) => t.block === block);
+  return entry && (entry.kind === "membership" || entry.kind === "partnership")
+    ? boundDecl(tenancy, entry.kind)?.context
+    : undefined;
+}
+
+/** The declarations `written` may mean in `context`: one, or two that two other
+ *  contexts hold, which `loom.ambiguous-name` refuses.  The context's own declaration
+ *  comes first, whatever its kind. */
+function resolveRef(
+  inv: Inventory,
+  kinds: RefKinds,
+  written: string,
+  context: string | undefined,
+): readonly AstNode[] {
+  const [name, qualifier] = written.split(".").reverse();
+  const homeOf = (n: AstNode) => AstUtils.getContainerOfType(n, isBoundedContext)?.name;
+  const byKind = (typeof kinds === "string" ? [kinds] : kinds).map((kind) =>
+    (inv[kind].get(name!) ?? []).filter((n) => qualifier === undefined || homeOf(n) === qualifier),
+  );
+  const own = byKind.flat().find((n) => context !== undefined && homeOf(n) === context);
+  if (own) return [own];
+  const found = byKind.find((nodes) => nodes.length > 0) ?? [];
+  const homes = new Set(found.map(homeOf));
+  return homes.size > 1 ? found : found.slice(-1);
 }
 
 /** A ref argument's kind(s) as the diagnostic names them (`Criterion or

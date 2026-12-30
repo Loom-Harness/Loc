@@ -18,10 +18,22 @@ import {
   type Model,
 } from "../generated/ast.js";
 import { localDeclarations } from "../local-decl.js";
+import { inFrontendDecl } from "../ui-value-object.js";
 import { modelContents } from "./model-contents.js";
 
 const homeOf = (n: AstNode): string | undefined =>
   AstUtils.getContainerOfType(n, isBoundedContext)?.name;
+
+/** The contexts of `declared`, what the bare `name` may mean, and the spelling of each,
+ *  when there is more than one. */
+export function ambiguity(name: string, declared: readonly AstNode[]) {
+  const contexts = [...new Set(declared.flatMap((d) => homeOf(d) ?? []))];
+  if (contexts.length < 2) return undefined;
+  return {
+    contexts: contexts.map((c) => `'${c}'`).join(", "),
+    spellings: contexts.map((c) => `\`${c}.${name}\``).join(" or "),
+  };
+}
 
 /** Refuse the bare `name` at `at` when `declared`, what it may mean, stands in more
  *  than one context.  True when it was refused. */
@@ -31,16 +43,20 @@ export function refuseAmbiguous(
   at: { readonly node: AstNode; readonly property: string },
   accept: ValidationAcceptor,
 ): boolean {
-  const contexts = [...new Set(declared.flatMap((d) => homeOf(d) ?? []))];
-  if (contexts.length < 2) return false;
+  const several = ambiguity(name, declared);
+  if (!several) return false;
   accept(
     "error",
     diagMessage("loom.ambiguous-name", {
       name,
-      contexts: contexts.map((c) => `'${c}'`).join(", "),
-      spellings: contexts.map((c) => `\`${c}.${name}\``).join(" or "),
+      contexts: several.contexts,
+      spellings: several.spellings,
     }),
-    { node: at.node, property: at.property as never, code: "loom.ambiguous-name" },
+    {
+      node: at.node,
+      property: at.property as never,
+      code: "loom.ambiguous-name",
+    },
   );
   return true;
 }
@@ -59,6 +75,19 @@ export function checkClaimTypeNames(model: Model, accept: ValidationAcceptor): v
         (id ? isAggregate(n) : isEnumDecl(n) || isValueObject(n)) &&
         (n as { name?: string }).name === name,
     );
+    refuseAmbiguous(name, declared.toArray(), { node, property: "target" }, accept);
+  }
+}
+
+/** An `X id` of a page or a component names a row of one context's aggregate, so a name
+ *  several declare is written with its context.  Any other type of a ui is
+ *  `checkUiForeignTypes`'s. */
+export function checkUiIdNames(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isIdType(node) || !inFrontendDecl(node)) continue;
+    const name = node.target?.$refText;
+    if (!name || name.includes(".")) continue;
+    const declared = projectNodes(node).filter((n) => isAggregate(n) && n.name === name);
     refuseAmbiguous(name, declared.toArray(), { node, property: "target" }, accept);
   }
 }

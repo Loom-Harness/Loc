@@ -7,7 +7,12 @@
 // `uiContextsByPrecedence` therefore answers with that declaration, since the
 // last entry wins.
 
-import type { BoundedContextIR, DeclaredSystemIR } from "../types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  DeclaredSystemIR,
+  EnrichedBoundedContextIR,
+  EnrichedDeclaredSystemIR,
+} from "../types/loom-ir.js";
 
 /** The names of the contexts the deployables hosting `uiName` read. */
 function contextsReadByUi(sys: DeclaredSystemIR, uiName: string): ReadonlySet<string> {
@@ -22,6 +27,11 @@ function contextsReadByUi(sys: DeclaredSystemIR, uiName: string): ReadonlySet<st
 
 /** Every context of `sys`, then those `uiName` reads again.  Repeating them
  *  lets a `Map` take their declarations without moving any key. */
+export function uiContextsByPrecedence(
+  sys: EnrichedDeclaredSystemIR,
+  uiName: string,
+): EnrichedBoundedContextIR[];
+export function uiContextsByPrecedence(sys: DeclaredSystemIR, uiName: string): BoundedContextIR[];
 export function uiContextsByPrecedence(sys: DeclaredSystemIR, uiName: string): BoundedContextIR[] {
   const read = contextsReadByUi(sys, uiName);
   const all = sys.subdomains.flatMap((sd) => sd.contexts);

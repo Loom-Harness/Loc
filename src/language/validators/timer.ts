@@ -9,6 +9,7 @@
 //     `cron:` must be a valid 5-field expression or an `@nickname`; an `every:`
 //     must be at or above the floor and NOT cleanly cron-expressible (the escape
 //     hatch is only for what cron can't say).
+//   - `loom.ambiguous-name` — a bare `for:` that several contexts declare.
 //
 // The other timer gates (infra-emitted event shape, single-fire state
 // requirement, dead-config unbound warning) are cross-cutting semantics and live
@@ -17,13 +18,24 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { checkCron, cronEquivalentOf, MIN_INTERVAL_MS, parseDurationMs } from "../../util/timer.js";
-import { isTimerSource, type Model } from "../generated/ast.js";
+import { projectNodes } from "../composed-roots.js";
+import { isEventDecl, isTimerSource, type Model } from "../generated/ast.js";
+import { refuseAmbiguous } from "./ambiguous-names.js";
 import { modelContents } from "./model-contents.js";
 
 export function checkTimers(model: Model, accept: ValidationAcceptor): void {
   for (const ts of [...modelContents(model)].filter(isTimerSource)) {
     const hasCron = ts.cron != null;
     const hasEvery = ts.every != null;
+    const event = ts.event?.$refText ?? "";
+    refuseAmbiguous(
+      event,
+      projectNodes(ts)
+        .filter((n) => isEventDecl(n) && n.name === event)
+        .toArray(),
+      { node: ts, property: "event" },
+      accept,
+    );
 
     if (hasCron && hasEvery) {
       accept("error", diagMessage("loom.timer-cadence#both-cron-and-every", { name: ts.name }), {

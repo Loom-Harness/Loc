@@ -1069,7 +1069,7 @@ What follows from having no instance:
 
 ```
 TimerSource: 'timerSource' name=LooseName '{'
-    ('for' ':' event=[EventDecl:ID] ','?)
+    ('for' ':' event=[EventDecl:ContextQualifiedName] ','?)
     ('cron' ':' cron=STRING ','?)? ('every' ':' every=DURATION ','?)?
 '}'
 ```
@@ -1093,6 +1093,7 @@ Gates (`src/language/validators/timer.ts` for the cadence, `src/ir/validate/chec
 |---|---|
 | `loom.timer-cadence` | both `cron:` and `every:`, neither, a malformed cron, a cron that never fires (`0 0 30 2 *`), an `every:` under the 1000 ms floor, or an `every:` that is cleanly cron-expressible (`every: 5m` → *write `cron: "*/5 * * * *"`*). `every:` is for what cron can't say: sub-minute, or non-dividing (`7m`, `90m`). |
 | `loom.timer-event-shape` | the `for:` event is also emitted by domain logic (**error** — a tick must be infrastructure-emitted only), declares a field other than `at: datetime` (**error** — a tick is listened to without a key), or has no `at: datetime` field (**warning** — the reactor can't read the fire time). |
+| `loom.ambiguous-name` | several contexts declare an event of the bare name `for:` writes: name the context, `for: Jobs.SweepTick`. |
 | `loom.timer-needs-state` | the owning deployable's platform binds no relational state, or no database-backed deployable owns the event's context. Single-fire across replicas needs a Postgres-backed ledger. |
 | `loom.timer-source-unbound` | no workflow reacts to the event (**warning**) — the timer fires into the void. |
 | `loom.removed-timer-clause` | an `in:` or `overlap:` clause is written: a timer has neither, and a `cron:` is read in UTC |
