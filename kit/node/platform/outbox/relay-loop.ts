@@ -21,6 +21,9 @@ export const RELAY = {
   maxAttempts: 12,
   retryMs: 1_000,
   maxRetryMs: 900_000,
+  /** How long a row that this version of the app does not deliver is left to another
+   *  version beside it, before it parks. */
+  undeliveredMs: 3_600_000,
 } as const;
 
 /** The delay after `count` consecutive failures of the relay itself, or of a

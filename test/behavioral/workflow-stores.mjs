@@ -59,7 +59,7 @@ async function renderedStores(src, usingMikro) {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const files = new TsOutputMap("outbox store", nodeModuleResolver(contexts));
   // The app's own listeners name no isolation level; the checks give one its own.
-  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true, together: new Map() }));
+  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true, known: ["one", "two", "pinned"].map((destination) => ["Charged", destination]), together: new Map() }));
   if (!usingMikro) {
     files.set(NODE_FILES.sendResultStore, renderSendResultStore(systemTablesOf(sys.deployables[0])));
     files.set(NODE_FILES.sendOnce, renderSendOnce());
@@ -225,7 +225,7 @@ export async function run() {
     let seq = 0;
     const message = (label, destination = "one", orderKey = null) =>
       ({ type: "Charged", payload: { label }, messageId: "d0000000-0000-4000-8000-" + String(++seq).padStart(12, "0"), kind: "listener", destination, orderKey });
-    const box = Object.fromEntries(["prune", "deliver", "parkUndestined", "parkedCounts"].map((member) =>
+    const box = Object.fromEntries(["prune", "deliver", "parkUndeliverable", "parkedCounts"].map((member) =>
       [member, (...args) => withWork(db, systemScope("a check"), quiet, (work) => openOutbox(work)[member](...args))]));
     const stored = async (label) => (await q("select id, attempts, dispatched_at, dead_at from d.__outbox where payload->>'label' = '" + label + "'"))[0];
     // One relay pass: the labels it sent, and what became of them.
@@ -322,8 +322,17 @@ export async function run() {
 
     await q("insert into d.__outbox (type, payload) values ('Charged', '{\\"label\\": \\"lost\\"}')");
     const lost = (await pass()).sent;
-    await box.parkUndestined();
+    await recordOutbox(db, [message("new", "three"), message("orphan", "three")]);
+    await q("update d.__outbox set occurred_at = now() - interval '2 minutes' where payload->>'label' = 'orphan'");
+    lost.push(...(await pass()).sent);
+    const undelivered = await box.parkUndeliverable(60_000);
     check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
+    const [unheard, orphan] = [await stored("new"), await stored("orphan")];
+    check("undelivered: a row this version has no listener for is left alone, unspent", unheard.dead_at === null && unheard.attempts === 0, unheard);
+    check("undelivered: once it is old it parks and says why",
+      orphan.dead_at !== null && same(undelivered.map((m) => m.error).sort(), ["no destination", "no destination: this app has no 'three' for Charged"]),
+      { orphan, undelivered });
+    await q("delete from d.__outbox where destination = 'three'");
 
     await recordOutbox(db, [message("m1"), message("m2")]);
     const halt = await pass(async (m) => { if (m.payload.label === "m2") throw new Error("no"); }, { down: true }).then(() => "resolved", (e) => e.message);

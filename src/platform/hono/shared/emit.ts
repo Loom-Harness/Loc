@@ -19,7 +19,12 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { consumerDestinations, deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
+import {
+  consumerDestinations,
+  deliverables,
+  deliveryRows,
+  listenerRows,
+} from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -297,6 +302,7 @@ import {
   databasesOf,
 } from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
+import { storedEventNames } from "../../../ir/util/event-key.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -1926,6 +1932,7 @@ export function generateTypeScriptForContexts(
         usingMikro,
         tables: systemTables,
         pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+        known: deliverables(delivery, storedEventNames([merged])),
         together: consumerDestinations(delivery),
       }),
     );

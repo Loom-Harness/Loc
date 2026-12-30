@@ -24,10 +24,11 @@ import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import {
   DELIVERY_COLUMNS,
+  type Deliverable,
   deliveryClaimByIdSql,
   deliveryPickSql,
   parkedCountSql,
-  parkUndestinedSql,
+  parkUndeliverableSql,
 } from "../../../ir/plan/delivery.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
@@ -38,6 +39,8 @@ export interface OutboxStoreArgs {
   readonly tables: SystemTables;
   /** A listener's workflow pins an isolation level (`relayIsolations`). */
   readonly pinned: boolean;
+  /** What the app delivers (`deliverables`). */
+  readonly known: readonly Deliverable[];
   /** `consumerDestinations`. */
   readonly together: ReadonlyMap<string, readonly string[]>;
 }
@@ -109,6 +112,7 @@ export function renderOutboxStore({
   usingMikro,
   tables,
   pinned,
+  known,
   together,
 }: OutboxStoreArgs): string {
   const say = usingMikro ? mikroSpelling() : drizzleSpelling();
@@ -128,6 +132,15 @@ export function renderOutboxStore({
     "  /** Whose event it carries; null for one of no tenant. */",
     "  readonly tenant: string | null;",
     "  readonly attempts: number;",
+    "}",
+    "",
+    "/** A message that was parked because nobody delivers it. */",
+    "export interface UndeliverableMessage {",
+    "  readonly id: string;",
+    "  readonly type: string;",
+    "  readonly destination: string | null;",
+    "  readonly attempts: number;",
+    "  readonly error: string;",
     "}",
     "",
     "export interface OutboxFailure {",
@@ -223,9 +236,11 @@ export function renderOutboxStore({
     "    async prune(cutoff: Date): Promise<void> {",
     `      await work.run((db) => ${say.prune});`,
     "    },",
-    "    /** Park the rows that name no destination: no relay can deliver them. */",
-    "    async parkUndestined(): Promise<void> {",
-    `      await work.run((db) => ${say.select(parkUndestinedSql(tables))});`,
+    "    /** Park the rows nobody delivers: those that name no destination, and those older",
+    "     *  than `ms` that this version of the app has no listener or channel for.  Until",
+    "     *  then another version beside it may have one. */",
+    "    async parkUndeliverable(ms: number): Promise<UndeliverableMessage[]> {",
+    `      return (await work.run((db) => ${say.select(parkUndeliverableSql(tables, known), "ms")})) as UndeliverableMessage[];`,
     "    },",
     "    /** How many messages each destination has parked. */",
     "    async parkedCounts(): Promise<{ listener: string; count: number }[]> {",
@@ -236,7 +251,7 @@ export function renderOutboxStore({
     "     *  one that waits, is on its way or is parked holds back the later ones. */",
     "    async deliver(busy: readonly string[], relay: OutboxRelay): Promise<void> {",
     `      ${pinned ? "let" : "const"} settled = await work.join(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
-    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables, together), "JSON.stringify(busy)")}));`,
+    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables, known, together), "JSON.stringify(busy)")}));`,
     "        if (message === undefined) return undefined;",
     "        relay.picked(message);",
     ...(pinned

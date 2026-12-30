@@ -398,8 +398,19 @@ workflow Fulfil {
 }
 ```
 
-A row for a listener or a channel that this app does not have is retried and then
-parks (`no destination: …`): during a deploy a newer version beside it may have it.
+A relay takes only the rows whose event and destination its version of the app has:
+
+```ts
+// platform/outbox.store.ts, in the pick
+where d.dispatched_at is null and d.dead_at is null
+  and (d.type, d.destination) in (('Orders.OrderPlaced', 'Billing/create/Bill.Orders.OrderPlaced'))
+```
+
+Another row waits and spends no attempt: during a deploy another version beside this one
+may have its listener or channel. One hour after the event was raised, a row that nobody
+has delivered parks with `no destination: this app has no '…' for …`. So a listener you
+remove leaves its open deliveries among the dead letters. A `retry` of one that no
+version delivers parks it again at the next poll.
 
 A broker that is away spends no attempt. Its channel rests, 1 second at first and
 30 at most, and the other destinations go on.

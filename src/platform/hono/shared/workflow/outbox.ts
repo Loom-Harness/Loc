@@ -318,15 +318,6 @@ function emitDeliveryTable(
     out.push(`  ${eventAsKey(event)}: ${JSON.stringify(keptAs(event))},`);
   out.push(`};`);
   out.push(``);
-  out.push(`/** Where this app delivers each stored event. */`);
-  out.push(`const DELIVERS: Readonly<Record<string, readonly string[]>> = {`);
-  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b)))
-    if (rows.length > 0)
-      out.push(
-        `  ${eventAsKey(keptAs(event))}: ${JSON.stringify([...new Set(rows.map((r) => r.destination))])},`,
-      );
-  out.push(`};`);
-  out.push(``);
   out.push(`/** The destination whose row also streams the browser frame. */`);
   out.push(`const FRAME_DESTINATION: Readonly<Record<string, string>> = {`);
   for (const [event, rows] of raisedRows) {
@@ -507,7 +498,7 @@ function emitRelay(
     `  connections: ${refType(tsNamed(NODE_MODULES.work, "Connections"))},`,
     `  chain: (work: ${work}) => ${TT.DomainEventDispatcher},`,
     `  /** \`database\`: the one whose outbox it drains, in an app with several. */`,
-    `  opts: { intervalMs?: number; maxAttempts?: number; retryMs?: number; lanes?: number; database?: string } = {},`,
+    `  opts: { intervalMs?: number; maxAttempts?: number; retryMs?: number; undeliveredMs?: number; lanes?: number; database?: string } = {},`,
     `): () => void {`,
     `  const maxAttempts = opts.maxAttempts ?? outboxMaxAttempts();`,
     `  const retentionMs = outboxRetentionDays() * 86_400_000;`,
@@ -518,9 +509,6 @@ function emitRelay(
     `    );`,
     `  const relay: Omit<${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))}, "picked"> = {`,
     `    async send(message, work) {`,
-    // Tried again before it parks: beside a newer version of the app, that one has it.
-    `      if (!DELIVERS[message.type]?.includes(message.destination))`,
-    "        throw new Error(`no destination: this app has no '${message.destination}' for ${message.type}`);",
     ...(carriesOrigin
       ? [
           `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,
@@ -596,7 +584,8 @@ function emitRelay(
     `    deliver: (busy, picked) => outbox((outbox) => outbox.deliver(busy, { ...relay, picked: (message) => picked(message.destination) })),`,
     `    async tidy() {`,
     `      await purge();`,
-    `      await outbox((outbox) => outbox.parkUndestined());`,
+    `      const undelivered = await outbox((outbox) => outbox.parkUndeliverable(opts.undeliveredMs ?? ${T.RELAY}.undeliveredMs));`,
+    `      for (const message of undelivered) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...message });`,
     `    },`,
     `    failed(err) {`,
     `      ${OUTBOX_RELAY_ERROR_LOG}`,

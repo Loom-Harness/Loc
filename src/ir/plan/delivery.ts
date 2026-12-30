@@ -324,19 +324,48 @@ export const DELIVERY_KEY_INDEX = {
   predicate: "dispatched_at IS NULL",
 } as const;
 
+/** What a version of the app delivers: the stored name of each event, with each
+ *  destination it goes to. */
+export type Deliverable = readonly [event: string, destination: string];
+
+/** `rows` (`deliveryRows` and `listenerRows`, by event) as what the app delivers.
+ *  `storedAs` is `storedEventNames`. */
+export function deliverables(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+  storedAs: (event: string) => string,
+): Deliverable[] {
+  const all = [...rows].flatMap(([event, of]) =>
+    of.map((r) => [storedAs(event), r.destination] as const),
+  );
+  return [...new Map(all.map((d) => [JSON.stringify(d), d])).entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, d]) => d);
+}
+
+const text = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
+/** Whether the row `d` is one of `known`.  A row without a destination is none. */
+const isOneOf = (known: readonly Deliverable[]): string =>
+  known.length === 0
+    ? "false"
+    : `(d.type, d.destination) in (${known.map((d) => `(${d.map(text).join(", ")})`).join(", ")})`;
+
 /** The claim a relay runs inside the transaction that then delivers the row, to a
  *  destination that is not in `$1`, a JSON list of names:
  *  the oldest deliverable row (undelivered, not parked, due), skipping a row
  *  another relay holds, and skipping a keyed row while an older undelivered
  *  row of the same consumer and key exists — a parked row included, so a
  *  parked row holds back later rows of its key for that consumer only.
+ *  It takes only what this version of the app delivers (`known`): beside it another
+ *  version may run that has the listener or the channel of the row, and one that nobody
+ *  delivers parks (`parkUndeliverableSql`).
  *  `together` is `consumerDestinations`. */
 export function deliveryPickSql(
   tables: SystemTables,
+  known: readonly Deliverable[],
   together: ReadonlyMap<string, readonly string[]> = new Map(),
 ): string {
   const t = tables.ref("outbox");
-  const text = (name: string): string => `'${name.replaceAll("'", "''")}'`;
   const consumers = [...new Map([...together.values()].map((all) => [all[0], all])).values()]
     .map((all) => all.map(text).join(", "))
     .sort();
@@ -347,7 +376,7 @@ export function deliveryPickSql(
       : `p.destination = any(case ${consumers.map((all) => `when d.destination in (${all}) then array[${all}]`).join(" ")} else array[d.destination] end)`;
   return [
     `select * from ${t} d`,
-    `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `where d.dispatched_at is null and d.dead_at is null and ${isOneOf(known)}`,
     `and d.destination not in (select jsonb_array_elements_text($1::jsonb))`,
     `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
     `and (d.order_key is null or not exists (`,
@@ -368,11 +397,22 @@ export function deliveryClaimByIdSql(tables: SystemTables): string {
   return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null and (d.next_attempt_at is null or d.next_attempt_at <= now()) for update skip locked`;
 }
 
-/** The rows written before the delivery columns existed: no destination, so
- *  no relay can deliver them.  A relay parks them so
- *  they surface as dead letters instead of waiting forever. */
-export function parkUndestinedSql(tables: SystemTables): string {
-  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
+/** Parks the rows nobody delivers, so that they surface as dead letters instead of
+ *  waiting forever, and answers them: those without a destination, written before the
+ *  delivery columns existed, and those that this version of the app does not deliver
+ *  (`known`) and that are `$1` milliseconds old.  Until then another version of the app
+ *  may run beside this one and deliver them, as it does during a deploy.  A row that
+ *  another version is delivering right now is held, and skipped. */
+export function parkUndeliverableSql(tables: SystemTables, known: readonly Deliverable[]): string {
+  const t = tables.ref("outbox");
+  return [
+    `update ${t} set dead_at = now(), last_error = case when destination is null then 'no destination'`,
+    `else 'no destination: this app has no ''' || destination || ''' for ' || type end`,
+    `where id in (select d.id from ${t} d where d.dispatched_at is null and d.dead_at is null`,
+    `and (d.destination is null or (not (${isOneOf(known)}) and d.occurred_at < now() - $1::int * interval '1 millisecond'))`,
+    `for update of d skip locked)`,
+    `returning id::text as id, type, destination, attempts, last_error as error`,
+  ].join(" ");
 }
 
 /** The parked rows of each listener, for the parked-count metric.  Across
