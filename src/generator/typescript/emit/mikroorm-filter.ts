@@ -41,7 +41,7 @@ import {
 import { markAdmitted, storedRowType } from "../marked-rows.js";
 import { TS_INTRINSIC_RENDERERS } from "../render-expr.js";
 import { documentWriteScopeBody, writeScopeDeniesAll } from "../repository-document-builder.js";
-import { hostedAggregatesWith, renderParamTerm } from "../repository-find-predicate.js";
+import { hostedAggregatesOf, renderParamTerm } from "../repository-find-predicate.js";
 import { T } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { type RowOwner, rowColumnName } from "./mikroorm-shared.js";
@@ -820,11 +820,9 @@ function existsEntry(
 }
 
 function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): string | null {
-  // The enclosing context's aggregate, else another hosted context's: MikroORM
-  // maps every context's tables into one schema, so the table name is enough.
-  const pool = sc.aggs.some((a) => a.name === e.aggregate)
-    ? sc.aggs
-    : (hostedAggregatesWith(e.aggregate) ?? []);
+  // The enclosing context's aggregate, or the named one's: MikroORM maps every
+  // context's tables into one schema, so the table name is enough.
+  const pool = e.context === undefined ? sc.aggs : (hostedAggregatesOf(e.context) ?? []);
   const inner = pool.find((a) => a.name === e.aggregate);
   if (!inner) return null;
   const alias = `loom_${snake(e.binding)}`;

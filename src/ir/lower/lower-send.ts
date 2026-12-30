@@ -51,7 +51,7 @@ export function lowerSendFields(stmt: SendRhs, env: Env): { name: string; value:
   });
 }
 
-/** The result a `let r = send …` binds, or `undefined` when the record has no
+/** The result a `let r = send …` binds, as the sender's context names it, or `undefined` when the record has no
  *  single handler or the handler declares no result (`sendAnswer`). */
 function handlerResultType(stmt: SendRhs, env: Env): TypeIR | undefined {
   const ctx = sendContext(stmt, env);
@@ -59,16 +59,16 @@ function handlerResultType(stmt: SendRhs, env: Env): TypeIR | undefined {
   if (!answer) return undefined;
   const inner = { ...env, ctx };
   return answer.kind === "declared"
-    ? lowerType(answer.type, inner)
-    : instanceIdType(answer.workflow, inner);
+    ? lowerType(answer.type, inner, env)
+    : instanceIdType(answer.workflow, inner, env);
 }
 
 /** The type of a started instance's id: the workflow's one id-shaped state
  *  field (its correlation field), undefined for a workflow with none. */
-function instanceIdType(wf: Workflow, env: Env): TypeIR | undefined {
+function instanceIdType(wf: Workflow, env: Env, reader: Env): TypeIR | undefined {
   const ids = wf.members
     .filter(isProperty)
-    .map((p) => lowerType(p.type, env))
+    .map((p) => lowerType(p.type, env, reader))
     .filter((t) => t.kind === "id");
   return ids.length === 1 ? ids[0] : undefined;
 }

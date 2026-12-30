@@ -71,6 +71,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import {
+  bareOwner,
   callerWrites,
   conjunctsOf,
   entityNameOf,
@@ -81,6 +82,7 @@ import {
   labelOf,
   ofEvent,
   partMemberKey,
+  placedOwner,
   type ReadCall,
   type RequestBody,
   type RequestWrite,
@@ -99,9 +101,13 @@ import {
 import { applyHandlerProjectionReadGates } from "./policy-read-gates.js";
 import { type ProjectionReadMasks, projectionReadMasks } from "./projection-read-masks.js";
 
-/** The rows a predicate can reach, by aggregate name: its own context's, and
- *  through an `exists` those of any other context of the system. */
-type Rows = ReadonlyMap<string, AggregateIR>;
+/** The rows a predicate can reach: its own context's, and through an `exists` those of
+ *  any other context of the system. */
+interface Rows {
+  /** The aggregate a name without a context means. */
+  readonly byName: ReadonlyMap<string, AggregateIR>;
+  readonly byContext: ReadonlyMap<string, readonly AggregateIR[]>;
+}
 
 /** The label scope of a predicate over `agg`: a name it reads off another
  *  aggregate's row, or a contained part of one, is resolved in `rows`. */
@@ -109,10 +115,15 @@ function rowScope(agg: AggregateIR, rows: Rows): FlowScope {
   const own = flowScope(agg, allMaskPredicates(agg));
   const holder = (name: string | undefined): AggregateIR | undefined => {
     if (name === undefined || agg.parts.some((p) => p.name === name)) return undefined;
-    return rows.get(name) ?? [...rows.values()].find((a) => a.parts.some((p) => p.name === name));
+    const placed = placedOwner(name);
+    const pool = placed ? rows.byContext.get(placed.context) : [...rows.byName.values()];
+    const bare = placed?.name ?? name;
+    return (
+      pool?.find((a) => a.name === bare) ?? pool?.find((a) => a.parts.some((p) => p.name === bare))
+    );
   };
   const seenFrom = (name: string, at: AggregateIR): string | undefined =>
-    name === at.name ? undefined : name;
+    bareOwner(name) === at.name ? undefined : name;
   return {
     memberLabel(owner, member) {
       const at = holder(owner);
@@ -619,8 +630,8 @@ const routed = (agg: AggregateIR): OperationIR[] =>
 /** Every `exposed(…)` of a lookup in a gate of `ctx`, with the masked members it
  *  accepts. */
 export function exposedLookups(
-  ctx: Pick<BoundedContextIR, "aggregates">,
-  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
+  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  contexts: readonly Pick<BoundedContextIR, "name" | "aggregates">[],
 ): Map<ExprIR, readonly string[]> {
   const rows = rowsOf(contexts, ctx);
   const out = new Map<ExprIR, readonly string[]>();
@@ -673,18 +684,21 @@ function withMask(existing: ExprIR | undefined, mask: ExprIR): ExprIR {
   return existing ? conjoinPredicates([existing, mask])! : structuredClone(mask);
 }
 
-/** The `policy { read … }` gate of each aggregate a system declares, by name. */
+/** The `policy { read … }` gate of each aggregate a system declares, by its name with
+ *  its context, and by the bare name where a name without one means it. */
 export type ReadGates = ReadonlyMap<string, PolicyReadGateIR>;
 
 /** The read gates of `contexts`; those of `own` win over one of the same name.
  *  First rule wins, as on the aggregate's own reads. */
 export function readGatesOf(
-  contexts: readonly Pick<EnrichedBoundedContextIR, "policyReadGates">[],
-  own: Pick<EnrichedBoundedContextIR, "policyReadGates">,
+  contexts: readonly Pick<EnrichedBoundedContextIR, "name" | "policyReadGates">[],
+  own: Pick<EnrichedBoundedContextIR, "name" | "policyReadGates">,
 ): ReadGates {
   const out = new Map<string, PolicyReadGateIR>();
   for (const c of [own, ...contexts])
-    for (const g of c.policyReadGates ?? []) if (!out.has(g.aggregate)) out.set(g.aggregate, g);
+    for (const g of c.policyReadGates ?? [])
+      for (const key of [g.aggregate, `${c.name}.${g.aggregate}`])
+        if (!out.has(key)) out.set(key, g);
   return out;
 }
 
@@ -694,27 +708,36 @@ export function readGatesOf(
  *  A capability filter or a row rule is no part of `e`: it decides whose rows
  *  the read has, whatever it asks to decide it. */
 export function existsReadGates(e: ExprIR | undefined, gates: ReadGates): PolicyReadGateIR[] {
-  const out = new Map<string, PolicyReadGateIR>();
+  const out = new Set<PolicyReadGateIR>();
   const visit = (n: ExprIR): void => {
     if (n.kind === "paren" && n.exposed) return;
-    const gate = n.kind === "exists" ? gates.get(n.aggregate) : undefined;
-    if (gate) out.set(gate.aggregate, gate);
+    const gate =
+      n.kind === "exists"
+        ? gates.get(n.context === undefined ? n.aggregate : `${n.context}.${n.aggregate}`)
+        : undefined;
+    if (gate) out.add(gate);
     walkExprChildren(n, { expr: visit });
   };
   if (e && gates.size > 0) visit(e);
-  return [...out.values()];
+  return [...out];
 }
 
-const findKey = (repository: string, find: string): string => `${repository}.${find}`;
+const findKey = (context: string, repository: string, find: string): string =>
+  `${context}.${repository}.${find}`;
 
 /** The finds the in-app gates of `contexts` look rows up with, where an earlier
  *  enrichment has derived them (`applyExistsDerivations`). */
-const gateLookups = (contexts: readonly Pick<BoundedContextIR, "aggregates">[]): Set<string> =>
+const gateLookups = (
+  contexts: readonly Pick<BoundedContextIR, "name" | "aggregates">[],
+): Set<string> =>
   new Set(
-    contexts
-      .flatMap((c) => c.aggregates)
-      .flatMap((a) => routed(a).flatMap(inAppExists))
-      .flatMap((x) => (x.read ? [findKey(x.read.repository, x.read.find)] : [])),
+    contexts.flatMap((c) =>
+      c.aggregates
+        .flatMap((a) => routed(a).flatMap(inAppExists))
+        .flatMap((x) =>
+          x.read ? [findKey(x.context ?? c.name, x.read.repository, x.read.find)] : [],
+        ),
+    ),
   );
 
 /** A find whose `where` reads a masked field, or asks for a row of a read-gated
@@ -722,18 +745,19 @@ const gateLookups = (contexts: readonly Pick<BoundedContextIR, "aggregates">[]):
  *  read the field or the row cannot probe it either.  Idempotent: a gate that
  *  already conjoins it is not widened again. */
 function withFindGates(
+  context: string,
   repos: RepositoryIR[],
   rows: Rows,
   gates: ReadGates,
   lookups: ReadonlySet<string>,
 ): RepositoryIR[] {
   return repos.map((r) => {
-    const agg = rows.get(r.aggregateName);
+    const agg = rows.byName.get(r.aggregateName);
     if (!agg) return r;
     let changed = false;
     const finds = r.finds.map((f: FindIR) => {
       // What a gate looks up is guarded at the gate (`withLookupGates`).
-      if (lookups.has(findKey(r.name, f.name))) return f;
+      if (lookups.has(findKey(context, r.name, f.name))) return f;
       const mask = readMaskOf(agg, rows, f.filter, f.defaultSort);
       // A synthesized find runs a handler's read or a write's own `requires`,
       // and the first carries the gate where it is answered.
@@ -816,7 +840,7 @@ function bodyReadGates(
     where: ExprIR | undefined,
     sort?: readonly SortTermIR[],
   ): void => {
-    const agg = scope.aggregates.get(aggName);
+    const agg = scope.aggregates.byName.get(aggName);
     if (!agg) return;
     const mask = readMaskOf(agg, scope.aggregates, where, sort);
     if (mask) {
@@ -1018,19 +1042,20 @@ function withReadMasks(
   };
 }
 
-/** The aggregates of `contexts` by name.  Of two that share one, `own`'s is
- *  meant, then the first declared: the one an `exists` reads
- *  (`applyExistsDerivations`). */
+/** The aggregates of `contexts`.  A name without a context means `own`'s, then the first
+ *  declared. */
 const rowsOf = (
-  contexts: readonly Pick<BoundedContextIR, "aggregates">[],
-  own: Pick<BoundedContextIR, "aggregates">,
-): Rows =>
-  new Map(
+  contexts: readonly Pick<BoundedContextIR, "name" | "aggregates">[],
+  own: Pick<BoundedContextIR, "name" | "aggregates">,
+): Rows => ({
+  byName: new Map(
     [own, ...contexts]
       .flatMap((c) => c.aggregates)
       .reverse()
       .map((a) => [a.name, a] as const),
-  );
+  ),
+  byContext: new Map([...contexts, own].map((c) => [c.name, c.aggregates] as const)),
+});
 
 /** Gate every read of `contexts`, one system's, that a masked field or a row of
  *  a read-gated aggregate shapes.
@@ -1046,7 +1071,7 @@ export function applyMaskReadGates<C extends EnrichedBoundedContextIR>(contexts:
   const handled = contexts.map((ctx) => {
     const gates = readGatesOf(contexts, ctx);
     const rows = rowsOf(contexts, ctx);
-    const repositories = withFindGates(ctx.repositories, rows, gates, lookups);
+    const repositories = withFindGates(ctx.name, ctx.repositories, rows, gates, lookups);
     const scope = readScope({ ...ctx, repositories }, rows, gates);
     const names = writeNames(ctx);
     const commandHandlers = withHandlerGates(ctx.commandHandlers, scope, "returned").map((h) =>

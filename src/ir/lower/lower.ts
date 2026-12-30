@@ -202,6 +202,7 @@ import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
 import { hostedDeclarers } from "../util/event-key.js";
+import { seenOutside } from "../util/home-of.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
@@ -1486,7 +1487,14 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     // one; one elsewhere is the author's, because the written route is what the
     // api serves.
     const routes = (api.routes ?? []).map(lowerRoute);
-    const served = enrichedContexts.flatMap((c) => routedApiOperations(routes, c));
+    // The caller stands outside the context that serves the operation.
+    const served = enrichedContexts.flatMap((c) =>
+      routedApiOperations(routes, c).map((o) => ({
+        ...o,
+        params: o.params.map((p) => ({ ...p, type: seenOutside(p.type, c) })),
+        ...(o.responseType ? { responseType: seenOutside(o.responseType, c) } : {}),
+      })),
+    );
     const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
     const explicit = written.filter((o) => {

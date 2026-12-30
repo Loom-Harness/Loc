@@ -207,7 +207,8 @@ export function provesWriteOf(stmts: readonly StmtIR[], shared: string): boolean
     walkStmtsDeep(stmt, (s) => {
       if (s.kind !== "requires") return;
       walkExprDeep(s.expr, (x) => {
-        if (x.kind === "exists" && x.aggregate === shared && x.forWrite) proved = true;
+        if (x.kind === "exists" && x.context === undefined && x.aggregate === shared && x.forWrite)
+          proved = true;
       });
     });
   }
