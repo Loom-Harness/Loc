@@ -93,13 +93,13 @@ describe("node — one stamp helper pair per aggregate", () => {
     const files = await build("node");
     const helper = find(files, /platform\/audit-stamp\.ts$/);
     const ticketInsert = block(helper, "export function stampInsertTicket");
-    expect(ticketInsert).toContain("(row: T, aggregate: Ticket, by?: StampedBy): T {");
+    expect(ticketInsert).toContain("(row: T, aggregate: Ticket, by: StampedBy): T {");
     expect(ticketInsert).toContain("aggregate.slaHours()");
     expect(helper).not.toContain("this.");
     expect(helper).toContain('import type { Ticket } from "../support/ticket";');
     // The update helper has no self-reading stamp, so it takes no instance.
     expect(block(helper, "export function stampUpdateTicket")).toContain(
-      "(row: T, by?: StampedBy): Partial<T> {",
+      "(row: T, by: StampedBy): Partial<T> {",
     );
 
     const ticketRepo = find(files, /\/ticket\.repository\.ts$/);

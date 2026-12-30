@@ -88,8 +88,8 @@ describe("node embedded capability filter (DEBT-02 slice 2)", () => {
 // (`filter this.tenantId == currentUser.tenantId`) on a `shape: embedded`
 // aggregate (node).  The embedded root scalars are real columns, so the
 // principal predicate reuses the relational-principal path: every embedded
-// root read AND-s `eq(schema.<agg>.tenantId, requireCurrentUser().tenantId)`,
-// and the repository imports `requireCurrentUser` from `../platform/auth/middleware`.
+// root read AND-s `eq(schema.<agg>.tenantId, whose(use).tenantId)`,
+// the user of the caller the read names.
 // Previously gated by `loom.context-filter-no-principal`; the system needs a
 // `user {}` block AND `auth: required`.
 // ---------------------------------------------------------------------------
@@ -130,11 +130,9 @@ async function principalRepo(): Promise<string> {
 }
 
 describe("node embedded principal (tenancy) capability filter (DEBT-02 Slice A)", () => {
-  it("the scope helper imports requireCurrentUser from the auth middleware; the repository does not", async () => {
+  it("neither the scope helper nor the repository asks the frame who the caller is", async () => {
     const files = await generateSystemFiles(withPlurals(PRINCIPAL_SOURCE));
-    expect(nodeFile(files, "api/db/read-scopes.ts")).toContain(
-      'import { requireCurrentUser } from "../platform/auth/middleware"',
-    );
+    expect(nodeFile(files, "api/db/read-scopes.ts")).not.toContain("requireCurrentUser");
     expect(await principalRepo()).not.toContain("requireCurrentUser");
   });
 
