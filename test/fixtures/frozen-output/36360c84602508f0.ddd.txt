@@ -5,14 +5,26 @@
 system CanPermissionQuery {
   subdomain Sales {
     context Ordering has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud {
+      aggregate Order is optimisticallyConcurrent {
         code: string
-        immutable carrier: string = ""
-        immutable shipped: bool = false
+        carrier: string = ""
+        shipped: bool = false
         operation ship(c: string) requires c != code when not shipped {
           carrier := c
           shipped := true
         }
+
+        operation update(code: string) {
+          patch(code)
+        }
+
+        create(code: string, carrier: string, shipped: bool) {
+          code := code
+          carrier := carrier
+          shipped := shipped
+        }
+
+        destroy {}
       }
 
       query CanShipOrder { id: Order id  carrier: string }

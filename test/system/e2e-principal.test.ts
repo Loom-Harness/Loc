@@ -15,10 +15,11 @@ system H {
   auth { provider: keycloak  enforcement: opt }
   subdomain S {
     context Desk has handlers {
-      aggregate Ticket is optimisticallyConcurrent, has crud {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
         note: string mask unless currentUser.roles.contains(admin)
-        immutable status: string
+        status: string = "open"
+        create(title: string, note: string) { title := title  note := note }
         operation close() requires currentUser.role == agent {
           status := "closed"
         }
@@ -31,13 +32,13 @@ system H {
   deployable d { platform: node  contexts: [Desk]  resources: [st]  serves: A  port: 4000  auth: required }
 
   test e2e "an admin agent reads the note" against d as { role: "agent", roles: ["admin"] } {
-    let t = A.createTicket(title: "printer", note: "pw", status: "open")
+    let t = A.createTicket(title: "printer", note: "pw")
     let r = A.getTicketById(id: t.id)
     expect(r.note).toBe("pw")
   }
 
   test e2e "a viewer sees the note redacted and cannot close" against d as { role: "agent", roles: ["admin"] } {
-    let t = A.createTicket(title: "printer", note: "pw", status: "open")
+    let t = A.createTicket(title: "printer", note: "pw")
     as { role: "viewer", roles: [] }
     let r = A.getTicketById(id: t.id)
     expect(r.note).toBeNull()
@@ -45,7 +46,7 @@ system H {
   }
 
   test e2e "the env principal" against d {
-    let t = A.createTicket(title: "printer", note: "pw", status: "open")
+    let t = A.createTicket(title: "printer", note: "pw")
   }
 }
 language Domain { term Ticket { plural: Tickets } }

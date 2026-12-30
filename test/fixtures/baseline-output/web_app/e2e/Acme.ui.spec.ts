@@ -11,7 +11,7 @@ test("create then confirm an order via UI", async ({ page }) => {
   const prod = await newProduct.submit();
   const orderList = await new OrderListPage(page).goto();
   const newOrder = await orderList.create();
-  await newOrder.fill({ customerId: "cust-ui", status: "Draft", placedAt: "2024-01-01T00:00" });
+  await newOrder.fill({ customerId: "cust-ui", placedAt: "2024-01-01T00:00" });
   const ord = await newOrder.submit();
   await (await new OrderDetailPage(page, ord.id).goto()).addLine({ productId: prod.id, qty: 3 });
   await (await new OrderDetailPage(page, ord.id).goto()).confirm();

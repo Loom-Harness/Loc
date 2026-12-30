@@ -11,13 +11,24 @@ system DeadLetterSys {
     tenancy using Organization
     permissions { shop, opsRead, opsRetry }
     context Orders has handlers {
-      aggregate Gate is tenantOwned, optimisticallyConcurrent has crud {
+      aggregate Gate is tenantOwned, optimisticallyConcurrent {
         open: bool
-        immutable passed: int
+        passed: int
         operation pass() {
           precondition open
           passed := passed + 1
         }
+
+        operation update(open: bool) {
+          patch(open)
+        }
+
+        create(open: bool, passed: int) {
+          open := open
+          passed := passed
+        }
+
+        destroy {}
       }
       aggregate Order is tenantOwned, optimisticallyConcurrent has crud {
         gate: Gate id

@@ -796,15 +796,26 @@ bypass, not only an authorization one.  `has crud(requires: <Policy>)` does
 not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
-**The fix is on the field, not the gate** — mark it `immutable`:
+**The fix is to leave `has crud`**, which is for a record without a lifecycle.  Write the
+aggregate's own `create` and `update`, leave the field out of both, and give it a default (or set
+it in the body of the `create`):
 
 ```ddd
-  immutable status: ClaimStatus
+aggregate Claim is optimisticallyConcurrent {
+  status: ClaimStatus = UnderReview
+  description: string
+  create(description: string) { description := description }
+  operation update(description: string) { patch(description) }
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
+    precondition status == UnderReview
+    status := Approved
+  }
+}
 ```
 
-`immutable` is a *wire* constraint (read ✓ / create ✓ / update ✗), so the
-generic update loses the field while `approve()` keeps assigning it; see
-[Domain modeling § Access modifiers](language-reference/03-domain-modeling.md#access-modifiers).
+`immutable` is not the fix: such a field is given once, at creation, and `approve()` could not
+assign it (`loom.assign-to-immutable`); see
+[Domain modeling § A field that only an operation moves](language-reference/03-domain-modeling.md#a-field-that-only-an-operation-moves).
 Loom flags the shape for you: a field that a gated operation assigns AND
 `crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error). "Gated" is any of three
@@ -815,11 +826,6 @@ shapes, because the bypass is the same for each:
 | `requires` | `operation approve() { requires … ; status := Approved }` | skips the 403 gate (and any `precondition`) |
 | `when` | `operation close() when status == Resolved { status := Closed }` | skips the 409 state gate — no auth involved |
 | `precondition` reading the field (and no parameter) | `operation resolve() { precondition status == Open; status := Resolved }` | skips the 422 transition check |
-
-`immutable` closes the update half only: the field stays on the `create` input,
-so a client can still start an instance in any state. For a state field with a
-default, `managed` (`managed status: TicketStatus = New`) closes both — the
-warning says so for the `when`/`precondition` shapes.
 
 #### Header `requires` clause (authorization.md §11.3)
 

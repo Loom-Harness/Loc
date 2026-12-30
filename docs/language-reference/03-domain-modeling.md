@@ -701,7 +701,7 @@ Every field carries an access modifier governing its role across three shapes: t
 | Modifier | Read (response) | Create input | Update wire | Stored |
 |---|---|---|---|---|
 | `editable` *(default)* | ✓ | ✓ | ✓ | ✓ |
-| `immutable` | ✓ | ✓ | ✗ (off the update input) | ✓ |
+| `immutable` | ✓ | ✓ | ✗ (nothing changes it) | ✓ |
 | `managed` | ✓ | ✗ (server seeds) | ✗ | ✓ |
 | `token` | ✓ | ✗ | ✗ (never a value the client sets) | ✓ |
 | `internal` | ✗ (never via API) | ✗ | ✗ | ✓ (projections may read) |
@@ -796,53 +796,77 @@ A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
 (`loom.unchecked-position`); a frozen target refuses it
 (`loom.target-frozen-unsupported`).
 
-**Every ✗ above is a WIRE fact.** `immutable` reads "absent from the update
-input", *not* "never changes" — nothing stops a domain operation from assigning
-an `immutable` field, on any backend. That makes it the modifier for a field
-whose only legitimate writer is a guarded operation, which is otherwise easy to
-miss: an author who wants "only `approve()` may move this" will not reach for a
-word that says the field never changes.
+### `immutable` — given once
+
+An `immutable` field gets its value when the aggregate or the part is made, and nothing changes it
+afterwards. Its `create` may set it, by a parameter or in the body, and so may a `stamp onCreate`.
+Every later assignment is an error (`loom.assign-to-immutable`): in an operation, `internal` and
+`private` ones included, in an operation of a part, through a path (`line.sku := s`), by `+=` or
+`-=`, in a `stamp onUpdate`, and in an `apply` of an event an operation raises. An `immutable`
+field without a value stays without one.
 
 ```ddd
-aggregate Claim is optimisticallyConcurrent, has crud {
-  immutable status: ClaimStatus          // off the generic update's input …
+aggregate Order {
+  immutable number: string
+  status: OrderStatus = Draft
+  create(number: string) { number := number }
+  operation submit() when status == Draft { status := Submitted }
+  operation renumber(n: string) { number := n }     // error: loom.assign-to-immutable
+}
+```
+
+```ts
+// generated (node), order.ts: only the factory writes `number`
+public submit(): void {
+  if (!(this._status === OrderStatus.Draft)) throw new DisallowedError(/* … */);
+  this._status = OrderStatus.Submitted;
+}
+```
+
+An `extern` body is hand-written code, which the compiler does not read: keep the rule there
+yourself.
+
+### A field that only an operation moves
+
+A `status` that only `approve()` may move is a plain field. What keeps a client from setting it
+directly is that no `create` or `update` takes it, so the aggregate writes those itself and does
+not say `has crud`, which is for a record without a lifecycle:
+
+```ddd
+aggregate Claim is optimisticallyConcurrent {
+  status: ClaimStatus = UnderReview
   description: string
+  create(description: string) { description := description }
+  operation update(description: string) { patch(description) }
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
-    status := Approved                   // … but this still assigns it
+    status := Approved
   }
 }
 ```
 
 ```ts
-// generated: api/<context>/claim.ts (node; the other four backends are the same shape)
+// generated (node), claim.ts
 public approve(): void {
   if (!(this._status === ClaimStatus.UnderReview)) throw new DomainError("Business rule violated");
-  this._status = ClaimStatus.Approved;       // immutable ≠ unassignable
+  this._status = ClaimStatus.Approved;
 }
-public update(description: string): void {   // `status` is GONE from the update surface
+public update(description: string): void {   // takes no `status`
   this._description = description;
 }
 ```
 
-Drop the modifier and `status` is a writable update field like any other, so
-`POST /claims/{id}/update {"status":"Approved"}` sets it at whatever gate the
-*update* carries — skipping both the `requires` on `approve()` and its
-`precondition`. The compiler does not decide this for you (a field with no
-modifier is *declared* `editable`), but it flags the case: the warning
-`loom.update-gate-suggestion` names the field, the gated operation, and this
-remedy. It fires for any gate on the operation — `requires`, a `when` state
-gate, or a `precondition` reading the field and no parameter — so a `when`-only state machine
-with no auth is caught too, and for those it adds that `managed = <default>`
-keeps the field off `create` as well. A field that only the generic update
-writes never fires it, nor does a `precondition` over other fields or one that
-compares the field with a parameter. `has crud(requires: <Policy>)` does not
-close the bypass: that gate is the same on create, update and destroy, and the
-update still writes every field.
+With `has crud` on the same aggregate, `POST /claims/{id}/update {"status":"Approved"}` would set
+the field at whatever gate the *update* carries, skipping both the `requires` on `approve()` and
+its `precondition`. The warning `loom.update-gate-suggestion` names the field and the gated
+operation. It fires for any gate on the operation — `requires`, a `when` state gate, or a
+`precondition` reading the field and no parameter, also through a `function` or a `derived` of the
+aggregate — so a `when`-only state machine with no auth is caught too. A field that only the
+generic update writes never fires it, nor does a `precondition` over other fields or one that
+compares the field with a parameter. `has crud(requires: <Policy>)` does not close the bypass:
+that gate is the same on create, update and destroy, and the update still writes every field.
 
-`immutable` closes the update half only: a client can still send `status` to
-`create`. When every instance must start at the default, mark the field
-`managed`, which leaves it off both inputs while operations still assign it:
+A `managed` field is off both inputs while operations still assign it:
 
 ```ddd
 managed status: TicketStatus = New

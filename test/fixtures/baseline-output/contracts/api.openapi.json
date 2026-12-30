@@ -1562,9 +1562,6 @@
           "customerId": {
             "type": "string"
           },
-          "status": {
-            "$ref": "#/components/schemas/OrderStatus"
-          },
           "placedAt": {
             "type": "string",
             "format": "date-time"
@@ -1572,7 +1569,6 @@
         },
         "required": [
           "customerId",
-          "status",
           "placedAt"
         ]
       },
@@ -2132,9 +2128,6 @@
         "properties": {
           "customerId": {
             "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/OrderStatus"
           },
           "placedAt": {
             "type": "string",

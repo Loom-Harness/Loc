@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import type { Page, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { CreateOrderRequest, AddLineRequest, UpdateOrderRequest, OrderResponse } from "../../src/api/order";
+import type { CreateOrderRequest, UpdateOrderRequest, AddLineRequest, OrderResponse } from "../../src/api/order";
 
 export class OrderListPage {
   static readonly url = "/orders";
@@ -57,15 +57,6 @@ export class OrderNewPage {
         await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
       }
     }
-    if (input.status !== undefined) {
-      {
-        const select = this.page.getByTestId("orders-new-input-status");
-        await select.click();
-        const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
-        await listbox.waitFor({ state: "visible" });
-        await listbox.getByRole("option", { name: input.status!, exact: true }).click();
-      }
-    }
     if (input.placedAt !== undefined) {
       {
         const field = this.page.getByTestId("orders-new-input-placedAt");
@@ -115,6 +106,30 @@ export class OrderDetailPage {
     return this.page.getByTestId("orders-detail-lines").locator("tbody tr");
   }
 
+  /** update — opens the modal, fills the form, submits. */
+  async update(input: UpdateOrderRequest): Promise<this> {
+    await this.page.getByTestId("orders-op-update").click();
+    await this.page.getByTestId("orders-op-update-form").waitFor();
+    if (input.customerId !== undefined) {
+      {
+        const field = this.page.getByTestId("orders-op-update-input-customerId");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
+      }
+    }
+    if (input.placedAt !== undefined) {
+      {
+        const field = this.page.getByTestId("orders-op-update-input-placedAt");
+        const textInput = this.page.locator("input, textarea");
+        await field.locator(textInput).or(field.and(textInput)).first().fill(input.placedAt!.slice(0, 16));
+      }
+    }
+    await this.page.getByTestId("orders-op-update-submit").click();
+    await this.page.getByTestId("orders-op-update-form").waitFor({ state: "detached" });
+    await this.page.waitForLoadState("networkidle");
+    return this;
+  }
+
   /** addLine — opens the modal, fills the form, submits. */
   async addLine(input: AddLineRequest): Promise<this> {
     await this.page.getByTestId("orders-op-addLine").click();
@@ -145,39 +160,6 @@ export class OrderDetailPage {
     await this.page.getByTestId("orders-op-confirm").click();
     await this.page.getByTestId("orders-op-confirm-submit").click();
     await this.page.getByTestId("orders-op-confirm-form").waitFor({ state: "detached" });
-    await this.page.waitForLoadState("networkidle");
-    return this;
-  }
-
-  /** update — opens the modal, fills the form, submits. */
-  async update(input: UpdateOrderRequest): Promise<this> {
-    await this.page.getByTestId("orders-op-update").click();
-    await this.page.getByTestId("orders-op-update-form").waitFor();
-    if (input.customerId !== undefined) {
-      {
-        const field = this.page.getByTestId("orders-op-update-input-customerId");
-        const textInput = this.page.locator("input, textarea");
-        await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
-      }
-    }
-    if (input.status !== undefined) {
-      {
-        const select = this.page.getByTestId("orders-op-update-input-status");
-        await select.click();
-        const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
-        await listbox.waitFor({ state: "visible" });
-        await listbox.getByRole("option", { name: input.status!, exact: true }).click();
-      }
-    }
-    if (input.placedAt !== undefined) {
-      {
-        const field = this.page.getByTestId("orders-op-update-input-placedAt");
-        const textInput = this.page.locator("input, textarea");
-        await field.locator(textInput).or(field.and(textInput)).first().fill(input.placedAt!.slice(0, 16));
-      }
-    }
-    await this.page.getByTestId("orders-op-update-submit").click();
-    await this.page.getByTestId("orders-op-update-form").waitFor({ state: "detached" });
     await this.page.waitForLoadState("networkidle");
     return this;
   }
