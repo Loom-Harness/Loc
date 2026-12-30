@@ -11,9 +11,9 @@ system Desk {
       aggregate Slip is attributed, optimisticallyConcurrent {
         label: string
         sum: money
-        create(label: string, sum: money) requires currentUser.role == clerk || currentUser.role == chief { }
+        create(label: string, sum: money) requires currentUser.role == clerk or currentUser.role == chief { }
         operation relabel(to: string) { label := to }
-        operation pay(n: money): money requires currentUser.role == chief && label != "held" {
+        operation pay(n: money): money requires currentUser.role == chief and label != "held" {
           sum := sum - n
           return sum
         }

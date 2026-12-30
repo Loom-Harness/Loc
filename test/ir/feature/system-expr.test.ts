@@ -199,7 +199,7 @@ describe("structured expression editor — model", () => {
     const tree = seedExpr(
       slotExpr(
         parse(
-          `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
+          `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" and this.status == Draft } } }`,
         ),
         { kind: "invariant", owner: "Order", index: 0 },
       )!,
@@ -434,7 +434,7 @@ describe("structured expression editor — type-directed member candidates", () 
 
   it("types a `this`-rooted receiver in an invariant", async () => {
     const m = await memberCandidates(
-      `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" && this.status == Draft } } }`,
+      `system S { context C { enum Status { Draft, Done } aggregate Order is optimisticallyConcurrent { customerId: string  status: Status  invariant this.customerId != "" and this.status == Draft } } }`,
       { kind: "invariant", owner: "Order", index: 0 },
     );
     expect(m.get("LL")).toEqual(expect.arrayContaining(["customerId", "status", "id"]));
@@ -538,7 +538,7 @@ describe("structured expression editor — match-arm enum-case picker", () => {
       enum OrderStatus { Draft, Confirmed }
       aggregate Order is optimisticallyConcurrent { qty: int  status: OrderStatus
         derived label: string = match {
-          qty > 0 && status == Confirmed => "yes"
+          qty > 0 and status == Confirmed => "yes"
           else => "no"
         } } } }`;
     const m = await enumPickerCandidates(src, { kind: "derived", owner: "Order", name: "label" });

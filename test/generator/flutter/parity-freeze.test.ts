@@ -38,7 +38,7 @@ system Par {
     page Home {
       route: "/"
       state { lines: LineItem[]  q: string = ""  count: int = 0  notes: string = ""  secret: string = ""  stage: string = "a"  open: bool = false  receipt: File  sortKey: string = ""  sortDir: string = "asc"  pageNum: int = 1 }
-      action toggle() { open := !open }
+      action toggle() { open := not open }
       body: Container {
         Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Here" } },
         Toolbar { Heading { "H", level: 1 }, Button { "Toggle", onClick: toggle, icon: "check" } },

@@ -25,8 +25,8 @@ system S {
       operation bump() { age := age + 1 }
     }
     criterion Stale() of Ticket = this.age > 30
-    criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved
-    retrieval ResolvedOld() of Ticket { where this.status == Resolved && this.age > 90 }
+    criterion StaleResolved() of Ticket = this.age > 30 and this.status == Resolved
+    retrieval ResolvedOld() of Ticket { where this.status == Resolved and this.age > 90 }
     ${members}
   }}
   storage pg { type: postgres }

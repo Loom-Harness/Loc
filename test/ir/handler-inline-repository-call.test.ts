@@ -31,11 +31,11 @@ describe(CODE, () => {
   it.each([
     [
       "a `&&` right operand",
-      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 && Item.all(Big(q.n)).count > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 and Item.all(Big(q.n)).count > 0 }",
     ],
     [
       "a `||` right operand",
-      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 || Item.all(Big(q.n)).count > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return q.n > 0 or Item.all(Big(q.n)).count > 0 }",
     ],
     [
       "a `?:` branch",
@@ -66,7 +66,7 @@ describe(CODE, () => {
     ],
     [
       "a `&&` left operand",
-      "query Q { n: int }  queryHandler Q(q: Q): bool { return Item.all(Big(q.n)).count > 0 && q.n > 0 }",
+      "query Q { n: int }  queryHandler Q(q: Q): bool { return Item.all(Big(q.n)).count > 0 and q.n > 0 }",
     ],
     [
       "a nested read argument",

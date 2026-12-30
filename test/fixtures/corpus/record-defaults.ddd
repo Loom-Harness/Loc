@@ -26,11 +26,11 @@ system RecordDefaults {
       command Draft { n: int = 4  note: string?  at: datetime? }
       commandHandler Omitted(c: Omit): string {
         let d = Draft { }
-        return d.note == null && null == d.at && d.n == 4 ? d.note ?? "absent" : "present"
+        return d.note == null and null == d.at and d.n == 4 ? d.note ?? "absent" : "present"
       }
       commandHandler Given(c: Give): string {
         let d = Draft { n: c.n, note: "here" }
-        return d.note != null && d.n == c.n ? d.note ?? "absent" : "absent"
+        return d.note != null and d.n == c.n ? d.note ?? "absent" : "absent"
       }
       query Blank { }
       queryHandler Blank(q: Blank): Label { return Label { } }

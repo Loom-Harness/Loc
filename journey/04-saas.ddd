@@ -70,7 +70,7 @@ system Todo {
         derived display: string = name
 
         operation archive() requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.projectsArchive) {
+                or currentUser.permissions.contains(permissions.projectsArchive) {
           precondition archived == false
           archived := true
           emit ProjectArchived { project: id, at: now() }
@@ -102,7 +102,7 @@ system Todo {
         derived active: bool = status != Done
 
         operation complete() requires currentUser.role == admin
-                || currentUser.permissions.contains(permissions.tasksComplete) {
+                or currentUser.permissions.contains(permissions.tasksComplete) {
           precondition status != Done
           status := Done
           emit TaskCompleted { task: id, at: now() }
@@ -122,7 +122,7 @@ system Todo {
       criterion TasksByProject(projectId: Project id) of Task = this.project == projectId
 
       retrieval OpenByPriority(projectId: Project id) of Task {
-        where InProject(projectId) && this.status != Done
+        where InProject(projectId) and this.status != Done
         sort:  [priority desc]
       }
     }

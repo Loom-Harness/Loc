@@ -22,7 +22,7 @@ system MaskLookups {
         create(name: string, code: int) { name := name  code := code }
         operation enter(guess: int) requires exists Badge as b where b.code == guess { uses := uses + 1 }
         operation hint(guess: int) requires exposed(exists Badge as b where b.code == guess) { uses := uses + 1 }
-        operation pair(why: string) requires why != "" when exists Badge as b where b.code == this.code && b.id != this.id { uses := uses + 1 }
+        operation pair(why: string) requires why != "" when exists Badge as b where b.code == this.code and b.id != this.id { uses := uses + 1 }
         operation greet(to: string) requires exists Badge as b where b.name == to { uses := uses + 1 }
       }
       aggregate Locker is optimisticallyConcurrent {

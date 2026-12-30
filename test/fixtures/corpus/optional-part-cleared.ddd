@@ -9,7 +9,7 @@ system Registry {
         entity Warranty { until: string }
         derived until: string? = warranty != null ? warranty.until : null
         operation cover(until: string) { warranty := Warranty { until: until } }
-        operation claim() { precondition warranty != null && warranty.until != "void" }
+        operation claim() { precondition warranty != null and warranty.until != "void" }
         operation lapse() { warranty := null }
       }
     }

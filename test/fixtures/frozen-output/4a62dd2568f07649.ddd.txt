@@ -23,11 +23,11 @@ system CanScaffold {
           title := title
           owner := owner
         }
-        operation close(note: string) when !closed {
+        operation close(note: string) when not closed {
           closed := true
           resolution := note
         }
-        operation reassign(to: string) requires to != owner when !closed {
+        operation reassign(to: string) requires to != owner when not closed {
           owner := to
         }
 

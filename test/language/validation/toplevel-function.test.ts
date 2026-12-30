@@ -25,7 +25,7 @@ describe("validation — Phase B top-level function", () => {
       wrap(
         `function isBlank(s: string): bool = s.trim().length == 0
          function dbl(n: int): int = n * 2`,
-        `invariant !isBlank(customerName)
+        `invariant not isBlank(customerName)
          derived twice: int = dbl(quantity)`,
       ),
     );

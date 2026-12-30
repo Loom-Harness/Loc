@@ -18,7 +18,7 @@
 //      (this is exactly the `deep`-scope trap where `org_a` must not match
 //      `org_ab`, so the operator has to be delimiter-exact);
 //   2. wildcards are DATA — a prefix containing `%` matches literally, which a
-//      `LIKE <arg> || '%'` lowering would silently get wrong on every backend;
+//      `LIKE <arg> or '%'` lowering would silently get wrong on every backend;
 //   3. a shared prefix reaches the whole subtree.  (NOT the empty prefix: it
 //      never reaches the operator on .NET, whose query-param binder answers 422
 //      for `?prefix=` on a required `string` — see assertion 3.)
@@ -87,7 +87,7 @@ system PrefixFilter {
     // 2. Wildcards in the VALUE are data: `root%` matches only the row whose
     //    path literally starts with `root%`, never all five.  This is the
     //    assertion that distinguishes the shipped anchored-position lowering
-    //    (`strpos(col, $p) = 1`) from `col LIKE $p || '%'`.
+    //    (`strpos(col, $p) = 1`) from `col LIKE $p or '%'`.
     let pct = DocsApi.listDocsUnder(prefix: "root%")
     expect(pct.length).toBe(1)
 

@@ -84,7 +84,7 @@ describe("`Self id` anchored capability type (typed-capabilities.md)", () => {
 describe("capability membership (AggregateIR.capabilities)", () => {
   it("records every applied capability (with + implements, deduped + sorted)", async () => {
     const ir = await buildLoomModel(`
-      capability trashable { isDeleted: bool  filter !this.isDeleted }
+      capability trashable { isDeleted: bool  filter not this.isDeleted }
       system D { subdomain M { context C {
         aggregate Order is timestamped, attributed, trashable, optimisticallyConcurrent { subject: string }
         aggregate Doc is trashable, optimisticallyConcurrent { subject: string }
@@ -103,7 +103,7 @@ describe("capability membership (AggregateIR.capabilities)", () => {
 
   it("context-level `with <Cap>` records membership on every aggregate", async () => {
     const ir = await buildLoomModel(`
-      capability trashable { isDeleted: bool  filter !this.isDeleted }
+      capability trashable { isDeleted: bool  filter not this.isDeleted }
       system D { subdomain M {
         context C is trashable {
           aggregate Order is optimisticallyConcurrent { subject: string }

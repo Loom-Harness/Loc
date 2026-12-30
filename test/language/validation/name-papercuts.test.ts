@@ -27,7 +27,7 @@ describe("`matches` on a non-string receiver is the user's member", () => {
   aggregate Rule has crud {
     kind: Kind
     city: string
-    function matches(k: Kind, c: string): bool = kind == k && city == c
+    function matches(k: Kind, c: string): bool = kind == k and city == c
   }
   workflow pick {
     create(rid: Rule id, city: string): bool {

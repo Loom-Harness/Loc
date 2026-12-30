@@ -27,7 +27,7 @@ system CalledOperationGates {
 
         operation lift(to: int) requires currentUser.role == chief { total := to }
         operation small(to: int) requires to < 50 { size := to }
-        operation reopen() requires !open { open := true }
+        operation reopen() requires not open { open := true }
         private operation sign(note: string) requires currentUser.role == chief {
           by := currentUser.id
           log += note
@@ -49,7 +49,7 @@ system CalledOperationGates {
         operation takes(n: int): int { log += "takes"  return n > 0 ? taken(n) : 0 }
         operation close() { open := false  reopen() }
         operation unlessClosed(to: int): string {
-          if !open { return "closed" }
+          if not open { return "closed" }
           lift(to)
           return "lifted"
         }
@@ -58,7 +58,7 @@ system CalledOperationGates {
         // A gate sees the argument as the called body does: an `int` given for a `long`.
         operation notFive(k: long) requires k != 5 { seen := k }
         operation next(q: int) { let z = q + 1  notFive(z) }
-        operation maybeFive(k: long?) requires k == null || k != 5 { seen := k ?? 0 }
+        operation maybeFive(k: long?) requires k == null or k != 5 { seen := k ?? 0 }
         operation passOn(q: int) { maybeFive(q) }
 
         // So does a gate that looks a row up: an `int` against a `long` column, and the reverse.

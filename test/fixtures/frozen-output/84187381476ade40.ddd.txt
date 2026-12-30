@@ -12,7 +12,7 @@
       }
       component Panel(heading: string) {
         state { open: bool = false }
-        action toggle() { open := !open }
+        action toggle() { open := not open }
         body: Card { heading, Stack { Counter(label: "inner"), Button { "t", onClick: toggle } } }
       }
       page Home { route: "/" body: Heading { "WebApp", level: 1 } }

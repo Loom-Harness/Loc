@@ -25,7 +25,7 @@ system WorkflowCreateGate {
     context Desk has handlers, multitenancy {
       aggregate Grant is optimisticallyConcurrent {
         title: string
-        create(title: string) requires currentUser.role == hr || (currentUser.isSystem && title == "standing") {
+        create(title: string) requires currentUser.role == hr or (currentUser.isSystem and title == "standing") {
           title := title
         }
       }
@@ -38,7 +38,7 @@ system WorkflowCreateGate {
       }
       aggregate Receipt is optimisticallyConcurrent {
         title: string
-        create(title: string) requires currentUser.isSystem || currentUser.role == hr {
+        create(title: string) requires currentUser.isSystem or currentUser.role == hr {
           title := title
         }
       }
@@ -51,17 +51,17 @@ system WorkflowCreateGate {
         amount: int
         // Two gates that compare one claim to two literals.
         note: string? mask unless currentUser.role == clerk
-        operation spend(by: int) requires currentUser.role == hr && amount > 0 {
+        operation spend(by: int) requires currentUser.role == hr and amount > 0 {
           amount := amount - by
         }
         sponsor: string?
         owner: string?
         labels: string[]
-        operation label(labels: string[]) requires currentUser.role == hr && Tags.few(this.labels) {
+        operation label(labels: string[]) requires currentUser.role == hr and Tags.few(this.labels) {
           this.labels := labels
         }
         extras: string[]?
-        operation keep(extras: string[]?) requires currentUser.role == hr && this.extras == null {
+        operation keep(extras: string[]?) requires currentUser.role == hr and this.extras == null {
           this.extras := extras
         }
         operation assign(to: string) requires currentUser.role == hr { owner := to }

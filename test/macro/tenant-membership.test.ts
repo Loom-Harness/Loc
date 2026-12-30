@@ -53,28 +53,28 @@ const HAND = `
         managed invitedAt: datetime? = now()
         managed status: MemberStatus = MemberStatus.invited
         stamp onCreate { invitedAt := now() }
-        create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition emailMustBeGiven: email != null && email.matches("\\\\S")
-          precondition emailMustBeAnAddress: email == null || currentUser.isSystem || email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
+        create(email: string?, role: string) requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
+          precondition emailMustBeGiven: email != null and email.matches("\\\\S")
+          precondition emailMustBeAnAddress: email == null or currentUser.isSystem or email.matches("^[^@\\\\s]+@[^@\\\\s]+$")
           precondition roleMustBeDeclared: role.matches("^(admin)$")
           email := email
           role := role
           emit MemberInvited { member: id, email: email ?? "", role: role }
         }
-        operation changeRole(role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition status == MemberStatus.active || status == MemberStatus.invited
+        operation changeRole(role: string) requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
+          precondition status == MemberStatus.active or status == MemberStatus.invited
           precondition newRoleMustBeDeclared: role.matches("^(admin)$")
           role := role
         }
-        operation revoke() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
-          precondition status == MemberStatus.active || status == MemberStatus.invited
+        operation revoke() requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
+          precondition status == MemberStatus.active or status == MemberStatus.invited
           status := MemberStatus.revoked
         }
         operation leave() requires user == currentUser.id {
           precondition status == MemberStatus.active
           status := MemberStatus.left
         }
-        operation erase() requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
+        operation erase() requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
           name := ""
           email := null
           status := MemberStatus.erased
@@ -89,19 +89,19 @@ const HAND = `
       event MemberUserErased { erasure: MemberErasure id  user: string }
       event MemberEraseDue { user: string  tenant: Org id }
       criterion MemberOfUser(u: string) of Member = user == u
-      criterion ActiveMemberOfUser(u: string) of Member = user == u && status == MemberStatus.active
-      projection MyOrg requires !currentUser.isSystem {
+      criterion ActiveMemberOfUser(u: string) of Member = user == u and status == MemberStatus.active
+      projection MyOrg requires not currentUser.isSystem {
         tenant: Org id
         name: string?
         role: string
         from Member as m
-        where m.user == currentUser.id && m.status == active
+        where m.user == currentUser.id and m.status == active
         ignoring tenantOwned
         join Org as o on m.tenant
         select tenant = m.tenant, name = o.name, role = m.role
       }
       query MyMemberships { }
-      queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires !currentUser.isSystem {
+      queryHandler MyMemberships(query: MyMemberships): MyOrg[] requires not currentUser.isSystem {
         let result = MyOrg.all()
         return result
       }
@@ -346,8 +346,8 @@ system Mem {
       aggregate Org { name: string }
       aggregate Member is tenantOwned { }
       policy {
-        read Org requires !currentUser.isSystem
-        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        read Org requires not currentUser.isSystem
+        read Member requires currentUser.isSystem or currentUser.permissions.contains(membersManage)
       }
     }
   }
@@ -371,7 +371,7 @@ describe("`membership using` under denyByDefault", () => {
   // The job runs as the system principal, so a gate that refuses it would leave
   // the person's rows in place with nothing but a log line.
   it.each([
-    ["a read gate", "read Member requires currentUser.isSystem || ", "read Member requires "],
+    ["a read gate", "read Member requires currentUser.isSystem or ", "read Member requires "],
     [
       "an authored erase()",
       "aggregate Member is tenantOwned { }",

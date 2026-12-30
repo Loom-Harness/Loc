@@ -14,7 +14,7 @@ system Catalog {
         archived: bool
 
         // Soft-delete style scoping — must reach every read below.
-        filter !this.archived
+        filter not this.archived
 
         operation archive() { archived := true }
       }

@@ -221,7 +221,7 @@ system HeexShowcase {
         result: string = ""
       }
       action discard() { Basket.clear() }
-      action toggle() { editing := !editing }
+      action toggle() { editing := not editing }
       body: Container {
         Sticky { top: "0", Heading { "HEEx showcase", level: 3 } },
         Breadcrumbs { Anchor { "Home", to: "/" }, Text { "Board" } },

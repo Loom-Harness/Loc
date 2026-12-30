@@ -16,7 +16,7 @@ system CanWriteScope {
       aggregate Case has crud {
         title: string
         managed closed: bool = false
-        operation remark(text: string) when !closed { title := text }
+        operation remark(text: string) when not closed { title := text }
         operation close() { closed := true }
       }
       policy {

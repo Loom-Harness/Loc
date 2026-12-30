@@ -121,12 +121,12 @@ system EShop {
 
 
       // WORKAROUND: GET /items (v2) takes name, type and brand each OPTIONALLY.
-      // A criterion cannot test a parameter for null (`name == null || …` is
+      // A criterion cannot test a parameter for null (`name == null or …` is
       // loom.retrieval-where-not-queryable), so each combination is its own
       // read, as in the v1 routes.
       criterion ItemsByName(name: string) of CatalogItem = this.name.startsWith(name)
       criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
-        this.catalogType == type && this.catalogBrand == brand
+        this.catalogType == type and this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
       query GetItemsByName { name: string }
       queryHandler GetItemsByName(q: GetItemsByName): CatalogItem paged {
@@ -278,7 +278,7 @@ system EShop {
         // paymentToken only to raise OrderStartedDomainEvent; a create
         // parameter must be a stored field (loom.create-param-not-a-field), so
         // the PlaceOrder workflow raises OrderStarted instead.
-        create(address: Address, orderDate: datetime) requires currentUser.isSystem || currentUser.id != "" {
+        create(address: Address, orderDate: datetime) requires currentUser.isSystem or currentUser.id != "" {
         }
 
         // Order.AddOrderItem — a repeated product merges into its line.
@@ -350,7 +350,7 @@ system EShop {
           emit OrderShippedDomain { order: id }
         }
 
-        operation setCancelledStatus() when orderStatus != Paid && orderStatus != Shipped {
+        operation setCancelledStatus() when orderStatus != Paid and orderStatus != Shipped {
           orderStatus := Cancelled
           description := "The order was cancelled."
           emit OrderCancelledDomain { order: id }
@@ -397,7 +397,7 @@ system EShop {
       }
 
       // GracePeriodOrdersRepository's SQL: submitted and older than the grace period.
-      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff && this.orderStatus == Submitted
+      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff and this.orderStatus == Submitted
       retrieval DueForValidation(cutoff: datetime) of Order { where: GracePeriodElapsed(cutoff) }
 
       // ── domain events (in-process, internal to Ordering) ──
@@ -450,7 +450,7 @@ system EShop {
         create(cmd: CreateOrder) {
           precondition requestIdPresent: cmd.requestId.trim().length > 0
           precondition hasItems: cmd.items.count > 0
-          precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
+          precondition tokenLength: cmd.paymentToken.trim().length > 0 and cmd.paymentToken.length <= 200
           if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "CreateOrderCommand", time: now())
@@ -603,7 +603,7 @@ system EShop {
       workflow OnStockRejected {
         on(e: Catalog.OrderStockRejected) {
           let o = Order.get(e.orderId)
-          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
+          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => not c.hasStock).map(c => c.productId))
         }
       }
 
@@ -745,7 +745,7 @@ system EShop {
       criterion SubscriptionsOfType(t: WebhookType) of WebhookSubscription = this.type == t
       criterion SubscriptionsOfUser(u: string) of WebhookSubscription = this.userId == u
       criterion SubscriptionOfUser(sid: WebhookSubscription id, u: string) of WebhookSubscription =
-        this.id == sid && this.userId == u
+        this.id == sid and this.userId == u
 
       // GET /api/webhooks
       query ListSubscriptions { }

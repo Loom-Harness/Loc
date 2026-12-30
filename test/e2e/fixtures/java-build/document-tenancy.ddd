@@ -5,7 +5,7 @@
 // on every read.  The principal reference can't ride the static @SQLRestriction
 // either, so the document store injects a `CurrentUserAccessor` bean, binds
 // `var currentUser = currentUserAccessor.user();` and applies the fail-closed
-// `currentUser != null && (Objects.equals(x.tenantId(), currentUser.tenantId()))`
+// `currentUser != null and (Objects.equals(x.tenantId(), currentUser.tenantId()))`
 // in-app predicate to every read.  `auth: required` emits the
 // CurrentUserAccessor / User the accessor resolves through.  Previously gated by
 // `loom.context-filter-no-principal`.

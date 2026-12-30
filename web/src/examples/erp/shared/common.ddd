@@ -24,5 +24,5 @@ valueObject ContactInfo {
   email: string check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
   phone: string?
   invariant emailIsRequired: email.length > 0
-  invariant phoneMayContainOnlyDigitsSpacesAndSymbols: phone == null || phone.matches("^[-+0-9 ().]+$")
+  invariant phoneMayContainOnlyDigitsSpacesAndSymbols: phone == null or phone.matches("^[-+0-9 ().]+$")
 }

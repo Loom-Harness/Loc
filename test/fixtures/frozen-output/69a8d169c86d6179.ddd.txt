@@ -5,7 +5,7 @@ system Fixture {
     enum OrderStatus { Draft, Shipped, Cancelled }
     aggregate Order is optimisticallyConcurrent {
       status: OrderStatus
-      operation cancel() when this.status != Shipped && this.status != Cancelled {
+      operation cancel() when this.status != Shipped and this.status != Cancelled {
         status := Cancelled
       }
     }

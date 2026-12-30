@@ -36,7 +36,7 @@ system R {
       function rateIs(r: decimal): bool = r == rate
       function feeAbove(): bool = fee > money("0")
       operation charge() {
-        precondition fee == null || fee > money("0")
+        precondition fee == null or fee > money("0")
         subtotal := subtotal + money("1")
       }
     }
