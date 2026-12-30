@@ -78,10 +78,10 @@ describe("tenancy claim name — emitted principal reads follow the declaration"
 // The claim now rides the shared plan (`realtimeRoomPlan`), cased per backend.
 
 describe("realtime room key — the SSE backends read the DECLARED claim", () => {
-  it("node: the ambient + connect-time room keys read `orgId`", async () => {
+  it("node: the connect-time room key reads `orgId`, a frame's the event's origin", async () => {
     const rt = await emitted("node", /host\/realtime\.ts$/);
     expect(rt).toContain("type RoomPrincipal = { operatingTenant?: unknown; orgId?: unknown };");
-    expect(rt).toContain("const tenant = user?.operatingTenant ?? user?.orgId;");
+    expect(rt).toContain("(origin as EventOrigin | null)?.tenant");
     expect(rt).not.toContain("tenantId");
   });
 
