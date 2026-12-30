@@ -461,6 +461,19 @@ the cookie doesn't imply it (`platform/file-address.ts`):
 | `header "x-tenant"` | `/api/files/<key>?tenant=<tenant id>` |
 | `path "org"` | `/<tenant id>/api/files/<key>` |
 
+Which tenant that is:
+
+- For a file on a row of a tenant, the row's own. A handler that reads rows with
+  `ignoring tenantOwned`, or in a `with currentTenant` block, answers rows of tenants
+  the request doesn't work in.
+- For a file on a row that a policy lets other tenants read, the reader's: they open it
+  from where it is shared to.
+- For a value the handler has just saved, the one it was saved in.
+- For any other value, the request's.
+
+An address that is kept, in an event or a recorded change, names the tenant under
+`user.<claim>` as well, because others read it.
+
 The tenant in the address only names it: the caller still has to be a member. A
 caller admitted by a registry rung instead gets 400, because that entry needs a
 reason (`x-access-reason`) and a link can't send one.

@@ -477,7 +477,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    if (!facts) {",
       `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "    }",
-      `    Object.assign(file, { url: ${fileUrlExpr("file", o.contexts[0]!, `${T.stampedBy}(work.caller).currentUser`)}, contentType: facts.contentType, size: facts.size });`,
+      `    Object.assign(file, { url: ${o.contexts[0]!.linksNameTenant ? `${T.savedAddress}(file, ${T.stampedBy}(work.caller).currentUser?.operatingTenant)` : fileUrlExpr("file", o.contexts[0]!, "null")}, contentType: facts.contentType, size: facts.size });`,
       "    const name = shownFileName(own ? own.name : file.name);",
       "    if (name === undefined) delete file.name;",
       "    else file.name = name;",

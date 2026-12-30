@@ -148,7 +148,10 @@ async function load(): Promise<Store> {
       uploadExpired: async () => false,
       uploadCopied: async () => undefined,
     },
-    "../platform/file-address": { fileAddress: (key: string) => `/api/files/${key}` },
+    "../platform/file-address": {
+      fileAddress: ({ key }: { key: string }) => `/api/files/${key}`,
+      savedAddress: ({ key }: { key: string }) => `/api/files/${key}`,
+    },
     "../kernel/errors": { DomainError: class extends Error {} },
     "./ids": { DocId: (id: string) => id },
   };
