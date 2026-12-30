@@ -102,7 +102,8 @@ function recordOf(c: ExprIR, ctx: BoundedContextIR): ShareProof {
     return { ok: false, failure: { kind: "unanchored", record } };
   if (!parts.some((p) => addresses(p, isS)))
     return { ok: false, failure: { kind: "unaddressed", record } };
-  const agg = ctx.aggregates.find((a) => a.name === record);
+  // Another context's record is written by what that context routes.
+  const agg = e.context === undefined && ctx.aggregates.find((a) => a.name === record);
   if (!agg || !writtenOnlyByItsOrg(agg, ctx))
     return { ok: false, failure: { kind: "record-writable", record } };
   return { ok: true, records: [record] };

@@ -37,6 +37,7 @@ import {
 } from "../ir/util/declared-read-gates.js";
 import { eventKey, eventsByKey, heardKey } from "../ir/util/event-key.js";
 import { hasObservers } from "../ir/util/has-observers.js";
+import { quantifiedKey } from "../ir/util/home-of.js";
 import { collectIdTargets } from "../ir/util/id-targets.js";
 import { fieldMask } from "../ir/util/mask-of.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
@@ -468,12 +469,14 @@ function enteringRoutes(sys: SystemIR, contexts: readonly BoundedContextIR[]): E
  *  or a row rule asks about decides whose rows a caller has, so its rows shape
  *  answers by declaration. */
 function asksOf(ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): AskedRow[] {
-  const gated = new Set(contexts.flatMap((c) => c.policyReadGates.map((g) => g.aggregate)));
-  for (const name of aggregatesAskedByScopes(contexts)) gated.delete(name);
+  const gated = new Set(
+    contexts.flatMap((c) => c.policyReadGates.map((g) => `${c.name}.${g.aggregate}`)),
+  );
+  for (const key of aggregatesAskedByScopes(contexts)) gated.delete(key);
   const out: AskedRow[] = [];
   const ask = (about: string, e: ExprIR): void => {
     if (e.kind === "paren" && e.exposed) return;
-    if (e.kind === "exists" && gated.has(e.aggregate)) {
+    if (e.kind === "exists" && gated.has(quantifiedKey(e, ctx.name))) {
       const terms = conjuncts(e.where).flatMap((c) => comparedColumn(c, e.binding));
       const equal = terms.flatMap((t) => (t.about ? [{ asked: t.asked, about: t.about }] : []));
       const sent = terms.flatMap((t) => (t.about ? [] : [t.asked]));

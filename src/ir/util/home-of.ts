@@ -15,6 +15,14 @@ export function homeOf<C extends Pick<BoundedContextIR, "name">>(
   return contexts.find((c) => c.name === ref.context);
 }
 
+/** The aggregate an `exists` in `here` reads a row of, by its context and its name.  A
+ *  lookup by the name alone finds a namesake, whose masks, gates and rules are not the
+ *  row's (`test/system/exists-name-census.test.ts`). */
+export const quantifiedKey = (
+  x: { readonly aggregate: string } & FromContext,
+  here: string,
+): string => `${x.context ?? here}.${x.aggregate}`;
+
 /** `type`, written in `home`, as a reader outside it names it: what `home` declares
  *  itself carries its context.  A root-level or built-in name is the same everywhere. */
 export function seenOutside(type: TypeIR, home: BoundedContextIR): TypeIR {

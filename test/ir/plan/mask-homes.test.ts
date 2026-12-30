@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import { homesOf } from "../../../src/ir/plan/mask-scope.js";
+import { shareProof } from "../../../src/ir/plan/share-record.js";
 import type { EnrichedBoundedContextIR } from "../../../src/ir/types/loom-ir.js";
+import { walkExprDeep } from "../../../src/ir/util/walk.js";
 import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../../_helpers/ir.js";
 
@@ -169,3 +171,23 @@ function bareForeign(ctx: EnrichedBoundedContextIR, all: EnrichedBoundedContextI
   visit(rest);
   return [...out];
 }
+
+describe("a rule through another context's share record", () => {
+  it("is not proven by the context's own record of that name", async () => {
+    const source = readFileSync(
+      path.resolve(__dirname, "../../fixtures/corpus/shareable.ddd"),
+      "utf8",
+    ).replaceAll("__PLATFORM__", "node");
+    const ctx = (await contextsOf(source)).find((c) => c.policyRowRules.length > 0)!;
+    const proven = ctx.policyRowRules.filter((r) => {
+      const proof = shareProof(r, ctx, undefined);
+      return proof.ok && proof.records.length > 0;
+    });
+    expect(proven.length).toBeGreaterThan(0);
+    const elsewhere = structuredClone(proven[0]!);
+    walkExprDeep(elsewhere.where, (e) => {
+      if (e.kind === "exists") e.context = "Elsewhere";
+    });
+    expect(shareProof(elsewhere, ctx, undefined).ok).toBe(false);
+  });
+});

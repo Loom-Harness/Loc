@@ -58,6 +58,7 @@ import {
 import { aggregateArg } from "../types/projection.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { caughtRecord } from "../util/caught-record.js";
+import { quantifiedKey } from "../util/home-of.js";
 import { inAppExists } from "../util/in-app-exists.js";
 import { fieldMask } from "../util/mask-of.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
@@ -295,7 +296,8 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
 function asked(e: ExprIR): string[] {
   const out: string[] = [];
   walkExprDeep(e, (n) => {
-    if (n.kind === "exists") out.push(n.aggregate);
+    if (n.kind === "exists")
+      out.push(n.context === undefined ? n.aggregate : quantifiedKey(n, n.context));
   });
   return out;
 }
@@ -713,7 +715,7 @@ export function existsReadGates(e: ExprIR | undefined, gates: ReadGates): Policy
     if (n.kind === "paren" && n.exposed) return;
     const gate =
       n.kind === "exists"
-        ? gates.get(n.context === undefined ? n.aggregate : `${n.context}.${n.aggregate}`)
+        ? gates.get(n.context === undefined ? n.aggregate : quantifiedKey(n, n.context))
         : undefined;
     if (gate) out.add(gate);
     walkExprChildren(n, { expr: visit });
