@@ -17,7 +17,7 @@
 //   * a body the compiler cannot read may write it: an `extern` operation of
 //     the aggregate, or an `extern` handler of its context;
 //   * a macro wrote its enum: generated code may write it (the
-//     sign-in makes a `tenantMembership` row `active`), and the author has no
+//     sign-in makes a member's row `active`), and the author has no
 //     place to add an operation;
 //   * its aggregate takes part in an inheritance, whose other members hold the
 //     field too.
@@ -144,10 +144,6 @@ function writesOf(loom: EnrichedLoomModel): Writes {
     fields.set(agg, own);
     own.set(field, [...(own.get(field) ?? []), value]);
   };
-  const byName = new Map<string, AggregateIR[]>();
-  for (const ctx of allContexts(loom))
-    for (const a of ctx.aggregates) byName.set(a.name, [...(byName.get(a.name) ?? []), a]);
-
   eachBody(loom, READS_ONLY, (b) => {
     // A page writes through a command, whose value arrives as a parameter.
     if (b.ui) return;
@@ -164,11 +160,11 @@ function writesOf(loom: EnrichedLoomModel): Writes {
       for (const s of b.stmts)
         walkWorkflowStmtsDeep(s, (x) => {
           if (x.kind !== "factory-let") return;
-          for (const a of byName.get(x.aggName) ?? [])
-            for (const f of x.fields) write(a, f.name, f.value);
+          const agg = b.context?.aggregates.find((a) => a.name === x.aggName);
+          if (agg) for (const f of x.fields) write(agg, f.name, f.value);
         });
   });
-  for (const agg of [...byName.values()].flat())
+  for (const agg of allContexts(loom).flatMap((c) => c.aggregates))
     for (const stamp of agg.contextStamps ?? [])
       for (const a of stamp.assignments) write(agg, a.field, a.value);
   return { produced, fields };
