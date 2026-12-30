@@ -22,7 +22,33 @@ Every aggregate body lowers through one shared `lowerStatement`, so an `operatio
 
 ## `operation` — a mutating method
 
-`[private] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out. The body's `{` ends a gate, so a ternary, `match`, lambda or `Name { … }` inside `requires` or `when` goes in parentheses.
+`[private | internal] operation name(params) [: ReturnType] [extern] [requires Gate] [when Guard] { body }`. A public method on the aggregate root that mutates `this`; `private operation` keeps it off the HTTP surface (callable only from another op via a bare `name(args)` call). The body runs, then the framework asserts invariants on the way out. The body's `{` ends a gate, so a ternary, `match`, lambda or `Name { … }` inside `requires` or `when` goes in parentheses.
+
+Who may call one has three levels:
+
+| Written | Its own aggregate | Workflows, listeners, timers, handlers | Requests |
+|---|---|---|---|
+| `operation x()` | ✓ | ✓ | ✓ |
+| `internal operation x()` | ✓ | ✓ | ✗ |
+| `private operation x()` | ✓ | ✗ | ✗ |
+
+An `internal` operation is one no client may start: marking an order paid, which only the payment listener does.
+
+```ddd
+aggregate Order is optimisticallyConcurrent {
+  status: Status = Open
+  internal operation markPaid(at: string) requires currentUser.isSystem { status := Paid }
+}
+workflow settling {
+  on(e: Settled) { send MarkPaid { id: e.order, at: e.at } }
+}
+```
+
+A `create` and a `destroy` take the word too: `internal create(code: string)` and `internal destroy { }` make a row only the context itself creates or removes. The api serves no `POST` or `DELETE` for it, and the scaffolded pages offer neither.
+
+`has handlers` writes its command and handler like any other's, so it can be sent, and its gates are judged for whoever runs it. `has routes` writes no route and no permission query for it, and it is in neither the OpenAPI document nor the frontend contract. A hand-written route (`loom.route-send-record`), a page call (`loom.api-call-unknown-operation`) and an api test (`loom.e2e-unknown-operation`) that name it are errors. To expose one on purpose, write a `commandHandler` of your own that calls it, with its own `requires`, and route that. The handler that `unfold` writes out of `has handlers` counts as your own too: `has routes` still writes no route for it, but a hand-written one compiles. `internal` takes no `rateLimited`, since that counts requests. The frozen targets refuse it (`loom.target-frozen-unsupported`).
+
+What a field's `mask unless`, a `unique` key and a part-typed parameter ask of an operation, they ask of an `internal` one too: a handler you route may call it and answer its caller with what it returns or refuses.
 
 ```ddd
 context Orders has handlers {
@@ -798,7 +824,7 @@ Refused:
 | `lines.get(id).change(q)` as a statement: a statement starts with a name and a path. Bind the part first: `let l = lines.get(id)  l.change(q)` | does not parse |
 | A call of the aggregate's own operations or functions, or of another part's, from a part operation | `loom.part-operation-call` |
 | `emit`: the aggregate's operation raises the event and names both (`emit LineClosed { order: id, line: l.id }`) | `loom.part-operation-emit` |
-| `private`, `extern`, `rateLimited` | `loom.callable-modifier-not-allowed-here` |
+| `private`, `internal`, `extern`, `rateLimited`: only the aggregate's own bodies call it, so there is no caller to choose | `loom.callable-modifier-not-allowed-here` |
 | On an event-sourced aggregate, whose parts change in `apply` | `loom.part-operation-event-sourced` |
 | On a frozen target | `loom.target-frozen-unsupported` |
 
@@ -1767,7 +1793,7 @@ Pick by *what the body must be allowed to touch*, not by what feels natural to w
 
 | Kind | Purpose | May mutate? | Transaction scope | Routed (HTTP)? | May call resources? | Emits events? | Minimal example |
 |---|---|---|---|---|---|---|---|
-| aggregate `operation` | A state change on one aggregate | `this` only | One aggregate save (its own request) | `POST /api/<aggs>/{id}/<op>`; none when `private` | No (`loom.resource-op-outside-workflow`) | Yes (`emit`) | `operation place() { status := Status.Placed }` |
+| aggregate `operation` | A state change on one aggregate | `this` only | One aggregate save (its own request) | `POST /api/<aggs>/{id}/<op>`; none when `private` or `internal` | No (`loom.resource-op-outside-workflow`) | Yes (`emit`) | `operation place() { status := Status.Placed }` |
 | aggregate `create` / `destroy` | Factory / terminator of the root | `create`: the new instance; `destroy`: nothing | One aggregate save | `POST /api/<aggs>` / `DELETE /api/<aggs>/{id}` | No | `create`: yes; `destroy`: no (its body is empty; the gate is in the header) | `create(total: int) { emit OrderPlaced { order: id } }` |
 | aggregate `apply` (`persistedAs: eventLog` only) | Pure fold of one emitted event into state | `this`; assignments and `let` only | None — runs when events are appended and replayed | No | No | No | `apply(e: OrderPlaced) { status := Status.Placed }` |
 | `function` (aggregate / entity / workflow / value object) | Reusable pure calculation | No | None | No | No | No | `function isDraft(): bool = status == Status.Draft` |
@@ -1842,24 +1868,24 @@ system Shop {
 }
 ```
 
-The modifiers each kind accepts (`private`, `extern`, `requires`, `when`) are in [the callable modifier surface](#the-callable-modifier-surface) below; the per-kind detail lives in [Workflows](13-workflows.md), [Domain services & seeds](23-domain-services-and-seeds.md), [Handler bodies](#handler-bodies--commandhandler--queryhandler) and [Actions](../actions.md).
+The modifiers each kind accepts (`private`, `internal`, `extern`, `requires`, `when`) are in [the callable modifier surface](#the-callable-modifier-surface) below; the per-kind detail lives in [Workflows](13-workflows.md), [Domain services & seeds](23-domain-services-and-seeds.md), [Handler bodies](#handler-bodies--commandhandler--queryhandler) and [Actions](../actions.md).
 
 ## The callable modifier surface
 
 A named body of statements runs in `operation`, `create`, `destroy`, `apply`, `function`, `commandHandler`, `queryHandler`, a `domainService` `operation`, a workflow's `create` / `on`, and a page `action`. One table (`CALLABLE_SITES`, `src/language/callable-sites.ts`) says which modifiers and clauses each takes. Writing one a site does not take is a diagnostic that names it. Header order:
 
 ```
-[private] <keyword> <name>(<params>) [: <ReturnType>] [extern] [requires <expr>] [when <expr>] [rateLimited(…)] { … }
+[private | internal] <keyword> <name>(<params>) [: <ReturnType>] [extern] [requires <expr>] [when <expr>] [rateLimited(…)] { … }
 ```
 
-| site | `private` | `extern` | `requires` | `when` | `rateLimited` |
-|---|---|---|---|---|---|
-| aggregate `operation` | yes | yes | yes | yes | yes |
-| `operation` of an `entity` part | — | — | yes | yes | — |
-| `create` / `destroy` | — | — | yes | — | — |
-| `commandHandler` / `queryHandler` | — | yes | yes | — | yes |
-| workflow `create` | — | — | yes | — | yes |
-| `apply`, `function`, `domainService` `operation`, workflow `on`, page `action` | — | — | — | — | — |
+| site | `private` | `internal` | `extern` | `requires` | `when` | `rateLimited` |
+|---|---|---|---|---|---|---|
+| aggregate `operation` | yes | yes | yes | yes | yes | yes |
+| `operation` of an `entity` part | — | — | — | yes | yes | — |
+| `create` / `destroy` | — | yes | — | yes | — | — |
+| `commandHandler` / `queryHandler` | — | — | yes | yes | — | yes |
+| workflow `create` | — | — | — | yes | — | yes |
+| `apply`, `function`, `domainService` `operation`, workflow `on`, page `action` | — | — | — | — | — | — |
 
 Anything outside a row is **`loom.callable-modifier-not-allowed-here`**, and the message says what the site *is* rather than only that the modifier is wrong:
 

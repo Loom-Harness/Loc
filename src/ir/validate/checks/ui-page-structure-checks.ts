@@ -22,6 +22,7 @@ import {
   WALKER_READ_PRIMITIVES,
   WALKER_SUB_PRIMITIVE_PARENTS,
 } from "../../../util/walker-primitive-names.js";
+import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
 import type {
   ActionIR,
@@ -36,7 +37,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { allHostBodies } from "../../util/bodies.js";
-import { canonicalDestroy, emitsRestCreate } from "../../util/canonical-lifecycle.js";
+import { emitsRestCreate } from "../../util/canonical-lifecycle.js";
 import { readableOperations, resolveAggregateRead } from "../../util/page-read.js";
 import type { PagedFindRoutes } from "../../util/paged-find-routes.js";
 import { typeLabel } from "../../util/type-label.js";
@@ -497,7 +498,7 @@ export function checkDestroyFormOf(
         });
         return;
       }
-      if (!canonicalDestroy(agg)) {
+      if (!emitsRestDestroy(agg)) {
         push(`no-destroy:${agg.name}`, {
           severity: "error",
           code: "loom.destroy-form-of-unresolved",
