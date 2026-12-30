@@ -25,7 +25,7 @@ const BLOCKS: Record<string, string> = {
   ChannelSource: "channelSource feed { for: Feed, use: bus }",
   Ui: 'ui Web { page Home { route: "/"  body: Stack { } } }',
   Deployable:
-    "deployable api { platform: node  contexts: [Orders]  dataSources: [orders]  channels: [feed]  serves: SalesApi  port: 3000  auth: required }",
+    "deployable api { platform: node  contexts: [Orders]  resources: [orders]  channels: [feed]  serves: SalesApi  port: 3000  auth: required }",
   TestE2E: 'test e2e "lists" against api { expect(SalesApi.listOrders().total).toBe(0) }',
 };
 

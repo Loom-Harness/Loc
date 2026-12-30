@@ -93,8 +93,8 @@ describe("source-level capabilities (hand-written, no macro)", () => {
         subdomain M { context C {
           aggregate Order is optimisticallyConcurrent {
             subject: string
-            isDeleted: bool internal
-            deletedAt: datetime? managed
+            internal isDeleted: bool
+            managed deletedAt: datetime?
             filter !this.isDeleted
           }
         }}

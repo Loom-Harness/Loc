@@ -52,7 +52,7 @@ system HandlerPagedRun {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

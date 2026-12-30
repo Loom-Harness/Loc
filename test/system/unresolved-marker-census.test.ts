@@ -81,7 +81,7 @@ system DashGap {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: SApi }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: SApi }
   deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
 }`);
 }

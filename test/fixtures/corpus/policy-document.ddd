@@ -106,7 +106,7 @@ system PolicyDocument {
   deployable d {
     platform: __PLATFORM__
     contexts: [Main, Registry]
-    dataSources: [mainState, registryState]
+    resources: [mainState, registryState]
     serves: MainApi
     port: 4000
     auth: required

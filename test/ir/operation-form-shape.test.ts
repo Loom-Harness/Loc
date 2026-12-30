@@ -19,7 +19,7 @@ system S {
   ui W { page P(id: Order id) { route: "/o/:id"  body: ${form} } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
 }
 language Domain { term Order { plural: Orders } }

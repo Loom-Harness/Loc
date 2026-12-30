@@ -44,7 +44,7 @@ const system = (platform: string, aggMods = "", gate = "") => `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: ${aggMods ? "eventLog" : "state"}, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;

@@ -37,7 +37,7 @@ system PartyDirectory {
   deployable api {
     platform: dotnet
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     port: 8080
     serves: RegistryApi
   }

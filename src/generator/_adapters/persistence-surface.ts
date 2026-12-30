@@ -31,7 +31,7 @@ export interface PersistenceAdapter {
   // The checks a capability declaration would claim to serve already live
   // elsewhere, against a different source of truth:
   //   - the per-`dataSource` kind↔storage check is `checkDataSource`
-  //     (language/validators/datasource.ts), driven by the sourceType registry
+  //     (language/validators/resource.ts), driven by the sourceType registry
   //     in `util/source-types.ts`;
   //   - the `shape: …` check is `validateSavingShapeSupport`, driven by
   //     `PLATFORM_SAVING_SHAPES` (util/platform-axes.ts), keyed by PLATFORM

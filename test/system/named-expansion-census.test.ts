@@ -152,7 +152,7 @@ system S {
       body: ${TABLE}
     }
   }
-  deployable be { platform: node contexts: [C] dataSources: [st] serves: none port: 3000 }
+  deployable be { platform: node contexts: [C] resources: [st] serves: none port: 3000 }
 }`);
     expect(added(model).map(label)).toEqual(["Repository TaskRepository"]);
   });

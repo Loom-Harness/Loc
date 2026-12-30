@@ -27,7 +27,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [Ordering] resources: [st] serves: A port: 4000 }
 }`;
 
 describe("route … send <Ctx>.<Record>", () => {

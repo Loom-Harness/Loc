@@ -52,9 +52,9 @@ system SharedStore {
   api CatalogApi has routes(of: Catalog)
   api OrdersApi has routes(of: Orders)
   api NotesApi has routes(of: Notes)
-  deployable writer { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
-  deployable reader { platform: python contexts: [Orders] serves: OrdersApi dataSources: [ordersState] port: 3002 }
-  deployable loner { platform: node contexts: [Notes] serves: NotesApi dataSources: [notesElsewhere] port: 3004 }
+  deployable writer { platform: node contexts: [Catalog] serves: CatalogApi resources: [catalogState] port: 3000 }
+  deployable reader { platform: python contexts: [Orders] serves: OrdersApi resources: [ordersState] port: 3002 }
+  deployable loner { platform: node contexts: [Notes] serves: NotesApi resources: [notesElsewhere] port: 3004 }
 }
 `;
 

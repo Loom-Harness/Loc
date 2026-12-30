@@ -41,7 +41,7 @@ system Gatekeeper {
     platform: node
     contexts: [Work]
     serves: OpsApi
-    dataSources: [jobState]
+    resources: [jobState]
     port: 8080
     auth: required
   }

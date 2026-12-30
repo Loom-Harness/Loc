@@ -24,7 +24,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(members: string): Promise<string[]> {
@@ -63,7 +63,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
 }`,
       { validate: true },
@@ -84,7 +84,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
 }`,
       { validate: true },
@@ -129,7 +129,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
 }`,
       { validate: true },

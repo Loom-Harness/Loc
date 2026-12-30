@@ -50,7 +50,7 @@ system Clinic {
       aggregate Visit ${p.visit ?? ""} has crud {
         patient: Patient id
         doctor: Doctor id
-        notes: string ${p.notes ?? "sensitive(phi) of patient"} ${MASK}
+        notes: string ${p.notes ?? "sensitive(phi)"} ${MASK}
         ${p.members ?? ""}
       }
       ${p.context ?? ""}
@@ -60,7 +60,7 @@ system Clinic {
   storage pg { type: postgres }
   resource st { for: Wards, kind: state, use: pg }
   ${p.tenancy ? "resource ds { for: Dir, kind: state, use: pg }" : ""}
-  deployable d { platform: ${platformSource(p.platform ?? "node")}  contexts: [Wards${p.tenancy ? ", Dir" : ""}]  dataSources: [st${p.tenancy ? ", ds" : ""}]  serves: A  port: 4000  auth: required ${p.tenancy ? " tenant: user.tenantId" : ""} }
+  deployable d { platform: ${platformSource(p.platform ?? "node")}  contexts: [Wards${p.tenancy ? ", Dir" : ""}]  resources: [st${p.tenancy ? ", ds" : ""}]  serves: A  port: 4000  auth: required ${p.tenancy ? " tenant: user.tenantId" : ""} }
 }
 language Domain { term Patient { plural: Patients } term Doctor { plural: Doctors } term Visit { plural: Visits } }`;
 
@@ -115,27 +115,16 @@ describe("read observers", () => {
   });
 
   it("a body reads the served row and no other", async () => {
-    const reading = (expr: string, on = "onRead") =>
-      codes({ members: `observe ${on} when ${expr} { ${RECORD} }` });
+    const reading = (expr: string) =>
+      codes({ members: `observe onRead when ${expr} { ${RECORD} }` });
     for (const e of [`this.notes == "x"`, `notes == "x"`, `persisted.notes == "x"`])
       expect(await reading(e), e).not.toEqual([]);
-    expect(await reading(`served.subjectId == "x"`)).toContain("loom.observe-read-body");
-    expect(await reading(`served.subjectId == "x"`, "onDisclose")).toEqual([]);
   });
 
   it("a body appends only where any observer may", async () => {
     expect(await codes({ members: `observe onRead { Doctor.create(name: "x") }` })).toContain(
       "loom.observe-body-effect",
     );
-  });
-});
-
-describe("whose data was disclosed", () => {
-  it("names a reference of the row, observed or not", async () => {
-    for (const f of ["notes", "nobody"])
-      expect(await codes({ notes: `sensitive(phi) of ${f}` }), f).toContain(
-        "loom.disclosure-subject-field",
-      );
   });
 });
 
@@ -154,7 +143,7 @@ describe("a disclosure no record can name", () => {
     }
   });
 
-  it("a part answered by itself, when it does not hold whom or what it is about", async () => {
+  it("a part inside a part answered by itself, which cannot name its aggregate", async () => {
     const alone = async (part: string, returns = "NoteLine", visit = ctx) =>
       (
         await errors({
@@ -168,22 +157,16 @@ describe("a disclosure no record can name", () => {
       )
         .filter((e) => e.code === UNNAMED)
         .map((e) => e.message);
-    const ofVisit = `text: string sensitive(phi) of patient ${MASK}`;
-    const [message] = await alone(ofVisit);
-    expect(message).toMatch(/Answer the Visit, or put the reference its `of` names on NoteLine/);
-    // The part holds the reference, or is about the row it belongs to.
-    expect(await alone(`about: Patient id  text: string sensitive(phi) of about ${MASK}`)).toEqual(
-      [],
-    );
-    expect(await alone(`text: string sensitive(phi) of this ${MASK}`)).toEqual([]);
-    // Nobody records the reads.
-    expect(await alone(ofVisit, "NoteLine", "")).toEqual([]);
+    const ofVisit = `text: string sensitive(phi) ${MASK}`;
+    expect(await alone(ofVisit)).toEqual([]);
     // A part inside a part cannot name the visit.
     const nested = "contains bits: Bit[] }  entity Bit { mark: string";
     expect((await alone(nested, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
     // Nor can one the visit holds too: its row does not say which of them it is in.
     const both = "contains bits: Bit[] }  contains loose: Bit[]  entity Bit { mark: string";
     expect((await alone(both, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
+    // Nobody records the reads.
+    expect(await alone(nested, "Bit", "")).toEqual([]);
   });
 
   it("a part answered by itself, off a row read across tenants", async () => {
@@ -238,7 +221,7 @@ describe("a disclosure no record can name", () => {
   });
 
   it("a dead letter's payload copied into an answer, not the letter itself", async () => {
-    const parked = (answer: string, text = `sensitive(phi) of this ${MASK}`) => `
+    const parked = (answer: string, text = `sensitive(phi) ${MASK}`) => `
       event Rung { visit: Visit id, text: string ${text} }
       channel Bells { carries: Rung  delivery: queue  retention: work }
       workflow Bell { visitId: Visit id  create(e: Rung) by e.visit { } }

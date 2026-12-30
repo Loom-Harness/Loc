@@ -46,7 +46,7 @@ system KeywordNamedMembers {
   api WordsApi has routes(of: Words)
   storage primary { type: postgres }
   resource lexiconState { for: Lexicon, kind: state, use: primary }
-  deployable d { platform: __PLATFORM__  contexts: [Lexicon]  dataSources: [lexiconState]  serves: WordsApi  port: 3000 }
+  deployable d { platform: __PLATFORM__  contexts: [Lexicon]  resources: [lexiconState]  serves: WordsApi  port: 3000 }
 }
 
 language Domain {

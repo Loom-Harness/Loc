@@ -47,7 +47,7 @@ function src(framework: "react" | "vue" | "svelte" | "angular" | "feliz", design
   deployable jhApp {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     hosts: Store
     port: 8081

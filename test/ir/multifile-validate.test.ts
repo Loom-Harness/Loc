@@ -145,7 +145,7 @@ describe("workspace-uniqueness validation (multi-file)", () => {
           subdomain M { }
           storage db { type: postgres }
           resource salesState { for: Sales, kind: state, use: db }
-          deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: none
+          deployable api { platform: node, contexts: [Sales], resources: [salesState], serves: none
 }
         }
       `,

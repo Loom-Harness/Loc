@@ -36,7 +36,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Orders, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Orders], dataSources: [orderState], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [orderState], serves: SalesApi, port: 3000 }
   ui Web { page P(id: string) { route: "/p/:id" body: ${body} } }
   deployable web { platform: web, design: ${design}, targets: api, ui: Web, port: 3001 }
 }

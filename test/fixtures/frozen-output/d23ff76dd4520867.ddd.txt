@@ -117,7 +117,7 @@ system PySales {
   deployable api {
     platform: python
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8000
   }

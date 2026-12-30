@@ -79,7 +79,7 @@ system FoldTenancy {
   deployable api {
     platform: node
     contexts: [Main, Registry]
-    dataSources: [mainState, mainLog, registryState]
+    resources: [mainState, mainLog, registryState]
     serves: MainApi
     port: 4000
     auth: required

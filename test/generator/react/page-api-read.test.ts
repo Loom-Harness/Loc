@@ -17,7 +17,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
-  deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  deployable svc { platform: node, contexts: [Sales], resources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
     page P${route.includes("/:id") ? "(id: Order id)" : ""} {
       route: "${route}"
@@ -87,7 +87,7 @@ const WRITE = (subject: string, route = "/orders/:id", state = "") =>
         body: Stack { Button { "Place", onClick: submit } }
       }
     }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 3000 }
+    deployable api { platform: node, contexts: [Ordering], resources: [orderingState], serves: SalesApi, port: 3000 }
     deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
   }
 `);
@@ -127,7 +127,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Sales, kind: state, use: primary }
-  deployable svc { platform: node, contexts: [Sales], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  deployable svc { platform: node, contexts: [Sales], resources: [orderState], serves: [SalesApi], port: 3000 }
   ui Web {
     page P(id: Order id) {
       route: "/p/:id"

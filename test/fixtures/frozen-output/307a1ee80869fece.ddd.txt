@@ -17,7 +17,7 @@ system PG {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable dj { platform: java, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable dj { platform: java, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 
 language Domain {

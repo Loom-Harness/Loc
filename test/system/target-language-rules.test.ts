@@ -136,7 +136,7 @@ const modelWith = (block: string, text: string): string => {
   api A has routes(of: D) { ${put("api")} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 ${put("dep")} }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 ${put("dep")} }
 }
 language Domain { term Order { plural: Orders } }`;
 };

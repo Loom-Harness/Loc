@@ -81,7 +81,7 @@ function sys(body: string, stateField = "total: int", resources = ""): string {
     deployable api {
       platform: node
       contexts: [Orders]
-      dataSources: [ordersState${resources ? ", orderFiles" : ""}]
+      resources: [ordersState${resources ? ", orderFiles" : ""}]
       serves: SalesApi
       port: 8080
     }

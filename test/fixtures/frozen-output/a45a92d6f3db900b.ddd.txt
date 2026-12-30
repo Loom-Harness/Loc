@@ -78,7 +78,7 @@ system ClaimReview {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Review]
-    dataSources: [reviewState]
+    resources: [reviewState]
     serves: ReviewApi
     port: 4000
   }

@@ -35,7 +35,7 @@ async function genPage(body: string, state = `state { pageNum: int = 1 }`) {
       }
       storage loomDb { type: postgres }
       resource ordersState { for: Orders, kind: state, use: loomDb, shape: { Customer: document } }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }
   `),

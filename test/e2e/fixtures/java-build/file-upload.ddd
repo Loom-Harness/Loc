@@ -26,7 +26,7 @@ system FileUploadSys {
   deployable fuApi {
     platform: java
     contexts: [Docs]
-    dataSources: [docState, docFiles]
+    resources: [docState, docFiles]
     serves: DocsApi
     port: 8080
   }

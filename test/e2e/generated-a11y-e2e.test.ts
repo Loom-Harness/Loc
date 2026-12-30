@@ -189,7 +189,7 @@ function staticSystem(profile: FrameworkProfile): string {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
-      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, resources: [ordersState], port: 3000 }
       deployable web { platform: ${profile.platform}${designClauseFor(profile.framework)}, targets: api, ui: WebApp, port: 3009 }
     }
   `;

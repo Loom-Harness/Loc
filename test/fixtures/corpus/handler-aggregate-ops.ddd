@@ -77,7 +77,7 @@ system HandlerAggregateOps {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: SalesApi
     port: 4000
   }

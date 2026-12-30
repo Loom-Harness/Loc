@@ -27,7 +27,7 @@ system ScaffoldHandlersMergePatch {
   deployable d {
     platform: python
     contexts: [Tracking]
-    dataSources: [trackingState]
+    resources: [trackingState]
     serves: TrackingApi
     port: 4000
   }

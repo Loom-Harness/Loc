@@ -30,7 +30,7 @@ system S {
   api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] resources: [st] serves: A port: 4000 }
 }`;
 
 const codes = async (src: string): Promise<string[]> =>
@@ -99,7 +99,7 @@ describe("built-in aggregates", () => {
   }
   api B has routes(of: N)
   resource et { for: E, kind: state, use: pg }
-  deployable e { platform: elixir design: coreComponents contexts: [E] dataSources: [et] serves: B port: 4001 }`,
+  deployable e { platform: elixir design: coreComponents contexts: [E] resources: [et] serves: B port: 4001 }`,
     });
     const files = await generateSystemFiles(src);
     const elixir = [...files].filter(

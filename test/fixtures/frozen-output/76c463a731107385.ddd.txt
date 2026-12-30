@@ -24,7 +24,7 @@ system Fixture {
   deployable app {
     platform: dotnet
     contexts: [Carts]
-    dataSources: [CartsState]
+    resources: [CartsState]
     serves: FixtureApi
   }
 }

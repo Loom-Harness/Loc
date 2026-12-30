@@ -70,7 +70,7 @@ ${members}
     platform: elixir
     design: coreComponents
     contexts: [Selling]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 4000
   }

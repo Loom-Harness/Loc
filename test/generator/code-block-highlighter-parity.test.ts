@@ -57,7 +57,7 @@ ${[
   )
   .join("")}  storage loomDb { type: postgres }
   resource snippetState { for: Snippets, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Snippets], dataSources: [snippetState], serves: SnippetsApi, port: 3000 }
+  deployable api { platform: node, contexts: [Snippets], resources: [snippetState], serves: SnippetsApi, port: 3000 }
   deployable webreact { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   deployable webvue { platform: web design: vuetify, targets: api, ui: WebVue, port: 3002 }
   deployable websvelte { platform: web design: shadcnSvelte, targets: api, ui: WebSvelte, port: 3003 }

@@ -25,7 +25,7 @@ system EMBREF {
   deployable embRefApi {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8082
   }

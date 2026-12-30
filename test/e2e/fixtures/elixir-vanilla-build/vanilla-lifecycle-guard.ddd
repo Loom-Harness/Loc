@@ -61,7 +61,7 @@ system LifecycleGuardUi {
     platform: elixir
     design: coreComponents
     contexts: [Warehouse]
-    dataSources: [warehouseState]
+    resources: [warehouseState]
     serves: WarehouseApi
     ui: Console
     port: 4000

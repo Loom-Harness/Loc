@@ -112,7 +112,7 @@ system ChangeThenRemove {
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts]
-    dataSources: [state]
+    resources: [state]
     serves: BankApi
     port: 4000
   }

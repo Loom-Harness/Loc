@@ -26,7 +26,7 @@ context Orders has handlers {
   deployable app {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [OrdersState]
+    resources: [OrdersState]
     serves: FixtureApi
   }
 }

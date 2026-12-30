@@ -30,7 +30,7 @@ system MultiFileStore {
   deployable api {
     platform: node
     contexts: [Products]
-    dataSources: [productsState]
+    resources: [productsState]
     port: 8080
     serves: CatalogApi
   }

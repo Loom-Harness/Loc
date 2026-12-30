@@ -66,7 +66,7 @@ system S {
   api ShopApi has routes(of: D)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable app { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 8080 }
+  deployable app { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 8080 }
 }
 `;
 

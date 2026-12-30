@@ -164,7 +164,7 @@ system LifecycleGuardScaffolded {
   deployable d {
     platform: __PLATFORM__
     contexts: [Warehouse]
-    dataSources: [warehouseState]
+    resources: [warehouseState]
     serves: WarehouseApi
     port: 4000
     auth: required

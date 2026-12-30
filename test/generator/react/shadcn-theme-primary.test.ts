@@ -18,7 +18,7 @@ system Shop {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has pages(of: [SalesApi]), home { }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: "shadcn@v4" targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;

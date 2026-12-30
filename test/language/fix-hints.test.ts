@@ -137,7 +137,7 @@ describe("fix-hints", () => {
   it("token-nullable: dropping '?' makes the token field non-optional (round-trip clean)", async () => {
     const TOK = `context Sales has handlers {
   aggregate Order {
-    etag: string? token
+    token etag: string?
     total: int
   }
 }`;
@@ -154,12 +154,12 @@ describe("fix-hints", () => {
     expect(hint?.fixHint?.patch).toMatchObject({
       op: "replace",
       target: "aggregate Sales.Order.etag",
-      source: "etag: string token",
+      source: "token etag: string",
     });
 
     const applied = await applyPatches(TOK, [hint?.fixHint?.patch as ModelPatch]);
     expect(applied.ok).toBe(true);
-    expect(applied.text).toContain("etag: string token");
+    expect(applied.text).toContain("token etag: string");
     // Re-validate: the token-nullable error is gone and it still parses.
     const { diagnostics: after, errors } = await parseString(applied.text);
     expect(after.some((d) => d.code === "loom.token-nullable")).toBe(false);
@@ -172,7 +172,7 @@ describe("fix-hints", () => {
   ui Web has pages(of: [ShopApi]), home {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [Sales] resources: [st] port: 3000   serves: none
 }
   deployable web {
     platform: web
@@ -217,7 +217,7 @@ describe("fix-hints", () => {
   ui Web { page P { route: "/" body: Stack { Text { SalesApi.listOrder().isLoading }, Text { AdminApi.listOrder().isLoading } } } }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] serves: [SalesApi, AdminApi] port: 3000 }
+  deployable api { platform: node contexts: [Sales] resources: [st] serves: [SalesApi, AdminApi] port: 3000 }
   deployable web { platform: web design: shadcn targets: api ${mount} port: 3001 }
 }`;
     const { doc, model, diagnostics } = await parseString(src);
@@ -243,7 +243,7 @@ describe("fix-hints", () => {
   ui Admin has pages(of: [ShopApi]), home {}
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [Sales] resources: [st] port: 3000   serves: none
 }
   deployable web { platform: web design: shadcn targets: api port: 3001 }
 }`;
@@ -353,7 +353,7 @@ describe("fix-hints", () => {
       }
     }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Admin port: 3001 }
 }
 `,
@@ -380,7 +380,7 @@ describe("fix-hints", () => {
       page Board(id: string) { route: "/b/:id" body: Text { id } }
     }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Admin port: 3001 }
 }
 `,

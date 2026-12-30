@@ -14,14 +14,14 @@ system S {
     workflow Watch {
       door: Door id
       since: datetime
-      code: string internal
+      internal code: string
       create(door: Door id, at: datetime): Watch { since := at  code := "k"  return this }
     }
   } }
   api Api ${api}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
 }
 language Domain { term Door { plural: Doors }  term Watch { plural: Watches } }
 `;

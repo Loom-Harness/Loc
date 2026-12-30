@@ -134,7 +134,7 @@ describe("a ui in a file of its own", () => {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   ${ui}
   deployable web { platform: web, design: shadcn, targets: api, ui: Web { SalesApi: api }, port: 3001 }
 }`;

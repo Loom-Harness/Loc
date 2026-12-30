@@ -55,7 +55,7 @@ system MatchExpr {
   deployable svc {
     platform: node
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 4000
   }

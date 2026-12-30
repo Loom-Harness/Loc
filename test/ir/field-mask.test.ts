@@ -28,7 +28,7 @@ const sys = (fieldClause: string, plat = "node") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(plat)}  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: ${platformSource(plat)}  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
 async function diags(fieldClause: string, plat = "node"): Promise<string[]> {
@@ -97,7 +97,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${plat}, contexts: [C], dataSources: [st], port: 8080, auth: required, serves: none }
+  deployable api { platform: ${plat}, contexts: [C], resources: [st], port: 8080, auth: required, serves: none }
 }`;
   async function sourceDiags(projection: string, plat?: string) {
     const { model } = await parseString(sourceSystem(projection, plat), { validate: false });
@@ -202,7 +202,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   ${resources}
-  deployable api { platform: ${platformSource(opts.plat ?? "node")}  contexts: ${hosted}  dataSources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required  serves: none }
+  deployable api { platform: ${platformSource(opts.plat ?? "node")}  contexts: ${hosted}  resources: [${opts.sibling ? "crm, st" : "st"}]  port: 8080  auth: required  serves: none }
 }`;
   };
 
@@ -281,7 +281,7 @@ describe("field mask — IR gates", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }`;
 
   async function foldDiags(emitFields: string) {
@@ -328,7 +328,7 @@ describe("field mask — provenance sink", () => {
       aggregate P has crud {
         salary: money mask unless currentUser.role == hr
         bonus: money
-        cost: money provenanced immutable ${costClause}
+        immutable cost: money provenanced ${costClause}
         ${extra}
         operation estimate(months: int) { ${body} }
       }
@@ -336,7 +336,7 @@ describe("field mask — provenance sink", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 8080 auth: required serves: none }
 }`;
   const leaks = async (src: string): Promise<boolean> => {
     const { model: ast } = await parseString(src, { validate: false });
@@ -389,7 +389,7 @@ describe("field mask — projection and workflow state", () => {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(plat)} contexts: [C] dataSources: [st] port: 8080 auth: required serves: none }
+  deployable api { platform: ${platformSource(plat)} contexts: [C] resources: [st] port: 8080 auth: required serves: none }
 }`;
   const column = (mask: string) => `projection Seen key: p {
         p: P id

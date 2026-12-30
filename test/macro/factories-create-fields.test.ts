@@ -35,14 +35,14 @@ async function aggregate(src: string, name: string): Promise<Aggregate> {
 describe("writableCreateFields — modifier filter", () => {
   it.each([
     ["editable", true, "subject: string"],
-    ["immutable", true, "slug: string immutable"],
-    ["secret", true, "pwd: string secret"],
-    ["managed", false, "createdAt: datetime managed"],
-    ["token", false, "rev: int token"],
-    ["internal", false, "flag: bool internal"],
+    ["immutable", true, "immutable slug: string"],
+    ["secret", true, "secret pwd: string"],
+    ["managed", false, "managed createdAt: datetime"],
+    ["token", false, "token rev: int"],
+    ["internal", false, "internal flag: bool"],
   ])("field with access %s is %s in create input", async (modifier, expectIncluded, decl) => {
     const agg = await aggregate(`aggregate A { ${decl} }`, "A");
-    const fieldName = decl.split(":")[0]!.trim();
+    const fieldName = decl.split(":")[0]!.trim().split(" ").at(-1)!;
     const includedNames = writableCreateFields(agg).map((f) => f.name);
     if (expectIncluded) {
       expect(includedNames, `${modifier} should be in create input`).toContain(fieldName);
@@ -57,11 +57,11 @@ describe("writableCreateFields — modifier filter", () => {
     const agg = await aggregate(
       `aggregate Post {
         subject: string
-        slug: string immutable
-        passwordHash: string secret
-        createdAt: datetime managed
-        rev: int token
-        flag: bool internal
+        immutable slug: string
+        secret passwordHash: string
+        managed createdAt: datetime
+        token rev: int
+        internal flag: bool
       }`,
       "Post",
     );

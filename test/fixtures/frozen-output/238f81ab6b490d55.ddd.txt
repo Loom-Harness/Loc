@@ -15,7 +15,7 @@ system InvApp {
     page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
   api SApi has routes(of: S)
-  deployable api { platform: node contexts: [C] dataSources: [cState] port: 3000  serves: SApi }
+  deployable api { platform: node contexts: [C] resources: [cState] port: 3000  serves: SApi }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 

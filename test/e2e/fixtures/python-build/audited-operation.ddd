@@ -30,7 +30,7 @@ system AuditSystem {
   deployable api {
     platform: python
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 8081
   }

@@ -13,7 +13,7 @@ system S {
   api X has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: X port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: X port: 4000 }
 }
 language Domain { term Note { plural: Notes } term Memo { plural: Memos } }`;
 

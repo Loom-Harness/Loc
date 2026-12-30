@@ -80,7 +80,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SApi has routes(of: Support)
-  deployable d { platform: node contexts: [Tickets] serves: SApi dataSources: [st] port: 4000 auth: required }
+  deployable d { platform: node contexts: [Tickets] serves: SApi resources: [st] port: 4000 auth: required }
 }`;
 
   it("boots through the start-up sequence that registers its verifier", async () => {

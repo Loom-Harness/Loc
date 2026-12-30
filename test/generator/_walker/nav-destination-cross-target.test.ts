@@ -45,7 +45,7 @@ const spaSystem = (target: string): string => {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: none }
     deployable web { platform: ${selfHosted ? target : "web"}${designClauseFor(target)}, targets: api, ui: Web, port: 3001 }
   }
 `);
@@ -69,7 +69,7 @@ const phoenixSystem = bindUiApis(`
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], resources: [cState], serves: DemoApi,
       ui: Web, port: 4000
     }
   }

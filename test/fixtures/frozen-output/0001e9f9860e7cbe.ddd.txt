@@ -31,7 +31,7 @@ system Demo {
   resource cState { for: C, kind: state, use: primary }
   resource cBlobs { for: C, kind: objectStore, use: blobs }
   deployable phoenixApp {
-    platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
+    platform: elixir design: coreComponents contexts: [C] resources: [cState, cBlobs] serves: CApi
     ui: Web port: 4000
   }
 }

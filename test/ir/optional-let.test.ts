@@ -54,7 +54,7 @@ system S {
   api A has routes(of: D) { route POST "/h/{e}/{oid}/{code}" send Sales.H }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Sales]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [Sales]  resources: [s]  serves: A  port: 3000 }
 }
 
 language Domain { term Customer { plural: Customers } term Order { plural: Orders } term W { plural: Ws } }

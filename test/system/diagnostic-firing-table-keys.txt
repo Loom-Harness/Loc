@@ -93,10 +93,6 @@ loom.crud-hard-delete
 loom.current-user-may-be-absent
 loom.current-user-needs-auth-ui
 loom.datagrid-paged-read
-loom.datasource-context-unlisted
-loom.datasource-duplicate
-loom.datasource-multiple-storages
-loom.datasource-several-databases-unsupported
 loom.default-deny-by-id-ungated
 loom.default-deny-es-create-ungateable
 loom.default-deny-list-ungated
@@ -444,6 +440,8 @@ loom.reserved-event-field
 loom.reserved-member-name
 loom.reserved-not-emitted
 loom.reserved-type-name
+loom.resource-context-unlisted
+loom.resource-duplicate
 loom.resource-kind-storage-mismatch
 loom.resource-knob-kind-mismatch
 loom.resource-knob-storage-mismatch
@@ -452,8 +450,10 @@ loom.resource-layout-not-state
 loom.resource-layout-on-event-sourced
 loom.resource-layout-unknown-aggregate
 loom.resource-missing-capability
+loom.resource-multiple-storages
 loom.resource-op-outside-workflow
 loom.resource-read-gate-placement
+loom.resource-several-databases-unsupported
 loom.retrieval-where-column-column
 loom.retrieval-where-unknown-field
 loom.return-error

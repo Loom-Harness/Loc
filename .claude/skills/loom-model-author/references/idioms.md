@@ -17,9 +17,9 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | Calling a factory as a statement: `Tenant.create(…)` | `let t = Tenant.create(…)` |
 | Domain events published by hand | `emit OrderSubmitted { order: id, … }` inside the operation; `event OrderSubmitted { … }` in the context |
 | Hangfire / Quartz / `setInterval` | `timerSource name { for: TickEvent, cron: "*/5 * * * *" }` at system scope plus a workflow reacting to the tick (`examples/timers.ddd`). There is no `every:` |
-| `[PersonalData]`, a PII annotation | `notes: string sensitive(phi) of patient mask unless currentUser.role == medic`, with the tag in the subdomain's `sensitivity { phi }`. Say whose data it is: the reference that names the person, or `of this` when the row is the person. Ask the domain, don't default to `of this` |
+| `[PersonalData]`, a PII annotation | `notes: string sensitive(phi) mask unless currentUser.role == medic`, with the tag in the subdomain's `sensitivity { phi }`. The tag does not say whose data it is; who saw it is asked of the row |
 | Optimistic concurrency (`rowversion`, `@Version`) | `is optimisticallyConcurrent` on the aggregate: a write checks the version it read and a stale one answers 409. Without it the last write wins and nothing warns you, so decide it for every aggregate, also when the source system has no version column (SKILL.md, "Two writers at once") |
-| A service that sets the price from the catalog before saving the line | A `commandHandler` that sends a query to the other context and passes the answer to the operation; the operation gets no route (SKILL.md, "A value the caller must not choose") |
+| A service that sets the price from the catalog before saving the line | A `commandHandler` that sends a query to the other context and passes the answer to the operation; the handler's route takes the operation's place (SKILL.md, "A value the caller must not choose") |
 
 ## Reading data
 
@@ -54,6 +54,7 @@ compiled against the CLI when written; re-check with `ddd parse` if one is refus
 | A unique index | `unique (sku)` on the aggregate (not yet on `shape: document`, #7451) |
 | An index for a filter | `index: [Order.buyer]` on the context's `resource … kind: state`; the parser suggests it |
 | `[Authorize(Roles = "Admin")]` | `permissions { ordersAdmin }` in the subdomain + `policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)` + `requires IsAdmin()` |
+| `has crud` on an aggregate with its own operations (`confirm`, `debit`) | Write its `create` and operations; `has crud` is for simple records (SKILL.md, "The fields of `has crud`") |
 | `crud(requires: currentUser.role == admin)` | Name it: `policy CatalogAdmin(): bool = …` then `has crud(requires: CatalogAdmin)` |
 | Reading the `Authorization` header | The deployable's `auth: required` and the system's `auth { oidc { … } }`. Header bindings for auth are not the model's job (#7445) |
 | An internal-only command a job or reaction calls | `requires currentUser.isSystem`. The route still exists and answers 403 (#3844, #4053) |

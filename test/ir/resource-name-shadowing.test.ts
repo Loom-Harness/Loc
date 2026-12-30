@@ -23,7 +23,7 @@ system Cargo {
   }
   storage primary { type: postgres }
   resource st { for: Ships, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Ships], dataSources: [st], port: 8000, serves: none
+  deployable api { platform: node, contexts: [Ships], resources: [st], port: 8000, serves: none
 }
 }
 `;
@@ -42,7 +42,7 @@ system Sys {
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Sales], resources: [salesState, salesFiles], port: 3000, serves: none
 }
 }
 `;
@@ -103,7 +103,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [state], port: 4000, serves: none }
+  deployable d { platform: node, contexts: [C], resources: [state], port: 4000, serves: none }
 }`);
     const ctx = m.systems[0]!.subdomains[0]!.contexts[0]!;
     const refs: string[] = [];

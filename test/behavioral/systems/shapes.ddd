@@ -93,7 +93,7 @@ system Shapes {
   deployable api {
     platform: __PLATFORM__
     contexts: [Shopping]
-    dataSources: [shoppingState]
+    resources: [shoppingState]
     port: 8000
     serves: ShoppingApi
   }

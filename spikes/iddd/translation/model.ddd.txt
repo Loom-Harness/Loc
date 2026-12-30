@@ -147,7 +147,8 @@ system SaaSOvation {
       published event PersonContactInformationChanged is tenantOwned { user: User id, username: string, contactInformation: ContactInformation, occurredOn: datetime }
 
       aggregate User is tenantOwned, optimisticallyConcurrent {
-        username: string immutable check usernameIs3To250: username.length >= 3 && username.length <= 250
+        immutable username: string
+          check usernameIs3To250: username.length >= 3 && username.length <= 250
         enablement: Enablement
         // Person is a separate entity upstream (with its own tenantId and a
         // back-pointer to User); here its two value objects sit on the root.
@@ -769,7 +770,7 @@ system SaaSOvation {
       event TaskHoursRemainingEstimated is tenantOwned { backlogItem: BacklogItem id, task: string, hoursRemaining: int }
 
       aggregate BacklogItem is tenantOwned, optimisticallyConcurrent {
-        product: Product id immutable
+        immutable product: Product id
         summary: string check summaryMustBeProvidedAndAtMost100: summary.trim().length > 0 && summary.length <= 100
         story: string? check storyAtMost65000: story == null || story.length <= 65000
         category: string check categoryMustBeProvidedAndAtMost25: category.trim().length > 0 && category.length <= 25
@@ -1058,7 +1059,7 @@ system SaaSOvation {
 
       // ================= Release / Sprint =================
       aggregate Release is tenantOwned, optimisticallyConcurrent {
-        product: Product id immutable
+        immutable product: Product id
         name: string check releaseNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         description: string check releaseDescriptionAtMost500: description.length <= 500
         begins: datetime
@@ -1101,7 +1102,7 @@ system SaaSOvation {
       }
 
       aggregate Sprint is tenantOwned, optimisticallyConcurrent {
-        product: Product id immutable
+        immutable product: Product id
         name: string check sprintNameMustBeProvidedAndAtMost100: name.trim().length > 0 && name.length <= 100
         goals: string check goalsAtMost500: goals.length <= 500
         retrospective: string? check retrospectiveAtMost5000: retrospective == null || retrospective.length <= 5000
@@ -1484,7 +1485,7 @@ system SaaSOvation {
   deployable identity {
     platform: node
     contexts: [Identity]
-    dataSources: [identityState]
+    resources: [identityState]
     serves: IdentityApi
     port: 4001
     auth: required
@@ -1493,7 +1494,7 @@ system SaaSOvation {
   deployable agilepm {
     platform: node
     contexts: [Team, Products]
-    dataSources: [teamState, productsState]
+    resources: [teamState, productsState]
     serves: AgilePMApi
     port: 4002
     auth: required
@@ -1502,7 +1503,7 @@ system SaaSOvation {
   deployable collaboration {
     platform: node
     contexts: [Forums]
-    dataSources: [forumsLog]
+    resources: [forumsLog]
     serves: CollaborationApi
     port: 4003
     auth: required

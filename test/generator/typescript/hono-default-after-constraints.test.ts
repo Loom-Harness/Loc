@@ -26,7 +26,7 @@ const SRC = `
     deployable api {
       platform: node
       contexts: [Ops]
-      dataSources: [opsState]
+      resources: [opsState]
       port: 3000
       serves: none
 }

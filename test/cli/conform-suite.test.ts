@@ -26,7 +26,7 @@ system H {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
+  deployable d { platform: node  contexts: [Desk]  resources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 
   test e2e "a clerk" against d as { role: "clerk" } {
     let t = A.createTicket(title: "a")

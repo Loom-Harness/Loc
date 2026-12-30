@@ -43,7 +43,7 @@ system Field {
   resource workState { for: Work, kind: state, use: primary }
   api WorkApi has routes(of: Ops)
 
-  deployable api { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
+  deployable api { platform: node contexts: [Work] resources: [workState] serves: WorkApi port: 3000 }
 }
 `);
 

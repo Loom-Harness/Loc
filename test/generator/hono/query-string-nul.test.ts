@@ -28,7 +28,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: node, contexts: [Accounts], resources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 

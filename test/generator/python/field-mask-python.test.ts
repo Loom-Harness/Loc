@@ -33,7 +33,7 @@ const SRC = `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: python  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
+  deployable api { platform: python  contexts: [C]  resources: [st]  port: 8080  auth: required   serves: none
 }
 }`;
 

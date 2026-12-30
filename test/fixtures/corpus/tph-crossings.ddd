@@ -74,7 +74,7 @@ system TphCrossings {
   deployable d {
     platform: __PLATFORM__
     contexts: [Depot]
-    dataSources: [depotState]
+    resources: [depotState]
     serves: DepotApi
     port: 4000
   }

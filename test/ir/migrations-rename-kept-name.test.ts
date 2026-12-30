@@ -26,7 +26,7 @@ const model = (body: string, migrations = "", extra = ""): string =>
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Orders]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [Orders]  resources: [st]  serves: A  port: 4000 }
 }
 ${migrations}
 language Domain { term Order { plural: Orders } term Customer { plural: Customers } }`;
@@ -234,7 +234,7 @@ describe("a shared table's column that another subtype keeps", () => {
   api A has routes(of: F)
   storage pg { type: postgres }
   resource st { for: Cars, kind: state, use: pg, inheritanceUsing: { Vehicle: sharedTable } }
-  deployable d { platform: node  contexts: [Cars]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [Cars]  resources: [st]  serves: A  port: 4000 }
 }
 ${migrations}
 language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Van { plural: Vans } }`;

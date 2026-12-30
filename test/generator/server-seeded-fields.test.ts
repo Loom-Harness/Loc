@@ -11,7 +11,7 @@
 //   escalated: bool        false   false   false         false  500
 //   note: string           ""      ""      500           500    500
 //   labels: string[]       []      []      500           500    500
-//   seenAt: datetime internal  201  201    201           500    422
+//   internal seenAt: datetime  201  201    201           500    422
 //
 // The runtime half is the `corpus/managed-seeds` wire golden on all seven
 // legs; these are the emitted-code assertions per backend.
@@ -25,13 +25,13 @@ system Seeds {
     context Desk has handlers {
       aggregate Ticket {
         title: string
-        openedAt: datetime managed
-        hits: int managed
-        weight: decimal managed
-        escalated: bool managed
-        note: string managed
-        labels: string[] managed
-        seenAt: datetime internal
+        managed openedAt: datetime
+        managed hits: int
+        managed weight: decimal
+        managed escalated: bool
+        managed note: string
+        managed labels: string[]
+        internal seenAt: datetime
         create(title: string) { }
       }
     }
@@ -39,7 +39,7 @@ system Seeds {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], resources: [st], serves: A, port: 4000 }
 }
 `;
 
@@ -81,7 +81,7 @@ system Stamps {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: A, auth: required, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Desk], resources: [st], serves: A, auth: required, port: 4000 }
 }
 `;
 

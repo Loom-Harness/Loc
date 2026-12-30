@@ -35,7 +35,7 @@ const system = (platform: string, cap: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 3001
     }

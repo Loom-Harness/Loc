@@ -111,7 +111,7 @@ system BrokerChannels {
   deployable admin {
     platform: node
     contexts: [Catalog]
-    dataSources: [adminState]
+    resources: [adminState]
     channels: [announcementsBus, listingsBus, historyBus]
     port: 3000
     serves: CatalogApi
@@ -120,7 +120,7 @@ system BrokerChannels {
   deployable storefront {
     platform: node
     contexts: [Storefront]
-    dataSources: [shopState]
+    resources: [shopState]
     channels: [announcementsBus, listingsBus, historyBus]
     port: 3002
     serves: ShopApi

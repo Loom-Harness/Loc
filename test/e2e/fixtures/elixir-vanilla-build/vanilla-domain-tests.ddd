@@ -101,7 +101,7 @@ system Shop {
     platform: elixir
     design: coreComponents
     contexts: [Selling]
-    dataSources: [sellingState]
+    resources: [sellingState]
     serves: SalesApi
     port: 4000
   }

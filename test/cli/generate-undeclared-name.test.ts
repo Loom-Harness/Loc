@@ -24,7 +24,7 @@ const MODEL = `system Shop {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable shopApi { platform: node contexts: [Orders] dataSources: [st] serves: A port: 4000 }
+  deployable shopApi { platform: node contexts: [Orders] resources: [st] serves: A port: 4000 }
 }
 `;
 

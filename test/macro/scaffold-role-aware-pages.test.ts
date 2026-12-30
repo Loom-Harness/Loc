@@ -60,7 +60,7 @@ const DOMAIN = `
 const SOURCE = `system S {
     roles { agent }
     ${DOMAIN}
-    deployable api { platform: node, contexts: [T], dataSources: [st], serves: A, port: 3000, auth: required }
+    deployable api { platform: node, contexts: [T], resources: [st], serves: A, port: 3000, auth: required }
     deployable web { platform: web design: shadcn, targets: api, ui: W { A: api }, port: 3001, auth: ui }
   }`;
 

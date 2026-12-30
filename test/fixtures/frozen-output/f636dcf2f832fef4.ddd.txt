@@ -66,7 +66,7 @@ system DateScalar {
   deployable d {
     platform: java
     contexts: [Clinic]
-    dataSources: [clinicState]
+    resources: [clinicState]
     serves: ClinicApi
     port: 4000
   }

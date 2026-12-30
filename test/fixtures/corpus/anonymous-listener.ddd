@@ -39,7 +39,7 @@ system AnonymousListener {
   deployable d {
     platform: __PLATFORM__
     contexts: [Front]
-    dataSources: [frontState]
+    resources: [frontState]
     serves: DeskApi
     port: 4000
     auth: required

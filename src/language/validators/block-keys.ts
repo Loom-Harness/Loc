@@ -42,8 +42,6 @@ const BLOCKS: Readonly<Record<string, BlockKeys>> = {
 interface Repeat {
   readonly key: string;
   readonly at: CstNode;
-  /** The other word, where two modifiers set one thing (`managed immutable`). */
-  readonly other?: string;
 }
 
 /** The repeated clauses and modifiers of `node`, each with its second occurrence: a
@@ -103,8 +101,7 @@ function repeats(node: AstNode): Repeat[] {
     if (word?.text === ":") continue;
     if (isWord(word) && tokens.some((t) => t !== word && t.text === word.text))
       out.push({ key: word.text, at: word });
-    else if (first.text === second.text) out.push({ key: second.text, at: second });
-    else out.push({ key: second.text, at: second, other: first.text });
+    else out.push({ key: second.text, at: second });
   }
   return out;
 }
@@ -248,15 +245,13 @@ export function checkBlockKeys(model: Model, accept: ValidationAcceptor): void {
       }
     }
     const found = isDeclHeader(node) ? repeatedItems(node) : repeats(node);
-    for (const { key, at, other } of found) {
+    for (const { key, at } of found) {
       const block = ownerWord(isDeclHeader(node) ? node.$container : node);
-      accept(
-        "error",
-        other === undefined
-          ? diagMessage("loom.block-key-duplicate", { block, key })
-          : diagMessage("loom.block-key-duplicate#one-of", { block, key, other }),
-        { node, range: at.range, code: "loom.block-key-duplicate" },
-      );
+      accept("error", diagMessage("loom.block-key-duplicate", { block, key }), {
+        node,
+        range: at.range,
+        code: "loom.block-key-duplicate",
+      });
     }
     if (COMMA_BLOCKS.has(node.$type) && node.$cstNode) {
       const flags = separatorFlags(

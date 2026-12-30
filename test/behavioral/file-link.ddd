@@ -37,7 +37,7 @@ system FileLink {
   deployable d {
     platform: node
     contexts: [Books]
-    dataSources: [booksState, booksFiles]
+    resources: [booksState, booksFiles]
     serves: BooksApi
     port: 4000
     auth: required

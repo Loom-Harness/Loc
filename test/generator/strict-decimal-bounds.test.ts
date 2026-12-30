@@ -32,7 +32,7 @@ system Demo {
   api ParcelApi has routes(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable svc { platform: ${platformSource(platform)} contexts: [C] serves: ParcelApi dataSources: [cState] port: ${port} }
+  deployable svc { platform: ${platformSource(platform)} contexts: [C] serves: ParcelApi resources: [cState] port: ${port} }
 }
 `;
 

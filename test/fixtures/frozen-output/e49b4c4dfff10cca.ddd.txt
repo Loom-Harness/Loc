@@ -42,7 +42,7 @@ system RU {
   deployable d {
     platform: python
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

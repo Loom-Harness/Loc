@@ -79,7 +79,7 @@ system Ports {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Docking]
-    dataSources: [dockingState]
+    resources: [dockingState]
     serves: DockingApi
     port: 4000
   }

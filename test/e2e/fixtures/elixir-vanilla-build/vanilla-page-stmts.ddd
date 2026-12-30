@@ -37,7 +37,7 @@ system PageStmtCoverage {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: CoverageApi
     ui: CoverageUi
     port: 4000

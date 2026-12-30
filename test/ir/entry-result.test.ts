@@ -36,7 +36,7 @@ const SYS = (members: string, platform = "node") => `
     }
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
-    deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], port: 4000, serves: none }
+    deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], resources: [st], port: 4000, serves: none }
   }
 `;
 

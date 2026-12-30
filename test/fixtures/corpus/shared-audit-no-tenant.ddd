@@ -38,7 +38,7 @@ system SharedAuditNoTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Pricing]
-    dataSources: [directoryState, pricingState]
+    resources: [directoryState, pricingState]
     serves: RatesApi
     port: 4000
     auth: required

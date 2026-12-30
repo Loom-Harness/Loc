@@ -26,7 +26,7 @@ system Webhooks {
   storage db { type: postgres }
   resource webhooksState { for: Webhooks, kind: state, use: db }
   api WebhooksApi has routes(of: Webhooks)
-  deployable webhooks { platform: node, contexts: [Webhooks], dataSources: [webhooksState], serves: WebhooksApi }
+  deployable webhooks { platform: node, contexts: [Webhooks], resources: [webhooksState], serves: WebhooksApi }
 }
 
 language Domain {

@@ -41,7 +41,7 @@ const sys = (orderDecl: string, body: string, opts: { extra?: string; repo?: str
     deployable d {
       platform: node
       contexts: [Sales]
-      dataSources: [st]
+      resources: [st]
       port: 4000
     serves: SalesApi
     }
@@ -188,7 +188,7 @@ const uiSys = (orderDecl: string, body: string) => `
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [st]
+      resources: [st]
       port: 4300
       serves: DApi
 }

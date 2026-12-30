@@ -15,12 +15,12 @@ system S {
   auth { provider: keycloak  enforcement: opt }
   subdomain M { sensitivity { pii }
     context C has handlers {
-      valueObject Key { label: string  raw: string secret }
-      valueObject Phone { area: string  digits: string sensitive(pii) of this }
+      valueObject Key { label: string  secret raw: string }
+      valueObject Phone { area: string  digits: string sensitive(pii) }
       aggregate Acct is optimisticallyConcurrent, has crud {
         name: string
-        hash: string secret
-        ssn: string sensitive(pii) of this internal = "the-ssn"
+        secret hash: string
+        internal ssn: string sensitive(pii) = "the-ssn"
         pay: string mask unless currentUser.role == hr
         key: Key
         phone: Phone mask unless currentUser.role == hr
@@ -32,7 +32,7 @@ system S {
   api A has routes(of: M)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable d { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000, auth: required }
+  deployable d { platform: node, contexts: [C], resources: [cState], serves: A, port: 3000, auth: required }
 }
 language L { term Acct { plural: Accts } }`;
 

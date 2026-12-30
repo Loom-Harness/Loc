@@ -23,7 +23,7 @@ const model = (members: string, platform = "node", extra = "", wired = "") => `s
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
   ${extra}
-  deployable d { platform: ${platform} contexts: [Work] dataSources: [state${wired}] serves: WorkApi port: 4000 }
+  deployable d { platform: ${platform} contexts: [Work] resources: [state${wired}] serves: WorkApi port: 4000 }
 }
 language Domain { term Entry { plural: Entries } }`;
 

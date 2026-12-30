@@ -40,7 +40,7 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Deployable: {
     platform: deployable("platform: node", "platform: java"),
     contexts: deployable("contexts: [C]"),
-    dataSources: deployable("dataSources: [r]"),
+    resources: deployable("resources: [r]"),
     adapters: deployable("adapters: [X]"),
     channels: deployable("channels: [c]"),
     origins: deployable(`origins: "https://a.example"`),
@@ -116,7 +116,7 @@ const ROWS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
 };
 
-const DUPLICATE = /more than once\. {2}Keep one\.|only one of them can hold/;
+const DUPLICATE = /more than once\. {2}Keep one\./;
 const duplicates = async (src: string) =>
   (await parseString(src, { validate: true })).errors.filter((e) => DUPLICATE.test(e));
 
@@ -177,7 +177,6 @@ describe("a clause written twice", () => {
 describe("a modifier or a header item written twice", () => {
   it.each([
     ["one modifier", "aggregate B { x: int provenanced provenanced }", "'provenanced' more than"],
-    ["two modifiers for one thing", "aggregate B { x: int managed immutable }", "both 'managed'"],
     ["a capability", "aggregate B is softDeletable, softDeletable { x: int }", "'softDeletable'"],
     ["a macro", "aggregate B has crud, crud { x: int }", "'crud' more than once"],
   ])("%s is refused", async (_, body, text) => {

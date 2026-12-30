@@ -30,7 +30,7 @@ system UnionOptionalPart {
   deployable d {
     platform: __PLATFORM__
     contexts: [Docs]
-    dataSources: [docState]
+    resources: [docState]
     serves: DocsApi
     port: 4000
   }

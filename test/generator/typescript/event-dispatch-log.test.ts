@@ -35,7 +35,7 @@ const SOURCE = `system Shipping {
   deployable d {
     platform: node
     contexts: [Depot]
-    dataSources: [depotState]
+    resources: [depotState]
     serves: DepotApi
     port: 4000
   }

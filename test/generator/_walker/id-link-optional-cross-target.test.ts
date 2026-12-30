@@ -60,7 +60,7 @@ const referenceSystem = (framework: string): string =>
     storage primary { type: postgres }
     resource opsState { for: Booking, kind: state, use: primary }
     deployable api {
-      platform: node, contexts: [Booking], dataSources: [opsState],
+      platform: node, contexts: [Booking], resources: [opsState],
       serves: OpsApi, port: 4300
     }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, hosts: Web }

@@ -1,5 +1,5 @@
 // What each entry can disclose: for every shape an entry answers rows of, the
-// `sensitive(…)` fields those rows can carry, and whose data each one is.
+// `sensitive(…)` fields those rows can carry.
 //
 // This is the fact behind `observe onDisclose` (`read-observers.ts`).  It is
 // derived, never declared:
@@ -12,8 +12,7 @@
 //     `derived` computed from a tagged field discloses that field.  Every
 //     tagged field a read serves declares `mask unless`, `internal` or
 //     `secret` (`loom.sensitive-served-unmasked`), so a disclosed field is one
-//     whose mask let it through;
-//   - whose data a field is, is `dataSubject`'s.
+//     whose mask let it through.
 //
 // What a query-time projection serves of a joined or source aggregate is
 // disclosed twice over: as the projection's row, to the reading context's
@@ -53,23 +52,11 @@ import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
 import { labelledAnswers } from "./mask-answers.js";
-import { type MaskPoint, readMasks } from "./mask-points.js";
+import type { MaskPoint } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 import { builtWithoutOwner } from "./part-keys.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
-
-/** Whose data a tagged field is: the row that holds it, or the row its `X id`
- *  field names. */
-export type DataSubject =
-  | { readonly kind: "row" }
-  | {
-      readonly kind: "field";
-      readonly field: string;
-      readonly type: string;
-      /** The field of the row whose value object holds `field`. */
-      readonly through?: string;
-    };
 
 /** One tagged field an answer can serve in clear. */
 export interface DisclosedField {
@@ -79,9 +66,6 @@ export interface DisclosedField {
   readonly tags: readonly string[];
   /** The served members that carry it, dotted into contained parts. */
   readonly members: readonly string[];
-  /** Undefined when its clause names no reference
-   *  (`loom.disclosure-subject-field`). */
-  readonly subject: DataSubject | undefined;
   /** The stored event that holds it. */
   readonly event?: string;
   /** It stands in a row that sums up many (`group by`), so no row can be named
@@ -101,57 +85,12 @@ export interface ServedDisclosures {
   readonly summary?: string;
 }
 
-// ── Whose data a field is ────────────────────────────────────────────────────
-
-/** The declaration a tagged field stands in: its own row, and the aggregate
- *  around it when that row is a contained part. */
-export interface SubjectHolder {
-  readonly fields: readonly FieldIR[];
-  /** The aggregate a contained part belongs to. */
-  readonly root?: { readonly fields: readonly FieldIR[] };
-}
-
-/** The aggregate an `X id` field points at. */
-function idTarget(t: TypeIR): string | undefined {
-  if (t.kind === "optional") return idTarget(t.inner);
-  return t.kind === "id" ? t.targetName : undefined;
-}
-
-/** Whose data `field` is, as its author wrote it: `of <field>` is the row that
- *  `X id` field names, `of this` the row that holds the field.  Undefined when
- *  the name is no reference (`loom.disclosure-subject-field`). */
-export function dataSubject(field: FieldIR, holder: SubjectHolder): DataSubject | undefined {
-  if (field.subjectField === undefined) return { kind: "row" };
-  const named = [...holder.fields, ...(holder.root?.fields ?? [])].find(
-    (f) => f.name === field.subjectField,
-  );
-  const type = named && idTarget(named.type);
-  return type === undefined ? undefined : { kind: "field", field: named!.name, type };
-}
-
-/** Whose data `inner` is, a tagged field of the value object `vo` that the
- *  field `via` holds.  `via` is nearer the row, so a clause on it wins; without
- *  one, `inner`'s own clause reads the value object, and its `this` is the row
- *  that holds the value. */
-function subjectInValue(
-  inner: FieldIR,
-  vo: SubjectHolder,
-  via: FieldIR,
-  holder: SubjectHolder,
-): DataSubject | undefined {
-  if (isTagged(via)) return dataSubject(via, holder);
-  const own = dataSubject(inner, vo);
-  return own?.kind === "field" ? { ...own, through: via.name } : own;
-}
-
 // ── What a served member carries ─────────────────────────────────────────────
 
 /** Each tagged field, by `keyOf`, with the served members that carry it. */
-type Carried = Map<string, { of: FieldRef; members: Set<string>; manyRows?: true; via?: FieldIR }>;
+type Carried = Map<string, { of: FieldRef; members: Set<string>; manyRows?: true }>;
 
 const keyOf = (f: FieldRef): string => partMemberKey(f.owner, f.field);
-
-const same = (a: FieldRef) => (b: FieldRef) => a.owner === b.owner && a.field === b.field;
 
 /** The tagged field a label names. */
 function tagged({ owner, member }: HiddenMember): FieldRef {
@@ -182,17 +121,11 @@ function tagScope(ctx: BoundedContextIR): MaskScope {
   return scope;
 }
 
-function carry(
-  out: Carried,
-  of: FieldRef,
-  member: string,
-  extra: { manyRows?: true; via?: FieldIR },
-) {
+function carry(out: Carried, of: FieldRef, member: string, extra: { manyRows?: true } = {}) {
   const key = keyOf(of);
   const seen = out.get(key) ?? { of, members: new Set<string>() };
   seen.members.add(member);
   if (extra.manyRows) seen.manyRows = true;
-  if (extra.via) seen.via = extra.via;
   out.set(key, seen);
 }
 
@@ -212,17 +145,6 @@ function insideValue(f: FieldIR, ctx: BoundedContextIR, seen = new Set<string>()
   });
 }
 
-/** The one field of `owner` whose value object holds tagged field `of`.  None
- *  when several do: nothing then says which of them a computed value read. */
-function valueHolder(
-  of: FieldRef,
-  owner: { readonly fields: readonly FieldIR[] },
-  ctx: BoundedContextIR,
-): FieldIR | undefined {
-  const holders = owner.fields.filter((f) => insideValue(f, ctx).some(same(of)));
-  return holders.length === 1 ? holders[0] : undefined;
-}
-
 /** One served member of `owner`: what it carries itself, and what a value
  *  object it holds carries. */
 function carryMember(
@@ -232,12 +154,10 @@ function carryMember(
   as: string,
   ctx: BoundedContextIR,
 ): void {
-  for (const of of [...tagScope(ctx).memberLabel(owner.name, member).values()].map(tagged)) {
-    const via = valueHolder(of, owner, ctx);
-    carry(out, of, as, via ? { via } : {});
-  }
+  for (const of of [...tagScope(ctx).memberLabel(owner.name, member).values()].map(tagged))
+    carry(out, of, as);
   const field = owner.fields.find((f) => f.name === member);
-  if (field) for (const of of insideValue(field, ctx)) carry(out, of, as, { via: field });
+  if (field) for (const of of insideValue(field, ctx)) carry(out, of, as);
 }
 
 /** What the response rows of `agg` carry, its contained parts' included. */
@@ -330,8 +250,8 @@ function carriedBySelects(
     // A key no read explains is computed from its row by a function.
     for (const m of labelOf(e, scope).values()) carry(out, tagged(m), s.field, many);
     for (const read of reads)
-      for (const [of, via] of readCarries(read, scope, contextOf(read.source.declares.name)))
-        carry(out, of, s.field, { ...many, ...(via ? { via } : {}) });
+      for (const of of readCarries(read, scope, contextOf(read.source.declares.name)))
+        carry(out, of, s.field, many);
   }
   return out;
 }
@@ -426,13 +346,12 @@ interface SourceRead {
   readonly expr: ExprIR;
 }
 
-/** The tagged fields the value `read` takes off its row carries, each with the
- *  field holding the value object it sits in. */
+/** The tagged fields the value `read` takes off its row carries. */
 function readCarries(
   { source: { declares, aggregate }, member, expr }: SourceRead,
   scope: FlowScope,
   ctx: BoundedContextIR,
-): [of: FieldRef, via: FieldIR | undefined][] {
+): FieldRef[] {
   const field = member.call ? undefined : declares.fields.find((f) => f.name === member.name);
   const type = expr.kind === "member" ? expr.memberType : field?.type;
   // A value object taken whole takes what it holds along.
@@ -446,12 +365,9 @@ function readCarries(
     ...ctx.valueObjects.map((v) => v.name),
   ]);
   const read = [...[...labelOf(expr, scope).values()].map(tagged), ...inside];
-  return [...new Map(read.map((of) => [keyOf(of), of] as const)).values()]
-    .filter((of) => own.has(of.owner))
-    .map((of) => [
-      of,
-      field && insideValue(field, ctx).some(same(of)) ? field : valueHolder(of, declares, ctx),
-    ]);
+  return [...new Map(read.map((of) => [keyOf(of), of] as const)).values()].filter((of) =>
+    own.has(of.owner),
+  );
 }
 
 /** Every member `e` reads off the rows a projection gathers. */
@@ -506,8 +422,6 @@ export interface GatheredRow {
   /** The members naming the row and, for a row of a tenant, the tenant. */
   readonly key: string;
   readonly tenant?: string | undefined;
-  /** Whether `member` of the row can be empty. */
-  readonly nullable: (member: string) => boolean;
   /** What the selects read off it. */
   readonly members: readonly JoinedMember[];
   /** What those members can disclose; `members` of each names them
@@ -554,13 +468,13 @@ export function gatheredRecord(
     readObserversAt(host, { kind: "projection", name: p.name }, e);
   const sources = all.map((source): GatheredRow => {
     const context = contexts.find((c) => c.name === source.context) ?? host;
-    const { declares, aggregate } = source;
+    const { aggregate } = source;
     const mine = reads.flatMap((c) => c.reads).filter((r) => r.source === source);
     const members = [...new Map(mine.map((r) => [memberKey(r.member), r.member])).values()];
     const carried: Carried = new Map();
     for (const read of mine)
-      for (const [key, via] of readCarries(read, scope, context))
-        carry(carried, key, memberKey(read.member), via ? { via } : {});
+      for (const key of readCarries(read, scope, context))
+        carry(carried, key, memberKey(read.member));
     const fields = disclosed(carried, [context]);
     const at = source.shape;
     const tenant = aggregate && auditRowTenant(aggregate);
@@ -570,13 +484,6 @@ export function gatheredRecord(
       context,
       key: source.key,
       tenant: tenant?.kind === "self" ? source.key : tenant?.field,
-      nullable: (member) => {
-        if (member === source.key) return false;
-        const f = declares.fields.find((x) => x.name === member);
-        // Another database's read port empties what a mask hides.
-        const masked = aggregate && readMasks(aggregate).some((m) => m.name === member);
-        return at.kind === "projection" || f?.optional === true || masked === true;
-      },
       members,
       fields,
       recorded:
@@ -604,75 +511,43 @@ export function gatheredRecord(
 }
 
 /** The members of a joined row its record needs beside what the selects read:
- *  which row it is, whose, and whom the disclosed fields are about. */
+ *  which row it is, and whose. */
 export function recordMembers(row: GatheredRow): string[] {
-  return [
-    ...new Set([
-      row.key,
-      ...(row.tenant === undefined ? [] : [row.tenant]),
-      ...row.fields.flatMap((f) =>
-        f.subject?.kind === "field" ? [f.subject.through ?? f.subject.field] : [],
-      ),
-    ]),
-  ];
+  return [...new Set([row.key, ...(row.tenant === undefined ? [] : [row.tenant])])];
 }
 
 // ── The fact ─────────────────────────────────────────────────────────────────
 
-/** The declaration of a tagged field, where `via` is the field of the row that
- *  holds the value object it sits in.  A field a label names is declared
+/** The declaration of a tagged field.  A field a label names is declared
  *  somewhere: one that is not found would go unrecorded, so it throws. */
 function declared(
   { owner, field: name }: FieldRef,
-  via: FieldIR | undefined,
   contexts: readonly BoundedContextIR[],
-): { field: FieldIR; subject: DataSubject | undefined } {
-  const at = (fields: readonly FieldIR[]) => fields.find((f) => f.name === name);
+): FieldIR {
   for (const ctx of contexts) {
-    for (const agg of ctx.aggregates) {
-      const own = agg.name === owner ? at(agg.fields) : undefined;
-      if (own) return { field: own, subject: dataSubject(own, agg) };
-      const part = agg.parts.find((x) => x.name === owner);
-      const inner = part && at(part.fields);
-      if (part && inner)
-        return { field: inner, subject: dataSubject(inner, { fields: part.fields, root: agg }) };
-    }
-    for (const row of [
+    const holders: readonly { readonly name: string; readonly fields: readonly FieldIR[] }[] = [
+      ...ctx.aggregates,
+      ...ctx.aggregates.flatMap((a) => a.parts),
       ...ctx.events,
       ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
       ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields ?? [] })),
-    ]) {
-      const own = row.name === owner ? at(row.fields) : undefined;
-      if (own) return { field: own, subject: dataSubject(own, row) };
-    }
-    const vo = ctx.valueObjects.find((v) => v.name === owner);
-    const inner = vo && at(vo.fields);
-    if (inner && !via) return { field: inner, subject: undefined };
-    if (inner && via) {
-      const holder = [
-        ...ctx.aggregates,
-        ...ctx.aggregates.flatMap((a) => a.parts.map((x) => ({ fields: x.fields, root: a }))),
-        ...ctx.events,
-        ...ctx.projections.map((p) => ({ fields: p.stateFields })),
-        ...ctx.workflows.map((w) => ({ fields: w.stateFields ?? [] })),
-      ].find((h) => h.fields.includes(via));
-      return { field: inner, subject: holder && subjectInValue(inner, vo, via, holder) };
+      ...ctx.valueObjects,
+    ];
+    for (const h of holders) {
+      const field = h.name === owner ? h.fields.find((f) => f.name === name) : undefined;
+      if (field) return field;
     }
   }
   throw new Error(`no context declares the tagged field '${name}' of '${owner}'`);
 }
 
 function disclosed(carried: Carried, contexts: readonly BoundedContextIR[]): DisclosedField[] {
-  return [...carried.values()].map(({ of, members, manyRows, via }) => {
-    const found = declared(of, via, contexts);
-    return {
-      ...of,
-      tags: found.field.sensitivity ?? [],
-      members: [...members],
-      subject: found.subject,
-      ...(manyRows ? { manyRows } : {}),
-    };
-  });
+  return [...carried.values()].map(({ of, members, manyRows }) => ({
+    ...of,
+    tags: declared(of, contexts).sensitivity ?? [],
+    members: [...members],
+    ...(manyRows ? { manyRows } : {}),
+  }));
 }
 
 /** The concrete aggregates a row of `agg` can be: itself, or for an abstract
@@ -688,22 +563,19 @@ export function concretes(agg: AggregateIR, ctx: BoundedContextIR): AggregateIR[
  *  those inside a value object it holds.  Each carries the event and the one member. */
 const eventDisclosures = (event: EventIR, ctx: BoundedContextIR): DisclosedField[] =>
   forApiRead(event.fields).flatMap((f) => {
-    const item = (owner: string, field: FieldIR, subject: DataSubject | undefined) => ({
+    const item = (owner: string, field: FieldIR) => ({
       owner,
       field: field.name,
       tags: field.sensitivity ?? [],
       members: [f.name],
-      subject,
       event: event.name,
     });
     return [
-      ...(isTagged(f) ? [item(event.name, f, dataSubject(f, event))] : []),
+      ...(isTagged(f) ? [item(event.name, f)] : []),
       ...insideValue(f, ctx).map(({ owner, field }) => {
-        const vo = findValueObjectInScope(ctx, owner);
-        const inner = vo?.fields.find((x) => x.name === field);
-        if (!vo || !inner)
-          throw new Error(`context '${ctx.name}' reaches no value object '${owner}'`);
-        return item(owner, inner, subjectInValue(inner, vo, f, event));
+        const inner = findValueObjectInScope(ctx, owner)?.fields.find((x) => x.name === field);
+        if (!inner) throw new Error(`context '${ctx.name}' reaches no value object '${owner}'`);
+        return item(owner, inner);
       }),
     ];
   });
@@ -809,27 +681,16 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
  *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
  *  records the aggregate's rows.
  *
- *  `unnamed` says what a record could not name from the part alone: the
- *  aggregate's row, for a part some clause holds inside another part, or whom a field is about,
- *  where that is a reference of the aggregate (`loom.disclosure-unnamed`). */
+ *  `unnamed`: some clause holds the part inside another part, so from it alone a record
+ *  cannot name the aggregate's row (`loom.disclosure-unnamed`): its owner may be that part. */
 export function recordedPart(
   part: EntityPartIR,
   agg: AggregateIR,
   ctx: BoundedContextIR,
-): { readonly row: RecordedRow; readonly unnamed?: "row" | DisclosedField } | undefined {
+): { readonly row: RecordedRow; readonly unnamed: boolean } | undefined {
   const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
   if (!row) return undefined;
-  // The owner of such a part may be another part, whose id says nothing of the row.
-  if (builtWithoutOwner(agg, part.name)) return { row, unnamed: "row" };
-  const unnamed = row.fields.find((f) => {
-    const s = f.subject;
-    return (
-      f.members.some((m) => m.includes(".")) ||
-      s === undefined ||
-      (s.kind === "field" && !part.fields.some((x) => x.name === (s.through ?? s.field)))
-    );
-  });
-  return { row, ...(unnamed ? { unnamed } : {}) };
+  return { row, unnamed: builtWithoutOwner(agg, part.name) };
 }
 
 /** The entities the declared result of `h` names, a hand-written one's only when
@@ -984,8 +845,8 @@ export function copiedDisclosures(
   const out = new Map<string, CopiedDisclosure>();
   for (const a of labelledAnswers(ctx, followTags(ctx, contexts))) {
     const of = tagged(a.from);
-    const found = declared(of, undefined, homesOf(of.owner, ctx, contexts));
-    out.set(`${a.unit}<${a.via}`, { unit: a.unit, ...of, tags: found.field.sensitivity ?? [] });
+    const { sensitivity } = declared(of, homesOf(of.owner, ctx, contexts));
+    out.set(`${a.unit}<${a.via}`, { unit: a.unit, ...of, tags: sensitivity ?? [] });
   }
   return [...out.values()];
 }

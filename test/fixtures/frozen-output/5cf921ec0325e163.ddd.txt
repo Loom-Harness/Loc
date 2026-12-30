@@ -45,7 +45,7 @@ system OpReturnThis {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BankApi
     port: 4000
   }

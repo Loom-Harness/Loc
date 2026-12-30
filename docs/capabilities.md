@@ -10,8 +10,8 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 
 ```ddd
 capability softDeletable {
-  isDeleted: bool internal
-  deletedAt: datetime? managed
+  internal isDeleted: bool
+  managed deletedAt: datetime?
   filter !this.isDeleted            // behaviour the capability provides
 }
 
@@ -58,7 +58,7 @@ read-only stamped values rather than as links to an aggregate detail route.
 
 `optimisticallyConcurrent` is opt-in: write it last in the `is` list of each
 row-stored aggregate that needs it (or on a context). `ddd new` writes it and no
-macro adds it; an aggregate without it is last-write-wins. It adds a single `rowVersion: int token = 1`
+macro adds it; an aggregate without it is last-write-wins. It adds a single `token rowVersion: int = 1`
 field (SQL column `row_version`, wire key `rowVersion`). Every backend's save
 path emits a guarded write (`UPDATE … WHERE id = $1 AND row_version = $2`,
 bumping `row_version`) and returns HTTP
@@ -89,7 +89,7 @@ expanded aggregate, so it re-parses as the counter itself:
 
 ```ddd
 aggregate RuleSet is optimisticallyConcurrent, has crud {
-  version: int immutable = 1   // plain data — fine
+  immutable version: int = 1   // plain data — fine
   rowVersion: string           // loom.version-field-collision (`rowVersion: int` is the counter)
 }
 ```
@@ -510,7 +510,7 @@ the write it guards**.  `onUpdate` guards the row's `UPDATE`, `onDelete` its
 
 ```ddd
 capability optimisticallyConcurrent {
-  rowVersion: int token = 1
+  token rowVersion: int = 1
   stamp onUpdate { rowVersion := rowVersion + 1 }
   precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
   precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict

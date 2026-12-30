@@ -51,7 +51,7 @@ system Desk {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Agents]
-    dataSources: [agentState]
+    resources: [agentState]
     port: 4000
     auth: required
   serves: none

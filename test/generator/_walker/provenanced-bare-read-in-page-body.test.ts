@@ -47,7 +47,7 @@ system ProvBody {
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   deployable api {
-    platform: node, contexts: [Ordering], dataSources: [orderingState], serves: OrdersApi, port: 4100
+    platform: node, contexts: [Ordering], resources: [orderingState], serves: OrdersApi, port: 4100
   }
   deployable web { platform: web design: shadcn, targets: api, ui: Web, port: 4101 }
 }

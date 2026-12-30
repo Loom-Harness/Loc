@@ -26,7 +26,7 @@ system ConsumedFoldSys {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000

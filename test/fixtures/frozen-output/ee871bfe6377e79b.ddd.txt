@@ -31,7 +31,7 @@ system BypassShop {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Catalog]
-    dataSources: [catState]
+    resources: [catState]
     serves: CatalogApi
     port: 8080
     auth: required

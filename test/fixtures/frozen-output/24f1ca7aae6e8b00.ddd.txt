@@ -117,7 +117,7 @@ system DecimalExact {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Lab]
-    dataSources: [labState]
+    resources: [labState]
     serves: LabApi
     port: 4000
   }

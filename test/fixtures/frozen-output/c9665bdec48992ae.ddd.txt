@@ -97,7 +97,7 @@ system DatetimeWire {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Booking]
-    dataSources: [bookingState]
+    resources: [bookingState]
     serves: BookingApi
     port: 4000
   }

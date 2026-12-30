@@ -39,7 +39,7 @@ system R {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ot { for: Other, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Main, Other], dataSources: [st, ot], serves: MainApi, port: 3000, auth: required tenant: user.tenantId }
+  deployable d { platform: node, contexts: [Main, Other], resources: [st, ot], serves: MainApi, port: 3000, auth: required tenant: user.tenantId }
 }
 `;
 

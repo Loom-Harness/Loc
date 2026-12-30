@@ -81,7 +81,7 @@ system Shop {
   api A has routes(of: D), getRoute(of: ByEmail)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: A, port: 4000 }
 }
 `;
 

@@ -44,7 +44,7 @@ system Sep {
   api A has routes(of: Ops)
   channelSource ticks { use: pg${c} for: Ticks }
   timerSource healthz { every: 15s${c} for: Other }
-  deployable d { port: 4000${c} serves: [A,]${c} platform: node${c} contexts: [Orders,]${c} dataSources: [opsState] }
+  deployable d { port: 4000${c} serves: [A,]${c} platform: node${c} contexts: [Orders,]${c} resources: [opsState] }
 }
 `;
 

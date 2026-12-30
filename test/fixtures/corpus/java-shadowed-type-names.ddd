@@ -76,7 +76,7 @@ system JavaShadowedTypeNames {
   deployable d {
     platform: __PLATFORM__
     contexts: [Books]
-    dataSources: [booksState, booksLog]
+    resources: [booksState, booksLog]
     channels: [marksBus]
     serves: BooksApi
     port: 4000

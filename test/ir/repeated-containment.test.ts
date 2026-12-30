@@ -14,7 +14,7 @@ const refused = async (platform: string, parts: string, shape?: "embedded" | "do
     api P has routes(of: D)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg ${shape ? `, shape: { A: ${shape} }` : ""} }
-    deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: P, port: 4000 }
+    deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: P, port: 4000 }
   } language L { term A { plural: As } }`);
   return validateLoomModel(enrichLoomModel(lowerModel(model))).some(
     (d) =>

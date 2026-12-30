@@ -41,7 +41,7 @@ function src(workflowBody: string): string {
       deployable d {
         platform: node
         contexts: [C]
-        dataSources: [sagaState]
+        resources: [sagaState]
         serves: A
         port: 4000
       }
@@ -215,7 +215,7 @@ describe("workflow own-state assignment — validation", () => {
         deployable d {
           platform: node
           contexts: [C]
-          dataSources: [sagaState]
+          resources: [sagaState]
           serves: A
           port: 4000
         }

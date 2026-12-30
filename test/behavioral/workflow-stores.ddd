@@ -67,7 +67,7 @@ system WorkflowStores {
   deployable d {
     platform: node
     contexts: [Billing]
-    dataSources: [state]
+    resources: [state]
     serves: BillingApi
     port: 4000
     auth: required

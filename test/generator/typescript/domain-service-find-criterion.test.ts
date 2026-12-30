@@ -19,7 +19,7 @@ system D {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Accounts, kind: state, use: pg }
-  deployable n { platform: node, contexts: [Accounts], dataSources: [st], serves: A, port: 5001 }
+  deployable n { platform: node, contexts: [Accounts], resources: [st], serves: A, port: 5001 }
 }`;
 
 describe("typescript — Repo.find(<Criterion>) in a domain-service expression", () => {

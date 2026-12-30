@@ -62,7 +62,7 @@ system V {
   deployable d {
     platform: node${persistence}
     contexts: [C]
-    dataSources: [state]
+    resources: [state]
     serves: A
     port: 4000
   }
@@ -140,7 +140,7 @@ system N {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource state { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [state]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [C]  resources: [state]  serves: A  port: 4000 }
 }
 language Domain { term Order { plural: Orders } term Plain { plural: Plains } }
 `)

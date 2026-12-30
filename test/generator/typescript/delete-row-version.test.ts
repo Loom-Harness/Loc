@@ -30,7 +30,7 @@ system S {
   deployable d {
     platform: node${persistence}
     contexts: [Docs]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

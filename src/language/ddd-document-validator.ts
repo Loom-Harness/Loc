@@ -59,7 +59,6 @@ import { mismatchedLanguageVersion, type ScannedVersion } from "./language-versi
 import { macroCallSiteOf } from "./macro-origin.js";
 import { misplacedDeclaration } from "./misplaced-declaration.js";
 import {
-  accessModifierAfterDefault,
   bareConditionForm,
   declaredFind,
   projectionClauseOrder,
@@ -195,7 +194,6 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       storageConfigKey(first, text) ??
       channelTenantClause(first, text) ??
       reservedDeclarationName(first, text) ??
-      accessModifierAfterDefault(first, text) ??
       bareConditionForm(first, text) ??
       declaredFind(first, text) ??
       projectionClauseOrder(first, text) ??

@@ -17,7 +17,7 @@ const app = (ui: string): string => `
     ui WebApp { ${ui} }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000, auth: required }
+    deployable api { platform: node, contexts: [Sales], resources: [salesState], serves: SalesApi, port: 3000, auth: required }
     deployable web { platform: web, design: shadcn, targets: api, ui: WebApp${ui.includes("SalesApi.") ? " { SalesApi: api }" : ""}, port: 3001, auth: ui }
   }
 `;

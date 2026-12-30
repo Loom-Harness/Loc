@@ -48,7 +48,7 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
       resource fleetState { for: Fleet, kind: state, use: primary }
       deployable api { platform: node
         contexts: [Fleet]
-        dataSources: [fleetState]
+        resources: [fleetState]
         port: 3000 serves: DApi
       }
     }
@@ -137,7 +137,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         deployable d {
           platform: node
           contexts: [Fleet, Accounts]
-          dataSources: [fleetState, accountsState]
+          resources: [fleetState, accountsState]
           serves: A
           port: 4000
           auth: required

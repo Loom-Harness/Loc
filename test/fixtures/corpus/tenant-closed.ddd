@@ -76,7 +76,7 @@ system TenantClosed {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Billing]
-    dataSources: [directoryState, billingState]
+    resources: [directoryState, billingState]
     serves: CoreApi
     port: 4000
     auth: required

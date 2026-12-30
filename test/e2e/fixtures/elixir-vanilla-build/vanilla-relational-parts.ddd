@@ -32,7 +32,7 @@ system VanillaRelationalParts {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [projectState]
+    resources: [projectState]
     serves: CatalogApi
     port: 4000
   }

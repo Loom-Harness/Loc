@@ -20,7 +20,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  deployable api { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 3000 }
 }`;
 
 /** Every report, so one written twice shows. */

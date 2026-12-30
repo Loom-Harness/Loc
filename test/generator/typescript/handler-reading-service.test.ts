@@ -56,7 +56,7 @@ system S {
   }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node  contexts: [C]  resources: [s]  serves: A  port: 8080 }
 }
 `;
 

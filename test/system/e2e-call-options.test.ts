@@ -26,7 +26,7 @@ const sys = (body: string): string => `
     deployable d {
       platform: node
       contexts: [C]
-      dataSources: [st]
+      resources: [st]
       serves: A
       port: 4000
     }
@@ -106,7 +106,7 @@ describe("e2e calls — `ifMatch:`", () => {
         api A has routes(of: D)
         storage pg { type: postgres }
         resource log { for: C, kind: eventLog, use: pg }
-        deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [log], serves: A, port: 4000 }
         test e2e "t" against d {
           let a = A.openAccount(owner: "a")
           A.renameAccount(id: a.id, owner: "b", ifMatch: 1)

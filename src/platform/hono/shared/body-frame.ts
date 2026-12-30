@@ -38,7 +38,7 @@ export const onDatabaseLine = (
 ): string[] =>
   database === undefined ? [] : [`${pad}const ${WORK} = ${given}.on(${JSON.stringify(database)});`];
 
-/** A body's isolation level: one it names, or one its data source gives a body that
+/** A body's isolation level: one it names, or one its resource gives a body that
  *  names none, which a transaction already open overrides. */
 export type OpenedAt = IsolationLevel | { readonly unlessOpen: IsolationLevel } | undefined;
 

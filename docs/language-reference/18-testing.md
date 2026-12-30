@@ -243,7 +243,7 @@ system P {
     }
   } }
   …
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
 }
 ```
 
@@ -405,7 +405,7 @@ A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a 
 aggregate Ticket has crud {
   title: string
   note: string mask unless currentUser.roles.contains(admin)
-  status: string immutable
+  immutable status: string
   operation close() requires currentUser.role == agent { status := "closed" }
 }
 

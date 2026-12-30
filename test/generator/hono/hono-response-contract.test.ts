@@ -54,15 +54,15 @@ const SCAFFOLD = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          note: string internal
-          apiKey: string secret
+          internal note: string
+          secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
           contains lines: Line[]
           entity Line {
             sku: string
             qty: int
-            cost: int internal
+            internal cost: int
           }
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
@@ -72,7 +72,7 @@ const SCAFFOLD = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
@@ -86,15 +86,15 @@ const BASELINE = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          note: string internal
-          apiKey: string secret
+          internal note: string
+          secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
           contains lines: Line[]
           entity Line {
             sku: string
             qty: int
-            cost: int internal
+            internal cost: int
           }
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
@@ -104,7 +104,7 @@ const BASELINE = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
@@ -122,15 +122,15 @@ const DIVERGENT = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          note: string internal
-          apiKey: string secret
+          internal note: string
+          secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
           contains lines: Line[]
           entity Line {
             sku: string
             qty: int
-            cost: int internal
+            internal cost: int
           }
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
@@ -140,7 +140,7 @@ const DIVERGENT = `
     api SalesApi { route GET "/orders/{id}" send Ordering.GetOrder }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 

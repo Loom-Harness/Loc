@@ -33,7 +33,7 @@ const BACKEND_ONLY = `
     resource accountingState { for: Accounting, kind: state, use: pg }
     deployable api {
       platform: node, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000, serves: none
+      resources: [accountingState], port: 3000, serves: none
 }
   }
 `;
@@ -54,7 +54,7 @@ const BACKEND_AND_UI = `
     api CoreApi has routes(of: Core)
     deployable api {
       platform: node, contexts: [Catalog],
-      dataSources: [catalogState], port: 3000, serves: CoreApi
+      resources: [catalogState], port: 3000, serves: CoreApi
 }
     deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { CoreApi: api }, port: 3001 }
     test e2e "create a product" against api {
@@ -78,10 +78,10 @@ const TWO_BACKENDS = `
     resource ordersState { for: Orders, kind: state, use: ordersDb }
     resource billingState { for: Billing, kind: state, use: billingDb }
     deployable ordersApi {
-      platform: node, contexts: [Orders], dataSources: [ordersState], port: 3000, serves: OrdersApi
+      platform: node, contexts: [Orders], resources: [ordersState], port: 3000, serves: OrdersApi
 }
     deployable billingApi {
-      platform: node, contexts: [Billing], dataSources: [billingState], port: 3100, serves: none
+      platform: node, contexts: [Billing], resources: [billingState], port: 3100, serves: none
 }
     test e2e "create an order" against ordersApi {
       let o = OrdersApi.createOrder(ref: "A-1")
@@ -101,7 +101,7 @@ const DOTNET_BACKEND = `
     resource accountingState { for: Accounting, kind: state, use: pg }
     deployable api {
       platform: dotnet, contexts: [Accounting],
-      dataSources: [accountingState], port: 8080, serves: none
+      resources: [accountingState], port: 8080, serves: none
 }
   }
 `;
@@ -361,7 +361,7 @@ system Shop {
   storage primary { type: postgres }
   resource s { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [s] port: 4000 auth: required }
+  deployable api { platform: node contexts: [Orders] serves: SalesApi resources: [s] port: 4000 auth: required }
   test e2e "creates an order" against api {
     let o = SalesApi.createOrder(code: "A1")
     expect(SalesApi.getOrderById(id: o.id).code).toBe("A1")

@@ -44,7 +44,7 @@ system S {
   api A has routes(of: D) { route POST "/go" send C.Go }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Booking { plural: Bookings } }`;
 
@@ -209,7 +209,7 @@ system S {
   storage pg { type: postgres }
   resource rooms { for: Rooms, kind: state, use: pg }
   resource desk { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Rooms, Desk]  dataSources: [rooms, desk]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Rooms, Desk]  resources: [rooms, desk]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms } }`;
   type Refs = Parameters<typeof refs>[0];
@@ -294,7 +294,7 @@ system S {
   storage pg { type: postgres }
   resource rooms { for: Rooms, kind: state, use: pg }
   resource desk { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Rooms, Desk, Front]  dataSources: [rooms, desk]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Rooms, Desk, Front]  resources: [rooms, desk]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Booking { plural: Bookings }  term Room { plural: Rooms } }`;
   const errors = async (o: Parameters<typeof across>[0]) =>
@@ -341,7 +341,7 @@ system S {
   storage pg { type: postgres }
   resource dir { for: Dir, kind: state, use: pg }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Dir, C]  dataSources: [dir, st]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [Dir, C]  resources: [dir, st]  serves: A  port: 4000  auth: required  tenant: user.tenantId }
 }
 language Domain { term Booking { plural: Bookings }  term Org { plural: Orgs } }`);
     expect(diagnostics.filter((d) => d.severity === "error").map((d) => d.code)).toEqual([

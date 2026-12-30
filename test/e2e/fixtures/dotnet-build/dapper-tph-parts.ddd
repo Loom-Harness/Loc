@@ -57,7 +57,7 @@ system DapperTphParts {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: RegistryApi
     port: 8080
   }

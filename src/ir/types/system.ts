@@ -67,7 +67,7 @@ export interface DeclaredSystemIR {
    *  `(BoundedContext, DataSourceKind)` pair to a physical storage,
    *  optionally with per-kind config (`schema:` / `ttl:` /
    *  …).  Deployables list which dataSources they host via the
-   *  `dataSources:` clause. */
+   *  `resources:` clause. */
   dataSources: DataSourceIR[];
   /** ChannelSource declarations at system scope (channels.md) — the physical
    *  binding of a `channel` to a `storage`, the messaging twin of

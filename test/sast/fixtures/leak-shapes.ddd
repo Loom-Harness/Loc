@@ -91,7 +91,7 @@ system LeakShapes {
   deployable d {
     platform: __PLATFORM__
     contexts: [Store]
-    dataSources: [st]
+    resources: [st]
     serves: VaultApi
     auth: required
     tenant: user.tenantId

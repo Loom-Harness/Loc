@@ -7,7 +7,7 @@ system CanDerivedGate {
     context Support has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
-        status: string managed = "open"
+        managed status: string = "open"
         derived isOpen: bool = status == "open"
         create(title: string) {
           title := title
@@ -24,7 +24,7 @@ system CanDerivedGate {
   deployable d {
     platform: __PLATFORM__
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
   }

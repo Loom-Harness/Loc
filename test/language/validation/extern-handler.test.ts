@@ -21,7 +21,7 @@ const wrap = (handlers: string) => `
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], port: 4000, serves: none }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], port: 4000, serves: none }
   }
 `;
 

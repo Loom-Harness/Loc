@@ -287,7 +287,7 @@ system Acme {
   deployable api {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 8080
     auth: required
     serves: none
@@ -799,7 +799,7 @@ create/update/destroy, while the update still writes every field.
 **The fix is on the field, not the gate** — mark it `immutable`:
 
 ```ddd
-  status: ClaimStatus immutable
+  immutable status: ClaimStatus
 ```
 
 `immutable` is a *wire* constraint (read ✓ / create ✓ / update ✗), so the
@@ -818,7 +818,7 @@ shapes, because the bypass is the same for each:
 
 `immutable` closes the update half only: the field stays on the `create` input,
 so a client can still start an instance in any state. For a state field with a
-default, `managed` (`status: TicketStatus managed = New`) closes both — the
+default, `managed` (`managed status: TicketStatus = New`) closes both — the
 warning says so for the `when`/`precondition` shapes.
 
 #### Header `requires` clause (authorization.md §11.3)
@@ -2549,7 +2549,7 @@ environment.
 // inside `system Desk { … }`
 user { id: string  role: string  permissions: string[] }
 auth { provider: keycloak }   // issuer, client and audience from OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_AUDIENCE
-deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
+deployable api { platform: node  contexts: [Tickets]  resources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
 ```
 
 ```yaml
@@ -2886,7 +2886,7 @@ without `auth: required` gets no credential.
 ```ddd
 resource tenants { for: Sales, kind: api, use: NetApi }
 deployable netSvc  { platform: python contexts: [Tenants]  serves: NetApi  auth: required }
-deployable shopSvc { platform: node   contexts: [Sales] dataSources: [saleState, tenants] serves: ShopApi auth: required }
+deployable shopSvc { platform: node   contexts: [Sales] resources: [saleState, tenants] serves: ShopApi auth: required }
 ```
 
 ```ts

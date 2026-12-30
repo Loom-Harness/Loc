@@ -46,7 +46,7 @@ system S {
   api A has routes(of: Core)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable jsvc { platform: java  contexts: [Shop]  serves: A  dataSources: [shopState]  port: 8081 }
+  deployable jsvc { platform: java  contexts: [Shop]  serves: A  resources: [shopState]  port: 8081 }
 }
 
 language Domain {

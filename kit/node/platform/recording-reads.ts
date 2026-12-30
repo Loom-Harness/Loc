@@ -7,13 +7,11 @@
 import type { Wire } from "./wire";
 import type { Work } from "./work";
 
-/** A tagged field whose mask let the caller read it, with whose data it is.
- *  An empty one counts: that there is nothing is a fact about the person. */
+/** A tagged field whose mask let the caller read it.  An empty one counts: that
+ *  there is nothing is a fact about the row. */
 export interface Disclosed {
   readonly field: string;
   readonly tags: readonly string[];
-  /** The aggregate and the id of the row the value is about. */
-  readonly of: readonly [type: string, id: string];
 }
 
 /** One row an answer holds. */
@@ -126,24 +124,14 @@ export function heldRows<T>(read: (served: ServedRows) => T): HeldRows<T> {
   return new HeldRows(read(served), served);
 }
 
-/** The disclosed values of `row`, one group per data subject; with `tags`, only
- *  the values that carry one of them. */
-export function bySubject(
-  row: ServedRow,
-  tags?: readonly string[],
-): { fields: string[]; subjectType: string; subjectId: string }[] {
-  const groups = new Map<string, { fields: string[]; subjectType: string; subjectId: string }>();
-  for (const { field, tags: carried, of } of row.disclosed) {
-    if (tags && !tags.some((t) => carried.includes(t))) continue;
-    const key = JSON.stringify(of);
-    const group = groups.get(key) ?? { fields: [], subjectType: of[0], subjectId: of[1] };
-    groups.set(key, group);
-    if (!group.fields.includes(field)) group.fields.push(field);
-  }
-  return [...groups.values()];
+/** The disclosed fields of `row`; with `tags`, only those that carry one of
+ *  them. */
+export function disclosedFields(row: ServedRow, tags?: readonly string[]): string[] {
+  const picked = row.disclosed.filter((d) => !tags || tags.some((t) => d.tags.includes(t)));
+  return [...new Set(picked.map((d) => d.field))];
 }
 
-/** A tagged field the caller could read, and the row it is about. */
-export function disclosed(field: string, tags: readonly string[], of: Disclosed["of"]): Disclosed {
-  return { field, tags, of };
+/** A tagged field the caller could read. */
+export function disclosed(field: string, tags: readonly string[]): Disclosed {
+  return { field, tags };
 }

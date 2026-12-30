@@ -34,7 +34,7 @@ system WorkflowOpTwiceEmitting {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     port: 4000
   }

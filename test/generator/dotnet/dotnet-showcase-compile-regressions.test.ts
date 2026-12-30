@@ -61,7 +61,7 @@ const SRC = `
     api A has routes(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
-    deployable svc { platform: dotnet  contexts: [Catalog]  dataSources: [catalogState]  serves: A  port: 8080 }
+    deployable svc { platform: dotnet  contexts: [Catalog]  resources: [catalogState]  serves: A  port: 8080 }
   }
 
 language Domain { term Project { plural: Projects } }

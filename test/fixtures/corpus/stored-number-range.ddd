@@ -84,7 +84,7 @@ system StoredNumberRange {
   deployable d {
     platform: __PLATFORM__
     contexts: [Payroll]
-    dataSources: [payState, payLog]
+    resources: [payState, payLog]
     serves: PayApi
     port: 4000
   }

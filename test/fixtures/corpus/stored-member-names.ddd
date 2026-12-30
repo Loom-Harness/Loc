@@ -72,7 +72,7 @@ system StoredMemberNames {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Sheet: embedded } }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "each member of a table aggregate loads what was stored in it" against d {
     let f = A.createFriend(name: "Ann")

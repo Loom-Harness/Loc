@@ -38,7 +38,7 @@ const V1 = asRoot(`subdomain Sales {
 system Shop {
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000   serves: none
+  deployable api { platform: node contexts: [Sales] resources: [salesState] port: 3000   serves: none
 }
 }`);
 

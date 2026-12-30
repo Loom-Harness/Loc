@@ -7,6 +7,6 @@ system P {
   resource st { for: Orders, kind: state, use: pg }
   api Api0 has routes(of: D)
   ui W has pages(of: [Api0]), home { }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: Api0 }
+  deployable api { platform: node contexts: [Orders] resources: [st] port: 3000  serves: Api0 }
   deployable web { platform: web design: shadcn targets: api port: 3001 ui: W { Api0: api } }
 }

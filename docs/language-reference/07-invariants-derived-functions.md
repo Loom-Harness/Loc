@@ -719,7 +719,7 @@ Two derived names are special-cased (aggregates only — on a value object they 
 aggregate Order is optimisticallyConcurrent {
   note: string
   qty: int
-  ssn: string sensitive(pii) of this
+  ssn: string sensitive(pii)
   derived display: string = "Order " + note
   // inspect omitted → synthesised structural form
 }

@@ -163,7 +163,7 @@ system RepeatedPartTables {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
   resource ev { for: C, kind: eventLog, use: pg }
-  deployable d { platform: __PLATFORM__  contexts: [C]  dataSources: [st, ev]  serves: A  port: 4000 }
+  deployable d { platform: __PLATFORM__  contexts: [C]  resources: [st, ev]  serves: A  port: 4000 }
 
   test e2e "Rel: each clause stores, changes and drops its own parts" against d {
     let e = A.createRel(name: "J")

@@ -39,7 +39,7 @@ const SOURCE = `system Shop {
   deployable d {
     platform: dotnet
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     port: 4000
     serves: none
 }

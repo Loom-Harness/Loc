@@ -3,7 +3,7 @@
 //
 // An aggregate opts into optimistic concurrency by declaring the built-in
 // `optimisticallyConcurrent` capability (`aggregate X is optimisticallyConcurrent`, prelude.ts).  That
-// capability contributes a single synthetic `version: int token = 1` field.
+// capability contributes a single synthetic `token version: int = 1` field.
 // Backends and the migrations builder gate three things on this marker:
 //
 //   1. the `version INTEGER NOT NULL DEFAULT 1` state-table column

@@ -95,8 +95,8 @@ system Ops {
   resource workState { for: Work, kind: state, use: primary }
   resource notifyState { for: Notify, kind: state, use: primary }
   channelSource lifecycleBus { for: WorkOrderLifecycle, use: bus }
-  deployable api      { platform: node contexts: [Work]   dataSources: [workState]   channels: [lifecycleBus] port: 3000  serves: none }
-  deployable notifier { platform: node contexts: [Notify] dataSources: [notifyState] channels: [lifecycleBus] port: 3002  serves: none }
+  deployable api      { platform: node contexts: [Work]   resources: [workState]   channels: [lifecycleBus] port: 3000  serves: none }
+  deployable notifier { platform: node contexts: [Notify] resources: [notifyState] channels: [lifecycleBus] port: 3002  serves: none }
 }
 `;
 
@@ -379,8 +379,8 @@ system Multi {
   resource pState { for: Producer, kind: state, use: primary }
   resource cState { for: Consumer, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable prodNode { platform: node   contexts: [Producer] dataSources: [pState] channels: [lifecycleBus] port: 3000  serves: none }
-  deployable consNode { platform: node   contexts: [Consumer] dataSources: [cState] channels: [lifecycleBus] port: 3001  serves: none }
+  deployable prodNode { platform: node   contexts: [Producer] resources: [pState] channels: [lifecycleBus] port: 3000  serves: none }
+  deployable consNode { platform: node   contexts: [Consumer] resources: [cState] channels: [lifecycleBus] port: 3001  serves: none }
 }
 `;
 

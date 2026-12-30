@@ -35,7 +35,7 @@ async function built(context: string, members = "") {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: A }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: A }
 }`);
   expect(errors).toEqual([]);
   const loom = enrichLoomModel(lowerModel(model));

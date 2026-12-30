@@ -106,9 +106,9 @@ system Acme {
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   timerSource beat { for: Beat, every: 2s }
   api SalesApi has routes(of: Sales)
-  deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi resources: [ordersState] channels: [lifecycleBus] port: 3000 }
   api FulfilmentApi has routes(of: Fulfilment)
-  deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi resources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 

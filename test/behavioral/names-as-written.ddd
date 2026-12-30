@@ -39,7 +39,7 @@ system NamesAsWritten {
   deployable d {
     platform: node
     contexts: [Shelving]
-    dataSources: [shelvingState]
+    resources: [shelvingState]
     serves: ShelvingApi
     port: 4000
   }

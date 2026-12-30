@@ -47,7 +47,7 @@ system Secure {
       }
     }
   }
-  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081${authed ? "\n    auth: required" : ""} }
+  deployable api1 { platform: node contexts: [C] resources: [st] serves: A port: 8081${authed ? "\n    auth: required" : ""} }
   deployable app { platform: flutter targets: api1 ui: App port: 3006${authed ? "\n    auth: ui" : ""} }
 }`;
 }

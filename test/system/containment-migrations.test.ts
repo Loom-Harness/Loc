@@ -15,7 +15,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }
 ${block}`;
 
@@ -230,7 +230,7 @@ describe("a changed `contains` clause", () => {
         )
         .replace("context C has handlers {", `context C has handlers${has} {`)
         .replace("resource st {", "resource so { for: O, kind: state, use: pg }  resource st {")
-        .replace("contexts: [C]  dataSources: [st]", "contexts: [C, O]  dataSources: [st, so]")
+        .replace("contexts: [C]  resources: [st]", "contexts: [C, O]  resources: [st, so]")
         .replace("port: 4000", "port: 4000  auth: required  tenant: user.tenantId");
     const before = tenant(model(BOXED, "", BOX), "");
     const after =

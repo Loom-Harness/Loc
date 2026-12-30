@@ -64,7 +64,7 @@ system RegistryRung {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState]
+    resources: [directoryState, salesState]
     serves: SalesApi
     port: 4000
     auth: required

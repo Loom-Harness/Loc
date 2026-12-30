@@ -25,7 +25,7 @@ system W {
       body: Stack { Pin { at: at with { lng: 8 } }, Button { "N", onClick: north } }
     }
   }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
   deployable w { platform: web, targets: d, ui: Web, port: 3000, design: shadcn }
 }
 language Domain { term Home { plural: Homes } }`;

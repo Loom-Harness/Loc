@@ -37,7 +37,7 @@ const HOSTING_CLAUSES: ReadonlyArray<{
 }> = [
   { clause: "contexts", property: "contextRefs", present: (d) => d.contextRefs.length > 0 },
   {
-    clause: "dataSources",
+    clause: "resources",
     property: "dataSourceRefs",
     present: (d) => d.dataSourceRefs.length > 0,
   },

@@ -32,7 +32,7 @@ system S {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 4000
     auth: required
   serves: none

@@ -175,7 +175,7 @@ system LoomLanding {
             CodeBlock {
               language: "typescript",
               title:    "orders.ddd",
-              source:   "aggregate Order is optimisticallyConcurrent, has crud {\n  customer: string\n  status: OrderStatus managed = Draft\n  total: money\n  invariant orderCannotBeNegative: total >= money(\"0\")\n\n  operation confirm() {\n    precondition onlyDraftsAreConfirmed: status == Draft\n    status := Confirmed\n    emit OrderConfirmed { order: id, at: now() }\n  }\n}\n\n// Two deployables, one stack:\ndeployable api { platform: node contexts: [Orders] dataSources: [orders] serves: SalesApi port: 3000 }\ndeployable webApp { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }"
+              source:   "aggregate Order is optimisticallyConcurrent, has crud {\n  customer: string\n  managed status: OrderStatus = Draft\n  total: money\n  invariant orderCannotBeNegative: total >= money(\"0\")\n\n  operation confirm() {\n    precondition onlyDraftsAreConfirmed: status == Draft\n    status := Confirmed\n    emit OrderConfirmed { order: id, at: now() }\n  }\n}\n\n// Two deployables, one stack:\ndeployable api { platform: node contexts: [Orders] resources: [orders] serves: SalesApi port: 3000 }\ndeployable webApp { platform: web design: shadcn targets: api ui: Web { SalesApi: api } port: 3001 }"
             }
           },
           size: "xl"

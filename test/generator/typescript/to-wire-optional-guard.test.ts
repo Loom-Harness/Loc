@@ -33,7 +33,7 @@ system OptVo {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: CApi
     port: 4000
   }

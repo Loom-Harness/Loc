@@ -29,7 +29,7 @@ system Catalog {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: CatalogApi
     port: 4000
   }

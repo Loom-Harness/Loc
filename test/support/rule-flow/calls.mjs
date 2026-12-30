@@ -512,8 +512,8 @@ export function callModel(groups) {
         a: int
         b: int
         c: int
-        w: long managed = 0
-        d: decimal managed = 0
+        managed w: long = 0
+        managed d: decimal = 0
         contains box: Box
         contains lines: Line[]
         entity Mark { n: int  operation put(k: int) requires n < 6 { n := n + k } }
@@ -546,7 +546,7 @@ ${groups.map((g) => `//#${g.i}\n        ${g.text}`).join("\n")}
   resource st { for: C, kind: state, use: pg }
   deployable d {
     platform: node  contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
     auth: required

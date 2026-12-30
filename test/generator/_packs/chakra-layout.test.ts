@@ -61,7 +61,7 @@ system ChakraLayout {
   api CatApi has routes(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Cat, kind: state, use: primary }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: CatApi port: 4400 }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: CatApi port: 4400 }
   deployable web { platform: web targets: api ui: WebApp port: 3007 design: ${design} }
 }
 `;

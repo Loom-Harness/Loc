@@ -37,7 +37,7 @@ const MASKED = `system S {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 8080  auth: required }
 }
 language Domain { term Employee { plural: Employees } }
 `;

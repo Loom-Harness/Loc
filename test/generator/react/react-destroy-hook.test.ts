@@ -32,7 +32,7 @@ const FIXTURE = `
     }
     storage loomDb { type: postgres }
     resource opsState { for: Ops, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [Ops], dataSources: [opsState], serves: OpsApi, port: 3000 }
+    deployable api { platform: node, contexts: [Ops], resources: [opsState], serves: OpsApi, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp { OpsApi: api }, port: 3001 }
   }
 `;

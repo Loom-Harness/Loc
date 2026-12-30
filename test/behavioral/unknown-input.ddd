@@ -18,7 +18,7 @@ system UnknownInput {
         status: Status
         ship: Address
         others: Address[]
-        margin: int internal = 0
+        internal margin: int = 0
         operation close() { status := closed }
         operation rename(code: string) { code := code }
       }
@@ -45,7 +45,7 @@ system UnknownInput {
   deployable d {
     platform: node
     contexts: [Sales]
-    dataSources: [state]
+    resources: [state]
     serves: SalesApi
     port: 4000
   }

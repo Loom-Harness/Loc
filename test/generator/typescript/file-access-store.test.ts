@@ -31,7 +31,7 @@ const SOURCE = `system Vault {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [state, files]
+    resources: [state, files]
     serves: WorkApi
     port: 4000
     auth: required
@@ -346,7 +346,7 @@ describe("node file store, where a holder is gated or elsewhere", () => {
         "  resource notes { for: Notes, kind: state, use: pg2 }\n  deployable d {",
       )
       .replace("contexts: [Work]", "contexts: [Work, Notes]")
-      .replace("dataSources: [state, files]", "dataSources: [state, files, notes]");
+      .replace("resources: [state, files]", "resources: [state, files, notes]");
     expect(await store(two)).toMatch(
       /work\.on\("d_pg2"\)\.run\(async \(db\) => \(\(await sqlOf<\w+>\(db\)\.execute\(/,
     );
