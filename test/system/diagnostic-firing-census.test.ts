@@ -964,6 +964,9 @@ system Ledger {
   "loom.assign-through-local": orderOps('operation p() { let t = tag\n t.label := "x" }'),
   "loom.assign-to-derived": orderOps('operation p() { label := "x" }'),
   "loom.assign-to-id": orderOps("operation p(o: Order id) { this.id := o }"),
+  "loom.assign-to-immutable": orderOps(
+    'immutable code: string\n operation p() { code := "x" }\n stamp onUpdate { code := "y" }',
+  ),
   "loom.assign-to-local": orderOps("operation p(n: int) { n := 2 }"),
   "loom.assign-type-mismatch": orderOps("operation p() { name := 1 }"),
 
@@ -2991,8 +2994,8 @@ system P {
   // A `softDeletable` aggregate that keeps `crud`'s canonical destroy —
   // `DELETE /{id}` is a hard delete, documented but rarely what was meant.
   "loom.loop-gate-not-implied": repoOnly(`    enum Status { Open, Resolved, Closed }
-    aggregate Ticket has crud {
-      immutable status: Status
+    aggregate Ticket {
+      status: Status = Open
       age: int
       operation close() when status == Resolved { status := Closed }
     }

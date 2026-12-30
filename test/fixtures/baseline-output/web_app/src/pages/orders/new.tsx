@@ -4,7 +4,6 @@ import { useNavigate } from "../../lib/page-per-path";
 import { CreateOrderRequest, useCreateOrder } from "../../api/order";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
-import { ORDER_STATUS_VALUES, orderStatusLabel } from "../../lib/enums";
 import { FormFailure } from "../../lib/form-failure";
 import { useFormWrite } from "../../lib/write";
 import { zodResolver } from "../../lib/zod-resolver";
@@ -13,7 +12,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { DateTimeInput } from "@/components/ui/datetime-input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
 
@@ -22,7 +20,7 @@ export default function OrderNew() {
   const create = useFormWrite(useCreateOrder());
   const form = useForm<CreateOrderRequest>({
     resolver: zodResolver(CreateOrderRequest),
-    defaultValues: { customerId: "", status: undefined!, placedAt: "" },
+    defaultValues: { customerId: "", placedAt: "" },
   });
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-new-page">
@@ -55,29 +53,6 @@ export default function OrderNew() {
                   <FormControl>
                     <Input data-testid="orders-new-input-customerId" {...field} value={(field.value as string) ?? ""} />
                   </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-    
-              <FormField
-              control={form.control}
-              name="status"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{ t("Orders.Order.field.status", "Status") }</FormLabel>
-                  <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
-                    <FormControl>
-                      <SelectTrigger data-testid="orders-new-input-status">
-                        <SelectValue placeholder={t("chrome.selectPlaceholder", "Select…")} />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      { ORDER_STATUS_VALUES.map((value: string) => (
-                        <SelectItem key={value} value={value}>{ orderStatusLabel(value) }</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
                   <FormMessage />
                 </FormItem>
               )}

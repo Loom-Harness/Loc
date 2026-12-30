@@ -9,11 +9,15 @@ export const OrderStatusSchema = z.enum(["Draft", "Confirmed", "Shipped", "Cance
 
 export const CreateOrderRequest = z.object({
   customerId: z.string(),
-  status: OrderStatusSchema,
   placedAt: z.string(),
 }).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
 export type CreateOrderRequest = z.infer<typeof CreateOrderRequest>;
 
+export const UpdateOrderRequest = z.object({
+  customerId: z.string(),
+  placedAt: z.string(),
+}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
+export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequest>;
 export const AddLineRequest = z.object({
   productId: z.string().regex(/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/),
   qty: formNumber("int"),
@@ -26,12 +30,6 @@ export type AddLinePayload = z.output<typeof AddLineRequest>;
 export const ConfirmOrderRequest = z.object({
 });
 export type ConfirmOrderRequest = z.infer<typeof ConfirmOrderRequest>;
-export const UpdateOrderRequest = z.object({
-  customerId: z.string(),
-  status: OrderStatusSchema,
-  placedAt: z.string(),
-}).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
-export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequest>;
 
 export const OrderListQuery = z.object({
   page: z.coerce.number().int().min(1).max(1000000).default(1),
@@ -112,6 +110,12 @@ export function useDeleteOrder() {
   });
 }
 
+export function useUpdateOrder() {
+  return useWrite(async (to, input: UpdateOrderRequest, headers) => {
+    await api.post(`/orders/${pathSegment(to.id)}/update`, input, headers);
+  }, (to) => ["orders", to.id]);
+}
+
 export function useAddLine() {
   return useWrite(async (to, input: AddLineRequest, headers) => {
     await api.post(`/orders/${pathSegment(to.id)}/add_line`, input, headers);
@@ -122,10 +126,4 @@ export function useConfirmOrder() {
   return useWrite(async (to, input: ConfirmOrderRequest, headers) => {
     await api.post(`/orders/${pathSegment(to.id)}/confirm`, input, headers);
   });
-}
-
-export function useUpdateOrder() {
-  return useWrite(async (to, input: UpdateOrderRequest, headers) => {
-    await api.post(`/orders/${pathSegment(to.id)}/update`, input, headers);
-  }, (to) => ["orders", to.id]);
 }

@@ -519,8 +519,7 @@ function validateLoomModelIn(
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
     // `crud`'s generic `update` mass-assigns, so the gate is bypassable
-    // through `update`.  Points at `immutable` (and `managed` for the create
-    // half), which leave the operation free to assign it.
+    // through `update`.  The remedy is a hand-written `create` and `update`.
     validateUpdateGateSuggestions(sys, diags);
     // An operation called by another body of its row: a gate nothing could judge
     // there, and one the caller's `can` query does not answer.

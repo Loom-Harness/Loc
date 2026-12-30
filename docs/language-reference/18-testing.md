@@ -402,15 +402,16 @@ A `toThrow(<status>)` no rejection can carry is `loom.e2e-impossible-status`: a 
 **A block's own principal — `as { … }`.** A `test e2e` block takes the same clause as a context test, as a head clause and as a body line, so a model-level test can assert what a *second* principal is refused or shown:
 
 ```ddd
-aggregate Ticket has crud {
+aggregate Ticket {
   title: string
   note: string mask unless currentUser.roles.contains(admin)
-  immutable status: string
+  status: string = "open"
+  create(title: string, note: string) { title := title  note := note }
   operation close() requires currentUser.role == agent { status := "closed" }
 }
 
 test e2e "a viewer sees the note redacted and cannot close" against d as { role: "agent", roles: ["admin"] } {
-  let t = HelpApi.createTicket(title: "printer", note: "pw", status: "open")
+  let t = HelpApi.createTicket(title: "printer", note: "pw")
   as { role: "viewer", roles: [] }
   let r = HelpApi.getTicketById(id: t.id)
   expect(r.note).toBeNull()                 // mask unless → redacted for the viewer

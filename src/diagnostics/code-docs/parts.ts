@@ -18,6 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.assign-to-derived": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-to-local": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-into-value-object": "06-behavior-and-statements.md#assignment-----",
+  "loom.assign-to-immutable": "03-domain-modeling.md#immutable--given-once",
   "loom.assign-to-id": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-through-local": "06-behavior-and-statements.md#assignment-----",
   "loom.assign-type-mismatch": "06-behavior-and-statements.md#assignment-----",

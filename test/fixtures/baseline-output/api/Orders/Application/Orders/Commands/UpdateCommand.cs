@@ -8,4 +8,4 @@ using Api.Orders.Domain.Enums;
 
 namespace Api.Orders.Application.Orders.Commands;
 
-public sealed record UpdateCommand(OrderId Id, string CustomerId, OrderStatus Status, DateTime PlacedAt, IReadOnlySet<string> PatchedKeys) : ICommand;
+public sealed record UpdateCommand(OrderId Id, string CustomerId, DateTime PlacedAt, IReadOnlySet<string> PatchedKeys) : ICommand;
