@@ -261,6 +261,21 @@ describe("an internal operation", () => {
     });
   });
 
+  it("says to choose where both words stand in front", async () => {
+    for (const [member, says] of [
+      ["internal private operation x() { }", "takes one of 'private' and 'internal'"],
+      ["private internal operation x() { }", "takes one of 'private' and 'internal'"],
+      ["note: string  private internal create() { }", "'create' takes 'internal' alone"],
+    ] as const) {
+      const { diagnostics } = await parseString(
+        `system S { subdomain D { context C { aggregate A is optimisticallyConcurrent { ${member} } } } }`,
+      );
+      const found = diagnostics.filter((d) => d.severity === 1).map((d) => String(d.message));
+      expect(found).toHaveLength(1);
+      expect(found[0]).toContain(says);
+    }
+  });
+
   it("is not the word for an operation of a part", async () => {
     const found = await errors(
       shop({
