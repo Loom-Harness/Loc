@@ -49,22 +49,22 @@ describe("loom.nullable-receiver", () => {
     ["a guarded contained part", 'derived mark: string = seal != null ? seal.mark : ""'],
     ["an optional part cleared with null", "operation unseal() { seal := null }"],
     ["the null branch of `== null`", "derived len: int = note == null ? 0 : note.length"],
-    ["a later `&&` operand", "derived some: bool = note != null && note.length > 0"],
-    ["a later `||` operand", "invariant note == null || note.length <= 10"],
+    ["a later `&&` operand", "derived some: bool = note != null and note.length > 0"],
+    ["a later `||` operand", "invariant note == null or note.length <= 10"],
     [
       "a ternary on an `&&` condition",
-      'derived up: string = note != null && name != "" ? note.toUpper() : ""',
+      'derived up: string = note != null and name != "" ? note.toUpper() : ""',
     ],
   ])("admits %s", async (_what, member) => {
     expect(await codes(member)).toEqual([]);
   });
 
   it.each([
-    ["an earlier `&&` operand", "derived some: bool = note.length > 0 && note != null"],
-    ["an `||` operand after `!= null`", "derived some: bool = note != null || note.length > 0"],
+    ["an earlier `&&` operand", "derived some: bool = note.length > 0 and note != null"],
+    ["an `||` operand after `!= null`", "derived some: bool = note != null or note.length > 0"],
     [
       "the else branch of an `&&` condition",
-      'derived up: string = note != null && name != "" ? "" : note.toUpper()',
+      'derived up: string = note != null and name != "" ? "" : note.toUpper()',
     ],
   ])("does not narrow %s", async (_what, member) => {
     expect(await codes(member)).toEqual([NULLABLE]);
@@ -82,7 +82,7 @@ describe("loom.nullable-receiver", () => {
     ],
     [
       "a function between the test and the use",
-      'function ok(): bool = name != ""  derived some: bool = note != null && ok() && note.length > 0',
+      'function ok(): bool = name != ""  derived some: bool = note != null and ok() and note.length > 0',
     ],
   ])("narrows across %s", async (_what, member) => {
     expect(await codes(`limit: int?  ${member}`)).toEqual([]);
@@ -92,7 +92,7 @@ describe("loom.nullable-receiver", () => {
     const src = `
 system Demo { subdomain S { context C {
   abstract aggregate Base { note: string?  operation wipe(): bool { note := null  return true } }
-  aggregate R extends Base has crud { derived some: bool = note != null && wipe() && note.length > 0 }
+  aggregate R extends Base has crud { derived some: bool = note != null and wipe() and note.length > 0 }
 } } }`;
     const { diagnostics } = await parseString(src, { validate: true });
     expect(lspCodes(diagnostics)).toContain(NULLABLE);
@@ -102,7 +102,7 @@ system Demo { subdomain S { context C {
     expect(
       await codes(`
         operation bump(): bool { note := null  return true }
-        derived some: bool = note != null && bump() && note.length > 0`),
+        derived some: bool = note != null and bump() and note.length > 0`),
     ).toContain(NULLABLE);
   });
 
@@ -171,13 +171,13 @@ system Demo { subdomain S { context C {
 
   it.each([
     ["a criterion", "criterion A(q: string) of R = this.note.contains(q)"],
-    ["its negation", "criterion A(q: string) of R = !this.note.contains(q)"],
+    ["its negation", "criterion A(q: string) of R = not this.note.contains(q)"],
     ["a prefix test", "criterion A(q: string) of R = note.startsWith(q)"],
-    ["a computed column", "criterion A(q: string) of R = !this.note.toLower().contains(q)"],
-    ["a retrieval", "retrieval A(q: string) of R { where !this.note.contains(q) }"],
+    ["a computed column", "criterion A(q: string) of R = not this.note.toLower().contains(q)"],
+    ["a retrieval", "retrieval A(q: string) of R { where not this.note.contains(q) }"],
     [
       "a projection",
-      "projection A(q: string) { name: string from R as o where !o.note.contains(q) select name = o.name }",
+      "projection A(q: string) { name: string from R as o where not o.note.contains(q) select name = o.name }",
     ],
   ])("needs no guard in %s", async (_label, condition) => {
     expect(await query(condition)).not.toContain(NULLABLE);

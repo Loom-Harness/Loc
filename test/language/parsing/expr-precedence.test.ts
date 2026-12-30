@@ -105,13 +105,13 @@ describe("expr-precedence: flat BinaryChain shape", () => {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool
-    derived label: bool = a && b && c
+    derived label: bool = a and b and c
   }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["&&", "&&"]);
+    expect(bc.ops).toEqual(["and", "and"]);
   });
 
   it("`1 + 2 * 3` splits across two precedence levels (additive owns mul)", async () => {
@@ -128,13 +128,13 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool
-    derived label: bool = a || b && c
+    derived label: bool = a or b and c
   }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["||"]);
+    expect(bc.ops).toEqual(["or"]);
     expect(bc.rest[0]!.$type).toBe("BinaryChain");
   });
 
@@ -143,13 +143,13 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool d: bool
-    derived label: bool = a && b || c && d
+    derived label: bool = a and b or c and d
   }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["||"]);
+    expect(bc.ops).toEqual(["or"]);
     expect((bc.head as BinaryChain).$type).toBe("BinaryChain");
     expect((bc.rest[0] as BinaryChain).$type).toBe("BinaryChain");
   });
@@ -159,13 +159,13 @@ context X {
 context X {
   aggregate Foo {
     a: int b: int c: int d: int
-    derived label: bool = a == b && c == d
+    derived label: bool = a == b and c == d
   }
 }`;
     const expr = await rhsOf(src);
     expect(expr.$type).toBe("BinaryChain");
     const bc = expr as BinaryChain;
-    expect(bc.ops).toEqual(["&&"]);
+    expect(bc.ops).toEqual(["and"]);
     expect((bc.head as BinaryChain).$type).toBe("BinaryChain");
     expect((bc.rest[0] as BinaryChain).$type).toBe("BinaryChain");
   });
@@ -182,7 +182,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool
-    derived label: bool = !a && b
+    derived label: bool = not a and b
   }
 }`;
     const expr = await rhsOf(src);
@@ -212,7 +212,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: int d: int
-    derived label: int = a || b ? c : d
+    derived label: int = a or b ? c : d
   }
 }`;
     const expr = await rhsOf(src);

@@ -11,7 +11,7 @@ system CalledInputs {
         managed direct: int provenanced = 0
         managed guarded: int provenanced = 0
         managed nested: int provenanced = 0
-        function latOf(): int = addr != null && addr.geo != null ? addr.geo.lat : 0
+        function latOf(): int = addr != null and addr.geo != null ? addr.geo.lat : 0
         operation move(to: Addr) { addr := to }
         operation latCalled() { nested := latOf() }
         function zipOf(): int = addr != null ? addr.zip : 0

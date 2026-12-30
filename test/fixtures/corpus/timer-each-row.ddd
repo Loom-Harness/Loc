@@ -20,7 +20,7 @@ system TimerEachRow {
         create(code: string, held: bool) { code := code  held := held }
         operation release() { held := false }
         operation expire() {
-          precondition notHeld: !held
+          precondition notHeld: not held
           status := expired
         }
       }

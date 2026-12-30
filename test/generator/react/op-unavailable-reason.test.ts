@@ -10,7 +10,7 @@ system Shop {
     context Sales has handlers {
       aggregate Order has crud {
         done: bool
-        operation finish() when !done { done := true }
+        operation finish() when not done { done := true }
       }
     }
   }

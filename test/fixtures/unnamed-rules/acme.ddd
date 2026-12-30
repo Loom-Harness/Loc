@@ -182,11 +182,11 @@ system Acme {
 
                 // Inline `check` per-property sugar — desugars to an
                 // invariant on the parent.  Single-field shapes get
-                // idiomatic native chains: this `length >= N && length
+                // idiomatic native chains: this `length >= N and length
                 // <= M` becomes `z.string().min(3).max(32)` /
                 // `RuleFor(x => x.Username).Length(3, 32)`.
                 username: string
-                  check username.length >= 3 && username.length <= 32
+                  check username.length >= 3 and username.length <= 32
 
                 // `string.matches(literal)` — pattern is validated at
                 // codegen time.  Single-field detection produces
@@ -195,12 +195,12 @@ system Acme {
                 // `Regex.IsMatch(...)`.
                 email: string
                   check email.matches("^[^@]+@[^@]+\\.[^@]+$")
-                     && email.length <= 120
+                     and email.length <= 120
 
                 // Numeric range — recognised as a `between` shape;
                 // emits `z.number().int().min(18).max(150)` /
                 // `RuleFor(x => x.Age).InclusiveBetween(18, 150)`.
-                age: int check age >= 18 && age <= 150
+                age: int check age >= 18 and age <= 150
 
                 // Cross-field rule still uses the regular `invariant`
                 // form.  Doesn't fit a single-field native chain so

@@ -26,7 +26,7 @@ system Tallies {
         lastSeenBy: string?
         note: string?
         create open(title: string) { emit Opened { tally: id, title: title } }
-        operation add(amount: money, late: bool) when note == null && open { emit Added { tally: id, amount: amount, late: late } }
+        operation add(amount: money, late: bool) when note == null and open { emit Added { tally: id, amount: amount, late: late } }
         operation take(amount: money) { emit Taken { tally: id, amount: amount } }
         operation shut() when open { emit Closed { tally: id } }
         operation inspect(by: string) { emit Looked { tally: id, by: by } }

@@ -4,7 +4,7 @@
 // path (`repository-embedded-builder.ts` threads the SAME
 // `contextFilterPredicate`).  This fixture exercises BOTH wired cases on one
 // embedded aggregate:
-//   - a NON-PRINCIPAL filter (`filter !this.archived`) → `not_(CartRow.archived)`
+//   - a NON-PRINCIPAL filter (`filter not this.archived`) → `not_(CartRow.archived)`
 //   - a PRINCIPAL filter (`filter this.tenantId == currentUser.tenantId`) →
 //     `require_current_user().tenant_id` (the ambient ContextVar accessor; no
 //     read-method parameter, the SQLAlchemy analogue of node's
@@ -29,7 +29,7 @@ system EmbFilter {
         entity LineItem { sku: string  qty: int }
         // Always-on row scoping: hide archived carts AND restrict to the
         // requesting principal's tenant.
-        filter !this.archived
+        filter not this.archived
         filter this.tenantId == currentUser.tenantId
         operation addLine(sku: string, qty: int) {
           lines += LineItem { sku: sku, qty: qty }

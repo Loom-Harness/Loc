@@ -49,7 +49,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const viaCapability = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M { context C {
         aggregate Order is trashable, optimisticallyConcurrent { subject: string }
@@ -60,7 +60,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
         aggregate Order is optimisticallyConcurrent {
           subject: string
           isDeleted: bool
-          filter !this.isDeleted
+          filter not this.isDeleted
         }
       }}}
     `);
@@ -113,7 +113,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const ir = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M { context C {
         aggregate Order is trashable, optimisticallyConcurrent { subject: string }
@@ -131,7 +131,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const { errors } = await parseString(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M { context C {
         aggregate Order is trashable, optimisticallyConcurrent { subject: string }
@@ -144,7 +144,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const ir = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M {
         context C is trashable {
@@ -195,7 +195,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const ir = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M {
         context C is trashable {
@@ -224,7 +224,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const viaImplements = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M { context C {
         aggregate Order is trashable, optimisticallyConcurrent {  subject: string }
@@ -233,7 +233,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const viaWith = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M { context C {
         aggregate Order is trashable, optimisticallyConcurrent { subject: string }
@@ -253,7 +253,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     const ir = await buildHostedModel(`
       capability trashable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       system Demo { subdomain M {
         context C is trashable {

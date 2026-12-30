@@ -93,7 +93,7 @@ const errors = (diags: ReturnType<typeof validateLoomModel>) =>
 
 describe(".NET TPH × capability filter", () => {
   it("a subtype's filter registers on the root config, type-guarded", async () => {
-    const { files, diags } = await emit(model("!this.retired"));
+    const { files, diags } = await emit(model("not this.retired"));
     expect(errors(diags)).toEqual([]);
     const baseCfg = fileNamed(files, "VehicleConfiguration.cs");
     expect(baseCfg, "the subtype's filter lands on the root config").toContain(

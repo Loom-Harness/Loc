@@ -67,7 +67,7 @@ const src = (body: string) => `
 
 describe("a subtype's `this.<baseField>` carries the base's declared type", () => {
   it("a bool base field types as bool, not the string fallback", async () => {
-    const body = await criterionBody(src("!this.retired"), "Probe");
+    const body = await criterionBody(src("not this.retired"), "Probe");
     expect(typeOfThisField(body, "retired")).toEqual({ kind: "primitive", name: "bool" });
   });
 
@@ -107,7 +107,7 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
       system Fleets {
         subdomain D {
           context Fleet {
-            criterion Probe of Sedan = !this.retired
+            criterion Probe of Sedan = not this.retired
             abstract aggregate Vehicle is optimisticallyConcurrent { retired: bool }
             abstract aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int }
             aggregate Sedan extends Car is optimisticallyConcurrent { trimLevel: string }

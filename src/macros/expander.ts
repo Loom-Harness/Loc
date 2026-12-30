@@ -738,7 +738,7 @@ function writeFounding(agg: Aggregate): void {
   const check = preconditionStmt(
     binaryExpr(
       binaryExpr(nameRef(FOUNDING_OWNER), "==", nullLit()),
-      "||",
+      "or",
       memberAccess(nameRef(FOUNDING_OWNER), "matches", {
         call: true,
         args: [stringLit(FOUNDER_MUST_BE_ADDRESS ? INVITE_EMAIL_SHAPE : NOT_BLANK_SHAPE)],
@@ -1274,7 +1274,7 @@ function expandCapability(
       continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
     // member (corpus-mutation cell M1.aggregate.isDeleted).  The spliced
-    // `filter !this.isDeleted` reads whatever member wins the name, so a
+    // `filter not this.isDeleted` reads whatever member wins the name, so a
     // non-bool user `isDeleted` makes every backend's soft-delete predicate
     // negate a string/number — refused rather than silently mis-filtered or
     // crashed at codegen (the Drizzle lowering rightly cannot lower it).  A

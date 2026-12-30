@@ -136,7 +136,7 @@ describe("a scaffolded detail page", () => {
     const source = system({
       header: "has pages(of: [SalesApi]), home",
       aggregates: `aggregate Badge has crud { name: string  uses: int = 0
-        operation pair() when exists Badge as b where b.name == this.name && b.id != this.id { uses := uses + 1 }
+        operation pair() when exists Badge as b where b.name == this.name and b.id != this.id { uses := uses + 1 }
         operation bump() when uses < 5 { uses := uses + 1 }
       }`,
     });

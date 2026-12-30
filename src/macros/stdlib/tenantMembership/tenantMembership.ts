@@ -19,7 +19,7 @@
 //   `tenant`, the field `tenantOwned` declares, is `managed` here and not
 //     `internal`: a caller reads their rows of every tenant, so each names its own
 //   create(email, role) — the invite, whose request carries only these two
-//     (the bind writes `user`): `requires currentUser.isSystem ||
+//     (the bind writes `user`): `requires currentUser.isSystem or
 //     currentUser.permissions.contains(P)`, raises `HInvited`
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
@@ -50,7 +50,7 @@
 //   event HUserErased — shared (no tenant)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
-//   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
+//   criterion ActiveHOfUser(u) of H = user == u and status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
 //   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
@@ -300,7 +300,7 @@ export default defineMacro({
     const manages = (): Expression =>
       binaryExpr(
         memberAccess(nameRef("currentUser"), "isSystem"),
-        "||",
+        "or",
         memberAccess(memberAccess(nameRef("currentUser"), "permissions"), "contains", {
           call: true,
           args: [nameRef(manage)],
@@ -318,15 +318,15 @@ export default defineMacro({
     const holdsFounder = (): Expression =>
       binaryExpr(
         memberAccess(nameRef("currentUser"), "isSystem"),
-        "||",
+        "or",
         binaryExpr(memberAccess(nameRef("currentUser"), "role"), "==", nameRef(founderRole!)),
       );
     /** `manage`, and, under `founderRole:`, the founder ceiling over every role
      *  in `touched` (the roles the call gives or takes away). */
     const mayTouch = (...touched: (() => Expression)[]): Expression => {
       if (!founderRole) return manages();
-      const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "&&", b));
-      return binaryExpr(manages(), "&&", paren(binaryExpr(holdsFounder(), "||", paren(free))));
+      const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "and", b));
+      return binaryExpr(manages(), "and", paren(binaryExpr(holdsFounder(), "or", paren(free))));
     };
     // The wire refuses a role outside the catalogue and a value that is no
     // e-mail address.  Each rule is a single-field pattern, so its refusal
@@ -340,14 +340,14 @@ export default defineMacro({
       const absent = binaryExpr(nameRef("email"), "==", nullLit());
       const exempt = FOUNDER_MUST_BE_ADDRESS
         ? absent
-        : binaryExpr(absent, "||", memberAccess(nameRef("currentUser"), "isSystem"));
-      return binaryExpr(exempt, "||", matches("email", INVITE_EMAIL_SHAPE));
+        : binaryExpr(absent, "or", memberAccess(nameRef("currentUser"), "isSystem"));
+      return binaryExpr(exempt, "or", matches("email", INVITE_EMAIL_SHAPE));
     };
     const heldRole = (): Expression => memberAccess(thisRef(), "role");
     const live = (): Expression =>
       binaryExpr(
         binaryExpr(nameRef("status"), "==", status("active")),
-        "||",
+        "or",
         binaryExpr(nameRef("status"), "==", status("invited")),
       );
     const status = (member: string): Expression => memberAccess(nameRef(n.status), member);
@@ -379,7 +379,7 @@ export default defineMacro({
           preconditionStmt(
             binaryExpr(
               binaryExpr(nameRef("email"), "!=", nullLit()),
-              "&&",
+              "and",
               matches("email", NOT_BLANK_SHAPE),
             ),
             "emailMustBeGiven",
@@ -482,7 +482,7 @@ export default defineMacro({
         host.name,
         binaryExpr(
           binaryExpr(nameRef("user"), "==", nameRef("u")),
-          "&&",
+          "and",
           binaryExpr(nameRef("status"), "==", status("active")),
         ),
       ),
@@ -504,7 +504,7 @@ export default defineMacro({
               "==",
               memberAccess(nameRef("currentUser"), "id"),
             ),
-            "&&",
+            "and",
             // Bare, not `<Status>.active`: written before `ignoring`, a
             // member access takes the clause as its own.
             binaryExpr(memberAccess(nameRef("m"), "status"), "==", nameRef("active")),

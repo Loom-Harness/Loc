@@ -13,7 +13,7 @@ system EmbFilter {
         code: string
         isDeleted: bool
         // soft-delete capability — every read hides a deleted order.
-        filter !this.isDeleted
+        filter not this.isDeleted
         contains items: Item[]
         entity Item { sku: string  qty: int }
         operation addItem(sku: string, qty: int) {

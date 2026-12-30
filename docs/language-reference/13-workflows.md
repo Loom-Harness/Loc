@@ -774,15 +774,15 @@ const readItems = await items.findBig(n);
 return c.json(readItems.length as unknown, 200);
 ```
 
-A read the statement evaluates only on some paths — inside a lambda, on the right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
+A read the statement evaluates only on some paths — inside a lambda, on the right of `and` / `or` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
 
 ```ddd
 // rejected — the read runs only when `job.skill` is not empty
-precondition job.skill == "" || tech.skills.contains(Asset.get(job.assetId).requiredSkill)
+precondition job.skill == "" or tech.skills.contains(Asset.get(job.assetId).requiredSkill)
 
 // correct — bind the read first, then reference the binding
 let asset = Asset.get(job.assetId)
-precondition job.skill == "" || tech.skills.contains(asset.requiredSkill)
+precondition job.skill == "" or tech.skills.contains(asset.requiredSkill)
 ```
 
 ### Matching a mutating call's result

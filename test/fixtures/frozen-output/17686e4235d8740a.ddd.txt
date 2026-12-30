@@ -6,7 +6,7 @@
 // was added for: each feature is correct alone, and the crossing is what breaks.
 // Sharing a table is exactly what makes a SUBTYPE'S OWN columns nullable — only
 // rows of that `kind` populate them — so `softDeletable`'s `is_deleted` lands on
-// the shared table as a nullable column, and the `filter !this.isDeleted` the
+// the shared table as a nullable column, and the `filter not this.isDeleted` the
 // capability contributes now reads a column the type system calls
 // `bool | None`.  That is pairwise F15: `mypy --strict` refused
 // `not_(Row.is_deleted)` once per emitted read on python, and nothing in the

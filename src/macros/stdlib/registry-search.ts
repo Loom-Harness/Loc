@@ -37,7 +37,7 @@ const SEARCH_FIELD = "q";
  *
  *    query SearchOrgs { q: string? }
  *    criterion SearchOrgsMatch(q: string) of Org =
- *      this.name.toLower().contains(q.toLower()) || …
+ *      this.name.toLower().contains(q.toLower()) or …
  *    queryHandler SearchOrgs(query: SearchOrgs): Org paged {
  *      requires !currentUser.isSystem
  *      let result = Org.all(SearchOrgsMatch(query.q ?? ""))
@@ -71,7 +71,7 @@ export function writeRegistrySearch(agg: Aggregate): void {
       args: [memberAccess(nameRef(SEARCH_FIELD), "toLower", { call: true })],
     });
   const tests = fields.map((f) => lowered(memberAccess(thisRef(), f.name)));
-  const body = tests.slice(1).reduce<Expression>((acc, t) => binaryExpr(acc, "||", t), tests[0]);
+  const body = tests.slice(1).reduce<Expression>((acc, t) => binaryExpr(acc, "or", t), tests[0]);
   const criterion = criterionDecl(match, [param(SEARCH_FIELD, primType("string"))], agg.name, body);
   const record = query(name, [field(SEARCH_FIELD, primType("string", { optional: true }))]);
   const read = memberAccess(nameRef(agg.name), "all", {

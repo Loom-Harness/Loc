@@ -14,7 +14,7 @@ system ServiceCallsService {
       domainService Signup {
         operation canJoin(handle: string): bool { return Handles.isFree(handle) }
         operation verdict(handle: string): string {
-          return match { !canJoin(handle) => "taken", handle.length < 3 => "short", else => "free" }
+          return match { not canJoin(handle) => "taken", handle.length < 3 => "short", else => "free" }
         }
       }
       command CheckHandle { handle: string }

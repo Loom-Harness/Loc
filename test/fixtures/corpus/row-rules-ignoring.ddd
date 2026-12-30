@@ -43,7 +43,7 @@ system RowRulesIgnoring {
       // A caller's filter over the very column the tenant floor names, alone and
       // beside an `or`: it narrows the caller's scope and never stands in for it.
       criterion OrdersOf(tenant: Directory.Org id) of Order = this.tenant == tenant
-      criterion OrdersOfOr(tenant: Directory.Org id, text: string) of Order = this.tenant == tenant || this.note == text
+      criterion OrdersOfOr(tenant: Directory.Org id, text: string) of Order = this.tenant == tenant or this.note == text
       query ListOrdersOf { tenant: Directory.Org id }
       queryHandler ListOrdersOf(q: ListOrdersOf): Order[] {
         let xs = Order.all(OrdersOf(q.tenant))

@@ -44,7 +44,7 @@ system HiddenDeadLetter {
         let r = DeadLetter.all()
         return r
       }
-      criterion Mentions(text: string) of DeadLetter = this.error != null && this.error.contains(text)
+      criterion Mentions(text: string) of DeadLetter = this.error != null and this.error.contains(text)
       criterion ErrorAfter(text: string) of DeadLetter = this.error > text
       criterion NotedError() of DeadLetter = exists Note as n where n.text == this.error
       response LetterCount { mentioning: int, after: int, noted: int }

@@ -54,11 +54,11 @@ system PolicyRowRulesScaffolded {
 
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentTenant
       policy SharedWithMe(p: Product): bool =
-        exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
+        exists CategoryShare as s where s.category == p.category and s.tenant == p.tenant and GranteeIsMe(s)
 
       policy {
         allow read on CategoryShare as s where GranteeIsMe(s)
-        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentTenant
+        allow on Category as c where exists CategoryShare as s where s.category == c.id and s.tenant == c.tenant and s.grantee == currentTenant
         allow on Product as p where SharedWithMe(p)
         allow local on Note when currentUser.role == manager
         allow write local on Note when currentUser.role == manager

@@ -18,7 +18,7 @@ system DocFilter {
       aggregate Cart is optimisticallyConcurrent {
         label: string
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
         operation softDelete() { isDeleted := true }
       }
       criterion CartsByLabel(l: string) of Cart = label == l
@@ -46,7 +46,7 @@ describe("node document capability filter (DEBT-02 slice 1)", () => {
   });
 
   it("leaves a filter-free document aggregate's findById byte-identical", async () => {
-    const noFilter = SOURCE.replace("        filter !this.isDeleted\n", "");
+    const noFilter = SOURCE.replace("        filter not this.isDeleted\n", "");
     const files = await generateSystemFiles(noFilter);
     const key = [...files.keys()].find((k) => /shop\/cart\.repository\.ts$/.test(k))!;
     const r = files.get(key!)!;

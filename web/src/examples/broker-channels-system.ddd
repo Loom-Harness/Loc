@@ -33,7 +33,7 @@ system BrokerChannels {
       aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
-        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
+        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" or sku != "POISON"
       }
 
       published event ProductAnnounced { product: Product id, sku: string }
@@ -69,7 +69,7 @@ system BrokerChannels {
       aggregate Sighting is optimisticallyConcurrent, has crud {
         channel: string
         sku: string
-        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" || sku != "POISON"
+        invariant poisonSkuCannotArriveOverRabbitmq: channel != "rabbitmq" or sku != "POISON"
       }
 
       workflow Announced {

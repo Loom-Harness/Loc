@@ -1972,7 +1972,7 @@ SeedRow:
 // A criterion reference in any boolean-expression position (`view ...
 // where`, repository `find ... where`, an `invariant`, an operation
 // guard) is inlined at lowering time into the host expression — so
-// composition (`ActiveCustomer && InRegion("EU")`) falls out of the
+// composition (`ActiveCustomer and InRegion("EU")`) falls out of the
 // ordinary boolean operators with no extra machinery and no per-backend
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
@@ -1992,7 +1992,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) and OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -2118,8 +2118,8 @@ DomainServiceOperation:
 // A field may be NAMED by one of the words (`secret: string`, `managed secret:
 // string`).  A soft keyword immediately followed by `:` is an ID, never a
 // keyword; the LEXER enforces that (`soft-keyword-colon-guard.ts`, wired into
-// `DddTokenBuilder`).  The same guard covers the words that trail a type (`or`,
-// `paged`, `provenanced`, …), which would otherwise swallow a field named by one.
+// `DddTokenBuilder`).  The same guard covers the words that trail a type (`paged`,
+// `provenanced`, …), which would otherwise swallow a field named by one.
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The
@@ -2437,7 +2437,7 @@ SoftKeywordsNoType returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
   | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
@@ -2840,7 +2840,7 @@ LValueTail returns string:
 // membership in this rule, so a word moving between the two lists is
 // invisible to it.
 PluralSlugKeyword returns string:
-    'as' | 'requires' | 'this';
+    'as' | 'requires' | 'this' | 'and' | 'or' | 'not';
 
 LValueIdent returns string:
     NameCore | 'sort' | 'id';
@@ -2959,8 +2959,8 @@ TernaryExpr infers Expression:
     )?;
 
 // `a ?? b` — nullish coalescing: the left operand unless it is null, else the
-// right one.  Its own precedence band, binding LOOSER than `||` and TIGHTER
-// than `?:`, so `x ?? y || z` is `x ?? (y || z)` and `a ?? b ? c : d` is
+// right one.  Its own precedence band, binding LOOSER than `or` and TIGHTER
+// than `?:`, so `x ?? y or z` is `x ?? (y or z)` and `a ?? b ? c : d` is
 // `(a ?? b) ? c : d`.  It is pure SUGAR: `lowerBinaryChain` rewrites it to the
 // existing `ternary` IR (`a == null ? b : a`), right-associatively, so no
 // backend or frontend renderer learns a new node — the operator works
@@ -2972,10 +2972,14 @@ CoalesceExpr infers Expression:
     OrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=OrExpr)+)?;
 
 OrExpr infers Expression:
-    AndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=AndExpr)+)?;
+    AndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=AndExpr)+)?;
 
 AndExpr infers Expression:
-    EqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=EqualityExpr)+)?;
+    NotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=NotExpr)+)?;
+
+NotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=NotExpr
+  | EqualityExpr;
 
 EqualityExpr infers Expression:
     ComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=ComparisonExpr)+)?;
@@ -2990,7 +2994,7 @@ MultiplicativeExpr infers Expression:
     UnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=UnaryExpr)+)?;
 
 UnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=PostfixExpr
+    {infer UnaryExpr} op='-' operand=PostfixExpr
   | PostfixExpr;
 
 PostfixExpr infers Expression:
@@ -3039,10 +3043,14 @@ CondExpr infers Expression:
     CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
-    CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
+    CondAndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=CondAndExpr)+)?;
 
 CondAndExpr infers Expression:
-    CondEqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=CondEqualityExpr)+)?;
+    CondNotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=CondNotExpr)+)?;
+
+CondNotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=CondNotExpr
+  | CondEqualityExpr;
 
 CondEqualityExpr infers Expression:
     CondComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=CondComparisonExpr)+)?;
@@ -3057,7 +3065,7 @@ CondMultiplicativeExpr infers Expression:
     CondUnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=CondUnaryExpr)+)?;
 
 CondUnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=CondPostfixExpr
+    {infer UnaryExpr} op='-' operand=CondPostfixExpr
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
@@ -3187,7 +3195,7 @@ PrimaryExpr infers Expression:
     | NameRef;
 
 // Existential quantifier over an aggregate's rows —
-// `exists CategoryShare as s where s.category == c && s.grantee == currentUser.id`.
+// `exists CategoryShare as s where s.category == c and s.grantee == currentUser.id`.
 // `binding` names one row of `aggregate` inside `where`; the enclosing row is
 // still `this` (or its own binding), and params / `currentUser` stay in scope.
 // It is a QUERY predicate: it lowers to a SQL `EXISTS (SELECT 1 …)` on every
@@ -3195,7 +3203,7 @@ PrimaryExpr infers Expression:
 // (`criterion`, a find / retrieval `where`, a row `filter`); everywhere else
 // `loom.exists-outside-query` refuses it.  `where` takes a whole
 // `Expression`, so the predicate runs to the end of the enclosing expression —
-// parenthesise the quantifier to combine it (`(exists … where p) && q`).
+// parenthesise the quantifier to combine it (`(exists … where p) and q`).
 // `exists` is soft (see `SoftKeywordsExceptSort`): it starts this form only
 // when an aggregate name and `as` follow.
 // `for write` quantifies over the rows the caller may WRITE (the quantified

@@ -94,7 +94,7 @@ describe("field rules follow a request through every body it runs", () => {
   it.each([
     ["a value", "e.setN(exposed(cmd.q))  e.copyN()"],
     ["a value in a branch it accepts", "if exposed(cmd.q > 4) { e.setN(cmd.s) }  e.copyN()"],
-    ["another choice", "if exposed(cmd.q > 4) && cmd.s > 4 { e.hi() }"],
+    ["another choice", "if exposed(cmd.q > 4) and cmd.s > 4 { e.hi() }"],
     ["a choice that writes nothing hidden", "if exposed(cmd.q > 4) { e.setN(1) }"],
     ["a choice by a `let`", "let k = cmd.q > 4  if exposed(k) { e.hi() }"],
     ["a choice by the row's own field", "if exposed(e.n > cmd.q) { e.hi() }"],

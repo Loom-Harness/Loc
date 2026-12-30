@@ -25,7 +25,7 @@ describe("validation — scalar intrinsic calls", () => {
         derived a: string = name.trim().toLower()
         derived b: string = name.substring(1)
         derived c: string = name.substring(1, 3)
-        derived d: bool = name.startsWith("A") && name.contains("x")
+        derived d: bool = name.startsWith("A") and name.contains("x")
         derived e: string = name.replace("a", "b")
         derived f: int = name.split(",").count
       `),

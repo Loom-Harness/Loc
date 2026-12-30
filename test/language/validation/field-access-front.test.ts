@@ -97,7 +97,7 @@ immutable slug: string sensitive(pii) = "" check slug != ""`),
 
   it("prints first, with a long rule on a line of its own", async () => {
     const src = model(`immutable cost: money provenanced = 1 mask unless currentUser.role == hr
-immutable username: string check usernameIs3To250: username.length >= 3 && username.length <= 250`);
+immutable username: string check usernameIs3To250: username.length >= 3 and username.length <= 250`);
     const printed = printStructural((await read(src)).model.members[0]!);
     expect(printed).toContain(
       "immutable cost: money provenanced = 1 mask unless currentUser.role == hr\n",

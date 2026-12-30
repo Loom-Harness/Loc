@@ -191,7 +191,7 @@ describe("a value whose mask follows it is admitted", () => {
     [
       "a field with that mask and more",
       "",
-      `sick: int ${MASK} && currentUser.role == staff  operation go() { sick := pay }`,
+      `sick: int ${MASK} and currentUser.role == staff  operation go() { sick := pay }`,
     ],
     ["an unmasked value", flow(`${LOAD} n.amend(e.rate)`), ""],
     ["the caller's own input", "", "operation go(v: int) { rate := v }"],
@@ -432,7 +432,7 @@ describe("masked state from event fields", () => {
 
   // The stream applies the event field's own mask, so that mask must hide at
   // least what the state field's does.
-  const BOSS = `${HR} && currentUser.id == currentUser.id`;
+  const BOSS = `${HR} and currentUser.id == currentUser.id`;
   it.each([
     ["a stricter state field", HR, BOSS, ["pay <- Moved.pay"]],
     ["the same mask", HR, HR, []],
@@ -484,7 +484,7 @@ describe("masked projection columns from event fields", () => {
         .replace("pay: int }", `pay: int ${MASK} }`)
         .replace(
           `pay: int ${MASK}\n      secret code`,
-          `pay: int ${MASK} && currentUser.id == currentUser.id\n      secret code`,
+          `pay: int ${MASK} and currentUser.id == currentUser.id\n      secret code`,
         );
     const refused = async (source: string) =>
       (await diagnostics(stricter(source))).filter((d) => d.message.includes("filled from")).length;

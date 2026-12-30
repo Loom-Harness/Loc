@@ -56,8 +56,8 @@ const SOURCE = `system Undo {
           open := false
           emit Shipped { order: this.id }
         }
-        operation reopen() requires currentUser.role == lead && open == false { open := true }
-        operation settle() requires !exists Hold as h where h.order == this.id { open := false }
+        operation reopen() requires currentUser.role == lead and open == false { open := true }
+        operation settle() requires not exists Hold as h where h.order == this.id { open := false }
         destroy requires currentUser.role == lead { }
       }
       aggregate Hold has crud { order: Order id }
@@ -356,7 +356,7 @@ const ROWS: readonly Row[] = [
       body(
         "Reopen",
         "const changedOrder = await reopenOrder(",
-        'if (!((work as never as { caller: { user: { role: string } } }).caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");\n    const changedOrder = await reopenOrder(',
+        'if (!((work as never as { caller: { user: { role: string } } }).caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" and open == false");\n    const changedOrder = await reopenOrder(',
       ),
       imports('import { ForbiddenError } from "../kernel/errors";'),
     ],
@@ -385,7 +385,7 @@ const ROWS: readonly Row[] = [
       gates(
         "function reopenOrder",
         'change(order, "reopenOrder", () => writable(order).reopen());',
-        'change(order, "reopenOrder", () => writable(order).reopen());\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" && open == false");',
+        'change(order, "reopenOrder", () => writable(order).reopen());\n    if (!(work.caller.user.role === "lead" && order.open === false)) throw new ForbiddenError("Forbidden: currentUser.role == \\"lead\\" and open == false");',
       ),
     ],
     refusedBy: ["census"],

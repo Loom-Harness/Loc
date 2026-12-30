@@ -215,9 +215,9 @@ system BlockBindings {
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "agent" }
     let there = DeskApi.listNotes().items
     expect(there.count).toBe(3)
-    expect(there.where(x => x.text == "first" && x.marks == 0).count).toBe(1)
-    expect(there.where(x => x.text == "second" && x.marks == 2).count).toBe(1)
-    expect(there.where(x => x.text == "third" && x.marks == 3).count).toBe(1)
+    expect(there.where(x => x.text == "first" and x.marks == 0).count).toBe(1)
+    expect(there.where(x => x.text == "second" and x.marks == 2).count).toBe(1)
+    expect(there.where(x => x.text == "third" and x.marks == 3).count).toBe(1)
   }
 
   test e2e "an arm that creates a row and one that loads it keep them apart" against d {
@@ -225,21 +225,21 @@ system BlockBindings {
     let old = DeskApi.createNote(text: "old")
     DeskApi.either(id: old.id, make: true)
     expect(DeskApi.getNoteById(id: old.id).marks).toBe(0)
-    expect(DeskApi.listNotes().items.where(x => x.text == "made" && x.marks == 1).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "made" and x.marks == 1).count).toBe(1)
     DeskApi.either(id: old.id, make: false)
     expect(DeskApi.getNoteById(id: old.id).marks).toBe(5)
     expect(DeskApi.listNotes().total).toBe(2)
 
     DeskApi.arms(id: old.id, by: 1)
     expect(DeskApi.getNoteById(id: old.id).marks).toBe(6)
-    expect(DeskApi.listNotes().items.where(x => x.text == "fits" && x.marks == 6).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "fits" and x.marks == 6).count).toBe(1)
     DeskApi.arms(id: old.id, by: 9)
     expect(DeskApi.getNoteById(id: old.id).marks).toBe(5)
     expect(DeskApi.listNotes().total).toBe(3)
 
     // The name is free again after the block, and the row it binds there is the loaded one.
     expect(DeskApi.after(id: old.id, make: true)).toBe(6)
-    expect(DeskApi.listNotes().items.where(x => x.text == "inner" && x.marks == 0).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "inner" and x.marks == 0).count).toBe(1)
   }
 
   test e2e "two loops that bind one name keep their rows apart" against d {
@@ -250,11 +250,11 @@ system BlockBindings {
     DeskApi.loops(a: "a", b: "b")
     expect(DeskApi.getNoteById(id: a.id).marks).toBe(4)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(1)
-    expect(DeskApi.listNotes().items.where(x => x.text == "copy" && x.marks == 4).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "copy" and x.marks == 4).count).toBe(1)
     // The loop marks the rows it read, not the one created ahead of it.
     expect(DeskApi.hidden(t: "b")).toBe(7)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(2)
-    expect(DeskApi.listNotes().items.where(x => x.text == "outer" && x.marks == 7).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "outer" and x.marks == 7).count).toBe(1)
     DeskApi.remove(a: a.id, b: b.id, first: false)
     expect(DeskApi.getNoteById(id: a.id).text).toBe("a")
     expect(DeskApi.getNoteById(id: b.id)).toThrow(404)
@@ -277,12 +277,12 @@ system BlockBindings {
     expect(DeskApi.getNoteById(id: a.id).marks).toBe(2)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(2)
     expect(DeskApi.beside(a: "c", b: "none")).toBe(3)
-    expect(DeskApi.listNotes().items.where(x => x.text == "c" && x.marks == 0).count).toBe(1)
-    expect(DeskApi.listNotes().items.where(x => x.text == "beside" && x.marks == 3).count).toBe(2)
+    expect(DeskApi.listNotes().items.where(x => x.text == "c" and x.marks == 0).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "beside" and x.marks == 3).count).toBe(2)
 
     expect(DeskApi.behind(t: "b")).toBe(5)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(3)
-    expect(DeskApi.listNotes().items.where(x => x.text == "behind" && x.marks == 5).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "behind" and x.marks == 5).count).toBe(1)
 
     expect(DeskApi.param(t: "a")).toBe(1)
     expect(DeskApi.getNoteById(id: a.id).marks).toBe(3)
@@ -291,14 +291,14 @@ system BlockBindings {
     // The call's change is kept where it answered a value, and dropped where it failed.
     expect(DeskApi.answered(t: "b", by: 2)).toBe(1)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(5)
-    expect(DeskApi.listNotes().items.where(x => x.text == "answered" && x.marks == 5).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "answered" and x.marks == 5).count).toBe(1)
     expect(DeskApi.answered(t: "b", by: 9)).toBe(1)
     expect(DeskApi.getNoteById(id: b.id).marks).toBe(5)
-    expect(DeskApi.listNotes().items.where(x => x.text == "full" && x.marks == 0).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "full" and x.marks == 0).count).toBe(1)
 
     expect(DeskApi.ahead(t: "b")).toBe(4)
     expect(DeskApi.getNoteById(id: b.id)).toThrow(404)
-    expect(DeskApi.listNotes().items.where(x => x.text == "ahead" && x.marks == 4).count).toBe(1)
+    expect(DeskApi.listNotes().items.where(x => x.text == "ahead" and x.marks == 4).count).toBe(1)
   }
 }
 language Domain { term Org { plural: Orgs }  term Note { plural: Notes } }

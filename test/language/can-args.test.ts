@@ -10,7 +10,7 @@ const SRC = (call: string) => `system S { subdomain D { context C {
   aggregate Order is optimisticallyConcurrent {
     code: string
     shipped: bool = false
-    operation ship(c: string, note: string) requires (c != code) when (!shipped) { shipped := true }
+    operation ship(c: string, note: string) requires (c != code) when (not shipped) { shipped := true }
     operation mark(tag: string, c: string) requires (c != code) { shipped := true }
   }
   query Ask { id: Order id }

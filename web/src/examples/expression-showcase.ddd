@@ -222,7 +222,7 @@ system ExpressionShowcase {
         // ternary
         Stat { "ternary", flag ? "yes" : "no" },
         // unary
-        Stat { "unary", string(!flag) },
+        Stat { "unary", string(not flag) },
         // binary chain + a `derived` ref
         Stat { "binary", string(count + doubled - 1) },
         // match

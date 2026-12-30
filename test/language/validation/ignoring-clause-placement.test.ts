@@ -182,7 +182,7 @@ describe("loom.ignoring-clause-placement — the bypass clause only where it is 
         await errorsOf(
           singleRow(
             "",
-            "return Order.find(id) ignoring * != null && Order.find(Big(min)) ignoring softDeletable == null",
+            "return Order.find(id) ignoring * != null and Order.find(Big(min)) ignoring softDeletable == null",
           ),
         ),
       ).toEqual([]);

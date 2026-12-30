@@ -48,7 +48,7 @@ function members(): AstNode[] {
           "userGrantee",
           binaryExpr(
             binaryExpr(memberAccess(nameRef("kind"), "x"), "!=", nullLit()),
-            "||",
+            "or",
             binaryExpr(nameRef("user"), "!=", nullLit()),
           ),
         ),
@@ -62,11 +62,11 @@ function members(): AstNode[] {
         paren(
           binaryExpr(
             kindIs("User"),
-            "&&",
+            "and",
             binaryExpr(memberAccess(nameRef("s"), "user"), "==", stringLit("u")),
           ),
         ),
-        "||",
+        "or",
         paren(kindIs("Org")),
       ),
     ),
@@ -78,7 +78,7 @@ function members(): AstNode[] {
         "s",
         binaryExpr(
           binaryExpr(memberAccess(nameRef("s"), "doc"), "==", nameRef("d")),
-          "&&",
+          "and",
           memberAccess(nameRef("GranteeIsMe"), "x"),
         ),
       ),

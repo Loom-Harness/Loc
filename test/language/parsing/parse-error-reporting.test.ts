@@ -205,7 +205,7 @@ describe("F6 — an alternation names what was meant, not every path", () => {
     // Guard 2 — the candidates really do contain the near miss a distance-1
     // suggester would reach for, so the negative assertion below cannot pass
     // on an alternation that never had one to reject.
-    expect(errors[0]).toMatch(/'!'/);
+    expect(errors[0]).toMatch(/'-'/);
     expect(errors[0]).not.toMatch(/Did you mean/);
     // …and it is still reported at the operator, not at `Stack {`.
     expect(errors[0]).toMatch(new RegExp(`^${lineOf(source, "?")}:`));

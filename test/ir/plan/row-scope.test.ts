@@ -77,7 +77,7 @@ system R {
         allow on Org when currentUser.role == auditor
         allow local on Note when currentUser.role == manager
         allow own on Note when currentUser.role == clerk
-        allow on Doc as d where exists DocShare as s where s.doc == d.id && s.tenant == d.tenant && s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.tenant == d.tenant and s.grantee == currentUser.tenantId
         allow local on Task as t when currentUser.role == lead where t.done
         deny write on Memo
       }

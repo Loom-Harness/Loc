@@ -24,7 +24,7 @@ const BASE = readFileSync("test/fixtures/corpus/projection-params.ddd", "utf8")
 // one: both answer rows.
 const SHORTHAND = BASE.replace(
   /projection Qualifying\(([^)]*)\) \{[^}]*\}/,
-  "projection Qualifying($1) { from MatchResult as m where m.score >= minScore && m.qualifies == q && m.matchedOn >= since }",
+  "projection Qualifying($1) { from MatchResult as m where m.score >= minScore and m.qualifies == q and m.matchedOn >= since }",
 );
 
 const WITH_EXTRA = SHORTHAND.replace(
@@ -32,7 +32,7 @@ const WITH_EXTRA = SHORTHAND.replace(
   `      enum Tier { gold, silver }
       projection ByTier(tier: Tier, note: string?, lo: money, at: datetime, who: guid) {
         from MatchResult as m
-        where m.score >= lo && m.qualifies
+        where m.score >= lo and m.qualifies
         select n = count
         n: int
       }

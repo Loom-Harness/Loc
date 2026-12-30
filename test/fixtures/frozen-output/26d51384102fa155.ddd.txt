@@ -39,7 +39,7 @@ system CreateContract {
         urgent: bool
         tags: string[]
 
-        invariant duration10120Minutes: minutes >= 10 && minutes <= 120
+        invariant duration10120Minutes: minutes >= 10 and minutes <= 120
 
         create(patient: string, minutes: int, fee: Fee) {
           precondition patientNameNeedsTwo: patient.length >= 2

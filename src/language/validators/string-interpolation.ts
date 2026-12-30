@@ -18,7 +18,7 @@ import { modelContents } from "./model-contents.js";
 // a binary operator and more.  `${}`, `${1}` and the shell / Spring defaults
 // `${NAME:-x}` / `${name:x}` are not one.
 const PATH = String.raw`[A-Za-z_]\w*(?:\s*\??\.\s*[A-Za-z_]\w*|\([^{}]*\)|\[[^\]{}]*\])*`;
-const EXPRESSION = String.raw`\s*${PATH}(?:\s*(?:[-+*/%<>]|[=!<>]=|&&|\|\||\?\?)[^{}]+)?\s*`;
+const EXPRESSION = String.raw`\s*${PATH}(?:\s*(?:[-+*/%<>]|[=!<>]=|(?:and|or)\b|\?\?)[^{}]+)?\s*`;
 
 // Matched against the SOURCE text, so an author who writes `\${x}` has said
 // the characters are meant literally.  The leading group consumes escaped

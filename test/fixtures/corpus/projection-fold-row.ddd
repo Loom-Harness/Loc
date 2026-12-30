@@ -31,7 +31,7 @@ system FoldRow {
         moved: bool
         top: money?
         raised: bool
-        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  moved := home != null && home.street != p.home.street  home := p.home  raised := top != null && top < p.home.fee  top := p.home.fee  n := n + 1  ok := true }
+        on(p: Paid) { pay := p.pay  rate := p.rate  at := p.at  tier := Gold  moved := home != null and home.street != p.home.street  home := p.home  raised := top != null and top < p.home.fee  top := p.home.fee  n := n + 1  ok := true }
       }
     }
   }

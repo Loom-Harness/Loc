@@ -101,7 +101,7 @@ describe("loom.policy-out-of-scope — a policy declared in another file", () =>
     ],
     [
       "a `requires` gate composing it",
-      shipment(`operation go() requires !IsAdmin() || label == "x" { label := "y" }`),
+      shipment(`operation go() requires not IsAdmin() or label == "x" { label := "y" }`),
     ],
     ["a `mask unless`", shipment(`secret: string mask unless IsAdmin()`)],
     ["a read ladder", `policy { read Shipment requires IsAdmin() }\n      ${shipment("")}`],
@@ -141,7 +141,7 @@ describe("loom.policy-out-of-scope — a policy declared in another file", () =>
     const errors = await errorsOf(
       main(
         `policy IsAdmin(): bool = currentUser.role == root\n      ${shipment(
-          `secret: string mask unless IsAdmin\n        operation go() requires adminish() && IsAdmin() { label := "x" }`,
+          `secret: string mask unless IsAdmin\n        operation go() requires adminish() and IsAdmin() { label := "x" }`,
         )}`,
         `function adminish(): bool = IsAdmin()`,
       ),

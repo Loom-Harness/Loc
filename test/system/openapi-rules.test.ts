@@ -104,7 +104,7 @@ describe("x-rules on the exit fixture", () => {
     expect(can["x-rules"]).toMatchObject({
       requires: [{ rule: 'read Task requires currentUser.role == "agent"', rung: "beforeLoad" }],
       allowedWhen: [
-        'currentUser.role == "agent" || currentUser.role == "clerk" || currentUser.isSystem',
+        'currentUser.role == "agent" or currentUser.role == "clerk" or currentUser.isSystem',
       ],
     });
     expect(Object.keys(can.responses)).toContain("403");

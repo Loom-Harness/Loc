@@ -49,7 +49,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
           aggregate Doc is optimisticallyConcurrent {
             subject: string
             isDeleted: bool
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -95,7 +95,7 @@ describe("source-level capabilities (hand-written, no macro)", () => {
             subject: string
             internal isDeleted: bool
             managed deletedAt: datetime?
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -126,7 +126,7 @@ describe("context-level propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
@@ -150,12 +150,12 @@ describe("context-level propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
               archived: bool
-              filter !this.archived
+              filter not this.archived
             }
           }
         }
@@ -173,7 +173,7 @@ describe("context-level filter propagation", () => {
       system Demo {
         subdomain M {
           context C {
-            filter !this.isDeleted
+            filter not this.isDeleted
             aggregate Order is optimisticallyConcurrent {
               subject: string
               isDeleted: bool
