@@ -119,7 +119,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
       expect(mw).toContain("    tenant: user.operatingTenant ?? null,");
       expect(mw).toContain(
-        "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
+        "    causedBy: user.causedBy === undefined ? String(user.id) : user.causedBy,",
       );
       expect(mw).toContain(
         "export function systemPrincipalFor(origin: EventOrigin | null): User {",

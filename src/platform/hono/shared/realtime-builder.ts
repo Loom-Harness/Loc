@@ -30,7 +30,7 @@
 
 import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { eventWireEncoders } from "../../../generator/typescript/event-wire.js";
-import { barrel, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
+import { barrel, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { DELIVERY_ENVELOPE as D } from "../../../ir/plan/delivery.js";
