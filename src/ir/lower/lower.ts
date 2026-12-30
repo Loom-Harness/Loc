@@ -1488,9 +1488,11 @@ function preLowerBoundApiOperations(allMembers: readonly AstNode[]): {
     const routes = (api.routes ?? []).map(lowerRoute);
     // The caller stands outside the context that serves the operation.
     const served = enrichedContexts.flatMap((c) =>
-      routedApiOperations(routes, c).map((o) =>
-        o.responseType ? { ...o, responseType: seenOutside(o.responseType, c) } : o,
-      ),
+      routedApiOperations(routes, c).map((o) => ({
+        ...o,
+        params: o.params.map((p) => ({ ...p, type: seenOutside(p.type, c) })),
+        ...(o.responseType ? { responseType: seenOutside(o.responseType, c) } : {}),
+      })),
     );
     const written = pageRouteOperationsOf(routes, enrichedContexts);
     const derived = new Map(served.map((o) => [operationCallName(o), o]));
