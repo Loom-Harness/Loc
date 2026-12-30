@@ -59,7 +59,7 @@ import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
-import { createTakesCreator } from "./emit/aggregate.js";
+import { createTakesCreator } from "./emit/created-by.js";
 import { aggregateGatesModule, aggregateModule, barrel } from "./layout.js";
 import { openOnWork, repositoryRef } from "./open-repository.js";
 import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
@@ -376,7 +376,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     const create = canonicalCreate(agg) ?? (eventLogged ? agg.creates?.[0] : undefined);
     const gates = ladderGates(createLadder(create), "requires");
     const passesUser = createBodyUsesCurrentUser(agg);
-    const saysWho = createTakesCreator(agg, ctx);
+    const saysWho = createTakesCreator(agg);
     // An input a request may leave out reaches the gate as null, as a row holds it.
     const optional = new Set(
       (create?.params ?? []).filter((p) => p.type.kind === "optional").map((p) => p.name),

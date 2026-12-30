@@ -37,7 +37,7 @@ import { authModule, barrel, NODE_MODULES } from "../layout.js";
 import type { TsRenderContext } from "../render-expr.js";
 import { domainClass, domainTypeRef, renderModuleExpr } from "../render-module-expr.js";
 import { T } from "../ts-symbols.js";
-import { createTakesCreator } from "./aggregate.js";
+import { createTakesCreator } from "./created-by.js";
 
 /** TypeScript leaves for the shared test-literal coercion rule
  *  (`_test/arg-coercion.ts`).  `Ids.<X>Id(…)` is the brand constructor the
@@ -474,7 +474,7 @@ export function renderTestExpr(e: ExprIR, ctx: BoundedContextIR): string {
       // trailing argument, as a currentUser-reading operation does.
       const user = createBodyUsesCurrentUser(agg) ? `, ${TEST_PRINCIPAL_CALL}` : "";
       // Nobody signed in to a unit test, so a default that reads the user has none.
-      const by = createTakesCreator(agg, ctx) ? ", { currentUser: null, actorId: null }" : "";
+      const by = createTakesCreator(agg) ? ", { currentUser: null, actorId: null }" : "";
       return `${domainClass(agg)}.create(${renderCreateInput(e.args[0] as Extract<ExprIR, { kind: "object" }>, agg, ctx)}${user}${by})`;
     }
   }

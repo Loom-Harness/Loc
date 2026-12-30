@@ -44,7 +44,7 @@ import { OBSERVED_CALLER } from "../render-expr.js";
 import { renderModuleExpr } from "../render-module-expr.js";
 import { OBSERVER_APPENDED, renderTsStatements } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
-import { createTakesCreator } from "./aggregate.js";
+import { createTakesCreator } from "./created-by.js";
 
 const principalCopy = ref(tsNamed(authModule("principal-copy"), "principalCopy"));
 
@@ -235,7 +235,7 @@ export function appendedWriteLines(
         ? rowsLocal
         : `${rowsLocal}.filter((r) => r.into === ${JSON.stringify(t)})`;
     // The system creates it for the user whose write it follows.
-    const by = createTakesCreator(target, ctx) ? `, ${T.stampedBy}(work.caller)` : "";
+    const by = createTakesCreator(target) ? `, ${T.stampedBy}(work.caller)` : "";
     if (t !== AUDIT_ENTRY_AGGREGATE)
       return [
         `for (const { input } of ${rows}) await ${store}.insert(await ${create}(system, input${by}));`,

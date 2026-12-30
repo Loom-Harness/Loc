@@ -107,6 +107,7 @@ import {
   stampReflectLines,
   suppliedStampsSlot,
 } from "./audit-stamp.js";
+import { CREATED_BY, createTakesCreator, factoryAsks } from "./created-by.js";
 import { observerMethodLines } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
@@ -214,6 +215,10 @@ interface EntityShape {
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
   createUsesUser: boolean;
+  /** What the factory reads of the one who creates the row (`factoryAsks`), and whether
+   *  it is told apart from a create body's `currentUser`. */
+  asks: ReturnType<typeof factoryAsks>;
+  takesCreator: boolean;
   /** Principal-valued `onCreate` stamps, for the factory to seed. */
   principalSeeds?: PrincipalSeed[];
   /** The `onCreate` stamps an invariant reads: the factory evaluates them
@@ -333,61 +338,6 @@ export function renderAggregate(
   );
 }
 
-/** Who the factory is told creates the row, for a default or a stamp that reads it. */
-const CREATED_BY = "__by";
-
-/** What the values the factory gives fields read of the one who creates the row: their
- *  user, their id. */
-function factoryAsks(e: EntityShape): { user: boolean; actor: boolean } {
-  const asks = { user: false, actor: false };
-  if (!e.isRoot || !e.hasCreate || e.eventSourced) return asks;
-  const inputs = new Set(e.createInputs.map((f) => f.name));
-  const checked = new Set((e.checkedStamps ?? []).map((s) => s.field));
-  const seeds = new Map(
-    (e.principalSeeds ?? [])
-      .filter(
-        (s) =>
-          e.fields.some((f) => f.name === s.field) &&
-          !inputs.has(s.field) &&
-          (e.createBody.length > 0 || checked.has(s.field)),
-      )
-      .map((s) => [s.field, s] as const),
-  );
-  const read = (value: ExprIR): void => {
-    if (!exprUsesCurrentUser(value)) return;
-    if (isBareCurrentUserRef(value)) asks.actor = true;
-    else asks.user = true;
-  };
-  for (const s of seeds.values()) asks[s.actorId ? "actor" : "user"] = true;
-  const stamped = new Set<string>();
-  for (const s of e.checkedStamps ?? []) {
-    if (inputs.has(s.field) || seeds.has(s.field)) continue;
-    if (s.readsInstance) asks.user ||= exprUsesCurrentUser(s.value);
-    else stamped.add(s.field);
-  }
-  for (const f of e.fields) {
-    if (seeds.has(f.name) || stamped.has(f.name)) continue;
-    if (!inputs.has(f.name)) {
-      if (f.default) read(f.default);
-      continue;
-    }
-    if (isRequiredCreateInput(f)) continue;
-    const omission = createOmissionValue(f);
-    if (omission.kind === "default") read(omission.expr);
-  }
-  return asks;
-}
-
-/** Whether it takes `CREATED_BY`: a create body that reads the user has it already. */
-function takesCreatedBy(e: EntityShape): boolean {
-  const { user, actor } = factoryAsks(e);
-  return actor || (user && !e.createUsesUser);
-}
-
-/** Whether the factory of `agg` is told who creates the row (`stampedBy(caller)`). */
-export const createTakesCreator = (agg: AggregateIR, ctx: BoundedContextIR): boolean =>
-  takesCreatedBy(rootShape(agg, ctx));
-
 /** The arguments are evaluated before `part`, which one of them may have put there.  The
  *  types are spelled out: `Parameters` and the other global helpers are names a type of the
  *  model may have, and a part's class stands in this module. */
@@ -459,6 +409,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createBodyWrites: createBodyWrites(a).length > 0,
     createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
+    asks: factoryAsks(a),
+    takesCreator: createTakesCreator(a),
     contains: a.contains,
     partWrites: partWritesOf(a),
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -505,6 +457,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createBodyWrites: false,
     createBodyCalls: false,
     createUsesUser: false,
+    asks: { user: false, actor: false },
+    takesCreator: false,
     contains: p.contains,
     partWrites: partWritesOf(root),
     copied: copiedParts(root).has(p.name),
@@ -1540,7 +1494,7 @@ function renderEntity(
   // Rendered ahead of the factory: a default that reads the principal decides
   // whether the factory binds one.
   const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
-  const asks = factoryAsks(e);
+  const asks = e.asks;
   if (e.isRoot && (asks.user !== askedFor.user || asks.actor !== askedFor.actor))
     throw new Error(`internal: what the factory of '${e.name}' asks of its caller was misjudged`);
   const createFactory =
@@ -1566,7 +1520,7 @@ function renderEntity(
               ...importedInputType,
             ].join(
               "; ",
-            )} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}${takesCreatedBy(e) ? `, ${CREATED_BY}: { readonly currentUser: ${TT.User} | null; readonly actorId: string | null }` : ""}`,
+            )} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}${e.takesCreator ? `, ${CREATED_BY}: { readonly currentUser: ${TT.User} | null; readonly actorId: string | null }` : ""}`,
             e.name,
           ),
           ...(asks.user && !e.createUsesUser ? [`    const { currentUser } = ${CREATED_BY};`] : []),
