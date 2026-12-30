@@ -162,6 +162,9 @@ describe("a disclosure no record can name", () => {
     // A part inside a part cannot name the visit.
     const nested = "contains bits: Bit[] }  entity Bit { mark: string";
     expect((await alone(nested, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
+    // Nor can one the visit holds too: its row does not say which of them it is in.
+    const both = "contains bits: Bit[] }  contains loose: Bit[]  entity Bit { mark: string";
+    expect((await alone(both, "Bit", "is readAudited"))[0]).toMatch(/the Visit it is inside/);
     // Nobody records the reads.
     expect(await alone(nested, "Bit", "")).toEqual([]);
   });

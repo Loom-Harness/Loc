@@ -25,11 +25,12 @@ import { frameworksWithScope } from "../../../util/target-capabilities.js";
 import type {
   AggregateIR,
   ComponentIR,
+  EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FindIR,
   ProjectionIR,
 } from "../../types/loom-ir.js";
-import { allAggregates, allContexts } from "../../types/loom-ir.js";
+import { allContexts } from "../../types/loom-ir.js";
 import { operationIdOf } from "../../util/declared-request.js";
 import { pagedFindRoutes } from "../../util/paged-find-routes.js";
 import {
@@ -39,6 +40,7 @@ import {
   recordProjectionNames,
 } from "../../util/projection-read.js";
 import { routeOperationsOf } from "../../util/route-operations.js";
+import { uiContextsByPrecedence } from "../../util/ui-contexts.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   type BodyCheckCtx,
@@ -99,10 +101,12 @@ const IN_PROCESS_READS = frameworksWithScope("reads:in-process");
 /** Frameworks whose page reads build their URL from the derived find path. */
 const FIND_PATH_READS = frameworksWithScope("reads:derived-find-path");
 
-export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
+/** What the bodies of one ui may name, by bare name, over `contexts` in the order of
+ *  `uiContextsByPrecedence`: the last declaration of a name is the one the ui means. */
+function namesFor(loom: EnrichedLoomModel, contexts: readonly EnrichedBoundedContextIR[]) {
   const aggByName = new Map<string, AggregateIR>();
-  for (const a of allAggregates(loom)) aggByName.set(a.name, a);
-  const payloads = allContexts(loom).flatMap((c) => c.payloads);
+  for (const c of contexts) for (const a of c.aggregates) aggByName.set(a.name, a);
+  const payloads = contexts.flatMap((c) => c.payloads);
   // The api-hook detector (`tryDetectApiHook`, patterns A–G) resolves a
   // method-call receiver rooted at a declared aggregate / workflow name, or
   // the magic `Views` handle — even in a ui that names no api.  Mirror that
@@ -117,7 +121,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   // query-time — singleton or grouped) is subtracted below, leaving the
   // flavours with no frontend client (keyed, folded) to be rejected.
   const projectionNames = new Set<string>();
-  for (const c of allContexts(loom)) {
+  for (const c of contexts) {
     for (const a of c.aggregates) aggNames.add(a.name);
     for (const w of c.workflows) {
       workflowNames.add(w.name);
@@ -125,11 +129,11 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
     }
     for (const p of c.projections) projectionNames.add(p.name);
   }
-  const enumNames = allContexts(loom).flatMap((c) => c.enums.map(declaredName));
-  const readableProjections = readableProjectionNames(allContexts(loom));
+  const enumNames = contexts.flatMap((c) => c.enums.map(declaredName));
+  const readableProjections = readableProjectionNames(contexts);
   const workflowStarts = new Map<string, string>();
   const operationCalls = new Map(
-    allContexts(loom).flatMap((c) =>
+    contexts.flatMap((c) =>
       c.aggregates.flatMap((a) =>
         a.operations.map(
           (o) => [`${a.name}.${o.name}`, camelId(operationIdOf(c.payloads, a, o.name))] as const,
@@ -139,7 +143,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   );
   // A built-in several contexts hold is called by its holder's operations; the
   // last holder's stand in for all.
-  for (const c of allContexts(loom)) {
+  for (const c of contexts) {
     for (const a of c.aggregates.filter(servedPerContext)) {
       const held = `${upperFirst(c.name)}${a.name}`;
       operationCalls.set(`${a.name}.all`, `list${upperFirst(c.name)}${plural(a.name)}`);
@@ -149,23 +153,23 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   }
   for (const sys of loom.systems) {
     for (const api of sys.apis) {
-      for (const op of routeOperationsOf(api.routes, allContexts(loom))) {
+      for (const op of routeOperationsOf(api.routes, contexts)) {
         if (op.startsWorkflow) workflowStarts.set(op.startsWorkflow, op.id);
       }
     }
   }
   const listProjections = new Set(
-    allContexts(loom)
+    contexts
       .flatMap((c) => c.projections)
       .filter((p) => projectionReadShape(p) === "many")
       .map((p) => p.name),
   );
   // The `Chart` arg gates need the GROUPED subset plus each projection's
   // resolved row shape (`wireShape`) to validate the accessor lambdas against.
-  const groupedReadable = groupedProjectionNames(allContexts(loom));
-  const recordProjections = recordProjectionNames(allContexts(loom));
+  const groupedReadable = groupedProjectionNames(contexts);
+  const recordProjections = recordProjectionNames(contexts);
   const projectionsByIrName = new Map<string, ProjectionIR>();
-  for (const c of allContexts(loom)) {
+  for (const c of contexts) {
     for (const p of c.projections) projectionsByIrName.set(p.name, p);
   }
   // aggregate → its repository's finds by name.  The Angular component gate
@@ -173,14 +177,33 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
   // args the query re-reads lazily) from a plain hoisted read — the same
   // distinction `adjustFindHookArgs` makes in the walker.
   const findsByAggregate = new Map<string, Map<string, FindIR>>();
-  for (const c of allContexts(loom)) {
+  for (const c of contexts) {
     for (const r of c.repositories) {
       const m = findsByAggregate.get(r.aggregateName) ?? new Map<string, FindIR>();
       for (const f of r.finds) m.set(f.name, f);
       findsByAggregate.set(r.aggregateName, m);
     }
   }
+  return {
+    aggByName,
+    payloads,
+    aggNames,
+    workflowNames,
+    instanceWorkflowNames,
+    projectionNames,
+    enumNames,
+    readableProjections,
+    workflowStarts,
+    operationCalls,
+    listProjections,
+    groupedReadable,
+    recordProjections,
+    projectionsByIrName,
+    findsByAggregate,
+  };
+}
 
+export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[]): void {
   for (const sys of loom.systems) {
     // Frontends whose COMPONENT emitter filters its emitted set (feliz /
     // angular), per mounted ui.  The framework is resolved per-ui —
@@ -246,6 +269,23 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
       readHostsByUi.set(uiName, hosts);
     }
     for (const ui of sys.uis) {
+      const {
+        aggByName,
+        payloads,
+        aggNames,
+        workflowNames,
+        instanceWorkflowNames,
+        projectionNames,
+        enumNames,
+        readableProjections,
+        workflowStarts,
+        operationCalls,
+        listProjections,
+        groupedReadable,
+        recordProjections,
+        projectionsByIrName,
+        findsByAggregate,
+      } = namesFor(loom, [...allContexts(loom), ...uiContextsByPrecedence(sys, ui.name)]);
       const readHosts = readHostsByUi.get(ui.name) ?? [];
       // Only the reference pair refuses a page element left incomplete: a frozen
       // target takes no new refusal of what it renders as a comment.

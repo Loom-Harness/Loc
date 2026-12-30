@@ -18,8 +18,8 @@ const sys = (members: string) => `
 system S {
   subdomain D { context C {
     enum Status { Open, Resolved, Closed }
-    aggregate Ticket has crud {
-      immutable status: Status
+    aggregate Ticket {
+      status: Status = Open
       age: int
       operation close() when status == Resolved { status := Closed }
       operation bump() { age := age + 1 }

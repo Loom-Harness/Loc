@@ -44,8 +44,6 @@ export const messages = {
     `applied by its context's \`has multitenancy\`), but a timer fires with no tenant.  Declare the tick ` +
     `tenant-less — no \`is tenantOwned\`, in a context without \`has multitenancy\` — and enter each tenant ` +
     `in its reaction with \`with currentTenant = … { … }\`.`,
-  "loom.timer-event-shape#two-contexts": (p: Record<"name" | "event" | "contexts", unknown>) =>
-    `timerSource '${p.name}' fires '${p.event}', and ${p.contexts} each declare an event of that name. Rename one of them.`,
   "loom.timer-event-shape#extra-fields": (p: { event: unknown; name: unknown; fields: unknown }) =>
     `tick event '${p.event}' (fired by timerSource '${p.name}') declares ${p.fields}: a tick carries ` +
     `'at: datetime' and nothing else, and is listened to without a key. Read what the tick works on ` +

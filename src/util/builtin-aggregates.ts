@@ -44,9 +44,9 @@ export interface BuiltinField {
   readonly doc: string;
   /** For an `enum` field: the built-in enum typing it. */
   readonly enumName?: string;
-  /** For a `json` field: top-level keys the runtime keeps in the column for
-   *  itself, dropped on read. */
-  readonly hiddenKeys?: readonly string[];
+  /** For a `json` field: the column holds a stored event.  A read shows its `type` and
+   *  the fields this version of the app declares, and nothing else that is stored. */
+  readonly storedEvent?: true;
 }
 
 /** What an operation does to the aggregate's row in its runtime table: set
@@ -80,9 +80,10 @@ export type BuiltinStore =
       /** The field whose column is set exactly on this aggregate's rows of
        *  `table` (a dead letter is a parked row: `dead_at` is set). */
       readonly presentWhen: string;
-      /** The field naming the event a row delivers: a row belongs to the
-       *  context that declares that event, so each context sees only its own. */
+      /** The field naming the event a row delivers, and the one naming the listener it
+       *  is for: a row belongs to the context that declares either (`letterRows`). */
       readonly eventField: string;
+      readonly listenerField: string;
       /** Under a system with a tenancy: the column holding a row's tenant, so a
        *  read takes the tenant floor like any `tenantOwned` aggregate. */
       readonly tenantColumn: string;
@@ -127,12 +128,14 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
   name: DEAD_LETTER,
   repository: DEAD_LETTER_REPOSITORY,
   response: DEAD_LETTER_RESPONSE,
-  seenBy: "a context that declares a durable channel (`retention: log` or `work`)",
+  seenBy:
+    "a context that declares a durable channel (`retention: log` or `work`), or that has a listener and names `DeadLetter`",
   store: {
     kind: "outbox",
     table: "outbox",
     presentWhen: "deadAt",
     eventField: "type",
+    listenerField: "destination",
     tenantColumn: TENANT_COLUMN,
   },
   perContext: true,
@@ -158,9 +161,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
       optional: false,
       column: "payload",
       doc: "the event's wire JSON; each event field declared `mask unless` is null for a caller its predicate does not admit, and an `internal` or `secret` one is left out (the stored row keeps it, so `retry` delivers it)",
-      // The delivery row's origin snapshot (`DELIVERY_ENVELOPE.originKey`):
-      // the relay's, not the event's.
-      hiddenKeys: ["__origin"],
+      storedEvent: true,
     },
     {
       name: "attempts",

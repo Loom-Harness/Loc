@@ -201,7 +201,6 @@ import type {
 import { macroNameOf } from "../types/origin.js";
 import { type ApiOperationIR, operationCallName, routeSlot } from "../util/api-surface.js";
 import { emitsRestCreate } from "../util/canonical-lifecycle.js";
-import { hostedDeclarers } from "../util/event-key.js";
 import { seenOutside } from "../util/home-of.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
@@ -1039,7 +1038,7 @@ function lowerSystem(
       (ts): TimerSourceIR => ({
         name: ts.name,
         event: ts.event?.ref?.name ?? "",
-        context: ts.event?.ref ? timerContext(ts.event.ref, subdomains, deployables) : "",
+        context: AstUtils.getContainerOfType(ts.event?.ref, isBoundedContext)?.name ?? "",
         cadence: ts.cron
           ? { kind: "cron", cron: ts.cron }
           : { kind: "every", everyMs: parseDurationMs(ts.every ?? "") },
@@ -1713,20 +1712,6 @@ function lowerChannel(c: Channel): ChannelIR {
     retention: menuValue(c, "retention") as ChannelIR["retention"],
     ...(c.key ? { key: c.key } : {}),
   };
-}
-
-/** The context whose `event` a timer fires.  A `for:` names it by the bare name,
- *  and a timer runs in the deployable that hosts it, so a hosted context's event
- *  comes before a namesake no deployable hosts.  `loom.timer-event-shape` refuses
- *  a name two hosted contexts declare. */
-function timerContext(
-  event: EventDecl,
-  subdomains: readonly SubdomainIR[],
-  deployables: readonly DeployableIR[],
-): string {
-  const named = AstUtils.getContainerOfType(event, isBoundedContext)?.name ?? "";
-  const hosted = hostedDeclarers(event.name, subdomains, deployables);
-  return hosted.length === 0 || hosted.includes(named) ? named : hosted[0]!;
 }
 
 /** Lower a `seed [dataset] [raw] { Aggregate { … } … }` declaration to its

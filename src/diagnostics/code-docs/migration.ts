@@ -50,6 +50,10 @@ export const anchors: Readonly<Record<string, string>> = {
     "../migrations.md#data-stored-as-json-changes-like-a-column--loommigration-stored-json",
   "loom.migration-shared-table-rows":
     "../migrations.md#a-shared-tables-subtypes--loommigration-shared-table-rows",
+  "loom.migration-rename-unmade":
+    "../migrations.md#a-rename-one-migration-cannot-make--loommigration-rename-unmade",
+  "loom.migration-contained-rows":
+    "../migrations.md#a-contains-clause-that-changes--loommigration-contained-rows",
   "loom.migration-stored-event":
     "../migrations.md#a-stored-event-changes-only-compatibly--loommigration-stored-event",
   "loom.migration-projection-column-start": "../migrations.md#a-new-field-on-a-folded-projection",

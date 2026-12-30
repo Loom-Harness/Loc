@@ -240,7 +240,7 @@ def is_at(%Api.C.Ship{} = ship, pier, position) do
   Api.ValueObject.equal?(ship.berth, %{pier: pier, position: position})
 end
 ```
-:::
+::: end
 
 A `ui` expression compares by fields too. On the JavaScript frontends a value object is the plain JSON the wire delivered, so `===` would compare references; the comparison renders through a `valueEquals` helper emitted into the file that uses it (Flutter: `lib/value_equals.dart`). Feliz renders F# structural `=` and HEEx Elixir's `==`. A comparison with `null` is a presence test on every frontend.
 
@@ -255,7 +255,9 @@ component Split(a: Berth, b: Berth) { body: Text { a == b ? "same" : "split" } }
 
 ## `entity` parts & `contains`
 
-An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. Each part has an implicit `id: <Part> id` and a reference to its parent; you declare neither. The reference back is `parentId`, so a part declares no field, derived field or containment of that name (`loom.member-name-collision`). A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). An aggregate stored as tables contains a part type once: a part's table keys its rows by their parent, not by the clause they belong to, so a second `contains` of the same part, in the root or inside another part, is refused (`loom.containment-part-repeated-unsupported`). Give each its own part type, or contain one list with a field that says which is which. The `embedded` and `document` shapes and an event-sourced aggregate accept it, unless one of the two is in the root and the other inside another part. Use `<Aggregate> id` for a reference where ownership is not what you mean.
+An `entity` part is a child entity with its own identity that has no independent existence — it lives only as a member of its aggregate. You declare the part inline, then bind it with `contains <name>: <Part>[]` (collection), `<Part>` (single), or `<Part>?` (optional); a plain field typed with the part (`lines: Line[]`) is the same containment with the keyword inferred. Each part has an implicit `id: <Part> id` and a reference to its parent; you declare neither. The reference back is `parentId`, so a part declares no field, derived field or containment of that name (`loom.member-name-collision`). A containment carries only a name, `[]` and `?` — the value-property modifiers (`provenanced`, an access modifier, `= default`, `sensitive(...)`, `check`) are rejected on it (`loom.entity-field-modifier`), and `[]?` is rejected because an empty collection already encodes absence (`loom.entity-field-optional-collection`). The part gets its own child table keyed back to the parent via a `<parent>_id` foreign key with `ON DELETE CASCADE` and an index. A part may carry its own `Property` / `check` / `invariant` / `derived` / `function` / nested `contains`; a part declared in one aggregate cannot be contained by another (`loom.cross-aggregate-entity-part`). Nesting must form a TREE: two parts that contain each other (directly or through a longer chain) describe a graph with no bottom, which can be neither hydrated nor persisted, so the cycle is refused at the `contains` clause that closes it and the loop is named (`loom.containment-cycle`, `X → Y → X`). Use `<Aggregate> id` for a reference where ownership is not what you mean.
+
+One part type may be contained more than once, in the root, inside other parts, or both (`contains quote: Quote?  contains spare: Quote?`), and each clause holds its own parts. The part still has one table: a row has a key column for each entity that contains the part, of which one is set, and where one entity contains it twice a column `contained_as` with the clause's name. Renaming such a clause is therefore a change of stored data ([migrations](../migrations.md#a-contains-clause-that-changes--loommigration-contained-rows)). A frozen backend refuses it in an aggregate stored as tables, and in every shape where the part is both in the root and inside another part (`loom.target-frozen-unsupported`).
 
 A part list has an order: it reads in the order its parts were added, on node and however the aggregate is stored, nested lists included. No position is stored: a part table is read by the parts' ids, and the app makes every one of them, as a UUIDv7 that increases within one process, also within a millisecond. Across several instances of an app the order follows their clocks.
 
@@ -699,7 +701,7 @@ Every field carries an access modifier governing its role across three shapes: t
 | Modifier | Read (response) | Create input | Update wire | Stored |
 |---|---|---|---|---|
 | `editable` *(default)* | ✓ | ✓ | ✓ | ✓ |
-| `immutable` | ✓ | ✓ | ✗ (off the update input) | ✓ |
+| `immutable` | ✓ | ✓ | ✗ (nothing changes it) | ✓ |
 | `managed` | ✓ | ✗ (server seeds) | ✗ | ✓ |
 | `token` | ✓ | ✗ | ✗ (never a value the client sets) | ✓ |
 | `internal` | ✗ (never via API) | ✗ | ✗ | ✓ (projections may read) |
@@ -794,53 +796,77 @@ A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
 (`loom.unchecked-position`); a frozen target refuses it
 (`loom.target-frozen-unsupported`).
 
-**Every ✗ above is a WIRE fact.** `immutable` reads "absent from the update
-input", *not* "never changes" — nothing stops a domain operation from assigning
-an `immutable` field, on any backend. That makes it the modifier for a field
-whose only legitimate writer is a guarded operation, which is otherwise easy to
-miss: an author who wants "only `approve()` may move this" will not reach for a
-word that says the field never changes.
+### `immutable` — given once
+
+An `immutable` field gets its value when the aggregate or the part is made, and nothing changes it
+afterwards. Its `create` may set it, by a parameter or in the body, and so may a `stamp onCreate`.
+Every later assignment is an error (`loom.assign-to-immutable`): in an operation, `internal` and
+`private` ones included, in an operation of a part, through a path (`line.sku := s`), by `+=` or
+`-=`, in a `stamp onUpdate`, and in an `apply` of an event an operation raises. An `immutable`
+field without a value stays without one.
 
 ```ddd
-aggregate Claim is optimisticallyConcurrent, has crud {
-  immutable status: ClaimStatus          // off the generic update's input …
+aggregate Order {
+  immutable number: string
+  status: OrderStatus = Draft
+  create(number: string) { number := number }
+  operation submit() when status == Draft { status := Submitted }
+  operation renumber(n: string) { number := n }     // error: loom.assign-to-immutable
+}
+```
+
+```ts
+// generated (node), order.ts: only the factory writes `number`
+public submit(): void {
+  if (!(this._status === OrderStatus.Draft)) throw new DisallowedError(/* … */);
+  this._status = OrderStatus.Submitted;
+}
+```
+
+An `extern` body is hand-written code, which the compiler does not read: keep the rule there
+yourself.
+
+### A field that only an operation moves
+
+A `status` that only `approve()` may move is a plain field. What keeps a client from setting it
+directly is that no `create` or `update` takes it, so the aggregate writes those itself and does
+not say `has crud`, which is for a record without a lifecycle:
+
+```ddd
+aggregate Claim is optimisticallyConcurrent {
+  status: ClaimStatus = UnderReview
   description: string
+  create(description: string) { description := description }
+  operation update(description: string) { patch(description) }
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
-    status := Approved                   // … but this still assigns it
+    status := Approved
   }
 }
 ```
 
 ```ts
-// generated: api/<context>/claim.ts (node; the other four backends are the same shape)
+// generated (node), claim.ts
 public approve(): void {
   if (!(this._status === ClaimStatus.UnderReview)) throw new DomainError("Business rule violated");
-  this._status = ClaimStatus.Approved;       // immutable ≠ unassignable
+  this._status = ClaimStatus.Approved;
 }
-public update(description: string): void {   // `status` is GONE from the update surface
+public update(description: string): void {   // takes no `status`
   this._description = description;
 }
 ```
 
-Drop the modifier and `status` is a writable update field like any other, so
-`POST /claims/{id}/update {"status":"Approved"}` sets it at whatever gate the
-*update* carries — skipping both the `requires` on `approve()` and its
-`precondition`. The compiler does not decide this for you (a field with no
-modifier is *declared* `editable`), but it flags the case: the warning
-`loom.update-gate-suggestion` names the field, the gated operation, and this
-remedy. It fires for any gate on the operation — `requires`, a `when` state
-gate, or a `precondition` reading the field and no parameter — so a `when`-only state machine
-with no auth is caught too, and for those it adds that `managed = <default>`
-keeps the field off `create` as well. A field that only the generic update
-writes never fires it, nor does a `precondition` over other fields or one that
-compares the field with a parameter. `has crud(requires: <Policy>)` does not
-close the bypass: that gate is the same on create, update and destroy, and the
-update still writes every field.
+With `has crud` on the same aggregate, `POST /claims/{id}/update {"status":"Approved"}` would set
+the field at whatever gate the *update* carries, skipping both the `requires` on `approve()` and
+its `precondition`. The warning `loom.update-gate-suggestion` names the field and the gated
+operation. It fires for any gate on the operation — `requires`, a `when` state gate, or a
+`precondition` reading the field and no parameter, also through a `function` or a `derived` of the
+aggregate — so a `when`-only state machine with no auth is caught too. A field that only the
+generic update writes never fires it, nor does a `precondition` over other fields or one that
+compares the field with a parameter. `has crud(requires: <Policy>)` does not close the bypass:
+that gate is the same on create, update and destroy, and the update still writes every field.
 
-`immutable` closes the update half only: a client can still send `status` to
-`create`. When every instance must start at the default, mark the field
-`managed`, which leaves it off both inputs while operations still assign it:
+A `managed` field is off both inputs while operations still assign it:
 
 ```ddd
 managed status: TicketStatus = New

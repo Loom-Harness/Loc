@@ -176,9 +176,9 @@ aggregate Order is optimisticallyConcurrent {
 }
 ```
 
-`loom.update-gate-suggestion` finds some of these mistakes, not all, and its advice (mark the
-field `immutable`) is not the fix: leave `has crud` off. Write `immutable` only on a field
-that never changes after creation, although the compiler still lets an operation assign one.
+`loom.update-gate-suggestion` finds some of these mistakes, not all: leave `has crud` off.
+Write `immutable` only on a field that never changes after creation; an operation that
+assigns one is an error (`loom.assign-to-immutable`).
 
 Then **check the contract**: read the request schemas in `out/contracts/<deployable>.openapi.json`
 and look for a field the caller should not send. The full model is in

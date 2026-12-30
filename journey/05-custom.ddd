@@ -34,11 +34,21 @@ system Todo {
         derived display: string = name
       }
 
-      aggregate Task is optimisticallyConcurrent, has crud {
+      aggregate Task is optimisticallyConcurrent {
         project: Project id
         title: string
-        immutable status: Status
+        status: Status = Open
         priority: Priority
+
+        create(project: Project id, title: string, priority: Priority) {
+          project := project
+          title := title
+          priority := priority
+        }
+        operation update(project: Project id, title: string, priority: Priority) {
+          patch(project, title, priority)
+        }
+        destroy {}
 
         invariant title.length > 0
         derived display: string = title

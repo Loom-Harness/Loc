@@ -27,6 +27,12 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // src/ir/validate/checks/query-checks.ts
+  "loom.listener-letters-unlisted": (p: { name: unknown; events: unknown }) =>
+    `context '${p.name}' hears ${p.events}. A delivery that keeps failing parks as a dead ` +
+    `letter, and no route lists it. Say who may see them: add ` +
+    `\`policy { read DeadLetter requires … }\` to '${p.name}', and ` +
+    `\`write DeadLetter requires …\` for who may retry or discard one.`,
   "loom.applier-field-no-start": (p: {
     name: unknown;
     field: unknown;

@@ -10,7 +10,7 @@ import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RABBIT_CONFIRM_TIMEOUT_MS } from "../../src/generator/_channels/delivery-policy.js";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { databaseAway, kitDatabase } from "../_helpers/kit-database.js";
+import { databaseAway, envelopeIn, kitDatabase } from "../_helpers/kit-database.js";
 
 const SOURCE = `
 system Acme {
@@ -133,6 +133,8 @@ async function transportOver(connect: unknown) {
     "CHANNEL_MAX_ATTEMPTS",
     "AWAITED_QUEUES",
     "awaitDatabase",
+    "loggedText",
+    "envelopeIn",
     `${code}\nreturn createRabbitTransport;`,
   )(
     { connect },
@@ -141,6 +143,8 @@ async function transportOver(connect: unknown) {
     5,
     awaitedIn(source),
     (await kitDatabase()).awaitDatabase,
+    (await kitDatabase()).loggedText,
+    envelopeIn,
   );
   return create("amqp://broker");
 }

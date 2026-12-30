@@ -5,9 +5,11 @@
 //
 //   deploy    the version before `Sales` had events and the one with them run side by
 //             side, and either raises events: each one reaches each of its listeners
-//             once, and none parks
+//             once, none parks, and the version that has no listener for one spends no
+//             attempt of it
 //   changed   a listener that hears the other event of the name now is not given a row
-//             that waited for it: the row parks, and says why
+//             that waited for it: the row waits for a version that has the old one, and
+//             after an hour it parks, and says why
 //
 //   node namesake-rows.mjs [drizzle|mikroorm]     (from test/behavioral, DATABASE_URL set)
 //
@@ -82,6 +84,8 @@ export const runNamesakeRowChecks = (databaseUrl, port, persistence) =>
     const types = (await q("select distinct type from d.__outbox order by type")).map((r) => r.type);
     check("deploy: both versions store every event with its context",
       types.join() === "Billing.Placed,Billing.Settled,Billing.Voided,Sales.Placed", types);
+    const spent = await q("select destination, attempts, last_error from d.__outbox where type = 'Sales.Placed' and attempts > 0");
+    check("deploy: the version that does not know an event spends none of its attempts", spent.length === 0, { n: spent.length, first: spent.slice(0, 2) });
     const c = await counts();
     const wrong = mine.filter((id) => c.bills.get(id) !== '{"placed":1,"voided":1,"settled":1}' || c.both.get(id) !== '{"sales":0,"bills":1}' || c.marked.get(id) !== '{"n":1}');
     check("deploy: each event reaches each of its listeners once, whichever version raised or delivered it", wrong.length === 0,
@@ -99,8 +103,13 @@ export const runNamesakeRowChecks = (databaseUrl, port, persistence) =>
       [id, randomUUID(), ref],
     );
     await version("late", later, late);
+    const now = async () => (await q("select type, dispatched_at, dead_at, last_error, attempts from d.__outbox where id = $1", [id]))[0];
+    await sleep(3000);
+    const waits = await now();
+    check("changed: the row waits for a version that delivers it, unspent", waits.dead_at === null && waits.dispatched_at === null && waits.attempts === 0, waits);
+    await q("update d.__outbox set occurred_at = now() - interval '61 minutes' where id = $1", [id]);
     await settled();
-    const [row] = await q("select type, dispatched_at, dead_at, last_error from d.__outbox where id = $1", [id]);
+    const row = await now();
     check("changed: the row parks, and says that nothing here hears it",
       row !== undefined && row.dead_at !== null && row.type === "Billing.Placed" && row.last_error.startsWith("no destination: ") && row.last_error.endsWith(" for Billing.Placed"), row);
     check("changed: the listener's row is as it was", (await counts()).both.get(ref) === '{"sales":0,"bills":1}', (await counts()).both.get(ref));

@@ -310,15 +310,15 @@ export class DeclIndex {
    *  page objects accept (`ui-e2e-render.ts`): an aggregate as
    *  `lowerFirst(name)`, its route segment or `lowerFirst(plural(name))`; a
    *  workflow as `lowerFirst(name)` or `snake(name)`. */
-  e2eHandle(slug: string): { aggregate?: Aggregate; workflow?: Workflow } {
+  e2eHandle(
+    slug: string,
+    /** The contexts the deployable under test hosts: of two namesakes, its own. */
+    hosted: ReadonlySet<string> | undefined,
+  ): { aggregate?: Aggregate; workflow?: Workflow } {
     if (!this.e2eHandles) {
-      const m = new Map<string, { aggregate?: Aggregate; workflow?: Workflow }>();
-      const put = (keys: string[], k: "aggregate" | "workflow", n: never) => {
-        for (const key of keys) {
-          const e = m.get(key) ?? {};
-          if (!e[k]) e[k] = n;
-          m.set(key, e);
-        }
+      const m = new Map<string, (Aggregate | Workflow)[]>();
+      const put = (keys: string[], n: Aggregate | Workflow) => {
+        for (const key of new Set(keys)) m.set(key, [...(m.get(key) ?? []), n]);
       };
       const spellings = (name: string): string[] =>
         inLanguageOf(this.dictionary, () => [
@@ -328,23 +328,30 @@ export class DeclIndex {
         ]);
       for (const list of this.byName.values()) {
         for (const n of list) {
-          if (isAggregate(n)) put(spellings(n.name), "aggregate", n as never);
-          else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], "workflow", n as never);
+          if (isAggregate(n)) put(spellings(n.name), n);
+          else if (isWorkflow(n)) put([lowerFirst(n.name), snake(n.name)], n);
         }
       }
       this.e2eHandles = m;
     }
     const own = this.e2eHandles.get(slug);
     // The rest of the import closure declares the deployable's other models.
-    return own ?? this.composedIndex?.e2eHandle(slug) ?? {};
+    if (!own) return this.composedIndex?.e2eHandle(slug, hosted) ?? {};
+    const isHosted = (n: AstNode): boolean =>
+      hosted?.has(AstUtils.getContainerOfType(n, isBoundedContext)?.name ?? "") ?? false;
+    const meant = [...own.filter(isHosted), ...own];
+    const aggregate = meant.find(isAggregate);
+    const workflow = meant.find(isWorkflow);
+    return { ...(aggregate ? { aggregate } : {}), ...(workflow ? { workflow } : {}) };
   }
+
   /** The name a `.ddd` caller writes for `aggregate`'s list read, spelled in
    *  the project's dictionary. */
   listCall(aggregate: string): string {
     return inLanguageOf(this.dictionary, () => listCallName(aggregate));
   }
 
-  private e2eHandles: Map<string, { aggregate?: Aggregate; workflow?: Workflow }> | undefined;
+  private e2eHandles: Map<string, (Aggregate | Workflow)[]> | undefined;
 
   /** The declaration answering the operation `operation` of `api`: the
    *  `commandHandler` / `queryHandler` a route reaches, or the workflow

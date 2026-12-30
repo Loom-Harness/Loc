@@ -37,6 +37,7 @@ import {
 } from "../enrich/mask-members.js";
 import type {
   AggregateIR,
+  BoundedContextIR,
   EntityPartIR,
   EventIR,
   ExprIR,
@@ -48,7 +49,7 @@ import type {
 import { fieldMask, type MaskedWireField, maskedWireFields } from "../util/mask-of.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { ruleParamRefs } from "../util/rule-params.js";
-import { forApiRead, isNeverRead } from "../util/wire-access.js";
+import { forApiRead, isNeverRead, reachesHiddenValueObjectField } from "../util/wire-access.js";
 
 export type MaskPoint = MaskPlace & {
   /** The query-time projection the rows are read through: what its `select`
@@ -251,4 +252,16 @@ export function realtimeFrameOmittedFields(
     if (names.length > 0) out[ev.name] = names;
   }
   return out;
+}
+
+/** The events of `contexts` any value of which a log line may hold: none of their fields,
+ *  nor one inside them, is redacted where nobody asks who reads (`fieldRedactedInInspect`).
+ *  While another event is handled, no log line holds the text of a failure. */
+export function eventsLoggedInFull(contexts: readonly BoundedContextIR[]): EventIR[] {
+  const redacted = (f: unknown): boolean => fieldRedactedInInspect(f as FieldIR);
+  const valueObjects = contexts.flatMap((c) => c.valueObjects);
+  const records = contexts.flatMap((c) => c.payloads);
+  const open = (f: FieldIR): boolean =>
+    !redacted(f) && !reachesHiddenValueObjectField(f.type, valueObjects, records, redacted);
+  return contexts.flatMap((c) => c.events.filter((e) => e.fields.every(open)));
 }

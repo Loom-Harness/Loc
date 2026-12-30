@@ -1,0 +1,18 @@
+system S {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Shop {
+    context Orders has handlers {
+      aggregate Order { create() { }  operation place() { emit Placed { order: id } } }
+      event Placed { order: Order id }
+      projection Placings key: order {
+        order: Order id
+        n: int
+        on(e: Placed) by e.order { n += 1 }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource st { for: Orders, kind: state, use: pg }
+  deployable d { platform: node contexts: [Orders] resources: [st] serves: none port: 4000 auth: required }
+}

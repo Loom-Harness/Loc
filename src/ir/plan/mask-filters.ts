@@ -43,6 +43,7 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
+import { letterEvents } from "./letter-events.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */
@@ -92,14 +93,12 @@ export function secretFilters(
       return agg !== undefined && storedEventField(agg) === member;
     });
     if (logs.length === 0) return own.memberLabel(owner, member);
-    const vias = logs
-      .flatMap((home) => home.events)
-      .flatMap((e) => {
-        const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
-        return e.fields
-          .filter((f) => !shown.includes(f))
-          .map((f) => hiddenMember(e.name, f.name, NOBODY));
-      });
+    const vias = logs.flatMap(letterEvents).flatMap((e) => {
+      const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
+      return e.fields
+        .filter((f) => !shown.includes(f))
+        .map((f) => hiddenMember(e.name, f.name, NOBODY));
+    });
     for (const [via] of vias) inStoredEvent.add(via);
     return new Map([...own.memberLabel(owner, member), ...vias]);
   };

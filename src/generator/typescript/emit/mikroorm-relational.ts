@@ -48,6 +48,14 @@ import { mikroInviteGuardLines } from "../invite-guard.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { OWN_MAY_WRITE } from "../open-repository.js";
 import { findParamBindings, pagedEnvelopeLiteral, pagedLocalNames } from "../paged-locals.js";
+import {
+  mikroPartEntries,
+  mikroPartRows,
+  type PartPlace,
+  partKeyEntries,
+  placesBelow,
+  rowOwner,
+} from "../part-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
 import {
   type ForeignProbe,
@@ -58,7 +66,7 @@ import {
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
-import { hydrateEntityExpr, nestedLocal, storedLocal } from "../repository-find-hydrate.js";
+import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
@@ -77,6 +85,7 @@ import {
 } from "../saved-version.js";
 import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
   heldRowClassOf,
@@ -252,7 +261,7 @@ function assocHydrateBind(
 /** The entity part a containment names (undefined if malformed — validator-
  *  gated, so callers no-op). */
 
-function partForContainment(agg: EnrichedAggregateIR, c: ContainmentIR): EntityPartIR | undefined {
+function _partForContainment(agg: EnrichedAggregateIR, c: ContainmentIR): EntityPartIR | undefined {
   return (agg.parts ?? []).find((p) => p.name === c.partName);
 }
 
@@ -271,36 +280,31 @@ function mikroHydrateEntity(
   rowVar: string,
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
+  place: PartPlace,
 ): string {
-  return hydrateEntityExpr(part, rowVar, agg, ctx, {
+  return hydrateEntityExpr(part, rowVar, agg, ctx, place, {
     collectionField: (f, rv) =>
       isValueCollectionType(f.type) ? deserializeField(f.type, `${rv}.${f.name}`, ctx) : undefined,
   });
 }
 
-/** Save projection for a child part row — `{ id, parentId, <fields> }`,
- *  reusing the shared field projector so the columns match the Row entity.
- *
- *  A NESTED part (part-in-part) is stamped from TREE POSITION instead of the
- *  object's own `parentId`: a freshly-built nested part has no reliable
- *  construction-time parentId (a `new Label` inside a `new Shipment` has no
- *  shipment id yet), so the recursive save passes the enclosing loop variable's
- *  id as `parentIdExpr` — mirroring the drizzle `entityProjection` FK-stamp
- *  rule.  A COLLECTION field folds into one jsonb column, serialised through the
- *  shared `serializeField` (the MikroORM json column stores the plain value
- *  directly — VOs flattened to plain objects, ids/money to strings). */
+/** Save projection for a child part row — `{ id, <keys>, <fields> }`, reusing the
+ *  shared field projector so the columns match the Row entity.  `keys` ties the row to
+ *  its owner (`partKeyEntries`).  A COLLECTION field folds into one jsonb column,
+ *  serialised through the shared `serializeField` (the MikroORM json column stores the
+ *  plain value directly — VOs flattened to plain objects, ids/money to strings). */
 
 function partProjection(
   agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: EnrichedBoundedContextIR,
-  parentIdExpr?: string,
+  keys: readonly { fieldName: string; expr: string }[],
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
     ...childTenantProjection(agg),
-    { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
+    ...keys,
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
     ),
@@ -317,37 +321,39 @@ function partProjection(
  *  MikroORM analogue of the drizzle `nestedContainLoads`. */
 
 function nestedContainMikroLoads(
-  part: EntityPartIR,
+  place: PartPlace,
   rowsVar: string,
   emVar: string,
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
 ): string[] {
-  return part.contains.flatMap((nc) => {
-    const ncPart = partForContainment(agg, nc);
-    if (!ncPart) return [];
-    const ncRow = partRow(ncPart.name);
-    const rowsLocal = `${nestedLocal(agg, part, nc)}Rows`;
+  return placesBelow(agg, ctx, place).flatMap((below) => {
+    const { part, containment, local } = below;
+    const owner = rowOwner(below, "r");
+    const value = mikroHydrateEntity(part, "r", agg, ctx, below);
+    const rows = `${local}Rows`;
+    const map = `${local}ByParent`;
+    const held = mikroPartRows(below, `{ $in: ${rowsVar}.map((r) => r.id) }`);
     const out = [
-      `${indent}const ${rowsLocal} = ${rowsVar}.length === 0 ? [] : await ${emVar}.find(${ncRow}, { parentId: { $in: ${rowsVar}.map((r) => r.id) } }, { orderBy: { parentId: "asc", id: "asc" } });`,
-      ...nestedContainMikroLoads(ncPart, rowsLocal, emVar, indent, agg, ctx),
+      `${indent}const ${rows} = ${rowsVar}.length === 0 ? [] : await ${emVar}.find(${partRow(part.name)}, ${held}, { orderBy: { ${below.key.key.prop}: "asc", id: "asc" } });`,
+      ...nestedContainMikroLoads(below, rows, emVar, indent, agg, ctx),
     ];
-    if (nc.collection) {
+    if (containment.collection) {
       out.push(
-        `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}[]>();`,
-        `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  const list = ${nestedLocal(agg, part, nc)}ByParent.get(r.parentId) ?? [];`,
-        `${indent}  list.push(${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
-        `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, list);`,
+        `${indent}const ${map} = new Map<string, ${part.name}[]>();`,
+        `${indent}for (const r of ${rows}) {`,
+        `${indent}  const list = ${map}.get(${owner}) ?? [];`,
+        `${indent}  list.push(${value});`,
+        `${indent}  ${map}.set(${owner}, list);`,
         `${indent}}`,
       );
     } else {
       out.push(
-        `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}>();`,
-        `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  if (${nestedLocal(agg, part, nc)}ByParent.has(r.parentId)) continue;`,
-        `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, ${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
+        `${indent}const ${map} = new Map<string, ${part.name}>();`,
+        `${indent}for (const r of ${rows}) {`,
+        `${indent}  if (${map}.has(${owner})) continue;`,
+        `${indent}  ${map}.set(${owner}, ${value});`,
         `${indent}}`,
       );
     }
@@ -365,9 +371,8 @@ function containInlineLoadLines(
   ownerIdExpr: string,
   indent: string,
 ): string[] {
-  return (agg.contains ?? []).flatMap((c) => {
-    const part = partForContainment(agg, c);
-    if (!part) return [];
+  return placesBelow(agg, ctx).flatMap((place) => {
+    const { part, containment: c, local } = place;
     const prow = partRow(part.name);
     // A part with its OWN nested containments must materialise its child rows
     // into a local so `nestedContainMikroLoads` can build the `<nc>ByParent`
@@ -377,25 +382,25 @@ function containInlineLoadLines(
     if (c.collection) {
       if (!hasNested)
         return [
-          `${indent}const ${storedLocal(c.name)} = (await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } })).map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
+          `${indent}const ${local} = (await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } })).map((r) => ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
         ];
-      const rows = `${storedLocal(c.name)}Rows`;
+      const rows = `${local}Rows`;
       return [
-        `${indent}const ${rows} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } });`,
-        ...nestedContainMikroLoads(part, rows, emVar, indent, agg, ctx),
-        `${indent}const ${storedLocal(c.name)} = ${rows}.map((r) => ${mikroHydrateEntity(part, "r", agg, ctx)});`,
+        `${indent}const ${rows} = await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } });`,
+        ...nestedContainMikroLoads(place, rows, emVar, indent, agg, ctx),
+        `${indent}const ${local} = ${rows}.map((r) => ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
       ];
     }
     if (!hasNested)
       return [
-        `${indent}const ${storedLocal(c.name)}Row = await ${emVar}.findOne(${prow}, { parentId: ${ownerIdExpr} });`,
-        `${indent}const ${storedLocal(c.name)} = ${storedLocal(c.name)}Row === null ? null : ${mikroHydrateEntity(part, `${storedLocal(c.name)}Row`, agg, ctx)};`,
+        `${indent}const ${local}Row = await ${emVar}.findOne(${prow}, ${mikroPartRows(place, ownerIdExpr)});`,
+        `${indent}const ${local} = ${local}Row === null ? null : ${mikroHydrateEntity(part, `${local}Row`, agg, ctx, place)};`,
       ];
-    const rows = `${storedLocal(c.name)}Rows`;
+    const rows = `${local}Rows`;
     return [
-      `${indent}const ${rows} = await ${emVar}.find(${prow}, { parentId: ${ownerIdExpr} }, { orderBy: { id: "asc" } });`,
-      ...nestedContainMikroLoads(part, rows, emVar, indent, agg, ctx),
-      `${indent}const ${storedLocal(c.name)} = ${rows}.length === 0 ? null : ${mikroHydrateEntity(part, `${rows}[0]!`, agg, ctx)};`,
+      `${indent}const ${rows} = await ${emVar}.find(${prow}, ${mikroPartRows(place, ownerIdExpr)}, { orderBy: { id: "asc" } });`,
+      ...nestedContainMikroLoads(place, rows, emVar, indent, agg, ctx),
+      `${indent}const ${local} = ${rows}.length === 0 ? null : ${mikroHydrateEntity(part, `${rows}[0]!`, agg, ctx, place)};`,
     ];
   });
 }
@@ -410,19 +415,18 @@ function containMapLoadLines(
   indent: string,
   ids = "rootIds",
 ): string[] {
-  return (agg.contains ?? []).flatMap((c) => {
-    const part = partForContainment(agg, c);
-    if (!part) return [];
+  return placesBelow(agg, ctx).flatMap((place) => {
+    const { part, containment: c, local } = place;
     const prow = partRow(part.name);
-    const rows = `${storedLocal(c.name)}Rows`;
-    const map = `${storedLocal(c.name)}ByParent`;
+    const rows = `${local}Rows`;
+    const map = `${local}ByParent`;
     const elemT = c.collection ? `${domainClassType(agg, part)}[]` : domainClassType(agg, part);
     // Load this containment's rows, then (for a part with its OWN nested
     // containments) recursively build the child `<nc>ByParent` maps BEFORE the
     // grouping hydrate references them.  Empty for a leaf part → byte-identical
     // single-level output.
-    const rowsDecl = `${indent}const ${rows} = ${ids}.length === 0 ? [] : await ${emVar}.find(${prow}, { parentId: { $in: ${ids} } }, { orderBy: { parentId: "asc", id: "asc" } });`;
-    const nested = nestedContainMikroLoads(part, rows, emVar, indent, agg, ctx);
+    const rowsDecl = `${indent}const ${rows} = ${ids}.length === 0 ? [] : await ${emVar}.find(${prow}, ${mikroPartRows(place, `{ $in: ${ids} }`)}, { orderBy: { ${place.key.key.prop}: "asc", id: "asc" } });`;
+    const nested = nestedContainMikroLoads(place, rows, emVar, indent, agg, ctx);
     const mapDecl = `${indent}const ${map} = new Map<string, ${elemT}>();`;
     if (c.collection) {
       return [
@@ -430,9 +434,9 @@ function containMapLoadLines(
         ...nested,
         mapDecl,
         `${indent}for (const r of ${rows}) {`,
-        `${indent}  const list = ${map}.get(r.parentId) ?? [];`,
-        `${indent}  list.push(${mikroHydrateEntity(part, "r", agg, ctx)});`,
-        `${indent}  ${map}.set(r.parentId, list);`,
+        `${indent}  const list = ${map}.get(${rowOwner(place, "r")}) ?? [];`,
+        `${indent}  list.push(${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
+        `${indent}  ${map}.set(${rowOwner(place, "r")}, list);`,
         `${indent}}`,
       ];
     }
@@ -440,7 +444,7 @@ function containMapLoadLines(
       rowsDecl,
       ...nested,
       mapDecl,
-      `${indent}for (const r of ${rows}) ${map}.set(r.parentId, ${mikroHydrateEntity(part, "r", agg, ctx)});`,
+      `${indent}for (const r of ${rows}) ${map}.set(${rowOwner(place, "r")}, ${mikroHydrateEntity(part, "r", agg, ctx, place)});`,
     ];
   });
 }
@@ -462,25 +466,28 @@ function mikroChildWrites(
 ): ChildTableWrites {
   const rowOf = (table: ChildTable): string =>
     table.kind === "part"
-      ? partRow(table.part.name)
+      ? partRow(table.place.part.name)
       : rowRef(
           table.kind === "values"
             ? valueCollectionRowClassOf(table.list)
             : joinRowClassOf(table.assoc),
         );
-  const ownerColumn = (table: ChildTable): string =>
-    table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId";
+  const heldBy = (table: ChildTable, owner: string): string =>
+    table.kind === "part"
+      ? mikroPartEntries(table.place, owner)
+      : `${table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId"}: ${owner}`;
   return {
-    partRow: (part, varExpr, parentId) => partProjection(agg, part, varExpr, ctx, parentId),
+    partRow: (place, varExpr, ownerId) =>
+      partProjection(agg, place.part, varExpr, ctx, partKeyEntries(agg, place, varExpr, ownerId)),
     stored: (table, owners) => {
       const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
       const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
-      return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${ownerColumn(table)}: ${owner} }${order})`;
+      return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${heldBy(table, owner)} }${order})`;
     },
     remove: (table, ids) => {
       const where =
         table.kind === "refs"
-          ? `${ownerColumn(table)}: aggregate.id as string, ${table.by}`
+          ? `${heldBy(table, "aggregate.id as string")}, ${table.by}`
           : table.kind === "part"
             ? "id"
             : "parentId";
@@ -502,38 +509,28 @@ function mikroChildWrites(
 
 function containCascadeDeleteLines(
   agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
   emVar: string,
   parentIdValue: string,
   indent: string,
 ): string[] {
-  return containCascade(agg, agg.contains ?? [], emVar, parentIdValue, indent, { next: 0 });
-}
-
-function containCascade(
-  agg: EnrichedAggregateIR,
-  containments: readonly ContainmentIR[],
-  emVar: string,
-  parentIdValue: string,
-  indent: string,
-  /** Numbers the id lists of one method for `spellLocals`. */
-  numbers: { next: number },
-): string[] {
-  return containments.flatMap((c) => {
-    const part = partForContainment(agg, c);
-    if (!part) return [];
-    const prow = partRow(part.name);
-    if (part.contains.length === 0) {
+  // Numbers the id lists of one method for `spellLocals`.
+  let lists = 0;
+  const cascade = (places: readonly PartPlace[], owner: string): string[] =>
+    places.flatMap((place) => {
+      const { part } = place;
+      const prow = partRow(part.name);
+      const held = `{ ${mikroChildTenant(agg, "delete")}${mikroPartEntries(place, owner)} }`;
+      const drop = `${indent}await ${emVar}.nativeDelete(${prow}, ${held});`;
+      if (part.contains.length === 0) return [drop];
+      const idsVar = `__${N.stem(part.name)}Ids__${lists++}`;
       return [
-        `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
+        `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, ${held})).map((r) => r.id);`,
+        ...cascade(placesBelow(agg, ctx, place), `{ $in: ${idsVar} }`),
+        drop,
       ];
-    }
-    const idsVar = `__${N.stem(part.name)}Ids__${numbers.next++}`;
-    return [
-      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} })).map((r) => r.id);`,
-      ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, numbers),
-      `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
-    ];
-  });
+    });
+  return cascade(placesBelow(agg, ctx), parentIdValue);
 }
 
 // ---------------------------------------------------------------------------
@@ -954,7 +951,7 @@ export function renderMikroRepository(
       (a) =>
         `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${mikroChildTenant(agg, "delete")}${joinColumnName(a.ownerFk)}: id as string });`,
     ),
-    ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ") : []),
+    ...(hasContains ? containCascadeDeleteLines(agg, ctx, "em", "id as string", "    ") : []),
   ];
 
   const deleteMethod = canonicalDestroy(agg)
@@ -1089,9 +1086,10 @@ export function renderMikroRepository(
 
 /** The `save` of a built-in over a runtime table: it writes no fields.  It
  *  applies the runtime effect the operation asked for (`BuiltinOperation.effect`)
- *  to the one row it loaded, within the entity's row filter — so a row that
- *  stopped being this aggregate's (a dead letter another caller already
- *  retried) is left alone. */
+ *  to the one row it loaded, within the entity's row filter.  A row that stopped being
+ *  this aggregate's since it was loaded (a dead letter another caller retried meanwhile)
+ *  is left alone, and the caller hears that it is not there, as one who asks a moment
+ *  later does. */
 function mikroBuiltinSaveLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -1110,15 +1108,17 @@ function mikroBuiltinSaveLines(
             .join(", ")} })`;
     return [
       `    ${i === 0 ? "" : "} else "}if (effect === ${JSON.stringify(op.name)}) {`,
-      `      await em.${stmt};`,
+      `      done = await em.${stmt};`,
     ];
   });
   return [
     saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     ...queryLines([
+      `    let done: number | undefined;`,
       ...arms.flat(),
       `    }`,
+      `    if (done === 0) ${tsNotFoundThrow(agg.name, "aggregate.id")}`,
       `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     ]),
     `  }`,

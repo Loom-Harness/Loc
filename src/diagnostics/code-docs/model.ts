@@ -18,7 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // --- src/language/validators/_shared.ts (M-T9.56 drain) -----------------
   "loom.aggregate-not-constructible": "03-domain-modeling.md#aggregate",
   "loom.provenanced-part-field": "20-observability-provenance.md#provenanced-fields",
-  "loom.update-gate-suggestion": "03-domain-modeling.md#access-modifiers",
+  "loom.update-gate-suggestion": "03-domain-modeling.md#a-field-that-only-an-operation-moves",
   "loom.valueobject-no-required-field": "../migrations.md#how-ir-maps-to-tables",
   "loom.crud-hard-delete":
     "../scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete",

@@ -37,6 +37,7 @@ import {
   entrySurface,
 } from "../../src/ir/plan/entry-surface.js";
 import { rungsOrdered } from "../../src/ir/plan/gate-ladder.js";
+import { letterEvents } from "../../src/ir/plan/letter-events.js";
 import type { RowScopeTarget, RowScopeVia } from "../../src/ir/plan/route-scope.js";
 import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
 import { expectReach } from "../_helpers/census-reach.js";
@@ -198,7 +199,8 @@ function maskProblems(e: Entry, where: string, contexts: readonly BoundedContext
         : p.kind === "projectionRows"
           ? ctx?.projections?.some((x) => x.name === p.projection)
           : "event" in p
-            ? !!ctx && (p.kind === "eventFrame" || ctx.events.some((e) => e.name === p.event))
+            ? !!ctx &&
+              (p.kind === "eventFrame" || letterEvents(ctx).some((e) => e.name === p.event))
             : ctx?.aggregates.some((a) => a.name === p.aggregate);
     if (!declared) out.push(`${where}: mask point ${JSON.stringify(p)} is not a declaration`);
   }

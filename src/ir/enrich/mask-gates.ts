@@ -226,7 +226,7 @@ function maskWrites(agg: AggregateIR, op: OperationIR, names: WriteNames): MaskW
 
 /** What the bodies of a context are looked up in: its aggregates by name, and its domain
  *  services. */
-type Bodies = Pick<BoundedContextIR, "aggregates"> &
+type Bodies = Pick<BoundedContextIR, "name" | "aggregates"> &
   Partial<
     Pick<
       BoundedContextIR,
@@ -247,7 +247,10 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
   if ("projection" in read) {
     const p = ctx.projections?.find((x) => x.name === read.projection);
     if (!p) return undefined;
-    const { source, filter, groupBy, selects, joins = [] } = p.query ?? {};
+    const { source, sourceContext, filter, groupBy, selects, joins = [] } = p.query ?? {};
+    // Another context's rows go by their context too: what is written here is not in them.
+    const placed = (name: string, context: string | undefined) =>
+      context === undefined || context === ctx.name ? name : `${context}.${name}`;
     const tests = [
       ...(filter ? [filter] : []),
       ...(groupBy ?? []),
@@ -255,10 +258,14 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
       ...joins.map((j) => j.idRef),
     ];
     const from = source === undefined ? undefined : rowsRead(ctx, { projection: source });
-    const over = [...(source === undefined ? [] : [source]), ...joins.map((j) => j.aggregate)];
+    const own = source === undefined ? undefined : placed(source, sourceContext);
+    const over = [
+      ...(own === undefined ? [] : [own]),
+      ...joins.map((j) => placed(j.aggregate, j.context)),
+    ];
     const filters = over.flatMap((name) => ctx.aggregates.filter((a) => a.name === name));
     return {
-      owner: source ?? p.name,
+      owner: own ?? p.name,
       tests: [
         ...tests,
         ...filters.flatMap((a) => loweredAggregate(a).contextFilters ?? []),

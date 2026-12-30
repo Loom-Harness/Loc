@@ -31,6 +31,7 @@ import { declaredResponseFor } from "../util/declared-response.js";
 import { eventNames, eventsNamed } from "../util/events-named.js";
 import { fieldMask } from "../util/mask-of.js";
 import { forApiRead } from "../util/wire-access.js";
+import { letterEvents } from "./letter-events.js";
 import { sentHandler } from "./route-handler.js";
 import { startHandler, workflowStartFor } from "./workflow-start.js";
 
@@ -203,12 +204,12 @@ export function maskScope(
       known.set(key, label);
       return label;
     },
-    // The column holds an event of the context, and each read of it leaves out what no
+    // The column holds an event the context raises or hears, and each read of it leaves out what no
     // read discloses.
     redactedLabel(owner, member) {
       const agg = aggregates.get(owner);
       if (!agg || storedEventField(agg) !== member) return NONE;
-      const shown = ctx.events.flatMap((e) =>
+      const shown = letterEvents(ctx).flatMap((e) =>
         forApiRead(e.fields).flatMap((f) => {
           const hidden = hides(f);
           const held = f.type.kind === "optional" ? f.type.inner : f.type;

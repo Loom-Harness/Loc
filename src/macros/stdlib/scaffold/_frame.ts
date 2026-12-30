@@ -18,6 +18,7 @@
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
+import type { AstNode } from "langium";
 import { apiContexts } from "../../../language/api-subdomain.js";
 import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
@@ -94,7 +95,7 @@ export function defaultFrame(
   const home = headerCalls(ui.header).some((c) => c.name === "home");
   const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
-  const sections = navSections(ui, pages);
+  const sections = navSections(ui, pages, opts.apis);
   const end = [
     ...orgSwitch(ui, opts),
     builderCall("LocaleSwitcher", []),
@@ -265,7 +266,7 @@ function sitePages(lists: readonly (readonly unknown[])[]): SitePage[] {
   return [...byPath.values()];
 }
 
-function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
+function navSections(ui: Ui, pages: readonly SitePage[], apis: readonly Api[]): Expression[] {
   const left = new Map(
     pages.filter((p) => opens(p) && pageRoute(p.page) !== "/").map((p) => [p.path.join("."), p]),
   );
@@ -283,7 +284,18 @@ function navSections(ui: Ui, pages: readonly SitePage[]): Expression[] {
       ]),
     ];
   };
-  const declared = projectNodes(ui).toArray();
+  const all = projectNodes(ui).toArray();
+  // Of two declarations of one name, the pages are of the one the ui's apis serve.
+  const served = new Set<AstNode>(apis.flatMap(apiContexts));
+  const servedNames = new Set(
+    all.flatMap((n) =>
+      (isAggregate(n) || isWorkflow(n)) && served.has(n.$container) ? [n.name] : [],
+    ),
+  );
+  const declared = all.filter(
+    (n) =>
+      !(isAggregate(n) || isWorkflow(n)) || !servedNames.has(n.name) || served.has(n.$container),
+  );
   const listed = declared.filter((n): n is Aggregate => isAggregate(n) && !n.isAbstract);
   // An aggregate's other pages, the author's included, are reached from its list.
   for (const a of listed)

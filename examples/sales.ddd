@@ -33,11 +33,20 @@ context Sales has handlers {
     }
   }
 
-  aggregate Order is optimisticallyConcurrent, has crud {
+  aggregate Order is optimisticallyConcurrent {
     customerId: Customer id
-    status: OrderStatus
+    status: OrderStatus = Draft
     placedAt: datetime
     contains lines: OrderLine[]
+
+    // Only `confirm` moves the status, so an order writes its own create and
+    // update, which leave it out, instead of `has crud`.
+    create(customerId: Customer id, placedAt: datetime) {
+      customerId := customerId
+      placedAt := placedAt
+    }
+    operation update(customerId: Customer id, placedAt: datetime) { patch(customerId, placedAt) }
+    destroy {}
 
     derived total: Money =
       Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
@@ -129,7 +138,7 @@ context Sales has handlers {
   workflow placeOrder {
     create(customerId: Customer id, placedAt: datetime) {
       let customer = Customer.get(customerId)
-      send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }
+      send CreateOrder { customerId: customerId, placedAt: placedAt }
     }
   }
 }
