@@ -1159,7 +1159,14 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
       }
       chunks.push(value);
     }
-    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    // No \`Buffer\`: the mock app carries this file and also runs in a browser.
+    const body = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, at);
+      at += chunk.byteLength;
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body, signal: raw.signal });
     return next();
   };
 }
