@@ -118,7 +118,7 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { keepLoaded, keepSaved, updateKept } from "../platform/kept-rows";',
+      line: 'import { keepLoaded, keepSaved, keptBelow, updateKept } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
     },
     "only `platform/kept-rows.ts` keeps rows": {

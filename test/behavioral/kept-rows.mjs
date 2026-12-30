@@ -3,12 +3,16 @@
 // the save had read the stored rows again:
 //
 //   once       a change of the root reads each table below it once, for one line as for twenty
+//   again      three commands of one transaction that leave the parts alone read them once, and
+//              one that changed them has the next one read them again, as they are stored
 //   reloaded   a row that is loaded again before its change is saved keeps that change
 //   twice      two commands of one transaction save one row: the second save is compared
 //              with what the first one stored
 //   undone     what a save in a rolled-back savepoint stored is not there for the next one
 //   overtaken  another writer commits between the load and the save: the save sees its lines,
 //              and the last write wins; with `optimisticallyConcurrent` it answers 409
+//   between    another writer commits between two loads of one transaction: the second one
+//              answers what it stored
 //   deleted    the row is gone by the time of the save: 404
 //
 //   DATABASE_URL=… node kept-rows.mjs      (from test/behavioral)
@@ -56,6 +60,23 @@ system Kept {
       }
       command Put { id: Plain id }
       commandHandler Put(c: Put) { let p = Plain.get(c.id)  p.put("new") }
+      command Rename { id: Plain id  name: string }
+      commandHandler Rename(c: Rename) { let p = Plain.get(c.id)  p.rename(c.name) }
+      workflow Thrice transactional: default {
+        create(id: Plain id) {
+          send Rename { id: id, name: "1" }  send Rename { id: id, name: "2" }  send Rename { id: id, name: "3" }
+        }
+      }
+      workflow PutTwice transactional: default {
+        create(id: Plain id) { send Rename { id: id, name: "1" }  send Put { id: id }  send Put { id: id } }
+      }
+      command Look { id: Plain id }
+      commandHandler Look(c: Look): int { let p = Plain.get(c.id)  return p.lines.count }
+      workflow LookThenPut transactional: default {
+        create(id: Plain id, other: Plain id) {
+          send Look { id: id }  send Rename { id: other, name: "slow" }  send Put { id: id }
+        }
+      }
       command OnlyA { id: Plain id }
       commandHandler OnlyA(c: OnlyA) { let p = Plain.get(c.id)  p.only("a") }
       workflow Twice transactional: default {
@@ -118,20 +139,26 @@ async function checkKept(databaseUrl, persistence) {
       };
       const linesOf = async (path, id) => JSON.parse((await send("GET", `${path}/${id}`)).body).lines.map((l) => l.sku).sort().join(" ");
 
-      const reads = async (id) => {
+      const reads = async (path, body) => {
         writeFileSync(sent, "");
-        const { status } = await post(`/plains/${id}/rename`, { name: "x" });
+        const { status } = await post(path, body);
         const all = readFileSync(sent, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
         const from = (table) => all.filter((s) => /^select/i.test(s) && new RegExp(`from [^ ]*"${table}"`).test(s.replace(/\(SELECT.*?\) as/g, ""))).length;
         return { status, statements: all.length, lines: from("lines"), subs: from("subs") };
       };
-      const small = await reads(await made("/plains", ["a"]));
-      const large = await reads(await made("/plains", Array.from({ length: 20 }, (_, i) => `s${i}`)));
+      const small = await reads(`/plains/${await made("/plains", ["a"])}/rename`, { name: "x" });
+      const large = await reads(`/plains/${await made("/plains", Array.from({ length: 20 }, (_, i) => `s${i}`))}/rename`, { name: "x" });
       check(
         `once: a rename reads the lines and what is in them once, in ${small.statements} statements for one line and ${large.statements} for twenty`,
         [small, large].every((r) => r.status < 300 && r.lines === 1 && r.subs === 1) && small.statements === large.statements,
         { small, large, log: log() },
       );
+
+      const thrice = await reads("/workflows/thrice", { id: await made("/plains", ["a", "b"]) });
+      check("again: three renames in one transaction read the lines and what is in them once", thrice.status < 300 && thrice.lines === 1 && thrice.subs === 1, { thrice, log: log() });
+      const grown = await made("/plains", ["a"]);
+      const putTwice = await reads("/workflows/put_twice", { id: grown });
+      check("again: the lines are read again once one of them was added, and both are stored", putTwice.status < 300 && putTwice.lines === 2 && (await linesOf("/plains", grown)) === "a new new", { putTwice, lines: await linesOf("/plains", grown), log: log() });
 
       const again = await made("/plains", ["a"]);
       const reloaded = await post("/reload", { id: again });
@@ -175,6 +202,17 @@ async function checkKept(databaseUrl, persistence) {
       const guarded = await made("/guardeds", ["a", "b"]);
       const refused = await overtaken("/guardeds", guarded, added("guardeds", "guarded_lines", "guarded_id", guarded, "name = 'theirs', row_version = row_version + 1"));
       check("overtaken: with a row version the save answers 409 and the other writer's lines stay", refused.status === 409 && (await linesOf("/guardeds", guarded)) === "a b theirs", { refused, lines: await linesOf("/guardeds", guarded), log: log() });
+
+      // The rename in between waits, long enough for the other writer to commit.
+      await query(url, `create function store.slow() returns trigger language plpgsql as $f$ begin
+          if new.name = 'slow' then perform pg_sleep(1); end if; return new; end $f$;
+        create trigger slow before update on store.plains for each row execute function store.slow()`);
+      const looked = await made("/plains", ["a"]);
+      const answer = post("/workflows/look_then_put", { id: looked, other: await made("/plains", []) });
+      await new Promise((r) => setTimeout(r, 400));
+      await query(url, added("plains", "lines", "plain_id", looked, "name = 'theirs'"));
+      const put = await answer;
+      check("between: the second load answers the line another writer added", put.status < 300 && (await linesOf("/plains", looked)) === "a new theirs", { put, lines: await linesOf("/plains", looked), log: log() });
 
       const gone = await made("/plains", ["a", "b"]);
       const late = await overtaken("/plains", gone, `delete from store.plains where id = '${gone}'`);

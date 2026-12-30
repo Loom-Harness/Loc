@@ -773,8 +773,8 @@ export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(
  *  `undefined` forgets it.  What a savepoint keeps goes when it is rolled back.  Outside a
  *  transaction nothing is kept.
  *
- *  Only a store's own write may ask for it, as the rows it compares with: it never answers
- *  a read, because it says nothing of who may see the row. */
+ *  It says nothing of who may see the row, so it answers a read only behind one that asked
+ *  the database (`platform/kept-rows.ts`). */
 export const keep = (work: Handed<unknown>, table: string, id: string, row: unknown): void =>
   Work.keep(own(work), table, id, row);
 

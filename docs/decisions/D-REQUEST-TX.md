@@ -36,9 +36,12 @@ commits it before the answer goes out.
 - **A row whose save failed or was undone is spent.**  Hand-written code that catches the
   failure of a `save` or a `saveAll` loads each of its rows again: an act on the old object, or
   a save of it, throws.  Its fields, version and events belong to a write that is not there.
-- **What a store keeps for its own writes** (`keep` in `platform/work.ts`) lives as long as
-  the transaction and goes with a savepoint that is rolled back.  It never answers a read:
-  one transaction can hold several callers.
+- **What a store keeps** (`keep` in `platform/work.ts`) lives as long as the transaction and
+  goes with a savepoint that is rolled back.
+- **A load always reads the root.**  One transaction can hold several callers, so the database
+  says each time who sees the row.  Its parts and lists come from memory while the root has
+  the version they were read with, or this transaction has saved it since, and until this
+  transaction changes one of them.
 - **A save compares with the rows its load kept** (`platform/kept-rows.ts`), as long as the
   root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
   again, and the last write wins.  A reference list is always read again: deleting its target

@@ -76,6 +76,18 @@ function listRows(
   return `${elements}.map((e, i) => ({ ${row} }))`;
 }
 
+/** The member of `rowsBelow` with the rows of one clause. */
+export const partRowsName = (place: PartPlace): string =>
+  `${N.stem(place.part.name)}${place.suffix}`;
+
+/** The member of `rowsBelow` with the elements of one value-object list: of the root, or of the
+ *  part at `place`. */
+export const listRowsName = (list: ValueCollectionIR, place?: PartPlace): string =>
+  `${list.tableConst}${place?.suffix ?? ""}`;
+
+/** The type of what `rowsBelow` answers. */
+export const ROWS_BELOW_TYPE = `ReturnType<typeof rowsBelow>`;
+
 /** The tables below `agg`'s root, parents before their descendants. */
 function childTables(
   agg: EnrichedAggregateIR,
@@ -94,7 +106,7 @@ function childTables(
     const at = `__${N.stem(part.name)}__${instances++}`;
     const held = `${owner.expr}.${N.prop(containment.name)}`;
     const items = containment.collection ? held : `(${held} ? [${held}] : [])`;
-    const name = `${N.stem(part.name)}${place.suffix}`;
+    const name = partRowsName(place);
     const stored = storedRows(name);
     const inEach = (rows: string, flat: boolean): string =>
       over(`${items}.${flat ? "flatMap" : "map"}((${at}) => ${rows})`, true);
@@ -110,7 +122,7 @@ function childTables(
           { list, items: `${at}.${N.prop(list.fieldName)}`, owner: `${at}.id` },
           ctx,
         );
-        const listName = `${list.tableConst}${place.suffix}`;
+        const listName = listRowsName(list, place);
         return {
           table: { kind: "values", list, rows: rowsOf(listName), storedOwner: stored },
           name: listName,
@@ -184,6 +196,16 @@ export function rowsBelowFunction(
   ];
 }
 
+/** The line of a by-id load that asks what is kept of its row, into the local `KEPT_BELOW`. */
+export const keptBelowLine = (
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: Readonly<Record<"indent" | "work" | "xmin", string>>,
+): string =>
+  `${at.indent}const ${KEPT_BELOW} = ${T.keptBelow}<${ROWS_BELOW_TYPE}>(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin});`;
+
+export const KEPT_BELOW = "__kept__0";
+
 /** The line of a by-id load that keeps the rows below the aggregate `read`, which no body has
  *  seen yet.  `xmin` is the version its root was read with. */
 export const keepLoadedLine = (
@@ -191,7 +213,7 @@ export const keepLoadedLine = (
   ctx: BoundedContextIR,
   at: Readonly<Record<"indent" | "work" | "xmin" | "read", string>>,
 ): string =>
-  `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin}, () => ${ROWS_BELOW}(${at.read}));`;
+  `${at.indent}${T.keepLoaded}(${at.work}, ${keptAs(agg, ctx)}, id as string, ${at.xmin}, ${KEPT_BELOW}, () => ${ROWS_BELOW}(${at.read}));`;
 
 /** How an adapter spells the UPDATE of a root. */
 export interface RootUpdate {

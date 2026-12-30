@@ -73,7 +73,13 @@ import {
 } from "../ref-admission.js";
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
-import { hydrateRootExpr, loadedRootLines } from "../repository-find-builder.js";
+import {
+  hydrateRootExpr,
+  loadedRootLines,
+  partsBelowFunction,
+  partsBelowLines,
+  partsReadMethod,
+} from "../repository-find-builder.js";
 import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
@@ -1065,6 +1071,12 @@ export function renderMikroRepository(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
     "",
+    ...partsReadMethod(agg, ctx, {
+      db: "em",
+      type: TT.EntityManager,
+      lists: false,
+      body: containInlineLoadLines(agg, ctx, "em", "id as string", "    "),
+    }),
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
       `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string }${keepsRowsBelow(agg) ? `, { populate: ["xmin"] }` : ""})`)};`,
@@ -1073,7 +1085,15 @@ export function renderMikroRepository(
       `      return null;`,
       `    }`,
       ...assocInlineLoadLines(agg, "em", "id as string", "    "),
-      ...containInlineLoadLines(agg, ctx, "em", "id as string", "    "),
+      ...(keepsRowsBelow(agg)
+        ? partsBelowLines(agg, ctx, {
+            indent: "    ",
+            work: "this.#work",
+            xmin: "row.xmin",
+            db: "em",
+            lists: false,
+          })
+        : []),
       ...valueCollRowDeclLines(agg, ctx, "row", "    "),
       ...loadedRootLines(agg, ctx, { indent: "    ", row: "row", work: "this.#work" }),
       `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
@@ -1114,6 +1134,7 @@ export function renderMikroRepository(
       // The refusal a reference-admission probe miss throws (ref-admission.ts).
       ...refAdmissionHelper(agg, ctx, foreign),
       ...rowsBelowFunction(agg, ctx, mikroChildWrites(agg, ctx).partRow),
+      ...partsBelowFunction(agg, ctx, false),
       body,
       "",
     ) + "\n"

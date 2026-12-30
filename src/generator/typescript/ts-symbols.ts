@@ -210,6 +210,7 @@ const TS_SYM = {
   batches: tsNamed(NODE_MODULES.changes, "batches"),
   changes: tsNamed(NODE_MODULES.changes, "changes"),
   changedLists: tsNamed(NODE_MODULES.changes, "changedLists"),
+  keptBelow: tsNamed(NODE_MODULES.keptRows, "keptBelow"),
   keepLoaded: tsNamed(NODE_MODULES.keptRows, "keepLoaded"),
   keepSaved: tsNamed(NODE_MODULES.keptRows, "keepSaved"),
   updateKept: tsNamed(NODE_MODULES.keptRows, "updateKept"),
