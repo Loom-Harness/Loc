@@ -16,7 +16,7 @@ system NumericFilters {
       criterion PriceIs(x: money) of Item = price == x
       criterion PriceOver(x: money) of Item = price > x
       // Two conditions on one column.
-      criterion PriceBetween(lo: money, hi: money) of Item = price > lo && price < hi && label != "ten"
+      criterion PriceBetween(lo: money, hi: money) of Item = price > lo and price < hi and label != "ten"
       criterion RatioIsMaybe(x: decimal?) of Item = ratio == x
 
       query ByRatio { x: decimal }

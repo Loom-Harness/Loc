@@ -23,7 +23,7 @@ system PagedPrincipal {
       criterion MyInbox of Request = this.assignee == currentUser.id
       criterion ByAssignee(who: string) of Request = this.assignee == who
       retrieval MyOpen() of Request {
-        where this.assignee == currentUser.id && this.open == true
+        where this.assignee == currentUser.id and this.open == true
       }
       query AssignedToCaller { }
       queryHandler AssignedToCaller(q: AssignedToCaller): Request paged {

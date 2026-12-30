@@ -52,7 +52,7 @@ describe("parsing — criterion declaration", () => {
         aggregate Customer { active: bool  region: string }
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
-        criterion EligibleEu of Customer = ActiveCustomer && InRegion("EU")
+        criterion EligibleEu of Customer = ActiveCustomer and InRegion("EU")
       }
     `);
     expect(errors).toEqual([]);

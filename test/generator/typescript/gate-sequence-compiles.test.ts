@@ -86,7 +86,7 @@ describe("node: several role gates in one body", () => {
     const runs = await gateRuns(
       model(`aggregate Note has crud(requires: IsAgent) { title: string }
       workflow file {
-        create(title: string) requires currentUser.team != null && currentUser.role == agent {
+        create(title: string) requires currentUser.team != null and currentUser.role == agent {
           send CreateNote { title: title }
         }
       }`),

@@ -27,7 +27,7 @@ const fixture = (platform: string) => `system S {
         tag: string
         handle: string
         invariant billingEmail.matches("^[^@]+@[^@]+\\\\.[^@]+$")
-        invariant seats >= 1 && seats <= 500
+        invariant seats >= 1 and seats <= 500
         invariant tag.length == 3
         invariant handle.trim().length > 0
         create(billingEmail: string, seats: int, tag: string, handle: string) {

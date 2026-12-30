@@ -1466,7 +1466,7 @@ language Domain { term Order { plural: Orders } }
               status: string
               amount: int
               operation cancel(reason: string)
-                requires currentUser.role == manager && reason != "" && amount > 0
+                requires currentUser.role == manager and reason != "" and amount > 0
                 when status == "open" {
                   status := "cancelled"
                 }

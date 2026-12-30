@@ -14,10 +14,10 @@ system CanUiSystem {
         title: string
         owner: string immutable
         closed: bool managed = false
-        operation close() when !closed {
+        operation close() when not closed {
           closed := true
         }
-        operation reassign(to: string) requires to != owner when !closed {
+        operation reassign(to: string) requires to != owner when not closed {
           owner := to
         }
       }

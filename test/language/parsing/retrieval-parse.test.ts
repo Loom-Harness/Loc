@@ -22,7 +22,7 @@ describe("parsing — retrieval declaration", () => {
         retrieval WhereOnly of Customer { where ActiveCustomer }
 
         retrieval ActiveInRegion(region: string) of Customer {
-          where ActiveCustomer && InRegion(region)
+          where ActiveCustomer and InRegion(region)
           sort:  [name asc]
           loads: [this.region]
         }

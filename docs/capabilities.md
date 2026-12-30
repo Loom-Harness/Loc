@@ -12,7 +12,7 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 capability softDeletable {
   isDeleted: bool internal
   deletedAt: datetime? managed
-  filter !this.isDeleted            // behaviour the capability provides
+  filter not this.isDeleted            // behaviour the capability provides
 }
 
 aggregate Order is softDeletable { subject: string }   // gains the field + filter
@@ -159,7 +159,7 @@ aggregate Order is optimisticallyConcurrent {
   isDeleted: bool
   subject: string
 
-  filter !this.isDeleted          // every read excludes soft-deleted rows
+  filter not this.isDeleted          // every read excludes soft-deleted rows
 }
 ```
 
@@ -170,7 +170,7 @@ replacement for the old `filter for "<name>"` string-group form:
 ```ddd
 capability softDeletable {
   isDeleted: bool
-  filter !this.isDeleted
+  filter not this.isDeleted
 }
 
 context Sales {
@@ -189,7 +189,7 @@ every ticket, customers see their own":
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   customer: Customer id
-  filter currentUser.role == agent || this.customer == currentUser.customerId
+  filter currentUser.role == agent or this.customer == currentUser.customerId
 }
 ```
 

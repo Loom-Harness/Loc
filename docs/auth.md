@@ -270,8 +270,8 @@ system Acme {
         // claim payload.
         operation cancel() {
           precondition currentUser.role == manager
-                    || (currentUser.customerId == this.customerId
-                        && currentUser.permissions.contains(permissions.ordersCancel))
+                    or (currentUser.customerId == this.customerId
+                        and currentUser.permissions.contains(permissions.ordersCancel))
           status := Cancelled
         }
       }
@@ -320,9 +320,9 @@ request principal), every declared claim is absent, the tenancy claim is the
 triggering event's, and a runtime-only `causedBy` records the
 originating user's id for audit and logs. A `requires` gate admits it only
 through `currentUser.isSystem`: every claim the gate reads is absent, so
-`!currentUser.permissions.contains(…)` or `currentUser.role != …` refuse it
+`not currentUser.permissions.contains(…)` or `currentUser.role != …` refuse it
 like any other claim test. A gate that should admit a reactor says so —
-`requires currentUser.isSystem || currentUser.permissions.contains(…)` — and a
+`requires currentUser.isSystem or currentUser.permissions.contains(…)` — and a
 reactor reaching a gate that reads `currentUser` and that no data lets the
 system principal pass is warned at compile time (`loom.reactor-gate-unsatisfiable`,
 an error on a command the reactor sends). Under `with currentUser = cause` a gate
@@ -401,7 +401,7 @@ roles {
   clerk grants [ordersRead]
 }
 // …
-policy { read Order requires currentUser.role == clerk || currentUser.role == admin }
+policy { read Order requires currentUser.role == clerk or currentUser.role == admin }
 ```
 
 A bare name is checked against the catalogues: `currentUser.role == clerk` and `currentUser.roles.contains(clerk)` against `roles { }`, `currentUser.permissions.contains(ordersRead)` against the enclosing subdomain's `permissions { }` (`Sales.permissions.ordersRead` from another subdomain). A role lowers to the string of its name and a permission to `<lowercase-subdomain>.<name>`, so the server runs a plain string comparison. An unknown name is `loom.role-unknown` / `loom.permission-unknown`; a string role or permission (`currentUser.role == "clerk"`) is `loom.removed-string-role` / `loom.removed-string-permission`; a duplicate role, a second `roles { }` block, and a `grants` entry that names no permission (or a name more than one subdomain declares) are `loom.role-duplicate`, `loom.roles-duplicate-block`, `loom.role-grant-unknown`, `loom.role-grant-ambiguous`. The reference is [`language-reference/17-auth.md`](language-reference/17-auth.md#roles--the-role-catalogue).
@@ -590,7 +590,7 @@ don't share an error class:
 
 ```ddd
 operation cancel() requires currentUser.role == manager
-        || currentUser.permissions.contains(permissions.ordersCancel) {
+        or currentUser.permissions.contains(permissions.ordersCancel) {
   precondition status != "cancelled"
   status := Cancelled
 }
@@ -634,7 +634,7 @@ about the row.  A row outside the read scope answers 404, never 403.
 
 ```ddd
 // requires: step 3, before the load; when: step 6, after it
-operation reopen() requires currentUser.role == agent when !open {
+operation reopen() requires currentUser.role == agent when not open {
   open := true
 }
 ```
@@ -668,7 +668,7 @@ too.  The order is:
 
 ```ddd
 policy { read Item requires currentUser.role == manager }
-aggregate Item { operation bump() requires (currentUser.role == clerk || currentUser.role == manager) { … } }
+aggregate Item { operation bump() requires (currentUser.role == clerk or currentUser.role == manager) { … } }
 ```
 ```
 POST /api/items/<id>/bump   (role: "clerk")    → 403   the read gate refuses; bump's gate never runs
@@ -731,7 +731,7 @@ An [operation of a part](language-reference/06-behavior-and-statements.md#operat
 is called under the same rule, and its gate reads the part:
 
 ```ddd
-entity Bill { city: string  locked: bool  operation move(to: string) requires !locked { city := to } }
+entity Bill { city: string  locked: bool  operation move(to: string) requires not locked { city := to } }
 entity Line { qty: int  open: bool
   operation change(q: int) requires currentUser.role == clerk { qty := q }
   operation reset() requires open { qty := 1 } }
@@ -857,7 +857,7 @@ hoisted out of the entity and evaluated by whatever calls it — the HTTP handle
 or a workflow's / explicit handler's inline op-call:
 
 ```ddd
-operation cancel(reason: string) requires currentUser.role == manager && reason != "" {
+operation cancel(reason: string) requires currentUser.role == manager and reason != "" {
   status := Cancelled
 }
 ```
@@ -883,7 +883,7 @@ under any verifier.
 
 | Verifier | 403 `detail` | `code` | Server log `forbidden` line |
 |---|---|---|---|
-| any, or none | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager && reason != ""` |
+| any, or none | `Forbidden` | `problem.forbidden` | `Forbidden: currentUser.role == manager and reason != ""` |
 
 So a caller learns that it was forbidden, not which predicate it failed; the
 developer wiring claims reads the predicate from the server log. The constant
@@ -966,7 +966,7 @@ aggregate Shipment is optimisticallyConcurrent {
   create(reference: string) requires currentUser.permissions.contains(permissions.manage) {
   }
 
-  destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
+  destroy requires currentUser.permissions.contains(permissions.manage) and quantity == 0 {
   }
 }
 ```
@@ -1133,7 +1133,7 @@ subdomain Sales {
     enum OrderStatus { Draft, Approved }
 
     policy CanApprove(cap: money): bool =
-      currentUser.permissions.contains(permissions.approve) && cap <= 10000
+      currentUser.permissions.contains(permissions.approve) and cap <= 10000
     policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
 
     aggregate Order is optimisticallyConcurrent {
@@ -1170,7 +1170,7 @@ if (!((currentUser.Permissions).Contains("sales.approve") && this.Amount <= 1000
 ```
 
 Composition falls out of the ordinary boolean operators
-(`requires IsManager() && CanApprove(amount)`), like criteria.
+(`requires IsManager() and CanApprove(amount)`), like criteria.
 
 | Diagnostic | When |
 | --- | --- |
@@ -1269,8 +1269,8 @@ dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant
-    && s.grantee == currentUser.tenantId
+  exists CategoryShare as s where s.category == p.category and s.tenant == p.tenant
+    and s.grantee == currentUser.tenantId
 
 policy {
   allow on Product as p where SharedWithMe(p)
@@ -1973,7 +1973,7 @@ key as `null`, so it is refused: send only the keys you mean to change.
 
 The write side inherits the mask as a hoisted gate (above); a gate of your own
 on another field has the same shape:
-`operation update(…) requires <field> == this.<field> || <caller-check>`.
+`operation update(…) requires <field> == this.<field> or <caller-check>`.
 
 | Diagnostic | When |
 | --- | --- |
@@ -2361,12 +2361,12 @@ and((currentUser.desk != null ? sql`true` : sql`false`), ne(schema.visits.desk, 
 
 | Written | A caller without `desk` |
 |---|---|
-| `currentUser.desk != "north"`, `!(currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
+| `currentUser.desk != "north"`, `not (currentUser.desk == "north")`, `currentUser.desk < "z"` | refused |
 | `currentUser.desk != "north" \|\| currentUser.id == "una"` | the second test decides |
 | `currentUser.desk == null` | admitted |
 
 To admit a caller without the claim, say so:
-`currentUser.desk == null || currentUser.desk != "north"`.
+`currentUser.desk == null or currentUser.desk != "north"`.
 The rule is written into the predicates once, before any renderer reads them
 (`claimAwareView`, `src/ir/plan/absent-claims.ts`). The frozen backends compare
 with null instead.

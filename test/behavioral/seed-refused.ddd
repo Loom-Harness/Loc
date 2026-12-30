@@ -7,7 +7,7 @@ system SeedRefused {
     context Desk has handlers {
       aggregate Slot is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.isSystem && !exists Slot as s where s.name == name {
+        create(name: string) requires currentUser.isSystem and not exists Slot as s where s.name == name {
           name := name
         }
       }

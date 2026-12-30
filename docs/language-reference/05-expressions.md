@@ -291,7 +291,7 @@ The operators, `Money.zero` and the `Money` sum render on node. A frozen backend
 aggregate Order is optimisticallyConcurrent {
   subtotal: money
   qty: int
-  derived isBig: bool = subtotal > money("100.00") && qty >= 5
+  derived isBig: bool = subtotal > money("100.00") and qty >= 5
 }
 ```
 
@@ -441,7 +441,7 @@ aggregate Folder {
   name: string
   path: string?
   derived full: string = path != null ? path + "." + name : name
-  derived named: bool = path != null && path.length > 0
+  derived named: bool = path != null and path.length > 0
 }
 ```
 
@@ -1139,7 +1139,7 @@ aggregate Order is optimisticallyConcurrent {
   code: string
   carrier: string = ""
   shipped: bool = false
-  operation ship(c: string) requires c != code when !shipped {
+  operation ship(c: string) requires c != code when not shipped {
     carrier := c
     shipped := true
   }

@@ -89,7 +89,7 @@ describe("validation-message catalog — what it collects", () => {
           invariant underCap: qty <= cap when cap > 0
           create(q: int, c: int) { qty := q  cap := c }
           operation take(n: int) {
-            precondition enough: n <= qty && [1, 2].all(x => x > 0)
+            precondition enough: n <= qty and [1, 2].all(x => x > 0)
             qty := qty - n
           }
         }

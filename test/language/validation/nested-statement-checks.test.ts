@@ -36,7 +36,7 @@ describe("statement checks in nested blocks", () => {
   it("refuses a mistyped assignment in an if, its else and an else-if", async () => {
     expect(await codes('if b { n := "s" }')).toContain(ASSIGN);
     expect(await codes('if b { n := 1 } else { n := "s" }')).toContain(ASSIGN);
-    expect(await codes('if b { n := 1 } else if !b { n := "s" }')).toContain(ASSIGN);
+    expect(await codes('if b { n := 1 } else if not b { n := "s" }')).toContain(ASSIGN);
   });
 
   it("refuses a mistyped assignment in a for body", async () => {

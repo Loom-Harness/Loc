@@ -116,7 +116,7 @@ describe("loom.service-gate-unsatisfiable", () => {
     ["the system principal", { body: asBooker(CALL), confirm: "currentUser.isSystem" }],
     [
       "a role beside a test of the argument",
-      { body: asBooker(CALL), confirm: "currentUser.role == auditor && amount > 0" },
+      { body: asBooker(CALL), confirm: "currentUser.role == auditor and amount > 0" },
     ],
     [
       "the innermost block's principal",
@@ -150,11 +150,11 @@ describe("loom.service-gate-unsatisfiable", () => {
     ],
     [
       "a role or a row it may reach",
-      { body: asBooker(CALL), confirm: "currentUser.role == auditor || guest == currentUser.id" },
+      { body: asBooker(CALL), confirm: "currentUser.role == auditor or guest == currentUser.id" },
     ],
     [
       "a test of the argument",
-      { body: asBooker(CALL), confirm: "currentUser.role == booker && amount > 0" },
+      { body: asBooker(CALL), confirm: "currentUser.role == booker and amount > 0" },
     ],
     [
       "its id, which the model does not hold",

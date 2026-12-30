@@ -59,7 +59,7 @@ system Helpdesk {
         operation reassign() requires currentUser.permissions.contains(close) {
           open := true
         }
-        operation triage() requires currentUser.levels.count == 0 && currentUser.roles.contains(agent) {
+        operation triage() requires currentUser.levels.count == 0 and currentUser.roles.contains(agent) {
           open := true
         }
       }

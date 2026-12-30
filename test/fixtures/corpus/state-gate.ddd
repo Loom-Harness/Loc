@@ -19,7 +19,7 @@ system WhenShop {
         // `when <function>()` before this, so every compile tier was blind to
         // it by construction.  The predicate is unchanged, so every assertion
         // in the e2e below still reads the same gate.
-        function cancellable(): bool = this.status != OrderStatus.Shipped && this.status != OrderStatus.Cancelled
+        function cancellable(): bool = this.status != OrderStatus.Shipped and this.status != OrderStatus.Cancelled
         operation cancel() when cancellable() {
           status := OrderStatus.Cancelled
         }

@@ -38,7 +38,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
         name: string
         berth: Berth
         function isAt(pier: string, position: int): bool = berth.equals(Berth { pier: pier, position: position })
-        function movedFrom(other: Berth): bool = !berth.equals(other)
+        function movedFrom(other: Berth): bool = not berth.equals(other)
         function sameAs(other: Berth): bool = berth == other
       }
       test "value objects compare by value" {

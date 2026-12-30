@@ -78,7 +78,7 @@ describe("a softDeletable registry can be closed only where its rows can be read
   it("reads the closed state off the members, not the capability's name", async () => {
     const byHand = source({ registry: "", second: beside("Bill", "b1") }).replace(
       "{ name: string }\n      policy",
-      "{ name: string  isDeleted: bool internal  filter !this.isDeleted }\n      policy",
+      "{ name: string  isDeleted: bool internal  filter not this.isDeleted }\n      policy",
     );
     expect((await firing(REMOTE, byHand)).map((d) => d.source)).toEqual(["S/other"]);
   });

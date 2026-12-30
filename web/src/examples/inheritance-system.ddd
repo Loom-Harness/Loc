@@ -48,8 +48,8 @@ system InheritanceSystem {
       aggregate CreditCard extends PaymentMethod is optimisticallyConcurrent, has crud {
         network: CardNetwork
         expiryMonth: int
-        expiryYear: int check expiryYearMustHaveFourDigits: expiryYear >= 1000 && expiryYear <= 9999
-        invariant expiryMonthMustBeFromOneToTwelve: expiryMonth >= 1 && expiryMonth <= 12
+        expiryYear: int check expiryYearMustHaveFourDigits: expiryYear >= 1000 and expiryYear <= 9999
+        invariant expiryMonthMustBeFromOneToTwelve: expiryMonth >= 1 and expiryMonth <= 12
       }
 
       aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {

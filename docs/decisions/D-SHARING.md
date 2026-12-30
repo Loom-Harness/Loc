@@ -134,10 +134,10 @@ context Catalog {
     user: guid                // the system's `user { id: … }` type: the principal has no aggregate to name
     write: bool
     revoked: bool = false
-    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category && x.tenant == currentTenant {
+    create(category: Category id, user: guid, write: bool) requires exists Category for write as x where x.id == category and x.tenant == currentTenant {
       emit CategoryShared { share: id, category: category }
     }
-    operation revoke() requires exists Category for write as x where x.id == category && x.tenant == currentTenant {
+    operation revoke() requires exists Category for write as x where x.id == category and x.tenant == currentTenant {
       revoked := true
       emit CategoryUnshared { share: id, category: category }
     }
@@ -145,21 +145,21 @@ context Catalog {
   event CategoryShared { share: CategoryShare id  category: Category id }
   event CategoryUnshared { share: CategoryShare id  category: Category id }
   policy CategoryGranteeIsMe(s: CategoryShare): bool =
-    !s.revoked && (s.user == currentUser.id && s.tenant == currentTenant)
+    not s.revoked and (s.user == currentUser.id and s.tenant == currentTenant)
   policy CategorySharedWithMe(x: Category): bool =
-    exists CategoryShare as s where s.category == x.id && s.tenant == x.tenant && CategoryGranteeIsMe(s)
+    exists CategoryShare as s where s.category == x.id and s.tenant == x.tenant and CategoryGranteeIsMe(s)
   policy CategorySharing {
     allow read on CategoryShare as s where CategoryGranteeIsMe(s)   // a grantee sees the shares addressed to it
     allow read on Category as x where CategorySharedWithMe(x)
     allow write on Category as x where
-      exists CategoryShare as s where s.category == x.id && s.tenant == x.tenant && s.write && CategoryGranteeIsMe(s)
+      exists CategoryShare as s where s.category == x.id and s.tenant == x.tenant and s.write and CategoryGranteeIsMe(s)
   }
 
   // authored:
   policy {
     allow share on Category when currentUser.role == manager
     allow read on Product as p where exists Category as c
-      where c.id == p.category && CategorySharedWithMe(c)             // products follow their category
+      where c.id == p.category and CategorySharedWithMe(c)             // products follow their category
     allow own on Note when currentUser.role == clerk
   }
 }
