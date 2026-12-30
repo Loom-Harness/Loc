@@ -11,8 +11,6 @@ import { randomUUID } from "node:crypto";
 import { cpSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { withPlurals } from "../../_helpers/plurals.js";
-import { asRoot } from "../../_helpers/versioned.js";
 import { psql, publishAll } from "./redelivery-witness.js";
 
 export interface RollingDeployOptions {
@@ -22,6 +20,8 @@ export interface RollingDeployOptions {
   address: string;
   /** The leg's model, which is what the running replicas were generated from. */
   fixture: string;
+  /** The model as a file the CLI takes, as the leg writes its own. */
+  source: (fixture: string) => string;
   /** The leg's work folder: `out/<app>` is a generated app. */
   dir: () => string;
   /** Boots `out/<app>` on the consumer's database and resolves once it is ready. */
@@ -100,7 +100,7 @@ export function rollingDeployWitness(o: RollingDeployOptions): void {
     expect(rows(`${unknown} and (dispatched_at is not null or attempts > 0)`)).toBe(0);
 
     const next = join(o.dir(), "next.ddd");
-    writeFileSync(next, asRoot(withPlurals(nextVersion(o.fixture))));
+    writeFileSync(next, o.source(nextVersion(o.fixture)));
     const cli = join(process.cwd(), "bin/cli.js");
     execSync(`node ${cli} generate system next.ddd -o out-next`, { cwd: o.dir(), stdio: "pipe" });
     cpSync(join(o.dir(), "out-next/ship_api"), join(o.dir(), "out/ship_api_next"), {

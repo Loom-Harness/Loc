@@ -417,6 +417,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
     container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
     address: ADDRESS,
     fixture: FIXTURE,
+    source: (fixture) => asRoot(withPlurals(fixture)),
     dir: () => dir,
     boot: async (app) => {
       boot(app, NEXT_PORT, "ship_api");

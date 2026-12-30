@@ -434,6 +434,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
     container: () => (dlqProbe ? MQ_NAME : undefined),
     address: ADDRESS,
     fixture: FIXTURE,
+    source: (fixture) => asRoot(withPlurals(fixture)),
     dir: () => dir,
     boot: async (app) => {
       boot(app, NEXT_PORT, "ship_api");
