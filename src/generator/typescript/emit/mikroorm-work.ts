@@ -70,7 +70,7 @@ export function deleteLines(root: readonly string[], children: readonly string[]
  *  method body, and `pendingEvents` what the row raised.  The events commit with the
  *  row and go out after it. */
 export function saveTransactionLines(
-  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs" | "operations">,
   write: readonly (string | null | false)[],
 ): string[] {
   const tenant = rowTenantOf(agg) ?? "undefined";

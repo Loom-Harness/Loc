@@ -228,7 +228,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted", "readingAside", "saved", "loadedTenant", "LostRow"],
+    names: [
+      "asLoaded",
+      "admitted",
+      "readingAside",
+      "saved",
+      "loadedTenant",
+      "storedTenant",
+      "LostRow",
+    ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },

@@ -78,6 +78,7 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   change: "act",
   asLoaded: "act",
   loadedTenant: "act",
+  storedTenant: "act",
   LostRow: "act",
   admitted: "act",
   readingAside: "act",

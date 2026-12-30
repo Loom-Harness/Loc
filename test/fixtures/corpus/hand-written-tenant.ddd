@@ -19,7 +19,7 @@ system HandWrittenTenant {
       aggregate Doc {
         text: string
         create(text: string) { text := text }
-        operation tell(to: string) extern { }
+        operation tell(to: string, how: string) extern requires currentUser.id != "" { }
       }
       aggregate DocShare {
         doc: Doc id
@@ -54,19 +54,25 @@ system HandWrittenTenant {
   test e2e "a hand-written operation leaves a row in its tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     let d = WorkApi.createDoc(text: "ours")
-    WorkApi.tellDoc(id: d.id, to: "own")
+    WorkApi.tellDoc(id: d.id, to: "own", how: "set")
     expect(WorkApi.listHeards().total).toBe(1)
-    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "set")).toThrow(500)
     expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
     expect(WorkApi.listDocs().total).toBe(1)
     WorkApi.createDocShare(doc: d.id, grantee: "00000000-0000-4000-8000-0000000000b2")
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2" }
-    WorkApi.tellDoc(id: d.id, to: "own")
-    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    WorkApi.tellDoc(id: d.id, to: "own", how: "set")
+    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "set")).toThrow(500)
     expect(WorkApi.listHeards().total).toBe(0)
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
     expect(WorkApi.listHeards().total).toBe(2)
+    // Named while the save runs, another tenant hears nothing: the event is the row's tenant's.
+    WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "late")
+    WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2", how: "says")
+    expect(WorkApi.listHeards().total).toBe(4)
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    expect(WorkApi.listHeards().total).toBe(0)
   }
 }
 language Domain {

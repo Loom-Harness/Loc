@@ -4,7 +4,20 @@
   "backends": [
     "node"
   ],
-  "note": "Node only: the hand-written body is under hatches/hand-written-tenant/node/.",
+  "note": "Node only: the hand-written body is under hatches/hand-written-tenant/node/, and the frozen backends refuse its gate (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  },
   "apiCaller": {
     "//": "The subject is a hand-written operation; the rest of the surface is other fixtures'.",
     "uncalled": {
@@ -41,12 +54,5 @@
     "explicitHandler GET /api/docs": "sharedTenancyIdentity",
     "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
     "explicitHandler GET /api/heards": "sharedTenancyIdentity"
-  },
-  "typing": {
-    "unknown{no-rule}": {
-      "n": 2,
-      "why": "the 2 seed rows: the pass has no rule for a seed row",
-      "issue": "#6425"
-    }
   }
 }

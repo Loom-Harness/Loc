@@ -9,6 +9,7 @@ import { eventsCarryRowTenant } from "../../ir/util/tenant-stance.js";
 import { RUNTIME_ROW_TENANT } from "../../util/tenant-names.js";
 import { ref } from "../_imports/symbol.js";
 import { tsNamed } from "../_imports/ts.js";
+import { tsBackingSlot } from "../_symbols/plan.js";
 import { authModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
@@ -22,12 +23,17 @@ export function crossOrgSaveCheck(indent: string): string {
 }
 
 /** The tenant of `row` its events are raised in, as an expression, or undefined when
- *  they carry the caller's. */
+ *  they carry the caller's.  A class with hand-written operations is the author's, so
+ *  what its accessors and methods answer is not asked: the store's own record is. */
 export function rowTenantOf(
-  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs">,
+  agg: Pick<AggregateIR, "name" | "fields" | "capabilities" | "persistedAs" | "operations">,
   row = "aggregate",
 ): string | undefined {
-  return eventsCarryRowTenant(agg) ? `${row}.${tenantFieldName(agg)}` : undefined;
+  if (!eventsCarryRowTenant(agg)) return undefined;
+  const field = tenantFieldName(agg);
+  return agg.operations.some((o) => o.extern)
+    ? `${T.storedTenant}(${row}, ${row}[${JSON.stringify(tsBackingSlot(field))}])`
+    : `${row}.${field}`;
 }
 
 // The statements of a save and a remove on tenant data name the tenant of every row below

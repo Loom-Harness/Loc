@@ -107,13 +107,12 @@ const ownerOf = <Row extends object>(
  *  been given another tenant since it was loaded.  A caller without a tenant, such as the
  *  system in a timer's tick, is held to the second alone. */
 function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: string): void {
-  if (owner === undefined) return;
   const here = tenantOf(work);
-  const named = owner.tenant();
   // The UPDATE leaves the column alone, but the row's events go where the row says it is.
-  if (passed !== "new" && owner.stored != null && named !== owner.stored)
+  if (passed !== "new" && owner?.stored != null && owner.tenant() !== owner.stored)
     throw new UngatedRow(`${what}: a row stays with its tenant, and this one was given another`);
-  if (here === null) return;
+  if (owner === undefined || here === null) return;
+  const named = owner.tenant();
   const fresh = passed === "new" || named == null || named === "";
   // An id reads the same in either case.
   if (!fresh && String(named).toLowerCase() === here.toLowerCase()) return;
@@ -398,6 +397,13 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
  *  name.  Only a store may import it. */
 export function loadedTenant<T = string>(row: object): T {
   return records.get(row)!.owner!.stored as T;
+}
+
+/** The tenant `row` is stored under: the one it was loaded with, or `stamped`, the one the
+ *  insert of a new row gave it.  Hand-written code can make the row itself say another, so
+ *  its events are raised under this one.  Only a store may import it. */
+export function storedTenant<T>(row: object, stamped: T): T {
+  return (records.get(row)?.owner?.stored as T | undefined) ?? stamped;
 }
 
 /** A write matched no row: since `aggregate` was loaded, another request deleted it or
