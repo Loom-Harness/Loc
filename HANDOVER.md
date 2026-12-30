@@ -51,8 +51,8 @@ The issues are claimed. Each piece is its own PR; a frozen target keeps its outp
 - The push hook takes some minutes. A new diagnostic needs a fixture file in
   `test/system/diagnostic-firing-fixtures/`, a line in `code-docs/`, and `NAMESAKES_ADD` where a namesake
   changes its message.
-- #9088 on the head `c6df58ee4`: locally the touched suites, typecheck, the hook and the whole sweep pass;
-  the by-id cache keys of three fixtures get another hash, since the operating tenant's type has a context now.
+- #9088, head `696532532`: the first CI run failed on seven censuses, two tests and one cache golden; all fixed in
+  that commit, whose CI was still running. The by-id cache keys get another hash: the tenant type has a context now.
 
 ## Unproven
 
