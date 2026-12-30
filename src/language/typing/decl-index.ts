@@ -259,7 +259,8 @@ export class DeclIndex {
   }
 
   /** The declaration of `kind` named `name` visible from `from`: the enclosing
-   *  context first, then the same document, then the rest of the unit.  A
+   *  context first, then the model root (from inside a context), then the same
+   *  document, then the rest of the unit.  A
    *  context that declares `name` as ANOTHER kind hides every declaration of
    *  `kind` outside it (`local-decl.ts`). */
   find<K extends DeclKind>(
@@ -285,6 +286,10 @@ export class DeclIndex {
     if (own) return own;
     if (local.length > 0) return undefined;
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
+    if (cands.length > 0 && from && AstUtils.getContainerOfType(from, isBoundedContext)) {
+      const root = this.atRoot(kind, name);
+      if (root) return root;
+    }
     if (cands.length === 0) {
       const builtin = builtinDecl(name, from);
       if (builtin && guard(builtin)) return builtin;
@@ -294,6 +299,16 @@ export class DeclIndex {
     const doc = AstUtils.getContainerOfType(from, isModel);
     const sameDoc = cands.find((c) => AstUtils.getContainerOfType(c, isModel) === doc);
     return sameDoc ?? cands[0];
+  }
+
+  /** The declaration of `kind` the model root holds, in this unit or its import
+   *  closure: every context sees it, before another context's. */
+  private atRoot<K extends DeclKind>(kind: K, name: string): DeclKinds[K] | undefined {
+    const guard = GUARDS[kind];
+    const own = (this.byName.get(name) ?? []).find(
+      (n): n is DeclKinds[K] => guard(n) && isModel(n.$container),
+    );
+    return own ?? this.composedIndex?.atRoot(kind, name);
   }
 
   /** Every declaration of `kind` named `name` across the whole compilation

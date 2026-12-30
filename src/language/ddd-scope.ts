@@ -129,6 +129,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
         return identityOnly ? local.filter((n) => isAggregate(n) || isEntityPart(n)) : local;
       },
       (d) => this.nodeOf(d),
+      !identityOnly && !!AstUtils.getContainerOfType(context.container, isBoundedContext),
     );
   }
 
@@ -418,31 +419,46 @@ const QUALIFIABLE_SLOTS = new Set([
 /** A slot's scope with the two name rules of a declaration reference.  A bare
  *  name means the enclosing context's declaration when it has one, whatever
  *  else the slot's scope offers under that name (`local-decl.ts`); it resolves
- *  to nothing when the slot does not offer the local one.  `Context.Name`
- *  resolves to the declaration of that name in that context. */
+ *  to nothing when the slot does not offer the local one.  With no local one it
+ *  means the model root's, which every context sees, before another context's,
+ *  so the order of the declarations decides nothing.  `Context.Name` resolves
+ *  to the declaration of that name in that context. */
 class ContextQualifiedScope implements Scope {
   constructor(
     private readonly inner: Scope,
     private readonly localTo: (name: string) => AstNode[],
     private readonly nodeOf: (d: AstNodeDescription) => AstNode | undefined,
+    /** The reference stands in a context, and takes a type of the model root. */
+    private readonly rootFirst: boolean,
   ) {}
 
   getElement(name: string): AstNodeDescription | undefined {
     const dot = name.indexOf(".");
     if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1)).head();
     const local = this.localTo(name);
-    return local.length === 0 ? this.inner.getElement(name) : this.among(local, name).head();
+    return local.length === 0 ? this.offered(name).head() : this.among(local, name).head();
   }
 
   getElements(name: string): Stream<AstNodeDescription> {
     const dot = name.indexOf(".");
     if (dot >= 0) return this.qualified(name.slice(0, dot), name.slice(dot + 1));
     const local = this.localTo(name);
-    return local.length === 0 ? this.inner.getElements(name) : this.among(local, name);
+    return local.length === 0 ? this.offered(name) : this.among(local, name);
   }
 
   getAllElements(): Stream<AstNodeDescription> {
     return this.inner.getAllElements();
+  }
+
+  /** What the slot offers under a name the enclosing context does not declare. */
+  private offered(name: string): Stream<AstNodeDescription> {
+    const all = this.inner.getElements(name).toArray();
+    if (!this.rootFirst || all.length < 2) return stream(all);
+    const atRoot = (d: AstNodeDescription): boolean => {
+      const node = this.nodeOf(d);
+      return !!node && isModel(node.$container);
+    };
+    return stream([...all.filter(atRoot), ...all.filter((d) => !atRoot(d))]);
   }
 
   private among(nodes: readonly AstNode[], name: string): Stream<AstNodeDescription> {
