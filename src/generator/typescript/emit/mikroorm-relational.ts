@@ -77,6 +77,7 @@ import {
 } from "../saved-version.js";
 import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
   heldRowClassOf,
@@ -1121,7 +1122,7 @@ function mikroBuiltinSaveLines(
       `    let done: number | undefined;`,
       ...arms.flat(),
       `    }`,
-      `    if (done === 0) throw new ${T.AggregateNotFoundError}(\`${agg.name} \${aggregate.id} not found\`);`,
+      `    if (done === 0) ${tsNotFoundThrow(agg.name, "aggregate.id")}`,
       `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     ]),
     `  }`,

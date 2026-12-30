@@ -46,7 +46,7 @@ export const baseLogger: Logger = pino({
     formatters: {
       level: (label) => ({ level: label }),
       log: (line) => {
-        const rest = { ...quietLine(line as Record<string, unknown>) };
+        const rest = { ...quietLine(line) };
         delete rest.time;
         return { ts: new Date().toISOString(), ...rest };
       },

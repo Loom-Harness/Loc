@@ -201,6 +201,13 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Decimal",
     "DisallowedError",
     "Document",
+    // outbox/letter-text.ts lists the kinds of error by name and reads the known texts;
+    // neither it nor host/outbox.ts binds a model name.
+    "AggregateError",
+    "KNOWN_TEXTS",
+    "KnownTexts",
+    "RangeError",
+    "URIError",
     // obs/query-error.ts patches the adapter's error; that unit binds no model name.
     "ArrayType",
     "DrizzleQueryError",

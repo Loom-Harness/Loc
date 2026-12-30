@@ -66,6 +66,7 @@ import {
 } from "./saved-version.js";
 import { allOf, drizzleStoredRow, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -591,7 +592,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
     `      let done: unknown[] | undefined;`,
     arms.join("").replace(/^/gm, "  "),
-    `      if (done?.length === 0) throw new ${T.AggregateNotFoundError}(\`${agg.name} \${aggregate.id} not found\`);`,
+    `      if (done?.length === 0) ${tsNotFoundThrow(agg.name, "aggregate.id")}`,
     `    });`,
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,

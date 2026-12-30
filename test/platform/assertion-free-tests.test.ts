@@ -56,7 +56,6 @@ const PINNED: Record<string, number> = {
   "test/language/type-system/money-type-system.test.ts": 2,
   "test/playground/system-builder/expr-model-forms.test.ts": 1,
   // DELEGATING — opt-in e2e tiers; the harness asserts (or `waitFor` throws).
-  "test/e2e/channels-e2e-kafka.test.ts": 1,
   "test/e2e/channels-e2e-kafka-dotnet.test.ts": 1,
   "test/e2e/channels-e2e-kafka-elixir.test.ts": 1,
   "test/e2e/channels-e2e-kafka-java.test.ts": 1,

@@ -34,9 +34,9 @@ export function loggedText(err: unknown): string {
 }
 
 /** A log line as it may be written where it is logged. */
-export function quietLine(line: Record<string, unknown>): Record<string, unknown> {
-  if (!quiet.getStore()) return line;
-  const kept = { ...line };
+export function quietLine(line: object): Record<string, unknown> {
+  const kept: Record<string, unknown> = { ...line };
+  if (!quiet.getStore()) return kept;
   for (const key of TEXTS) if (kept[key] !== undefined) kept[key] = WITHHELD;
   return kept;
 }

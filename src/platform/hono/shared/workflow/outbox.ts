@@ -211,7 +211,7 @@ export function renderOutbox(args: {
     "",
     `/** The stored event does not decode, and never will. */`,
     `class UnreadableEvent extends Error {`,
-    `  constructor(message: string, options?: ErrorOptions) {`,
+    `  constructor(message: string, options?: { cause?: unknown }) {`,
     `    super(message, options);`,
     `    this.name = "UnreadableEvent";`,
     `    ${ref(tsNamed(obsModule("stated"), "state"))}(this);`,
