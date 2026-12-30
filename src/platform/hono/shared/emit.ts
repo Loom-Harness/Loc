@@ -3843,14 +3843,8 @@ function renderHonoBootMigrate(
   const folder = `"./${NODE_FILES.migrations}"`;
   // On a deployable with several databases each one gets the chains that go in
   // it, as its own migrator.
-  const migrateCalls = usingMikro
-    ? databases === undefined
-      ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
-      : databases.map(
-          (dbase, i) =>
-            `    await ${T.migrate}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} });`,
-        )
-    : databases === undefined
+  const migrateCalls =
+    databases === undefined
       ? [
           `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, runtime: db }));`,
         ]
@@ -4048,7 +4042,6 @@ function indentBlock(text: string): string {
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const {
-    usingMikro,
     userShape,
     runSeedsAtBoot,
     outboxRelay,
@@ -4067,16 +4060,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   } = cfg;
   // On a deployable with several databases each database seeds its own
   // contexts' datasets, as its own migrator, with its own marker.
-  const seedRun = usingMikro
-    ? cfg.databases === undefined
-      ? `await ${T.runSeeds}(db);`
-      : cfg.databases
-          .map(
-            (dbase) =>
-              `await ${T.runSeeds}(${T.databaseHandle}(${JSON.stringify(dbase.name)}), ${JSON.stringify(dbase.name)});`,
-          )
-          .join("\n")
-    : cfg.databases === undefined
+  const seedRun =
+    cfg.databases === undefined
       ? `await ${T.asMigrator}(db, ${T.runSeeds});`
       : cfg.databases
           .map(
