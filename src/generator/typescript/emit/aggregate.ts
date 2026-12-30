@@ -332,16 +332,18 @@ export function renderAggregate(
   );
 }
 
-/** The arguments are evaluated before `part`, which one of them may have put there. */
+/** The arguments are evaluated before `part`, which one of them may have put there.  The
+ *  types are spelled out: `Parameters` and the other global helpers are names a type of the
+ *  model may have, and a part's class stands in this module. */
 const CALL_PART_TS = [
   "/** Runs `part[op]` on arguments that run an operation themselves: they are evaluated first,",
   " *  so `part` is the one the aggregate holds after them. */",
   `function ${CALL_PART}<K extends symbol, P extends { readonly [key in K]: (...args: never[]) => unknown }>(`,
-  "  args: NoInfer<Parameters<P[K]>>,",
+  "  args: P[K] extends (...args: infer A) => unknown ? A : never,",
   "  part: P,",
   "  op: K,",
-  "): ReturnType<P[K]> {",
-  "  const run = part[op] as unknown as (...args: unknown[]) => ReturnType<P[K]>;",
+  "): P[K] extends (...args: never[]) => infer R ? R : never {",
+  "  const run = part[op] as unknown as (...args: unknown[]) => never;",
   "  return run.apply(part, args);",
   "}",
   "",

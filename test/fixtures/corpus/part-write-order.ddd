@@ -10,14 +10,15 @@ system PartWriteOrder {
         name: string
         contains lines: RelLine[]
         contains bill: RelBill
-        contains spare: RelBill2?
+        contains spare: Parameters?
         create(name: string) {
           bill := RelBill { city: "old" }
           lines += RelLine { qty: 1, note: "a", box: RelBox { w: 1 } }
           lines += RelLine { qty: 2, note: "b", box: RelBox { w: 2 } }
         }
         entity RelBill { city: string  operation move(to: string) { city := to } }
-        entity RelBill2 { city: string  operation move(to: string) { city := to } }
+        // A part may have the name of a global type of TypeScript.
+        entity Parameters { city: string  operation move(to: string) { city := to } }
         entity RelTag { text: string }
         entity RelBox { w: int  operation widen(by: int) { w += by } }
         entity RelLid { text: string  operation say(to: string) { text := to } }
