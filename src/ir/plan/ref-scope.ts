@@ -15,6 +15,8 @@
 //   - a target with no tenant whose `policy` levels narrow who reads it
 //     (`AggregateIR.reachSlot`) resolves among the rows the writer may read,
 //     so a refusal does not tell apart a hidden row and a missing one;
+//   - a base type resolves as its subtypes do: it names one of their rows
+//     (`referencedRows`), and the save asks each one's scope;
 //   - a target with no table beside the row (another context's aggregate)
 //     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`
 //     reports when that target is tenant-scoped.
@@ -64,13 +66,12 @@ import type {
 } from "../types/loom-ir.js";
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
-import { isTphConcrete } from "../util/inheritance.js";
-import { byIdRouteFind } from "../util/read-gates.js";
+import { isTphConcrete, rootBaseOf, tphConcretesOf } from "../util/inheritance.js";
 import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
 import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
-import { findLadder, ladderPredicates } from "./gate-ladder.js";
+import { byIdReadGate } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
 
 /** Where a persisted reference must resolve. */
@@ -115,13 +116,25 @@ type Stance = Pick<
   "name" | "capabilities" | "contextFilterOrigins" | "reachSlot"
 >;
 
-/** The scope a reference to `target` resolves in, read off the target alone: a `tenantOwned` target resolves in the row's
- *  tenant when its table lives beside the row (`hosted`), and is unresolvable
- *  otherwise. */
-export function refScopeOf(target: Stance, hosted: boolean): RefScope {
-  if (!hasTenantOwned(target) && target.reachSlot === undefined) return "global";
+/** The concrete aggregates whose row a reference to `target` can name (`pool`: the
+ *  aggregates of its context): `target`, or for a base each one below it that shares
+ *  its table, which is where the foreign key points.  Every question about a
+ *  reference's target asks these: what a subtype adds is not on its base. */
+export function referencedRows<A extends AggregateIR>(target: A, pool: readonly A[]): A[] {
+  return target.isAbstract ? (tphConcretesOf(target, pool) as A[]) : [target];
+}
+
+/** The scope a reference to one of `rows` (`referencedRows`) resolves in: a `tenantOwned`
+ *  one resolves in the row's tenant when its table lives beside the row (`hosted`), and
+ *  is unresolvable otherwise. */
+export function refScopeOf(rows: readonly Stance[], hosted: boolean): RefScope {
+  if (!rows.some((r) => hasTenantOwned(r) || r.reachSlot !== undefined)) return "global";
   return hosted ? "row-tenant" : "unresolvable";
 }
+
+/** Is a reference to `target`, an aggregate of `home`, checked under its read scope? */
+const isScoped = (target: AggregateIR, home: Pick<BoundedContextIR, "aggregates">): boolean =>
+  refScopeOf(referencedRows(target, home.aggregates).map(loweredAggregate), true) === "row-tenant";
 
 /** One containment step from the aggregate root down to a part. */
 export interface ContainStep {
@@ -148,7 +161,10 @@ export type ReferenceHolder = Pick<
 export function scopedReferences(
   agg: ReferenceHolder,
   hosted: readonly AggregateIR[],
-  elsewhere: (ref: FromContext & { name: string }) => AggregateIR | undefined = () => undefined,
+  elsewhere: (
+    ref: FromContext & { name: string },
+  ) => { agg: AggregateIR; home: Pick<BoundedContextIR, "aggregates"> } | undefined = () =>
+    undefined,
 ): ScopedReference[] {
   const byName = new Map(hosted.map((a) => [a.name, a]));
   const parts = new Map(agg.parts.map((p) => [p.name, p]));
@@ -162,7 +178,9 @@ export function scopedReferences(
       const ref = referenceShape(f.type);
       if (!ref) continue;
       const local = ref.context === undefined ? byName.get(ref.target) : undefined;
-      const target = local ?? elsewhere({ name: ref.target, context: ref.context });
+      const target = local
+        ? { agg: local, home: { aggregates: hosted } }
+        : elsewhere({ name: ref.target, context: ref.context });
       out.push({
         ...(part !== undefined ? { part } : {}),
         via,
@@ -174,7 +192,10 @@ export function scopedReferences(
         unchecked: ref.unchecked,
         scope:
           target && !ref.unchecked
-            ? refScopeOf(loweredAggregate(target), local !== undefined)
+            ? refScopeOf(
+                referencedRows(target.agg, target.home.aggregates).map(loweredAggregate),
+                local !== undefined,
+              )
             : "global",
       });
     }
@@ -211,9 +232,21 @@ export function admittedReferences(
   return scopedReferences(agg, hosted).filter((r) => r.scope === "row-tenant");
 }
 
+/** The references of `agg` a save checks because of the subtypes of the base they name,
+ *  which carry the scope their base does not. */
+export function baseReferences(
+  agg: AggregateIR,
+  hosted: readonly AggregateIR[],
+): ScopedReference[] {
+  return admittedReferences(agg, hosted).filter((r) => {
+    const target = hosted.find((a) => a.name === r.target);
+    return target?.isAbstract && refScopeOf([loweredAggregate(target)], true) === "global";
+  });
+}
+
 /** The references of `agg` the foreign key alone would admit too widely: a
- *  global reference to a subtype whose table its siblings share.  The save
- *  asks that the row is of the named subtype. */
+ *  global reference to a subtype, or to a base in the middle, whose table its
+ *  siblings share.  The save asks that the row is of the named type. */
 export function subtypeReferences(
   agg: AggregateIR,
   hosted: readonly AggregateIR[],
@@ -222,7 +255,11 @@ export function subtypeReferences(
   return scopedReferences(agg, hosted).filter((r) => {
     const target = pool.find((a) => a.name === r.target);
     return (
-      r.scope === "global" && !r.unchecked && target !== undefined && isTphConcrete(target, pool)
+      r.scope === "global" &&
+      !r.unchecked &&
+      target !== undefined &&
+      (isTphConcrete(target, pool) ||
+        (rootBaseOf(target, pool) !== target && referencedRows(target, pool).length > 0))
     );
   });
 }
@@ -288,19 +325,19 @@ export function foreignReferences(
   const out: ForeignReference[] = [];
   for (const ref of scopedReferences(agg, ctx.aggregates)) {
     if (ref.targetContext === undefined) continue;
-    const producer = aggregateAt(
+    const found = aggregateAt(
       { name: ref.target, context: ref.targetContext },
       ctx as BoundedContextIR,
       contexts,
-    )?.home;
-    if (!producer) continue;
+    );
+    if (!found) continue;
+    const producer = found.home;
     const { dep, sys } = deployment;
     const shares = dep.contextNames.includes(producer.name)
       ? sharesStorage(dep, sys, ctx.name, producer.name)
       : undefined;
     const reached = shares === undefined ? "unreachable" : shares ? "checked" : "port";
-    const repo = producer.repositories.find((r) => r.aggregateName === ref.target);
-    const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
+    const gate = byIdReadGate(found.agg, producer);
     const { scope: _local, ...shape } = ref;
     out.push({
       ...shape,
@@ -360,16 +397,18 @@ export function stateReferences(
         context: ctx.name,
         collection: r.collection,
         reach: "beside",
-        owned: ownedByTenant(ctx.aggregates.find((a) => a.name === r.target)),
+        owned: ownedByTenant(
+          ctx.aggregates.find((a) => a.name === r.target),
+          ctx,
+        ),
       }),
     );
   const foreign = foreignReferences(record, ctx, contexts, deployment).flatMap(
     (r): StateReference[] => {
       if (r.reach !== "checked" && r.reach !== "port") return [];
-      const target = contexts
-        .find((c) => c.name === r.context)
-        ?.aggregates.find((a) => a.name === r.target);
-      if (!target || refScopeOf(loweredAggregate(target), true) !== "row-tenant") return [];
+      const home = contexts.find((c) => c.name === r.context);
+      const target = home?.aggregates.find((a) => a.name === r.target);
+      if (!home || !target || !isScoped(target, home)) return [];
       return [
         {
           field: r.field,
@@ -377,7 +416,7 @@ export function stateReferences(
           context: r.context,
           collection: r.collection,
           reach: r.reach === "port" ? "port" : "beside",
-          owned: ownedByTenant(target),
+          owned: ownedByTenant(target, home),
           ...(r.gate ? { gate: r.gate } : {}),
         },
       ];
@@ -415,8 +454,8 @@ export function unreachableStateReferences(
     )
       .filter((r) => r.reach === "unreachable")
       .filter((r) => {
-        const target = aggregateAt({ name: r.target, context: r.context }, ctx, contexts)?.agg;
-        return target !== undefined && refScopeOf(loweredAggregate(target), true) === "row-tenant";
+        const target = aggregateAt({ name: r.target, context: r.context }, ctx, contexts);
+        return target !== undefined && isScoped(target.agg, target.home);
       })
       .map((r) => ({
         owner,
@@ -428,8 +467,12 @@ export function unreachableStateReferences(
   );
 }
 
-const ownedByTenant = (target: AggregateIR | undefined): boolean =>
-  target !== undefined && hasTenantOwned(target);
+/** Can a reference to `target`, an aggregate of `home`, name a tenant's row? */
+export const ownedByTenant = (
+  target: AggregateIR | undefined,
+  home: Pick<BoundedContextIR, "aggregates">,
+): boolean =>
+  target !== undefined && referencedRows(target, home.aggregates).some((a) => hasTenantOwned(a));
 
 /** Every reference the workflows and folded projections of `ctx` save: of a
  *  state row, of each event a stream stores, and of a fold's row in a tenant. */
@@ -469,7 +512,9 @@ function stateHolders(ctx: BoundedContextIR): {
  *  reference its state names (`stateReferences`).  A target none of them declares
  *  counts: another hosted context may. */
 export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]): boolean {
-  const targets = new Map(contexts.flatMap((c) => c.aggregates).map((a) => [a.name, a]));
+  const targets = new Map(
+    contexts.flatMap((home) => home.aggregates.map((agg) => [agg.name, { agg, home }] as const)),
+  );
   return contexts
     .flatMap((c) =>
       c.workflows
@@ -481,7 +526,7 @@ export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]):
       const ref = referenceShape(f.type);
       if (!ref || ref.unchecked) return false;
       const target = targets.get(ref.target);
-      return !target || refScopeOf(loweredAggregate(target), true) === "row-tenant";
+      return !target || isScoped(target.agg, target.home);
     });
 }
 

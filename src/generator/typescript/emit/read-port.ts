@@ -23,6 +23,7 @@ import type {
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
 import { tenantFieldName } from "../../../ir/util/tenant-field.js";
+import { isTenantData } from "../../../ir/util/tenant-stance.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { escapeTargetFieldMember } from "../../../util/target-identifiers.js";
@@ -32,10 +33,11 @@ import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { barrel, contextModules, NODE_MODULES, repositoryModule } from "../layout.js";
 import { openOnWork, STORE_WORK } from "../open-repository.js";
 import { concreteName } from "../read-record.js";
+import { mikroCount, probedRows } from "../referenced-rows.js";
 import { renderModuleExpr, renderModuleType } from "../render-module-expr.js";
 import {
   drizzleOp,
-  drizzleScopeCall,
+  drizzleRowsScope,
   readScopeUsesPrincipal,
   repoTableName,
 } from "../repository-find-predicate.js";
@@ -208,6 +210,7 @@ function asCaller(predicate: ExprIR): string {
 
 function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
+  const rows = probedRows(agg, e.ctx);
   const gate = a.gate ? asCaller(a.gate) : undefined;
   const read = (): string[] => {
     if (byIdThroughRepository(agg, !!a.existsOnly))
@@ -217,10 +220,12 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
       ];
     if (e.usingMikro)
       return onOwnDatabase(e, [
-        `    return (await db.count(${rowClass(agg.name)}, { id: { $in: [...wanted] } }${a.existsOnly ? ", { filters: false }" : ""})) === wanted.size;`,
+        `    return (${mikroCount("db", rows, "[...wanted]", !!a.existsOnly)}) === wanted.size;`,
       ]);
-    const table = `${T.schema}.${repoTableName(agg, e.ctx)}`;
-    const scope = a.existsOnly ? undefined : drizzleScopeCall(agg, e.ctx, { by: `${WORK}.caller` });
+    const table = `${T.schema}.${repoTableName(rows[0]!, e.ctx)}`;
+    const scope = a.existsOnly
+      ? undefined
+      : drizzleRowsScope(rows, e.ctx, { by: `${WORK}.caller` });
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return onOwnDatabase(e, [
       `    const found = await db.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,
@@ -242,7 +247,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     "    if (wanted.size === 0) return true;",
     ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
     // Nobody reads a row whose scope asks who the caller is.
-    ...(!a.existsOnly && readScopeUsesPrincipal(agg, e.ctx)
+    ...(!a.existsOnly && rows.some((r) => readScopeUsesPrincipal(r, e.ctx))
       ? [`    if (${T.stampedBy}(${WORK}.caller).currentUser === null) return false;`]
       : []),
     ...read(),
@@ -258,7 +263,9 @@ export function rowTenantsExpr(
   ids: string,
   usingMikro: boolean,
 ): string {
-  const field = tenantFieldName(target);
+  // A base's subtypes share its table, but each has its row class.
+  const rows = probedRows(target, producer).filter((a) => isTenantData(a));
+  const field = tenantFieldName(rows[0]!);
   if (target.persistedAs === "eventLog") {
     const stream = JSON.stringify(target.name);
     if (usingMikro) {
@@ -270,21 +277,37 @@ export function rowTenantsExpr(
   }
   const document = target.savingShape === "document";
   const held = document ? `(row.data as Record<string, unknown>).${field}` : `row.${field}`;
-  if (usingMikro)
-    return `(await db.find(${symbolRef(tsNamed(barrel("entities"), rowClassOf(target.name)))}, { id: { $in: ${ids} } }, { filters: false })).map((row) => ${held})`;
-  const table = `${T.schema}.${repoTableName(target, producer)}`;
+  if (usingMikro) {
+    const found = rows.map(
+      (r) =>
+        `(await db.find(${rowClass(r.name)}, { id: { $in: ${ids} } }, { filters: false })).map((row) => ${held})`,
+    );
+    return found.length === 1 ? found[0]! : `[${found.map((f) => `...${f}`).join(", ")}]`;
+  }
+  const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
   const column = document ? "data" : field;
   return `(await db.select({ ${column}: ${table}.${column} }).from(${table}).where(${T.inArray}(${table}.id, ${ids}))).map((row) => ${held})`;
 }
 
 function rivalLines(a: PortAggregate, e: PortEmission): string[] {
   const agg = a.aggregate;
-  const visible = `${T.Ids}.${agg.name}Id(id)`;
+  const rows = probedRows(agg, e.ctx);
+  const visible = `${T.Ids}.${rows[0]!.name}Id(id)`;
   return [
     `  /** Whether some id names a ${agg.name} of another tenant that the caller may not read.  A`,
     "   *  row that does not exist is nobody's. */",
     `  async ${rivalMethod(agg)}(${WORK}: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
-    `    const found = new ${jsGlobal("Set")}((await ${repositoryOf(agg)}.findManyByIds(ids.map((id) => ${visible}))).map((row) => row.id as string));`,
+    ...(rows.length === 1
+      ? [
+          `    const found = new ${jsGlobal("Set")}((await ${repositoryOf(rows[0]!)}.findManyByIds(ids.map((id) => ${visible}))).map((row) => row.id as string));`,
+        ]
+      : [
+          `    const found = new ${jsGlobal("Set")}<string>();`,
+          ...rows.map(
+            (r) =>
+              `    for (const row of await ${repositoryOf(r)}.findManyByIds(ids.map((id) => ${T.Ids}.${r.name}Id(id)))) found.add(row.id as string);`,
+          ),
+        ]),
     "    const rest = ids.filter((id) => !found.has(id));",
     "    if (rest.length === 0) return false;",
     ...onOwnDatabase(e, [

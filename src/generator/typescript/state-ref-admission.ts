@@ -35,8 +35,9 @@ import {
 import { NODE_MODULES } from "./layout.js";
 import { openOnWork, STORE_WORK } from "./open-repository.js";
 import { danglingReferenceErrorLines, nobodyLines, REFUSE } from "./ref-admission.js";
+import { probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
-import { drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
+import { drizzleRowsScope, repoTableName } from "./repository-find-predicate.js";
 import { T, TT } from "./ts-symbols.js";
 
 /** A reference a store's save checks, with its target. */
@@ -56,15 +57,27 @@ function foundLines(probe: StateProbe, usingMikro: boolean): string[] {
     return [
       `  const found = ${set}((await ${openOnWork(repositoryClass(target.name))}.findManyByIds(ids.map((id) => ${T.Ids}.${target.name}Id(id)))).map((row) => row.id as string));`,
     ];
+  const rows = probedRows(target, producer);
   if (usingMikro)
     return [
       "  const found = await work.run(async (handle) => {",
       `    const db = ${symbolRef(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(handle), work.caller);`,
-      `    return ${set}((await db.find(${rowRef(rowClassOf(target.name))}, { id: { $in: [...ids] } })).map((row) => row.id));`,
+      ...(rows.length === 1
+        ? [
+            `    return ${set}((await db.find(${rowRef(rowClassOf(rows[0]!.name))}, { id: { $in: [...ids] } })).map((row) => row.id));`,
+          ]
+        : [
+            `    const found = ${set}();`,
+            ...rows.map(
+              (r) =>
+                `    for (const row of await db.find(${rowRef(rowClassOf(r.name))}, { id: { $in: [...ids] } })) found.add(row.id);`,
+            ),
+            "    return found;",
+          ]),
       "  });",
     ];
-  const table = `${T.schema}.${repoTableName(target, producer)}`;
-  const scope = drizzleScopeCall(target, producer, { by: "work.caller" });
+  const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
+  const scope = drizzleRowsScope(rows, producer, { by: "work.caller" });
   return [
     "  const found = await work.run(async (handle) => {",
     `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`,
