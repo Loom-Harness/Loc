@@ -11,6 +11,7 @@ import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
 import { takesStamp } from "../../util/field-access.js";
+import { UNIGNORABLE_STAMP_CAPABILITY } from "../../util/unignorable-stamp.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type Aggregate,
@@ -88,6 +89,10 @@ function checkTargets(agg: Aggregate, judged: Set<Property>, accept: ValidationA
   if (agg.persistedAs === "eventLog") return;
   const fields = new Map(propertiesOf(agg).map((p) => [p.name, p]));
   for (const stamp of stampsOn(agg)) {
+    const capability = (stamp as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+    // `tenantOwned` declares an `internal` field, so any other word is on a field
+    // that stands in for it: `loom.tenant-field-collision` refuses that one.
+    if (capability === UNIGNORABLE_STAMP_CAPABILITY) continue;
     for (const stmt of stamp.assignments) {
       const field = fields.get(targetName(stmt));
       if (!field || judged.has(field) || takesStamp(field.access)) continue;
@@ -96,7 +101,7 @@ function checkTargets(agg: Aggregate, judged: Set<Property>, accept: ValidationA
         agg: agg.name,
         field: field.name,
         access: field.access,
-        capability: (stamp as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG],
+        capability,
       });
       const code = "loom.stamp-target-not-stamped";
       if (stamp.$container === agg && stmt.$cstNode) {
