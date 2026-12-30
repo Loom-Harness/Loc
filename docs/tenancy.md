@@ -359,7 +359,9 @@ const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(s
 
 So every such read raises **`loom.tenancy-filter-bypass`** (a warning, naming
 the read, the aggregate and the claim that no longer applies), in whatever body it
-stands: a handler, a workflow, a domain service. Three
+stands: a handler, a workflow, a domain service. A read of an abstract base
+answers the rows of its subtypes, so it warns when a subtype carries `tenantOwned`
+and the base does not, and names the subtype. Three
 properties of that gate are deliberate:
 
 - **It does not consult `auth { enforcement: }`.** The language default is
