@@ -216,6 +216,7 @@ import {
   validateUiThisUnbound,
   validateVanillaDocumentScope,
 } from "./checks/system-checks.js";
+import { validateDefaultsWithoutUser } from "./checks/system-default-checks.js";
 import {
   validateHostedTableCollisions,
   validatePersistedTableCollisions,
@@ -663,6 +664,7 @@ function validateLoomModelIn(
       member?.context === c ? member.aggregate.name : undefined,
     );
     validateServicePrincipalGates(withReadsBeforeWrites(c, live), host, reach, diags);
+    validateDefaultsWithoutUser(c, host, reach, diags);
     validateSeedGates(c, diags);
     validateObserverGates(c, diags);
     // `ignoring tenantOwned` widens a read; it admits no write outside a
