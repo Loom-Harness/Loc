@@ -57,16 +57,25 @@ system Payroll {
 
       enum Level { Junior, Mid, Senior }
 
-      aggregate Department is optimisticallyConcurrent, has crud {
+      aggregate Department is optimisticallyConcurrent {
         name: string check departmentNameIsRequired: name.trim().length > 0
         budget: money mask unless currentUser.role == hr || currentUser.role == admin
-        immutable headcount: int provenanced
-        immutable payroll: money provenanced
+        headcount: int provenanced = 0
+        payroll: money provenanced
           mask unless currentUser.role == hr || currentUser.role == admin
-        immutable costPerHead: money provenanced
+        costPerHead: money provenanced
           mask unless currentUser.role == hr || currentUser.role == admin
         derived headroom: money = budget - payroll
         derived overBudget: bool = payroll > budget
+
+        create(name: string, budget: money) {
+          name := name
+          budget := budget
+          payroll := money("0")
+          costPerHead := money("0")
+        }
+        operation update(name: string, budget: money) { patch(name, budget) }
+        destroy {}
 
         operation startMonth() requires currentUser.role == hr || currentUser.role == admin {
           headcount := 0
@@ -83,18 +92,31 @@ system Payroll {
         derived display: string = name
       }
 
-      aggregate Employee is optimisticallyConcurrent, has crud {
+      aggregate Employee is optimisticallyConcurrent {
         name: string check employeeNameIsRequired: name.trim().length > 0
         title: string check jobTitleIsRequired: title.trim().length > 0
         level: Level
         department: Department id
         salary: money mask unless currentUser.role == hr || currentUser.role == admin
-        immutable bonus: money provenanced
+        bonus: money provenanced
           mask unless currentUser.role == hr || currentUser.role == admin
-        immutable rating: int provenanced
+        rating: int provenanced = 0
         derived totalComp: money = salary + bonus
         derived standing: string = rating >= 12 ? "Exceeds" : rating >= 8 ? "Meets" : "Developing"
         invariant bonusCannotExceedSalary: bonus <= salary
+
+        create(name: string, title: string, level: Level, department: Department id, salary: money) {
+          name := name
+          title := title
+          level := level
+          department := department
+          salary := salary
+          bonus := money("0")
+        }
+        operation update(name: string, title: string, level: Level, department: Department id, salary: money) {
+          patch(name, title, level, department, salary)
+        }
+        destroy {}
 
         operation review(goals: int, peers: int) {
           precondition goalsScoreMustBeFromZeroToFive: goals >= 0 && goals <= 5

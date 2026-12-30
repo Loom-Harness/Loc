@@ -11,9 +11,9 @@ system CalledOperationGates {
 
   subdomain D {
     context C has handlers {
-      aggregate Order is optimisticallyConcurrent has crud {
+      aggregate Order is optimisticallyConcurrent {
         name: string
-        immutable total: int
+        total: int
         managed size: int = 0
         managed seen: long = 0
         open: bool
@@ -68,6 +68,12 @@ system CalledOperationGates {
 
         // Its `can` query answers the called one's gate too.
         operation finish() when open { sign("f")  open := false }
+
+        operation update(name: string, open: bool, log: string[]) {
+          patch(name, open, log)
+        }
+
+        destroy {}
       }
 
       query MayNext { order: Order id  q: int }

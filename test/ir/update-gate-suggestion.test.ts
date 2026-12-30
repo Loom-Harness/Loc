@@ -2,13 +2,12 @@
 // https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/audits/2026-09-10-claimshub-dev-experience.md; helpdesk eval H-01).  A field that a GATED operation —
 // `requires`, a `when` state gate, or a `precondition` reading the field —
 // assigns AND `crud`'s generic `update` mass-assigns earns a counted
-// warning `loom.update-gate-suggestion` naming `immutable` (and `managed` for
-// the create half) as the remedy — never an auto-exclusion (that would add an
-// invisible seventh access state; see the check's header).
+// warning `loom.update-gate-suggestion` naming the remedy: leave `has crud` and
+// write the `create` and `update` without the field.
 //
-// The negatives are the substance: `immutable` / `managed` (the remedies
-// actually work), a field only the update writes, a `precondition` over a
-// DIFFERENT field, a private operation, and a hand-written `update`.
+// The negatives are the substance: a hand-written `update` (the remedy actually
+// works), a `managed` field, a field only the update writes, a `precondition`
+// over a DIFFERENT field, and a private operation.
 
 import { describe, expect, it } from "vitest";
 import { isAdvisoryCode } from "../../src/diagnostics/advisory.js";
@@ -63,13 +62,21 @@ describe("loom.update-gate-suggestion", () => {
     expect(d[0]!.severity).toBe("warning");
     expect(d[0]!.message).toContain("Claim.status");
     expect(d[0]!.message).toContain("approve"); // names the gated operation
-    expect(d[0]!.message).toContain("immutable"); // names the remedy
+    expect(d[0]!.message).toContain("Remove it, write the 'create'"); // names the remedy
+    expect(d[0]!.message).not.toContain("immutable");
     expect(d[0]!.source).toBe("Core/Claim");
   });
 
-  it("does NOT fire once the field is marked `immutable` — the remedy works", async () => {
-    const d = await suggestions(sys("immutable status: ClaimStatus", GATED_APPROVE));
-    expect(d).toEqual([]);
+  it("does NOT fire once the aggregate writes its own create and update", async () => {
+    const own = sys(
+      "status: ClaimStatus = UnderReview",
+      `create(description: string) { description := description }
+       operation update(description: string) { patch(description) }
+       destroy {}
+       ${GATED_APPROVE}`,
+    ).replace("aggregate Claim has crud", "aggregate Claim");
+    expect(own).not.toContain("has crud");
+    expect(await suggestions(own)).toEqual([]);
   });
 
   it("fires on a `precondition` that reads the field it assigns (the body-spelled state machine)", async () => {
@@ -85,6 +92,50 @@ describe("loom.update-gate-suggestion", () => {
     );
     expect(d).toHaveLength(1);
     expect(d[0]!.message).toContain("a 'precondition' on 'status'");
+  });
+
+  // `helpers` declares what the precondition reads the field through.
+  const through = (helpers: string, gate: string, params = "") =>
+    suggestions(
+      sys(
+        "status: ClaimStatus",
+        `${helpers}
+  operation approve(${params}) {
+    precondition ${gate}
+    status := Approved
+  }`,
+      ),
+    );
+
+  it.each([
+    ["a function", "function isOpen(): bool = status == UnderReview", "isOpen()"],
+    [
+      "a function that calls a function",
+      `function isOpen(): bool = status == UnderReview
+       function canDecide(): bool = isOpen() && description != ""`,
+      "canDecide()",
+    ],
+    ["a derived field", "derived isOpen: bool = status == UnderReview", "isOpen"],
+    [
+      "a function with a parameter of its own",
+      "function isIn(s: ClaimStatus): bool = status == s",
+      "isIn(UnderReview)",
+    ],
+  ])("fires on a `precondition` that reads the field through %s", async (_, helpers, gate) => {
+    const d = await through(helpers, gate);
+    expect(d).toHaveLength(1);
+    expect(d[0]!.message).toContain("a 'precondition' on 'status'");
+  });
+
+  it("does NOT fire when the function reads a DIFFERENT field, or is given an ARGUMENT", async () => {
+    expect(await through('function named(): bool = description != ""', "named()")).toEqual([]);
+    expect(
+      await through(
+        "function isIn(s: ClaimStatus): bool = status == s",
+        "isIn(expected)",
+        "expected: ClaimStatus",
+      ),
+    ).toEqual([]);
   });
 
   it("does NOT fire on a `precondition` over a DIFFERENT field only (input validation, not a transition gate)", async () => {
@@ -216,20 +267,10 @@ describe("loom.update-gate-suggestion — `when`-gated state machine (H-01)", ()
     expect(d[0]!.source).toBe("Core/Ticket");
     expect(d[0]!.message).toContain("'Ticket.status' is assigned by 'resolve'");
     expect(d[0]!.message).toContain("'when' state gate");
-    expect(d[0]!.message).toContain("immutable");
-    // the field has a default, so `managed` closes the create half too
-    expect(d[0]!.message).toContain("'create' still accepts it");
-    expect(d[0]!.message).toContain("mark it 'managed' instead");
+    expect(d[0]!.message).toContain("generic 'update' and 'create'");
   });
 
-  it("without a default, the create half says to add one before `managed`", async () => {
-    const d = await suggestions(helpdesk("status: TicketStatus"));
-    expect(d).toHaveLength(1);
-    expect(d[0]!.message).toContain("give it a default and mark it 'managed'");
-  });
-
-  it("does NOT fire once the field is `immutable` or `managed`", async () => {
-    expect(await suggestions(helpdesk("immutable status: TicketStatus = New"))).toEqual([]);
+  it("does NOT fire on a `managed` field, which neither input takes", async () => {
     expect(await suggestions(helpdesk("managed status: TicketStatus = New"))).toEqual([]);
   });
 

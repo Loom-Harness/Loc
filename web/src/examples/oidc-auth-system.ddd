@@ -49,9 +49,13 @@ system Desk {
       policy { write Org requires currentUser.permissions.contains(permissions.closeNotes) }
     }
     context Notes has handlers, multitenancy {
-      aggregate Note is optimisticallyConcurrent has crud {
+      aggregate Note is optimisticallyConcurrent {
         body: string check noteBodyIsRequired: body.trim().length > 0
-        immutable open: bool
+        open: bool = true
+
+        create(body: string) { body := body }
+        operation update(body: string) { patch(body) }
+        destroy {}
 
         operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
           open := false

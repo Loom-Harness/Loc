@@ -54,10 +54,17 @@ system Todo {
       // tenantId column + per-request read filter + create stamp.
       // timestamped, attributed → createdAt/updatedAt/createdBy/updatedBy + stamps
       // softDeletable→ isDeleted/deletedAt + read filter; softDelete → ops
-      aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
+      aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
         name: string
         description: string?
-        immutable archived: bool
+        archived: bool = false
+
+        create(name: string, description: string?) {
+          name := name
+          description := description
+        }
+        operation update(name: string, description: string?) { patch(name, description) }
+        destroy {}
 
         invariant name.length > 0
         derived display: string = name
@@ -73,12 +80,23 @@ system Todo {
       criterion ProjectsActive of Project = this.archived == false
 
       // optimisticallyConcurrent → `version` column + 409 on conflict
-      aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
+      aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete {
         project: Project id
         title: string
-        immutable status: Status
+        status: Status = Open
         priority: Priority
         due: datetime?
+
+        create(project: Project id, title: string, priority: Priority, due: datetime?) {
+          project := project
+          title := title
+          priority := priority
+          due := due
+        }
+        operation update(project: Project id, title: string, priority: Priority, due: datetime?) {
+          patch(project, title, priority, due)
+        }
+        destroy {}
 
         invariant title.length > 0
         derived display: string = title
@@ -93,7 +111,7 @@ system Todo {
 
         test "completing a task is idempotent-guarded" {
           let t = Task.create(project: "00000000-0000-0000-0000-000000000001",
-                                title: "ship", status: Open, priority: High)
+                                title: "ship", priority: High)
           t.complete()
           expect(t.status).toBe(Done)
           expect(t.complete()).toThrow()

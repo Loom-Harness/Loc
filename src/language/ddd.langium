@@ -2098,7 +2098,7 @@ DomainServiceOperation:
 // `FieldIR.access` in `src/ir/types/loom-ir.ts` for downstream semantics.
 //
 //   editable (default) — client read+write
-//   immutable          — client write on create only
+//   immutable          — given once, at creation; never changes
 //   managed            — server-managed; client read-only
 //   token              — server-managed; echoed by client on update (id, version)
 //   internal           — views may read; not exposed via API; no client input

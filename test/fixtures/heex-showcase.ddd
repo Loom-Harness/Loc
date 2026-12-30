@@ -50,9 +50,9 @@ system HeexShowcase {
         derived display: string = name
       }
 
-      aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
+      aggregate Order is changeAudited, optimisticallyConcurrent {
         code: string
-        immutable stage: Stage
+        stage: Stage
         total: money
         placedAt: datetime
         note: string?
@@ -70,6 +70,22 @@ system HeexShowcase {
         }
 
         derived display: string = code
+
+        operation update(code: string, total: money, placedAt: datetime, note: string?, weight: int, customer: Customer id) {
+          patch(code, total, placedAt, note, weight, customer)
+        }
+
+        create(code: string, stage: Stage, total: money, placedAt: datetime, note: string?, weight: int, customer: Customer id) {
+          code := code
+          stage := stage
+          total := total
+          placedAt := placedAt
+          note := note
+          weight := weight
+          customer := customer
+        }
+
+        destroy {}
       }
 
 

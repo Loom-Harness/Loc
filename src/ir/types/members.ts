@@ -37,7 +37,7 @@ export interface Returns {
  * rules.
  *
  *   editable  — default; client may read and write freely
- *   immutable — client may write on create only; read otherwise
+ *   immutable — given once, at creation (create input or body); never changes
  *   managed   — server lifecycle owns the value; client read-only
  *   token     — server-managed but echoed by the client on update
  *               (identity, concurrency); always non-nullable

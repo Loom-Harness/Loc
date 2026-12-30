@@ -88,6 +88,7 @@ import {
   checkIconOnlyButtonName,
   checkIdTargets,
   checkImageAltText,
+  checkImmutableFields,
   checkInheritance,
   checkIntegerLiteralPrecision,
   checkIntrinsicCalls,
@@ -350,6 +351,7 @@ export class DddValidator {
     // call arguments.
     guard("value-object-cycles", model, () => checkValueObjectCycles(model, accept));
     guard("primitive-targets", model, () => checkPrimitiveTargets(model, accept));
+    guard("immutable-fields", model, () => checkImmutableFields(model, accept));
     guard("stamp-fields", model, () => checkStampFields(model, accept));
     guard("value-sites", model, () => checkValueSites(model, accept));
     // A save-time precondition is a predicate on every aggregate it reaches.

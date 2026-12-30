@@ -132,6 +132,13 @@ export const messages = {
     `Call it first, or leave the call out.`,
   "loom.assign-to-derived": (p: { path: unknown }) =>
     `Cannot assign to derived property '${p.path}'.`,
+  "loom.assign-to-immutable": (p: { path: unknown; field: unknown }) =>
+    `Cannot assign '${p.path}': '${p.field}' is 'immutable', so it is set at creation and never changes. ` +
+    `If it should change, remove 'immutable'. When 'has crud' would then let any caller of 'update' set it, ` +
+    `the aggregate has a lifecycle: write its 'create' and operations yourself instead of 'has crud'.`,
+  "loom.assign-to-immutable#stamp": (p: { path: unknown; field: unknown }) =>
+    `A stamp cannot write '${p.path}' on update: '${p.field}' is 'immutable', so it is set at creation and never changes. ` +
+    `Stamp it 'onCreate' only, or declare it 'managed'.`,
   "loom.assign-to-id": (p: { path: unknown }) =>
     `Cannot assign '${p.path}': an id is given once, when the aggregate or the part is made, and never changes.`,
   "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>

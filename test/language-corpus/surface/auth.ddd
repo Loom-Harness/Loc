@@ -45,13 +45,24 @@ system Desk {
       }
     }
     context Sales has handlers, multitenancy {
-      aggregate Order is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
+      aggregate Order is timestamped, attributed, optimisticallyConcurrent has sharing {
         title: string
-        immutable archived: bool = false
+        archived: bool = false
 
         operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
         }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, archived: bool) {
+          title := title
+          archived := archived
+        }
+
+        destroy {}
       }
       aggregate Note is optimisticallyConcurrent has crud {
         body: string

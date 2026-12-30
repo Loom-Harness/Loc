@@ -10,9 +10,9 @@
 system CanUiSystem {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket is optimisticallyConcurrent, has crud {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
-        immutable owner: string
+        owner: string
         managed closed: bool = false
         operation close() when !closed {
           closed := true
@@ -20,6 +20,17 @@ system CanUiSystem {
         operation reassign(to: string) requires to != owner when !closed {
           owner := to
         }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, owner: string) {
+          title := title
+          owner := owner
+        }
+
+        destroy {}
       }
     }
   }
