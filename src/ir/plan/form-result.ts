@@ -9,7 +9,7 @@
 // The dialog closes after a success arm; an error arm leaves it open.  An arm that names page state, or any other call, is refused by the checks; the
 // emitters read this plan and render only what it admits.
 
-import type { ExprIR, PageApiOpIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, PageApiOpIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 
 /** What an arm does in the form. */
@@ -17,8 +17,11 @@ export type FormResultEffect = { readonly kind: "toast"; readonly message: ExprI
 
 /** One arm of the `match` over the write's result. */
 export interface FormResultArm {
-  /** The variant the arm names: the operation's own record on success, an error record otherwise. */
+  /** The variant the arm names: what the write answers on success, an error record otherwise. */
   readonly variant: string;
+  readonly type: TypeIR;
+  /** An id or a scalar, which crosses the result union as `{ type, value }`. */
+  readonly carried: boolean;
   readonly isError: boolean;
   /** The `Ok` arm: success of an operation that answers nothing. */
   readonly ok?: true;
@@ -60,6 +63,13 @@ export function formArmForeignReads(arm: Pick<FormResultArm, "effect">): string[
   return [...out];
 }
 
+/** A write fails with a declared `error`; anything else it answers is its success. */
+export const isErrorVariant = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "error";
+
+/** A variant as the model spells it. */
+export const variantLabel = (t: TypeIR): string =>
+  t.kind === "id" ? `${t.targetName} id` : "name" in t ? String(t.name) : t.kind;
+
 /** The plan of an `onResult:` lambda, or undefined when it is not `r => match r { … }`. */
 export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   if (onResult.kind !== "lambda" || onResult.body?.kind !== "match") return undefined;
@@ -68,13 +78,10 @@ export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   const arms: FormResultArm[] = match.variantArms.map((arm) => {
     const effect = formEffectOf(arm.value);
     return {
-      variant: arm.ok ? "Ok" : "name" in arm.varType ? String(arm.varType.name) : "",
-      // A page has no context in scope, so lowering leaves `isError` unset; the success variant
-      // is the aggregate the operation returns, every other variant is an error record.
-      isError:
-        !arm.ok &&
-        (arm.isError === true ||
-          !(arm.varType.kind === "entity" && arm.varType.declKind === "aggregate")),
+      variant: arm.ok ? "Ok" : variantLabel(arm.varType),
+      type: arm.varType,
+      carried: arm.varType.kind !== "entity" && arm.varType.kind !== "valueobject",
+      isError: !arm.ok && isErrorVariant(arm.varType),
       ...(arm.binding !== undefined ? { binding: arm.binding } : {}),
       value: arm.value,
       ...(arm.ok ? { ok: true as const } : {}),

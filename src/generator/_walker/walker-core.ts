@@ -117,6 +117,7 @@ import type {
 import {
   emptyWalkerModel,
   type WalkerAggregate,
+  type WalkerField,
   type WalkerHome,
   type WalkerModel,
   type WalkerOperation,
@@ -615,6 +616,19 @@ export function walkBody(
 // which is structurally assignable to either half.
 
 /** Read-only lookups threaded through the walk. */
+/** One record an api read answered: what a form of a write to it prefills from. */
+export interface HeldRecord {
+  readonly fields: readonly WalkerField[];
+  /** The aggregate whose record it is, when it is one's own response. */
+  readonly aggregate?: string;
+  /** The read's operation id; its hook answers the record's type. */
+  readonly read: string;
+  /** What the binding renders as: another binding of its name does not. */
+  readonly access: string;
+  /** The ids it was read by, as rendered. */
+  readonly ids: readonly { readonly aggregate: string; readonly value: string }[];
+}
+
 export interface WalkEnv {
   /** The framework target the walk renders against.  Owns every
    *  framework-divergent seam (state / api / match / navigate plus
@@ -662,8 +676,8 @@ export interface WalkEnv {
    *  time — the IR's `receiverType` is unresolved for page/component
    *  bodies (lowered with a neutral env). */
   paramTypes?: ReadonlyMap<string, string>;
-  /** The id each single-record binding was read by, as rendered. */
-  recordReadIds?: ReadonlyMap<string, string>;
+  /** The records the page holds from an api read, by the name bound to each. */
+  heldRecords?: ReadonlyMap<string, HeldRecord>;
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
@@ -1060,6 +1074,14 @@ export interface OperationFormState extends FormStateBase {
   write?: { readonly module: string; readonly slug: string };
   /** The values the call gives: sent, and not asked. */
   given?: readonly { readonly name: string; readonly label: string; readonly value: string }[];
+  /** The threaded record carries its row version. */
+  versioned?: boolean;
+  /** The inputs that refuse a blank (`refusedBlanks`), as a list of paths. */
+  refusedBlanks?: string;
+  /** The function that refuses them, as the page names it. */
+  refusingBlanks?: string;
+  /** The function that says why a given value was refused, as the page names it. */
+  givenError?: string;
   /** Which form of its write this is on the page, from the second on. */
   nth?: number;
 }

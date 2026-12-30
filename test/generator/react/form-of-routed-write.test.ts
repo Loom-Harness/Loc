@@ -19,14 +19,15 @@ system S {
         salary: int mask unless currentUser.desk == "north"
         internal secretNote: string = "n"
         due: datetime
-        operation touch() requires true { code := code }
+        weight: decimal
+        operation touch(note: string) requires true { code := note }
       }
       aggregate Memo has crud { text: string }
       command Adjust { id: Order id, code: string, salary: int, secretNote: string, due: datetime }
       commandHandler Adjust(cmd: Adjust) requires true {
         let o = Order.get(cmd.id)
         o.update(code: cmd.code, salary: cmd.salary, due: cmd.due)
-        o.touch()
+        o.touch(cmd.code)
       }
       command Correct { id: Order id, code: string, salary: int, due: datetime }
       commandHandler Correct(cmd: Correct) {
@@ -68,15 +69,9 @@ const codes = async (o: Parameters<typeof source>[0]): Promise<string[]> =>
     .map((d) => d.code ?? "");
 
 describe("a form over a hand-written command", () => {
-  it("prefills by name and type, never a masked or an internal field", async () => {
+  it("prefills by name and type, never an internal field", async () => {
     expect(await seedOf("OperationForm { A.adjust(id: id) }")).toBe(
-      '{ id: given.id, code: record.code, salary: 0, secretNote: "", due: record.due }',
-    );
-  });
-
-  it("asks for the masked field its route requires, though the handler is one update", async () => {
-    expect(await seedOf("OperationForm { A.correct(id: id) }")).toBe(
-      "{ id: given.id, code: record.code, salary: 0, due: record.due }",
+      '{ id: given.id, code: record.code, salary: record.salary == null ? undefined : record.salary, secretNote: "", due: record.due }',
     );
   });
 
@@ -96,6 +91,37 @@ describe("a form over a hand-written command", () => {
   });
 });
 
+describe("a value a form is given", () => {
+  it.each([
+    ["none for a required field", "code: null"],
+    ["one its record may leave out", "salary: o.salary"],
+    ["a decimal for an int", "salary: 1.5"],
+    ["a decimal for an int, off the record", "salary: o.weight"],
+  ])("refuses %s", async (_, given) => {
+    expect(await codes({ form: `OperationForm { A.adjust(id: id, ${given}) }` })).toEqual([
+      "loom.api-call-argument",
+    ]);
+  });
+
+  it("refuses a text that is no id", async () => {
+    expect(await codes({ form: 'OperationForm { A.adjust(id: "x") }' })).toEqual([
+      "loom.api-call-argument",
+    ]);
+  });
+
+  it("takes a uuid for an id and a whole number for an int", async () => {
+    const form =
+      'OperationForm { A.adjust(id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301", salary: 3) }';
+    expect(await codes({ form })).toEqual([]);
+  });
+
+  it("refuses an operation given a value and no record", async () => {
+    expect(await codes({ form: 'OperationForm { A.touchOrder(note: "x") }' })).toEqual([
+      "loom.api-call-argument",
+    ]);
+  });
+});
+
 describe("what a form's operand may be", () => {
   it.each([
     ["the write alone", "OperationForm { A.adjust }"],
@@ -105,10 +131,11 @@ describe("what a form's operand may be", () => {
     expect(await codes({ form })).toEqual([]);
   });
 
-  it("refuses a read", async () => {
-    expect(await codes({ form: "OperationForm { A.peek(id: id) }" })).toContain(
-      "loom.page-primitive-arg-invalid",
-    );
+  it.each([
+    ["a read", "A.peek(id: id)", "loom.page-primitive-arg-invalid"],
+    ["a list named alone", "A.listOrders", "loom.api-call-argument"],
+  ])("refuses %s, once", async (_, operand, code) => {
+    expect(await codes({ form: `OperationForm { ${operand} }` })).toEqual([code]);
   });
 
   it.each([

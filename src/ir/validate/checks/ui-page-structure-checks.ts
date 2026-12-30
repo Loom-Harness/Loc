@@ -324,7 +324,7 @@ export function checkSubPrimitivePlacement(
 const recordOf = (
   sys: Pick<SystemIR, "subdomains" | "apis">,
   op: PageApiOpIR,
-): string | undefined => op.aggregate || formWriteOf(sys, op)?.subject?.name;
+): string | undefined => op.aggregate || formWriteOf(sys, op)?.subjects[0]?.aggregate;
 
 /** Reject a by-name `OperationForm` on a route with no `:id` to target. */
 

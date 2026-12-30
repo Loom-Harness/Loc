@@ -1,0 +1,138 @@
+// The form of a write to a stored record, in a browser: it opens on the values
+// the page's read answered, and never sends a blank over a value it could not
+// show.  Booted by `run-ui.mjs` (`textProbe: "form-record"`).
+system FormRecord {
+  user { id: guid  desk: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    context Staff {
+      enum Grade { Junior, Senior }
+      valueObject Contact { city: string  secret phone: string }
+      error Refused { reason: string }
+
+      aggregate Person is optimisticallyConcurrent {
+        name: string
+        salary: money mask unless currentUser.desk == "north"
+        level: int mask unless currentUser.desk == "north"
+        memo: string mask unless currentUser.desk == "north"
+        grade: Grade
+        contact: Contact
+        nick: string?
+        scan: File?
+        touched: int
+        create(name: string, phone: string) requires true {
+          name := name  salary := 5000.00  level := 7  memo := "quiet"  grade := Senior
+          contact := Contact { city: "Bern", phone: phone }  touched := 0
+        }
+        operation revise(name: string, salary: money, level: int, memo: string, grade: Grade) requires true {
+          name := name  salary := salary  level := level  memo := memo  grade := grade
+        }
+        operation rename(name: string, nick: string) requires true { name := name  nick := nick }
+        operation move(contact: Contact) requires true { contact := contact }
+        operation file(scan: File) requires true { scan := scan }
+        operation touch() requires true { touched := touched + 1 }
+      }
+
+      response PersonResponse {
+        name: string, salary: money, level: int, memo: string, grade: Grade, contact: Contact, nick: string?, touched: int
+      }
+      response PersonCard { name: string, touched: int }
+
+      query FindPerson { id: Person id }
+      queryHandler FindPerson(q: FindPerson): PersonResponse requires true {
+        let p = Person.get(q.id)
+        let found = p
+        return found
+      }
+      query ReadCard { id: Person id }
+      queryHandler ReadCard(q: ReadCard): PersonCard requires true {
+        let p = Person.get(q.id)
+        return PersonCard { name: p.name, touched: p.touched }
+      }
+
+      command Hire { name: string, phone: string }
+      commandHandler Hire(cmd: Hire): Person id requires true {
+        let p = Person.create(name: cmd.name, phone: cmd.phone)
+        return p.id
+      }
+      command Revise { id: Person id, name: string, salary: money, level: int, memo: string, grade: Grade }
+      commandHandler Revise(cmd: Revise) requires true {
+        let p = Person.get(cmd.id)
+        p.revise(cmd.name, cmd.salary, cmd.level, cmd.memo, cmd.grade)
+        p.touch()
+      }
+      command Rename { person: Person id, name: string, nick: string }
+      commandHandler Rename(cmd: Rename): Person id or Refused requires true {
+        let p = Person.get(cmd.person)
+        if cmd.nick == "no" { fail Refused { reason: "not that one" } }
+        p.rename(cmd.name, cmd.nick)
+        return p.id
+      }
+      command Move { id: Person id, contact: Contact }
+      commandHandler Move(cmd: Move) requires true {
+        let p = Person.get(cmd.id)
+        p.move(cmd.contact)
+        p.touch()
+      }
+      command Attach { id: Person id, scan: File }
+      commandHandler Attach(cmd: Attach) requires true {
+        let p = Person.get(cmd.id)
+        p.file(cmd.scan)
+        p.touch()
+      }
+    }
+  }
+  api StaffApi {
+    httpStatus Refused -> 409
+    route GET "/people/{id}" send Staff.FindPerson
+    route GET "/people/{id}/card" send Staff.ReadCard
+    route POST "/people" send Staff.Hire
+    route POST "/people/{id}/revise" send Staff.Revise
+    route POST "/people/{person}/rename" send Staff.Rename
+    route POST "/people/{id}/move" send Staff.Move
+    route POST "/people/{id}/attach" send Staff.Attach
+  }
+
+  ui WebApp {
+    page Desk(id: Person id) {
+      route: "/desk/:id"
+      body: QueryView {
+        of: StaffApi.findPerson(id: id),
+        single: true,
+        data: p => Stack {
+          Text { p.name },
+          OperationForm { StaffApi.revise(id: id), testid: "revise" },
+          OperationForm { StaffApi.rename(person: id), testid: "rename", onResult: r => match r {
+            Person id x => toast("Renamed")
+            Refused e => toast(e.reason)
+          } },
+          OperationForm { StaffApi.move(id: id), testid: "move", onResult: r => match r { Ok => toast("Moved") } },
+          OperationForm { StaffApi.attach(id: id), testid: "attach" }
+        }
+      }
+    }
+    // The record on this page is another one than the forms write to, and the
+    // card holds one field of the four.
+    page Pair(id: Person id, other: Person id) {
+      route: "/pair/:id/:other"
+      body: Stack {
+        QueryView { of: StaffApi.findPerson(id: other), single: true, data: p =>
+          OperationForm { StaffApi.revise(id: id), testid: "other" } },
+        QueryView { of: StaffApi.readCard(id: id), single: true, data: c =>
+          OperationForm { StaffApi.revise(id: id), testid: "card" } }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource staffState { for: Staff, kind: state, use: primary }
+  storage disk { type: localDisk }
+  resource scans { for: Staff, kind: objectStore, use: disk }
+
+  deployable api { platform: node, contexts: [Staff], resources: [staffState, scans], serves: StaffApi, port: 3000, auth: required }
+  deployable web { platform: web, targets: api, ui: WebApp { StaffApi: api }, port: 3001, design: shadcn, auth: ui }
+}
+
+language Domain {
+  term Person { plural: People }
+}

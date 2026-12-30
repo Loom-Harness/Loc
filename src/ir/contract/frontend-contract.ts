@@ -392,12 +392,7 @@ function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?:
         call.args = [{ kind: "id" }];
         call.argNames = ["id"];
       }
-      const { write, subject, unfilled } = form;
-      markSent(
-        sys,
-        call.pageApiOp,
-        sentOf(write, { ...(subject ? { subject: subject.name } : {}), unfilled }),
-      );
+      markSent(sys, call.pageApiOp, sentOf(form.write, { subjects: form.subjects }));
     });
   }
 }

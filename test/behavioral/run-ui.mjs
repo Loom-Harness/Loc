@@ -51,6 +51,7 @@ import { chromiumLaunchOptions, playwrightFallbackArgs } from "./browser-fallbac
 import { copyLocales, localesBeside } from "./case-source.mjs";
 import { pagePerPathProbe } from "./page-per-path-ui.mjs";
 import { createRowsProbe } from "./create-rows-ui.mjs";
+import { formRecordProbe } from "./form-record-ui.mjs";
 import { formWriteProbe } from "./form-write-ui.mjs";
 import { reopenedDialogProbe } from "./reopened-dialog-ui.mjs";
 import { unchangedSaveProbe } from "./unchanged-save-ui.mjs";
@@ -472,6 +473,30 @@ async function formWriteUiProbe(origin) {
   return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
 }
 
+/** `textProbe: "form-record"` — the forms of writes to a stored record on the
+ *  built app (`form-record-ui.mjs`). */
+async function formRecordUiProbe(origin) {
+  const name = "form-record probe: a form opens on the record the page read, and stores no blank over it";
+  execFileSync(npx, ["playwright", "install", "--with-deps", "chromium"], { cwd: HERE, stdio: "pipe" });
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ ...chromiumLaunchOptions(chromium.executablePath()) });
+  const why = [];
+  try {
+    const errors = [];
+    const open = async (principal) => {
+      const context = await browser.newContext({ extraHTTPHeaders: claimsHeader(principal) });
+      const page = await context.newPage();
+      page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+      return page;
+    };
+    why.push(...(await formRecordProbe(open, origin)));
+    if (errors.length) why.push(errors.slice(0, 3).join(" | "));
+  } finally {
+    await browser.close().catch(() => {});
+  }
+  return { tier: "ui-probe", name, status: why.length ? "fail" : "pass", error: why.join("; ") };
+}
+
 /** `textProbe: "action"` — `match await` arms and a repeated click on the
  *  built app (`action-ui.mjs`). */
 async function actionUiProbe(origin) {
@@ -875,6 +900,7 @@ async function runCase(c) {
     let port = 0;
     // The `localDisk` store of the upload case writes under the case's own dir.
     if (c.textProbe === "upload-time") process.env.UPLOADS_DIR = join(workDir, "uploads");
+    if (c.textProbe === "form-record") process.env.SCANS_DIR = join(workDir, "uploads");
     if (c.textProbe === "react-compile") process.env.TASK_FILES_DIR = join(workDir, "uploads");
     if (c.oidcLogin) {
       issuer = await startLoginIssuer({ roles: c.loginAs });
@@ -982,6 +1008,16 @@ async function runCase(c) {
           await formWriteUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
             tier: "ui-probe",
             name: "form-write probe",
+            status: "fail",
+            error: String(err?.message ?? err),
+          })),
+        );
+      }
+      if (c.textProbe === "form-record") {
+        results.push(
+          await formRecordUiProbe(`http://127.0.0.1:${server.port}`).catch((err) => ({
+            tier: "ui-probe",
+            name: "form-record probe",
             status: "fail",
             error: String(err?.message ?? err),
           })),

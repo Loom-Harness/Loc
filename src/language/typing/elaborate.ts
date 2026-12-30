@@ -1490,11 +1490,7 @@ export class Elaborator {
     scope: Scope,
   ): Ty | undefined {
     const operand = entries.find((x) => !x.name && !isLambda(x.value))?.value;
-    if (!operand || !isPostfixChain(operand) || !isNameRef(operand.head)) return undefined;
-    const api = this.uiApiNamed(operand.head.name, operand);
-    const member = operand.suffixes[0];
-    if (!api || !member || !isMemberSuffix(member)) return undefined;
-    return this.apiOperationType(api, String(member.member), scope);
+    return operand && isPostfixChain(operand) ? this.uiOperation(operand, scope) : undefined;
   }
 
   /** The record / list a `QueryView { of: <handle>.<Agg>.<verb>(…) }` reads. */
@@ -1538,8 +1534,8 @@ export class Elaborator {
       for (const m of ctx.members) {
         if (isAggregate(m) && opId === camelId(opCreate(m.name, restCreateOpName(m))))
           return { kind: "id", target: m, name: m.name };
-        if (isCommandHandler(m) && m.returnType && opId === camelId(opHandler(m.name)))
-          return this.resolveType(m.returnType, scope);
+        if (isCommandHandler(m) && opId === camelId(opHandler(m.name)))
+          return m.returnType ? this.resolveType(m.returnType, scope) : Ty.never;
       }
     return this.apiOperationType(api, opId, scope);
   }

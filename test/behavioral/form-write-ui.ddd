@@ -12,6 +12,14 @@ system FormWrite {
         derived display: string = name
       }
 
+      // The form of a generated operation over a member no read answers.
+      valueObject Contact { city: string  secret phone: string }
+      aggregate Depot {
+        contact: Contact
+        create(contact: Contact) { contact := contact }
+        operation move(contact: Contact) { contact := contact }
+      }
+
       aggregate Order {
         buyer: string
         note: string?
@@ -153,6 +161,7 @@ system FormWrite {
 
 language Domain {
   term Crate { plural: Crates }
+  term Depot { plural: Depots }
   term Order { plural: Orders }
   term Product { plural: Products }
 }

@@ -736,7 +736,8 @@ export function unionMemberSchema(
       return `z.object({ ${[literal, ...fields].join(", ")} })`;
     }
     // Success entity (typically the aggregate) — extend its response schema.
-    return `${v.name}Response.extend({ ${literal} })`;
+    const record = recordRefsToEntities(v) as typeof v;
+    return `${record.name}Response.extend({ ${literal} })`;
   }
   if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
   // Scalar / id / none variant — the tagged `{ type, value? }` carrier.

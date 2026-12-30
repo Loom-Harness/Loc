@@ -1211,13 +1211,21 @@ function routeWritesOf(
   const writes = new Map<string, RouteWrite>();
   const add = (op: PageApiOpIR, sent: PageApiSent): void => {
     const form = sent.form ?? writes.get(op.operationId)?.sent.form;
-    const guarded = op.kind === "operation" ? op.aggregate : sent.form?.subject;
+    const subjects = sent.form?.subjects ?? [];
+    const guarded =
+      op.kind === "operation"
+        ? { param: "id", aggregate: op.aggregate }
+        : subjects.length === 1
+          ? subjects[0]
+          : undefined;
     writes.set(op.operationId, {
       operationId: op.operationId,
       method: op.method,
       path: op.path,
       sent: { ...sent, ...(form ? { form } : {}) },
-      ...(guarded && sent.ifMatch ? { guard: { tag: routeSegmentFor(guarded), id: "id" } } : {}),
+      ...(guarded && sent.ifMatch
+        ? { guard: { tag: routeSegmentFor(guarded.aggregate), id: guarded.param } }
+        : {}),
     });
   };
   for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {

@@ -70,8 +70,11 @@ export interface PageApiSent {
 
 /** What a form does with the fields of the write it sends. */
 export interface PageApiForm {
-  /** The aggregate whose record the write names in its `id`. */
-  subject?: string;
-  /** Fields never prefilled from that record. */
-  unfilled: readonly string[];
+  /** The fields that name the record it changes, each with its aggregate. */
+  subjects: readonly PageApiFormSubject[];
+}
+
+export interface PageApiFormSubject {
+  readonly param: string;
+  readonly aggregate: string;
 }

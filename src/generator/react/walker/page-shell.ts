@@ -967,9 +967,7 @@ function renderFormOpWiring(
       ? {
           givenType: `Pick<${names.requestSchema}, ${given.map((g) => JSON.stringify(g.name)).join(" | ")}>`,
           givenLabels: `{ ${given.map((g) => `${g.name}: ${JSON.stringify(g.label)}`).join(", ")} }`,
-          givenError: pack.references
-            ? oneHopRef("../lib/form-failure", "givenFieldError")
-            : "givenFieldError",
+          givenError: state.givenError,
           askedFields: JSON.stringify(state.fields.map((f) => f.name)),
         }
       : {}),
@@ -982,7 +980,9 @@ function renderFormOpWiring(
     recordType: state.recordType,
     // The form sends the record's values back, so it must not send them with a
     // version it was not filled from.
-    versioned: state.recordVar !== undefined && op.ifMatch,
+    versioned: state.versioned === true && op.ifMatch,
+    refusedBlanks: state.refusedBlanks,
+    refusingBlanks: state.refusingBlanks,
     aggregateName: operationNameSuffix(op, agg.name),
     aggregateNameCamel: lowerFirst(agg.name),
     opName: op.name,

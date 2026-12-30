@@ -36,7 +36,7 @@ import {
   schemaSlot,
   writeSlot,
 } from "./ts-frontend-symbols.js";
-import { NO_RECORD_SCHEMAS, schemaRef, zodForRequest } from "./zod-schemas.js";
+import { schemaRef, zodForSent } from "./zod-schemas.js";
 
 /** `Decimal` where a parameter's type names it. */
 const DECIMAL_TYPE = refType(tsDefault("decimal.js", "Decimal"));
@@ -123,6 +123,9 @@ export interface RoutesModuleScope {
   ) => { readonly fields: readonly FrontendField[] } | undefined;
   /** The zod expression of a schema a request names and no module exports. */
   readonly declareRequest?: (schema: string, context: string | undefined) => string | undefined;
+  /** Whether a request sends all an exported schema holds: a read's leaves a
+   *  write-only member out. */
+  readonly sentWhole?: (schema: string, context: string | undefined) => boolean;
   /** Whether what a form holds for a request field is not what it sends. */
   readonly formStateDiffers?: (t: TypeIR, context: string) => boolean;
   /** The TypeScript type of a request field, its imported names spelled by `names`. */
@@ -161,7 +164,7 @@ class SchemaNames implements PropNames {
       schema.match(new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g")),
     )) {
       const from = this.scope.exports.get(name);
-      if (from) {
+      if (from && !(request && this.scope.sentWhole?.(name, context) === false)) {
         this.imports.set(from, (this.imports.get(from) ?? new Set()).add(name));
         const exported = ref(tsNamed(from.replace("./", "~@api/"), name));
         out = mapUnmarked(
@@ -330,12 +333,7 @@ function requestSchema(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNam
   const { params, context } = w.sent;
   const base = upperFirst(w.operationId);
   const fields = params.map((p) => {
-    const schema = names.place(
-      zodForRequest(p.type, NO_RECORD_SCHEMAS),
-      context,
-      w.operationId,
-      true,
-    );
+    const schema = names.place(zodForSent(p.type), context, w.operationId, true);
     return `  ${p.name}: ${schema},`;
   });
   return [

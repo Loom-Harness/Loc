@@ -35,7 +35,7 @@ import {
 } from "../shared/args.js";
 import { bindWholeList } from "../shared/whole-list.js";
 import type { EventHandlerSource } from "../target.js";
-import type { WalkContext } from "../walker-core.js";
+import type { HeldRecord, WalkContext } from "../walker-core.js";
 import {
   emitArgument,
   emitExpr,
@@ -650,6 +650,26 @@ function singleAggregateOfQuery(ofArg: ExprIR, ctx: WalkContext): string | undef
   return name && ctx.aggregatesByName.has(name) ? name : undefined;
 }
 
+/** The record a single api read holds, whatever route serves it. */
+function heldRecord(ofArg: ExprIR, access: string, ctx: WalkContext): HeldRecord | undefined {
+  if (ofArg.kind !== "call" || ofArg.callKind !== "page-api-op") return undefined;
+  const op = ofArg.pageApiOp;
+  const answer =
+    op.kind === "getById"
+      ? { aggregate: op.aggregate, fields: ctx.aggregatesByName.get(op.aggregate)?.fields ?? [] }
+      : op.responseType && ctx.model.answeredRecord?.(op.responseType);
+  if (!answer) return undefined;
+  const ids = ofArg.args.flatMap((arg, i) => {
+    const type = op.params.find((p) => p.name === ofArg.argNames?.[i])?.type;
+    const id = type?.kind === "optional" ? type.inner : type;
+    // An aggregate's own by-id read takes its `id` as a plain guid.
+    const target =
+      op.kind === "getById" ? op.aggregate : id?.kind === "id" ? id.targetName : undefined;
+    return target === undefined ? [] : [{ aggregate: target, value: emitExpr(arg, ctx) }];
+  });
+  return { ...answer, read: op.operationId, access, ids };
+}
+
 /** Walk one `QueryView` branch slot, or the target's "renders nothing" token. */
 function walkBranch(
   slot: ExprIR | undefined,
@@ -827,11 +847,6 @@ export function renderQueryView(
     // inside it resolve the aggregate (the IR carries no receiverType
     // for page bodies).
     const recordAgg = single ? singleAggregateOfQuery(ofArg, ctx) : undefined;
-    const readBy =
-      recordAgg && ofArg.kind === "call" && ofArg.callKind === "page-api-op"
-        ? ofArg.args[(ofArg.argNames ?? []).indexOf("id")]
-        : undefined;
-    const readId = readBy && emitExpr(readBy, ctx);
     const childParamTypes = recordAgg
       ? new Map([...(ctx.paramTypes ?? []), [data.param, recordAgg]])
       : ctx.paramTypes;
@@ -845,6 +860,7 @@ export function renderQueryView(
     const dataAccess =
       ctx.target.renderQueryDataAccess?.(queryExpr, single, paged, autoPaged) ??
       (autoPaged ? `${handle}.items` : handle);
+    const held = single ? heldRecord(ofArg, dataAccess, ctx) : undefined;
     // Both paged-binding maps below are keyed by the lambda's param NAME, so a
     // nested QueryView that reuses the name (`rows`) must SHADOW the outer
     // entry, not inherit it — otherwise an inner binding resolves its members
@@ -914,9 +930,7 @@ export function renderQueryView(
         ...ctx,
         lambdaParams: extendLambdaParams(ctx, data.param, dataAccess),
         paramTypes: childParamTypes,
-        ...(recordAgg && readId
-          ? { recordReadIds: new Map([...(ctx.recordReadIds ?? []), [data.param, readId]]) }
-          : {}),
+        ...(held ? { heldRecords: new Map([...(ctx.heldRecords ?? []), [data.param, held]]) } : {}),
         pagedListBindings: childPagedListBindings,
         listRowAggregates: listAgg
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])

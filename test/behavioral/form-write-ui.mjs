@@ -126,5 +126,33 @@ export async function formWriteProbe(browser, origin) {
   await closed("crates-op-ship");
   const shipped = await read(`/crates/${crate}`);
   expect("the stored crate", [shipped.carrier, shipped.moves], ["post", 1]);
+
+  // A generated operation over a value object with a `secret` member: no read
+  // answers it, so the form asks, and an untouched submit is held at the input.
+  const depot = (await post("/depots", { contact: { city: "Bern", phone: "1" } })).id;
+  await page.goto(`${origin}/depots/${depot}`);
+  await at("depots-op-move").click();
+  await at("depots-op-move-form").waitFor({ timeout: 10_000 });
+  const inputs = ["city", "phone"].map((n) => at(`depots-op-move-input-contact-${n}`));
+  expect("the move form opens on", await Promise.all(inputs.map((i) => i.inputValue())), [
+    "Bern",
+    "",
+  ]);
+  let posts = 0;
+  page.on("request", (r) => {
+    if (r.method() === "POST") posts++;
+  });
+  await at("depots-op-move-submit").click();
+  await at("depots-op-move-form")
+    .getByText("Required", { exact: true })
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the unread phone is not asked for at its field"));
+  expect("the writes sent without the phone", posts, 0);
+  await inputs[1].fill("2");
+  expect("the move form sent", await submit("depots-op-move"), {
+    path: `/api/depots/${depot}/move`,
+    body: { contact: { city: "Bern", phone: "2" } },
+    status: 204,
+  });
   return why;
 }

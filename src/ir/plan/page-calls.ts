@@ -39,6 +39,8 @@ export interface PageApiCall {
   /** The operation is named as the operand of an `OperationForm` (`OperationForm { Api.op }`),
    *  not called: it takes no arguments of its own. */
   readonly formOperand?: boolean;
+  /** The operand of an `OperationForm` names a read, called or not. */
+  readonly formRead?: true;
   /** The call names an explicit route as the `href:` of an `Anchor`. */
   readonly linkOperand?: boolean;
   /** `can <Api>.<operation>(…)` where the api routes no probe `can<Operation>`. */
@@ -83,6 +85,7 @@ function scanPageCalls(
     host: Pick<UiIR["pages"][number], "state" | "derived" | "actions" | "body" | "title">,
   ): void => {
     const formOperands = new Set<ExprIR>();
+    const formReads = new Set<ExprIR>();
     const linkOperands = new Set<ExprIR>();
     // `OrgSwitch`'s operands name routes the switcher reads itself, with its
     // own arguments; `tenant-switch-checks.ts` judges them.
@@ -125,9 +128,8 @@ function scanPageCalls(
         e.name === "OperationForm"
           ? first.pageApiOp.method.toUpperCase() !== "GET"
           : formTarget(e.name, first.pageApiOp) !== undefined;
-      if (fits) {
-        formOperands.add(first);
-      }
+      if (fits) formOperands.add(first);
+      else if (e.name === "OperationForm") formReads.add(first);
     };
     const matched = new Set<ExprIR>();
     const dropped = new Set<ExprIR>();
@@ -145,6 +147,7 @@ function scanPageCalls(
           operation: e.pageApiOp.operationId,
           resolved: e,
           ...(e.pageApiOp.bare ? { formOperand: formOperands.has(e) } : {}),
+          ...(formReads.has(e) ? { formRead: true as const } : {}),
           ...(e.pageApiOp.kind === "route" ? { linkOperand: linkOperands.has(e) } : {}),
           ...(matched.has(e) ? { matched: true as const } : {}),
           ...(dropped.has(e) ? { dropped: true as const } : {}),

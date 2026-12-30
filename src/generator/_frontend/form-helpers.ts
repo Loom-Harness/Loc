@@ -236,13 +236,28 @@ export function formSeedTs(
       (parsedTextBlank(f)
         ? '""'
         : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles));
-    const absent =
-      blankFiles && fromRecord !== null && f.prefill.from === "record" && f.prefill.mayBeAbsent;
-    return absent
-      ? `${f.name}: ${seedCtx.recordVar}.${f.name} == null ? ${zero()} : ${fromRecord}`
-      : `${f.name}: ${seed ?? zero()}`;
+    if (blankFiles && f.prefill.from === "record") {
+      if (seedCtx.recordVar !== undefined && f.prefill.mayBeAbsent)
+        return `${f.name}: ${unanswered(seedCtx.recordVar, f)} ? ${unseenTs(f)} : ${fromRecord}`;
+    }
+    if (blankFiles && f.unseen) return `${f.name}: ${unseenTs(f)}`;
+    return `${f.name}: ${seed ?? zero()}`;
   });
   return `{ ${entries.join(", ")} }`;
+}
+
+/** The condition under which `record` answers no value for `f`. */
+export function unanswered(record: string, f: FormFieldSpec): string {
+  const carried = f.prefill.from === "record" && f.prefill.carrier === true;
+  return `${record}.${f.name}${carried ? "?.value" : ""} == null`;
+}
+
+/** The seed of a required field whose stored value the form cannot show: no
+ *  value at all, in each input of a group. */
+function unseenTs(f: FormFieldSpec): string {
+  if (f.kind !== "valueObject" || f.optional) return "undefined";
+  const members = (f.children ?? []).map((c) => `${c.name}: ${unseenTs(c)}`);
+  return `{ ${members.join(", ")} }`;
 }
 
 /** The kinds whose form value is the wire zero itself. */

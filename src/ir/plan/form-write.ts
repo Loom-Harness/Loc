@@ -7,21 +7,19 @@
 // the same form as one that does not.
 
 import type {
-  AggregateIR,
-  BoundedContextIR,
   ExprIR,
+  PageApiFormSubject,
   PageApiOpIR,
   SystemIR,
   TypeIR,
   UiIR,
 } from "../types/loom-ir.js";
 import { operationCallName, routeSlot } from "../util/api-surface.js";
-import { declaresMask } from "../util/mask-of.js";
 import { commandOperation } from "../util/operation-shape.js";
-import { responseMaskPlan } from "../util/response-wire.js";
 import { walkExprDeep } from "../util/walk.js";
 import { routedWriteOf, writeAnswersNothing } from "./awaited-result.js";
 import type { E2eOperation } from "./e2e-calls.js";
+import { isErrorVariant, variantLabel } from "./form-result.js";
 
 type Declared = Pick<SystemIR, "subdomains" | "apis">;
 type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
@@ -30,15 +28,10 @@ type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }
  *  the write's fields. */
 export interface FormWrite {
   readonly write: E2eOperation;
-  /** The aggregate whose record the write names in its `id: X id`: the form
-   *  prefills from the record of it the page holds. */
-  readonly subject?: AggregateIR;
-  /** Fields the form never prefills: a masked field of `subject`.  The record
-   *  answers it `null` to a caller who may not read it, and a prefilled `null`
-   *  sent back would overwrite the stored value unseen.  It is asked for: a
-   *  record's own route requires every field, and only the update an aggregate's
-   *  module has a hook for keeps a field its body leaves out. */
-  readonly unfilled: readonly string[];
+  /** The fields that name the record the write changes: its `id: X id`, else the
+   *  ids in its path.  The form prefills from the record they name, when the page
+   *  holds it. */
+  readonly subjects: readonly PageApiFormSubject[];
 }
 
 /** The form write `op` names; undefined when it is no routed write. */
@@ -48,28 +41,16 @@ export function formWriteOf(
 ): FormWrite | undefined {
   const write = routedWriteOf(sys, op);
   if (!write) return undefined;
-  const id = write.params.find((p) => p.name === "id")?.type;
-  const target = id?.kind === "id" ? id.targetName : undefined;
-  const subject = write.context.aggregates.find((a) => a.name === target);
+  const ids = write.params.flatMap((p) =>
+    p.type.kind === "id" ? [{ param: p.name, aggregate: p.type.targetName, in: p.source }] : [],
+  );
+  const own = ids.filter((p) => p.param === "id");
   return {
     write,
-    ...(subject ? { subject } : {}),
-    unfilled: subject ? maskedNames(write.context, subject) : [],
+    subjects: (own.length > 0 ? own : ids.filter((p) => p.in === "path")).map(
+      ({ param, aggregate }) => ({ param, aggregate }),
+    ),
   };
-}
-
-/** The fields of `agg` a caller may be shown as `null`, each masked itself or
- *  holding a part with a masked field, as declared and as its response record
- *  names them. */
-function maskedNames(ctx: BoundedContextIR, agg: AggregateIR): string[] {
-  const plan = responseMaskPlan(ctx.payloads, agg, agg.parts);
-  return [
-    ...new Set([
-      ...agg.fields.filter(declaresMask).map((f) => f.name),
-      ...(plan?.fields ?? []).map((f) => f.name),
-      ...(plan?.nested ?? []).map((n) => n.name),
-    ]),
-  ];
 }
 
 /** Whether the form of `call` takes its record from the page's `:id` though the
@@ -139,9 +120,7 @@ export function unmatchedApiFormsOf(
           : routedWriteOf(sys, op)?.answer.type;
       if (result?.kind !== "union") return;
       const names = result.variants.map(variantLabel);
-      const errors = result.variants
-        .filter((v) => !(v.kind === "entity" && v.declKind === "aggregate"))
-        .map(variantLabel);
+      const errors = result.variants.filter(isErrorVariant).map(variantLabel);
       if (errors.length === 0) return;
       out.push({
         site,
@@ -168,8 +147,4 @@ function operationResult(
       for (const a of c.aggregates)
         if (a.name === aggregate) return a.operations.find((o) => o.name === operation)?.returnType;
   return undefined;
-}
-
-function variantLabel(t: TypeIR): string {
-  return "name" in t ? String(t.name) : t.kind;
 }

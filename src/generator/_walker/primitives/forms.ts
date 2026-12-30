@@ -8,6 +8,7 @@
 
 import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import { wordChoices } from "../../../ir/plan/wire-invariants.js";
+import { variantTag } from "../../../ir/stdlib/unions.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
@@ -26,6 +27,7 @@ import {
   idTargetsInFields,
   initialValuesTs,
   needsController,
+  unanswered,
 } from "../../_frontend/form-helpers.js";
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
@@ -34,10 +36,12 @@ import {
   type FormFieldSpec,
   formFieldSpec,
   operationFormSpec,
+  refusedBlanks,
 } from "../../_frontend/form-spec.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
+import { answeredType } from "../data-access.js";
 import { FIELD_ERROR_TEXT, prepareFormFieldVM } from "../form-fields-vm.js";
 import { GIVE_UP_SENTINEL, giveUp } from "../give-up.js";
 import {
@@ -94,7 +98,13 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
-import type { WalkerAggregate, WalkerHome, WalkerOperation, WalkerParam } from "../walker-model.js";
+import type {
+  WalkerAggregate,
+  WalkerField,
+  WalkerHome,
+  WalkerOperation,
+  WalkerParam,
+} from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
 import { clickedWrite, emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
@@ -173,25 +183,59 @@ export function emitOperationForm(
   );
 }
 
-/** The record a write of `aggregate` acts on, as the page holds it: the one
- *  whose own id the call gives (`o.id`), else the one read by the id it gives.
- *  A record read by another id is another record, and fills nothing. */
+/** A record in scope a form prefills from. */
+interface FormRecord {
+  /** The name that binds it. */
+  readonly name: string;
+  readonly fields: readonly WalkerField[];
+  /** The type of the record: an aggregate's response, or what a read answers. */
+  readonly type: { readonly aggregate: string } | { readonly read: string };
+}
+
+/** The record a write changes, as the page holds it: the one every id in `ids`
+ *  names.  A record read by another id is another record, and fills nothing. */
 function recordOfWrite(
   ctx: WalkContext,
-  aggregate: string,
-  id: ExprIR | undefined,
-): string | undefined {
-  const typeOf = (name: string): string | undefined =>
-    ctx.paramTypes?.get(name) ?? ctx.listRowAggregates?.get(name);
-  if (id?.kind === "member" && id.member === "id" && id.receiver.kind === "ref")
-    return typeOf(id.receiver.name) === aggregate ? id.receiver.name : undefined;
-  const given = id ? emitExpr(id, ctx) : undefined;
-  const names = [...(ctx.paramTypes ?? [])]
-    .filter(([name, agg]) => agg === aggregate && !ctx.paramNames.has(name))
-    .map(([name]) => name)
-    .filter((name) => given === undefined || ctx.recordReadIds?.get(name) === given);
-  return names.length === 1 ? names[0] : undefined;
+  ids: readonly { readonly aggregate: string; readonly id: ExprIR | undefined }[],
+): FormRecord | undefined {
+  const found = ids.map((i) => i.id && recordNamed(ctx, i.aggregate, i.id));
+  return new Set(found.map((r) => r?.name)).size === 1 ? found[0] : undefined;
 }
+
+/** The record of `aggregate` the id names: the one whose own id it is (`o.id`),
+ *  else the one read by it.  Of several, the aggregate's own response, then the
+ *  innermost. */
+function recordNamed(ctx: WalkContext, aggregate: string, id: ExprIR): FormRecord | undefined {
+  if (id.kind === "member" && id.member === "id" && id.receiver.kind === "ref") {
+    const { name, type } = id.receiver;
+    const agg = ctx.aggregatesByName.get(aggregate);
+    const of =
+      ctx.paramTypes?.get(name) ??
+      ctx.listRowAggregates?.get(name) ??
+      (type && ctx.model.answeredRecord?.(type)?.aggregate);
+    return agg && of === aggregate ? aggregateRecord(name, agg) : undefined;
+  }
+  const value = emitExpr(id, ctx);
+  const held = [...(ctx.heldRecords ?? [])].filter(
+    ([name, r]) =>
+      r.ids.some((i) => i.aggregate === aggregate && i.value === value) &&
+      ctx.lambdaParams.get(name) === r.access,
+  );
+  const own = held.filter(([, r]) => r.aggregate === aggregate);
+  const [name, record] = own.at(-1) ?? held.at(-1) ?? [];
+  if (!name || !record) return undefined;
+  return {
+    name,
+    fields: record.fields,
+    type: record.aggregate ? { aggregate: record.aggregate } : { read: record.read },
+  };
+}
+
+const aggregateRecord = (name: string, agg: WalkerAggregate): FormRecord => ({
+  name,
+  fields: agg.fields,
+  type: { aggregate: agg.name },
+});
 
 /** `DestroyForm(of: <Agg>, then?: navigate(...))` — the named-leaf
  *  confirmation form for the aggregate's CANONICAL destroy
@@ -506,7 +550,7 @@ function emitFormOfWrite(
   const id = given.get("id");
   if (api.kind === "operation") {
     const agg = ctx.aggregatesByName.get(api.aggregate);
-    const record = agg && recordOfWrite(ctx, agg.name, id);
+    const record = agg && recordOfWrite(ctx, [{ aggregate: agg.name, id: id ?? { kind: "id" } }]);
     const home = ctx.model.homeOfAggregate(api.aggregate);
     const op = agg?.operations.find((o) => o.name === api.verb && o.visibility === "public");
     if (!agg || !home || !op) {
@@ -541,9 +585,12 @@ function emitFormOfWrite(
       `OperationForm(${api.apiName}.${operand.name}): the write is not reachable from this UI`,
     );
   }
-  const { subject, unfilled } = sent.form;
-  const agg = subject === undefined ? undefined : ctx.aggregatesByName.get(subject);
-  const record = agg && id && recordOfWrite(ctx, agg.name, id);
+  const { subjects } = sent.form;
+  const agg = subjects[0] && ctx.aggregatesByName.get(subjects[0].aggregate);
+  const record = recordOfWrite(
+    ctx,
+    subjects.map((s) => ({ aggregate: s.aggregate, id: given.get(s.param) })),
+  );
   const { params } = sent;
   const base = upperFirst(api.operationId);
   return pushOperationForm(call, ctx, {
@@ -564,7 +611,6 @@ function emitFormOfWrite(
     ...(record ? { record } : {}),
     seeded: true,
     given,
-    unfilled: ["id", ...unfilled],
     write: {
       module: "../api/routes",
       slug: api.path.slice(API_BASE_PATH.length).split("/")[1] || "api",
@@ -593,14 +639,12 @@ interface OpFormTarget {
   /** The record's id, where the write is sent to it (an aggregate's operation);
    *  a routed write carries it as a field. */
   readonly idExpr?: string;
-  /** The record it opens on, as the page names it. */
-  readonly record?: string;
+  /** The record it opens on. */
+  readonly record?: FormRecord;
   /** Seed each field by its form spec, with or without a record. */
   readonly seeded?: boolean;
   /** The values the call gives. */
   readonly given?: ReadonlyMap<string, ExprIR>;
-  /** Fields never prefilled from the record. */
-  readonly unfilled?: readonly string[];
   /** A write that goes out through `src/api/routes.ts`. */
   readonly write?: OperationFormState["write"];
   /** The trigger disables on the op's `can_<op>` probe by itself. */
@@ -615,7 +659,8 @@ function pushOperationForm(
   ctx: WalkContext,
   t: OpFormTarget,
 ): string {
-  const { agg, op, home, record, write } = t;
+  const { agg, op, home, write } = t;
+  const record = t.record?.name;
   const given = new Map([...(t.given ?? [])].filter(([n]) => t.fields.some((f) => f.name === n)));
   // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
   // them without a trace.
@@ -647,7 +692,8 @@ function pushOperationForm(
   const spec = operationFormSpec(
     {
       name: agg?.name ?? "",
-      fields: record ? (agg?.fields ?? []).filter((f) => !t.unfilled?.includes(f.name)) : [],
+      fields: t.record?.fields ?? [],
+      ...(t.seeded && agg ? { stored: agg.fields } : {}),
     },
     { name: op.name, formParams: t.fields },
     env,
@@ -659,6 +705,12 @@ function pushOperationForm(
     (spec.fields.some((f) => reads.has(f.name) && f.prefill.from === "record") ||
       fieldsForHelpers.some((f) => defaultUsesThis(f.default)));
   const seedRecordVar = wantsRecord ? "record" : undefined;
+  const blanks = (
+    isReferencePair(ctx) ? refusedBlanks(spec.fields.filter((f) => reads.has(f.name))) : []
+  ).map(
+    ({ path, unless }) =>
+      `${unless ? `${unanswered("record", unless)} && ` : ""}${JSON.stringify(path)}`,
+  );
   // A page may hold several forms of one write (`setStatus(status: Approved)`
   // beside `setStatus(status: Rejected)`): each has its own dialog.
   const nth = isReferencePair(ctx)
@@ -692,7 +744,8 @@ function pushOperationForm(
   const opLabel = write
     ? routedLabel(ctx, op.name)
     : agg && opModelText(ctx, home, agg.name, op.name);
-  const apiModule = `../api/${lowerFirst(agg?.name ?? "")}`;
+  const moduleOf = (name: string): string => `../api/${lowerFirst(name)}`;
+  const apiModule = moduleOf(agg?.name ?? "");
   const module = write?.module ?? apiModule;
   addImport(ctx, module, `${op.baseName}Request`);
   if (!write) addImport(ctx, module, `use${op.baseName}`);
@@ -703,7 +756,13 @@ function pushOperationForm(
   // QueryView `data`) the shell does not import.
   const isParam = record !== undefined && ctx.paramNames.has(record);
   let recordType = `${agg?.name}Response`;
-  if (wantsRecord && !isParam) recordType = nameFrom(ctx, apiModule, recordType);
+  if (wantsRecord && !isParam && t.record) {
+    const { type } = t.record;
+    recordType =
+      "read" in type
+        ? answeredType(ctx, type.read)
+        : nameFrom(ctx, moduleOf(type.aggregate), `${type.aggregate}Response`);
+  }
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
@@ -715,9 +774,9 @@ function pushOperationForm(
   // A row is there while it is rendered; the QueryView's `data &&` guard proves
   // its record present too, but that narrowing doesn't survive into the
   // trigger's onClick closure, so the binding is non-null-asserted.
-  const isRow = record !== undefined && !ctx.paramTypes?.has(record);
+  const isRow =
+    record !== undefined && !ctx.paramTypes?.has(record) && !ctx.heldRecords?.has(record);
   const hides = given.size > 0;
-  if (hides) addImport(ctx, "../lib/form-failure", "givenFieldError");
   const state: OperationFormState = {
     kind: "operation",
     // Pack chrome the op-module TEMPLATE bakes in, resolved HERE because this
@@ -742,7 +801,17 @@ function pushOperationForm(
     triggerPrimary: true,
     ...(opLabel ? { opLabel } : {}),
     ...(wantsRecord
-      ? { recordVar: isParam || isRow ? recordExpr : `${recordExpr}!`, recordType }
+      ? {
+          recordVar: isParam || isRow ? recordExpr : `${recordExpr}!`,
+          recordType,
+          versioned: t.record?.fields.some((f) => f.name === "rowVersion") === true,
+        }
+      : {}),
+    ...(blanks.length > 0
+      ? {
+          refusedBlanks: `[${blanks.join(", ")}]`,
+          refusingBlanks: nameFrom(ctx, "../lib/zod-resolver", "refusingBlanks"),
+        }
       : {}),
     ...(recordExpr ? { record: recordExpr } : {}),
     gate: gate && { ...gate, hook: nameFrom(ctx, apiModule, gate.hook) },
@@ -751,6 +820,7 @@ function pushOperationForm(
     ...(nth > 1 ? { nth } : {}),
     ...(hides
       ? {
+          givenError: nameFrom(ctx, "../lib/form-failure", "givenFieldError"),
           given: [...given].map(([name, e]) => ({
             name,
             label: humanize(name),
@@ -816,6 +886,11 @@ function renderFormResult(
     return `${packName(ctx, "form-op-module", "sonnerToast")}.${arm.isError ? "error" : "success"}(${message});`;
   };
   const success = plan.arms.find((a) => !a.isError);
+  // A refused write throws, so what is answered is the success variant.
+  const answered = (arm: (typeof plan.arms)[number]): string => {
+    const tag = JSON.stringify(variantTag(arm.type));
+    return `(result as Extract<typeof result, { type: ${tag} }>)${arm.carried ? ".value" : ""}`;
+  };
   const caught = plan.arms
     .filter((a) => a.isError)
     .map((a) => {
@@ -828,7 +903,7 @@ function renderFormResult(
       ? {
           // The `Ok` arm reads no response: there is none.
           ...(success.ok ? {} : { onResultReadsResponse: true }),
-          onResultSuccessJs: `${success.binding ? `const ${success.binding} = result; ` : ""}${run(success)}\n                setOpen(false);`,
+          onResultSuccessJs: `${success.binding ? `const ${success.binding} = ${answered(success)}; ` : ""}${run(success)}\n                setOpen(false);`,
         }
       : {}),
     ...(caught.length > 0
@@ -1492,7 +1567,7 @@ function emitFormOfOperation(
     home,
     fields: op.formParams,
     idExpr,
-    record: instanceName,
+    record: aggregateRecord(instanceName, agg),
     autoGate: true,
   });
 }
