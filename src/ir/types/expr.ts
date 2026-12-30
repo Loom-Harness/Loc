@@ -642,7 +642,6 @@ export type RefTarget =
 
 export type CallTarget =
   | { callKind: "function" | "action" | "free" }
-  /** `context` is set where the value object is of another context. */
   | ({ callKind: "value-object-ctor" } & FromContext)
   | {
       callKind: "workflow-fn";
