@@ -206,7 +206,7 @@ async function run(mod, next) {
     const given = (await letters()).items;
     check(
       "version: after an hour it is a letter that says why, and shows its type alone",
-      given.length === 2 && given.every((l) => J(l.payload) === J({ type: l.type }) && l.error === `this app does not carry ${l.type} on the channel it came from`),
+      given.length === 2 && given.every((l) => J(l.payload) === J({ type: l.type }) && l.error === `this version of the app does not know ${l.type} on the channel it came from; deploy the newer version, or discard the letter`),
       given,
     );
     await publish(randomUUID(), late, undefined, "Orders.OrderCancelled");

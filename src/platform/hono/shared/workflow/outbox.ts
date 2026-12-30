@@ -451,6 +451,11 @@ function emitReceived(
     ),
     `};`,
     ``,
+    `/** The destinations of those envelopes, and the types of the ones that parked and are`,
+    ` *  logged: one line each, since an old version may see thousands. */`,
+    `const WAITING: ReadonlySet<string> = new ${jsGlobal("Set")}(Object.values(RECEIVED_AT).map((at) => at.destination));`,
+    `const loggedUnknown = new ${jsGlobal("Set")}<string>();`,
+    ``,
     `/** Keeps \`envelope\` as it came off the channel \`address\`, for a version of this app`,
     ` *  that carries its type there: beside this one during a deploy, or after it. */`,
     `export async function keepEnvelope(db: ${TT.Db}, address: string, envelope: ${envelope}): Promise<void> {`,
@@ -728,7 +733,18 @@ function emitRelay(
     `    async tidy() {`,
     `      await purge();`,
     `      const undelivered = await outbox((outbox) => outbox.parkUndeliverable(opts.undeliveredMs ?? ${T.RELAY}.undeliveredMs));`,
-    `      for (const message of undelivered) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...message });`,
+    ...(received === undefined
+      ? [
+          `      for (const message of undelivered) ${T.baseLogger}.warn({ event: "event_dead_lettered", ...message });`,
+        ]
+      : [
+          `      for (const message of undelivered) {`,
+          `        const unknown = message.destination !== null && WAITING.has(message.destination);`,
+          `        if (unknown && loggedUnknown.has(message.type)) continue;`,
+          `        if (unknown) loggedUnknown.add(message.type);`,
+          `        ${T.baseLogger}.warn({ event: "event_dead_lettered", ...message });`,
+          `      }`,
+        ]),
     `    },`,
     `    failed(err) {`,
     `      ${OUTBOX_RELAY_ERROR_LOG}`,

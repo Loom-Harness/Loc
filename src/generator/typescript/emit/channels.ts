@@ -1314,6 +1314,14 @@ export function renderChannelsModule(
             "/** The channels that keep an event until it is consumed. */",
             `const DURABLE_CHANNELS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(durable)});`,
             "",
+            ...(keepsUnknown
+              ? [
+                  "/** The channels and types already logged of the envelopes that wait for another",
+                  " * version: one line each, since an old version may see thousands. */",
+                  `const unknownEvents = new ${jsGlobal("Set")}<string>();`,
+                  "",
+                ]
+              : []),
           ]),
       "/** The event an envelope brings on `b`, or `null` when that channel does not",
       " * carry its type. */",
@@ -1396,13 +1404,17 @@ export function renderChannelsModule(
                   carriesOrigin
                     ? `            await ${T.runAsEventOrigin}(originOf(envelope), () => keep(b.address, envelope));`
                     : "            await keep(b.address, envelope);",
-                  "            baseLogger.warn({",
-                  '              event: "channel_consume_failed",',
-                  "              address: b.address,",
-                  "              type: envelope.type,",
-                  "              id: envelope.id,",
-                  '              error: "this version does not carry the event type on the channel; envelope kept for one that does",',
-                  "            });",
+                  "            const unknown = `${b.address} ${envelope.type}`;",
+                  "            if (!unknownEvents.has(unknown)) {",
+                  "              unknownEvents.add(unknown);",
+                  "              baseLogger.warn({",
+                  '                event: "channel_consume_failed",',
+                  "                address: b.address,",
+                  "                type: envelope.type,",
+                  "                id: envelope.id,",
+                  '                error: "this version does not carry the event type on the channel; each such envelope is kept for one that does",',
+                  "              });",
+                  "            }",
                   "            return;",
                 ]
               : [

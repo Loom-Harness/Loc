@@ -463,7 +463,7 @@ export function parkUndeliverableSql(tables: SystemTables, known: readonly Deliv
   const t = tables.ref("outbox");
   return [
     `update ${t} set dead_at = now(), last_error = case when destination is null then 'no destination'`,
-    `when kind = '${RECEIVED_KIND}' then 'this app does not carry ' || type || ' on the channel it came from'`,
+    `when kind = '${RECEIVED_KIND}' then 'this version of the app does not know ' || type || ' on the channel it came from; deploy the newer version, or discard the letter'`,
     `else 'no destination: this app has no ''' || destination || ''' for ' || type end`,
     `where id in (select d.id from ${t} d where d.dispatched_at is null and d.dead_at is null`,
     `and (d.destination is null or (not (${isOneOf(known)}) and d.occurred_at < now() - $1::int * interval '1 millisecond'))`,

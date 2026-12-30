@@ -430,10 +430,11 @@ await keep(b.address, envelope);   // a row of the outbox, to `Billing/received/
 The new version makes one row per listener of it, as if it had just come off the broker, but
 after the events that other replicas have delivered meanwhile. If no version takes it
 within the hour, it is a dead letter of the context that listens on the channel, and says
-`this app does not carry Orders.OrderCancelled on the channel it came from`. A `retry` delivers it once
-the new version runs. A version that carries the event and has no listener for it drops
+`this version of the app does not know Orders.OrderCancelled on the channel it came from; deploy the
+newer version, or discard the letter`. A `retry` delivers it once the new version runs. The log warns
+once per event type, when the first one comes and when the first one parks, not per event. A version that carries the event and has no listener for it drops
 such rows and letters, within five minutes, so they do not pile up. Until it is
-deployed, each one is a letter; deploy a service with the others even if a new event is
+deployed, each one is a letter, and [no clean-up deletes a letter](#outbox-retention-and-dead-letters); deploy a service with the others even if a new event is
 nothing to it. An event the old version does carry and no listener of it hears is gone
 when the old version takes it, as before the deploy: a new listener of an old event
 hears all of them only once the old version has stopped.
