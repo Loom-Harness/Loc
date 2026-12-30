@@ -6,7 +6,7 @@
 // backend lays the domain types of that project out in a flat, per-kind
 // namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/<context>/domain.py`,
 // a single `value-objects.ts` / `events.py` module.  Two hosted contexts that
-// each declare an `aggregate Order`, a `workflow place`, a domain service, a
+// each declare an `aggregate Order`, a `workflow place`, a projection, a domain service, a
 // handler or a payload therefore write the same output path (java / .NET refuse
 // with an emission-clobber crash) or the same module-level symbol (node /
 // python / elixir silently keep one declaration and drop the other's fields).
@@ -32,7 +32,7 @@ import { macroNameOf, type OriginRef } from "../../types/origin.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateHostedSharedRecords } from "./hosted-shared-record-checks.js";
 
-type TypeKind = "aggregate" | "workflow" | "handler" | "domain service" | "payload";
+type TypeKind = "aggregate" | "workflow" | "projection" | "handler" | "domain service" | "payload";
 
 /** A type a context sees: its kind, its name, the aggregate whose diagnostic
  *  already covers it, and whether it is a root-level record — one declaration
@@ -52,6 +52,7 @@ function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   for (const a of ctx.aggregates)
     if (!a.builtin) out.push(["aggregate", a.name, sharingHost(a, ctx)]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
+  for (const p of ctx.projections) out.push(["projection", p.name, dashboardOf(p, ctx)]);
   // The built-in parse service is reported on its own
   // (`validateHostedSharedRecords`).
   for (const s of ctx.domainServices)
@@ -83,6 +84,22 @@ function sharingHost(
     ["Share", "Shared", "Unshared"].some((suffix) => decl.name === `${a.name}${suffix}`),
   )?.name;
 }
+
+/** The aggregate whose totals or daily series the `dashboard` macro wrote `p` for, or
+ *  undefined.  It is named after the aggregate, whose diagnostic reports it. */
+function dashboardOf(
+  p: { name: string; origin?: OriginRef },
+  ctx: BoundedContextIR,
+): string | undefined {
+  if (macroNameOf(p.origin) !== "dashboard") return undefined;
+  return ctx.aggregates.find((a) => ["Totals", "PerDay"].some((s) => p.name === `${a.name}${s}`))
+    ?.name;
+}
+
+/** The projection whose list and read `handlers` named a handler or its record after
+ *  (`List<P>`, `Get<P>`), or undefined: the projection's diagnostic reports them. */
+const projectionRead = (name: string, ctx: BoundedContextIR): string | undefined =>
+  ctx.projections.find((p) => name === `List${p.name}` || name === `Get${p.name}`)?.name;
 
 /** The aggregate a contract record (`command` / `query` / `response`) is named
  *  after — `<X>Response` for an aggregate or part `X`; a `command` / `query` is
@@ -122,6 +139,10 @@ export function validateHostedTypeNames(sys: DeclaredSystemIR, diags: LoomDiagno
     for (const ctx of hosted) {
       const ctxName = ctx.name;
       for (const [kind, name, mirrors, rootLevel] of declaredTypes(ctx)) {
+        const read =
+          kind === "handler" || kind === "payload" ? projectionRead(name, ctx) : undefined;
+        const readOwner = read && firstOwner.get(`projection/${read.toLowerCase()}`)?.ctx;
+        if (readOwner !== undefined && readOwner !== ctxName) continue;
         if (mirrors !== undefined) {
           const aggOwner = firstOwner.get(`aggregate/${mirrors.toLowerCase()}`)?.ctx;
           if (aggOwner !== undefined && aggOwner !== ctxName) continue;
