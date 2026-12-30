@@ -35,7 +35,7 @@ system EsTenantMixedLog {
   storage pg { type: postgres }
   resource r1 { for: Dir, kind: state, use: pg }
   resource r2 { for: Books, kind: eventLog, use: pg }
-  deployable d { platform: __PLATFORM__ contexts: [Dir, Books] dataSources: [r1, r2] serves: A port: 4000 auth: required tenant: user.tenantId }
+  deployable d { platform: __PLATFORM__ contexts: [Dir, Books] resources: [r1, r2] serves: A port: 4000 auth: required tenant: user.tenantId }
   test e2e "an aggregate and a workflow of one log each keep to their tenant" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     let l = A.openLedger(owner: "ann")

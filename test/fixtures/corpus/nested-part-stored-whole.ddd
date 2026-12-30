@@ -26,7 +26,7 @@ system Drawings {
   deployable d {
     platform: __PLATFORM__
     contexts: [Studio]
-    dataSources: [studioState]
+    resources: [studioState]
     serves: StudioApi
     port: 4000
   }

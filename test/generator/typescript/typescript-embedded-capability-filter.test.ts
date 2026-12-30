@@ -35,7 +35,7 @@ system EmbFilter {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Wishlist: embedded } }
-  deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -118,7 +118,7 @@ system EmbTenancy {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
-  deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, auth: required, port: 4100 }
+  deployable api { platform: node, contexts: [Shop], resources: [st], serves: A, auth: required, port: 4100 }
 }
 `;
 

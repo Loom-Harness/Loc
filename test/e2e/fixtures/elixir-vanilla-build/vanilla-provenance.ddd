@@ -43,7 +43,7 @@ system Ordering {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrdersApi
     ui: Web
     port: 4000

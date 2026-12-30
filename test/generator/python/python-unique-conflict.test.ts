@@ -17,7 +17,7 @@ const UNIQUE = `
     api A has routes(of: D)
     storage primary { type: postgres }
     resource st { for: Sales, kind: state, use: primary }
-    deployable api { platform: python, contexts: [Sales], dataSources: [st], serves: A, port: 8081 }
+    deployable api { platform: python, contexts: [Sales], resources: [st], serves: A, port: 8081 }
   }
 `;
 

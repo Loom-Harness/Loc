@@ -22,7 +22,7 @@ system EsRC {
   storage pg { type: postgres }
   resource fleetState { for: Fleet, kind: state, use: pg }
   resource fleetLog { for: Fleet, kind: eventLog, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Fleet], dataSources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Fleet], resources: [fleetState, fleetLog], serves: FleetApi, port: 4000 }
 }
 
 language Domain {

@@ -101,7 +101,7 @@ ${opts.e2eTest}
     deployable d {
       platform: node
       contexts: [Work]
-      dataSources: [workState]
+      resources: [workState]
       serves: WorkApi
       port: 4000
     }

@@ -15,7 +15,7 @@ const model = (extra: string, blocks: string) =>
   }
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: none, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: none, port: 3000 }
 }
 ${blocks}
 `);

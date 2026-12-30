@@ -33,7 +33,7 @@ system ResourceMailerSes {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState, sesMail]
+    resources: [billingState, sesMail]
     serves: A
     port: 4000
   }

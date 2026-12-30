@@ -37,7 +37,7 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   resource files { for: Billing, kind: objectStore, use: blobs }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st, mail, files], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Billing], resources: [st, mail, files], serves: A, port: 4000 }
 }`;
 
 const hints = async (src: string, code: string) =>
@@ -85,7 +85,7 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   resource files { for: Billing, kind: objectStore, use: blobs }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st, mail, files], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Billing], resources: [st, mail, files], serves: A, port: 4000 }
 }`;
 
   it("names an effect in a transactional workflow's create, not a read", async () => {
@@ -224,8 +224,8 @@ system S {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable ordersSvc { platform: node, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
-  deployable shippingSvc { platform: node, contexts: [Shipping], dataSources: [shippingState, orders], port: 4001, serves: none
+  deployable ordersSvc { platform: node, contexts: [Orders], resources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable shippingSvc { platform: node, contexts: [Shipping], resources: [shippingState, orders], port: 4001, serves: none
 }
 }`,
       CODE,
@@ -259,7 +259,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
 
 const LOOP = `for x in Item.all(Any, page: { offset: 0, limit: 50 }) { x.take() }`;

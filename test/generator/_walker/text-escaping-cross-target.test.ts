@@ -259,7 +259,7 @@ const frontendSystem = (framework: string): string =>
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: none }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
 `);
@@ -279,7 +279,7 @@ const phoenixSystem = (): string =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: elixir design: coreComponents, contexts: [C], resources: [cState], serves: DemoApi,
       ui: Web, port: 4000
     }
   }
@@ -389,7 +389,7 @@ describe("attribute-escaping — quotes in testid / label attributes (F3)", () =
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+      deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: none }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
     }
   `);
@@ -451,7 +451,7 @@ describe("style-attribute merging — pack base declarations + author style (F2)
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none }
+      deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: none }
       deployable web { platform: web, targets: api, ui: Web, port: 3001, design: ${design} }
     }
   `);

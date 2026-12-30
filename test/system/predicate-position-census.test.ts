@@ -157,7 +157,7 @@ ${bodyFor(position, shapes)}
   deployable api {
     platform: ${platformSource(ADAPTERS[adapter])}
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: OrdersApi
     port: 8080
   }

@@ -38,7 +38,7 @@ system Shop {
   }
   storage loomDb { type: postgres }
   resource itemsState { for: Items, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Items], dataSources: [itemsState], serves: ShopApi, port: 3000 }
+  deployable api { platform: node, contexts: [Items], resources: [itemsState], serves: ShopApi, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
 }`);
 

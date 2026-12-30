@@ -33,7 +33,7 @@ system ServerDefaultsScaffolded {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
     auth: required

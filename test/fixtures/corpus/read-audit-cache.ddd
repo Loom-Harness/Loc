@@ -30,7 +30,7 @@ system ReadAuditCache {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [state, cached]
+    resources: [state, cached]
     serves: ShopApi
     port: 4000
     auth: required

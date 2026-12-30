@@ -39,7 +39,7 @@ const sys = (agg: string, repo: string, extra = "") => `
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource ordState { for: Ordering, kind: state, use: primarySql }
-    deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+    deployable api { platform: node  contexts: [Ordering]  resources: [ordState]  serves: SalesApi  port: 3001 }
   }
 `;
 
@@ -93,7 +93,7 @@ describe("loom.index-suggestion", () => {
         api SalesApi has routes(of: Sales)
         storage primarySql { type: postgres }
         resource ordState { for: Ordering, kind: state, use: primarySql, index: [Customer.status] }
-        deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+        deployable api { platform: node  contexts: [Ordering]  resources: [ordState]  serves: SalesApi  port: 3001 }
       }`,
       { validate: false },
     );
@@ -143,7 +143,7 @@ describe("loom.index-suggestion", () => {
         api BillingApi has routes(of: Billing)
         storage primarySql { type: postgres }
         resource acctState { for: Accounts, kind: state, use: primarySql }
-        deployable api { platform: node  contexts: [Accounts]  dataSources: [acctState]  serves: BillingApi  port: 3001 }
+        deployable api { platform: node  contexts: [Accounts]  resources: [acctState]  serves: BillingApi  port: 3001 }
       }`);
     expect(d.some((x) => x.message.includes("tenantId") || x.message.includes("tenant_id"))).toBe(
       false,
@@ -175,7 +175,7 @@ const CATALOG = (members: string) => `
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     resource catState { for: Catalog, kind: state, use: primarySql }
-    deployable api { platform: node  contexts: [Catalog]  dataSources: [catState]  serves: SalesApi  port: 3001 }
+    deployable api { platform: node  contexts: [Catalog]  resources: [catState]  serves: SalesApi  port: 3001 }
   }
 `;
 
@@ -211,7 +211,7 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
         api SalesApi has routes(of: Sales)
         storage primarySql { type: postgres }
         resource catState { for: Catalog, kind: state, use: primarySql }
-        deployable api { platform: node  contexts: [Catalog]  dataSources: [catState]  serves: SalesApi  port: 3001 }
+        deployable api { platform: node  contexts: [Catalog]  resources: [catState]  serves: SalesApi  port: 3001 }
       }`,
       { validate: false },
     );

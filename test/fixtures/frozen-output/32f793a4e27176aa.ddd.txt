@@ -21,7 +21,7 @@ system ShopSystem {
   deployable shop {
     platform: dotnet
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: [ShopApi]
   }
 }

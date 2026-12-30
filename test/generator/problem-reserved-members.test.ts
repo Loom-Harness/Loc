@@ -26,7 +26,7 @@ system RM {
   deployable d {
     platform: node
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

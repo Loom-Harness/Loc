@@ -1110,7 +1110,7 @@ describe("buildMigrations — workflow saga tables land in the context schema", 
   }
 } } api A has routes(of: M) storage pg { type: postgres }
   ${bind}
-  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "dataSources: [ordState] " : ""}port: 3000 } }`;
+  deployable api { platform: node contexts: [Ord] serves: A ${bind ? "resources: [ordState] " : ""}port: 3000 } }`;
 
   it("stamps the context schema on both saga tables (default snake(ctx))", async () => {
     const tables = await sagaSchemas(src("resource ordState { for: Ord, kind: state, use: pg }"));
@@ -1292,7 +1292,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource cartsState { for: Orders, kind: state, use: pg,  shape: { Cart: document } }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [cartsState], port: 5000, serves: none
+  deployable api { platform: dotnet, contexts: [Orders], resources: [cartsState], port: 5000, serves: none
 }
 }
 `),
@@ -1369,7 +1369,7 @@ system Shop {
   resource billingState { for: Billing, kind: state, use: pg, schema: "billing" }
   deployable api {
     platform: node, contexts: [Sales, Billing],
-    dataSources: [salesState, billingState], port: 3000, serves: none
+    resources: [salesState, billingState], port: 3000, serves: none
 }
 }
 `),
@@ -2350,7 +2350,7 @@ system Tally {
   storage pg { type: postgres }
   resource coreLog { for: Core, kind: eventLog, use: pg }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Core], dataSources: [coreLog, coreState], port: 4000, serves: none
+  deployable api { platform: node, contexts: [Core], resources: [coreLog, coreState], port: 4000, serves: none
 }
 }`;
     const oldLoom = await buildLoomModel(withPlurals(ES("Counter")));

@@ -68,7 +68,7 @@ system OutboxSys {
   deployable api {
     platform: python
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 8000
   }

@@ -100,7 +100,7 @@ system Helpdesk {
   deployable api {
     platform: dotnet
     contexts: [Support]
-    dataSources: [ticketsState]
+    resources: [ticketsState]
     port: 8080
     auth: required
     serves: SupportApi

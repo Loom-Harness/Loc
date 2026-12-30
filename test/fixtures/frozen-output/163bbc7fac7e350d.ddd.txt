@@ -26,7 +26,7 @@ system Cover {
     platform: elixir
     design: coreComponents
     contexts: [Policies]
-    dataSources: [polState]
+    resources: [polState]
     port: 4000
   serves: none
   }
@@ -34,7 +34,7 @@ system Cover {
     platform: elixir
     design: coreComponents
     contexts: [Claims]
-    dataSources: [clmState]
+    resources: [clmState]
     port: 4001
   serves: none
   }

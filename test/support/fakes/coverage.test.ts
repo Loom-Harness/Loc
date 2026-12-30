@@ -69,7 +69,7 @@ function refusalProbe(sourceType: string, kind: string): string {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [cState, cProbe]
+    resources: [cState, cProbe]
     serves: A
     port: 4000
   }

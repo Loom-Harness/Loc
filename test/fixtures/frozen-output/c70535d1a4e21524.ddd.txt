@@ -77,7 +77,7 @@ system HandlerAggregateOps {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: SalesApi
     port: 4000
   }

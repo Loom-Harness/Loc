@@ -64,7 +64,7 @@ system HeexUnresolved {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [s]
+    resources: [s]
     ui: WebApp
     port: 4000
     serves: none

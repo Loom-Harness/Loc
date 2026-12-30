@@ -46,7 +46,7 @@ system S {
   api A has routes(of: D) { httpStatus TooFew -> 422 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform}, ${platform === "elixir" ? "design: coreComponents, " : ""}contexts: [C], dataSources: [st], serves: A, port: 4000, auth: required }
+  deployable d { platform: ${platform}, ${platform === "elixir" ? "design: coreComponents, " : ""}contexts: [C], resources: [st], serves: A, port: 4000, auth: required }
 }
 language Domain { term Order { plural: Orders } term Other { plural: Others } }`;
 

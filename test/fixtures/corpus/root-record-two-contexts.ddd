@@ -32,7 +32,7 @@ system RootRecordTwoContexts {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, Stock]
-    dataSources: [salesState, stockState]
+    resources: [salesState, stockState]
     serves: ShopApi
     port: 4000
   }

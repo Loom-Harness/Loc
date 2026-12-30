@@ -37,7 +37,7 @@ system Crm {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: CrmApi
     port: 3000
   }

@@ -42,7 +42,7 @@ system FileStore {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Attachments]
-    dataSources: [docsState, docsFiles]
+    resources: [docsState, docsFiles]
     serves: DocsApi
     port: 4000
   }

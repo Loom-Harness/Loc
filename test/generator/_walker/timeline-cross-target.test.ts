@@ -48,7 +48,7 @@ const timelineSystem = (frontend: string): string => `
     storage primary { type: postgres }
     resource orderingState { for: Ordering, kind: state, use: primary }
     deployable api {
-      platform: ${platformSource(frontend === "elixir" ? "elixir" : "node")}, contexts: [Ordering], dataSources: [orderingState], port: 3000
+      platform: ${platformSource(frontend === "elixir" ? "elixir" : "node")}, contexts: [Ordering], resources: [orderingState], port: 3000
       ${frontend === "elixir" ? "ui: Web" : ""}, serves: none
     }
     ${

@@ -29,7 +29,7 @@ system Shop {
   resource st { for: Products, kind: state, use: primary }
   api ShopApi has routes(of: Catalog)
   ui Storefront has pages(of: [ShopApi]), home { }
-  deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Products] serves: ShopApi resources: [st] port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: Storefront { ShopApi: api } port: 3000 }
 }
 language Domain { term Product { plural: Products } }
@@ -145,7 +145,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Products, kind: state, use: primary }
   api ShopApi has routes(of: Catalog)
-  deployable api { platform: java contexts: [Products] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: java contexts: [Products] serves: ShopApi resources: [st] port: 8080 }
 }
 language Domain { term Product { plural: Products } }
 `;
@@ -236,9 +236,9 @@ system Acme {
   resource ordersState { for: Orders, kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable salesApi { platform: node contexts: [Orders] dataSources: [ordersState] channels: [lifecycleBus] port: 3000   serves: none
+  deployable salesApi { platform: node contexts: [Orders] resources: [ordersState] channels: [lifecycleBus] port: 3000   serves: none
 }
-  deployable shipApi  { platform: node contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] port: 3001   serves: none
+  deployable shipApi  { platform: node contexts: [Shipping] resources: [shippingState] channels: [lifecycleBus] port: 3001   serves: none
 }
 }
 language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfil { plural: Fulfils } }
@@ -404,7 +404,7 @@ system Shop {
   resource st { for: Products, kind: state, use: primary }
   resource pc { for: Products, kind: cache, use: hot }
   api ShopApi has routes(of: Catalog)
-  deployable api { platform: node contexts: [Products] serves: ShopApi dataSources: [st, pc] port: 8080 }
+  deployable api { platform: node contexts: [Products] serves: ShopApi resources: [st, pc] port: 8080 }
 }
 language Domain { term Product { plural: Products } }
 `);

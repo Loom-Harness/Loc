@@ -68,7 +68,7 @@ system ProjectionCrossContextScope {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders, Reports, Accounts]
-    dataSources: [ordersState, accountsState]
+    resources: [ordersState, accountsState]
     serves: SalesApi
     port: 4000
     auth: required

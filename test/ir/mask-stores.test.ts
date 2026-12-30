@@ -713,7 +713,7 @@ describe("an event whose name another context declares too", () => {
       api CoreApi has routes(of: Core)
       storage pg { type: postgres }
       resource log { for: Src, kind: eventLog, use: pg }
-      deployable d { platform: node contexts: [Src] dataSources: [log] serves: CoreApi port: 4000 auth: required }
+      deployable d { platform: node contexts: [Src] resources: [log] serves: CoreApi port: 4000 auth: required }
     }`);
     expect(errors).toEqual([]);
     return validateLoomModel(toLoomModel(ast))

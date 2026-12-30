@@ -63,7 +63,7 @@ system S {
   api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
+  deployable api { platform: node contexts: [Work] resources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`;
 }
 
@@ -133,7 +133,7 @@ system S {
   api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
+  deployable api { platform: node contexts: [Work] resources: [st] serves: Api port: 3000 auth: required tenant: user.orgId }
 }`);
     expect(errors).toEqual([]);
     expect(bypass).toEqual([]);
@@ -149,7 +149,7 @@ system S {
   api Api has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
-  deployable api { platform: node contexts: [Work] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: node contexts: [Work] resources: [st] serves: Api port: 3000 }
 }`);
     expect(errors).toEqual([]);
     expect(bypass).toEqual([]);

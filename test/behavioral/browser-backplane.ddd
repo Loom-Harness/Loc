@@ -62,7 +62,7 @@ system BrowserBackplane {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [liveBus]
     serves: OrdersApi
     port: 4000

@@ -408,7 +408,7 @@ const phoenixSystem = (t: Target, body: string, state: string): string =>
     storage loomDb { type: postgres }
     resource catState { for: Cat, kind: state, use: loomDb }
     deployable phoenixApp {
-      platform: elixir, contexts: [Cat], dataSources: [catState], serves: ShopApi,
+      platform: elixir, contexts: [Cat], resources: [catState], serves: ShopApi,
       design: "${t.pack}", ui: WebApp, port: 4000
     }
   }
@@ -443,7 +443,7 @@ const system = (t: Target, body: string, state: string): string =>
         body: ${body}
       }
     }
-    deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+    deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${t.platform}
       ${t.pack ? `design: "${t.pack}"` : designClauseFor(t.platform)}

@@ -38,7 +38,7 @@ system S { subdomain D { context C has handlers {
 }}
 api X has routes(of: D)  storage pg { type: postgres }
 resource r { for: C, kind: state, use: pg }
-deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [r]  serves: X  port: 4000 }
+deployable d { platform: ${platformSource(platform)}  contexts: [C]  resources: [r]  serves: X  port: 4000 }
 }`;
 
 async function gen(platform: string, ext: string): Promise<string> {

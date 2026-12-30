@@ -46,7 +46,7 @@ const pageWith = (body: string) =>
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none
 }
   deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: shadcn }
 }`);
@@ -245,7 +245,7 @@ describe("F10 — no ComputedScopes warning on an unresolved reference", () => {
          ui WebApp has pages(of: [SubApi]), home { }
          storage pg { type: postgres }
          resource st { for: C, kind: state, use: pg }
-         deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none
+         deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none
 }
          deployable web { platform: web, targets: api, ui: WebApp { SubApi: api }, port: 3001, design: shadcn }
        }`,

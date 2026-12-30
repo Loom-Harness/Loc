@@ -17,7 +17,7 @@
     api A has routes(of: D)
     storage pg { type: postgres }
     resource cState { for: C, kind: state, use: pg }
-    deployable d { platform: dotnet  contexts: [C]  dataSources: [cState]  serves: A  port: 3000 }
+    deployable d { platform: dotnet  contexts: [C]  resources: [cState]  serves: A  port: 3000 }
   }
 
 language Domain {

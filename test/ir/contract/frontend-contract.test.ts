@@ -106,8 +106,8 @@ describe("Frontend Contract", () => {
         storage primary { type: postgres }
         resource o { for: Ordering, kind: state, use: primary }
         resource s { for: Stock, kind: state, use: primary }
-        deployable api { platform: node contexts: [Ordering] dataSources: [o] serves: SalesApi port: 8080 }
-        deployable stock { platform: node contexts: [Stock] dataSources: [s] serves: StockApi port: 8081 }
+        deployable api { platform: node contexts: [Ordering] resources: [o] serves: SalesApi port: 8080 }
+        deployable stock { platform: node contexts: [Stock] resources: [s] serves: StockApi port: 8081 }
         deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
       }`,
       { validate: true },

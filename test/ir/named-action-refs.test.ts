@@ -73,7 +73,7 @@ const withApi = (
     }
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CApi, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: CApi, port: 3000 }
     deployable web {
       platform: web
       design: mantine
@@ -276,7 +276,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
         }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cState], serves: CApi, port: 3000 }
         deployable web {
           platform: web
           design: mantine
@@ -311,7 +311,7 @@ describe("loom.missing-effect-marker (async-actions-and-effects.md Stage 2b)", (
         }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cState], serves: CApi, port: 3000 }
         deployable web {
           platform: web
           design: mantine
@@ -431,7 +431,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
         }
         storage p { type: postgres }
         resource cs { for: C, kind: state, use: p }
-        deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cs], serves: CApi, port: 3000 }
         deployable web { platform: web design: mantine  targets: api  ui: WebApp { CApi: api }  port: 3001 }
       }
     `);
@@ -458,7 +458,7 @@ describe("loom.effect-in-lambda (fable-elmish-frontend.md §8)", () => {
         }
         storage p { type: postgres }
         resource cs { for: C, kind: state, use: p }
-        deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cs], serves: CApi, port: 3000 }
         deployable web { platform: web design: mantine  targets: api  ui: WebApp { CApi: api }  port: 3001 }
       }
     `);

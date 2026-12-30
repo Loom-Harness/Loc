@@ -41,7 +41,7 @@ system Acme {
   deployable api {
     ${deployable}
     contexts: [S]
-    dataSources: [sState]
+    resources: [sState]
     serves: SalesApi
     port: 8080
   }

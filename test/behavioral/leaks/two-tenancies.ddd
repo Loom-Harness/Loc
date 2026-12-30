@@ -87,7 +87,7 @@ system LeakTwoTenancies {
   deployable clinics {
     platform: node
     contexts: [ClinicDirectory, ClinicPeople, Visits]
-    dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]
+    resources: [clinicDirectoryState, clinicPeopleState, visitsState]
     serves: ClinicApi
     port: 4000
     auth: required
@@ -96,7 +96,7 @@ system LeakTwoTenancies {
   deployable labs {
     platform: node
     contexts: [LabDirectory, Samples]
-    dataSources: [labDirectoryState, samplesState]
+    resources: [labDirectoryState, samplesState]
     serves: LabApi
     port: 4001
     auth: required
@@ -105,7 +105,7 @@ system LeakTwoTenancies {
   deployable reference {
     platform: node
     contexts: [Geo]
-    dataSources: [geoState]
+    resources: [geoState]
     serves: GeoApi
     port: 4002
     auth: required

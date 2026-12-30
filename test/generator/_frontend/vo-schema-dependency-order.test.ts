@@ -35,7 +35,7 @@ system ZO {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   api SApi has routes(of: S)
-  deployable api  { platform: node,   contexts: [C], dataSources: [st], port: 3000, serves: SApi }
+  deployable api  { platform: node,   contexts: [C], resources: [st], port: 3000, serves: SApi }
   deployable web  { platform: web design: shadcn,  targets: api, ui: U { SApi: api },  port: 3001 }
   deployable webV { platform: web design: vuetify,    targets: api, ui: UV, port: 3002 }
   deployable webS { platform: web design: shadcnSvelte, targets: api, ui: US, port: 3003 }
@@ -98,7 +98,7 @@ system FeEnum {
   resource s2 { for: Consumer, kind: state, use: primary }
   api S2Api has routes(of: S2)
   api S1Api has routes(of: S1)
-  deployable api { platform: node, contexts: [Owner, Consumer], dataSources: [s1, s2], port: 3000, serves: [S1Api, S2Api]
+  deployable api { platform: node, contexts: [Owner, Consumer], resources: [s1, s2], port: 3000, serves: [S1Api, S2Api]
 }
   deployable web { platform: web design: shadcn, targets: api, ui: U { S2Api: api, S1Api: api }, port: 3001 }
 }

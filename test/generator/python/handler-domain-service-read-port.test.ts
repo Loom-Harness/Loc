@@ -83,7 +83,7 @@ system RP {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: python, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 `;
 

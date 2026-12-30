@@ -40,7 +40,7 @@ system DurationUnits {
   deployable d {
     platform: __PLATFORM__
     contexts: [Stays]
-    dataSources: [staysState]
+    resources: [staysState]
     serves: StaysApi
     port: 4000
   }

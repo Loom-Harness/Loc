@@ -71,14 +71,14 @@ system TabArg {
 const hostedSys = (framework: string) =>
   sys(
     framework,
-    `deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+    `deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }`,
   );
 
 const heexSys = () =>
   sys(
     "phoenixLiveView",
-    `deployable api { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }`,
+    `deployable api { platform: elixir design: coreComponents contexts: [Ops] resources: [st] serves: OpsApi ui: App port: 4400 }`,
   );
 
 const HOME_FILE =

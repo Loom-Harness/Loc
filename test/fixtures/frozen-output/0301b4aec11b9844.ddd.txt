@@ -50,7 +50,7 @@ system Sales {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
     auth: required

@@ -72,7 +72,7 @@ const SRC = (persistence: string) => `
     deployable d {
       platform: ${platformSource(persistence)}
       contexts: [C, A]
-      dataSources: [cState, aState]
+      resources: [cState, aState]
       serves: Api
       port: 3000
       auth: required tenant: user.tenantId

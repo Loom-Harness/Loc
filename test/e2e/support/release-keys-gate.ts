@@ -57,7 +57,7 @@ system S {
   }
   storage pg { type: postgres }
   ${names.map((n) => `resource ${lower(n)} { for: ${n}, kind: state, use: pg${n === "A" && documents ? `, shape: { ${documents}: document }` : ""} }`).join("\n  ")}
-  deployable d { platform: node, contexts: [${names.join(", ")}], dataSources: [${names.map(lower).join(", ")}], port: 3000, serves: none }
+  deployable d { platform: node, contexts: [${names.join(", ")}], resources: [${names.map(lower).join(", ")}], port: 3000, serves: none }
 }
 ${block}
 `;

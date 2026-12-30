@@ -1837,7 +1837,7 @@ system Shop {
       body: Button { "+", onClick: bump }
     }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
 }
 ```

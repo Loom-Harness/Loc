@@ -426,10 +426,10 @@ function systemFor(cell: Cell, probes: readonly string[]): string {
   const deployables =
     cell.platform === "elixir"
       ? `deployable phoenixApp {
-      platform: elixir, contexts: [C], dataSources: [st, fs], serves: ShopApi,
+      platform: elixir, contexts: [C], resources: [st, fs], serves: ShopApi,
       design: "${cell.pack}", ui: Web, port: 4000
     }`
-      : `deployable api { platform: node contexts: [C] dataSources: [st, fs] serves: ShopApi port: 3000 }
+      : `deployable api { platform: node contexts: [C] resources: [st, fs] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${cell.platform}
       ${cell.pack ? `design: "${cell.pack}"` : designClauseFor(cell.platform)}

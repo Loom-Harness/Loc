@@ -35,7 +35,7 @@ system S {
   api A has routes(of: M)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: node contexts: [Orders] resources: [st] serves: A port: 3000 }
 }`;
 
 describe("node boot folds projections on every dispatch path", () => {

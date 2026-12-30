@@ -29,7 +29,7 @@ system DeleteWriteGateScaffolded {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: SalesApi
     port: 4000
     auth: required

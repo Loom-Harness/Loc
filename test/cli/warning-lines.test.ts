@@ -76,7 +76,7 @@ ${aggs
   api A has routes(of: D)
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
-  deployable d { platform: node contexts: [Desk] dataSources: [deskState] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [Desk] resources: [deskState] serves: A port: 4000 auth: required }
 }
 `;
 

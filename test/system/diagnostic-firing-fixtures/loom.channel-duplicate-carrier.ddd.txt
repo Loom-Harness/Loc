@@ -25,7 +25,7 @@ system D {
   channelSource a { for: A, use: bus }
   channelSource b { for: B, use: k }
   channelSource c { for: C, use: bus }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [s1], serves: X, port: 4000 }
-  deployable bill { platform: node, contexts: [Billing], dataSources: [s2], port: 4001, serves: none, channels: [a, b] }
-  deployable idle { platform: node, contexts: [Billing], dataSources: [s2], port: 4002, serves: none, channels: [c, a] }
+  deployable sales { platform: node, contexts: [Sales], resources: [s1], serves: X, port: 4000 }
+  deployable bill { platform: node, contexts: [Billing], resources: [s2], port: 4001, serves: none, channels: [a, b] }
+  deployable idle { platform: node, contexts: [Billing], resources: [s2], port: 4002, serves: none, channels: [c, a] }
 }

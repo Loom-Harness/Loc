@@ -28,7 +28,7 @@ const SRC = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 `;
 
@@ -61,7 +61,7 @@ describe("handlers — the unpaged list of a non-relational aggregate", () => {
     const src = SRC.replace(
       "resource st { for: Ordering, kind: state, use: pg }",
       "resource st { for: Ordering, kind: state, use: pg }\n    resource ev { for: Ordering, kind: eventLog, use: pg }",
-    ).replace("dataSources: [st]", "dataSources: [st, ev]");
+    ).replace("resources: [st]", "resources: [st, ev]");
     const { errors } = await parseString(withPlurals(src));
     expect(errors).toEqual([]);
     const files = await generateSystemFiles(withPlurals(src));

@@ -82,7 +82,7 @@ system RoutedDecl {
   }
   storage pg { type: postgres }
   resource st { for: R, kind: state, use: pg }
-  deployable api { platform: node, contexts: [R], dataSources: [st], serves: RApi, port: 4000 }
+  deployable api { platform: node, contexts: [R], resources: [st], serves: RApi, port: 4000 }
 }
 `;
 

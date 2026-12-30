@@ -28,7 +28,7 @@ system Probe {
   deployable api {
     platform: dotnet
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 5000
   }

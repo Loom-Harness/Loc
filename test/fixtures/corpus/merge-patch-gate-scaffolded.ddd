@@ -43,7 +43,7 @@ system MergePatchGateScaffolded {
     platform: __PLATFORM__
     contexts: [Ledger]
     serves: LedgerApi
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     port: 4000
     auth: required
   }

@@ -20,7 +20,7 @@ system Shop {
   deployable api {
     platform: java
     contexts: [People]
-    dataSources: [peopleState]
+    resources: [peopleState]
     serves: PeopleApi
     port: 8081
   }

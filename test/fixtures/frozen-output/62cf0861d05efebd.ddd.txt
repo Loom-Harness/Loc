@@ -19,7 +19,7 @@ system Shop {
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Orders] serves: SalesApi resources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: angular
     page Home { route: "/" body: Heading { "WebApp", level: 1 } }

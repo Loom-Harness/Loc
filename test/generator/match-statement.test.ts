@@ -71,7 +71,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], resources: [st], serves: A, port: 4000 }
 }
 `;
 
@@ -261,7 +261,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: elixir design: coreComponents, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Sales], resources: [st], serves: A, port: 4000 }
 }
 `;
 

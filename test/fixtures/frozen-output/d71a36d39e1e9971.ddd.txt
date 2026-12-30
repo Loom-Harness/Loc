@@ -79,7 +79,7 @@ system Ports {
   deployable d {
     platform: python
     contexts: [Docking]
-    dataSources: [dockingState]
+    resources: [dockingState]
     serves: DockingApi
     port: 4000
   }

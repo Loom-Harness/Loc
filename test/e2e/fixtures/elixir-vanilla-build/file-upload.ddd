@@ -26,7 +26,7 @@ system FileUploadSys {
     platform: elixir
     design: coreComponents
     contexts: [Docs]
-    dataSources: [docState, docFiles]
+    resources: [docState, docFiles]
     serves: DocsApi
     port: 4000
   }

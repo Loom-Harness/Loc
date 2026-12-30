@@ -19,7 +19,7 @@ system EmbOpt {
   deployable d {
     platform: java
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

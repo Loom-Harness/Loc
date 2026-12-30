@@ -28,7 +28,7 @@ system Fleet {
     auth: required
     tenant: user.tenantId
     contexts: [Fleet, Registry]
-    dataSources: [st, rt]
+    resources: [st, rt]
     serves: A
     port: 4000
   }

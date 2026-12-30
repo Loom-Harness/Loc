@@ -19,7 +19,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 }
   ui WebApp {
     page Statuses { route: "/"  body: Stack { Badge { "Open" }, Badge { "Closed" } } }
   }

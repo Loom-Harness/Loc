@@ -61,7 +61,7 @@ system Tenancy {
   deployable api {
     platform: node
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 4000
     auth: required

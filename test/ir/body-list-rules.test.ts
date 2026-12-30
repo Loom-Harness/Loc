@@ -22,7 +22,7 @@ system S {
   resource st { for: Billing, kind: state, use: pg }
   resource mail { for: Billing, kind: mailer, use: box }
   resource files { for: Billing, kind: objectStore, use: blobs }
-  deployable d { platform: node, contexts: [Billing], dataSources: [st, mail, files], serves: A, port: 4000, auth: required, tenant: user.tenantId }
+  deployable d { platform: node, contexts: [Billing], resources: [st, mail, files], serves: A, port: 4000, auth: required, tenant: user.tenantId }
 }
 language Domain {
   term Org { plural: Orgs } term Account { plural: Accounts } term Order { plural: Orders }
@@ -99,8 +99,8 @@ system S {
   resource ordersState { for: Orders, kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable ordersSvc { platform: node, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
-  deployable shippingSvc { platform: node, contexts: [Shipping], dataSources: [shippingState, orders], serves: ShippingApi, port: 4001 }
+  deployable ordersSvc { platform: node, contexts: [Orders], resources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable shippingSvc { platform: node, contexts: [Shipping], resources: [shippingState, orders], serves: ShippingApi, port: 4001 }
 }
 language Domain {
   term Order { plural: Orders } term Shipment { plural: Shipments } term Keep { plural: Keeps }

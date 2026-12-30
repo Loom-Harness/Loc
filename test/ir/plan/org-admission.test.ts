@@ -40,7 +40,7 @@ system S {
   deployable d {
     platform: node
     contexts: [${o.hosts ?? "People"}]
-    dataSources: [${o.hosts === "Other" ? "b" : "a"}]
+    resources: [${o.hosts === "Other" ? "b" : "a"}]
     serves: A
     port: 4000
     auth: required

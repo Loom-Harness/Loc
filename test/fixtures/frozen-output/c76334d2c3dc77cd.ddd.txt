@@ -37,7 +37,7 @@ system DivProbe {
   deployable svc {
     platform: python
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: DivApi
     port: 4000
   }

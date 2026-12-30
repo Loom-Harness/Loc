@@ -33,7 +33,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
   ui WebApp {
     page Secret {
       route: "/secret"
@@ -151,7 +151,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: Support)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
   ui WebApp has pages(of: [SupportApi]), home { }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { SupportApi: api } port: 3001${authUi ? " auth: ui" : ""} }
 }

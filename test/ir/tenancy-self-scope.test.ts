@@ -260,7 +260,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
         deployable d {
           platform: node
           contexts: [Accounts]
-          dataSources: [accountsState]
+          resources: [accountsState]
           serves: BillingApi
           port: 4000
           tenant: user.tenantId

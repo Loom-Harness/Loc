@@ -35,14 +35,14 @@ system ApiCallSteps {
   deployable ordersSvc {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }
   deployable shippingSvc {
     platform: node
     contexts: [Shipping]
-    dataSources: [shippingState, orders]
+    resources: [shippingState, orders]
     serves: ShippingApi
     port: 4001
   }

@@ -22,7 +22,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 4000 }
   deployable web { platform: web targets: api ui: App { Api: api } design: shadcn port: 3000 }
 }
 language Domain { term Order { plural: Orders } }

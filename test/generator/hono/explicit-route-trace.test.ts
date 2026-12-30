@@ -18,7 +18,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  deployable d { platform: node contexts: [Ordering] dataSources: [orderingState] serves: ShopApi port: 3000 }
+  deployable d { platform: node contexts: [Ordering] resources: [orderingState] serves: ShopApi port: 3000 }
 }`;
 
 function routesOf(files: Map<string, string>): string {

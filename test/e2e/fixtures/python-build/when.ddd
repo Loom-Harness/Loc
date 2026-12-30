@@ -31,7 +31,7 @@ system WhenSys {
   deployable api {
     platform: python
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8000
   }

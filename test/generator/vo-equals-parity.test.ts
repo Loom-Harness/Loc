@@ -54,7 +54,7 @@ function systemFor(platform: Backend, extraVoMembers = ""): string {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Docking]
-    dataSources: [dockingState]
+    resources: [dockingState]
     serves: DockingApi
     port: 4000
   }

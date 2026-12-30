@@ -12,7 +12,7 @@ system S {
   api NotesApi has routes(of: Notes)
   storage db { type: postgres }
   resource notesState { for: NotesCtx, kind: state, use: db }
-  deployable api { platform: node  contexts: [NotesCtx]  dataSources: [notesState]  serves: NotesApi  port: 3000 }
+  deployable api { platform: node  contexts: [NotesCtx]  resources: [notesState]  serves: NotesApi  port: 3000 }
   ui Web {
     page Home {
       route: "/"

@@ -344,7 +344,7 @@ const SYSTEM = (design: string, heading: string) =>
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }
@@ -407,7 +407,7 @@ describe("pack-declared chrome — catalogs and emission", () => {
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }

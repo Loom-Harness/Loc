@@ -78,7 +78,7 @@ const model = (criterionBody: string, platform = "dotnet"): string => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Fleet]
-      dataSources: [fleetState]
+      resources: [fleetState]
       port: 8080
     serves: none
     }
@@ -140,7 +140,7 @@ describe(".NET TPH × capability filter", () => {
         deployable api {
           platform: dotnet
           contexts: [Fleet]
-          dataSources: [fleetState]
+          resources: [fleetState]
           port: 8080
           serves: none
 }
@@ -175,7 +175,7 @@ describe(".NET TPH × capability filter", () => {
         deployable api {
           platform: dotnet
           contexts: [Fleet]
-          dataSources: [fleetState]
+          resources: [fleetState]
           port: 8080
           serves: none
 }
@@ -210,7 +210,7 @@ describe(".NET TPH × capability filter", () => {
         deployable api {
           platform: dotnet
           contexts: [Fleet]
-          dataSources: [fleetState]
+          resources: [fleetState]
           port: 8080
           auth: required
           serves: none
@@ -256,7 +256,7 @@ describe(".NET TPH × capability filter", () => {
         deployable api {
           platform: dotnet
           contexts: [Fleet, Accounts]
-          dataSources: [fleetState, accountsState]
+          resources: [fleetState, accountsState]
           port: 8080
           auth: required tenant: user.tenantId
           serves: none

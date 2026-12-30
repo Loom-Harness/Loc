@@ -33,7 +33,7 @@ const SYSTEM = (uiBody: string): string =>
         platform: elixir
         design: coreComponents
         contexts: [C]
-        dataSources: [cState]
+        resources: [cState]
         serves: CApi
         ui: Web
         port: 4000

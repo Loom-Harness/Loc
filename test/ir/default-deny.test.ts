@@ -56,7 +56,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: S)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080${opts.authRequired ? " auth: required" : ""} }
 }
 
 language Domain { term Ticket { plural: Tickets } }
@@ -130,7 +130,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: S)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain { term Ticket { plural: Tickets } }
@@ -182,7 +182,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: S)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain { term Ticket { plural: Tickets } }
@@ -238,7 +238,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: S)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain { term Ticket { plural: Tickets } term TicketBook { plural: TicketBooks } term OpenTickets { plural: OpenTicketses } }
@@ -319,7 +319,7 @@ ${handler}
   deployable d {
     platform: node
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: ShopApi
     port: 4000
     auth: required
@@ -387,7 +387,7 @@ system P {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required }
 }
 language Domain { term Invoice { plural: Invoices } }
 `;
@@ -452,7 +452,7 @@ system Ledger {
   resource st { for: Accounts, kind: state, use: primary }
   resource el { for: Accounts, kind: eventLog, use: primary }
   api LedgerApi has routes(of: S)
-  deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st, el] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Accounts] serves: LedgerApi resources: [st, el] port: 8080 auth: required }
 }
 
 language Domain { term Account { plural: Accounts } }
@@ -537,7 +537,7 @@ system Ledger {
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
   api LedgerApi has routes(of: S)
-  deployable api { platform: node contexts: [Accounts] serves: LedgerApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Accounts] serves: LedgerApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain { term Account { plural: Accounts } }
@@ -569,7 +569,7 @@ system Helpdesk {
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
   api SupportApi has routes(of: S)
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain { term Ticket { plural: Tickets } }
@@ -602,7 +602,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: ShopApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Ordering] resources: [st] serves: ShopApi port: 4000 auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;

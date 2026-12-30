@@ -39,7 +39,7 @@ async function check(projection: string, context = "has handlers") {
   api Api has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: Api port: 3000 }
+  deployable d { platform: node contexts: [Orders] resources: [st] serves: Api port: 3000 }
 }`);
   expect(syntax).toEqual([]);
   const loom = enrichLoomModel(lowerModel(model));

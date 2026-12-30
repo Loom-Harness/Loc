@@ -28,7 +28,7 @@ system S {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`;
 
 describe("expressions strict TypeScript accepts", () => {

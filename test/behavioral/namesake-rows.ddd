@@ -51,7 +51,7 @@ system NamesakeRows {
   deployable d {
     platform: node
     contexts: [Billing, Sales]
-    dataSources: [billing, sales]
+    resources: [billing, sales]
     serves: TradeApi
     port: 3000
   }

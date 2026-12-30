@@ -63,7 +63,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: java, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: java, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 

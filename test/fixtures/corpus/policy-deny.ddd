@@ -121,7 +121,7 @@ system PolicyDeny {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Notes, Vault]
-    dataSources: [directoryState, notesState, vaultState]
+    resources: [directoryState, notesState, vaultState]
     serves: VaultApi
     port: 4000
     auth: required

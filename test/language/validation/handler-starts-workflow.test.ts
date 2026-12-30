@@ -22,7 +22,7 @@ const wrap = (members: string) => `
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: none, port: 4000 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: none, port: 4000 }
   }
 `;
 

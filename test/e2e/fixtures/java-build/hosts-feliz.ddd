@@ -33,7 +33,7 @@ system HSF {
   deployable hsfApp {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     hosts: Store
     port: 8081

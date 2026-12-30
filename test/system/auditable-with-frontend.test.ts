@@ -48,7 +48,7 @@ system AuditUi {
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000  auth: required }
+  deployable api { platform: node  contexts: [Shop]  resources: [shopState]  serves: ShopApi  port: 3000  auth: required }
   deployable web { platform: ${own ? frontend : "web"}${designClauseFor(frontend)}  targets: api  ui: Console  port: 3001 }
 }
 
@@ -67,7 +67,7 @@ system AuditUi {
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
+  deployable api { platform: node  contexts: [Shop]  resources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
@@ -87,7 +87,7 @@ system Refs {
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
+  deployable api { platform: node  contexts: [Shop]  resources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 
@@ -163,7 +163,7 @@ system HandWritten {
   api ShopApi has routes(of: Shop)
   storage primary { type: postgres }
   resource shopState { for: Shop, kind: state, use: primary }
-  deployable api { platform: node  contexts: [Shop]  dataSources: [shopState]  serves: ShopApi  port: 3000 }
+  deployable api { platform: node  contexts: [Shop]  resources: [shopState]  serves: ShopApi  port: 3000 }
   deployable web { platform: web design: shadcn  targets: api  ui: Console { ShopApi: api }  port: 3001 }
 }
 

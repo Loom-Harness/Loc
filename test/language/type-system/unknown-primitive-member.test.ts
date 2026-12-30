@@ -197,7 +197,7 @@ system S {
   resource st { for: C, kind: state, use: pg }
   resource files { for: C, kind: objectStore, use: blobs }
   deployable api {
-    platform: node, contexts: [C], dataSources: [st, files], serves: Api, port: 3000
+    platform: node, contexts: [C], resources: [st, files], serves: Api, port: 3000
   }
   deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
 }`);

@@ -34,7 +34,7 @@ system RequiredIdShop {
     platform: __PLATFORM__
     contexts: [Shopping]
     serves: ShopApi
-    dataSources: [shopState]
+    resources: [shopState]
     port: 4000
     auth: required
   }

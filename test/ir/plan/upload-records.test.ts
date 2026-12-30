@@ -26,7 +26,7 @@ const withSecond = (storage: string): string =>
   deployable e {
     platform: node
     contexts: [Far]
-    dataSources: [farState, moreFiles]
+    resources: [farState, moreFiles]
     serves: none
     port: 4001
     auth: required

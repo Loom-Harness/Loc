@@ -43,7 +43,7 @@ system S {
   deployable d {
     platform: node
     contexts: [C, A]
-    dataSources: [cState, aState]
+    resources: [cState, aState]
     serves: Api
     port: 3000
     auth: required tenant: user.tenantId

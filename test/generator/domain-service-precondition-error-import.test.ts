@@ -52,7 +52,7 @@ system Svc5 {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     port: 4000
   serves: none
   }

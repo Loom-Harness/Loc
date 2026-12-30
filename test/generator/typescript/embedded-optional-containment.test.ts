@@ -26,7 +26,7 @@ system EmbOpt {
   api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
-  deployable d { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable d { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 

@@ -193,7 +193,7 @@ system MoneyNullable {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4000
   }

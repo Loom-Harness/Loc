@@ -877,7 +877,7 @@ longer parses).
 ### File map
 
 For a fullstack `phoenixApp` with `contexts: [Sales]` + matching
-`dataSources: [salesState]`, `serves: SalesApi`, `ui: SalesAdmin`:
+`resources: [salesState]`, `serves: SalesApi`, `ui: SalesAdmin`:
 
 ```
 phoenix_app/

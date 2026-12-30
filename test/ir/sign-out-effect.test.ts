@@ -32,7 +32,7 @@ system Demo {
   deployable api {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 3000
     auth: required

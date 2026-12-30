@@ -57,7 +57,7 @@ system S {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: CApi
     port: 4000
   }

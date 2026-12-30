@@ -66,7 +66,7 @@ system Shop {
       policy IsAdmin(): bool = currentUser.permissions.contains(permissions.ordersAdmin)
 
       aggregate Order is optimisticallyConcurrent {
-        buyer: string immutable
+        immutable buyer: string
         status: OrderStatus = Draft
         placedOn: date
         contains lines: OrderLine[]
@@ -114,7 +114,7 @@ system Shop {
 
       valueObject ItemInput { sku: string, units: int }
       aggregate Basket is optimisticallyConcurrent {
-        owner: string immutable
+        immutable owner: string
         contains items: BasketItem[]
         entity BasketItem { sku: string, units: int }
         create(owner: string) requires owner == currentUser.id { }
@@ -151,7 +151,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Catalog, Ordering]
-    dataSources: [catalogState, orderingState]
+    resources: [catalogState, orderingState]
     serves: ShopApi
     auth: required
     port: 4000

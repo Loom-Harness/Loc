@@ -115,7 +115,7 @@ system Sales {
   deployable api {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     port: 8000
     serves: SalesApi
   }

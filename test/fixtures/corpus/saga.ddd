@@ -78,7 +78,7 @@ system FulfillmentSaga {
   deployable d {
     platform: __PLATFORM__
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 4000
   }

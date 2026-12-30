@@ -29,7 +29,7 @@ const SRC = `
     storage primary { type: postgres }
     resource st { for: Tickets, kind: state, use: primary }
     api Api has routes(of: S)
-    deployable api { platform: node  contexts: [Tickets]  serves: Api  dataSources: [st]  port: 3000  auth: required }
+    deployable api { platform: node  contexts: [Tickets]  serves: Api  resources: [st]  port: 3000  auth: required }
   }`;
 
 describe("operation / workflow requires gate — lowering", () => {

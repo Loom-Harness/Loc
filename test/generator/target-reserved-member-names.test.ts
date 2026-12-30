@@ -135,7 +135,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         withPlurals(
           bindUiApis(`system P { subdomain S { context C has handlers { aggregate A is optimisticallyConcurrent { ${k}: int } } }
           storage pg { type: postgres }  resource st { for: C, kind: state, use: pg }
-          deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 } }`),
+          deployable d { platform: python contexts: [C] resources: [st] serves: none port: 3000 } }`),
         ),
       );
       if (report.diagnostics.every((d) => d.severity !== "error")) accepted.push(k);
@@ -161,7 +161,7 @@ describe.skipIf(!PY)("python: every keyword Loom accepts as a name, in every mem
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] serves: none port: 3000 }
+        deployable d { platform: python contexts: [C] resources: [st] serves: none port: 3000 }
       }
     `);
     expect(pyCompileAll(await generateSystemFiles(withPlurals(src)))).toEqual([]);
@@ -191,7 +191,7 @@ describe("python: a keyword-named repository read by a handler", () => {
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: python contexts: [C] dataSources: [st] port: 3000   serves: none
+        deployable d { platform: python contexts: [C] resources: [st] port: 3000   serves: none
 }
       }
     `),
@@ -320,7 +320,7 @@ describe("byte-identity: a model with no reserved names keeps the old helper nam
       }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(p)} contexts: [C] dataSources: [st] serves: none port: 3000 }
+      deployable d { platform: ${platformSource(p)} contexts: [C] resources: [st] serves: none port: 3000 }
     }
   `);
   it("python / .NET / node", async () => {
@@ -424,7 +424,7 @@ const TS_RESERVED_SRC = `
     ui Web has pages(of: [CoreApi]), home { }
     storage pg { type: postgres }
     resource thingState { for: Things, kind: state, use: pg }
-    deployable api { platform: node contexts: [Things] dataSources: [thingState] serves: CoreApi port: 3000 }
+    deployable api { platform: node contexts: [Things] resources: [thingState] serves: CoreApi port: 3000 }
     deployable web { platform: web targets: api ui: Web { CoreApi: api } port: 3001 design: shadcn }
   }
 `;
@@ -551,7 +551,7 @@ describe("byte-identity: a model with no reserved names keeps its node bindings"
         }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+        deployable d { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
       }
     `),

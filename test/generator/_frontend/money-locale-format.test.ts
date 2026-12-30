@@ -35,7 +35,7 @@ system W {
     framework: ${framework}
     page X { route: "/x"  title: "X"  body: Stack { ${money} } }
   }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   ${host}
 }
 `);
@@ -91,7 +91,7 @@ system W {
     framework: phoenixLiveView
     page X { route: "/x"  title: "X"  body: Stack { ${withFormat} } }
   }
-  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Orders], resources: [st], serves: SalesApi, ui: WebApp, port: 4000 }
 }
 `);
     const diags = validateLoomModel(enrichLoomModel(lowerModel(await parseValid(src))));

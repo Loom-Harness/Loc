@@ -39,7 +39,7 @@ system ResourcesSys {
   deployable api {
     platform: python
     contexts: [Sales]
-    dataSources: [salesState, salesFiles, salesJobs, salesApi]
+    resources: [salesState, salesFiles, salesJobs, salesApi]
     serves: SalesApi
     port: 8000
   }

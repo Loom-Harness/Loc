@@ -28,7 +28,7 @@ const SYSTEM = (platform: string) => `system MoneyCols {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 8080 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 8080 }
 }`;
 
 /** The emitted file ending in `suffix` whose body mentions `needle` — several

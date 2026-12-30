@@ -190,13 +190,13 @@ system EShop {
       published valueobject OrderStockItem { productId: Catalog.CatalogItem id, units: int }
 
       aggregate Buyer is optimisticallyConcurrent {
-        identityGuid: string immutable check identityRequired: identityGuid.trim().length > 0
+        immutable identityGuid: string check identityRequired: identityGuid.trim().length > 0
         name: string check nameRequired: name.trim().length > 0
         unique (identityGuid)
         contains paymentMethods: PaymentMethod[]
         entity PaymentMethod {
           alias: string
-          paymentToken: string sensitive(cred) of this check tokenRequired: paymentToken.trim().length > 0
+          paymentToken: string sensitive(cred) check tokenRequired: paymentToken.trim().length > 0
         }
         create(identityGuid: string, name: string) requires currentUser.isSystem { }
 
@@ -213,14 +213,14 @@ system EShop {
       }
 
       aggregate Order is timestamped, attributed, optimisticallyConcurrent {
-        orderDate: datetime immutable
-        address: Address immutable
-        buyerIdentity: string immutable
-        buyerName: string immutable
-        buyer: Buyer id? internal
-        paymentMethod: PaymentMethod id? internal
-        orderStatus: OrderStatus managed = Submitted
-        description: string? managed
+        immutable orderDate: datetime
+        immutable address: Address
+        immutable buyerIdentity: string
+        immutable buyerName: string
+        internal buyer: Buyer id?
+        internal paymentMethod: PaymentMethod id?
+        managed orderStatus: OrderStatus = Submitted
+        managed description: string?
         contains orderItems: OrderItem[]
 
         entity OrderItem {
@@ -416,7 +416,7 @@ system EShop {
     // The basket: one row per signed-in user, cleared when an order starts.
     context Basket has handlers {
       aggregate CustomerBasket is optimisticallyConcurrent {
-        buyerId: string immutable
+        immutable buyerId: string
         unique (buyerId)
         contains items: BasketItem[]
         entity BasketItem {
@@ -466,8 +466,8 @@ system EShop {
         type: WebhookType
         date: datetime
         destUrl: string check urlRequired: destUrl.trim().length > 0
-        token: string? sensitive(cred) of this secret
-        userId: string immutable
+        secret token: string? sensitive(cred)
+        immutable userId: string
         create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
         }
         destroy requires currentUser.id == userId { }
@@ -536,9 +536,9 @@ system EShop {
   channelSource catalogBus { for: CatalogEvents, use: bus }
   timerSource gracePeriod { for: GracePeriodTick, cron: "* * * * *" }
 
-  deployable catalog  { platform: node contexts: [Catalog] dataSources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi auth: required port: 5101 }
-  deployable ordering { platform: node contexts: [Ordering, Payment, Basket] dataSources: [orderingState, basketState] channels: [orderingBus, catalogBus] serves: OrderingApi auth: required port: 5102 }
-  deployable webhooks { platform: node contexts: [Webhooks] dataSources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
+  deployable catalog  { platform: node contexts: [Catalog] resources: [catalogState, catalogPics] channels: [catalogBus, orderingBus] serves: CatalogApi auth: required port: 5101 }
+  deployable ordering { platform: node contexts: [Ordering, Payment, Basket] resources: [orderingState, basketState] channels: [orderingBus, catalogBus] serves: OrderingApi auth: required port: 5102 }
+  deployable webhooks { platform: node contexts: [Webhooks] resources: [webhooksState] channels: [orderingBus, catalogBus] serves: WebhooksApi auth: required port: 5105 }
 
   ui CatalogAdmin has scaffold(subdomains: [Products]) {
   }

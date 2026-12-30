@@ -54,7 +54,7 @@ system PyLedger {
   deployable api {
     platform: python
     contexts: [Accounts]
-    dataSources: [accountsLog]
+    resources: [accountsLog]
     serves: LedgerApi
     port: 8000
   }

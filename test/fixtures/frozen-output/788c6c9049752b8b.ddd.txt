@@ -23,7 +23,7 @@ system Shop {
   deployable phoenixApp {
     platform: elixir
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     hosts: Storefront
     port: 4000

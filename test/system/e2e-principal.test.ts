@@ -18,7 +18,7 @@ system H {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         note: string mask unless currentUser.roles.contains(admin)
-        status: string immutable
+        immutable status: string
         operation close() requires currentUser.role == agent {
           status := "closed"
         }
@@ -28,7 +28,7 @@ system H {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Desk]  dataSources: [st]  serves: A  port: 4000  auth: required }
+  deployable d { platform: node  contexts: [Desk]  resources: [st]  serves: A  port: 4000  auth: required }
 
   test e2e "an admin agent reads the note" against d as { role: "agent", roles: ["admin"] } {
     let t = A.createTicket(title: "printer", note: "pw", status: "open")

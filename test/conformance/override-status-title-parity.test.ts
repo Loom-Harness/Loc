@@ -90,7 +90,7 @@ system TitleCensus {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [S]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8080
     auth: required

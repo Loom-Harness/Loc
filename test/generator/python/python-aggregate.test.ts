@@ -122,7 +122,7 @@ describe("python aggregate emission", () => {
         context Ops has handlers {
           aggregate Widget is optimisticallyConcurrent {
             label: string
-            createdAt: datetime managed
+            managed createdAt: datetime
             note: string?
           }
         }
@@ -133,7 +133,7 @@ describe("python aggregate emission", () => {
       deployable api {
         platform: python
         contexts: [Ops]
-        dataSources: [opsState]
+        resources: [opsState]
         serves: OpsApi
         port: 8000
       }

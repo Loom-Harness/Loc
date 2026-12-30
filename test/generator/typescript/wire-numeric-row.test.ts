@@ -42,7 +42,7 @@ system WireDemo {
   api BillingApi has routes(of: Billing)
   storage db { type: postgres }
   resource billingState { for: Billing, kind: state, use: db }
-  deployable api { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi, port: 3000 }
+  deployable api { platform: node, contexts: [Billing], resources: [billingState], serves: BillingApi, port: 3000 }
 }
 `;
 

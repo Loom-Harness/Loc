@@ -53,7 +53,7 @@ system MaskedSort {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: StaffApi
     port: 4000
     auth: required

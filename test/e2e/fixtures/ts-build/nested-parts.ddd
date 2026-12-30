@@ -38,7 +38,7 @@ system NodeNest {
   deployable api {
     platform: node
     contexts: [Logistics]
-    dataSources: [logisticsState]
+    resources: [logisticsState]
     serves: LogisticsApi
     port: 3000
   }

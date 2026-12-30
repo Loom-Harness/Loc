@@ -28,7 +28,7 @@ system TenancyJoin {
     platform: node
     contexts: [Directory, Journal]
     serves: DeskApi
-    dataSources: [dirState, journalState]
+    resources: [dirState, journalState]
     port: 3000
     auth: required
     tenant: user.tenantId

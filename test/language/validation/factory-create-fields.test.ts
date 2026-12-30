@@ -19,14 +19,14 @@ system Demo {
       aggregate Task has crud {
         title: string
         status: Status
-        createdAt: datetime managed
+        managed createdAt: datetime
         ${body}
       }
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }`);
 
 async function codes(body: string): Promise<string[]> {
@@ -77,7 +77,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: Web { Api: api } port: 3001 }
 }`;
     const c = lspCodes((await parseString(uiSys, { validate: true })).diagnostics);

@@ -49,7 +49,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -113,7 +113,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -171,7 +171,7 @@ system S {
   api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001 }
+  deployable d { platform: dotnet, contexts: [Orders], resources: [s], serves: A, port: 5001 }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -214,7 +214,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   deployable d {
-    platform: dotnet, contexts: [Orders], dataSources: [s], serves: A, port: 5001
+    platform: dotnet, contexts: [Orders], resources: [s], serves: A, port: 5001
     ${auth ? "auth: required" : ""}
   }
 }

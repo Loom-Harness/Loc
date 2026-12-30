@@ -52,7 +52,7 @@ system SmokeMap {
       }
     }
   }
-  deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
+  deployable honoApi { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }
   deployable webApp { platform: web design: mantine targets: honoApi ui: WebApp port: 3001 }
 }
 `);

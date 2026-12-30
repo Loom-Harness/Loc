@@ -33,7 +33,7 @@ system Shop {
       body: Stack { Heading { "New order", level: 1 }, CreateForm { ShopApi.createOrder } }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp { ShopApi: api } port: 3005 design: shadcn }
 }
 `;
@@ -83,7 +83,7 @@ system S {
   resource st { for: C, kind: state, use: db }
   ui W {    page NewWidget { route: "/new"  body: Stack { Heading { "New", level: 1 }, CreateForm { A.createWidget } } }
   }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: web targets: api ui: W { A: api } port: 3005 design: shadcn }
 }`;
     const files = await generateSystemFiles(withPlurals(scalar));
@@ -120,7 +120,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { ShopApi: api } port: 3005 }
 }
 `;

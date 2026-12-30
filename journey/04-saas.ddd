@@ -57,7 +57,7 @@ system Todo {
       aggregate Project is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         name: string
         description: string?
-        archived: bool immutable
+        immutable archived: bool
 
         invariant name.length > 0
         derived display: string = name
@@ -76,7 +76,7 @@ system Todo {
       aggregate Task is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud, softDelete {
         project: Project id
         title: string
-        status: Status immutable
+        immutable status: Status
         priority: Priority
         due: datetime?
 
@@ -122,7 +122,7 @@ system Todo {
   deployable api {
     platform: node
     contexts: [Directory, Work]
-    dataSources: [directoryState, appState]
+    resources: [directoryState, appState]
     port: 3000
     auth: required
     tenant: user.tenantId

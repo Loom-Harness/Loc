@@ -73,7 +73,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: ${deployable} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: ${deployable} }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -173,7 +173,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  port: 8080   serves: none
 }
 }
 language Domain { term Account { plural: Accounts } }
@@ -222,7 +222,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  port: 8080   serves: none
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  port: 8080   serves: none
 }
 }
 language Domain { term Account { plural: Accounts } term LedgerLine { plural: LedgerLines } }
@@ -263,7 +263,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
 `;
@@ -310,7 +310,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
 `;
@@ -333,7 +333,7 @@ language Domain { term Tag { plural: Tags } term Order { plural: Orders } }
 
   it("accepts managed-access fields (wire-projection concern, no gate)", async () => {
     const { files, errors } = await emit(
-      sys("dapper", "passwordHash: string secret\n        version: int token"),
+      sys("dapper", "secret passwordHash: string\n        token version: int"),
     );
     expect(errors).toEqual([]);
     const repo = inlineDapperScope(dotnetFile(files, "Repositories/OrderRepository.cs")!);
@@ -357,7 +357,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Customer { plural: Customers } }
 `;
@@ -404,7 +404,7 @@ language Domain { term Customer { plural: Customers } }
         } }
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
       }
 language Domain { term Order { plural: Orders } term W { plural: Ws } }
 `;
@@ -451,7 +451,7 @@ language Domain { term Order { plural: Orders } term W { plural: Ws } }
         } }
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
       }
 language Domain { term Order { plural: Orders } term W { plural: Ws } }
 `;
@@ -503,7 +503,7 @@ language Domain { term Order { plural: Orders } term W { plural: Ws } }
         storage pg { type: postgres }
         resource s { for: O, kind: state, use: pg }
         resource wf { for: O, kind: eventLog, use: pg }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s, wf]  serves: A  port: 8080 }
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s, wf]  serves: A  port: 8080 }
       }
 language Domain { term Order { plural: Orders } term W { plural: Ws } }
 `;
@@ -543,7 +543,7 @@ language Domain { term Order { plural: Orders } term W { plural: Ws } }
           }
         } }
         storage pg { type: postgres }  resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
-        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+        deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 } }
 language Domain { term Cart { plural: Carts } term Box { plural: Boxes } term Item { plural: Items } }
 `;
     const { errors, files } = await emit(src);
@@ -589,7 +589,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term ShipInfo { plural: ShipInfos } }
 `;
@@ -657,7 +657,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } term Tag { plural: Tags } }
 `;
@@ -715,7 +715,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Tag { plural: Tags } term Order { plural: Orders } term LineItem { plural: LineItems } }
 `;
@@ -775,7 +775,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } }
 `;
@@ -803,7 +803,7 @@ system D {
     }
   } }
   storage pg { type: postgres }  resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 } }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 } }
 language Domain { term Order { plural: Orders } term LineItem { plural: LineItems } term Tag { plural: Tags } }
 `;
     const { files, errors } = await emit(src);
@@ -850,7 +850,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } }
 `;
@@ -929,7 +929,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Cart: embedded } }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Cart { plural: Carts } term CartLine { plural: CartLines } term Coupon { plural: Coupons } }
 `;
@@ -999,7 +999,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: ownTable } }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
 `;
@@ -1053,7 +1053,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Tag { plural: Tags } term Party { plural: Parties } term Customer { plural: Customers } term Note { plural: Notes } }
 `;
@@ -1115,7 +1115,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: Parties, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [Parties]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Vendor { plural: Vendors } }
 `;
@@ -1277,7 +1277,7 @@ system D {
   resource s { for: O, kind: state, use: pg }
   deployable api {
     platform: dotnet { persistence: dapper }
-    contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
+    contexts: [O]  resources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId
   }
 }
 language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
@@ -1359,7 +1359,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -1419,7 +1419,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Customer { plural: Customers } }
 `;
@@ -1478,7 +1478,7 @@ system H {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId }
+  deployable api { platform: dotnet { persistence: dapper }  contexts: [O]  resources: [s]  serves: A  port: 8080  auth: required tenant: user.tenantId }
 }
 language Domain { term Account { plural: Accounts } term Org { plural: Orgs } }
 `;

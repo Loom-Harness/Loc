@@ -21,7 +21,7 @@ const SOURCE = `system Fx {
   api RatesApi has routes(of: Trading) { route GET "/above" send Rates.Above }
   storage primary { type: postgres }
   resource ratesState { for: Rates, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Rates], dataSources: [ratesState], serves: RatesApi, port: 3000 }
+  deployable d { platform: node, contexts: [Rates], resources: [ratesState], serves: RatesApi, port: 3000 }
   ui Web {
     framework: react
     page Copy(id: Rate id) {

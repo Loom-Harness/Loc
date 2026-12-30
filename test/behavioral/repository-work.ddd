@@ -55,7 +55,7 @@ system RepositoryWork {
   deployable d {
     platform: node
     contexts: [Desk]
-    dataSources: [state, log]
+    resources: [state, log]
     serves: DeskApi
     port: 4000
     auth: required

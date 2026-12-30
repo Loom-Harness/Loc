@@ -67,7 +67,7 @@ system DomainFloorMessages {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: BankingApi
     port: 4000
   }

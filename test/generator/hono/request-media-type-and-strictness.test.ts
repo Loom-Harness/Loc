@@ -47,7 +47,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [S]
-    dataSources: [sState]
+    resources: [sState]
     serves: SalesApi
     port: 3001
   }

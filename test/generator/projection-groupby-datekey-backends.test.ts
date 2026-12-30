@@ -45,7 +45,7 @@ const SYSTEM = (platform: string) => `system DayKey {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] resources: [oState] serves: SalesApi port: 8080 }
 }`;
 
 async function build(platform: string): Promise<Map<string, string>> {
@@ -87,6 +87,6 @@ async function buildPlainKey(): Promise<Map<string, string>> {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: elixir design: coreComponents contexts: [Orders] resources: [oState] serves: SalesApi port: 8080 }
 }`);
 }

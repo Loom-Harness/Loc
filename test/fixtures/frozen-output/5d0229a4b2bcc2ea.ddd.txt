@@ -70,7 +70,7 @@ system SymbolCollisions {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Providers]
-    dataSources: [providerState]
+    resources: [providerState]
     serves: ProvidersApi
     port: 4000
   }

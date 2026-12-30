@@ -22,7 +22,7 @@ system AuditTwoContexts {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, StockRoom]
-    dataSources: [salesState, stockState]
+    resources: [salesState, stockState]
     serves: ShopApi
     port: 4000
     auth: required

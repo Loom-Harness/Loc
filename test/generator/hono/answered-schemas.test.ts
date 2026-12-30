@@ -52,7 +52,7 @@ const SOURCE = `system Answers {
   }
   storage pg { type: postgres }
   resource state { for: Shop, kind: state, use: pg }
-  deployable d { platform: node contexts: [Shop] dataSources: [state] serves: ShopApi port: 4000 }
+  deployable d { platform: node contexts: [Shop] resources: [state] serves: ShopApi port: 4000 }
 }`;
 
 const QUOTE =

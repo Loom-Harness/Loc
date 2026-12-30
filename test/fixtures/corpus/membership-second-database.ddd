@@ -76,7 +76,7 @@ system MembershipSecondDatabase {
   deployable d {
     platform: __PLATFORM__
     contexts: [Board, Directory]
-    dataSources: [boardState, directoryState]
+    resources: [boardState, directoryState]
     serves: BoardApi
     port: 4000
     auth: required

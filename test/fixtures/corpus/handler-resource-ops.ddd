@@ -98,7 +98,7 @@ system HandlerResourceOps {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [salesState, salesFiles, salesJobs, mail]
+    resources: [salesState, salesFiles, salesJobs, mail]
     serves: A
     port: 4000
   }

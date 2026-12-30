@@ -38,7 +38,7 @@ system R {
   resource a { for: A, kind: state, use: primary }
   resource b { for: B, kind: state, use: primary }
   api SApi has routes(of: S)
-  deployable api { platform: node, contexts: [A, B], dataSources: [a, b], port: 3000, serves: SApi }
+  deployable api { platform: node, contexts: [A, B], resources: [a, b], port: 3000, serves: SApi }
   deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
 }
 `);

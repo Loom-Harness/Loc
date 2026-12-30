@@ -1573,9 +1573,9 @@ a later release.
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable writer { platform: node   contexts: [Catalog] dataSources: [catalogState] port: 3000   serves: none
+deployable writer { platform: node   contexts: [Catalog] resources: [catalogState] port: 3000   serves: none
 }
-deployable reader { platform: python contexts: [Orders]  dataSources: [ordersState]  port: 3002   serves: none
+deployable reader { platform: python contexts: [Orders]  resources: [ordersState]  port: 3002   serves: none
 }
 ```
 

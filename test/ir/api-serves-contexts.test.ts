@@ -42,8 +42,8 @@ async function irDiags(src: string) {
 describe("loom.serves-context-unhosted", () => {
   it("refuses a node deployable serving a routes api whose contexts it hosts none of", async () => {
     const hits = await irDiags(
-      sys(`deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`),
+      sys(`deployable be { platform: node, contexts: [Cb], resources: [cbState], serves: AApi, port: 3000 }
+  deployable ab { platform: node, contexts: [Ca, Ca2], resources: [caState, ca2State], port: 3001, serves: none }`),
     );
     // Node mounts the scaffold-written routes, so each unhosted context is one
     // route-level refusal.
@@ -60,8 +60,8 @@ describe("loom.serves-context-unhosted", () => {
 
   it("refuses a frozen deployable serving a routes api whose subdomain it hosts none of", async () => {
     const hits = await irDiags(
-      sys(`deployable be { platform: dotnet, contexts: [Cb], dataSources: [cbState], serves: AApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], serves: none port: 3001 }`),
+      sys(`deployable be { platform: dotnet, contexts: [Cb], resources: [cbState], serves: AApi, port: 3000 }
+  deployable ab { platform: node, contexts: [Ca, Ca2], resources: [caState, ca2State], serves: none port: 3001 }`),
     );
     expect(hits.map((h) => h.source)).toEqual(["S/be", "S/be"]);
   });
@@ -69,8 +69,8 @@ describe("loom.serves-context-unhosted", () => {
   it("refuses an explicit route to a context the deployable does not host", async () => {
     const hits = await irDiags(
       sys(
-        `deployable be { platform: node, contexts: [Cb], dataSources: [cbState], serves: RApi, port: 3000 }
-  deployable ab { platform: node, contexts: [Ca, Ca2], dataSources: [caState, ca2State], port: 3001, serves: none }`,
+        `deployable be { platform: node, contexts: [Cb], resources: [cbState], serves: RApi, port: 3000 }
+  deployable ab { platform: node, contexts: [Ca, Ca2], resources: [caState, ca2State], port: 3001, serves: none }`,
         `api RApi { route POST "/echo/{text}" send Ca.Echo }`,
       ),
     );
@@ -83,8 +83,8 @@ describe("loom.serves-context-unhosted", () => {
     "dotnet",
   ])("refuses one api split across %s deployables that each host part of the subdomain", async (platform) => {
     const hits = await irDiags(
-      sys(`deployable a1 { platform: ${platform}, contexts: [Ca], dataSources: [caState], serves: AApi, port: 3000 }
-  deployable a2 { platform: ${platform}, contexts: [Ca2, Cb], dataSources: [ca2State, cbState], serves: AApi, port: 3001 }`),
+      sys(`deployable a1 { platform: ${platform}, contexts: [Ca], resources: [caState], serves: AApi, port: 3000 }
+  deployable a2 { platform: ${platform}, contexts: [Ca2, Cb], resources: [ca2State, cbState], serves: AApi, port: 3001 }`),
     );
     expect(hits.map((h) => `${h.source} ${/context '(\w+)'/.exec(h.message)?.[1]}`)).toEqual([
       "S/a1 Ca2",
@@ -96,7 +96,7 @@ describe("loom.serves-context-unhosted", () => {
     expect(
       await irDiags(
         sys(
-          `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
+          `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], resources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
           `api RApi { route POST "/echo/{text}" send Ca.Echo }`,
         ),
       ),
@@ -115,7 +115,7 @@ system S {
   storage pg { type: postgres }
   resource caState { for: Ca, kind: state, use: pg }
   resource cbState { for: Cb, kind: state, use: pg }
-  deployable d { platform: node, contexts: [${contexts}], dataSources: [${ds}], serves: [${apis
+  deployable d { platform: node, contexts: [${contexts}], resources: [${ds}], serves: [${apis
     .match(/api (\w+)/g)!
     .map((a) => a.slice(4))
     .join(", ")}], port: 3000 }
@@ -160,7 +160,7 @@ describe("loom.serves-route-duplicate", () => {
   it("refuses one api declaring a method and path twice, parameters compared by position", async () => {
     const hits = await dupes(
       sys(
-        `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
+        `deployable ab { platform: node, contexts: [Ca, Ca2, Cb], resources: [caState, ca2State, cbState], serves: RApi, port: 3000 }`,
         `api RApi {
     route POST "/echo/{text}" send Ca.Echo
     route POST "/echo/{other}" send Ca.Echo
@@ -187,7 +187,7 @@ describe("loom.serves-route-duplicate", () => {
 
 describe("loom.api-no-surface", () => {
   const deployable =
-    "deployable ab { platform: node, contexts: [Ca, Ca2, Cb], dataSources: [caState, ca2State, cbState], serves: AApi, port: 3000 }";
+    "deployable ab { platform: node, contexts: [Ca, Ca2, Cb], resources: [caState, ca2State, cbState], serves: AApi, port: 3000 }";
 
   it("refuses an api with no `with` and no `route`", async () => {
     const { diagnostics } = await parseString(

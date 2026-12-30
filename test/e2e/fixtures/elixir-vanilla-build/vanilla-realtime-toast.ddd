@@ -59,7 +59,7 @@ system VanillaRealtimeToast {
     platform: elixir
     design: coreComponents
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     ui: OrdersAdmin
     port: 4000

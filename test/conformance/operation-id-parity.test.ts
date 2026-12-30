@@ -23,7 +23,7 @@ const model = (platform: string) => `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Orders] resources: [st] serves: SalesApi port: 3000 }
 }
 language Domain { term Order { plural: Orders } }`;
 

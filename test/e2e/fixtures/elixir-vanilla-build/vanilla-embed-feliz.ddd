@@ -38,7 +38,7 @@ system PhoenixEmbedFeliz {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     hosts: Storefront
     port: 4000

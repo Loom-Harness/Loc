@@ -65,7 +65,7 @@ system InheritanceReadGates {
   deployable d {
     platform: python
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     serves: FleetApi
     port: 4000
     auth: required

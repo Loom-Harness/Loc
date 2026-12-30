@@ -51,7 +51,7 @@ system P {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 3000
     auth: required

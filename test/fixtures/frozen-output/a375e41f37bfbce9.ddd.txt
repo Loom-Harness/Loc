@@ -67,7 +67,7 @@ system Shop {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [st]
+    resources: [st]
     serves: CatalogApi
     port: 4000
   }

@@ -41,7 +41,7 @@ system S {
   storage db { type: postgres }
   resource a { for: Accounts, kind: state, use: db }
   resource c { for: C, kind: state, use: db }
-  deployable api { platform: ${platform}  contexts: [Accounts, C]  dataSources: [a, c]  port: 8080
+  deployable api { platform: ${platform}  contexts: [Accounts, C]  resources: [a, c]  port: 8080
     auth: required  serves: none  tenant: user.tenantId }
 }
 language Domain {

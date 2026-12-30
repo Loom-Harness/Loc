@@ -19,7 +19,7 @@ system OrderDefaults {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ord]
-    dataSources: [ordState]
+    resources: [ordState]
     serves: OrdApi
     port: 4000
   }

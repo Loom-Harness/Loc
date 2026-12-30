@@ -39,7 +39,7 @@ ${body}
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [state], port: 3000, serves: none }
 }`;
 
 const IF_BODY = `        if n > 0 {
@@ -66,7 +66,7 @@ const returningSys = (platform: string): string => `system S {
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [state], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [state], port: 3000, serves: none }
 }`;
 const GUARD_IN_BRANCH = `        if n > 0 {
           precondition count > 0
@@ -108,7 +108,7 @@ const uiSys = (framework: string, webPlatform: string, action: string): string =
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [state], port: 3000, serves: none }
   ui Web {
     framework: ${framework}
     page Home {
@@ -162,7 +162,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [state]
+    resources: [state]
     ui: Web
     port: 4000
     serves: none
@@ -184,7 +184,7 @@ describe("loom.if-stmt-page-body-unsupported", () => {
   } }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [state], port: 3000, serves: none
+  deployable api { platform: node, contexts: [C], resources: [state], port: 3000, serves: none
 }
   ui Web {
     framework: react

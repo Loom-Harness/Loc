@@ -21,7 +21,7 @@ function sys(platform: string): string {
   storage blobs { type: localDisk }
   resource st { for: C, kind: state, use: pg }
   resource bl { for: C, kind: objectStore, use: blobs }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, bl] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st, bl] serves: A port: 4000 }
 }
 `;
 }
