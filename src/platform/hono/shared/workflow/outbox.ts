@@ -25,6 +25,7 @@ import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type {
   BoundedContextIR,
+  EventIR,
   ExprIR,
   FieldIR,
   SystemIR,
@@ -82,21 +83,15 @@ function storedEventChecks(): string[] {
   ];
 }
 
-/** Whether a log line may hold any value of `event`: none of its fields, nor one inside
- *  them, is redacted where nobody asks who reads (`fieldRedactedInInspect`). */
-function loggable(event: string, contexts: readonly BoundedContextIR[]): boolean {
+/** The events of `contexts` any value of which a log line may hold: none of their fields,
+ *  nor one inside them, is redacted where nobody asks who reads (`fieldRedactedInInspect`). */
+function loggableEvents(contexts: readonly BoundedContextIR[]): EventIR[] {
   const redacted = (f: unknown): boolean => fieldRedactedInInspect(f as FieldIR);
   const valueObjects = contexts.flatMap((c) => c.valueObjects);
   const records = contexts.flatMap((c) => c.payloads);
-  return contexts
-    .flatMap((c) => c.events)
-    .filter((e) => e.name === event)
-    .every((e) =>
-      e.fields.every(
-        (f) =>
-          !redacted(f) && !reachesHiddenValueObjectField(f.type, valueObjects, records, redacted),
-      ),
-    );
+  const open = (f: FieldIR): boolean =>
+    !redacted(f) && !reachesHiddenValueObjectField(f.type, valueObjects, records, redacted);
+  return contexts.flatMap((c) => c.events.filter((e) => e.fields.every(open)));
 }
 
 /** The deployment's own numbers, read from the environment: a missing, non-numeric or
@@ -248,7 +243,9 @@ export function renderOutbox(args: {
     `/** The stored events with no field whose value a log line must not hold.  The log has a`,
     ` *  failure of theirs in its own words; of the others it has what the dead letter says. */`,
     `const LOGGED_IN_FULL: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(
-      revived.filter((t) => loggable(t, contexts)).map(keptAs),
+      loggableEvents(contexts)
+        .filter((e) => revived.includes(e.name))
+        .map((e) => keptAs(e.name)),
     )});`,
     `const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );

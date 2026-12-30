@@ -62,8 +62,17 @@ function shownShapes(holder: LetterHolder): [string, Shape][] {
         shapes.set(key, [["type", SCALAR], ...variants.flat()]);
         return key;
       }
-      default:
+      case "id":
+      case "enum":
+      case "genericInstance":
+      case "none":
+      case "slot":
+      case "action":
         return SCALAR;
+      default: {
+        const _exhaustive: never = type;
+        return _exhaustive;
+      }
     }
   };
   for (const e of letterEvents(holder)) {
