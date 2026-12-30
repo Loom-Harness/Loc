@@ -143,7 +143,7 @@ export async function run() {
     check("orgless: the session probe and the own-memberships feed answer, and another org admits the caller",
       me.status === 200 && mine.status === 200 && other.status === 200, { me: me.status, mine, other });
 
-    const outbox = () => q("select type, dispatched_at, dead_at, attempts from d.__outbox where type = 'OrgClosing'");
+    const outbox = () => q("select type, dispatched_at, dead_at, attempts from d.__outbox where type = 'People.OrgClosing'");
     for (let i = 0; i < 400 && (await outbox()).some((r) => r.dispatched_at === null); i++) await sleep(25);
     const rows = await outbox();
     const notices = await q("select org from people.notices");

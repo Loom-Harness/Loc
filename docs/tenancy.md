@@ -1128,8 +1128,6 @@ docker compose run --rm api node dist/dead-letters.js retry <id> --confirm
 docker compose run --rm api node dist/dead-letters.js discard <id> --confirm
 ```
 
-The same job lists a delivery whose stored event name [two events have now](language-reference/02-systems-and-topology.md#two-declarations-of-one-name), with or without a tenancy; its `retry` takes `--as=<Context>.<Event>`.
-
 `list` prints one line per delivery: id, database, event, listener, attempts, age and the reason (a refused tenant is named there), never the payload. `retry` puts the delivery back for the relay; `discard` deletes it for good. Each change is logged (`parked_delivery_retried`, `parked_delivery_discarded`). The metric `outbox_parked_deliveries` counts every parked delivery, these included, so an alert on it tells an operator there is something to list.
 
 ## Reactors and timers — the system principal's tenant

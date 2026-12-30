@@ -94,9 +94,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Sales/create/ArchiveFiled.Filed",
+            "destination": "Sales/create/ArchiveFiled.Sales.Filed",
             "error": "Forbidden: currentUser.permissions.contains(\"shop.ordersArchive\")",
-            "type": "Filed"
+            "type": "Sales.Filed"
           }
         ],
         "settled": true
@@ -158,9 +158,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Sales/create/ArchiveFiled.Filed",
+            "destination": "Sales/create/ArchiveFiled.Sales.Filed",
             "error": "the cause lee is no longer admitted to org {id}",
-            "type": "Filed"
+            "type": "Sales.Filed"
           }
         ],
         "settled": true

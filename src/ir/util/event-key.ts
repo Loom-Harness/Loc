@@ -17,10 +17,28 @@ import type {
   UiIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { mergedFrom } from "./merge-contexts.js";
 import { declaredEvent, qualifiedEvent } from "./view-names.js";
 
 /** `<Context>.<Event>`. */
 export const eventKey = qualifiedEvent;
+
+/** What a durably delivered event is called wherever it is kept, by the name the code of
+ *  `hosted`'s deployable gives it: its key, always.  A name that depended on what else the
+ *  deployable holds would change under the rows, claims and destinations that hold it. */
+export function storedEventNames(hosted: readonly BoundedContextIR[]): (event: string) => string {
+  const contexts = hosted.flatMap(mergedFrom);
+  const reached = contexts.flatMap((c) =>
+    (c.foreignTypes ?? []).flatMap((f) => f.events.map((e) => [e.name, f.context] as const)),
+  );
+  const own = contexts.flatMap((c) => c.events.map((e) => [e.name, c.name] as const));
+  const homes = new Map([...reached, ...own]);
+  return (event) => {
+    const home = homes.get(event);
+    if (home === undefined) throw new Error(`no context declares the stored event '${event}'`);
+    return eventKey(home, event);
+  };
+}
 
 /** An event as a listener names it. */
 export interface HeardEvent {

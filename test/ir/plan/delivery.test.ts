@@ -71,9 +71,9 @@ describe("deliveryRows", () => {
     const rows = deliveryRows(plan, contexts, sys, "OrderPlaced");
     expect(rows.map((r) => [r.kind, r.destination, r.orderKey?.kind ?? null])).toEqual(
       expect.arrayContaining([
-        ["listener", "Orders/fold/Book.OrderPlaced", "field"],
-        ["listener", "Orders/fold/Totals.OrderPlaced", null],
-        ["listener", "Orders/create/Ship.OrderPlaced", "expr"],
+        ["listener", "Orders/fold/Book.Orders.OrderPlaced", "field"],
+        ["listener", "Orders/fold/Totals.Orders.OrderPlaced", null],
+        ["listener", "Orders/create/Ship.Orders.OrderPlaced", "expr"],
       ]),
     );
     expect(rows).toHaveLength(3);
@@ -94,14 +94,14 @@ describe("deliveryRows", () => {
         .filter((d) => d.includes(workflow));
     };
     const create = "create(p: OrderPlaced) by p.order { }";
-    expect(await destinations(create)).toEqual(["Orders/create/Ship.OrderPlaced"]);
+    expect(await destinations(create)).toEqual(["Orders/create/Ship.Orders.OrderPlaced"]);
     // The binding's name does not matter; the event field it reads does.
     expect(await destinations(`${create} on(q: OrderPlaced) by q.order { }`)).toEqual([
-      "Orders/create/Ship.OrderPlaced",
+      "Orders/create/Ship.Orders.OrderPlaced",
     ]);
     expect((await destinations(`${create} on(q: OrderPlaced) by q.next { }`)).sort()).toEqual([
-      "Orders/create/Ship.OrderPlaced",
-      "Orders/on/Ship.OrderPlaced",
+      "Orders/create/Ship.Orders.OrderPlaced",
+      "Orders/on/Ship.Orders.OrderPlaced",
     ]);
   });
 

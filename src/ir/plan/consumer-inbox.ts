@@ -29,7 +29,6 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { mergedFrom } from "../util/merge-contexts.js";
-import { declaredEvent } from "../util/view-names.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldsDedupe } from "./projection-fold.js";
 import type { SystemTables } from "./system-tables.js";
@@ -64,9 +63,9 @@ export type InboxConsumerKind = "fold" | "create" | "on";
  *  declare two `on` handlers for an event; a projection and a workflow's
  *  `create` starters may not).  Unique for every handler that can receive the
  *  same event id, and the same on every deployable that hosts the handler, so
- *  deployables sharing a database apply an event once between them.  The event is
- *  its declared name, which a deployable that holds a namesake does not change: an
- *  owner that hears two events of one name has one key, and no id is of both. */
+ *  deployables sharing a database apply an event once between them.  A live
+ *  target's `event` is the name it is stored by (`storedEventNames`), which no other
+ *  declaration changes. */
 export function inboxConsumerKey(
   context: string,
   kind: InboxConsumerKind,
@@ -74,7 +73,7 @@ export function inboxConsumerKey(
   event: string,
   ordinal = 0,
 ): string {
-  return `${context}/${kind}/${owner}.${declaredEvent(event)}${ordinal > 0 ? `#${ordinal + 1}` : ""}`;
+  return `${context}/${kind}/${owner}.${event}${ordinal > 0 ? `#${ordinal + 1}` : ""}`;
 }
 
 /** The context that declares workflow or projection `owner`: one of those `ctx`
@@ -121,6 +120,8 @@ export function workflowConsumerKey(
   ctx: BoundedContextIR,
   sub: EventSubscriptionIR,
   subs: readonly EventSubscriptionIR[],
+  /** What the event is called in the key. */
+  event = sub.event,
 ): string {
   const kind: InboxConsumerKind = sub.trigger === "create" ? "create" : "on";
   const same = subs.filter(
@@ -142,7 +143,7 @@ export function workflowConsumerKey(
     declaringContext(sys, kind, sub.workflow, ctx),
     kind,
     sub.workflow,
-    sub.event,
+    event,
     ordinal,
   );
 }

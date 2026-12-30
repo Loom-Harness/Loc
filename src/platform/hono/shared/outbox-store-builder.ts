@@ -26,11 +26,8 @@ import {
   DELIVERY_COLUMNS,
   deliveryClaimByIdSql,
   deliveryPickSql,
-  parkAmbiguousSql,
   parkedCountSql,
   parkUndestinedSql,
-  renameStoredSql,
-  type StoredName,
 } from "../../../ir/plan/delivery.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { lines } from "../../../util/code-builder.js";
@@ -43,8 +40,6 @@ export interface OutboxStoreArgs {
   readonly pinned: boolean;
   /** `consumerDestinations`. */
   readonly together: ReadonlyMap<string, readonly string[]>;
-  /** The names a row may hold from an earlier model (`storedNames`). */
-  readonly stored: readonly StoredName[];
 }
 
 const WORK = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
@@ -115,10 +110,7 @@ export function renderOutboxStore({
   tables,
   pinned,
   together,
-  stored,
 }: OutboxStoreArgs): string {
-  const rename = renameStoredSql(stored, tables);
-  const park = parkAmbiguousSql(stored, tables);
   const say = usingMikro ? mikroSpelling() : drizzleSpelling();
   return lines(
     "// Auto-generated — the events a commit owes, one row per delivery.",
@@ -235,18 +227,6 @@ export function renderOutboxStore({
     "    async parkUndestined(): Promise<void> {",
     `      await work.run((db) => ${say.select(parkUndestinedSql(tables))});`,
     "    },",
-    "    /** Give each row stored under another name of its event the name it has now. */",
-    "    async renameStored(): Promise<void> {",
-    ...(rename === undefined ? [] : [`      await work.run((db) => ${say.select(rename)});`]),
-    "    },",
-    ...(park === undefined
-      ? []
-      : [
-          "    /** Park the rows stored under a name that two events have now, and answer them. */",
-          "    async parkAmbiguous(): Promise<Record<string, unknown>[]> {",
-          `      return (await work.run((db) => ${say.select(park)})) as Record<string, unknown>[];`,
-          "    },",
-        ]),
     "    /** How many messages each destination has parked. */",
     "    async parkedCounts(): Promise<{ listener: string; count: number }[]> {",
     `      return (await work.run((db) => ${say.select(parkedCountSql(tables))})) as { listener: string; count: number }[];`,
@@ -256,7 +236,7 @@ export function renderOutboxStore({
     "     *  one that waits, is on its way or is parked holds back the later ones. */",
     "    async deliver(busy: readonly string[], relay: OutboxRelay): Promise<void> {",
     `      ${pinned ? "let" : "const"} settled = await work.join(async (work)${pinned ? ": Promise<Settled | undefined>" : ""} => {`,
-    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables, together, stored), "JSON.stringify(busy)")}));`,
+    `        const message = messageOf(await work.run((db) => ${say.select(deliveryPickSql(tables, together), "JSON.stringify(busy)")}));`,
     "        if (message === undefined) return undefined;",
     "        relay.picked(message);",
     ...(pinned

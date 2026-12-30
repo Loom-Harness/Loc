@@ -26,7 +26,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const MODEL = join(HERE, "hanging-calls.ddd");
 const J = JSON.stringify;
-const CALLS = { Paid: "/charges", Packed: "/hanging-calls/label" };
+const CALLS = { "Shop.Paid": "/charges", "Shop.Packed": "/hanging-calls/label" };
 
 /** Run `body` with the app's environment pointing at a server that never answers.
  *  `calls` lists each request it read: its path, and whether the caller hung up. */

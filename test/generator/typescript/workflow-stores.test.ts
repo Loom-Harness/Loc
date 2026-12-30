@@ -116,7 +116,7 @@ describe("the outbox's store", () => {
       const tables = systemTablesOf(deployable);
       out.set(
         NODE_FILES.outboxStore,
-        renderOutboxStore({ usingMikro, tables, pinned, together: new Map(), stored: [] }),
+        renderOutboxStore({ usingMikro, tables, pinned, together: new Map() }),
       );
       return out.assertFinal().get(NODE_FILES.outboxStore)!;
     };

@@ -1,9 +1,6 @@
-// Two contexts each raise a `Placed` and a `Voided`.  `Bills` hears one `Placed`,
-// `Marks` one `Voided`,
-// `Both` hears the two, and nothing hears or carries `Sales.Voided`, so it is
-// never stored.  `Settled` is one context's alone.  `namesake-rows.mjs` stores rows as
-// the app wrote them before the second context declared its events, and while a
-// second `Settled` was there.
+// Two contexts each raise a `Placed`.  `Bills` hears one, `Both` hears the two.
+// `namesake-rows.mjs` runs earlier and later versions of this app beside it on one
+// database: without the events of `Sales`, and with `Both` hearing another of the two.
 system NamesakeRows {
   subdomain T {
     context Billing has handlers {
@@ -47,6 +44,7 @@ system NamesakeRows {
       }
     }
   }
+  api TradeApi has routes(of: T)
   storage pg { type: postgres }
   resource billing { for: Billing, kind: state, use: pg }
   resource sales { for: Sales, kind: state, use: pg }
@@ -54,7 +52,7 @@ system NamesakeRows {
     platform: node
     contexts: [Billing, Sales]
     dataSources: [billing, sales]
-    serves: none
+    serves: TradeApi
     port: 3000
   }
 }

@@ -53,6 +53,7 @@ import type {
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
+import { eventKey } from "../../ir/util/event-key.js";
 import {
   responseMaskPlan,
   responseWireFor,
@@ -202,7 +203,7 @@ function servedLetterLines(
         const mask = maskOf(f);
         const shown = mask ? ` && (event.${f.members[0]} != null || (${maskPasses(mask)}))` : "";
         return where(
-          `event.type === ${JSON.stringify(f.event)}${shown}`,
+          `event.type === ${JSON.stringify(eventKey(ctx.name, f.event!))}${shown}`,
           disclosedItem(
             f,
             subjectOf(

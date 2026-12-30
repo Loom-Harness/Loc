@@ -97,7 +97,7 @@ import {
   historyTableConst,
   renderHistoryLookup,
 } from "./history-tables.js";
-import { storedEventReader } from "./stored-event.js";
+import { type StoredEventHolder, storedEventReader } from "./stored-event.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -189,7 +189,6 @@ export function renderSchema(
           agg,
           ctx,
           runtimeStore,
-          ctx.events,
           opts.systemTables,
           systemFactory(opts.systemTables, registerSchema),
         ),
@@ -620,7 +619,6 @@ function emitBuiltinTable(
   agg: AggregateIR,
   ctx: BoundedContextIR,
   b: Extract<BuiltinStore, { kind: "outbox" }>,
-  events: readonly EventIR[],
   systemTables: SystemTables,
   factory: string,
 ): string {
@@ -644,7 +642,7 @@ function emitBuiltinTable(
     ...tenant,
     ...descriptor.fields.map((f) =>
       f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, events, f.column)}${f.optional ? "" : ".notNull()"},`
+        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, ctx, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -653,8 +651,8 @@ function emitBuiltinTable(
 
 /** A read-only `jsonb` column holding a stored event's wire, as a caller reads
  *  it (`storedEventReader`). */
-function storedEventJson(keys: readonly string[], events: readonly EventIR[], col: string): string {
-  return `${T.customType}<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, events)} })(${JSON.stringify(col)})`;
+function storedEventJson(keys: readonly string[], holder: StoredEventHolder, col: string): string {
+  return `${T.customType}<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, holder)} })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite

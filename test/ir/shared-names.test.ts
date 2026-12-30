@@ -1,18 +1,11 @@
 // Two declarations of one name in one deployable (`src/ir/plan/shared-names.ts`):
 // the names each gets, what nobody can name, what a frozen target refuses, and
-// the stored rows an event left behind while it was the only one of its name.
+// the name an event is stored by.
 
 import { describe, expect, it } from "vitest";
-import { inboxConsumerKey } from "../../src/ir/plan/consumer-inbox.js";
-import {
-  deliveryPickSql,
-  parkAmbiguousSql,
-  renameStoredSql,
-  storedNames,
-  tenantBoundDestinations,
-} from "../../src/ir/plan/delivery.js";
 import { sharedNames, withSharedNames } from "../../src/ir/plan/shared-names.js";
 import { unionReturn, variantTag } from "../../src/ir/stdlib/unions.js";
+import { storedEventNames } from "../../src/ir/util/event-key.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -191,96 +184,19 @@ describe("a frozen target holds one declaration of a name", () => {
   });
 });
 
-describe("a row stored under the other name of its event", () => {
+describe("the name an event is stored by", () => {
   const context = (name: string, event: string) => ({ name, events: [{ name: event }] }) as never;
-  const two = [context("Sales", "Sales.Placed"), context("Billing", "Billing.Placed")];
-  const tables = { ref: () => "_outbox" } as never;
-  const row = (event: string, owner: string) => ({
-    event,
-    destination: `Sales/fold/${owner}.Placed`,
-  });
+  const sales = context("Sales", "Placed");
+  const both = [context("Sales", "Sales.Placed"), context("Billing", "Billing.Placed")];
 
-  it("is what its listener hears, where that is one event of the name", () => {
-    const names = storedNames([row("Sales.Placed", "Deals"), row("Billing.Placed", "Bills")], two);
-    expect(names).toEqual([
-      { event: "Placed", destination: "Sales/fold/Deals.Placed", to: ["Sales.Placed"] },
-      { event: "Placed", destination: "Sales/fold/Bills.Placed", to: ["Billing.Placed"] },
-    ]);
-    const sql = renameStoredSql(names, tables);
-    expect(parkAmbiguousSql(names, tables)).toBeUndefined();
-    expect(sql).toContain(
-      "when d.type = 'Placed' and d.destination = 'Sales/fold/Deals.Placed' then 'Sales.Placed'",
-    );
-    expect(sql).not.toContain("dead_at");
-  });
-
-  it("is parked where the listener hears two", () => {
-    const heard = ["Sales.Placed", "Billing.Placed"];
-    const names = storedNames(
-      heard.map((e) => row(e, "All")),
-      two,
-    );
-    expect(names.map((n) => n.to)).toEqual([heard]);
-    expect(renameStoredSql(names, tables)).toBeUndefined();
-    const sql = parkAmbiguousSql(names, tables);
-    expect(sql).toContain("set dead_at = now()");
-    expect(sql).not.toContain("set type");
-  });
-
-  it("waits for its name before a pick", () => {
-    const names = storedNames([row("Sales.Placed", "Deals")], two);
-    expect(deliveryPickSql(tables, new Map(), names)).toContain(
-      "and not (d.type = 'Placed' and d.destination = 'Sales/fold/Deals.Placed')",
-    );
-  });
-
-  it("is the event again when the other one is gone, whatever its listener", () => {
-    const names = storedNames(
-      [row("Placed", "Deals"), row("Placed", "All")],
-      [context("Sales", "Placed")],
-    );
-    expect(names).toEqual([{ event: "Sales.Placed", to: ["Placed"] }]);
-    expect(renameStoredSql(names, tables)).toContain("when d.type = 'Sales.Placed' then 'Placed'");
+  it("has its context, with a second event of its name in the app and without", () => {
+    expect(storedEventNames([sales])("Placed")).toBe("Sales.Placed");
+    expect(
+      both.map((_, i) => storedEventNames(both)(["Sales.Placed", "Billing.Placed"][i]!)),
+    ).toEqual(["Sales.Placed", "Billing.Placed"]);
   });
 
   it("is never of an event no context declares", () => {
-    expect(() => storedNames([row("Lost", "Deals")], two)).toThrow("no context declares");
-  });
-
-  it("keeps the key of its listener, which names the event as declared", () => {
-    const key = (event: string) => inboxConsumerKey("Sales", "fold", "Deals", event);
-    expect(key("Sales.Placed")).toBe(key("Placed"));
-  });
-});
-
-describe("the tenant a listener of two namesakes works in", () => {
-  const events = ["Sales.Placed", "Billing.Placed"];
-  const bound = (members: readonly (string | undefined)[]) => {
-    const on = events.map((event, i) => ({
-      event,
-      param: "e",
-      statements: [
-        members[i] === undefined
-          ? { kind: "emit" }
-          : {
-              kind: "with-tenant",
-              org: { kind: "member", member: members[i], receiver: { kind: "ref", name: "e" } },
-            },
-      ],
-    }));
-    const contexts = [{ workflows: [{ name: "Books", subscriptions: on }] }] as never;
-    const rows = events.map((event) => {
-      const subscription = { workflow: "Books", trigger: "on", event, param: "e" };
-      const destination = "Sales/on/Books.Placed";
-      return [event, [{ kind: "listener", destination, event, subscription }]] as const;
-    });
-    return [...tenantBoundDestinations(new Map(rows) as never, contexts)];
-  };
-
-  it("is named by a field both events have, or by none", () => {
-    expect(bound(["org", "org"])).toEqual([["Sales/on/Books.Placed", "org"]]);
-    expect(bound(["org", "owner"])).toEqual([]);
-    expect(bound(["org", undefined])).toEqual([]);
-    expect(bound([undefined, "org"])).toEqual([]);
+    expect(() => storedEventNames([sales])("Lost")).toThrow("no context declares");
   });
 });

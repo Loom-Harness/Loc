@@ -57,6 +57,7 @@ import type {
   WireField,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { storedEventNames } from "../../../ir/util/event-key.js";
 import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
@@ -154,6 +155,7 @@ export function buildProjectionsFile(
   // A durably delivered event can arrive twice with one id: each fold then
   // claims `(projection, event_id)` in the inbox before it applies.
   const dedupe = foldsDedupe(ctx, receivesDurable);
+  const storedAs = storedEventNames([ctx]);
   const body: string[] = [];
   for (const p of folded) body.push(...emitResponseSchemas(p), "");
   for (const p of folded) {
@@ -164,7 +166,7 @@ export function buildProjectionsFile(
     const hs = foldHandlers(p);
     if (hs.length === 0) continue;
     for (const h of hs) {
-      const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
+      const key = dedupe ? foldConsumerKey(sys, ctx, p.name, storedAs(h.event)) : undefined;
       body.push(...emitFoldHandler(p, h, ctx, key, noticed.has(p.name)), "");
     }
   }

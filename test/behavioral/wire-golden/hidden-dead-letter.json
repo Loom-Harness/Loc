@@ -54,9 +54,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "settled": true
@@ -82,16 +82,16 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
             "payload": {
               "note": "<uuid>",
               "text": "hall",
-              "type": "Rung"
+              "type": "Halls.Rung"
             },
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "page": 1,
@@ -216,16 +216,16 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Halls/create/Bell.Rung",
+            "destination": "Halls/create/Bell.Halls.Rung",
             "error": "send Halls.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
             "payload": {
               "note": "<uuid>",
               "text": "hall",
-              "type": "Rung"
+              "type": "Halls.Rung"
             },
-            "type": "Rung"
+            "type": "Halls.Rung"
           }
         ],
         "page": 1,

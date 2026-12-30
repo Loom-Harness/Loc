@@ -667,7 +667,7 @@
       "body": {
         "parked": [
           {
-            "destination": "Sales/create/OnDeal.Placed",
+            "destination": "Sales/create/OnDeal.Sales.Placed",
             "error": "send Sales.Note failed by the test (fail send)",
             "type": "Sales.Placed"
           }
@@ -695,7 +695,7 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Sales/create/OnDeal.Placed",
+            "destination": "Sales/create/OnDeal.Sales.Placed",
             "error": "send Sales.Note failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
@@ -725,7 +725,7 @@
       "body": {
         "attempts": 5,
         "deadAt": "<timestamp>",
-        "destination": "Sales/create/OnDeal.Placed",
+        "destination": "Sales/create/OnDeal.Sales.Placed",
         "error": "send Sales.Note failed by the test (fail send)",
         "id": "<volatile:key>",
         "occurredAt": "<timestamp>",
@@ -770,7 +770,7 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Sales/create/OnDeal.Placed",
+            "destination": "Sales/create/OnDeal.Sales.Placed",
             "error": "send Sales.Note failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",

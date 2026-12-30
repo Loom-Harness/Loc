@@ -17,6 +17,7 @@ import {
   workflowConsumerKey,
 } from "../../../src/ir/plan/index.js";
 import type { EventSubscriptionIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
+import { storedEventNames } from "../../../src/ir/util/event-key.js";
 import { buildLoomModel } from "../../_helpers/index.js";
 import { namedViewsOf, systemsOf, theSystem } from "../../_helpers/system-view.js";
 import { corpusSourceFor } from "../../fixtures/corpus/harness.js";
@@ -192,27 +193,25 @@ describe("consumer inbox key", () => {
         const seen = new Map<string, string>();
         for (const ctx of sys.subdomains.flatMap((d) => d.contexts)) {
           const subs = ctx.eventSubscriptions.filter((s) => !s.projection);
+          const storedAs = storedEventNames([ctx]);
           const keyed = [
             ...subs.map((s) => [
-              s.event,
-              workflowConsumerKey(sys, ctx, s, subs),
+              workflowConsumerKey(sys, ctx, s, subs, storedAs(s.event)),
               `${s.workflow}.${s.trigger}(${s.param})`,
             ]),
             ...ctx.projections.flatMap((p) =>
               p.handlers.map((h) => [
-                h.event,
-                foldConsumerKey(sys, ctx, p.name, h.event),
+                foldConsumerKey(sys, ctx, p.name, storedAs(h.event)),
                 `${p.name}.on(${h.param})`,
               ]),
             ),
           ];
-          for (const [event, key, who] of keyed) {
+          for (const [key, who] of keyed) {
             handlers++;
-            // Two events of one declared name may share a key: a message id is of one.
-            const other = seen.get(`${key} ${event}`);
+            const other = seen.get(key);
             if (other !== undefined && other !== who)
               clashes.push(`${feature}: ${key} — ${other} / ${who}`);
-            seen.set(`${key} ${event}`, who);
+            seen.set(key, who);
           }
         }
       }

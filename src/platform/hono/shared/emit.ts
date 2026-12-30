@@ -19,13 +19,7 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import {
-  ambiguousNames,
-  consumerDestinations,
-  deliveryRows,
-  listenerRows,
-  storedNames,
-} from "../../../ir/plan/delivery.js";
+import { consumerDestinations, deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -1645,7 +1639,6 @@ export function generateTypeScriptForContexts(
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
-  const stored = storedNames([...delivery.values()].flat(), contexts);
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1929,7 +1922,6 @@ export function generateTypeScriptForContexts(
         tables: systemTables,
         pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
         together: consumerDestinations(delivery),
-        stored,
       }),
     );
     // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
@@ -2962,18 +2954,13 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    const untenanted = system.sys.tenancy !== undefined && durableEvents;
-    const ambiguous = ambiguousNames(stored);
-    const parked =
-      untenanted || ambiguous.length > 0
-        ? { table: systemTables.ref("outbox"), untenanted, ambiguous }
-        : undefined;
-    if (!closable && aged.length === 0 && parked === undefined) return undefined;
+    const parkedIn = system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
       databases: all,
       aged,
-      ...(parked === undefined ? {} : { parked }),
+      ...(parkedIn === undefined ? {} : { parkedIn }),
       ...(closable
         ? {
             tenant: {
@@ -2991,9 +2978,9 @@ export function generateTypeScriptForContexts(
   if (jobs) {
     if (jobs.tenant || jobs.aged.length > 0)
       writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
-    if (jobs.parked) {
-      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parked, jobs.persistence));
-      out.set(NODE_FILES.deadLettersJob, renderParkedJob(jobs.parked));
+    if (jobs.parkedIn) {
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn, jobs.persistence));
+      out.set(NODE_FILES.deadLettersJob, renderParkedJob());
     }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
     if (jobs.tenant) out.set(NODE_FILES.purgeTenant, renderPurgeTenantJob(jobs.tenant));

@@ -142,7 +142,7 @@ A context may use `Billing.Kind` beside a `Kind` of its own, or beside `Archive.
 |---|---|---|
 | enum, value object | the first one is `Kind`, every other one `<Context>Kind` | the name is on the wire nowhere: only the OpenAPI component has it |
 | the id of an aggregate the deployable does not host | `<Context>OrderId`, beside a hosted aggregate `Order` | nowhere |
-| event | every one of them is `<Context>.<Event>` (the type `BillingPlaced`) | `Billing.Placed`, as the type of an outbox row, a dead letter, a live frame and a broker envelope |
+| event | every one of them is `<Context>.<Event>` (the type `BillingPlaced`) | `Billing.Placed`, as the type of a live frame; an outbox row, a dead letter and a broker envelope have it always |
 
 The first one is a declaration at the root of a file, then the hosted contexts in the order `contexts:` lists them, then what those reach in other contexts. So the order of `contexts:` decides a generated type name and an OpenAPI component name, and nothing else: [`ddd diff`](../tools.md#diff--is-this-change-compatible) reports such a rename as compatible.
 
@@ -170,12 +170,17 @@ deployable api { platform: node  contexts: [Billing, Sales]  … }
 - **An aggregate, workflow, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
 - **Only node and React tell them apart.** A frozen target refuses the model (`loom.target-frozen-unsupported`).
 
-**A stored row keeps its event when the names change.** Once the second `Placed` is gone, a row stored as `Sales.Placed` is delivered, listed and retried as `Placed`. A row stored before the second event was declared has the bare type `Placed`. The relay delivers such a row under its new name where only one event can be meant. Where both can be, it parks the row, and the log line `event_dead_lettered` names the event and the candidates. No context lists it as its dead letter, because the row does not say whose gate and masks apply. The operator does:
+**A durable event is always stored as `<Context>.<Event>`**, with or without a second one of its name: that is the `type` of its outbox row and of its dead letter, and a listener's `destination` and its claim name the event the same way (`Sales/fold/Deals.Sales.Placed`). So no stored row changes its meaning when a context, an event or a listener is added or removed, and two versions of the app may run side by side during a deploy.
 
-```bash
-node dist/dead-letters.js list                                          # "event": "Placed", "one_of": ["Billing.Placed", "Sales.Placed"]
-node dist/dead-letters.js retry <id> --as=Billing.Placed --confirm
-node dist/dead-letters.js discard <id> --confirm
+```ddd
+criterion Stuck of DeadLetter = this.type == "Sales.Placed"
+```
+
+```ts
+// host/outbox.ts
+const STORED_AS: Readonly<Record<string, string>> = {
+  Placed: "Sales.Placed",
+};
 ```
 
 A `ui` is in no context. It names a context's value object by its bare name, in a type and in a builder, and with its context when two contexts declare the name:

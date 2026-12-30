@@ -28,7 +28,6 @@ import { tsInstantWire } from "../../../generator/typescript/codec-spelling.js";
 import { fileKeyDigest } from "../../../generator/typescript/file-keys.js";
 import { NODE_FILES, NODE_MODULES, resourceModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { type StoredName, storedNameSql } from "../../../ir/plan/delivery.js";
 import type {
   AgedTable,
   InDatabases,
@@ -40,7 +39,6 @@ import type {
 import { type DatabaseBinding, databaseEnvs } from "../../../ir/util/databases.js";
 import { lines } from "../../../util/code-builder.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
-import { TENANT_COLUMN } from "../../../util/tenant-names.js";
 
 const quoted = (id: string): string => `"${id.replace(/"/g, '""')}"`;
 const tableSql = (t: TableName): string =>
@@ -73,17 +71,9 @@ export interface OpsJobs {
     readonly notCovered: readonly string[];
   };
   readonly aged: readonly InDatabases<AgedTable>[];
-  /** The parked deliveries that are listed to nobody in the app. */
-  readonly parked?: ParkedForOperator;
-}
-
-export interface ParkedForOperator {
-  /** The outbox table (quoted). */
-  readonly table: string;
-  /** Under a tenancy: those with no tenant. */
-  readonly untenanted: boolean;
-  /** Those whose name is two events' now (`ambiguousNames`). */
-  readonly ambiguous: readonly StoredName[];
+  /** The outbox table (quoted), under a tenancy: a delivery parked there with no
+   *  tenant is listed to nobody in the app. */
+  readonly parkedIn?: string;
 }
 
 /** `const <name>`: per database, its rows of `tables` as `row` spells them. */
@@ -571,51 +561,33 @@ export function renderPurgeAuditJob(): string {
   );
 }
 
-/** `platform/parked.store.ts`: the parked deliveries nobody sees in the app.
- *  Every statement narrows to them, so a tenant's own dead letters are never
- *  touched here. */
-export function renderParkedStore(
-  parked: ParkedForOperator,
-  persistence: OpsJobs["persistence"],
-): string {
-  const { table: outbox, ambiguous } = parked;
-  const several = ambiguous.length > 0;
+/** `platform/parked.store.ts`: the parked deliveries no tenant owns.  Every
+ *  statement narrows to `tenant_id IS NULL`, so a tenant's own dead letters are
+ *  never touched here. */
+export function renderParkedStore(outbox: string, persistence: OpsJobs["persistence"]): string {
   const db = refType(tsNamed(NODE_MODULES.store, "Db"));
   const sqlOf = ref(tsNamed(NODE_MODULES.store, "sqlOf"));
   const ROW =
     "id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason";
-  const FRESH = "dead_at = null, next_attempt_at = null, attempts = 0";
   /** The rows a statement answers.  `{outbox}` is the table, `{unowned}` the narrowing
-   *  and `{= x}` the value of the expression `x`. */
+   *  and `{id}` the row the caller named. */
   const rowsOf = (statement: string): string => {
-    const text = statement.replace("{outbox}", () => outbox);
     if (persistence === "mikroorm") {
-      const params = [...text.matchAll(/\{= ([^}]+)\}/g)].map((m) => m[1]);
-      const [before, after] = text
-        .replaceAll(/\{= [^}]+\}/g, "?")
-        .split("{unowned}")
-        .map((part) => JSON.stringify(part));
-      return `(await ${sqlOf}<${TT.EntityManager}>(conn).execute(${before} + UNOWNED${after === '""' ? "" : ` + ${after}`}${params.length > 0 ? `, [${params.join(", ")}]` : ""})) as Parked[]`;
+      const text = statement.replace("{outbox}", () => outbox).replace("{id}", "?");
+      const [before, after] = text.split("{unowned}").map((part) => JSON.stringify(part));
+      const params = statement.includes("{id}") ? ", [id]" : "";
+      return `(await ${sqlOf}<${TT.EntityManager}>(conn).execute(${before} + UNOWNED${after === '""' ? "" : ` + ${after}`}${params})) as Parked[]`;
     }
     const sql = T.sql;
-    const spelled = statement
+    const text = statement
       .replace("{outbox}", () => `\${${sql}.raw(${JSON.stringify(outbox)})}`)
-      .replace("{unowned}", () => `\${${sql}.raw(UNOWNED)}`)
-      .replaceAll(/\{= ([^}]+)\}/g, (_, x) => `\${${x}}`);
-    return `(await ${sqlOf}<${TT.NodePgDatabase}>(conn).execute(${sql}\`${spelled}\`)).rows as unknown as Parked[]`;
+      .replace("{id}", () => "${id}")
+      .replace("{unowned}", () => `\${${sql}.raw(UNOWNED)}`);
+    return `(await ${sqlOf}<${TT.NodePgDatabase}>(conn).execute(${sql}\`${text}\`)).rows as unknown as Parked[]`;
   };
-  const unowned = [
-    ...(parked.untenanted ? [`${TENANT_COLUMN} IS NULL`] : []),
-    ...ambiguous.map((r) => `(${storedNameSql(r)})`),
-  ];
-  const where = `${unowned.length > 1 ? `(${unowned.join(" OR ")})` : unowned[0]} AND dead_at IS NOT NULL`;
   return lines(
-    several
-      ? `// What the parked-delivery job reads and changes: the deliveries that no list of`
-      : `// What the parked-delivery job reads and changes: the deliveries that have no`,
-    several
-      ? `// the app shows.  A payload is never read.`
-      : `// tenant.  A payload is never read.`,
+    `// What the parked-delivery job reads and changes: the deliveries that have no`,
+    `// tenant.  A payload is never read.`,
     ``,
     `export interface Parked {`,
     `  id: string;`,
@@ -626,129 +598,68 @@ export function renderParkedStore(
     `  reason: string | null;`,
     `}`,
     ``,
-    `const UNOWNED = ${JSON.stringify(where)};`,
+    `const UNOWNED = "tenant_id IS NULL AND dead_at IS NOT NULL";`,
     ``,
-    ...(several
-      ? [
-          `/** The events a row stored under the bare name may be, by that name and its`,
-          ` *  listener. */`,
-          `const NAMESAKES: Readonly<Record<string, readonly string[]>> = {`,
-          ...ambiguous.map(
-            (r) =>
-              `  ${JSON.stringify(namesakeKey(r.event, r.destination))}: ${JSON.stringify(r.to)},`,
-          ),
-          `};`,
-          ``,
-          `/** The events a parked row may be, where its name says more than one. */`,
-          `export function candidatesOf(row: Parked): readonly string[] {`,
-          '  return NAMESAKES[`${row.event} ${row.listener ?? ""}`] ?? [];',
-          `}`,
-          ``,
-        ]
-      : []),
     `export async function listParked(conn: ${db}): Promise<Parked[]> {`,
     `  return ${rowsOf(`select ${ROW} from {outbox} where {unowned} order by occurred_at, id`)};`,
     `}`,
     ``,
     `/** Put one back for the relay; it answers the row, or nothing when there is none. */`,
     `export async function retryParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
-    `  const changed = ${rowsOf(`update {outbox} set ${FRESH} where id::text = {= id} and {unowned} returning ${ROW}`)};`,
+    `  const changed = ${rowsOf(`update {outbox} set dead_at = null, next_attempt_at = null, attempts = 0 where id::text = {id} and {unowned} returning ${ROW}`)};`,
     `  return changed[0];`,
     `}`,
     ``,
-    ...(several
-      ? [
-          `/** The same for a row that may be several events, as the one \`event\` names. */`,
-          `export async function retryParkedAs(conn: ${db}, row: Parked, event: string): Promise<Parked | undefined> {`,
-          `  if (!candidatesOf(row).includes(event)) return undefined;`,
-          `  const changed = ${rowsOf(`update {outbox} set type = {= event}, payload = jsonb_set(payload, '{type}', to_jsonb({= event}::text)), ${FRESH} where id::text = {= row.id} and {unowned} returning ${ROW}`)};`,
-          `  return changed[0];`,
-          `}`,
-          ``,
-        ]
-      : []),
     `export async function discardParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
-    `  const gone = ${rowsOf(`delete from {outbox} where id::text = {= id} and {unowned} returning ${ROW}`)};`,
+    `  const gone = ${rowsOf(`delete from {outbox} where id::text = {id} and {unowned} returning ${ROW}`)};`,
     `  return gone[0];`,
     `}`,
     ``,
   );
 }
 
-const namesakeKey = (event: string, listener = ""): string => `${event} ${listener}`;
-
 /** `host/dead-letters.ts`. */
-export function renderParkedJob(parked: ParkedForOperator): string {
-  const store = (name: string) => ref(tsNamed(NODE_MODULES.parkedStore, name));
+export function renderParkedJob(): string {
   const withDbs = ref(tsNamed(NODE_MODULES.jobDatabases, "withOwnerDatabases"));
-  const several = parked.ambiguous.length > 0;
-  const candidates = several ? store("candidatesOf") : "";
+  const list = ref(tsNamed(NODE_MODULES.parkedStore, "listParked"));
+  const retry = ref(tsNamed(NODE_MODULES.parkedStore, "retryParked"));
+  const discard = ref(tsNamed(NODE_MODULES.parkedStore, "discardParked"));
   const log = (event: { event: string; level: string }): string =>
     `${T.baseLogger}.${event.level}({ event: ${JSON.stringify(event.event)}, delivery_id: row.id, database, event_type: row.event, listener: row.listener });`;
   return lines(
-    ...(several
-      ? [
-          `// Operator job: the parked deliveries that no dead-letter list of the app shows:`,
-          `// ${parked.untenanted ? "those with no tenant, and " : ""}those stored under a name that two events have now.`,
-          `// The list names the two, and carries no payload.  retry and discard take one id`,
-          `// and --confirm; discard cannot be undone.`,
-        ]
-      : [
-          `// Operator job: the parked deliveries that have no tenant, which no tenant's`,
-          `// dead-letter list shows.  The list carries no payload.  retry and discard take`,
-          `// one id and --confirm; discard cannot be undone.`,
-        ]),
+    `// Operator job: the parked deliveries that have no tenant, which no tenant's`,
+    `// dead-letter list shows.  The list carries no payload.  retry and discard take`,
+    `// one id and --confirm; discard cannot be undone.`,
     `//`,
     `//   node dist/dead-letters.js list`,
-    `//   node dist/dead-letters.js retry <id>${several ? " [--as=<Context>.<Event>]" : ""} --confirm`,
+    `//   node dist/dead-letters.js retry <id> --confirm`,
     `//   node dist/dead-letters.js discard <id> --confirm`,
     ``,
-    `const USAGE = "usage: dead-letters list | retry <id>${several ? " [--as=<Context>.<Event>]" : ""} --confirm | discard <id> --confirm";`,
+    `const USAGE = "usage: dead-letters list | retry <id> --confirm | discard <id> --confirm";`,
     ``,
     `async function main(): Promise<void> {`,
     `  const args = process.argv.slice(2);`,
     `  const confirmed = args.includes("--confirm");`,
-    ...(several
-      ? [
-          `  const as = args.find((a) => a.startsWith("--as="))?.slice("--as=".length);`,
-          `  const [verb, id, ...rest] = args.filter((a) => a !== "--confirm" && !a.startsWith("--as="));`,
-          `  if (as !== undefined && verb !== "retry") throw new Error(USAGE);`,
-        ]
-      : [`  const [verb, id, ...rest] = args.filter((a) => a !== "--confirm");`]),
+    `  const [verb, id, ...rest] = args.filter((a) => a !== "--confirm");`,
     `  if (rest.length > 0 || !(verb === "list" ? id === undefined : (verb === "retry" || verb === "discard") && id)) throw new Error(USAGE);`,
     `  if (verb !== "list" && !confirmed) throw new Error("Nothing was changed.  Run it again with --confirm.");`,
     `  await ${withDbs}(async (databases) => {`,
     `    let found = false;`,
     `    for (const [database, db] of databases) {`,
     `      if (verb === "list") {`,
-    `        for (const row of await ${store("listParked")}(db)) {`,
+    `        for (const row of await ${list}(db)) {`,
     `          const age_seconds = Math.round((Date.now() - new Date(row.occurred_at).getTime()) / 1000);`,
-    ...(several ? [`          const one_of = ${candidates}(row);`] : []),
-    `          console.log(JSON.stringify({ id: row.id, database, ${parked.untenanted && !several ? "tenant: null, " : ""}event: row.event, ${several ? "...(one_of.length > 0 ? { one_of } : {}), " : ""}listener: row.listener, attempts: row.attempts, age_seconds, reason: row.reason }));`,
+    `          console.log(JSON.stringify({ id: row.id, database, tenant: null, event: row.event, listener: row.listener, attempts: row.attempts, age_seconds, reason: row.reason }));`,
     `        }`,
     `        continue;`,
     `      }`,
-    ...(several
-      ? [
-          `      const named = verb === "retry" ? (await ${store("listParked")}(db)).find((r) => r.id === id) : undefined;`,
-          `      const one_of = named ? ${candidates}(named) : [];`,
-          `      if (named && one_of.length > 0 && !one_of.includes(as ?? ""))`,
-          "        throw new Error(`'${named.event}' is one of ${one_of.join(\", \")}: say which with --as=${one_of[0]}`);",
-          `      if (named && one_of.length === 0 && as !== undefined)`,
-          "        throw new Error(`'${named.event}' is one event: retry it without --as`);",
-          `      const row = await (named && as !== undefined ? ${store("retryParkedAs")}(db, named, as) : (verb === "retry" ? ${store("retryParked")} : ${store("discardParked")})(db, id!));`,
-        ]
-      : [
-          `      const row = await (verb === "retry" ? ${store("retryParked")} : ${store("discardParked")})(db, id!);`,
-        ]),
+    `      const row = await (verb === "retry" ? ${retry} : ${discard})(db, id!);`,
     `      if (!row) continue;`,
     `      found = true;`,
     `      if (verb === "retry") ${log(LogEvents.parkedDeliveryRetried)}`,
     `      else ${log(LogEvents.parkedDeliveryDiscarded)}`,
     `    }`,
-    several
-      ? '    if (verb !== "list" && !found) throw new Error(`no parked delivery the app does not list has the id ${id}`);'
-      : '    if (verb !== "list" && !found) throw new Error(`no parked delivery without a tenant has the id ${id}`);',
+    '    if (verb !== "list" && !found) throw new Error(`no parked delivery without a tenant has the id ${id}`);',
     `  });`,
     `}`,
     ``,
@@ -764,6 +675,6 @@ export function jobEntries(jobs: OpsJobs | undefined): { script: string; file: s
     ...(jobs && jobs.aged.length > 0
       ? [{ script: "purge:audit", file: NODE_FILES.purgeAudit }]
       : []),
-    ...(jobs?.parked ? [{ script: "dead-letters", file: NODE_FILES.deadLettersJob }] : []),
+    ...(jobs?.parkedIn ? [{ script: "dead-letters", file: NODE_FILES.deadLettersJob }] : []),
   ];
 }

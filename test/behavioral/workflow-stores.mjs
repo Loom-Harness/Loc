@@ -59,7 +59,7 @@ async function renderedStores(src, usingMikro) {
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const files = new TsOutputMap("outbox store", nodeModuleResolver(contexts));
   // The app's own listeners name no isolation level; the checks give one its own.
-  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true, together: new Map(), stored: [] }));
+  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true, together: new Map() }));
   if (!usingMikro) {
     files.set(NODE_FILES.sendResultStore, renderSendResultStore(systemTablesOf(sys.deployables[0])));
     files.set(NODE_FILES.sendOnce, renderSendOnce());
