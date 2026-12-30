@@ -179,8 +179,6 @@ export function currencyLabel(value: string | null | undefined): string {
   return labels[value] ?? value;
 }
 
-export const ORDER_STATUS_VALUES = ["Draft", "Confirmed", "Shipped", "Cancelled"];
-
 export function orderStatusLabel(value: string | null | undefined): string {
   if (value == null) return "";
   const labels: Record<string, string> = {

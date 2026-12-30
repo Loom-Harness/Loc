@@ -8,7 +8,7 @@ using Api.Orders.Domain.Enums;
 
 namespace Api.Orders.Application.Orders.Commands;
 
-public sealed record CreateOrderCommand(string CustomerId, OrderStatus Status, DateTime PlacedAt) : ICommand<OrderId>;
+public sealed record CreateOrderCommand(string CustomerId, DateTime PlacedAt) : ICommand<OrderId>;
 
 file static class CreateOrderCommandHandlerCheck
 {

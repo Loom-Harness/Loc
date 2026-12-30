@@ -248,7 +248,7 @@ describe("Acme e2e", () => {
     const base = ENDPOINTS.api;
     await resetState(base);
     const prod = await post(`${base}/api/products`, { sku: "WIDGET-2", price: { amount: "5.00", currency: "USD" } });
-    const ord = await post(`${base}/api/orders`, { customerId: "cust-001", status: "Draft", placedAt: "2024-01-01T00:00:00Z" });
+    const ord = await post(`${base}/api/orders`, { customerId: "cust-001", placedAt: "2024-01-01T00:00:00Z" });
     await post(`${base}/api/orders/${ord.id}/add_line`, { productId: prod.id, qty: 3 });
     await post(`${base}/api/orders/${ord.id}/confirm`, {});
     const read = await get(`${base}/api/orders/${ord.id}`);
@@ -259,7 +259,7 @@ describe("Acme e2e", () => {
   it("by_customer query returns matching orders against api", async () => {
     const base = ENDPOINTS.api;
     await resetState(base);
-    await post(`${base}/api/orders`, { customerId: "cust-002", status: "Draft", placedAt: "2024-01-02T00:00:00Z" });
+    await post(`${base}/api/orders`, { customerId: "cust-002", placedAt: "2024-01-02T00:00:00Z" });
     const list = await get(`${base}/api/orders/by_customer/${encodeURIComponent(String("cust-002"))}`);
     expect(list.length).toBeGreaterThanOrEqual(1);
   });
