@@ -97,6 +97,10 @@ describe("the table", () => {
       line: 'import { inTenant } from "../platform/auth/callers";',
       admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
     },
+    "an event carries the origin `raisedBy` gave it": {
+      line: 'import { raisedOrigin } from "../platform/auth/middleware";',
+      admits: ["platform/auth/callers.ts"],
+    },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
       admits: ["platform/auth/callers.ts", "host/seed.ts"],
@@ -186,9 +190,10 @@ describe("a module that is handed its caller", () => {
       'import { requestContextStore } from "~/platform/obs/als";',
       'import { requireCurrentUser } from "~/platform/auth/middleware";',
       'import { currentEventOrigin } from "~/platform/auth/middleware";',
-      'import { raisedOrigin } from "~/platform/auth/middleware";',
     ])
       expect(write(file, line), line).toThrow(/only shrinks/);
+    const tagged = 'import { raisedOrigin } from "~/platform/auth/middleware";';
+    expect(write(file, tagged)).toThrow(/the origin `raisedBy` gave it/);
   });
 });
 

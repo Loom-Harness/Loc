@@ -38,7 +38,6 @@ import {
 } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { HELD_ADDRESS } from "../../../generator/typescript/repository-wire-builder.js";
-import { TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
 import { fieldsLinkFile, linksFile, wireAsksCaller } from "../../../ir/plan/file-links.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";

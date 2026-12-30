@@ -89,13 +89,17 @@ function consumeLines(o: {
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope.id${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered});${
         o.streamsQueued
           ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
           : ""
       }\n        }`
     : `() => dispatcher.dispatch(${delivered})`;
-  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  if (o.carriesOrigin)
+    return [
+      "        const origin = originOf(envelope);",
+      `        await ${T.runAsEventOrigin}(origin, ${run});`,
+    ];
   return o.queues
     ? [`        await (${run})();`]
     : [`        await dispatcher.dispatch(${delivered});`];
@@ -1331,7 +1335,9 @@ export function renderChannelsModule(
       queues
         ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
         : null,
-      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
+      queues
+        ? "  queue?: (event: DomainEvent, id: string, origin: unknown) => Promise<boolean>,"
+        : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",

@@ -20,8 +20,8 @@
 // block runs as.  The rule is held in two places, and neither covers the other:
 // here a model is refused when a body answers a value its caller may not read
 // (`judgesOther` marks such a block); at run time a refused rule answers no
-// `params` from such a block (`withoutParams`), and elsewhere `answerMayCarry`
-// (`kit/node/platform/obs/als.ts`) decides by who is asking whether they carry one.
+// `params` from such a block (`withoutParams`), and elsewhere carries only what
+// whoever is asking may read (`kit/node/platform/refused-params.ts`).
 //
 // Nothing is stored on the IR (Derive, don't stamp): a label is computed where
 // it is asked for.

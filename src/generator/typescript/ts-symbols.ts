@@ -55,7 +55,6 @@ const TS_SYM = {
   currentEventOrigin: tsNamed(authModule("middleware"), "currentEventOrigin"),
   requireCurrentUser: tsNamed(authModule("middleware"), "requireCurrentUser"),
   EventOrigin: tsNamed(authModule("middleware"), "EventOrigin"),
-  runAsRaised: tsNamed(authModule("middleware"), "runAsRaised"),
   runAsEventOrigin: tsNamed(authModule("middleware"), "runAsEventOrigin"),
   orglessOrigin: tsNamed(authModule("middleware"), "orglessOrigin"),
   systemPrincipal: tsNamed(authModule("middleware"), "systemPrincipal"),

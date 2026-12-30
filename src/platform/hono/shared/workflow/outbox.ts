@@ -9,7 +9,6 @@ import { authModule, NODE_FILES, NODE_MODULES } from "../../../../generator/type
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
-import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -150,13 +149,9 @@ export function renderOutbox(args: {
 }): string {
   const { durable, carriesOrigin, delivery, contexts, sys } = args;
   const queued = args.queued ?? new Set<string>();
-  // The outbox row payload: the event, plus its origin under the reserved
-  // key when the deployable carries auth (ruling D1).  An event raised across
-  // tenants keeps the origin it was raised with (`crossOrgEmits`).
-  const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
-  const raised = crossOrg
-    ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
-    : `${T.currentEventOrigin}()`;
+  // The outbox row payload: the event, plus the origin it was raised with under the
+  // reserved key when the deployable carries auth (ruling D1).
+  const raised = "raisedIn";
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless =
     carriesOrigin && sys !== undefined
@@ -244,8 +239,8 @@ function emitOutboxDispatcher(): string[] {
     "        throw new Error(`${event.type} is recorded with the write that raises it, not dispatched`);",
     `      await inner.dispatch(event);`,
     `    },`,
-    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
-    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event)));`,
+    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown, origin: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
+    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event, origin)));`,
     `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
     `    },`,
     `  };`,
@@ -266,7 +261,7 @@ function emitDeliveryTable(
   /** The event as the outbox stores it. */
   stored: string,
   /** The expression reading a captured event's origin. */
-  originOf = `${T.currentEventOrigin}()`,
+  originOf: string,
   queued: ReadonlySet<string> = new Set(),
 ): string[] {
   // A raise writes no listener row for a queued event: its listeners' rows are
@@ -334,14 +329,17 @@ function emitDeliveryTable(
   }
   out.push(`};`);
   out.push(``);
+  // Without a sign-in no row names an origin.
+  const given = carriesOrigin ? "given" : "_given";
   out.push(
     consumedRows.length > 0
-      ? `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, targets = DELIVERY_TARGETS, messageId: string = ${T.randomUUID}()) {`
-      : `function deliveryRowsOf(event: ${TT.Events}.DomainEvent) {`,
+      ? `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, ${given}: unknown, targets = DELIVERY_TARGETS, messageId: string = ${T.randomUUID}()) {`
+      : `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, ${given}: unknown) {`,
   );
   if (consumedRows.length === 0) out.push(`  const messageId = ${T.randomUUID}();`);
   out.push(`  const type = STORED_AS[event.type]!;`);
   if (carriesOrigin) {
+    out.push(`  const raisedIn = given as ${TT.EventOrigin} | null;`);
     out.push(`  const origin = ${originOf};`);
     out.push(`  const payload = { ...${stored}, type, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
@@ -371,8 +369,8 @@ function emitDeliveryTable(
       `/** A durably carried event off the broker: one row per local listener, under`,
       ` *  the envelope id the inbox claims, so each listener is retried and parked as`,
       ` *  a local one is.  False for an event with nothing to queue. */`,
-      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, messageId: string): Promise<boolean> {`,
-      `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
+      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, messageId: string, origin: unknown): Promise<boolean> {`,
+      `  const rows = deliveryRowsOf(event, origin, CONSUMED_TARGETS, messageId);`,
       `  if (rows.length === 0) return false;`,
       `  await ${store("recordOutbox")}(db, rows);`,
       `  return true;`,
