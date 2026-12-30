@@ -32,6 +32,7 @@ import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
 import { type OrgSwitchFacts, orgSwitchCallsOf, orgSwitchFacts } from "../plan/org-switch.js";
+import { type StoredParamFacts, storedParamFacts } from "../plan/stored-params.js";
 import { createWireInvariants, operationWireInvariants } from "../plan/wire-invariants.js";
 import { workflowRequestParams } from "../plan/workflow-request.js";
 import { pagedReturn, pagedSortDefault } from "../stdlib/generics.js";
@@ -71,20 +72,17 @@ import {
   type ContractResponse,
   type ContractResponseField,
   contractResponsesFor,
-  declaredResponseFor,
 } from "../util/declared-response.js";
 import { eventKey } from "../util/event-key.js";
 import { exposedContexts } from "../util/exposed-contexts.js";
 import { classifyForWire } from "../util/invariant-classify.js";
 import { nullableSelectFields } from "../util/join-read.js";
-import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
 import { clientActionGates, maskedPatchParams, maskedWrites } from "../util/op-gates.js";
 import { pagedFindRoutes } from "../util/paged-find-routes.js";
 import { isFrontendReadableProjection, projectionReadShape } from "../util/projection-read.js";
 import { requestNamesForContexts } from "../util/request-names.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
-import { storedParams } from "../util/same-value-type.js";
 import { aggregateIsVersioned } from "../util/versioned-capability.js";
 import { walkExprDeep, walkStmtsDeep } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
@@ -291,7 +289,7 @@ export interface ContractValueObject {
  *  its domain operation decided here rather than re-derived from it. */
 export type ContractOperation = Omit<ApiOperationIR, "find" | "operation"> & OperationFacts;
 
-interface OperationFacts {
+interface OperationFacts extends StoredParamFacts {
   /** The domain operation's name, on an `operation` / `gateProbe` entry. */
   opName?: string;
   /** The client sends the `If-Match` precondition: the backend guards this
@@ -300,12 +298,6 @@ interface OperationFacts {
   /** Body params a merge-patch form may leave out: a masked field the caller
    *  may not read is written only when sent. */
   optionalParams?: string[];
-  /** On an `operation`: the body params that change a stored field of the same
-   *  name.  A form that cannot show the stored value never sends a blank over it. */
-  storedParams?: string[];
-  /** Those a client may leave out to keep what is stored, on a merge-patch update:
-   *  the optional ones, and the ones the aggregate's response does not carry. */
-  keptParams?: string[];
   /** The rules a client validates its request against before sending: the
    *  aggregate's invariants and the operation's preconditions that read only
    *  the request body (`classifyForWire`), in that order. */
@@ -1205,24 +1197,13 @@ function operationFacts(
       ? domain.params.flatMap((p) => (p.default ? [{ name: p.name, value: p.default }] : []))
       : [];
   const invariants = op.kind === "operation" ? operationWireInvariants(agg, domain) : [];
-  const stored = op.kind === "operation" && agg ? storedParams(agg.fields, domain.params) : [];
-  const answered = new Set(
-    (agg && declaredResponseFor(payloads, agg)?.fields.map((f) => f.name)) ?? [],
-  );
-  const kept = isMergePatchUpdate(domain)
-    ? domain.params
-        .filter((p) => p.type.kind === "optional" || !answered.has(p.name))
-        .map((p) => p.name)
-        .filter((n) => stored.includes(n) && !optional.includes(n))
-    : [];
   return {
     opName: domain.name,
     ...(domain.name === "update" && agg && aggregateIsVersioned(agg)
       ? { ifMatch: true as const }
       : {}),
     ...(optional.length > 0 ? { optionalParams: optional } : {}),
-    ...(stored.length > 0 ? { storedParams: stored } : {}),
-    ...(kept.length > 0 ? { keptParams: kept } : {}),
+    ...(op.kind === "operation" && agg ? storedParamFacts(agg, domain, payloads) : {}),
     ...(invariants.length > 0 ? { invariants } : {}),
     ...(clientGates ? { clientGates } : {}),
     ...(masked.length > 0 ? { maskedWrites: masked } : {}),

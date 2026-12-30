@@ -813,11 +813,11 @@ function pushOperationForm(
         ...kept.filter((k) => k === name),
       ].map((path) => {
         const note = nameFrom(ctx, "../lib/unseen-value", "UnseenValue");
-        const label = JSON.stringify(humanize(path.slice(path.lastIndexOf(".") + 1)));
-        const testid = JSON.stringify(
-          `${testidNamespace}-input-${path.replace(/\.\*/g, "").replaceAll(".", "-")}-unseen`,
-        );
-        return `<${note} form={form} path="${path}" label=${label} testid=${testid}${path === name && kept.includes(name) ? " kept" : ""}${path === name && required.has(name) ? " required" : ""} />`;
+        const label = humanize(path.slice(path.lastIndexOf(".") + 1));
+        const input = path.replace(/\.\*/g, "").replaceAll(".", "-");
+        const keeps = path === name && kept.includes(name);
+        const flags = `${keeps ? " kept" : ""}${keeps && required.has(name) ? " required" : ""}`;
+        return `<${note} form={form} path="${path}" label="${label}" testid="${testidNamespace}-input-${input}-unseen"${flags} />`;
       });
       return [html, ...notes].join("\n");
     }),
