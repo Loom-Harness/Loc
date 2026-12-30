@@ -4,7 +4,7 @@
 // Two different budgets, so two different case sets:
 //
 //   - The GENERATION oracle is an in-memory pipeline run — no compiler, no
-//     database, ~30ms a case.  It gets the FULL cross product, because at that
+//     database, 200–400 ms a case.  It gets the FULL cross product, because at that
 //     price there is no reason to sample.
 //   - The COMPILE and SCHEMA-LOAD oracles cost an `npm install` + `tsc`, or a
 //     Postgres round-trip, per case.  They get an ALL-PAIRS (pairwise) cover:
