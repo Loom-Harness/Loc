@@ -16648,13 +16648,27 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "fragment": true,
       "name": "CallableLeadModifiers",
       "definition": {
-        "$type": "Assignment",
-        "feature": "private",
-        "operator": "?=",
-        "terminal": {
-          "$type": "Keyword",
-          "value": "private"
-        },
+        "$type": "Alternatives",
+        "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "private",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "private"
+            }
+          },
+          {
+            "$type": "Assignment",
+            "feature": "internal",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "internal"
+            }
+          }
+        ],
         "cardinality": "?"
       },
       "entry": false,

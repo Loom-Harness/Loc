@@ -558,6 +558,11 @@ export const messages = {
   "loom.parse-error#sort-text":
     `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
     `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
+  "loom.parse-error#two-caller-words": (p: { action: unknown }) =>
+    p.action === "operation"
+      ? `An 'operation' takes one of 'private' and 'internal': 'private' keeps it to its own aggregate, ` +
+        `'internal' lets workflows, listeners and handlers call it too, and no api serves either.`
+      : `A '${p.action}' takes 'internal' alone: workflows, listeners and handlers call it, and no api serves it.`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +

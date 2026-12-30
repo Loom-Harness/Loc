@@ -6,6 +6,7 @@ import {
   type Route,
   type Subdomain,
 } from "../../../language/generated/ast.js";
+import { isServedOperation } from "../../../language/served-operation.js";
 import { type BoundDecl, isBoundDecl } from "../../../language/tenancy-scope.js";
 import { plural } from "../../../util/naming.js";
 import { MEMBERSHIP_FEED_HANDLER, MEMBERSHIP_FEED_PATH } from "../../../util/principal.js";
@@ -40,6 +41,7 @@ import {
   queryRecordName,
   routeSlotOf,
   scaffoldNameConflicts,
+  targetAction,
   targetMethod,
   targetPath,
   targetRecordName,
@@ -132,6 +134,8 @@ export default defineMacro({
         out.push(sendRoute("GET", search.path, ctx.name, search.name));
       }
       for (const t of handlerTargets(ctx)) {
+        const action = targetAction(t);
+        if (action && !isServedOperation(action)) continue;
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
         // A create answers `201 { id }`; the status is declared on the api, not

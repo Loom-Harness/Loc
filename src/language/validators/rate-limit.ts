@@ -26,6 +26,7 @@ import {
   type RateLimit,
 } from "../generated/ast.js";
 import { readRateLimit } from "../rate-limit.js";
+import { isServedOperation } from "../served-operation.js";
 import { envForNode, type Ty, typeOf, typeToString } from "../type-system.js";
 import { modelContents } from "./model-contents.js";
 
@@ -60,7 +61,8 @@ export function checkRateLimits(model: Model, accept: ValidationAcceptor): void 
  *  does. */
 function refusedSite(owner: RateLimit["$container"]): string | undefined {
   if (isAggregate(owner)) return undefined;
-  if (isOperation(owner) && owner.private) return "a private operation";
+  if (isOperation(owner) && !isServedOperation(owner))
+    return `${owner.private ? "a private" : "an internal"} operation`;
   const site = callableSiteOf(owner.$type);
   return site?.clauses.includes("rateLimited") ? undefined : (site?.label ?? "this declaration");
 }

@@ -914,7 +914,7 @@ function renderEntity(
       );
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
-    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
+    const visibility = op.visibility !== "private" || op.patch ? "public" : "private";
     const usesUser = operationTakesCaller(op, e);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
