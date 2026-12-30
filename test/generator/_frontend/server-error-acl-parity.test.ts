@@ -55,7 +55,7 @@ const DOMAIN = `
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
-        invariant estimateNonNegative: estimate == null || estimate >= 0
+        invariant estimateNonNegative: estimate == null or estimate >= 0
       }
     }
   }

@@ -127,7 +127,7 @@ its gate as the api's probe:
 Modal {
   OperationForm { SalesApi.shipOrder, testid: "orders-op-ship" },
   title: label(Order.ship),
-  trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: !can SalesApi.shipOrder(id: id) }
+  trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: not can SalesApi.shipOrder(id: id) }
 }
 ```
 
@@ -160,9 +160,9 @@ aggregate Ticket is timestamped, attributed {
   status: TicketStatus = Open
   customer: Customer id
   derived display: string = number + " " + subject
-  derived isOpen: bool = status != Resolved && status != Closed
+  derived isOpen: bool = status != Resolved and status != Closed
   operation assign(agent: Agent id) requires currentUser.role == agent when (isOpen) { … }
-  operation close() requires currentUser.role == agent || currentUser.customerId == customer when (isOpen) { … }
+  operation close() requires currentUser.role == agent or currentUser.customerId == customer when (isOpen) { … }
 }
 policy { read Ticket requires currentUser.role == agent }
 ```
@@ -917,7 +917,7 @@ context Sales {
 
 Capability group: `"softDeletable"`.  The **state + filter** ship as
 the builtin `capability softDeletable` (`isDeleted` + `deletedAt?` +
-`filter !this.isDeleted`, co-located in `src/macros/prelude.ts`); the
+`filter not this.isDeleted`, co-located in `src/macros/prelude.ts`); the
 `softDelete` **macro** adds the two **operations**, and applies the
 capability when the aggregate, its context or its base does not have it.
 `is softDeletable has softDelete` writes the pair out and generates the same.
@@ -1009,9 +1009,9 @@ aggregate CategoryShare is tenantOwned, optimisticallyConcurrent {
 event CategoryShared { share: CategoryShare id  category: Category id }
 event CategoryUnshared { share: CategoryShare id  category: Category id }
 policy CategoryGranteeIsMe(s: CategoryShare): bool =
-  !s.revoked && (s.user == currentUser.id && s.tenant == currentTenant)
+  not s.revoked and (s.user == currentUser.id and s.tenant == currentTenant)
 policy CategorySharedWithMe(x: Category): bool =
-  exists CategoryShare as s where s.category == x.id && CategoryGranteeIsMe(s)
+  exists CategoryShare as s where s.category == x.id and CategoryGranteeIsMe(s)
 ```
 
 `unfold` replaces the `has sharing` with `is shareable`

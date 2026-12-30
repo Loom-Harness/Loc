@@ -3,15 +3,15 @@ system LocalsSys {
   subdomain Sales {
     context Orders has handlers, getHandler(of: Uni) {
       aggregate Ticket is optimisticallyConcurrent, has crud { label: string  qty: int }
-      criterion ByRows(rows: string, r: string, x: string, result: string) of Ticket = label == rows && label == r && label == x && label == result
-      criterion Uni(result: string, problem: string) of Ticket = label == result && label == problem
-      criterion PagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int) of Ticket = qty == offset && qty == total && label == items && label == sortColumn && qty == totalPages
+      criterion ByRows(rows: string, r: string, x: string, result: string) of Ticket = label == rows and label == r and label == x and label == result
+      criterion Uni(result: string, problem: string) of Ticket = label == result and label == problem
+      criterion PagedT(offset: int, total: int, items: string, sortColumn: string, totalPages: int) of Ticket = qty == offset and qty == total and label == items and label == sortColumn and qty == totalPages
       query ListPagedT { offset: int  total: int  items: string  sortColumn: string  totalPages: int }
       queryHandler ListPagedT(q: ListPagedT): Ticket paged {
         let r = Ticket.all(PagedT(q.offset, q.total, q.items, q.sortColumn, q.totalPages))
         return r
       }
-      retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where label == p && label == x }
+      retrieval RetP(p: string, sql: string, conn: string, pg: string, x: string) of Ticket { where label == p and label == x }
       aggregate Calm is optimisticallyConcurrent, has crud { label: string }
       criterion CalmByLabel(v: string) of Calm = label == v
       retrieval RetCalm(v: string) of Calm { where label == v }

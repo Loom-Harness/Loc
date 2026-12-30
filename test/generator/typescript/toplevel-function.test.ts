@@ -17,7 +17,7 @@ const SRC = `
     aggregate Invoice {
       customerName: string
       net: int
-      invariant !isBlank(customerName)
+      invariant not isBlank(customerName)
       derived gross: decimal = taxed(net, 20)
     }
   }
@@ -36,7 +36,7 @@ const SYSTEM = `
         aggregate Invoice {
           customerName: string
           net: int
-          invariant !isBlank(customerName)
+          invariant not isBlank(customerName)
           derived gross: decimal = taxed(net, 20)
         }
       }

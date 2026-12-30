@@ -29,7 +29,7 @@ describe("parsing — projection comprehension", () => {
         projection OrdersInRegion(region: string) key: orderId {
           orderId: Order id  lineCount: int  customerName: string
           from Order as o
-          where InRegion(region) && o.status == Confirmed
+          where InRegion(region) and o.status == Confirmed
           join Customer as c on o.customerId
           select orderId = o.id, lineCount = o.lineCount, customerName = c.name
         }
@@ -155,7 +155,7 @@ describe("parsing — projection comprehension", () => {
       projection OrdersInRegion(region: string) key: orderId {
         orderId: Order id  customerName: string
         from Order as o
-        where InRegion(region) && o.status == Confirmed
+        where InRegion(region) and o.status == Confirmed
         join Customer as c on o.customerId
         select orderId = o.id, customerName = c.name
       }

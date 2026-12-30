@@ -192,7 +192,7 @@ describe("a gate that leads the caller", () => {
   });
 
   it("holds an argument in a slot of a wider parameter's type, also what is only read", async () => {
-    const far = "operation far(k: long?) requires k == null || k != 5 { n := 1 }";
+    const far = "operation far(k: long?) requires k == null or k != 5 { n := 1 }";
     expect(await gateOf(`${far}  operation x(q: int) { far(q) }`)).toMatchObject({
       left: {
         left: {
@@ -205,7 +205,7 @@ describe("a gate that leads the caller", () => {
   });
 
   it("asks a `null` argument at the call, where the test for it narrows", async () => {
-    const opt = "operation opt(k: int?) requires k == null || k < 5 { n := 1 }";
+    const opt = "operation opt(k: int?) requires k == null or k < 5 { n := 1 }";
     expect(await placed("() { opt(null) }", opt)).toEqual({ leads: [], atCall: ["opt"] });
   });
 

@@ -1,4 +1,4 @@
-// A null-guard invariant over an OPTIONAL field — `estimate == null || …` —
+// A null-guard invariant over an OPTIONAL field — `estimate == null or …` —
 // with the create body that OMITS the field entirely (field-test A1).
 //
 // Loom has one absence value; the wire has two spellings of it.  A backend
@@ -18,7 +18,7 @@ system AbsentOptional {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         estimate: int?
-        invariant estimateCannotNegative: estimate == null || estimate >= 0
+        invariant estimateCannotNegative: estimate == null or estimate >= 0
       }
     }
   }

@@ -30,8 +30,8 @@ system NumberWidths {
       criterion SmallIs(q: long) of Meter = this.small == q
       criterion SmallIsNot(q: long) of Meter = this.small != q
       criterion WideIs(q: decimal?) of Meter = this.wide == q
-      criterion Constants of Meter = this.wide == 5 && this.share == 2 && this.big > 1.5
-      criterion Metered(q: decimal) of Check = exists Meter as m where m.name == this.name && m.big > q
+      criterion Constants of Meter = this.wide == 5 and this.share == 2 and this.big > 1.5
+      criterion Metered(q: decimal) of Check = exists Meter as m where m.name == this.name and m.big > q
 
       query BigIs { q: int }
       query BigOver { q: decimal }

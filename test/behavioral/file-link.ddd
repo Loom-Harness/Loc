@@ -24,13 +24,13 @@ system FileLink {
         page: int
         file: File
         at: datetime
-        invariant pageOfFile: page > 0 || file == null
+        invariant pageOfFile: page > 0 or file == null
       }
       aggregate Dossier is tenantOwned, changeAudited, optimisticallyConcurrent has crud(updateOnly: true) {
         title: string
         cover: File?
         scan: Scan?
-        invariant noCoverOnLongTitle: title.length < 40 || cover == null
+        invariant noCoverOnLongTitle: title.length < 40 or cover == null
         contains pages: Page[]
         entity Page { file: File }
         create(title: string, cover: File?, scan: Scan?) { title := title  cover := cover  scan := scan }

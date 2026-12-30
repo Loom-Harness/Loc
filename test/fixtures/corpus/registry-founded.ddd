@@ -84,9 +84,9 @@ system RegistryFounded {
       policy MemberProfileReader(): bool = currentUser.email != null
       aggregate Member is optimisticallyConcurrent {
         create(email: string?, role: string)
-          requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
+          requires currentUser.isSystem or currentUser.permissions.contains(membersManage) {
           precondition email != null
-          precondition role != "owner" || currentUser.isSystem || currentUser.role == owner
+          precondition role != "owner" or currentUser.isSystem or currentUser.role == owner
           email := email
           role := role
           emit MemberInvited { member: id, email: email ?? "", role: role }
