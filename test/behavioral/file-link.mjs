@@ -120,7 +120,7 @@ async function run(mod, source) {
           { answer, followed },
         );
       }
-      const long = await call("ann", org, "POST", "/api/dossiers", { title: "d".repeat(50), cover: read.body.attachment });
+      const long = await call("ann", org, "POST", `/api/dossiers/${dossier}/update`, { title: "d".repeat(50) });
       const [told] = filesIn(long.body);
       check(
         `the file a refusal in ${label} names opens at its address`,
@@ -129,6 +129,19 @@ async function run(mod, source) {
       );
       // Neither value was saved: the address must be the server's, for the one who asks.
       const forged = { ...file, url: "https://elsewhere.example/login" };
+      // A rule checked while the body is parsed names the file and no address.
+      for (const [what, body] of [
+        ["the aggregate's", { title: "d".repeat(50), cover: forged }],
+        ["a value object's", { title: "d", scan: { page: 0, file: forged, at: "2026-01-01T00:00:00Z" } }],
+      ]) {
+        const refused = await call("ann", org, "POST", "/api/dossiers", body);
+        const said = JSON.stringify(refused.body);
+        check(
+          `${what} rule in ${label} names the file, not the client's address`,
+          refused.status === 422 && said.includes(file.key) && !said.includes(forged.url),
+          refused,
+        );
+      }
       const held = await call("ann", org, "POST", "/api/workflows/hold", { dossier, f: forged });
       if (held.status >= 300) throw new Error(`hold in ${label}: ${JSON.stringify(held)}`);
       for (const [what, answer] of [
