@@ -9,6 +9,7 @@ system InternalOperation {
     context Orders has handlers {
       enum Status { Open, Paid, Closed }
       event Settled { order: Order id  at: string }
+      event Shelved { order: Order id }
 
       aggregate Order is optimisticallyConcurrent {
         code: string
@@ -24,6 +25,7 @@ system InternalOperation {
         operation shut() { close("shut") }
         // Asks for the listener.
         operation settle(at: string) { emit Settled { order: id, at: at } }
+        operation shelve() { emit Shelved { order: id } }
       }
 
       // A receipt is made and dropped by the context alone.
@@ -41,6 +43,7 @@ system InternalOperation {
           send CreateReceipt { code: "for " + e.at }
         }
       }
+      workflow shelving { on(e: Shelved) { send CloseOrder { id: e.order, by: "listener" } } }
       workflow dropping { on(e: Dropped) { send DestroyReceipt { id: e.receipt } } }
       // The author's own handlers, routed on purpose.
       command PayNow { order: Order id }
@@ -76,6 +79,16 @@ system InternalOperation {
     let after = SalesApi.getOrderById(id: o.id)
     expect(after.status).toBe(Paid)
     expect(after.paidAt).toBe("noon")
+  }
+
+  test e2e "a listener runs one with no gate" against d {
+    as { id: "bo", role: "clerk" }
+    let o = SalesApi.createOrder(code: "s")
+    SalesApi.shelveOrder(id: o.id)
+    settle
+    let after = SalesApi.getOrderById(id: o.id)
+    expect(after.status).toBe(Closed)
+    expect(after.paidAt).toBe("listener")
   }
 
   test e2e "a listener creates and destroys what no request may" against d {

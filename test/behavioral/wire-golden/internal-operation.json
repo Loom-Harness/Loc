@@ -73,6 +73,65 @@
     },
     {
       "seq": 7,
+      "method": "POST",
+      "path": "/api/orders",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/orders/{id}/shelve",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "code": "s",
+        "id": "<volatile:key>",
+        "paidAt": "listener",
+        "rowVersion": 3,
+        "status": "Closed"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 13,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -91,7 +150,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 14,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -100,14 +159,14 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 15,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 10,
+      "seq": 16,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -117,7 +176,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 17,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -127,7 +186,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 18,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -151,7 +210,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 19,
       "method": "GET",
       "path": "/api/receipts/{id}",
       "status": 200,
@@ -162,14 +221,14 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 20,
       "method": "POST",
       "path": "/api/receipts/{id}/drop",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 21,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -179,7 +238,7 @@
       }
     },
     {
-      "seq": 16,
+      "seq": 22,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -189,7 +248,7 @@
       }
     },
     {
-      "seq": 17,
+      "seq": 23,
       "method": "GET",
       "path": "/api/receipts",
       "status": 200,
@@ -208,7 +267,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 24,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -218,7 +277,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 25,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -227,7 +286,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 26,
       "method": "POST",
       "path": "/api/orders/pay-now",
       "status": 403,
@@ -241,7 +300,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 27,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -254,7 +313,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 28,
       "method": "POST",
       "path": "/__test/settle",
       "status": 200,
@@ -264,7 +323,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 29,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -276,6 +335,13 @@
             "paidAt": "noon",
             "rowVersion": 3,
             "status": "Paid"
+          },
+          {
+            "code": "s",
+            "id": "<volatile:key>",
+            "paidAt": "listener",
+            "rowVersion": 3,
+            "status": "Closed"
           },
           {
             "code": "e",
@@ -294,12 +360,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 4,
         "totalPages": 1
       }
     },
     {
-      "seq": 24,
+      "seq": 30,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -308,7 +374,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "POST",
       "path": "/api/orders/close-now",
       "status": 200,
@@ -317,7 +383,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -326,14 +392,14 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "POST",
       "path": "/api/orders/{id}/shut",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -346,7 +412,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
       "method": "GET",
       "path": "/api/orders",
       "status": 200,
@@ -358,6 +424,13 @@
             "paidAt": "noon",
             "rowVersion": 3,
             "status": "Paid"
+          },
+          {
+            "code": "s",
+            "id": "<volatile:key>",
+            "paidAt": "listener",
+            "rowVersion": 3,
+            "status": "Closed"
           },
           {
             "code": "e",
@@ -390,12 +463,12 @@
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 5,
+        "total": 6,
         "totalPages": 1
       }
     },
     {
-      "seq": 30,
+      "seq": 36,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -409,7 +482,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 37,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -423,7 +496,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 38,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -437,7 +510,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 39,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -451,7 +524,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 40,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -461,16 +534,16 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 41,
       "method": "POST",
-      "path": "/api/receipts/{id}/drop",
+      "path": "/api/orders/{id}/shelve",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Receipt {id} not found",
-        "instance": "/api/receipts/{id}/drop",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/shelve",
         "params": {
-          "type": "Orders.Receipt"
+          "type": "Orders.Order"
         },
         "status": 404,
         "title": "Not Found",
@@ -478,16 +551,16 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 42,
       "method": "POST",
-      "path": "/api/receipts/{id}/drop",
+      "path": "/api/orders/{id}/shelve",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Receipt {id} not found",
-        "instance": "/api/receipts/{id}/drop",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/shelve",
         "params": {
-          "type": "Orders.Receipt"
+          "type": "Orders.Order"
         },
         "status": 404,
         "title": "Not Found",
@@ -495,16 +568,16 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 43,
       "method": "POST",
-      "path": "/api/receipts/{id}/drop",
+      "path": "/api/orders/{id}/shelve",
       "status": 404,
       "body": {
         "code": "problem.not-found",
-        "detail": "Receipt {id} not found",
-        "instance": "/api/receipts/{id}/drop",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/shelve",
         "params": {
-          "type": "Orders.Receipt"
+          "type": "Orders.Order"
         },
         "status": 404,
         "title": "Not Found",
@@ -512,7 +585,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 44,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 422,
