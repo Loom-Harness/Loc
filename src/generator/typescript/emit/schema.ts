@@ -32,7 +32,6 @@ import type {
   AssociationIR,
   BoundedContextIR,
   EnrichedBoundedContextIR,
-  EventIR,
   FieldIR,
   ManualIndexIR,
   ProjectionIR,
