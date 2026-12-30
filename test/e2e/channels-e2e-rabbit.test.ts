@@ -52,14 +52,14 @@ const ENABLED = process.env.LOOM_CHANNELS_E2E_RABBIT === "1";
 // `broadcast/ephemeral` only), so on the producer `durableBrokerEvents` is
 // non-empty ⇒ `outboxRelay` is TRUE ⇒ the emitted `host/boot.ts` really does wire
 //
-//   createApp(db, channelPublishTee(t, createOutboxDispatcher(db, inProcess)))
-//   startOutboxRelay(db, channelPublishTee(t, inProcess, { fromRelay: true }))
+//   createApp(db, channelPublishTee(t, createOutboxDispatcher(inProcess)))
+//   startOutboxRelay(db, (work) => channelPublishTee(t, inProcess(work), { fromRelay: true }))
 //
 // so the capture → drain → BROKER-publish hop executes.  Two failure modes the
 // transport-only redis leg cannot see are covered here: a payload spread into
 // the CloudEvents `data` wrongly (the consumer's `Shipment.create` would get a
-// junk `orderRef`, caught by the per-order assertions) and a `nativeUpdate`
-// mark that never lands on the relay's fresh fork (an infinite re-publish,
+// junk `orderRef`, caught by the per-order assertions) and a done mark
+// that never lands (an infinite re-publish,
 // caught by the exact-count assertions plus the explicit outbox check below).
 const PERSISTENCE = process.env.LOOM_CHANNELS_PERSISTENCE;
 const PLATFORM = PERSISTENCE ? `node { persistence: ${PERSISTENCE} }` : "node";

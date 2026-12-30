@@ -7,12 +7,12 @@ export const mockSystem = (platform = "mock"): string => `
 system Demo {
   subdomain Core {
     context Projects has handlers, pagedHandler(of: TasksInProject) {
-      aggregate Project has crud {
+      aggregate Project is optimisticallyConcurrent has crud {
         name: string
         invariant name.length > 0
         derived display: string = name
       }
-      aggregate Task has crud {
+      aggregate Task is optimisticallyConcurrent has crud {
         title: string
         done: bool
         project: Project id
@@ -36,4 +36,8 @@ system Demo {
     port: 3000
   }
   deployable webApp { platform: web, targets: api, ui: WebApp { TasksApi: api }, port: 3001, design: shadcn }
+}
+language Domain {
+  term Project { plural: Projects }
+  term Task { plural: Tasks }
 }`;

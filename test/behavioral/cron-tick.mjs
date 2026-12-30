@@ -26,7 +26,8 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { createInProcessDispatcher, createOutboxDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createOutboxDispatcher } from ${J(join(deplDir, "host/outbox.ts"))};
 import { startTimerScheduler } from ${J(join(deplDir, "host/scheduler.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -68,7 +69,7 @@ export async function run() {
 
     // A replica reads a time once it has claimed it, so downtime ends with a
     // replica that starts: the mark is set back, then one is started.
-    const replica = () => startTimerScheduler(db, createOutboxDispatcher(db, createInProcessDispatcher(db)));
+    const replica = () => startTimerScheduler(db, createOutboxDispatcher(createInProcessDispatcher(db)));
 
     // A tick whose delivery rows cannot be written.  A sequence keeps its
     // value through a rollback, so it counts the attempts.

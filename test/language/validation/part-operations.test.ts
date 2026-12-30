@@ -197,6 +197,16 @@ describe("a call of a part operation", () => {
     expect(await codes(parts("k.forget() "))).toEqual(["loom.return-type-mismatch"]);
   });
 
+  it("a test for null on a part stands when a part inside it runs its own operation", async () => {
+    const parts = (call: string): Parts => ({
+      line: `operation wipe() { note := null }  contains tab: Tab`,
+      root: `entity Tab { color: string  operation wipe() { color := "" } }
+        operation x(l: Line id): string { let k = lines.get(l)  if k.note != null { ${call}  return k.note }  return "" }`,
+    });
+    expect(await codes(parts("k.tab.wipe()"))).toEqual([]);
+    expect(await codes(parts("k.wipe()"))).toEqual(["loom.return-type-mismatch"]);
+  });
+
   it.each<[string, Parts, string]>([
     [
       "a wrong argument",

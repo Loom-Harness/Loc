@@ -75,7 +75,7 @@ describe("timerSource → Hono durable scheduler", () => {
       [...files.entries()].find(([k]) => k.endsWith(suffix))?.[1] ?? "";
 
     expect(get("d/host/boot.ts")).toContain(
-      "const stopTimers = await startTimerScheduler(db, createOutboxDispatcher(db, inProcessEvents));",
+      "const stopTimers = await startTimerScheduler(db, createOutboxDispatcher(inProcessEvents));",
     );
     expect(get("d/platform/scheduler/cron-tick.ts")).toBe(kit("cron-tick"));
     expect(get("d/platform/scheduler/interval-tick.ts")).toBe(kit("interval-tick"));

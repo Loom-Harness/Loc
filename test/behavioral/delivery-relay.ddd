@@ -40,6 +40,26 @@ system DeliverySys {
           let g = Account.get(ghost)
         }
       }
+      // Two events of one parcel, heard by one projection and one workflow: the second
+      // needs what the first left behind.
+      aggregate Parcel is optimisticallyConcurrent, has crud {
+        code: string
+        operation place() { emit Placed { parcel: id, code: code } }
+        operation pay() { emit Paid { parcel: id, code: code } }
+      }
+      event Placed { parcel: Parcel id, code: string }
+      event Paid { parcel: Parcel id, code: string }
+      projection ParcelBoard key: parcel {
+        parcel: Parcel id
+        status: string
+        on(e: Placed) { status := "placed" }
+        on(e: Paid) { status := "paid" }
+      }
+      workflow Track {
+        parcelId: Parcel id
+        create(e: Placed) by e.parcel { send CreateTag { name: "placed " + e.code } }
+        on(e: Paid) by e.parcel { send CreateTag { name: "paid " + e.code } }
+      }
       event Posted { account: Account id, label: string, poison: bool, ghost: Account id }
       // Stored in the event log and delivered through the outbox: a field with
       // a default was added after its first release.
@@ -88,6 +108,9 @@ language Domain {
   term Account { plural: Accounts }
   term Entry { plural: Entries }
   term Tag { plural: Tags }
+  term Parcel { plural: Parcels }
+  term ParcelBoard { plural: ParcelBoards }
+  term Track { plural: Tracks }
   term Stamp { plural: Stamps }
   term Untag { plural: Untags }
   term Journal { plural: Journals }

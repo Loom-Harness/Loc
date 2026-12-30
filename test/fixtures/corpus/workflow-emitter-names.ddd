@@ -105,8 +105,8 @@ system WorkflowEmitterNames {
     DeskApi.pokeOrder(id: o.id)
     expect(DeskApi.listSeens().total).toBe(1)
     DeskApi.recheckOrder(id: o.id)
-    // the `Watch` reactor and both `Bill` handlers
-    expect(DeskApi.listSeens().total).toBe(3)
+    // the `Watch` reactor and both `Bill` handlers; two workflows run in no order of their own
+    expect(DeskApi.listSeens(sortKey: "origin", sortDir: "asc").total).toBe(3)
     expect(DeskApi.listSeconds().total).toBe(1)
     expect(DeskApi.listWatchInstances().items.count()).toBe(1)
     DeskApi.getWatchInstance(id: o.id)

@@ -19,7 +19,7 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
+import { consumerDestinations, deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -396,6 +396,7 @@ import {
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
 import { renderEveryTenant, renderOrgsStore } from "./orgs-store-builder.js";
+import { renderOutboxStore } from "./outbox-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -409,6 +410,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
+import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
   type SentRecord,
@@ -1159,7 +1161,14 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
       }
       chunks.push(value);
     }
-    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    // No \`Buffer\`: the mock app carries this file and also runs in a browser.
+    const body = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, at);
+      at += chunk.byteLength;
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body, signal: raw.signal });
     return next();
   };
 }
@@ -1613,8 +1622,6 @@ export function generateTypeScriptForContexts(
         0,
     ) ||
     (!!system && keepsIdempotencyStore(system.deployable, system.sys));
-  /** A request or a delivery may leave a write that survives its rollback. */
-  const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
   const owningContextOf = (
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
@@ -1622,17 +1629,15 @@ export function generateTypeScriptForContexts(
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
-  // this one table.  Drizzle only: the mikroorm relay delivers per event.
+  // this one table.
   const delivery = new Map(
-    usingMikro
-      ? []
-      : [...chPlan.outboxEvents].map(
-          (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
-        ),
+    [...chPlan.outboxEvents].map(
+      (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
+    ),
   );
   // Plus the listener rows the broker consumer writes: the listeners' guards
   // and the outbox module read the one table.
-  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+  for (const ev of chPlan.queuedFromBroker) {
     delivery.set(ev, [
       ...(delivery.get(ev) ?? []),
       ...listenerRows(chPlan, contexts, system.sys, ev),
@@ -1641,7 +1646,7 @@ export function generateTypeScriptForContexts(
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
-  const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
+  const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
     // The MikroORM persistence model stays one deployable-wide module; each
@@ -1654,7 +1659,7 @@ export function generateTypeScriptForContexts(
     }
     out.set(
       NODE_FILES.hostEntities,
-      renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
+      renderMikroEntities(merged.aggregates, merged, shapeOfStored, {
         systemTables,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
@@ -1824,7 +1829,6 @@ export function generateTypeScriptForContexts(
     // no-sourcemap run pays no per-statement bookkeeping cost.
     const workflowFiles = buildWorkflowsFile(
       merged,
-      systemTables,
       sourcemap !== undefined,
       resolveStreamContext,
       usingMikro,
@@ -1838,8 +1842,6 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
-      settles,
-      chPlan.queuedFromBroker,
     );
     out.set(NODE_FILES.workflows, workflowFiles.host);
     for (const bodies of workflowFiles.bodies) {
@@ -1873,10 +1875,6 @@ export function generateTypeScriptForContexts(
         NODE_FILES.workflowWires,
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
-    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowFiles.host.includes("export function startOutboxRelay(")) {
-      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
   }
   // A store module, and the vocabulary it is opened with once per project.
   const writeStore = (path: string, text: string): void => {
@@ -1912,6 +1910,30 @@ export function generateTypeScriptForContexts(
       })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
+  if (chPlan.hasOutbox) {
+    out.set(
+      NODE_FILES.outbox,
+      renderOutbox({
+        durable: chPlan.hostedDurable,
+        carriesOrigin: authRequired,
+        delivery,
+        contexts: [merged],
+        sys: system.sys,
+        queued: chPlan.queuedFromBroker,
+      }),
+    );
+    writeStore(
+      NODE_FILES.outboxStore,
+      renderOutboxStore({
+        usingMikro,
+        tables: systemTables,
+        pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+        together: consumerDestinations(delivery),
+      }),
+    );
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+  }
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
@@ -2138,7 +2160,6 @@ export function generateTypeScriptForContexts(
         : {}),
       ...(membershipSeats ? { testMembers: true } : {}),
       byIdCache: byIdCacheModule !== null,
-      settledWrites: settles,
       authRequired,
       cookieSession: authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
@@ -2286,6 +2307,7 @@ export function generateTypeScriptForContexts(
         asked: askedRegistry,
         admission,
         listsTenants,
+        database: admission && registryDatabase,
       }),
     );
   }
@@ -2739,7 +2761,14 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        buildTpcBaseReaderFile(
+          base,
+          concretes,
+          ctx,
+          usingMikro ? "mikroorm" : "drizzle",
+          (c) => c.persistedAs !== "eventLog" && shapeOfStored(c) !== "document",
+          databaseOfContext(ctx.name),
+        ),
         base.origin,
         baseConstruct,
       );
@@ -2885,13 +2914,10 @@ export function generateTypeScriptForContexts(
       c,
       usingMikro,
       actorHosts,
-      registry !== undefined && recordsOverrides(c)
-        ? { registry, database: databaseOfContext(c.name) }
-        : undefined,
+      recordsOverrides(c) ? registry : undefined,
     );
     if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
-  if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
   const recordsReads = contexts.some(hasReadObservers);
   if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
   // The command frame and caller copy an observer or an `override` entry reads
@@ -2942,9 +2968,7 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    // MikroORM keeps one outbox row per event and no tenant on it.
-    const parkedIn =
-      !usingMikro && system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
+    const parkedIn = system.sys.tenancy && durableEvents ? systemTables.ref("outbox") : undefined;
     if (!closable && aged.length === 0 && parkedIn === undefined) return undefined;
     return {
       persistence: usingMikro ? "mikroorm" : "drizzle",
@@ -2969,7 +2993,7 @@ export function generateTypeScriptForContexts(
     if (jobs.tenant || jobs.aged.length > 0)
       writeStore(NODE_FILES.purgeStore, renderPurgeStore(jobs));
     if (jobs.parkedIn) {
-      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn));
+      writeStore(NODE_FILES.parkedStore, renderParkedStore(jobs.parkedIn, jobs.persistence));
       out.set(NODE_FILES.deadLettersJob, renderParkedJob());
     }
     out.set(NODE_FILES.jobDatabases, renderJobDatabases(jobs));
@@ -3176,7 +3200,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys, merged.events),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
-        usingMikro ? undefined : chPlan.queuedFromBroker,
+        chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
       ),
@@ -3311,7 +3335,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
-    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
+    queuesConsumed: chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -4059,10 +4083,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const authCall = !userShape
     ? ""
     : `\n// Validates the provider's tokens against its JWKS and maps claims onto the\n// typed User.  The provider comes from the environment.\n${T.registerOidcVerifier}();\n${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n`;
-  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
-  // frame holds the caller's home principal.
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked for the caller's home
+  // principal: no request has a `work` yet.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
+  const registryConnections = cfg.databases
+    ? `(name) => ${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(name as never, handle)`
+    : readingBeside(undefined);
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
     ? ""
@@ -4071,7 +4098,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
+        `  canRead: (user, org, handle) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
@@ -4117,17 +4144,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // when there are reactors to isolate, else the shared instance.
   const requestEventsVar = withInProcess ? "requestEvents" : "inProcessEvents";
   // The shared instance is declared only where something reads it: the
-  // request path without a twin, the broker consumers, the timers, or the
-  // mikroorm relay (the drizzle relay builds its own chain per handle).
+  // request path without a twin, the broker consumers, or the timers (the relay
+  // builds its own chain over each delivery's transaction).
   // A consumed message whose fold failed is retried and parked, so the broker
   // consumer's instance lets the failure through (the request path isolates it).
   const consumerTwin = hasChannelConsumers && projectionTeeEmitted;
   const consumerEventsVar = consumerTwin ? "consumedEvents" : "inProcessEvents";
   const readsInProcessEvents =
-    !withInProcess ||
-    (hasChannelConsumers && !consumerTwin) ||
-    hasTimers ||
-    (outboxRelay && usingMikro);
+    !withInProcess || (hasChannelConsumers && !consumerTwin) || hasTimers;
   // A reactor's own events leave it as a command's do: published to their
   // channel, captured in the outbox, streamed and folded.
   const raises =
@@ -4139,9 +4163,9 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   };
   const raisedChain = (): string => {
     const local = hasRealtime
-      ? `${T.realtimeTee}(${folding("self", "handle")})`
-      : folding("self", "handle");
-    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+      ? `${T.realtimeTee}(${folding("self", "on")})`
+      : folding("self", "on");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(${local})` : local;
     return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
   };
   const sharedExpr = (options = ""): string => {
@@ -4158,7 +4182,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // in the outbox, a broker-bound one published.
   const timerChain = (): string => {
     const captured = outboxRelay
-      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      ? `${T.createOutboxDispatcher}(inProcessEvents)`
       : "inProcessEvents";
     return timerTicksOverBroker
       ? `${T.channelPublishTee}(channelTransports, ${captured})`
@@ -4166,7 +4190,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
-const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+const raisedOn = (${folding("self", "on") === "self" ? "_on" : "on"}: ${TT.ReactsOn}) => (self: ${TT.DomainEventDispatcher}) =>
   ${raisedChain()};
 `
     : "";
@@ -4229,12 +4253,10 @@ ${
       }const app = ${
         hasChannels
           ? `createApp(db, ${T.channelPublishTee}(channelTransports, ${
-              outboxRelay
-                ? `${T.createOutboxDispatcher}(db, ${requestEventsVar})`
-                : requestEventsVar
+              outboxRelay ? `${T.createOutboxDispatcher}(${requestEventsVar})` : requestEventsVar
             }))`
           : outboxRelay
-            ? `createApp(db, ${T.createOutboxDispatcher}(db, ${requestEventsVar}))`
+            ? `createApp(db, ${T.createOutboxDispatcher}(${requestEventsVar}))`
             : "createApp(db)"
       };
 ${
@@ -4246,7 +4268,7 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.workflows, "queueConsumedDelivery"))}(db, event, id)`
+          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id)`
           : ""
       });\n`
     : ""
@@ -4257,35 +4279,19 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-          usingMikro
-            ? guarded(
-                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
-              )
-            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
-        });
+const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")});
 `
       : cfg.databases
         ? `// One relay per database, each draining that database's outbox.  A
 // relayed event reaches a context of another database on that context's own
-// connection (\`onDatabase\`).
+// connection.
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${
-    usingMikro
-      ? // The mikroorm relay dispatches after its pass commits, on the
-        // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
-  },
+  ${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name }),
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
-        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro
-              ? "inProcessEvents"
-              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
-          });\n`
+        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(inProcessChain("work"), "work")});\n`
     : ""
 }${
   hasTimers

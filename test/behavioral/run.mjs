@@ -100,6 +100,10 @@ import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
+// A delivery that waits for its next try would outlast the checks: at the default of 12
+// tries it parks after half an hour, at 5 after 15 seconds.
+process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
+
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
@@ -499,7 +503,7 @@ async function runCase(c) {
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "host", "channels.ts");
     const bootPath = join(deplDir, "host/boot.ts");
-    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|databaseHandle\(name\)), \(handle\)/.test(readFileSync(bootPath, "utf8"));
+    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|\(name\) => databaseHandle\(name as never\)), \(work\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
@@ -854,7 +858,7 @@ if (runsCheck("park-stamp")) {
 }
 
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
-// park needs five failed attempts on the relay's backoff, which outlasts a
+// park needs the relay between two requests, which outlasts a
 // `test e2e` block's per-request settle.
 if (runsCheck("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");

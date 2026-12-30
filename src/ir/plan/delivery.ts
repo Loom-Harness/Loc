@@ -209,6 +209,45 @@ export function deliveryRows(
   return rows;
 }
 
+/** The destinations of each consumer that hears several events, by each of them: a
+ *  projection's folds, or a workflow's handlers.  They work on the same row or instance,
+ *  so the messages of one key are ordered across all of them (`deliveryPickSql`): a
+ *  `create` that waits for its next try holds back the `on` that needs its instance. */
+export function consumerDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const byConsumer = new Map<string, Set<string>>();
+  for (const { destination, subscription: sub } of [...rows.values()].flat()) {
+    if (sub === undefined) continue;
+    const context = destination.slice(0, destination.indexOf("/"));
+    const consumer = JSON.stringify([context, sub.projection ?? null, sub.workflow ?? null]);
+    byConsumer.set(consumer, (byConsumer.get(consumer) ?? new Set()).add(destination));
+  }
+  return new Map(
+    [...byConsumer.values()]
+      .filter((all) => all.size > 1)
+      .flatMap((all) => [...all].map((one) => [one, [...all].sort()] as const)),
+  );
+}
+
+/** The destinations a process delivers to one at a time, each with those that wait
+ *  meanwhile; it may deliver a few to any other at once, since the pick orders a keyed
+ *  listener's.  A channel's rows carry no key, and its broker keeps the order they are
+ *  published in.  The folds of one projection go one after another, whichever event they
+ *  are for: two of one row would only wait for each other, and a projection without a key
+ *  has nothing else that orders them. */
+export function oneAtATimeDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const together = consumerDestinations(rows);
+  return new Map(
+    [...rows.values()]
+      .flat()
+      .filter((r) => r.kind === "channel" || r.subscription?.projection !== undefined)
+      .map((r) => [r.destination, together.get(r.destination) ?? [r.destination]]),
+  );
+}
+
 /** One listener row per local subscription to `event`: what a raise writes for a
  *  locally delivered event, and what the consumer writes for one it takes off a
  *  durable broker channel (`plan.queuedFromBroker`). */
@@ -283,22 +322,36 @@ export const DELIVERY_KEY_INDEX = {
   predicate: "dispatched_at IS NULL",
 } as const;
 
-/** The claim a relay runs inside the transaction that then delivers the row:
+/** The claim a relay runs inside the transaction that then delivers the row, to a
+ *  destination that is not in `$1`, a JSON list of names:
  *  the oldest deliverable row (undelivered, not parked, due), skipping a row
  *  another relay holds, and skipping a keyed row while an older undelivered
- *  row of the same destination and key exists — a parked row included, so a
- *  parked row holds back later rows of its key for that destination only.
- *  `limit` is the backend's placeholder or literal. */
-export function deliveryPickSql(limit: string, tables: SystemTables): string {
+ *  row of the same consumer and key exists — a parked row included, so a
+ *  parked row holds back later rows of its key for that consumer only.
+ *  `together` is `consumerDestinations`. */
+export function deliveryPickSql(
+  tables: SystemTables,
+  together: ReadonlyMap<string, readonly string[]> = new Map(),
+): string {
   const t = tables.ref("outbox");
+  const text = (name: string): string => `'${name.replaceAll("'", "''")}'`;
+  const consumers = [...new Map([...together.values()].map((all) => [all[0], all])).values()]
+    .map((all) => all.map(text).join(", "))
+    .sort();
+  // Plain arrays, which keep the probe on the key index: a pick reads every waiting row.
+  const ofConsumer =
+    consumers.length === 0
+      ? "p.destination = d.destination"
+      : `p.destination = any(case ${consumers.map((all) => `when d.destination in (${all}) then array[${all}]`).join(" ")} else array[d.destination] end)`;
   return [
     `select * from ${t} d`,
     `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `and d.destination not in (select jsonb_array_elements_text($1::jsonb))`,
     `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
     `and (d.order_key is null or not exists (`,
-    `select 1 from ${t} p where p.destination = d.destination and p.order_key = d.order_key`,
+    `select 1 from ${t} p where ${ofConsumer} and p.order_key = d.order_key`,
     `and p.dispatched_at is null and p.position < d.position))`,
-    `order by d.position limit ${limit} for update of d skip locked`,
+    `order by d.position limit 1 for update of d skip locked`,
   ].join(" ");
 }
 
@@ -306,11 +359,11 @@ export function deliveryPickSql(limit: string, tables: SystemTables): string {
  *  transaction of its own (a listener whose workflow pins an isolation
  *  level).  The pick's ordering guard keeps later rows of the key held back
  *  while this one is undelivered, so the re-claim needs none; a row another
- *  relay holds, or that was delivered or parked since the pick, yields
- *  nothing. */
+ *  relay holds, or that was delivered, parked or put off since the pick, yields
+ *  nothing: between the two, another lane may have tried it. */
 export function deliveryClaimByIdSql(tables: SystemTables): string {
   const t = tables.ref("outbox");
-  return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null for update skip locked`;
+  return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null and (d.next_attempt_at is null or d.next_attempt_at <= now()) for update skip locked`;
 }
 
 /** The rows written before the delivery columns existed: no destination, so

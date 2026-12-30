@@ -499,8 +499,8 @@ const ROWS: readonly Row[] = [
       },
       {
         file: FOLDS,
-        from: "import type { Work }",
-        to: 'import { systemScope } from "../platform/store";\nimport type { Work }',
+        from: "import { reacting }",
+        to: 'import { systemScope } from "../platform/store";\nimport { reacting }',
       },
     ],
     refusedBy: ["tsc", "generator"],

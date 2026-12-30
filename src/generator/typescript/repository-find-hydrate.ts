@@ -8,7 +8,9 @@
 import { sizeOf } from "../../ir/enrich/codec.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
+  AggregateIR,
   BoundedContextIR,
+  ContainmentIR,
   EnrichedAggregateIR,
   EntityPartIR,
   FieldIR,
@@ -23,7 +25,7 @@ import {
   type ValueCollectionIR,
   valueCollectionsFor,
 } from "../../ir/util/value-collections.js";
-import { nestedKey } from "../../util/naming.js";
+import { lowerFirst, nestedKey, upperFirst } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
@@ -51,6 +53,20 @@ const READ_LOCALS: ReadonlySet<string> = new Set([
  *  the spelling pass numbers it (`rows2`, `src/generator/_symbols/ts-locals.ts`). */
 export const storedLocal = (name: string): string =>
   READ_LOCALS.has(name) ? `__${name}__0` : name;
+
+/** The stem of the locals the containment `nc` of `part` is loaded through.  One method
+ *  loads every level, so a name that the root or another part gives a list or a part of
+ *  its own takes its part's name in front: `box` of `Line` is `lineBox`. */
+export function nestedLocal(agg: AggregateIR, part: EntityPartIR, nc: ContainmentIR): string {
+  const loaded = [
+    ...agg.fields.filter((f) => isRefCollectionType(f.type) || isValueCollectionType(f.type)),
+    ...agg.contains,
+    ...agg.parts.filter((p) => p.name !== part.name).flatMap((p) => p.contains),
+  ];
+  return loaded.some((m) => m.name === nc.name)
+    ? `__${lowerFirst(part.name)}${upperFirst(nc.name)}__0`
+    : storedLocal(nc.name);
+}
 
 /** `name` in the state a read hands on: `lines`, or `rows: rows2`. */
 const storedEntry = (name: string): string =>
@@ -174,7 +190,7 @@ export function hydrateEntityExpr(
   // just before this hydrate (`<name>ByParent`, keyed by this part row's id).
   for (const nc of part.contains) {
     fields.push(
-      `${nc.name}: ${storedLocal(nc.name)}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
+      `${nc.name}: ${nestedLocal(agg, part, nc)}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
     );
   }
   return `${domainClass(agg, part)}._rehydrate({ ${fields.join(", ")} })`;

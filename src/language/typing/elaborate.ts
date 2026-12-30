@@ -3190,6 +3190,31 @@ function decidesNonNull(cond: AstNode | undefined, key: string, want: "==" | "!=
   return [c.head, ...c.rest].some((o) => decidesNonNull(o, key, want));
 }
 
+/** The call in `cond` that ends the null test `cond` makes of `key`: an operand after the
+ *  test runs after it too, and may change the path before the tested branch reads it. */
+function endedInCondition(
+  cond: AstNode | undefined,
+  key: string,
+  want: "==" | "!=",
+  partNamed: PartNamed,
+): AstNode | undefined {
+  const c = unparen(cond);
+  if (!c || !isBinaryChain(c) || condTestsNull(c, key, want)) return undefined;
+  const operands = [c.head, ...c.rest];
+  // The last test: one repeated after a change holds again.
+  const j = operands.map((o) => decidesNonNull(o, key, want)).lastIndexOf(true);
+  if (j < 0) return undefined;
+  const within = endedInCondition(operands[j], key, want, partNamed);
+  if (within) return within;
+  const holders = holdersOf(key, c, partNamed);
+  if (!holders) return undefined;
+  for (const o of operands.slice(j + 1)) {
+    const call = changingCall(o, holders, partNamed);
+    if (call) return call;
+  }
+  return undefined;
+}
+
 /** In the `&&` / `||` chain `chain`, is operand `child` reached only when an
  *  earlier operand proved `key` non-null, with no impure call in between? */
 function narrowedInChain(
@@ -3205,6 +3230,7 @@ function narrowedInChain(
   const want = join === "&&" ? "!=" : "==";
   for (let j = 0; j < k; j++) {
     if (!decidesNonNull(operands[j], key, want)) continue;
+    if (endedInCondition(operands[j], key, want, partNamed)) continue;
     if (operands.slice(j + 1, k + 1).every((o) => !branchBlocksNarrowing(o, key, partNamed)))
       return true;
   }
@@ -3257,19 +3283,27 @@ function callMayChangeState(n: AstNode, opNames: ReadonlySet<string>): boolean {
 }
 
 function branchBlocksNarrowing(branch: AstNode, key: string, partNamed: PartNamed): boolean {
-  const holders = holdersOf(key, branch, partNamed);
-  const opNames = reachableOperations(branch);
-  const stack: AstNode[] = [branch];
+  return changingCall(branch, holdersOf(key, branch, partNamed), partNamed) !== undefined;
+}
+
+/** A call in the expression `within` that may change a member of one of `holders`. */
+function changingCall(
+  within: AstNode,
+  holders: readonly (Aggregate | EntityPart)[] | undefined,
+  partNamed: PartNamed,
+): AstNode | undefined {
+  const opNames = reachableOperations(within);
+  const stack: AstNode[] = [within];
   while (stack.length > 0) {
     const n = stack.pop()!;
-    if (callMayChangeState(n, opNames) && reaches(callOf(n), holders, branch)) return true;
+    if (callMayChangeState(n, opNames) && reaches(callOf(n, partNamed), holders, within)) return n;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of v) if (isAstNode(x)) stack.push(x);
       if (isAstNode(v)) stack.push(v);
     }
   }
-  return false;
+  return undefined;
 }
 
 function isNarrowedNonNull(node: AstNode, key: string, partNamed: PartNamed): boolean {
@@ -3281,14 +3315,16 @@ function isNarrowedNonNull(node: AstNode, key: string, partNamed: PartNamed): bo
       if (
         (inThen || inElse) &&
         decidesNonNull(parent.cond, key, inThen ? "!=" : "==") &&
+        !endedInCondition(parent.cond, key, inThen ? "!=" : "==", partNamed) &&
         !branchBlocksNarrowing(child, key, partNamed)
       ) {
         return true;
       }
     }
     if (isBinaryChain(parent) && narrowedInChain(parent, child, key, partNamed)) return true;
-    const region = isStatement(child) && testedRegion(parent, child, key);
-    if (region && !changeIn(region, key, parent, node, partNamed)) return true;
+    const region = isStatement(child) && testedRegion(parent, child, key, partNamed);
+    if (region && !region.ended && !changeIn(region.stmts, key, parent, node, partNamed))
+      return true;
   }
   return false;
 }
@@ -3308,8 +3344,8 @@ export function endedNullTest(
 ): EndedNullTest | undefined {
   let child: AstNode = node;
   for (let parent = child.$container; parent; child = parent, parent = child.$container) {
-    const region = isStatement(child) && testedRegion(parent, child, key);
-    const change = region && changeIn(region, key, parent, node, partNamed);
+    const region = isStatement(child) && testedRegion(parent, child, key, partNamed);
+    const change = region && (region.ended ?? changeIn(region.stmts, key, parent, node, partNamed));
     if (!change) continue;
     const whole = isCallSuffix(change) || isMemberSuffix(change) ? change.$container : change;
     return { path: key, by: (whole.$cstNode?.text ?? "").replace(/\s+/g, " ").trim() };
@@ -3335,25 +3371,38 @@ export function endedNullTest(
 // cannot change under a call.  `this.x` and a bare field `x` are the same
 // storage, so writes compare with `this.` dropped.
 
-/** The statements from a test that proves `key` non-null to the end of what it decides,
- *  where `child` of `parent` is one of them. */
+/** What a null test decides: the statements from the test to the end of its reach, and the
+ *  call in the test's own condition that ends it before they run. */
+interface TestedRegion {
+  readonly stmts: readonly Statement[];
+  readonly ended: AstNode | undefined;
+}
+
+/** The region of a test that proves `key` non-null, where `child` of `parent` is in it. */
 function testedRegion(
   parent: AstNode,
   child: Statement,
   key: string,
-): readonly Statement[] | undefined {
+  partNamed: PartNamed,
+): TestedRegion | undefined {
   // The nearest test first: one repeated after a change holds again.
   const list = containingList(parent, child) ?? [];
   for (let j = list.indexOf(child) - 1; j >= 0; j--) {
-    if (guardsRest(list[j]!, key)) return list.slice(j + 1);
+    const guard = guardsRest(list[j]!, key);
+    if (guard) {
+      const ended = endedInCondition(guard.cond, key, guard.want, partNamed);
+      return { stmts: list.slice(j + 1), ended };
+    }
   }
   if (!isIfStmt(parent)) return undefined;
-  if (parent.thenBody.includes(child) && decidesNonNull(parent.cond, key, "!="))
-    return parent.thenBody;
-  const otherwise: Statement[] = parent.elseIf ? [parent.elseIf] : parent.elseBody;
-  return otherwise.includes(child) && decidesNonNull(parent.cond, key, "==")
-    ? otherwise
-    : undefined;
+  const { cond } = parent;
+  const within = (stmts: readonly Statement[], want: "==" | "!="): TestedRegion | undefined =>
+    stmts.includes(child) && decidesNonNull(cond, key, want)
+      ? { stmts, ended: endedInCondition(cond, key, want, partNamed) }
+      : undefined;
+  return (
+    within(parent.thenBody, "!=") ?? within(parent.elseIf ? [parent.elseIf] : parent.elseBody, "==")
+  );
 }
 
 /** The statement array of `parent` that holds `child`. */
@@ -3364,14 +3413,20 @@ function containingList(parent: AstNode, child: Statement): Statement[] | undefi
   return undefined;
 }
 
-/** Does `s` stop the rest of its block from running unless `key` is non-null? */
-function guardsRest(s: Statement, key: string): boolean {
-  if (isPreconditionStmt(s)) return decidesNonNull(s.expr, key, "!=");
+/** The condition by which `s` stops the rest of its block from running unless `key` is
+ *  non-null. */
+function guardsRest(
+  s: Statement,
+  key: string,
+): { readonly cond: AstNode; readonly want: "==" | "!=" } | undefined {
+  if (isPreconditionStmt(s))
+    return decidesNonNull(s.expr, key, "!=") ? { cond: s.expr, want: "!=" } : undefined;
   if (isIfStmt(s) && !s.elseIf && s.elseBody.length === 0) {
     const last = s.thenBody[s.thenBody.length - 1];
-    return last !== undefined && isReturnStmt(last) && decidesNonNull(s.cond, key, "==");
+    if (last !== undefined && isReturnStmt(last) && decidesNonNull(s.cond, key, "=="))
+      return { cond: s.cond, want: "==" };
   }
-  return false;
+  return undefined;
 }
 
 function storageKey(path: string): string {
@@ -3456,18 +3511,44 @@ function partsInside(owner: Aggregate | EntityPart): ReadonlySet<EntityPart> {
 interface NamedCall {
   readonly name: string;
   readonly own: boolean;
+  /** The part it is called on, where the receiver is a path that names one. */
+  readonly on?: EntityPart;
+}
+
+/** The part the path `path` refers to, read at `at`. */
+function partAt(
+  path: readonly string[],
+  at: AstNode,
+  partNamed: PartNamed,
+): EntityPart | undefined {
+  const local = path[0] === undefined ? undefined : partNamed(path[0]);
+  let owner: Aggregate | EntityPart | undefined =
+    local ??
+    AstUtils.getContainerOfType(at, isEntityPart) ??
+    AstUtils.getContainerOfType(at, isAggregate);
+  for (const name of local || path[0] === "this" ? path.slice(1) : path) {
+    const member: DataMember | undefined = owner && memberNamed(owner, name);
+    owner = isContainment(member) ? member.partType?.ref : undefined;
+  }
+  return isEntityPart(owner) ? owner : undefined;
 }
 
 /** The call `n` makes (`callMayChangeState`). */
-function callOf(n: AstNode): NamedCall | undefined {
+function callOf(n: AstNode, partNamed: PartNamed): NamedCall | undefined {
   const chain = n.$container;
   if (!isPostfixChain(chain)) return undefined;
   const first = chain.suffixes[0] === n;
   if (isCallSuffix(n))
     return first && isNameRef(chain.head) ? { name: chain.head.name, own: true } : undefined;
-  return isMemberSuffix(n)
-    ? { name: n.member, own: first && chain.head.$type === "ThisRef" }
-    : undefined;
+  if (!isMemberSuffix(n)) return undefined;
+  const head = simplePathKey(chain.head);
+  const before = chain.suffixes.slice(0, chain.suffixes.indexOf(n));
+  const path = before.flatMap((s) => (isMemberSuffix(s) && !s.call ? [s.member] : []));
+  const on =
+    head !== undefined && path.length === before.length
+      ? partAt([...head.split("."), ...path], n, partNamed)
+      : undefined;
+  return { name: n.member, own: first && chain.head.$type === "ThisRef", ...(on ? { on } : {}) };
 }
 
 /** Whether `call` may change a member of one of `holders`.  An operation of a part changes
@@ -3482,11 +3563,13 @@ function reaches(
     p.members.some((m) => isPartOperation(m) && m.name === call.name);
   const own = AstUtils.getContainerOfType(at, isEntityPart);
   const agg = AstUtils.getContainerOfType(at, isAggregate);
-  const parts = call.own
-    ? own
-      ? [own]
-      : []
-    : (agg ? ownerChain(agg) : []).flatMap((o) => (o.members as AstNode[]).filter(isEntityPart));
+  const parts = call.on
+    ? [call.on]
+    : call.own
+      ? own
+        ? [own]
+        : []
+      : (agg ? ownerChain(agg) : []).flatMap((o) => (o.members as AstNode[]).filter(isEntityPart));
   const ran = parts.filter(runs);
   if (ran.length === 0) return true;
   const changed = new Set<Aggregate | EntityPart>(ran.flatMap((p) => [p, ...partsInside(p)]));
@@ -3523,7 +3606,13 @@ function changeIn(
     if (isAssignOrCallStmt(n)) {
       const t = n.target;
       // The receiver and the arguments of a call are read before it runs.
-      const ran = { name: t.tail.at(-1) ?? t.head, own: t.tail.length === 0 };
+      const on =
+        t.tail.length > 0 ? partAt([t.head, ...t.tail.slice(0, -1)], n, partNamed) : undefined;
+      const ran = {
+        name: t.tail.at(-1) ?? t.head,
+        own: t.tail.length === 0,
+        ...(on ? { on } : {}),
+      };
       if (t.call && holders && (again || t !== use) && reaches(ran, holders, at)) return n;
       if (n.op && (again || !around.has(n))) {
         const written = [t.head, ...t.tail].join(".");
@@ -3534,7 +3623,8 @@ function changeIn(
         if (member !== undefined && target.split(".").indexOf(member, 1) > 0) return n;
       }
     }
-    if (holders && callMayChangeState(n, opNames) && reaches(callOf(n), holders, at)) return n;
+    if (holders && callMayChangeState(n, opNames) && reaches(callOf(n, partNamed), holders, at))
+      return n;
     for (const [k, v] of Object.entries(n)) {
       if (k.startsWith("$")) continue;
       if (Array.isArray(v)) for (const x of before(v)) if (isAstNode(x)) stack.push(x);

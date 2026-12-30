@@ -58,6 +58,7 @@ const MODULES = [
   ...Object.values(NODE_FILES),
   authFile("callers"),
   authFile("middleware"),
+  "platform/obs/als.ts",
   "desk/schema.ts",
 ].map((p) => p.replace(/\.ts$/, ""));
 const RESTRICTED = RESTRICTED_IMPORTS.flatMap((rule) => {

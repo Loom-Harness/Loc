@@ -36,6 +36,7 @@ import {
   emitResponseDtoSchema,
   emitWireSchema,
   preconditionsAsInvariants,
+  RESPONSE_UUID,
   wireDefaultLiteral,
   zodFor,
   zodForResponse,
@@ -118,7 +119,7 @@ function createRequestLines(agg: EnrichedAggregateIR, reqName: string): string[]
       singleFieldRules(agg.invariants, names),
       names,
     ),
-    `export const Create${agg.name}Response = z.object({ id: z.string() }).openapi("Create${agg.name}Response");`,
+    `export const Create${agg.name}Response = z.object({ id: ${RESPONSE_UUID} }).openapi("Create${agg.name}Response");`,
   ];
 }
 

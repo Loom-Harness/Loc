@@ -126,6 +126,8 @@ const corpus = async (): Promise<Classified[]> => {
 /** Files that may compare a column's name with the tenant column, each with why it
  *  does not decide whose rows the table holds. */
 const COMPARERS: Record<string, string> = {
+  "src/generator/typescript/emit/mikroorm-entities.ts":
+    "types the property of the delivery table's column, which holds no tenant's rows alone",
   "src/system/migrations-builder.ts":
     "types the column, and indexes it where the reads compare it (`tableReadsByTenant`)",
 };

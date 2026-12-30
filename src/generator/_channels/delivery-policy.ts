@@ -16,8 +16,8 @@ export const CHANNEL_RECONNECT = {
   maxDelayMs: 15_000,
 } as const;
 
-/** The transactional-outbox relay every backend runs: a poll of the pending
- *  rows (undispatched, not dead), oldest first.
+/** The transactional-outbox relay of the frozen backends: a poll of the pending
+ *  rows (undispatched, not dead), oldest first.  Node's is `NODE_RELAY`.
  *
  *  - A row whose delivery fails spends one attempt; at `maxAttempts` it is
  *    stamped dead and leaves the poll.
@@ -46,6 +46,30 @@ export const OUTBOX_RELAY = {
    *  row.  Reactors a relay runs in-process use their own connection, never
    *  the claim's. */
   claimLock: "FOR UPDATE SKIP LOCKED",
+} as const;
+
+/** The relay of `platform: node` (`kit/node/platform/outbox/relay-loop.ts`).
+ *
+ *  - A failed delivery waits and is tried again; at `maxAttempts` it parks.  The numbers
+ *    outlast an ordinary outage of a service a listener calls: about half an hour in all.
+ *    `OUTBOX_MAX_ATTEMPTS` is a deployment's own number.
+ *  - A delivery its own rule refuses (a `precondition`, an `invariant`), or whose stored
+ *    event does not decode, or that enters a closed tenant, would be refused again, so it parks at once and does not hold
+ *    back its key.
+ *  - An unreachable broker is not the message's fault: it spends no attempt, and its
+ *    destination alone rests.
+ *  - `lanes` deliveries run at once, `lanesPerDestination` of them to one destination, so
+ *    one that waits for a slow service delays its own destination and nothing else. */
+export const NODE_RELAY = {
+  intervalMs: OUTBOX_RELAY.intervalMs,
+  maxBackoffMs: OUTBOX_RELAY.maxBackoffMs,
+  maxBackoffDoublings: OUTBOX_RELAY.maxBackoffDoublings,
+  lanes: 8,
+  lanesPerDestination: 2,
+  connectionsLeftFree: 2,
+  maxAttempts: 12,
+  retryMs: 1_000,
+  maxRetryMs: 900_000,
 } as const;
 
 /** Delay (ms) before the next pass after `failures` consecutive failed passes

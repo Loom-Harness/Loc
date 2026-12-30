@@ -55,6 +55,7 @@ interface Client {
   release?: (err?: unknown) => void;
 }
 interface PoolOptions {
+  max?: number;
   keepAlive?: boolean;
   keepAliveInitialDelayMillis?: number;
   password?: unknown;
@@ -167,11 +168,19 @@ function givesBackLost(): { held(client: Client | undefined): void; ended(client
   };
 }
 
+let smallest: number | undefined;
+
+/** The connections of the app's pool, of its smallest one when it has several; undefined
+ *  on a database without a pool. */
+export const poolSize = (): number | undefined => smallest;
+
 /** Watch a `pg` pool: a connection it cannot give out fails as
  *  `DatabaseUnavailable`, each changing statement is noted on its request, and a
  *  connection that is lost fails the work on it, and only that. */
 export function watchDatabase<P extends object>(watched: P): P {
   const pool = watched as unknown as Pool;
+  const { max } = pool.options;
+  if (max !== undefined) smallest = Math.min(smallest ?? max, max);
   pool.options.keepAlive = true;
   pool.options.keepAliveInitialDelayMillis = KEEP_ALIVE_MS;
   const unanswered = watchUnanswered(pool);

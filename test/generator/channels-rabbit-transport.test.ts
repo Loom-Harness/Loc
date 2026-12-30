@@ -107,15 +107,13 @@ describe("rabbitmq queue transport (M-T4.4 slice 3)", () => {
     // The producer hosts NO workflow, yet boots the outbox + relay: the
     // workflow-less producer shape emits the machinery and boot.ts wires
     // the relay dispatcher through the tee in relay mode.
-    const workflows = files.get("sales_api/host/workflows.ts") ?? "";
+    const workflows = files.get("sales_api/host/outbox.ts") ?? "";
     expect(workflows).toContain("export function createOutboxDispatcher(");
     expect(workflows).toContain("export function startOutboxRelay(");
     const index = files.get("sales_api/host/boot.ts") ?? "";
+    expect(index).toContain("startOutboxRelay(db, (work) => channelPublishTee(channelTransports, ");
     expect(index).toContain(
-      "startOutboxRelay(db, (handle) => channelPublishTee(channelTransports, ",
-    );
-    expect(index).toContain(
-      "createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(db, requestEvents)))",
+      "createApp(db, channelPublishTee(channelTransports, createOutboxDispatcher(requestEvents)))",
     );
   });
 

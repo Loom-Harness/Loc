@@ -22,6 +22,7 @@
 import { sqlState } from "./sqlstate";
 import type {
   Db,
+  ReactionScope,
   SystemScope,
 } from "./store";
 
@@ -45,7 +46,7 @@ export interface Delivery {
   failed(raised: Raised, error: unknown): void;
   /** A write apart (`Work.apart`) threw, and an earlier error is already the
    *  answer, so this reports the record that is missing. */
-  unwritten(caller: SystemScope, error: unknown): void;
+  unwritten(caller: Unattended, error: unknown): void;
 }
 
 /** The connection of each database, by name.  An app with one passes it alone. */
@@ -93,6 +94,9 @@ interface Unit {
   failed?: { readonly error: unknown };
 }
 
+/** A caller with nobody behind it: the system, as itself or in one tenant. */
+type Unattended = SystemScope | ReactionScope<unknown>;
+
 interface Entry {
   /** What tells this entry from every other (`entryOf`). */
   readonly id: object;
@@ -104,7 +108,7 @@ interface Entry {
 
 interface Apart {
   /** Undefined for a step that is no write (`Work.afterwards`). */
-  readonly caller: SystemScope | undefined;
+  readonly caller: Unattended | undefined;
   readonly write: () => Promise<void>;
 }
 
@@ -567,6 +571,30 @@ class Work<out Caller> extends Handed<Caller> {
     else await this.#deliver(rest);
   }
 
+  /** Run `body` for another `caller` inside the open transaction, as an entry of its own
+   *  would run it: what it raises goes to `delivery` as soon as it returns, still before
+   *  the commit, and a delivery that throws fails this too.  The relay runs a listener
+   *  so: its effects, what follows from them and the mark that it ran commit together. */
+  async enter<Other, T>(
+    caller: Other,
+    delivery: Delivery,
+    body: (work: Work<Other>) => Promise<T>,
+  ): Promise<T> {
+    const { level, raised } = this.#unit;
+    if (level === undefined) throw new Error("no transaction is open to enter");
+    const before = raised.length;
+    const work = new Work(this.#connections, caller, delivery, this.#unit, this.#at);
+    let own: Raised[] = [];
+    let answer: T;
+    try {
+      answer = await body(work);
+    } finally {
+      own = raised.splice(before);
+    }
+    await work.#deliver(own);
+    return answer;
+  }
+
   /** Run every held write; answers the first failure, unless an error is already the
    *  `answered` one.  The others are reported. */
   async #writeApart(
@@ -640,9 +668,9 @@ class Work<out Caller> extends Handed<Caller> {
    *
    *  Users: the access record of a tenant entered by header or switch, and the
    *  `override` audit entry of a `with currentTenant` block. */
-  async apart(
-    caller: SystemScope,
-    body: (work: Work<SystemScope>) => Promise<void>,
+  async apart<Held extends Unattended>(
+    caller: Held,
+    body: (work: Work<Held>) => Promise<void>,
   ): Promise<void> {
     const within = this.#unit;
     const { database } = within;
@@ -678,6 +706,13 @@ class Work<out Caller> extends Handed<Caller> {
 
 // The types only: a `work` is made by an entry (`withWork`) or by a `work`.
 export type { Handed as HandedWork, Work };
+
+/** Where a reaction to an event runs: in an entry of its own on a connection, or in the
+ *  transaction the relay settles the event's message in. */
+export type ReactsOn = Db | Work<SystemScope>;
+
+/** Whether that is the relay's transaction. */
+export const isWork = (on: ReactsOn): on is Work<SystemScope> => on instanceof Work;
 
 /** The whole `work` behind each one that was handed on. */
 const wholes = new WeakMap<object, Work<unknown>>();

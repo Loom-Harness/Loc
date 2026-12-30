@@ -7,6 +7,9 @@
 // projection through `DeskApi.getTicketTotals()`.  The spec proves a browser
 // renders both from those route reads.
 //
+// `DeskApi` gives the route of `retitle` to a command of its own, so the Detail page
+// has a form for `close` and none for `retitle`.
+//
 // `PriorityBadge` is a hand-written component nobody has written: the page shows
 // the stub `ddd scaffold` writes for it.
 //
@@ -36,6 +39,12 @@ system RouteReadUiSystem {
         operation close() when !closed {
           closed := true
         }
+        operation retitle(title: string, by: string) { title := title + " (" + by + ")" }
+      }
+      command RetitleTicketAsDesk { id: Ticket id  title: string }
+      commandHandler RetitleTicketAsDesk(cmd: RetitleTicketAsDesk) {
+        let t = Ticket.get(cmd.id)
+        t.retitle(cmd.title, "desk")
       }
       policy { read AuditEntry requires true }
     }
@@ -88,7 +97,9 @@ system RouteReadUiSystem {
     }
   }
 
-  api DeskApi has routes(of: Desk)
+  api DeskApi has routes(of: Desk) {
+    route POST "/tickets/{id}/retitle" send Support.RetitleTicketAsDesk
+  }
   api SeatApi {
     httpStatus Taken -> 409
     route GET "/seats" send Seating.ListSeats

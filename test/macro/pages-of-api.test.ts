@@ -272,3 +272,55 @@ describe("a hand-written aggregate-shaped read", () => {
     expect(await codes("mantine")).toContain("loom.ui-read-api-shaped");
   });
 });
+
+describe("a write whose route the api's author gave to a command of their own", () => {
+  // Each command takes the place of the create, an operation or the destroy of `Order`.
+  const replaced = system(PAGES)
+    .replace(
+      "      aggregate Note has crud",
+      `      command PlaceOrder { code: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id {
+        let o = Order.create(code: cmd.code, total: 0)
+        return o.id
+      }
+      command ShipOrderByPost { id: Order id }
+      commandHandler ShipOrderByPost(cmd: ShipOrderByPost) { let o = Order.get(cmd.id)  o.ship("post") }
+      command HideOrder { id: Order id }
+      commandHandler HideOrder(cmd: HideOrder) { let o = Order.get(cmd.id)  o.ship("none") }
+      aggregate Note has crud`,
+    )
+    .replace(
+      "routes(of: Sales)",
+      `routes(of: Sales) {
+    route POST "/orders" send Ordering.PlaceOrder
+    route POST "/orders/{id}/ship" send Ordering.ShipOrderByPost
+    route DELETE "/orders/{id}" send Ordering.HideOrder
+  }`,
+    );
+
+  it("gets no form, and the page's other writes keep theirs", async () => {
+    const pages = pagesOf(await generateSystemFiles(replaced));
+    expect([...pages.keys()].filter((p) => p.includes("/orders/")).sort()).toEqual([
+      "fe/src/pages/orders/detail.tsx",
+      "fe/src/pages/orders/list.tsx",
+    ]);
+    expect(pages.get("fe/src/pages/orders/list.tsx")).not.toContain("orders-list-create");
+    const detail = pages.get("fe/src/pages/orders/detail.tsx")!;
+    expect(detail).toContain("orders-op-update");
+    expect(detail).not.toContain("orders-op-ship");
+    expect(detail).not.toContain("orders-destroy");
+    // `Note`, whose routes are its own, has the page, the button and the delete.
+    expect(pages.has("fe/src/pages/notes/new.tsx")).toBe(true);
+    expect(pages.get("fe/src/pages/notes/list.tsx")).toContain("notes-list-create");
+    expect(pages.get("fe/src/pages/notes/detail.tsx")).toContain("notes-destroy");
+  });
+
+  it("keeps its form where the author's route sends the operation's own record", async () => {
+    const own = system(PAGES).replace(
+      "routes(of: Sales)",
+      'routes(of: Sales) { route POST "/orders/{id}/ship" send Ordering.ShipOrder }',
+    );
+    const pages = pagesOf(await generateSystemFiles(own));
+    expect(pages.get("fe/src/pages/orders/detail.tsx")).toContain("orders-op-ship");
+  });
+});

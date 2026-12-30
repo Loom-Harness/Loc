@@ -1,0 +1,54 @@
+// The root and one of its parts each contain a `box`, of different part types.  Every
+// read loads both, so each needs names of its own in the generated repository.
+system PartSameName {
+  subdomain Core {
+    context Depot has handlers {
+      aggregate Rack has crud {
+        name: string
+        contains box: Crate?
+        contains lines: Line[]
+        entity Crate { width: int  operation widen(by: int) { width := width + by } }
+        entity Pouch { height: int  operation raise(by: int) { height := height + by } }
+        entity Line { qty: int  contains box: Pouch? }
+        operation fill(width: int, height: int) {
+          box := Crate { width: width }
+          lines += Line { qty: 1, box: Pouch { height: height } }
+        }
+        operation grow() {
+          if box != null { box.widen(1) }
+          for l in lines { if l.box != null { l.box.raise(2) } }
+        }
+      }
+    }
+  }
+  api DepotApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource depotState { for: Depot, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Depot]
+    resources: [depotState]
+    serves: DepotApi
+    port: 4000
+  }
+
+  test e2e "each `box` is stored and read as its own part" against d {
+    let rack = DepotApi.createRack(name: "r")
+    DepotApi.fillRack(id: rack.id, width: 10, height: 20)
+    DepotApi.growRack(id: rack.id)
+    let read = DepotApi.getRackById(id: rack.id)
+    expect(read.box.width).toBe(11)
+    expect(read.lines.first().box.height).toBe(22)
+    let listed = DepotApi.listRacks()
+    expect(listed.items.first().box.width).toBe(11)
+    expect(listed.items.first().lines.first().box.height).toBe(22)
+    DepotApi.updateRack(id: rack.id, name: "s")
+    expect(DepotApi.getRackById(id: rack.id).lines.count()).toBe(1)
+    DepotApi.destroyRack(id: rack.id)
+    expect(DepotApi.getRackById(id: rack.id)).toThrow(404)
+  }
+}
+
+language Domain {
+  term Rack { plural: Racks }
+}

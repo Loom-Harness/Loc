@@ -17,16 +17,10 @@ export function backendServesRealtime(platform: Platform | undefined): boolean {
   return factsFor(platform)?.servesRealtime ?? false;
 }
 
-/** Whether a deployable delivers an in-process listener of an event no
- *  broker carries through the outbox: its platform's `durableListeners` fact,
- *  on a persistence whose relay delivers one row per listener.  The mikroorm
- *  relay delivers one row per event, so a mikroorm deployable keeps the inline
- *  delivery (docs/channels.md). */
-export function backendListenersDurable(
-  platform: Platform | undefined,
-  persistence?: string,
-): boolean {
-  return (factsFor(platform)?.durableListeners ?? false) && persistence !== "mikroorm";
+/** Whether a platform delivers an in-process listener of an event no broker
+ *  carries through the outbox (docs/channels.md). */
+export function backendListenersDurable(platform: Platform | undefined): boolean {
+  return factsFor(platform)?.durableListeners ?? false;
 }
 
 /** Whether a backend's replicas must apply a broker event once between them

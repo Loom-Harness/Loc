@@ -25,6 +25,7 @@ import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { isEventSourcedAst } from "../../../language/event-stream-ast.js";
 import type {
   Aggregate,
+  Api,
   BoundedContext,
   ContextMember,
   Create,
@@ -641,6 +642,23 @@ export function isErrorVariant(v: TypeRef | TypeAtom, errors: ReadonlySet<string
  *  `/orders/{id}` as the same route. */
 export function routeSlotOf(method: string, path: string): string {
   return `${method.toLowerCase()} ${path.replace(/\{\w+\}/g, "{}")}`;
+}
+
+/** The operations, create and destroy of `agg` whose route the author of `api` gave to
+ *  a record of their own (D-EXPLICIT-ROUTE-WINS).  The api serves no operation of the
+ *  aggregate there, so no form can name one. */
+export function replacedWrites(api: Api, agg: Aggregate): ReadonlySet<AstNode> {
+  const sent = new Map((api.routes ?? []).map((r) => [routeSlotOf(r.method, r.path), r.sends]));
+  const out = new Set<AstNode>();
+  for (const t of handlerTargets(agg.$container)) {
+    if (t.agg !== agg || t.kind === "getById") continue;
+    const ref = sent.get(routeSlotOf(targetMethod(t), targetPath(t)));
+    if (ref === undefined) continue;
+    if (ref.record === targetRecordName(t) && ref.context.$refText === agg.$container.name)
+      continue;
+    out.add(t.kind === "operation" ? t.op : t.kind === "create" ? t.create : t.destroy);
+  }
+  return out;
 }
 
 /** Every served aggregate whose repository carries the history read
