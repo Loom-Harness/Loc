@@ -77,6 +77,7 @@ import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
+import { drainLines, raisableCall, raisableType } from "../raisable.js";
 import {
   CALL_PART,
   holdsDates,
@@ -276,6 +277,8 @@ export function renderAggregate(
   /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
+  /** The events a hand-written operation may raise (`raisableEvents`). */
+  raisable: readonly string[] = ctx.events.map((e) => e.name),
 ): string {
   // A lineage of this aggregate may record a part.
   const recordsParts = emitProvenance && agg.fields.some((f) => f.provenanced);
@@ -299,6 +302,8 @@ export function renderAggregate(
     opFragments,
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
+    false,
+    raisable,
   );
   const partOperations = new Map(
     agg.parts.flatMap((p) => {
@@ -328,6 +333,8 @@ export function renderAggregate(
           "assertKept",
           "heldPart",
           "partOf",
+          "raisable",
+          "drained",
         ],
       }),
       tsImportSlot(NODE_MODULES.provenance),
@@ -584,6 +591,7 @@ function renderEntity(
   snapshotMethod?: string[],
   crossOrg: ReadonlySet<StmtIR> = new Set(),
   recordedInLineage = false,
+  raisable: readonly string[] = [],
 ): string {
   const assertName = invariantHelperName(e);
   // Only an entity with rules is checked as it is built.  `checked` also holds for an
@@ -713,7 +721,8 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _parentId: ${parentType};`);
   }
   if (e.isRoot) {
-    fieldDecls.push(`  ${fieldVis} _events: ${TT.Events}.DomainEvent[] = [];`);
+    // A hand-written operation raises through `_raiseEvent`, which says what it may.
+    fieldDecls.push(`  private _events: ${TT.Events}.DomainEvent[] = [];`);
   }
   for (const f of e.fields) {
     fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(f.name)}: ${renderModuleType(f.type)};`);
@@ -884,7 +893,7 @@ function renderEntity(
     externHookLines.push(
       "  /** Raise a domain event from within an `extern` operation hook.  Buffered",
       "   *  like any other emitted event; drained by `pullEvents()`. */",
-      `  protected _raiseEvent(ev: ${TT.Events}.DomainEvent): void { this._events.push(ev); }`,
+      `  protected _raiseEvent(ev: ${raisableType(raisable)}): void { this._events.push(${raisableCall(`${ctx.name}.${e.name}`, raisable, "ev")}); }`,
     );
   }
 
@@ -1608,6 +1617,7 @@ function renderEntity(
         "    return pendingEvents;",
         "  }",
         "",
+        ...(isExternRoot ? drainLines(`${ctx.name}.${e.name}`, className, raisable) : []),
       ]
     : [];
 

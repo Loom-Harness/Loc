@@ -20,13 +20,14 @@
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { isUnjoined, raisesSharedEvents } from "../../plan/raisable-events.js";
 import { tenantLoopOverread, tenantLoopsIn, tenantLoopsOf } from "../../plan/tenant-loop.js";
 import {
   emitsOf,
   isCrossTenantEvent,
-  sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
+  tenantWorkOfSend,
   workflowBodyReads,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
@@ -34,7 +35,7 @@ import { eachContextBody } from "../../util/bodies.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { eventKey, eventsByKey } from "../../util/event-key.js";
 import { fieldMask } from "../../util/mask-of.js";
-import { eventOrg, hasTenantOwned, isTenantData } from "../../util/tenant-stance.js";
+import { eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import { walkWorkflowStmtChildren } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -152,14 +153,26 @@ function checkTenantlessBody(
           );
         return;
       case "send":
-        if (s.context === ctx.name && sendIsTenantFree(s.record, ctx, sys)) return;
-        work(
-          diagMessage("loom.tenantless-tenant-work#send", {
-            reactor: body.label,
-            event: body.event,
-            what: s.record,
-          }),
-        );
+        {
+          const does = s.context === ctx.name ? tenantWorkOfSend(s.record, ctx, sys) : {};
+          if (does?.handWritten !== undefined)
+            work(
+              diagMessage("loom.tenantless-tenant-work#send-extern", {
+                reactor: body.label,
+                event: body.event,
+                what: s.record,
+                operation: does.handWritten,
+              }),
+            );
+          else if (does)
+            work(
+              diagMessage("loom.tenantless-tenant-work#send", {
+                reactor: body.label,
+                event: body.event,
+                what: s.record,
+              }),
+            );
+        }
         return;
       // Emits and reads are judged below, from the body's lists of them.
       case "emit":
@@ -226,23 +239,40 @@ function checkCrossTenantRaises(
 ): void {
   // A tick is a shared event too, so its listener is one of them.
   const reactions = new Set(tenantless.map((b) => b.statements));
+  const unjoined = isUnjoined(sys, ctx.name);
   eachContextBody(ctx, { test: "a test raises an event to drive the model" }, (b) => {
-    const platform = b.aggregate
-      ? !isTenantData(b.aggregate)
-      : b.form === "workflow" && reactions.has(b.stmts);
+    const platform =
+      raisesSharedEvents(b.aggregate) || (b.form === "workflow" && reactions.has(b.stmts));
     const place = b.workflow?.name ?? b.source.split("/").slice(1).join(".");
-    for (const { event, scoped } of emitsOf(b)) {
-      if (platform && !scoped) continue;
-      if (!isCrossTenantEvent({ event }, ctx, sys)) continue;
+    const refuse = (message: string): void => {
       diags.push({
         severity: "error",
         code: "loom.cross-tenant-event-raised",
-        message: platform
-          ? diagMessage("loom.cross-tenant-event-raised#in-tenant", { event, place })
-          : diagMessage("loom.cross-tenant-event-raised", { event, place }),
+        message,
         source: `${ctx.name}/${place}`,
         origin: ctx.origin,
       });
+    };
+    for (const { event, scoped } of emitsOf(b)) {
+      if (platform && !scoped) continue;
+      if (!isCrossTenantEvent({ event }, ctx, sys)) continue;
+      if (platform)
+        refuse(
+          diagMessage("loom.cross-tenant-event-raised#in-tenant", {
+            event,
+            place,
+            joined: !unjoined,
+          }),
+        );
+      else if (unjoined)
+        refuse(
+          diagMessage("loom.cross-tenant-event-raised#unjoined", {
+            event,
+            place,
+            context: ctx.name,
+          }),
+        );
+      else refuse(diagMessage("loom.cross-tenant-event-raised", { event, place }));
     }
   });
 }

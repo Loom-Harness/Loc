@@ -41,6 +41,7 @@ import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { drizzlePartHeld, partKeyEntries } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
+import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
 import { domainClassType } from "./render-module-expr.js";
@@ -285,7 +286,7 @@ export function saveMethod(
   // the transaction opens and raised at its end, on its `work`.  The durable ones are
   // recorded with the row, so they commit or roll back together; the others go out
   // once the outermost transaction has committed.
-  const drainLines = [`    const pendingEvents = aggregate.pullEvents();`];
+  const drainLines = [`    const pendingEvents = ${pulledEvents(agg, "aggregate")};`];
   const raise = `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`;
   const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
@@ -333,7 +334,7 @@ export function saveTransaction(
   inTx: readonly (string | false | null | undefined)[],
 ): (string | false | null | undefined)[] {
   return [
-    `    const pendingEvents = aggregate.pullEvents();`,
+    `    const pendingEvents = ${pulledEvents(agg, "aggregate")};`,
     ...inWork(DB, "    ", "", deeper(inTx, 2), [
       `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`,
     ]),
@@ -372,7 +373,7 @@ function saveObserveLines(
           ]
         : []),
       ...call,
-      `      pendingEvents.push(...aggregate.pullEvents());`,
+      `      pendingEvents.push(...${pulledEvents(agg, "aggregate")});`,
     ],
   };
 }

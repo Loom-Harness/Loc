@@ -182,7 +182,7 @@ two files:
     }
     /** Extension point for `extern` operation `confirm`. */
     protected abstract confirmExtern(): void;
-    protected _raiseEvent(ev: Events.DomainEvent): void { /* ... */ }
+    protected _raiseEvent(ev: Events.OrderConfirmed): void { /* ... */ }  // what the hook may raise
   }
   ```
 
@@ -443,6 +443,7 @@ dispatch calls it, preserving your implementation across regenerations.
 subdomain Sales {
   context Ordering has handlers {
     aggregate Order is optimisticallyConcurrent { code: string }
+    event OrderPlaced { order: Order id }
 
     // The signature is the contract; the impl is yours.  The body, when
     // there is one, holds only the `requires` gates checked before it runs.
@@ -650,7 +651,7 @@ import type { HandedWork } from "../platform/work";
 export interface PlaceOrderCtx {
   work: HandedWork<StoreCaller>; // what a gated function takes
   repositories: { orders: HandedOrderRepository };
-  emit(event: Events.DomainEvent): void;
+  emit(event: Events.OrderPlaced): void; // the events this body may raise, `never` for none
   currentUser?: User; // when the deployable requires auth
 }
 export type PlaceOrderRequest = { code: string };
@@ -678,6 +679,18 @@ declared parameters as one object keyed by name. `ctx.repositories` are the
 context's repositories on the handler's transaction, so tenant scope, row rules
 and audit apply to every write as in a generated body; an error thrown by the
 body rolls the transaction back.
+
+`ctx.emit` takes the events the same handler written in the model could raise: those of its
+own context, without the [shared ones](tenancy.md#tenant-less-bodies) under a tenancy.
+`_raiseEvent` takes those its aggregate could: the shared ones too where the aggregate is
+shared. That is node's; a frozen backend types them all. `tsc` refuses any other event, and one
+that got past the types is refused as it is raised, or as the save takes the events off the
+aggregate: the transaction rolls back and the request answers 500. A save reads the events
+raised, not an overridden `pullEvents`.
+
+```
+tell-handler-impl.ts: error TS2322: Type '"Announced"' is not assignable to type '"Told"'.
+```
 
 A hand-written handler in a context with write rules (`write X requires …`, `allow write …`,
 `deny write …` or a share) is supported on `platform: node`; the frozen backends refuse it

@@ -14,6 +14,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { authModule, NODE_MODULES } from "../layout.js";
 import { workMember } from "../open-repository.js";
+import { pulledEvents } from "../raisable.js";
 import { rowTenantOf } from "../row-tenant.js";
 
 export { WORK_USER } from "../open-repository.js";
@@ -85,4 +86,5 @@ export function saveTransactionLines(
 }
 
 /** Ahead of the transaction: the events the row raised, which it then no longer holds. */
-export const PENDING_EVENTS = "    const pendingEvents = aggregate.pullEvents();";
+export const pendingEventsLine = (agg: Pick<AggregateIR, "name" | "operations">): string =>
+  `    const pendingEvents = ${pulledEvents(agg, "aggregate")};`;

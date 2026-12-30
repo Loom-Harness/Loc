@@ -14,6 +14,7 @@ import { observerCall, writeAppendedMethodLines } from "./emit/observe.js";
 import { insertAllMember, markAdmitted, removeMethod, storedRowType } from "./marked-rows.js";
 import { OWN_CALLER, raiseLine, workMember } from "./open-repository.js";
 import { synthProjectionFinds } from "./projection-finds.js";
+import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionHelper } from "./ref-admission.js";
 import { domainClassType } from "./render-module-expr.js";
 import {
@@ -299,11 +300,11 @@ function deleteObserve(
       ...(observerAppendTargets(agg, "delete").length > 0
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
-            `        const pendingEvents = persisted.pullEvents();`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
-            `        const pendingEvents = persisted.pullEvents();`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]),
       `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
       ...(observerAppendTargets(agg, "delete").length > 0

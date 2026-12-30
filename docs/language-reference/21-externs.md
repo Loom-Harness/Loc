@@ -49,7 +49,7 @@ export abstract class OrderBase {
   /** Extension point for `extern` operation `confirm`. */
   protected abstract confirmExtern(): void;
   protected abstract flagExtern(score: number): void;
-  protected _raiseEvent(ev: Events.DomainEvent): void { this._events.push(ev); }
+  protected _raiseEvent(ev: Events.OrderConfirmed): void { … } // the events its hooks may raise
 }
 ```
 ```ts
@@ -270,7 +270,7 @@ The impl file's path is deterministic and stable, so a rename never orphans your
 On node, .NET, Java and Python the generated wrapper calls the body as `(request, ctx)`; the Elixir stub takes the params map. On node `ctx` holds:
 
 - `repositories` — the context's own repositories, inside the handler's unit of work, so tenant scope, row rules, invariants and audit apply. A read across tenants exists only as one the model writes with `ignoring tenantOwned`.
-- `emit` — raises any event the context declares (command handlers only; a query raises none).
+- `emit` — raises any event the context declares, on node without the shared ones under a tenancy (command handlers only; a query raises none).
 - `currentUser` — when the deployable requires sign-in.
 - `ports` and `idempotencyKey` — when the context declares a [port](#port-and-adapter).
 

@@ -65,6 +65,15 @@ function descendsFrom(agg: AggregateIR, baseName: string, pool: AggPool): boolea
   return chainOf(agg, pool).some((a) => a.name === baseName);
 }
 
+/** The concrete aggregates a row of `agg` can be: itself, or for an abstract
+ *  base every concrete below it, at any depth.  A rule about the rows of a read
+ *  or of a reference asks each of them: a capability a subtype adds
+ *  (`tenantOwned`) is not on the base. */
+export function concretesOf(agg: AggregateIR, pool: AggPool): AggregateIR[] {
+  if (!agg.isAbstract) return [agg];
+  return pool.filter((a) => a.extendsAggregate === agg.name).flatMap((a) => concretesOf(a, pool));
+}
+
 /** Effective inheritance layout for a participant: its own override wins,
  *  else the root base's, else the `sharedTable` default.  Resolving via the
  *  root (not just the direct base) keeps a multi-level chain's layout coherent

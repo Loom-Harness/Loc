@@ -359,7 +359,9 @@ const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(s
 
 So every such read raises **`loom.tenancy-filter-bypass`** (a warning, naming
 the read, the aggregate and the claim that no longer applies), in whatever body it
-stands: a handler, a workflow, a domain service. Three
+stands: a handler, a workflow, a domain service. A read of an abstract base
+answers the rows of its subtypes, so it warns when a subtype carries `tenantOwned`
+and the base does not, and names the subtype. Three
 properties of that gate are deliberate:
 
 - **It does not consult `auth { enforcement: }`.** The language default is
@@ -489,7 +491,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
-| `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
+| `loom.tenancy-tenantless-ref` | a shared aggregate or event holding an `X id` (in a list, an optional or a value object) of a `tenantOwned` aggregate, or of an abstract base with `tenantOwned` subtypes — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
 | `loom.tenancy-projection-over-scoped-workflow` | a query-time projection `from <Workflow>` whose instance rows carry a tenant — see [Workflow instances](#workflow-instances--rows-carry-the-starters-tenant) | error |
 | `loom.tenancy-projection-over-scoped-fold` | a query-time projection `from <P>` over a tenant-scoped folded projection `P`: the query path reads its rows without the fold's tenant scope | error |
 
@@ -1997,9 +1999,15 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (tenant-less): it carries no tenant, and is raised only by its timer, a
 shared aggregate (an operation, or an observer of it), or a reaction to another
-shared event, a timer's tick included. Every other body the model writes is refused, and so is
-an `emit` inside a `with currentTenant` block, which works for one tenant
-(`loom.cross-tenant-event-raised`). The code of an `extern` handler is outside this check. A timer fires with no tenant, so its tick is
+shared event, a timer's tick included. Every other body is refused, and so is an `emit`
+inside a `with currentTenant` block, which works for one tenant
+(`loom.cross-tenant-event-raised`). A context that belongs to no tenancy, in a system with
+[several](#several-tenancies), has shared events only: a handler there calls an operation of a
+shared aggregate, which raises the event. On node a hand-written (`extern`) body follows the
+same rule: the events its handler or operation may not raise are left out of the type of
+`ctx.emit` and `_raiseEvent`, and one that got past the types is refused when it is raised or, at
+the latest, when the save takes it off the aggregate
+([Externs](extern.md#extern-application-layer-handlers-commandhandler--queryhandler)). A timer fires with no tenant, so its tick is
 always shared (`loom.timer-event-tenant`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever tenant it operates in. The event must be `published` and carry

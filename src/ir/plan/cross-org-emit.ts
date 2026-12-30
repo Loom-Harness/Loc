@@ -43,7 +43,7 @@ import { eachContextBody } from "../util/bodies.js";
 import { boundAggregateOf } from "../util/tenancy-registry.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 import { declaredEvent } from "../util/view-names.js";
-import { walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
+import { walkExprStmtsDeep, walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
 
 type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
 /** An operation-body `emit`. */
@@ -59,19 +59,28 @@ export function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> 
 }
 
 /** The `emit` statements of `stmts` that raise their event inside a
- *  `with currentTenant = …` block (at any depth), except the
- *  partnership binding's own events.  A `with` block needs tenancy
+ *  `with currentTenant = …` block (at any depth, a lambda's block included), except
+ *  the partnership binding's own events.  A `with` block needs tenancy
  *  (`loom.with-tenant-without-tenancy`), so a body without tenancy has none. */
 export function crossOrgEmits(
   sys: Pick<SystemIR, "tenancy">,
   stmts: readonly WorkflowStmtIR[],
-): ReadonlySet<EmitStmt> {
-  const out = new Set<EmitStmt>();
+): ReadonlySet<EmitStmt | DomainEmit> {
+  const out = new Set<EmitStmt | DomainEmit>();
   const exempt = linkEvents(sys);
+  const crosses = (s: EmitStmt | DomainEmit): boolean => !exempt.has(declaredEvent(s.eventName));
   const visit = (s: WorkflowStmtIR, inside: boolean): void => {
-    if (s.kind === "emit" && inside && !exempt.has(declaredEvent(s.eventName))) out.add(s);
+    if (s.kind === "emit" && inside && crosses(s)) out.add(s);
     const nested = inside || s.kind === "with-tenant";
-    walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, nested) });
+    walkWorkflowStmtChildren(s, {
+      expr: (e) => {
+        if (inside)
+          walkExprStmtsDeep(e, (d) => {
+            if (d.kind === "emit" && crosses(d)) out.add(d);
+          });
+      },
+      workflowStmt: (c) => visit(c, nested),
+    });
   };
   for (const s of stmts) visit(s, false);
   return out;
@@ -148,8 +157,8 @@ export function hostedPartnerLink(
 function contextCrossOrgEmits(
   sys: Pick<SystemIR, "tenancy">,
   ctx: BoundedContextIR,
-): ReadonlySet<EmitStmt> {
-  const out = new Set<EmitStmt>();
+): ReadonlySet<EmitStmt | DomainEmit> {
+  const out = new Set<EmitStmt | DomainEmit>();
   eachContextBody(
     ctx,
     {
