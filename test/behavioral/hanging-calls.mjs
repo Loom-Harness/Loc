@@ -128,7 +128,9 @@ async function checkFiles({ check, ok, fetchApp, calls, limit }) {
     const res = await soon(5 * limit, work(), null);
     const text = res && (await soon(limit, res.text(), "unread"));
     await wait(300);
-    return { status: res?.status, text: text?.slice(0, 200), ms: Date.now() - start, calls: calls.slice(seen) };
+    // The relay may repeat a reaction's call meanwhile.
+    const own = calls.slice(seen).filter((c) => !Object.values(CALLS).includes(c.path));
+    return { status: res?.status, text: text?.slice(0, 200), ms: Date.now() - start, calls: own };
   };
   const failedOnce = (r) => r.status === 502 && r.calls.length === 1 && r.calls[0].closed && r.ms < 2.5 * limit;
 

@@ -121,6 +121,9 @@ const UNWATCHED_SCHEDULES: Record<string, string> = {
   // Housekeeping on a 10-minute cron: it cancels runs, it gates nothing, and a
   // broken sweep would post ~144 comments a day onto the single `ci-red` issue.
   "cancel-dead-queue-runs.yml": "housekeeping sweep of dead merge-queue runs, not a gate",
+  // It gates the `mock` platform, which no deployable ships on.  The approval of the job
+  // named no change to the alarm; whether it should alarm is open on #8868.
+  "mock-runtime.yml": "the mock platform only; its place on the alarm list is undecided (#8868)",
 };
 
 /** The `workflows:` list of the alarm's `workflow_run` trigger. */
