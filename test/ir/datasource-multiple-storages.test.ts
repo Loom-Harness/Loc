@@ -31,17 +31,17 @@ ${deployables}
 async function multipleStorages(source: string): Promise<string[]> {
   const { model } = await parseString(source, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.code === "loom.datasource-multiple-storages")
+    .filter((d) => d.code === "loom.resource-multiple-storages")
     .map((d) => d.message);
 }
 
-describe("loom.datasource-multiple-storages", () => {
+describe("loom.resource-multiple-storages", () => {
   it("keeps two contexts on two postgres storages as two databases", async () => {
     const out = await multipleStorages(
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }`,
-        "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }",
+        "  deployable api { platform: node contexts: [Orders, Billing] resources: [st, st2] serves: OrdersApi port: 3000 }",
       ),
     );
     expect(out).toEqual([]);
@@ -52,7 +52,7 @@ describe("loom.datasource-multiple-storages", () => {
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource log { for: Orders, kind: eventLog, use: pg2 }`,
-        "  deployable api { platform: node contexts: [Orders] dataSources: [st, log] serves: OrdersApi port: 3000 }",
+        "  deployable api { platform: node contexts: [Orders] resources: [st, log] serves: OrdersApi port: 3000 }",
       ),
     );
     expect(out).toHaveLength(1);
@@ -67,7 +67,7 @@ describe("loom.datasource-multiple-storages", () => {
   resource log { for: Orders, kind: eventLog, use: ev }
   resource st2 { for: Billing, kind: state, use: pg }
   resource log2 { for: Billing, kind: eventLog, use: ev2 }`,
-        "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log, st2, log2] serves: OrdersApi port: 3000 }",
+        "  deployable api { platform: node contexts: [Orders, Billing] resources: [st, log, st2, log2] serves: OrdersApi port: 3000 }",
       ),
     );
     expect(out).toHaveLength(1);
@@ -79,7 +79,7 @@ describe("loom.datasource-multiple-storages", () => {
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg }`,
-        "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, st2] serves: OrdersApi port: 3000 }",
+        "  deployable api { platform: node contexts: [Orders, Billing] resources: [st, st2] serves: OrdersApi port: 3000 }",
       ),
     );
     expect(out).toEqual([]);
@@ -90,7 +90,7 @@ describe("loom.datasource-multiple-storages", () => {
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource log { for: Billing, kind: eventLog, use: ev }`,
-        "  deployable api { platform: node contexts: [Orders, Billing] dataSources: [st, log] serves: OrdersApi port: 3000 }",
+        "  deployable api { platform: node contexts: [Orders, Billing] resources: [st, log] serves: OrdersApi port: 3000 }",
       ),
     );
     expect(out).toEqual([]);
@@ -101,8 +101,8 @@ describe("loom.datasource-multiple-storages", () => {
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Billing, kind: state, use: pg2 }`,
-        `  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable billing { platform: node contexts: [Billing] dataSources: [st2] port: 3001  serves: none }`,
+        `  deployable api { platform: node contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
+  deployable billing { platform: node contexts: [Billing] resources: [st2] port: 3001  serves: none }`,
       ),
     );
     expect(out).toEqual([]);

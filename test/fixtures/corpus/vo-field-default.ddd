@@ -109,7 +109,7 @@ system VoFieldDefault {
   deployable d {
     platform: __PLATFORM__
     contexts: [Invoicing]
-    dataSources: [invoicingState]
+    resources: [invoicingState]
     serves: BillingApi
     port: 4000
   }

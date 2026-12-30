@@ -44,7 +44,7 @@ system Sales {
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
   deployable phoenixApp {
-    platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: SalesApi,
+    platform: elixir design: coreComponents, contexts: [C], resources: [cState], serves: SalesApi,
     ui: SalesUi, port: 4000
   }
   deployable web {

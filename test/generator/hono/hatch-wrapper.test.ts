@@ -41,7 +41,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -194,7 +194,7 @@ system S {
   api Api has routes(of: M) { route POST "/import" send C.Import }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `);
@@ -227,7 +227,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -308,7 +308,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000, auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;

@@ -50,7 +50,7 @@ system HeexShowcase {
 
       aggregate Order is changeAudited, optimisticallyConcurrent, has crud {
         code: string
-        stage: Stage immutable
+        immutable stage: Stage
         total: money
         placedAt: datetime
         note: string?
@@ -132,7 +132,7 @@ system HeexShowcase {
     platform: elixir
     design: daisyui
     contexts: [Shop]
-    dataSources: [shopState, shopBlobs]
+    resources: [shopState, shopBlobs]
     serves: ShopApi
     ui: Web
     port: 4000

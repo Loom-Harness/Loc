@@ -29,7 +29,7 @@ ${o.body}
   deployable d {
     platform: node
     contexts: [C${o.other ? ", Other" : ""}]
-    dataSources: [st${o.other ? ", st2" : ""}]
+    resources: [st${o.other ? ", st2" : ""}]
     serves: A
     port: 4000
     auth: required

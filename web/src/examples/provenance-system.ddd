@@ -63,7 +63,7 @@ system OrderingSystem {
   api OrderingApi has routes(of: Ordering)
   deployable api {
     platform: node contexts: [Ordering]
-    dataSources: [orderingState] port: 3000
+    resources: [orderingState] port: 3000
     serves: OrderingApi
   }
   deployable webApp { platform: web design: shadcn targets: api ui: WebApp { OrderingApi: api } port: 3001 }

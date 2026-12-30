@@ -28,7 +28,7 @@ const SRC = `
   api DApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000 serves: DApi }
+    deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000 serves: DApi }
   }
 `;
 

@@ -111,7 +111,7 @@ system AdmittedTypeNames {
   deployable d {
     platform: java
     contexts: [Names]
-    dataSources: [namesState]
+    resources: [namesState]
     serves: NamesApi
     port: 4000
   }

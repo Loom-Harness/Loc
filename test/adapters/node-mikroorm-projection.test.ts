@@ -49,7 +49,7 @@ system M {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term OrderBoard { plural: OrderBoards } }
 `;

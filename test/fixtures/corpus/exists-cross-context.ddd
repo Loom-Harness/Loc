@@ -53,7 +53,7 @@ system ExistsCrossContext {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Desk, Docs]
-    dataSources: [directoryState, deskState, docsState]
+    resources: [directoryState, deskState, docsState]
     serves: CoreApi
     port: 4000
     auth: required

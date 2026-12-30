@@ -33,7 +33,7 @@ system ChannelsBrokerKafkaSys {
   deployable d {
     platform: python
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000

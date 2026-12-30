@@ -24,7 +24,7 @@ import { platformSource } from "../../fixtures/corpus/backends.js";
 
 /** The owner's motivating capability, verbatim. */
 const CAPABILITY = `capability optimisticallyConcurrent {
-    rowVersion: int token = 1
+    token rowVersion: int = 1
     stamp onUpdate { rowVersion := rowVersion + 1 }
     precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
     precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
@@ -51,8 +51,8 @@ system S {
       ${opts.ctxExtra ?? ""}
       aggregate Order {
         status: Status = Draft
-        lockVersion: int token = 1
-        etag: int token = 1
+        token lockVersion: int = 1
+        token etag: int = 1
         n: int = 0
         tags: string[]
         ${opts.aggExtra ?? ""}
@@ -63,7 +63,7 @@ system S {
   }
   storage pg { type: postgres }
   resource sr { for: Sales, kind: state, use: pg${opts.shape ? `, shape: { Order: ${opts.shape} }` : ""} }
-  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], dataSources: [sr], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(opts.platform ?? "node")}, contexts: [Sales], resources: [sr], port: 3000, serves: none }
 }`;
 
 async function load(opts: Parameters<typeof model>[0] = {}) {
@@ -287,7 +287,7 @@ describe("save-time precondition — validation", () => {
     const parsed = await parseString(`
 system S {
   capability guarded {
-    lockVersion: int token = 0
+    token lockVersion: int = 0
     precondition onUpdate persisted.lockVersion == lockVersion
   }
   subdomain D { context Ledger is guarded {

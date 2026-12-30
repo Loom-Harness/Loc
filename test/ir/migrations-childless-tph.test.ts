@@ -41,7 +41,7 @@ system Plant {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

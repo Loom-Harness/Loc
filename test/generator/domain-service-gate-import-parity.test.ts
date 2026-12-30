@@ -60,7 +60,7 @@ system C7 {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Ord]
-    dataSources: [ordState]
+    resources: [ordState]
     serves: OrdApi
     port: 4000
   }

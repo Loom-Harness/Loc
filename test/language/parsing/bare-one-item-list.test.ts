@@ -17,7 +17,7 @@ system S {
   deployable d {
     platform: node
     contexts: ${contexts}
-    dataSources: ${dataSources}
+    resources: ${dataSources}
     serves: A
     port: 4000
   }

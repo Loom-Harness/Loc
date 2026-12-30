@@ -38,7 +38,7 @@ const CHOOSE = `system Shop {
       }
     }
   }
-  deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable honoApi { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
   deployable webApp { platform: web design: mantine targets: honoApi port: 3001 }
 }
 `;

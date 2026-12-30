@@ -40,7 +40,7 @@ describe.skipIf(!ENABLED)("node: the served OpenAPI document", () => {
           "storage loomDb { type: postgres }",
           "storage loomDb { type: postgres }\n  storage disk { type: localDisk }\n  resource files { for: C, kind: objectStore, use: disk }",
         )
-        .replace("dataSources: [cState]", "dataSources: [cState, files]"),
+        .replace("resources: [cState]", "resources: [cState, files]"),
     );
     expect(Object.keys(doc), JSON.stringify(doc).slice(0, 400)).toContain("components");
     const schemas = doc.components.schemas as Record<

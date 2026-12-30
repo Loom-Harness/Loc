@@ -40,7 +40,7 @@ import { isDerivedGate } from "../../util/op-gates.js";
 // read ✓ / create ✓ / update ✗, and its enforcement is purely wire-side —
 // nothing forbids `status := Approved` inside an operation body on an
 // `immutable` field, on any of the five backends (verified by generating and
-// compiling all five).  So `status: ClaimStatus immutable` closes both holes at
+// compiling all five).  So `immutable status: ClaimStatus` closes both holes at
 // once: the client still reads it, `create` still seeds it, the generic update
 // can no longer touch it, and `approve()` still assigns it server-side.
 //

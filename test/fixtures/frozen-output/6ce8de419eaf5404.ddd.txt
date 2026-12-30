@@ -19,7 +19,7 @@ system RC {
     platform: elixir
     design: coreComponents
     contexts: [Roster]
-    dataSources: [st]
+    resources: [st]
     serves: RApi
     port: 4000
   }

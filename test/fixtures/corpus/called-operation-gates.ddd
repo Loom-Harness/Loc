@@ -13,11 +13,11 @@ system CalledOperationGates {
     context C has handlers {
       aggregate Order is optimisticallyConcurrent has crud {
         name: string
-        total: int immutable
-        size: int managed = 0
-        seen: long managed = 0
+        immutable total: int
+        managed size: int = 0
+        managed seen: long = 0
         open: bool
-        by: string managed = ""
+        managed by: string = ""
         log: string[]
 
         create(name: string, total: int) {
@@ -100,7 +100,7 @@ system CalledOperationGates {
   deployable d {
     platform: __PLATFORM__
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
     auth: required

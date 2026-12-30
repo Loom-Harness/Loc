@@ -48,14 +48,14 @@ system S {
   deployable api {
     platform: node
     contexts: ${opts.apiContexts ?? "[NotesCtx]"}
-    dataSources: ${opts.apiDataSources ?? "[notesState]"}
+    resources: ${opts.apiDataSources ?? "[notesState]"}
     serves: ${opts.apiServes ?? "NotesApi"}
     port: 3000
   }
   deployable tasksApi {
     platform: node
     contexts: [TasksCtx]
-    dataSources: [tasksState]
+    resources: [tasksState]
     serves: TasksApi
     port: 3002
   }
@@ -170,8 +170,8 @@ system M {
   storage pg { type: postgres }
   resource s1 { for: C1, kind: state, use: pg }
   resource s2 { for: C2, kind: state, use: pg }
-  deployable b1 { platform: node contexts: [C1] dataSources: [s1] serves: X1 port: 4000 }
-  deployable b2 { platform: node contexts: [C2] dataSources: [s2] serves: X2 port: 4001 }
+  deployable b1 { platform: node contexts: [C1] resources: [s1] serves: X1 port: 4000 }
+  deployable b2 { platform: node contexts: [C2] resources: [s2] serves: X2 port: 4001 }
   deployable web { platform: web design: shadcn targets: ${target} ui: W port: 3000 }
 }
 language Domain { term Note { plural: Notes } }
@@ -224,7 +224,7 @@ system M {
   ui W { ${page} }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable b { platform: node contexts: [C] dataSources: [s] serves: A port: 4000 }
+  deployable b { platform: node contexts: [C] resources: [s] serves: A port: 4000 }
   deployable web { platform: web design: shadcn targets: b ui: W { A: b } port: 3000 }
 }
 language Domain { term Seat { plural: Seats } }

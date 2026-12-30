@@ -82,7 +82,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 4000, auth: required }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: A, port: 4000, auth: required }
 }
 language Domain {
   term Item { plural: Items }

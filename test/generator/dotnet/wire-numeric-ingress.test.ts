@@ -54,7 +54,7 @@ system Mon {
   deployable d {
     platform: dotnet
     contexts: [Ord]
-    dataSources: [ordState]
+    resources: [ordState]
     serves: OrdApi
     port: 4000
   }

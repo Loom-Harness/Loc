@@ -94,7 +94,7 @@ system AbsentClaimRules {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState]
+    resources: [directoryState, salesState]
     serves: ShopApi
     port: 4000
     auth: required

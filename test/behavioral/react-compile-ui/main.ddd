@@ -276,7 +276,7 @@ system ReactCompileUi {
   deployable api {
     platform: node
     contexts: [Orders, Kilns]
-    dataSources: [ordersState, kilnState, taskFiles]
+    resources: [ordersState, kilnState, taskFiles]
     serves: [SalesApi, KilnApi]
     port: 3000
   }

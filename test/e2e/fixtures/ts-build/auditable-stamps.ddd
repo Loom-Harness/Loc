@@ -27,7 +27,7 @@ system AuditStamps {
   deployable api {
     platform: node
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     auth: required
     port: 4100

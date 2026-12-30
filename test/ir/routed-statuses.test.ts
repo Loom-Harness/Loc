@@ -24,7 +24,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Ordering], dataSources: [orderState], serves: SalesApi }
+  deployable d { platform: node, contexts: [Ordering], resources: [orderState], serves: SalesApi }
 }
 
 language Domain { term Order { plural: Orders } }

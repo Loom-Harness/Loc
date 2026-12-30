@@ -183,7 +183,7 @@ system FindBypass {
   deployable d {
     platform: java
     contexts: [Orders, Accounts]
-    dataSources: [ordersState, accountsState]
+    resources: [ordersState, accountsState]
     serves: OrdersApi
     port: 4000
     auth: required

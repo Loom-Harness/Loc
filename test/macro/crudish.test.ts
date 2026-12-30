@@ -116,7 +116,7 @@ describe("crud stdlib macro", () => {
         subdomain M { context C {
           aggregate Order has crud {
             subject: string
-            ${modifier === "managed" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty} ${modifier}
+            ${modifier} ${modifier === "managed" ? `frozenAt` : modifier === "internal" ? `flag` : `slug`}: ${ty}
           }
         }}
       `),
@@ -141,7 +141,7 @@ describe("crud stdlib macro", () => {
         subdomain M { context C {
           aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
-            rev: int token
+            token rev: int
           }
         }}
       `),
@@ -162,7 +162,7 @@ describe("crud stdlib macro", () => {
         subdomain M { context C {
           aggregate Account is optimisticallyConcurrent, has crud {
             handle: string
-            passwordHash: string secret
+            secret passwordHash: string
           }
         }}
       `),
@@ -197,7 +197,7 @@ describe("crud create/destroy lifecycle", () => {
         subdomain M { context C {
           aggregate Order is optimisticallyConcurrent, has crud {
             subject: string
-            slug: string immutable
+            immutable slug: string
           }
         }}
       `),

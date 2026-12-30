@@ -46,7 +46,7 @@ const topologyFor = (framework: string): { resource: string; deployables: string
     ? {
         resource: "  resource st { for: Orders, kind: state, use: pg }",
         deployables:
-          "  deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], " +
+          "  deployable app { platform: elixir design: coreComponents, contexts: [Orders], resources: [st], " +
           "serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000 }",
       }
     : {

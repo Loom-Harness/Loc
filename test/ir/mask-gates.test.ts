@@ -39,7 +39,7 @@ async function contextOf({ agg = "", ctx = "", beside = "" }: Shape): Promise<Bo
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 `);
   expect(errors).toEqual([]);

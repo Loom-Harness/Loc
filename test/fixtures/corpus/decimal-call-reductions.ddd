@@ -71,7 +71,7 @@ system DecimalCallReductions {
   deployable d {
     platform: __PLATFORM__
     contexts: [Matching]
-    dataSources: [matchingState]
+    resources: [matchingState]
     serves: MatchingApi
     port: 4000
   }

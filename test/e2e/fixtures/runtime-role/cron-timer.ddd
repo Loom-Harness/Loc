@@ -27,7 +27,7 @@ system Reaping {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: none
     port: 4000
   }

@@ -40,7 +40,7 @@ system LongUi {
   storage pg { type: postgres }
   resource mediaState { for: Media, kind: state, use: pg }
 
-  deployable api { platform: node, contexts: [Media], dataSources: [mediaState], serves: MediaApi, port: 8080 }
+  deployable api { platform: node, contexts: [Media], resources: [mediaState], serves: MediaApi, port: 8080 }
   deployable webApp { platform: web, targets: api, ui: Web { MediaApi: api }, design: shadcn, port: 3001 }
 
   test e2e "a long past 2^53 is typed, stored and shown digit for digit" against webApp {

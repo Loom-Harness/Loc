@@ -56,8 +56,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Lead"
           },
@@ -85,8 +83,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Lead"
           }
@@ -124,8 +120,6 @@
         "id": "<volatile:key>",
         "kind": "change",
         "operatingTenant": null,
-        "subjectId": null,
-        "subjectType": null,
         "targetId": "<volatile:key>",
         "targetType": "Lead"
       }
@@ -258,8 +252,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Item"
           }
@@ -297,8 +289,6 @@
         "id": "<volatile:key>",
         "kind": "change",
         "operatingTenant": null,
-        "subjectId": null,
-        "subjectType": null,
         "targetId": "<volatile:key>",
         "targetType": "Item"
       }
@@ -444,8 +434,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Item"
           },
@@ -473,8 +461,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Item"
           },
@@ -500,8 +486,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Item"
           }
@@ -541,8 +525,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Lead"
           },
@@ -570,8 +552,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Lead"
           },
@@ -597,8 +577,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Lead"
           }

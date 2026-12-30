@@ -50,7 +50,7 @@ system Catalog {
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
   api CatalogApi has routes(of: Catalog)
-  deployable catalog { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
+  deployable catalog { platform: node, contexts: [Catalog], resources: [catalogState], serves: CatalogApi }
 }
 
 language Domain {

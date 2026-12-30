@@ -54,7 +54,7 @@ system UnionMatchArms {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
   }

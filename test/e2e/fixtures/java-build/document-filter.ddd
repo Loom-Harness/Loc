@@ -31,7 +31,7 @@ system DocFilter {
   deployable api1 {
     platform: java
     contexts: [Cms]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

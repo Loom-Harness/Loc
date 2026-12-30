@@ -45,14 +45,14 @@ system ProjectionSplitSys {
   deployable reports {
     platform: dotnet { persistence: dapper }
     contexts: [Analytics]
-    dataSources: [analyticsState]
+    resources: [analyticsState]
     serves: AnalyticsApi
     port: 4000
   }
   deployable billing {
     platform: dotnet { persistence: dapper }
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4001
   }

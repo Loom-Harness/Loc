@@ -20,7 +20,7 @@ ${body}
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
 }`;
 
 async function collisions(body: string): Promise<string[]> {
@@ -46,7 +46,7 @@ language Domain { term Folder { plural: Folders } term Item { plural: Things } t
 
 const hosting = (platform: string) =>
   twoContexts(
-    `deployable api { platform: ${platform}, contexts: [Alpha, Zeta], dataSources: [alphaState, zetaState], port: 3000, serves: none }`,
+    `deployable api { platform: ${platform}, contexts: [Alpha, Zeta], resources: [alphaState, zetaState], port: 3000, serves: none }`,
   );
 
 async function hostedCollisions(source: string): Promise<string[]> {
@@ -76,7 +76,7 @@ system R {
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource zetaState { for: Zeta, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }, contexts: [Alpha, Zeta], dataSources: [alphaState, zetaState], port: 3000, serves: none }
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Alpha, Zeta], resources: [alphaState, zetaState], port: 3000, serves: none }
 }`);
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain("loom.audit-store-persistence-unsupported: deployable 'api'");
@@ -92,7 +92,7 @@ system R {
 
   it("accepts it when two deployables host the contexts", async () => {
     const one = (name: string, ctx: string, ds: string, port: number) =>
-      `deployable ${name} { platform: node { persistence: mikroorm }, contexts: [${ctx}], dataSources: [${ds}], port: ${port}, serves: none }`;
+      `deployable ${name} { platform: node { persistence: mikroorm }, contexts: [${ctx}], resources: [${ds}], port: ${port}, serves: none }`;
     const apart = `${one("a", "Alpha", "alphaState", 3000)}\n  ${one("z", "Zeta", "zetaState", 3001)}`;
     expect(await hostedCollisions(twoContexts(apart))).toEqual([]);
   });
@@ -212,7 +212,7 @@ system K {
   } }
   storage pg { type: postgres }
   resource st { for: Ctx, kind: state, use: pg, inheritanceUsing: { Party: sharedTable, Asset: ownTable } }
-  deployable api { platform: node, contexts: [Ctx], dataSources: [st], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Ctx], resources: [st], port: 3000, serves: none
 }
 }`;
 

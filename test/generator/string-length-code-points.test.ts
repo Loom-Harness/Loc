@@ -47,7 +47,7 @@ const SOURCE = `
     api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable nodeApi { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable nodeApi { platform: node contexts: [Cat] resources: [st] serves: CatApi port: 8080 }
   }
 `;
 
@@ -90,7 +90,7 @@ const REGEX_AND_LENGTH = `
     api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable nodeApi { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable nodeApi { platform: node contexts: [Cat] resources: [st] serves: CatApi port: 8080 }
   }
 `;
 

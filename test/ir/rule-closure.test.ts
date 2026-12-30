@@ -44,7 +44,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: none port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: none port: 4000 }
   ${system}
 }
 language Domain {

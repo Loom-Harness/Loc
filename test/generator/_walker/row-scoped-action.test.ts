@@ -44,7 +44,7 @@ const SYSTEM = withPlurals(
         For { each: rows, o => Action { o.activate, then: toast("activated") } } }
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Web port: 3005 }
 }`),
 );

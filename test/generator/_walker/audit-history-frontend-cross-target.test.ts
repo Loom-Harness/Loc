@@ -61,7 +61,7 @@ const auditSystem = (frontend: string, audited: boolean): string => {
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
+      platform: node, contexts: [Ordering], resources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: web${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }

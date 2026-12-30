@@ -21,7 +21,7 @@ system S {
       of: TasksApi.listTasks(page: 1, pageSize: 5),
       data: rows => Table { rows: rows, ${key}, Column { "Title", o => o.title } } } }
   }
-  deployable be { platform: node contexts: [C] dataSources: [st] serves: TasksApi port: 3000 }
+  deployable be { platform: node contexts: [C] resources: [st] serves: TasksApi port: 3000 }
   deployable web { platform: web design: shadcn targets: be ui: Web { TasksApi: be } port: 3001 }
 }
 language Domain { term Task { plural: Tasks } }

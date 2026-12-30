@@ -38,7 +38,7 @@ const model = (opts: { order: string; migration?: string; page?: string }) =>
     }
     storage apiPg { type: postgres }
     resource apiSales { for: Sales, kind: state, use: apiPg }
-    deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: MApi }
+    deployable api { platform: node, contexts: [Sales], resources: [apiSales], port: 3000, serves: MApi }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
   ${opts.migration ?? ""}
@@ -112,8 +112,8 @@ describe("ddd i18n sync - renames reach the overrides and the stale sidecar", ()
         storage pg { type: postgres }
         resource stSales { for: Sales, kind: state, use: pg }
         resource stBilling { for: Billing, kind: state, use: pg }
-        deployable api { platform: node, contexts: [Sales], dataSources: [stSales], port: 3000, serves: none }
-        deployable bill { platform: node, contexts: [Billing], dataSources: [stBilling], port: 3002, serves: none }
+        deployable api { platform: node, contexts: [Sales], resources: [stSales], port: 3000, serves: none }
+        deployable bill { platform: node, contexts: [Billing], resources: [stBilling], port: 3002, serves: none }
       }
       ${migration}`);
     write(two("Order"));
@@ -202,7 +202,7 @@ describe("ddd i18n extract - action bodies", () => {
       }
       storage apiPg { type: postgres }
       resource apiSales { for: Sales, kind: state, use: apiPg }
-      deployable api { platform: node, contexts: [Sales], dataSources: [apiSales], port: 3000, serves: none }
+      deployable api { platform: node, contexts: [Sales], resources: [apiSales], port: 3000, serves: none }
       deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
     }`);
 

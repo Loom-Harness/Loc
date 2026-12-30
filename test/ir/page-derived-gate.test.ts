@@ -40,7 +40,7 @@ system Demo {
   api Api has routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable app { platform: elixir design: coreComponents contexts: [C] dataSources: [cState] serves: Api ui: Web port: 4000 }
+  deployable app { platform: elixir design: coreComponents contexts: [C] resources: [cState] serves: Api ui: Web port: 4000 }
 }
 `;
 

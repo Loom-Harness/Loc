@@ -41,7 +41,7 @@ system Bank {
   }
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], resources: [st], serves: A, port: 4000 }
 }
 `;
 

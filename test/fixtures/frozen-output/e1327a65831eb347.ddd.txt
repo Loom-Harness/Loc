@@ -56,7 +56,7 @@ system StubShop {
     platform: elixir design: coreComponents
     contexts: [Shopping]
     serves: ShopApi
-    dataSources: [shopState]
+    resources: [shopState]
     port: 4000
     auth: required
   }

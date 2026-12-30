@@ -209,7 +209,7 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
       criterion ForPid(p: string) of Rep = pid == p
       aggregate Claim {
         lossDate: datetime
-        reportedAt: datetime managed
+        managed reportedAt: datetime
         description: string
         invariant description.length >= 10
         invariant lossDate <= reportedAt

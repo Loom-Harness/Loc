@@ -43,7 +43,7 @@ system ObsShop {
   deployable obsApi {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8081
   }

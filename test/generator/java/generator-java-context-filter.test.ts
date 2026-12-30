@@ -33,7 +33,7 @@ system CF {
   deployable cfApi {
     platform: java
     contexts: [Docs]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

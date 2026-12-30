@@ -46,7 +46,7 @@ system SourceMapDemo {
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
 
-  deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable dotnetApi { platform: dotnet contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
 }
 
 language Domain { term Order { plural: Orders } term Product { plural: Products } }

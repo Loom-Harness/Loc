@@ -39,7 +39,7 @@ system Probe {
   ui App {
 ${uiBody}
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable web { platform: web design: mantine, targets: api, ui: App, port: 3001 }
 }`);
 

@@ -41,7 +41,7 @@ system ListRules {
   deployable api {
     platform: __PLATFORM__
     contexts: [Shelf]
-    dataSources: [st]
+    resources: [st]
     serves: StockApi
     port: 4000
   }

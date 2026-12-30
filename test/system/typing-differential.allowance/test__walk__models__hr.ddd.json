@@ -1,4 +1,4 @@
 {
-  "test/walk/models/hr.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`this.tenantId` in the body of the `tenantScoped` capability: `this` is whichever aggregate the capability is applied to, so its declaration alone gives it no type"},
-  "test/walk/models/hr.ddd :: ir-differs": {"n": 6, "why": "what the `softDelete` macro writes: a bare `null` in each `restore`, which the pass types never? and the IR holds as its string placeholder, and the calls of its operations, which the pass types never"}
+  "test/walk/models/hr.ddd :: ir-differs": {"n": 6, "why": "what the `softDelete` macro writes: a bare `null` in each `restore`, which the pass types never? and the IR holds as its string placeholder, and the calls of its operations, which the pass types never"},
+  "test/walk/models/hr.ddd :: unknown{unresolved-name}": {"n": 2, "why": "`this.tenantId` in the body of the `tenantScoped` capability: `this` is whichever aggregate the capability is applied to, so its declaration alone gives it no type"}
 }

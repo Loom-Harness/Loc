@@ -41,7 +41,7 @@ system SupportCause {
 
       aggregate Order is optimisticallyConcurrent has crud {
         title: string
-        archived: bool immutable = false
+        immutable archived: bool = false
 
         operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
@@ -72,7 +72,7 @@ system SupportCause {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: ShopApi
     port: 4000
     auth: required

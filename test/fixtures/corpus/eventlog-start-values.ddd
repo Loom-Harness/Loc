@@ -48,7 +48,7 @@ system Tallies {
   deployable d {
     platform: __PLATFORM__
     contexts: [Counting]
-    dataSources: [tallyLog]
+    resources: [tallyLog]
     serves: TallyApi
     port: 4000
   }

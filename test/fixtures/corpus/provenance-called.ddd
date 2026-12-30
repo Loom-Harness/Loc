@@ -8,9 +8,9 @@ system CalledInputs {
       valueObject Addr { geo: Geo?  zip: int }
       aggregate Order has crud {
         addr: Addr?
-        direct: int managed provenanced = 0
-        guarded: int managed provenanced = 0
-        nested: int managed provenanced = 0
+        managed direct: int provenanced = 0
+        managed guarded: int provenanced = 0
+        managed nested: int provenanced = 0
         function latOf(): int = addr != null && addr.geo != null ? addr.geo.lat : 0
         operation move(to: Addr) { addr := to }
         operation latCalled() { nested := latOf() }
@@ -38,7 +38,7 @@ system CalledInputs {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

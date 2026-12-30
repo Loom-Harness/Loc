@@ -45,7 +45,7 @@ system Helpdesk {
     platform: java
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [ticketState]
+    resources: [ticketState]
     port: 8080
     auth: required
   }

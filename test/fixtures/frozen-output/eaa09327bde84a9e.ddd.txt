@@ -18,7 +18,7 @@ system Files {
     framework: flutter
     page Home { route: "/" body: Heading { "App", level: 1 } }
   }
-  deployable api { platform: node contexts: [Ctx] dataSources: [st, fs] serves: FApi port: 3000 }
+  deployable api { platform: node contexts: [Ctx] resources: [st, fs] serves: FApi port: 3000 }
   deployable mobile { platform: flutter targets: api ui: App port: 3006 }
 }
 

@@ -26,7 +26,7 @@ system S {
   api A has routes(of: Sales) { }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platform} contexts: [Ordering] resources: [st] serves: A port: 4000 }
   test e2e "lists" against d {
     expect(A.listShipInstances().items.length).toBe(0)
     expect(A.listCheap().items.length).toBe(0)

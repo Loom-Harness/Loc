@@ -19,7 +19,7 @@ const model = (criterion: string) => `system S {
   api WorkApi has routes(of: Core)
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
-  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
 }`;
 
 async function refusals(criterion: string): Promise<number> {

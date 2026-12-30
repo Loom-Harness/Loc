@@ -30,7 +30,7 @@ const DDL = asRoot(`
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable honoApi {
-      platform: node  contexts: [Orders]  dataSources: [ordersState]
+      platform: node  contexts: [Orders]  resources: [ordersState]
       serves: none
 }
   }

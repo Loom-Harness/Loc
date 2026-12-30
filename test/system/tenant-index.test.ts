@@ -26,7 +26,7 @@ const tenancySystem = (aggregates: string) => `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 3001
       auth: required

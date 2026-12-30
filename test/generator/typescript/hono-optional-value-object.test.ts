@@ -56,7 +56,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: A, port: 3000 }
 }`;
 
 // The same shape one level deeper: a REQUIRED sibling to prove the fix did not
@@ -84,7 +84,7 @@ system PD {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: A, port: 3000 }
 }`;
 
 describe("Hono optional value-object field", () => {

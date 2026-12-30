@@ -430,7 +430,7 @@ system Mut {
   api OpsApi has routes(of: Core)
   storage primary { type: postgres }
   resource widgetState { for: Ops, kind: state, use: primary }
-  deployable d { platform: node contexts: [Ops] dataSources: [widgetState] port: 3000  serves: OpsApi }
+  deployable d { platform: node contexts: [Ops] resources: [widgetState] port: 3000  serves: OpsApi }
 `;
 
 /** Only `create` + `getById` are driven — `rename` is emitted and never called. */

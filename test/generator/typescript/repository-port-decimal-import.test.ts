@@ -31,7 +31,7 @@ system Shop {
   deployable d {
     platform: node
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: ShopApi
     port: 4000
   }

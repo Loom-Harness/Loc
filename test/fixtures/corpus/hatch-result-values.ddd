@@ -11,7 +11,7 @@ system HatchResultValues {
   auth { provider: keycloak  enforcement: opt }
   subdomain Money {
     context Ledger has handlers {
-      valueObject Fee { amount: money  since: datetime  basis: string secret }
+      valueObject Fee { amount: money  since: datetime  secret basis: string }
       payload Quote { total: money, at: datetime, fee: Fee, note: string? }
       error Declined { missing: money, until: datetime }
       event Paid { account: Account id, amount: money }
@@ -71,7 +71,7 @@ system HatchResultValues {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: MoneyApi
     port: 4000
     auth: required

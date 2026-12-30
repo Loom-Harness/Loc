@@ -15,7 +15,7 @@ system Desk {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Notes, kind: state, use: pg }
-  deployable desk { platform: node contexts: [Notes] dataSources: [st] serves: A port: 3000 }
+  deployable desk { platform: node contexts: [Notes] resources: [st] serves: A port: 3000 }
 }
 language L { term Folder { plural: Folders } term Page { plural: Pages } term Author { plural: Authors } }
 `;

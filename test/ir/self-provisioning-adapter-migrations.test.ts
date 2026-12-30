@@ -29,7 +29,7 @@ system Shop {
   deployable d {
     platform: ${platformSource(platformClause)}
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 3000
   }

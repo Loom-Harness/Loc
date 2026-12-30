@@ -363,7 +363,7 @@ system P {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000 auth: required   serves: none
+  deployable d { platform: node contexts: [Orders] resources: [st] port: 3000 auth: required   serves: none
 }
 }
 language Domain { term Order { plural: Orders } }

@@ -69,7 +69,7 @@ const propSystem = (framework: string): string =>
     resource shopState { for: Shop, kind: state, use: primary }
     resource shopFiles { for: Shop, kind: objectStore, use: files }
     deployable api {
-      platform: node, contexts: [Shop], dataSources: [shopState, shopFiles],
+      platform: node, contexts: [Shop], resources: [shopState, shopFiles],
       serves: ShopApi, port: 4500
     }
     deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web }
@@ -179,7 +179,7 @@ describe("a component parameter may be money / File / a value object", () => {
         storage primary { type: postgres }
         resource shopState { for: Shop, kind: state, use: primary }
         deployable api {
-          platform: node, contexts: [Shop], dataSources: [shopState],
+          platform: node, contexts: [Shop], resources: [shopState],
           serves: ShopApi, port: 4501
         }
         deployable web { platform: web design: mantine, targets: api, ui: Web }

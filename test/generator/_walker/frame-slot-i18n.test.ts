@@ -21,7 +21,7 @@ system S {
     }
     page Landing { route: "/" body: ${pageBody} }
   }
-  deployable api { platform: node contexts: [Cart] dataSources: [cartState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cart] resources: [cartState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
 }`);
 

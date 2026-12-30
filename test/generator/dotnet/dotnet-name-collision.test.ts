@@ -51,7 +51,7 @@ function system(aggregateBody: string, platform = "dotnet", contextExtras = ""):
       deployable api {
         platform: ${platformSource(platform)}
         contexts: [Tracking]
-        dataSources: [appState]
+        resources: [appState]
         serves: TrackingApi
         port: 8080
       }
@@ -191,14 +191,14 @@ describe("loom.dotnet-name-collision", () => {
         deployable api {
           platform: dotnet
           contexts: [Tracking]
-          dataSources: [appState]
+          resources: [appState]
           serves: TrackingApi
           port: 8080
         }
         deployable api2 {
           platform: dotnet
           contexts: [Tracking]
-          dataSources: [appState]
+          resources: [appState]
           serves: TrackingApi
           port: 8081
         }
@@ -232,7 +232,7 @@ describe("loom.dotnet-name-collision — generated members", () => {
       title: string
       inspection: string = ""
       derived inspect: string = title
-      version: int token = 0
+      token version: int = 0
       contains comments: Comment[]
       entity Comment { body: string  inspect: string = "" }`;
     expect(await collisions(system(body))).toEqual([]);

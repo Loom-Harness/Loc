@@ -43,7 +43,7 @@ system MaskRuleParams {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Shop]
-    dataSources: [directoryState, shopState]
+    resources: [directoryState, shopState]
     serves: ShopApi
     port: 4000
     auth: required

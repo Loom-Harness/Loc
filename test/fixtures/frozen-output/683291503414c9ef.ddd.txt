@@ -24,7 +24,7 @@ system Demo {
   api TicketApi has routes(of: S)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable pyApi { platform: python contexts: [C] serves: TicketApi dataSources: [cState] port: 8000 }
+  deployable pyApi { platform: python contexts: [C] serves: TicketApi resources: [cState] port: 8000 }
 }
 
 language Domain {

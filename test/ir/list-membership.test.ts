@@ -19,7 +19,7 @@ system S {
   api A has routes(of: D) { route POST "/search" send C.Search }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language D { term Item { plural: Items } }`;
 

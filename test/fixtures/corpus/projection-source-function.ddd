@@ -22,7 +22,7 @@ system ProjectionSourceFunction {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: ShopApi
     port: 4000
   }

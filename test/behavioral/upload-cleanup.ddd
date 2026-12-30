@@ -98,7 +98,7 @@ system UploadCleanup {
   deployable d {
     platform: node
     contexts: [Work, Far]
-    dataSources: [workState, workLog, farState, files, farFiles]
+    resources: [workState, workLog, farState, files, farFiles]
     serves: CoreApi
     port: 4000
     auth: required

@@ -30,6 +30,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-auditable": "../capabilities.md#built-in-capabilities",
   "loom.removed-versioned": "../capabilities.md#built-in-capabilities",
   "loom.removed-extern-last": "21-externs.md#extern-commandhandler--queryhandler",
+  "loom.removed-sensitive-of": "17-auth.md#sensitive--field-tagging",
   "loom.removed-route-arrow":
     "14-apis-storage-resources-channels.md#route--the-explicit-transport-binding",
   "loom.removed-scaffold": "../scaffold-macros.md#the-page-macros-pagesof-api-and-home",

@@ -71,7 +71,7 @@ system Readers {
   resource st { for: Sales, kind: state, use: pg }
   resource ev { for: Sales, kind: eventLog, use: pg }
   deployable d {
-    platform: node  contexts: [Sales]  dataSources: [st, ev]  serves: A  port: 4000  auth: required
+    platform: node  contexts: [Sales]  resources: [st, ev]  serves: A  port: 4000  auth: required
   }
 }`;
 

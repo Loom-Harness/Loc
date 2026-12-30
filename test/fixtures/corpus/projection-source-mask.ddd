@@ -148,7 +148,7 @@ system ProjectionSourceMask {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff, Reports]
-    dataSources: [staffState, reportsState]
+    resources: [staffState, reportsState]
     serves: PeopleApi
     port: 4000
     auth: required

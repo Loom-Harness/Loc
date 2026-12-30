@@ -58,7 +58,7 @@ system Faults {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 8080
   }
@@ -165,7 +165,7 @@ system Ext {
   deployable api {
     platform: __P__
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 8080
   }
@@ -235,7 +235,7 @@ system Faults {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 8080
   }

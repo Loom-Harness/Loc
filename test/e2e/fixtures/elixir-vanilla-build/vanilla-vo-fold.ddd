@@ -52,7 +52,7 @@ system Wallet {
     platform: elixir
     design: coreComponents
     contexts: [Accounts]
-    dataSources: [acctLog]
+    resources: [acctLog]
     serves: WalletApi
     port: 4000
   }

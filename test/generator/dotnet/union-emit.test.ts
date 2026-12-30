@@ -30,7 +30,7 @@ const ABSENCE_SRC = `
     api SalesApi has routes(of: Sales), getRoute(of: ByCode) { }
     storage pg { type: postgres }
     resource st { for: Orders, kind: state, use: pg }
-    deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
+    deployable api { platform: dotnet  contexts: [Orders]  resources: [st]  serves: SalesApi  port: 8080 }
   }
 `;
 

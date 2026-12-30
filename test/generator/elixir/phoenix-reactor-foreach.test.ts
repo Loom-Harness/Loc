@@ -49,7 +49,7 @@ const SRC = `system S { subdomain D { context Community has handlers {
   }
 } } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A resources: [st] port: 4000 } }`;
 
 describe("phoenix reactor: `for x in xs` over a repo-run bind", () => {
   it("emits the whole system without throwing", async () => {
@@ -102,7 +102,7 @@ const RICH = `system S { subdomain D { context Community has handlers {
   }
 } } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A dataSources: [st] port: 4000 } }`;
+  deployable api { platform: elixir design: coreComponents contexts: [Community] serves: A resources: [st] port: 4000 } }`;
 
 describe("phoenix reactor loop body: guard, emit and saga-state read", () => {
   async function rich(): Promise<string> {

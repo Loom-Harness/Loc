@@ -49,7 +49,7 @@ ${storeActions}
   deployable app {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Web
     port: 4000

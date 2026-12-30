@@ -35,7 +35,7 @@ function systemSrc(uiFramework: string): string {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
+  deployable api1 { platform: node contexts: [Shop] resources: [st] serves: A port: 8081 }
   deployable web { platform: web${designClauseFor(uiFramework)} targets: api1 ui: WebApp port: 3001 }
 }
 `);

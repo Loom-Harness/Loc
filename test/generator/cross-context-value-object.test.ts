@@ -48,7 +48,7 @@ system Shared {
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaState  { for: Beta,  kind: state, use: pg }
-  deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], dataSources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
+  deployable apiNet  { platform: dotnet, contexts: [Alpha, Beta], resources: [alphaState, betaState], serves: [LeftApi, RightApi], port: 8080 }
   ui WebReact  has pages(of: [LeftApi, RightApi]), home { framework: react   }
   ui WebVue { framework: vue page Home { route: "/" body: Text { "Payments" } } }
   ui WebSvelte { framework: svelte page Home { route: "/" body: Text { "Payments" } } }
@@ -74,7 +74,7 @@ system Shared {
   api LeftApi has routes(of: Left)
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
-  deployable apiNet { platform: dotnet, contexts: [Alpha], dataSources: [alphaState], serves: LeftApi, port: 8080 }
+  deployable apiNet { platform: dotnet, contexts: [Alpha], resources: [alphaState], serves: LeftApi, port: 8080 }
 }
 `;
 

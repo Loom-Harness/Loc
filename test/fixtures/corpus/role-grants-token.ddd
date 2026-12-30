@@ -18,7 +18,7 @@ system Grants {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         title: string
-        open: bool immutable = true
+        immutable open: bool = true
 
         operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
@@ -32,7 +32,7 @@ system Grants {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [state]
+    resources: [state]
     serves: GrantsApi
     port: 4000
     auth: required

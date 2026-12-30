@@ -104,7 +104,7 @@ system InheritanceSystem {
   api WalletApi has routes(of: Wallet)
   deployable api {
     platform: node contexts: [Wallet]
-    dataSources: [walletState, walletEvents] port: 3000
+    resources: [walletState, walletEvents] port: 3000
     serves: WalletApi
   }
   deployable webApp { platform: web design: shadcn targets: api ui: WebApp { WalletApi: api } port: 3001 }

@@ -27,7 +27,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   resource t { for: Other, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Orders, Other]  dataSources: [s, t]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [Orders, Other]  resources: [s, t]  serves: A  port: 3000 }
 }`;
 
 async function diags(members: string): Promise<Diagnostic[]> {

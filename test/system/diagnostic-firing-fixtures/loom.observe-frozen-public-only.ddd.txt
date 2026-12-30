@@ -3,4 +3,4 @@ system S { subdomain M { context C has handlers {
 } }
 storage pg { type: postgres }
 resource st { for: C, kind: state, use: pg }
-deployable d { platform: dotnet contexts: [C] dataSources: [st] serves: none port: 4000 } }
+deployable d { platform: dotnet contexts: [C] resources: [st] serves: none port: 4000 } }

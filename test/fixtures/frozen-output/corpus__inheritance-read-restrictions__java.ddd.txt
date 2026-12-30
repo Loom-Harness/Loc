@@ -134,7 +134,7 @@ system InheritanceReadRestrictions {
   deployable d {
     platform: java
     contexts: [Fleet, Accounts]
-    dataSources: [fleetState, accountsState]
+    resources: [fleetState, accountsState]
     serves: FleetApi
     port: 4000
     auth: required

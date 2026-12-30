@@ -14,18 +14,18 @@ system NestedSensitive {
       aggregate Org has crud { name: string }
       policy { write Org requires currentUser.role == admin }
 
-      published valueObject Home { zip: string  street: string sensitive(pii) of this }
-      published valueObject Contact { city: string  phone: string sensitive(pii) of this  rank: int sensitive(pii) of this  home: Home }
+      published valueObject Home { zip: string  street: string sensitive(pii) }
+      published valueObject Contact { city: string  phone: string sensitive(pii)  rank: int sensitive(pii)  home: Home }
 
-      published event Moved is tenantOwned { account: Account id  label: string  contact: Contact internal }
+      published event Moved is tenantOwned { account: Account id  label: string  internal contact: Contact }
 
       aggregate Account is tenantOwned {
         label: string
-        secretRank: int sensitive(pii) of this mask unless currentUser.role == admin
+        secretRank: int sensitive(pii) mask unless currentUser.role == admin
         contact: Contact provenanced mask unless currentUser.role == admin
         others: Contact[] mask unless currentUser.role == admin
         score: int provenanced = 0 mask unless currentUser.role == admin
-        entity Note { text: string  body: string sensitive(pii) of this mask unless currentUser.role == admin }
+        entity Note { text: string  body: string sensitive(pii) mask unless currentUser.role == admin }
         contains notes: Note[]
 
         create(label: string, secretRank: int, contact: Contact)
@@ -41,7 +41,7 @@ system NestedSensitive {
       // A visitor may write one and not read it.
       aggregate Signup {
         email: string
-        riskScore: int managed = 0
+        managed riskScore: int = 0
         create(email: string) requires true
       }
       channel Moves { carries: Moved  delivery: broadcast  retention: ephemeral }
@@ -55,7 +55,7 @@ system NestedSensitive {
   deployable d {
     platform: node
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     channels: [moves]
     serves: PeopleApi
     port: 4000

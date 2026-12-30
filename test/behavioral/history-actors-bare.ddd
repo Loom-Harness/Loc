@@ -55,7 +55,7 @@ system HistoryActorsBare {
   deployable d {
     platform: node
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     serves: PeopleApi
     port: 4000
     auth: required

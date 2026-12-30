@@ -43,7 +43,7 @@ const SRC = `
     resource opsState { for: Ops, kind: state, use: primary }
     deployable api { platform: node
       contexts: [Ops]
-      dataSources: [opsState]
+      resources: [opsState]
       port: 3000 serves: OpsApi
     }
   }

@@ -38,7 +38,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`);
 
@@ -143,7 +143,7 @@ system Plain {
   ui App { page Home { route: "/"  body: Stack { Heading { "hi", level: 1 } } } }
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable api { platform: node contexts: [C] dataSources: [cState] serves: PlainApi port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [cState] serves: PlainApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`);
     expect(files.has("app/lib/stores.dart")).toBe(false);

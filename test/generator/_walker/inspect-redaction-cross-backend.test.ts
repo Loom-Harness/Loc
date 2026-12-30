@@ -54,7 +54,7 @@ const REDACTION_SOURCE = `
         }
         aggregate Person is optimisticallyConcurrent {
           fullName: string
-          ssn: string sensitive(pii) of this internal
+          internal ssn: string sensitive(pii)
           contact: ContactInfo
           derived display: string = fullName
         }
@@ -66,7 +66,7 @@ const REDACTION_SOURCE = `
     deployable honoApi {
       platform: node
       contexts: [People]
-      dataSources: [peopleState]
+      resources: [peopleState]
       serves: PeopleApi
       port: 3000
     }

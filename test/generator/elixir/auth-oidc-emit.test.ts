@@ -61,7 +61,7 @@ function source(): string {
     design: coreComponents
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [ticketState]
+    resources: [ticketState]
     port: 4000
     auth: required
   }
@@ -91,7 +91,7 @@ function sourceWithUi(): string {
     design: coreComponents
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [ticketState]
+    resources: [ticketState]
     ui: WebApp
     port: 4000
     auth: required

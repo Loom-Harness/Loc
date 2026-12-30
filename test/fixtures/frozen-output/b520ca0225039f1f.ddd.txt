@@ -48,7 +48,7 @@ system DateCalendar {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Terms]
-    dataSources: [termsState]
+    resources: [termsState]
     serves: TermsApi
     port: 4000
   }

@@ -24,7 +24,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node auth: required contexts: [C] dataSources: [st] serves: none port: 3000 }
+  deployable d { platform: node auth: required contexts: [C] resources: [st] serves: none port: 3000 }
 }
 `;
 

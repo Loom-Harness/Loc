@@ -56,7 +56,7 @@ system P {
   deployable d {
     platform: node${persistence}
     contexts: [C]
-    dataSources: [st, lg]
+    resources: [st, lg]
     serves: A
     port: 4000
   }

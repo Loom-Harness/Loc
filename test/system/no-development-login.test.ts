@@ -40,7 +40,7 @@ system Shop {
   storage pg { type: postgres }
   resource state { for: Orders, kind: state, use: pg }
   ui Web { page Home { route: "/" body: Text { "Orders" } } }
-  deployable shop { platform: ${platform}  contexts: [Orders]  dataSources: [state]  serves: OrdersApi  port: 4000  auth: required${platform === "elixir" ? "  ui: Web  design: coreComponents" : ""} }
+  deployable shop { platform: ${platform}  contexts: [Orders]  resources: [state]  serves: OrdersApi  port: 4000  auth: required${platform === "elixir" ? "  ui: Web  design: coreComponents" : ""} }
   test e2e "a clerk reads" against shop {
     as { id: "ann", role: "clerk" }
     expect(OrdersApi.listOrders().total).toBe(0)

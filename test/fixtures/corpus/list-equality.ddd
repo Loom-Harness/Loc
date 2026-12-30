@@ -44,7 +44,7 @@ system ListEquality {
   deployable d {
     platform: __PLATFORM__
     contexts: [Bags]
-    dataSources: [bagsState]
+    resources: [bagsState]
     serves: BagsApi
     port: 4000
   }

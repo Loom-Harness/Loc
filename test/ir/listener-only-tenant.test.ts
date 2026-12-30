@@ -35,8 +35,8 @@ system S {
   resource a { for: Dir, kind: state, use: pg }
   resource b { for: W, kind: state, use: pg }
   resource c { for: Logs, kind: state, use: pg }
-  deployable portal { platform: node contexts: [Dir, W] dataSources: [a, b] serves: A port: 3000 auth: required tenant: ${portalTenant} }
-  deployable keeper { platform: ${platform} contexts: [Logs] dataSources: [c] ${listener} port: 3001 auth: required }
+  deployable portal { platform: node contexts: [Dir, W] resources: [a, b] serves: A port: 3000 auth: required tenant: ${portalTenant} }
+  deployable keeper { platform: ${platform} contexts: [Logs] resources: [c] ${listener} port: 3001 auth: required }
 }
 `;
 

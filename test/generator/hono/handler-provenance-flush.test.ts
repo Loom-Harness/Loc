@@ -30,7 +30,7 @@ system Depot {
   api YardApi has routes(of: Ops)
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary }
-  deployable d { platform: node contexts: [Yard] dataSources: [yardState] serves: YardApi port: 4000 }
+  deployable d { platform: node contexts: [Yard] resources: [yardState] serves: YardApi port: 4000 }
 }`;
 
 describe("a handler save inside a branch drains its lineage", () => {

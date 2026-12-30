@@ -38,7 +38,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 }
   ${web}
 }
 `);

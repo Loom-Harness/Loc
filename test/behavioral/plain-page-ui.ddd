@@ -109,7 +109,7 @@ system PlainPageUi {
   deployable api {
     platform: node
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 3000
   }

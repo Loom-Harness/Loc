@@ -56,7 +56,7 @@ const sys = (body: string) => `system S {
   api A has routes(of: D) { route GET "/by-code/{code}" send Sales.ByCode }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: node contexts: [Sales] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: node contexts: [Sales] resources: [st] serves: A port: 3000 }
   test e2e "client" against d {
 ${body}
   }

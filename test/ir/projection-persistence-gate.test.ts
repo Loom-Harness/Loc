@@ -43,7 +43,7 @@ system Shop {
   api A has routes(of: Orders)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platformClause)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: ${platformSource(platformClause)}  contexts: [Orders]  resources: [s]  serves: A  port: 3000 }
 }`;
 
 async function errorCodes(platformClause: string): Promise<string[]> {

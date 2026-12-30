@@ -63,7 +63,7 @@ system S {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Selling]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 4000
   }

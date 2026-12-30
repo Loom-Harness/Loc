@@ -22,7 +22,7 @@
         body: Stack { StatusPill(label: "ok"), Tagline(text: "hi") }
       }
     }
-    deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+    deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
     deployable app { platform: flutter, targets: api, ui: WebApp, port: 3006 }
   }
 

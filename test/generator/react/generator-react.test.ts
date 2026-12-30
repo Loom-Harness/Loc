@@ -33,7 +33,7 @@ const MANTINE_SHELL = (theme = ""): string => `
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi }
     deployable web { platform: web design: mantine, targets: api, ui: WebApp, port: 3001 }
   }
 `;
@@ -361,7 +361,7 @@ describe("react generator", () => {
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
-          deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+          deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
           deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
         }
@@ -410,7 +410,7 @@ describe("react generator", () => {
           resource sState { for: S, kind: state, use: primarySql }
           deployable api {
             platform: node
-            contexts: [S] dataSources: [sState]
+            contexts: [S] resources: [sState]
             serves: SalesApi
             port: 3001
           }
@@ -727,7 +727,7 @@ describe("react generator", () => {
           storage loomDb { type: postgres }
           resource cState { for: C, kind: state, use: loomDb }
           api MApi has routes(of: M)
-          deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 8080, serves: MApi
+          deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 8080, serves: MApi
 }
           deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           test e2e "bad" against web {
@@ -843,7 +843,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
+            deployable api { platform: dotnet, contexts: [Auth], resources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
@@ -872,7 +872,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource authState { for: Auth, kind: state, use: loomDb }
             api MApi has routes(of: M)
-            deployable api { platform: dotnet, contexts: [Auth], dataSources: [authState], port: 8080, serves: MApi
+            deployable api { platform: dotnet, contexts: [Auth], resources: [authState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
@@ -906,7 +906,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource catalogState { for: Catalog, kind: state, use: loomDb }
             api MApi has routes(of: M)
-            deployable api { platform: dotnet, contexts: [Catalog], dataSources: [catalogState], port: 8080, serves: MApi
+            deployable api { platform: dotnet, contexts: [Catalog], resources: [catalogState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }
@@ -942,7 +942,7 @@ describe("react generator", () => {
             storage loomDb { type: postgres }
             resource acctState { for: Acct, kind: state, use: loomDb }
             api MApi has routes(of: M)
-            deployable api { platform: dotnet, contexts: [Acct], dataSources: [acctState], port: 8080, serves: MApi
+            deployable api { platform: dotnet, contexts: [Acct], resources: [acctState], port: 8080, serves: MApi
 }
             deployable web { platform: web design: shadcn, targets: api, ui: WebApp { MApi: api }, port: 3001 }
           }

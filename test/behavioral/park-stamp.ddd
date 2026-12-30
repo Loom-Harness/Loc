@@ -58,7 +58,7 @@ system ParkStamp {
   deployable d {
     platform: node
     contexts: [Directory, Inbox]
-    dataSources: [directoryState, inboxState]
+    resources: [directoryState, inboxState]
     serves: CoreApi
     port: 4000
     auth: required

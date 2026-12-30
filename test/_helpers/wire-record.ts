@@ -6,7 +6,7 @@
 // the full five-backend compose stack: nightly-shaped, and — the lesson the
 // first report taught — pairwise disagreement alone names no WINNER.  RS-11 is
 // the proof: three backends agreed on `version: 0` and were all three WRONG
-// (the `versioned` capability declares `version: int token = 1`), so a
+// (the `versioned` capability declares `token version: int = 1`), so a
 // majority vote would have broken the one correct backend.
 //
 // This module is the answer to both problems at once:

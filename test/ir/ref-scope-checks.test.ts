@@ -82,13 +82,13 @@ async function hostedDiags(enforcement: string, deployables: string) {
 
 describe("a reference into another context the deployable reaches is checked on save", () => {
   it("reports nothing when the live backend hosts the producer on the writer's storage", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  resources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     expect(await hostedDiags("", d)).toEqual([]);
   });
 
   it("refuses every unreachable reference under denyByDefault, naming the fixes", async () => {
-    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
-  deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
+    const d = `deployable api { platform: node  contexts: [B]  resources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
+  deployable other { platform: node  contexts: [A]  resources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["error", "B/aggregate Claim.invoice"],
@@ -100,8 +100,8 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("warns on a tenant-scoped unreachable target under opt and errors on any other", async () => {
-    const d = `deployable api { platform: node  contexts: [B]  dataSources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
-  deployable other { platform: node  contexts: [A]  dataSources: [aState]  port: 3001  serves: none }`;
+    const d = `deployable api { platform: node  contexts: [B]  resources: [bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }
+  deployable other { platform: node  contexts: [A]  resources: [aState]  port: 3001  serves: none }`;
     const diags = await hostedDiags("enforcement: opt", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["warning", "B/aggregate Claim.invoice"],
@@ -110,12 +110,12 @@ describe("a reference into another context the deployable reaches is checked on 
   });
 
   it("checks a target on another storage of the deployable through its read port", async () => {
-    const d = `deployable api { platform: node  contexts: [A, B]  dataSources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
+    const d = `deployable api { platform: node  contexts: [A, B]  resources: [aState, bElsewhere]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     expect(await hostedDiags("", d)).toEqual([]);
   });
 
   it("keeps the context-local reach on a frozen backend, which renders no foreign check", async () => {
-    const d = `deployable api { platform: python  contexts: [A, B]  dataSources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
+    const d = `deployable api { platform: python  contexts: [A, B]  resources: [aState, bState]  serves: MApi  port: 3000  auth: required tenant: user.tenantId }`;
     const diags = await hostedDiags("", d);
     expect(diags.map((x) => [x.severity, x.source])).toEqual([
       ["error", "B/aggregate Claim.invoice"],
@@ -160,9 +160,9 @@ system S {
 }`;
 
 describe("a reference a workflow's state or a folded row holds", () => {
-  const APART = `deployable one { platform: node  contexts: [D, A]  dataSources: [dState, aState]  channels: [files]  serves: none  port: 3000  auth: required tenant: user.tenantId }
-  deployable two { platform: node  contexts: [B]  dataSources: [bState]  channels: [files]  serves: none  port: 3001  auth: required }`;
-  const TOGETHER = `deployable one { platform: node  contexts: [D, A, B]  dataSources: [dState, aState, bState]  serves: none  port: 3000  auth: required tenant: user.tenantId }`;
+  const APART = `deployable one { platform: node  contexts: [D, A]  resources: [dState, aState]  channels: [files]  serves: none  port: 3000  auth: required tenant: user.tenantId }
+  deployable two { platform: node  contexts: [B]  resources: [bState]  channels: [files]  serves: none  port: 3001  auth: required }`;
+  const TOGETHER = `deployable one { platform: node  contexts: [D, A, B]  resources: [dState, aState, bState]  serves: none  port: 3000  auth: required tenant: user.tenantId }`;
   const found = async (enforcement: string, note: string, deployables: string) => {
     const { model: m } = await parseString(stateful(enforcement, note, deployables), {
       validate: false,

@@ -51,7 +51,7 @@ system BypassShop {
   deployable api {
     platform: java
     contexts: [Catalog]
-    dataSources: [catState]
+    resources: [catState]
     serves: CatalogApi
     port: 8080
   }

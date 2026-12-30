@@ -112,7 +112,7 @@ system FieldOps {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: WorkApi
     port: 4000
     auth: required

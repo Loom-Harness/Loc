@@ -62,7 +62,7 @@ system Shop {
   deployable shopApi {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8081
   }
@@ -115,7 +115,7 @@ describe("java validator — single-containment gate (S4)", () => {
         deployable api {
           platform: java
           contexts: [People]
-          dataSources: [peopleState]
+          resources: [peopleState]
           serves: PeopleApi
           port: 8081
         }

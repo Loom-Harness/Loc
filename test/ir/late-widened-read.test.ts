@@ -84,7 +84,7 @@ system S {
   resource jobs { for: C, kind: state, use: primary }
   resource far { for: Far, kind: state, use: ${p.split ? "second" : "primary"} }
   deployable d {
-    platform: node  contexts: [Dir, C, Far]  dataSources: [dir, jobs, far]  port: 3000
+    platform: node  contexts: [Dir, C, Far]  resources: [dir, jobs, far]  port: 3000
     auth: required  tenant: user.tenantId  serves: none
   }
 }`;

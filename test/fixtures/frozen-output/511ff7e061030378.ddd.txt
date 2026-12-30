@@ -15,7 +15,7 @@
       api ShopApi has routes(of: Core)
       storage pg { type: postgres }
       resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-      deployable api { platform: python contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
+      deployable api { platform: python contexts: [Shop] resources: [shopState] serves: ShopApi port: 3000 }
     }
   
 

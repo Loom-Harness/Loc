@@ -62,7 +62,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: ${HOST[framework]}${designClauseFor(framework)}  targets: api  port: 3001  ui: Web }
 }`);
 
@@ -85,7 +85,7 @@ system Demo {
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
   deployable api {
-    platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  serves: A
+    platform: elixir design: coreComponents  contexts: [C]  resources: [st]  serves: A
     ui: Web  port: 4000
   }
 }`);

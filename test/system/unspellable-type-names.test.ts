@@ -34,7 +34,7 @@ ${context}
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }`;
 
 describe("python: a value object beside a value object or enum named after its wire model", () => {

@@ -45,7 +45,7 @@ system OrderingSystem {
   api OrderingApi has routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Ordering], dataSources: [orderingState], port: 4000 serves: OrderingApi }
+  deployable d { platform: node, contexts: [Ordering], resources: [orderingState], port: 4000 serves: OrderingApi }
 }`;
 
 /** The body of one record's dispatch function. */

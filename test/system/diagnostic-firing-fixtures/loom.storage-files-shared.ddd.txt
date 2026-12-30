@@ -9,6 +9,6 @@ system S {
   resource bState { for: B, kind: state, use: pg }
   resource aFiles { for: A, kind: objectStore, use: blobs }
   resource bFiles { for: B, kind: objectStore, use: blobs }
-  deployable a { platform: node contexts: [A] dataSources: [aState, aFiles] port: 3000 serves: none }
-  deployable b { platform: node contexts: [B] dataSources: [bState, bFiles] port: 3001 serves: none }
+  deployable a { platform: node contexts: [A] resources: [aState, aFiles] port: 3000 serves: none }
+  deployable b { platform: node contexts: [B] resources: [bState, bFiles] port: 3001 serves: none }
 }

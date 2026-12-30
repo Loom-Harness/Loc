@@ -239,40 +239,12 @@
           "correlationId": "<volatile:key>",
           "fields": [
             "text",
-            "relative"
-          ],
-          "id": "<volatile:key>",
-          "kind": "disclosure",
-          "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "Patient",
-          "targetId": "<volatile:key>",
-          "targetType": "DeadLetter"
-        },
-        {
-          "action": "Stuck",
-          "actor": {
-            "causedBy": null,
-            "homeTenant": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": null,
-            "role": "medic"
-          },
-          "after": null,
-          "at": "<timestamp>",
-          "before": null,
-          "commandId": "<volatile:key>",
-          "correlationId": "<volatile:key>",
-          "fields": [
+            "relative",
             "street"
           ],
           "id": "<volatile:key>",
           "kind": "disclosure",
           "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "DeadLetter",
           "targetId": "<volatile:key>",
           "targetType": "DeadLetter"
         }
@@ -328,40 +300,12 @@
           "correlationId": "<volatile:key>",
           "fields": [
             "text",
-            "relative"
-          ],
-          "id": "<volatile:key>",
-          "kind": "disclosure",
-          "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "Patient",
-          "targetId": "<volatile:key>",
-          "targetType": "DeadLetter"
-        },
-        {
-          "action": "Stuck",
-          "actor": {
-            "causedBy": null,
-            "homeTenant": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": null,
-            "role": "medic"
-          },
-          "after": null,
-          "at": "<timestamp>",
-          "before": null,
-          "commandId": "<volatile:key>",
-          "correlationId": "<volatile:key>",
-          "fields": [
+            "relative",
             "street"
           ],
           "id": "<volatile:key>",
           "kind": "disclosure",
           "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "DeadLetter",
           "targetId": "<volatile:key>",
           "targetType": "DeadLetter"
         },
@@ -383,40 +327,12 @@
           "correlationId": "<volatile:key>",
           "fields": [
             "text",
-            "relative"
-          ],
-          "id": "<volatile:key>",
-          "kind": "disclosure",
-          "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "Patient",
-          "targetId": "<volatile:key>",
-          "targetType": "DeadLetter"
-        },
-        {
-          "action": "GetWardsDeadLetterById",
-          "actor": {
-            "causedBy": null,
-            "homeTenant": null,
-            "id": "<volatile:key>",
-            "isSystem": false,
-            "operatingTenant": null,
-            "permissions": null,
-            "role": "medic"
-          },
-          "after": null,
-          "at": "<timestamp>",
-          "before": null,
-          "commandId": "<volatile:key>",
-          "correlationId": "<volatile:key>",
-          "fields": [
+            "relative",
             "street"
           ],
           "id": "<volatile:key>",
           "kind": "disclosure",
           "operatingTenant": null,
-          "subjectId": "<volatile:key>",
-          "subjectType": "DeadLetter",
           "targetId": "<volatile:key>",
           "targetType": "DeadLetter"
         }
@@ -453,8 +369,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           },
@@ -482,8 +396,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           },
@@ -505,40 +417,12 @@
             "correlationId": "<volatile:key>",
             "fields": [
               "text",
-              "relative"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "DeadLetter"
-          },
-          {
-            "action": "Stuck",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
+              "relative",
               "street"
             ],
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "DeadLetter",
             "targetId": "<volatile:key>",
             "targetType": "DeadLetter"
           },
@@ -560,47 +444,19 @@
             "correlationId": "<volatile:key>",
             "fields": [
               "text",
-              "relative"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "DeadLetter"
-          },
-          {
-            "action": "GetWardsDeadLetterById",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
+              "relative",
               "street"
             ],
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "DeadLetter",
             "targetId": "<volatile:key>",
             "targetType": "DeadLetter"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 6,
+        "total": 4,
         "totalPages": 1
       }
     },

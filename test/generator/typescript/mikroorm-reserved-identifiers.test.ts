@@ -50,7 +50,7 @@ ${READS}
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

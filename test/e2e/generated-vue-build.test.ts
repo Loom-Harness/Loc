@@ -75,7 +75,7 @@ const MINIMAL: Case = {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
-      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, resources: [ordersState], port: 3000 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
@@ -221,7 +221,7 @@ const SCAFFOLD: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
@@ -267,7 +267,7 @@ const FILE: Case = {
       storage uploads { type: localDisk }
       resource docsState { for: Docs, kind: state, use: primary }
       resource docsFiles { for: Docs, kind: objectStore, use: uploads }
-      deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
+      deployable api { platform: node, contexts: [Docs], resources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,
@@ -326,7 +326,7 @@ const GRID: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: vuetify, targets: api, ui: WebApp, port: 3003 }
     }
   `,

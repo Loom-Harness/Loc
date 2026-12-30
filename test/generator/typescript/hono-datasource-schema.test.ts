@@ -36,7 +36,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [${dataSourceNames}]
+    resources: [${dataSourceNames}]
     port: 3000
   serves: none
   }
@@ -98,7 +98,7 @@ system Shop {
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg, schema: "zz" }
   resource ev { for: Shop, kind: eventLog, use: pg }
-  deployable api { platform: node, contexts: [Shop], dataSources: [st, ev], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Shop], resources: [st, ev], port: 3000, serves: none }
 }
 language Domain { term Order { plural: Orders } term Led { plural: Leds } }`;
   const CASES: [string, string, string[]][] = [

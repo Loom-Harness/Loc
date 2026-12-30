@@ -35,7 +35,7 @@ system S {
   }}
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [st]  serves: none }
 }
 `;
 
@@ -102,7 +102,7 @@ system Shop {
   api SalesApi has routes(of: Sales) { route GET "/cheaps" send Orders.Cheaps }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   ui Web { framework: react
     page P { route: "/p" body: ${page} }
   }

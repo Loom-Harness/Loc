@@ -97,7 +97,7 @@ system CollectionOpShapes {
   deployable d {
     platform: java
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }

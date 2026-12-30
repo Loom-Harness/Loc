@@ -49,7 +49,7 @@ const SRC = (platform: string) => `
     deployable d {
       platform: ${platformSource(platform)}
       contexts: [C]
-      dataSources: [cState]
+      resources: [cState]
       serves: Api
       port: 3000
     }

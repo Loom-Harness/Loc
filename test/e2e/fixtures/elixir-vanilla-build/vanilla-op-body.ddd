@@ -36,7 +36,7 @@ system Inventory {
     platform: elixir
     design: coreComponents
     contexts: [Stock]
-    dataSources: [itemState]
+    resources: [itemState]
     serves: InventoryApi
     port: 4000
   }

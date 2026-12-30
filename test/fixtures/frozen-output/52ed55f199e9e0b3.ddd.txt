@@ -26,7 +26,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg, shape: { Order: document } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
 }
 
 language Domain {

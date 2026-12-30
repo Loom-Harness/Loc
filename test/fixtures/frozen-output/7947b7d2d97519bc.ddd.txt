@@ -15,7 +15,7 @@ system Brk {
   storage mq { type: rabbitmq }
   resource sa { for: Orders, kind: state, use: pg }
   channelSource lifeBus { for: Lifecycle, use: mq }
-  deployable orders { platform: elixir design: coreComponents contexts: [Orders] dataSources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
+  deployable orders { platform: elixir design: coreComponents contexts: [Orders] resources: [sa] channels: [lifeBus] serves: OrdersApi port: 4000 }
 }
 
 language Domain {

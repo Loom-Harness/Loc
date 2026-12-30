@@ -39,7 +39,7 @@ system ServiceDecimalChain {
   deployable d {
     platform: __PLATFORM__
     contexts: [Underwriting]
-    dataSources: [underwritingState]
+    resources: [underwritingState]
     serves: InsuranceApi
     port: 4000
   }

@@ -70,7 +70,7 @@ const SRC = (platform: string) => `
     deployable d {
       platform: ${platformSource(platform)}
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: OrdersApi
       port: 4000
     }
@@ -169,7 +169,7 @@ describe("a join chained off a masked key", () => {
         deployable d {
           platform: node
           contexts: [Orders]
-          dataSources: [ordersState]
+          resources: [ordersState]
           serves: OrdersApi
           port: 4000
           auth: required

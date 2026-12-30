@@ -27,7 +27,7 @@ system DocFilter {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 
@@ -86,7 +86,7 @@ system DocTenancy {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Order: document } }
-  deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, auth: required, port: 4000 }
+  deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, auth: required, port: 4000 }
 }
 `;
 

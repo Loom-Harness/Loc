@@ -70,7 +70,7 @@ system DocSys {
   deployable d {
     platform: python
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 4000
   }

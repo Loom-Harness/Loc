@@ -54,7 +54,7 @@ system L {
     platform: elixir
     design: coreComponents
     contexts: [Accounts]
-    dataSources: [evtLog]
+    resources: [evtLog]
     serves: A
     port: 4000
   }
@@ -210,7 +210,7 @@ system L {
     platform: elixir
     design: coreComponents
     contexts: [Accounts]
-    dataSources: [evtLog]
+    resources: [evtLog]
     serves: A
     port: 4000
   }

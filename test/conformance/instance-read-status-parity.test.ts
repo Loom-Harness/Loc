@@ -62,7 +62,7 @@ system Obs {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 8080
   }

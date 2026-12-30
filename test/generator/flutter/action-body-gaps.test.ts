@@ -47,7 +47,7 @@ ${actionBody}
       body: Stack { Heading { "Edit", level: 1 }, Button { "go", onClick: go } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable app { platform: flutter, targets: api, ui: App, port: 3006 }
 }`);
 

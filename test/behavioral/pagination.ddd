@@ -27,7 +27,7 @@ system PagingSystem {
   deployable api {
     platform: node
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     port: 3000
     serves: CatalogApi
   }

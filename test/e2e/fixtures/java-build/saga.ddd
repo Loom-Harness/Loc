@@ -64,7 +64,7 @@ system FulfillmentSys {
   deployable api {
     platform: java
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 8080
   }

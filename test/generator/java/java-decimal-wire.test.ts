@@ -85,7 +85,7 @@ system Money {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: java, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: java, contexts: [Orders], resources: [st], serves: SalesApi, port: 5001 }
 }
 `;
 
@@ -123,7 +123,7 @@ system Broker {
   deployable api {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState, salesJobs]
+    resources: [ordersState, salesJobs]
     channels: [ratesBus]
     port: 5002
     serves: none
@@ -164,8 +164,8 @@ system Cross {
   resource ordersState   { for: Orders,   kind: state, use: primary }
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
-  deployable ordersSvc   { platform: node contexts: [Orders]   dataSources: [ordersState] serves: OrdersApi port: 3000 }
-  deployable shippingSvc { platform: java contexts: [Shipping] dataSources: [shippingState, orders] port: 3001   serves: none
+  deployable ordersSvc   { platform: node contexts: [Orders]   resources: [ordersState] serves: OrdersApi port: 3000 }
+  deployable shippingSvc { platform: java contexts: [Shipping] resources: [shippingState, orders] port: 3001   serves: none
 }
 }
 `;

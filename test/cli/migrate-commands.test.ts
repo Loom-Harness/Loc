@@ -43,7 +43,7 @@ const model = (fields: string) => `system S {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000 }
 }
 `;
 
@@ -258,10 +258,10 @@ describe("ddd migrate rebase", () => {
             : "resource st { for: Sales, kind: state, use: pg }",
         )
         .replace(
-          "contexts: [Sales]  dataSources: [st]",
+          "contexts: [Sales]  resources: [st]",
           invoice
-            ? "contexts: [Sales, Billing]  dataSources: [st, bt]"
-            : "contexts: [Sales]  dataSources: [st]",
+            ? "contexts: [Sales, Billing]  resources: [st, bt]"
+            : "contexts: [Sales]  resources: [st]",
         );
     const main = project("label: string");
     runCli(["migrate", "add", "initial", "app.ddd"], main);
@@ -347,7 +347,7 @@ describe("a reshape's backup table", () => {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg${shape} }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000 }
 }
 language Domain { term Cart { plural: Carts }  term Order { plural: Orders } }
 `;

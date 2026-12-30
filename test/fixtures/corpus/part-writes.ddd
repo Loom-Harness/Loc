@@ -386,7 +386,7 @@ system PartWrites {
   deployable d {
     platform: __PLATFORM__
     contexts: [C]
-    dataSources: [st, ev]
+    resources: [st, ev]
     serves: A
     port: 4000
   }

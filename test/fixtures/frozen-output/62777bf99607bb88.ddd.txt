@@ -22,7 +22,7 @@
     deployable api {
       platform: node
       contexts: [Catalog]
-      dataSources: [productsState]
+      resources: [productsState]
       serves: CatalogApi
       port: 3000
     }

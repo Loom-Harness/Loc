@@ -29,7 +29,7 @@ const SYS = (type: string, extra = "") => `system T {
     aggregate Doc { title: ${type}  derived display: string = "x" }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }`;
 
 async function errorsFor(type: string, extra = ""): Promise<string> {
@@ -93,7 +93,7 @@ describe("an unknown type reports as a type, not as a dangling reference", () =>
         aggregate Doc is optimisticallyConcurrent { title: string  derived display: string = "x" }
       } }
       storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-      deployable api { platform: node, contexts: [C, Nope], dataSources: [r], port: 3000, serves: none
+      deployable api { platform: node, contexts: [C, Nope], resources: [r], port: 3000, serves: none
 }
     }`);
     const e = extractErrors(doc.diagnostics).join("\n");

@@ -139,7 +139,7 @@ describe("unfold output layout", () => {
 // the header line while every inserted member landed indented below it:
 //
 //     aggregate Order { subject: string
-//       createdAt: datetime managed
+//       managed createdAt: datetime
 //     }
 //
 // The insert now reflows a same-line block — existing content moves down to

@@ -25,7 +25,7 @@ system S {
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [Fleet]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 3000
   }

@@ -22,7 +22,7 @@
     deployable api {
       platform: node
       contexts: [Catalog]
-      dataSources: [venuesState]
+      resources: [venuesState]
       serves: CatalogApi
       port: 8080
     }

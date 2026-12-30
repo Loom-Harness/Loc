@@ -57,7 +57,7 @@ system WfPrimSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Wallet]
-    dataSources: [walletState]
+    resources: [walletState]
     serves: WalletApi
     port: 4000
   }

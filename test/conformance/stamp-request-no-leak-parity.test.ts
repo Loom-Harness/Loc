@@ -44,7 +44,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [st], serves: A, port: 8080, auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;
