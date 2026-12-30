@@ -537,7 +537,8 @@ the outbox at each scrape and summed over every tenant.
 
 A context that declares a durable channel has the aggregate always. One that only listens
 has it once a `policy` line names it; without the line no route lists its letters, and they
-show only in the `event_dead_lettered` log line and the gauge above. The line, here for an event of another service:
+show only in the `event_dead_lettered` log line and the gauge above, and, in a system with a `user`, `ddd parse` warns
+(`loom.listener-letters-unlisted`). The line, here for an event of another service:
 
 ```ddd
 context Billing has handlers {

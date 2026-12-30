@@ -9,7 +9,7 @@ import { DEAD_LETTER } from "../../../util/builtin-type-names.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { verbsForKind } from "../../../util/resource-verbs.js";
 import { liveHostedContexts } from "../../enrich/builtin-hosting.js";
-import { contextHasOutbox } from "../../plan/channel-plan.js";
+import { contextHasOutbox, unlistedLetters } from "../../plan/channel-plan.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
@@ -18,9 +18,11 @@ import type {
   EntityPartIR,
   ExprIR,
   RefKind,
+  SystemIR,
   TypeIR,
 } from "../../types/loom-ir.js";
 import { loweredAggregate, loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
+import { heardKey } from "../../util/event-key.js";
 import { sourceOperator } from "../../util/source-operator.js";
 import { contextView } from "../../util/tenancy-view.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
@@ -553,6 +555,29 @@ export const GATE_ALLOWED_REFS: ReadonlySet<RefKind> = new Set<RefKind>([
   "lambda",
   "helper-fn",
 ]);
+
+// A listener's delivery that is given up on parks.  Its context lists it only once a
+// `policy` line names `DeadLetter`, so without one nobody is told but the log.  A system
+// without a `user` could write the line for everybody only, so it is not asked to.
+export function validateLettersListed(
+  ctx: BoundedContextIR,
+  diags: LoomDiagnostic[],
+  sys?: SystemIR,
+): void {
+  if (sys?.user === undefined) return;
+  const events = unlistedLetters(ctx, sys).map((h) => heardKey(h, ctx.name));
+  if (events.length === 0) return;
+  diags.push({
+    severity: "warning",
+    code: "loom.listener-letters-unlisted",
+    message: diagMessage("loom.listener-letters-unlisted", {
+      name: ctx.name,
+      events: events.join(", "),
+    }),
+    source: ctx.name,
+    origin: ctx.origin,
+  });
+}
 
 // The policy read gate (`policy { read X requires <expr> }`).  It runs before
 // the load; because no row exists yet it may reference only `currentUser`

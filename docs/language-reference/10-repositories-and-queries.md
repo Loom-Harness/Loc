@@ -186,7 +186,7 @@ policy {
 }
 ```
 
-See [Workflows](13-workflows.md#one-event--the-event-reactor) for what parks a delivery and what `retry` / `discard` do. A frozen backend does not render it, and refuses a model that uses it (`loom.target-frozen-unsupported`).
+See [Workflows](13-workflows.md#one-event--the-event-reactor) for what parks a delivery and what `retry` / `discard` do. In a system with a `user`, a context that has a listener, no durable channel and no `policy` line on `DeadLetter` is warned about (`loom.listener-letters-unlisted`): its letters park and no route lists them. A frozen backend does not render `DeadLetter`, and refuses a model that uses it (`loom.target-frozen-unsupported`).
 
 ### `events(id)` — an event-sourced row's stream
 
