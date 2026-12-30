@@ -46,7 +46,8 @@ commits it before the answer goes out.
   root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
   again, and the last write wins.  A reference list is always read again: deleting its target
   shortens it and leaves the root as it is.  A statement run by hand on a part's table alone
-  is not seen either, and the save then leaves that row as it is.
+  is not seen: a later load in the transaction may answer the row as it was, and the save
+  leaves it as it is.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
 fails halfway through several bodies must keep nothing.  A savepoint per repository call

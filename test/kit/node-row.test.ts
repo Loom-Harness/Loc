@@ -591,7 +591,7 @@ describe("a row whose save failed or was undone", () => {
       await put(work, row, 1);
       await save(work, row, failing).catch(() => undefined);
       end();
-      await expect(read).rejects.toThrow("a read that began before the last save");
+      await expect(read).rejects.toThrow("from before the last save of this row is still running");
       // One that starts now answers what the good save stored.
       const stored = Object.assign(new Purse(), { bal: 5 });
       expect(await work.run(async () => asLoaded(work, stored))).toBe(stored);
