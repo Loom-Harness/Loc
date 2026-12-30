@@ -51,6 +51,7 @@ import { entryErrorTags, entryResult } from "../util/entry-result.js";
 import { writtenPageControls } from "../util/paged-run.js";
 import { dispatchedRecord, type HandlerBinding } from "./command-bus.js";
 import { requiresSignIn } from "./entry-surface.js";
+import { raisableEvents } from "./raisable-events.js";
 import { type BodyIsolation, bodyIsolation, handlerScope } from "./workflow-transaction.js";
 
 /** A gate the wrapper checks before the call: the same `requires` statement a
@@ -74,8 +75,11 @@ export type HatchStep =
 export interface HatchContextSurface {
   /** The owning context's repositories, by repository name. */
   readonly repositories: readonly { readonly repoName: string; readonly aggName: string }[];
-  /** The events `ctx.emit` may raise: the owning context's own. */
+  /** The owning context's own events. */
   readonly events: readonly string[];
+  /** Those `ctx.emit` may raise: what the same body written in the model could
+   *  (`raisableEvents`). */
+  readonly raisable: readonly string[];
   /** Whether `ctx` carries `emit` at all: a command handler's does, a query
    *  handler's does not, since a query raises no event. */
   readonly emit: boolean;
@@ -124,7 +128,7 @@ export interface HandlerHatch {
  *  resolved; `undefined` when the handler is emitted with no host (no caller). */
 export interface HatchHost {
   readonly deployable: DeployableIR;
-  readonly sys: Pick<SystemIR, "user" | "tenancy" | "dataSources">;
+  readonly sys: Pick<SystemIR, "user" | "tenancy" | "unjoined" | "dataSources">;
 }
 
 /** The contract of `h` in `ctx`, or `undefined` when `h` is not hand-written. */
@@ -161,6 +165,7 @@ export function handlerHatch(
     ctx: {
       repositories: ctx.repositories.map((r) => ({ repoName: r.name, aggName: r.aggregateName })),
       events: ctx.events.map((e) => e.name),
+      raisable: raisableEvents(ctx, host?.sys),
       emit: role === "command",
       principal: host !== undefined && requiresSignIn(host.deployable, host.sys),
       ports: host === undefined ? [] : ctx.ports.map((p) => p.name),

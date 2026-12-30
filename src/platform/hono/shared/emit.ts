@@ -57,6 +57,7 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
@@ -718,6 +719,12 @@ ${
  *  throws.  Answered as 501 with this message, which names the file to fill in. */
 export class NotImplementedError extends Error {
   constructor(message: string) { super(message); this.name = "NotImplementedError"; }
+}
+/** \`event\`, if hand-written code of \`owner\` may raise it: its type lists the events that
+ *  may be, and this refuses one a cast got past it. */
+export function raisable<E extends { readonly type: string }>(owner: string, may: readonly E["type"][], event: E): E {
+  if (may.includes(event.type)) return event;
+  throw new Error(\`\${owner} raised '\${event.type}', which the model does not let it raise\`);
 }
 `
     : ""
@@ -2470,6 +2477,7 @@ export function generateTypeScriptForContexts(
         emitTrace,
         opFragments,
         crossOrgOf(agg),
+        raisableEvents(ctx, system?.sys, agg),
       );
       // Extern operations (docs/extern.md): the aggregate is emitted as an
       // abstract `<Agg>Base` (`<agg>.base.ts`, generated) plus the user's

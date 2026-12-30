@@ -47,6 +47,7 @@ import {
   walkWorkflowStmtOwnExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { raisableEvents } from "./raisable-events.js";
 import { sentHandler } from "./route-handler.js";
 
 /** Why a body has no tenant. */
@@ -133,7 +134,7 @@ export function emitsOf(content: BodyContent): BodyEmit[] {
 /** Is the command `record` of `ctx`, sent with no tenant, free of tenant work?
  *  Its handler must touch shared aggregates only, raise shared events only
  *  (the operations it calls included), and send only such commands.  What the
- *  walk cannot judge (an extern handler, a workflow `create`, a domain service,
+ *  walk cannot judge (an extern handler or operation, a workflow `create`, a domain service,
  *  a `with` block, a read of the registry or of a workflow's or projection's
  *  rows) counts as tenant work, so the send needs a tenant scope. */
 export function sendIsTenantFree(
@@ -149,6 +150,9 @@ export function sendIsTenantFree(
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (!agg || classifyTenantStance(agg, ctx.name, sys) !== "crossTenant") return false;
+    // Hand-written code may raise a tenant's event, which nothing here sees.
+    const handWritten = agg.operations.some((o) => o.extern);
+    if (handWritten && !raisableEvents(ctx, sys, agg).every(sharedEvent)) return false;
     // Any of its bodies may run: each raises shared events only.
     let free = true;
     eachContextBody(ctx, { test: "a test is no part of a send" }, (b) => {

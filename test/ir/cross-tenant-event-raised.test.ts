@@ -124,6 +124,21 @@ describe("loom.cross-tenant-event-raised", () => {
     ]);
   });
 
+  it("counts a hand-written operation as tenant work of a sent command", async () => {
+    const send = (body: string) =>
+      raised(
+        `event Later { n: Notice id }
+         command Post { n: Notice id }
+         commandHandler Post(c: Post) { let n = Notice.get(c.n)  n.post() }
+         workflow onLater { on(e: Later) { send Post { n: e.n } } }`,
+        "",
+        `operation post() ${body}`,
+      );
+    expect(await send("extern { }")).toEqual([
+      expect.stringMatching(/^loom\.tenantless-tenant-work Directory\/onLater: /),
+    ]);
+  });
+
   it("refuses a tenant's event a tenant-less listener raises in a lambda", async () => {
     expect(
       await raised(`event Later { at: datetime }  workflow onLater { on(e: Later) {

@@ -1,7 +1,8 @@
 // The caller a hand-written body holds is who the entry said, for the whole request:
 // the gates and the tenant of a row it writes read that caller.  The body (under
 // `hatches/extern-caller/node/`) makes a row as itself, and then tries each way of
-// reaching the caller's members.
+// reaching the caller's members.  Nor does a hand-written body raise what the same body
+// written in the model could not: a shared event, which every tenant hears.
 system ExternCaller {
   roles { admin }
   user { id: string  tenantId: Org id  role: string  permissions: string[] }
@@ -14,6 +15,15 @@ system ExternCaller {
       seed default raw {
         Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
         Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+      event Announced { text: string }
+      event Told is tenantOwned { text: string }
+      command Tell { text: string  own: bool }
+      commandHandler Tell(cmd: Tell): string extern requires currentUser.id != "";
+      aggregate Memo is tenantOwned {
+        text: string
+        create(text: string) { text := text }
+        operation tell(own: bool) extern { }
       }
     }
     context Post has handlers, multitenancy {
@@ -42,6 +52,7 @@ system ExternCaller {
   api PostApi has routes(of: Core) {
     route POST "/put" send Post.Put
     route POST "/ship-from" send Post.ShipFrom
+    route POST "/tell" send Directory.Tell
   }
   storage pg { type: postgres }
   resource directoryState { for: Directory, kind: state, use: pg }
@@ -90,8 +101,22 @@ system ExternCaller {
     as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
     expect(PostApi.listParcels().total).toBe(0)
   }
+
+  test e2e "a hand-written body raises its tenant's event, and no shared one" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
+    expect(PostApi.tell(text: "own", own: true)).toBe("own")
+    expect(PostApi.tell(text: "all", own: false)).toThrow(500)
+    let m = PostApi.createMemo(text: "kept")
+    PostApi.tellMemo(id: m.id, own: true)
+    expect(PostApi.getMemoById(id: m.id).text).toBe("told")
+    let n = PostApi.createMemo(text: "kept")
+    expect(PostApi.tellMemo(id: n.id, own: false)).toThrow(500)
+    expect(PostApi.getMemoById(id: n.id).text).toBe("kept")
+    expect(PostApi.listMemos().total).toBe(2)
+  }
 }
 language Domain {
+  term Memo { plural: Memos }
   term Org { plural: Orgs }
   term Parcel { plural: Parcels }
 }
