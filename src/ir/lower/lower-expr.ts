@@ -1056,7 +1056,10 @@ function applySuffixToRecv(
         const op = findOperationInEnv(env, recv.name);
         if (op?.returnType) declared = lowerType(op.returnType, env);
         else {
-          const vo = findValueObjectByName(env, recv.name);
+          // Of two contexts' value objects a page means the one its backend hosts.
+          const vo = env.ui
+            ? typingFor(suffix).index.find("valueobject", recv.name, suffix)
+            : findValueObjectByName(env, recv.name);
           if (vo)
             declared = { kind: "valueobject", name: vo.name, ...foreignContextOf(vo, env.ctx) };
         }

@@ -53,6 +53,7 @@ import { localDeclarations, systemEnums } from "./local-decl.js";
 import { ownSubdomainAggregates } from "./tenancy-scope.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 import { apisInScope } from "./ui-apis.js";
+import { seesRootFirst } from "./ui-hosts.js";
 
 /** An index manager that counts the changes to the symbols it holds. */
 export interface VersionedIndex {
@@ -129,7 +130,7 @@ export class DddScopeProvider extends DefaultScopeProvider {
         return identityOnly ? local.filter((n) => isAggregate(n) || isEntityPart(n)) : local;
       },
       (d) => this.nodeOf(d),
-      !identityOnly && !!AstUtils.getContainerOfType(context.container, isBoundedContext),
+      !identityOnly && seesRootFirst(context.container),
     );
   }
 
@@ -428,7 +429,7 @@ class ContextQualifiedScope implements Scope {
     private readonly inner: Scope,
     private readonly localTo: (name: string) => AstNode[],
     private readonly nodeOf: (d: AstNodeDescription) => AstNode | undefined,
-    /** The reference stands in a context, and takes a type of the model root. */
+    /** The reference takes a type, where the model root's comes first. */
     private readonly rootFirst: boolean,
   ) {}
 

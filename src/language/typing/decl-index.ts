@@ -92,6 +92,7 @@ import {
   tenancyDecls,
   tenantLoopRegistry,
 } from "../tenancy-scope.js";
+import { seesRootFirst, servedContexts } from "../ui-hosts.js";
 
 export interface DeclKinds {
   aggregate: Aggregate;
@@ -163,6 +164,7 @@ export class DeclIndex {
    *  wins.  (`Money { … }` in one file builds the value object another file
    *  declares; without it a name that is also a walker primitive types `slot`.) */
   private readonly composedIndex: DeclIndex | undefined;
+  private readonly served = new Map<AstNode, ReadonlySet<string>>();
   private builtinEnums: readonly EnumDecl[] | undefined;
 
   /** `composed` — the other documents of the project's import closure.  Their
@@ -259,7 +261,7 @@ export class DeclIndex {
   }
 
   /** The declaration of `kind` named `name` visible from `from`: the enclosing
-   *  context first, then the model root (from inside a context), then the same
+   *  context first, then the model root (from inside a context or a frontend), then the same
    *  document, then the rest of the unit.  A
    *  context that declares `name` as ANOTHER kind hides every declaration of
    *  `kind` outside it (`local-decl.ts`). */
@@ -286,7 +288,7 @@ export class DeclIndex {
     if (own) return own;
     if (local.length > 0) return undefined;
     const cands = (all ?? []).filter((n): n is DeclKinds[K] => guard(n));
-    if (cands.length > 0 && from && AstUtils.getContainerOfType(from, isBoundedContext)) {
+    if (cands.length > 0 && from && seesRootFirst(from)) {
       const root = this.atRoot(kind, name);
       if (root) return root;
     }
@@ -295,10 +297,32 @@ export class DeclIndex {
       if (builtin && guard(builtin)) return builtin;
       return this.composedIndex?.find(kind, name, from);
     }
+    const served = from ? this.servedDecl(kind, name, from) : undefined;
+    if (served) return served;
     if (cands.length === 1 || !from) return cands[0];
     const doc = AstUtils.getContainerOfType(from, isModel);
     const sameDoc = cands.find((c) => AstUtils.getContainerOfType(c, isModel) === doc);
     return sameDoc ?? cands[0];
+  }
+
+  /** Of two contexts' declarations of `name`, the one a backend of the frontend around
+   *  `from` hosts: the only one the frontend knows. */
+  private servedDecl<K extends DeclKind>(
+    kind: K,
+    name: string,
+    from: AstNode,
+  ): DeclKinds[K] | undefined {
+    const all = this.findAll(kind, name);
+    if (all.length < 2) return undefined;
+    const frontend =
+      AstUtils.getContainerOfType(from, isUi) ?? AstUtils.getContainerOfType(from, isComponent);
+    if (!frontend) return undefined;
+    const served = this.served.get(frontend) ?? servedContexts(frontend);
+    this.served.set(frontend, served);
+    return all.find((n) => {
+      const home = AstUtils.getContainerOfType(n, isBoundedContext);
+      return home !== undefined && served.has(home.name);
+    });
   }
 
   /** The declaration of `kind` the model root holds, in this unit or its import

@@ -76,6 +76,9 @@ describe("a context's value object in a ui", () => {
         ),
       ),
     ).toEqual([]);
+    // Written after the contexts, it still comes first.
+    const rootLast = page(`place: Place = Place { shelf: "A" }`).replace("place.row", '"x"');
+    expect(await errors(`${system(rootLast)} ${SHELF_PLACE}`)).toEqual([]);
     const component = `component Place(row: string) { body: Text { row } }`;
     expect(
       await errors(
