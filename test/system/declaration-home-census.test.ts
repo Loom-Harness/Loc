@@ -93,7 +93,6 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/platform/hono/shared/context-barrels.ts": 1,
   "src/platform/hono/shared/emit.ts": 1,
   "src/platform/hono/shared/workflow-send-builder.ts": 1,
-  "src/platform/hono/shared/workflow/outbox.ts": 1,
   // One context's view, or the names a frozen backend reads bare.
   "src/system/frozen-tenant-view.ts": 1,
 };
