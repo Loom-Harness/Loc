@@ -29,7 +29,6 @@ const SEARCH =
 
 const KNOWN: Readonly<Record<string, number>> = {
   "src/generator/_walker/walker-model-enriched.ts": 2,
-  "src/ir/enrich/enrichments.ts": 1,
   "src/ir/plan/delivery.ts": 4,
   "src/ir/plan/entry-surface.ts": 1,
   "src/ir/plan/mask-stores.ts": 1,
@@ -42,7 +41,7 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/ir/util/renamed-declarations.ts": 2,
   "src/ir/validate/checks/e2e-call-checks.ts": 2,
   "src/ir/validate/checks/hosted-shared-record-checks.ts": 1,
-  "src/ir/validate/checks/several-tenancies-checks.ts": 1,
+  // Asks how many contexts declare the registry's name, to spell it in a message.
   "src/ir/validate/checks/tenancy-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
   "src/platform/hono/shared/adapters/drizzle-persistence.ts": 1,

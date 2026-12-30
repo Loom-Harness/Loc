@@ -309,18 +309,20 @@ Subdomain:
 // tenancy-wide binding.  An entry binds an author's aggregate to the runtime
 // concept it plays; its arguments are the binding's own (docs/tenancy.md →
 // "The tenancy block").  It lives in the subdomain that declares the registry.
+// Where two contexts declare an aggregate of one name, the context tells which:
+// `tenancy using Directory.Org`, `membership using Directory.Member(…)`.
 //
 //   tenancy using Org {
 //     membership using Member(profileReaders: MemberProfileReader)
 //     partnership using Partner(manage: orgsLink)
 //   }
 TenancyBlock:
-    'tenancy' 'using' registry=[Aggregate:ID] ('{' entries+=TenancyEntry* '}')?;
+    'tenancy' 'using' registry=[Aggregate:ContextQualifiedName] ('{' entries+=TenancyEntry* '}')?;
 
 // `kind` is checked by the validator (`membership` / `partnership`), so the
 // two words stay ordinary identifiers everywhere else.
 TenancyEntry:
-    kind=ID 'using' binding=MacroCall;
+    kind=ID 'using' (context=ID '.')? binding=MacroCall;
 
 // The subdomain's sensitivity catalogue: the data categories a field of its
 // contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
@@ -3078,7 +3080,7 @@ CondPrimaryExpr infers Expression:
 // `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
 // keeps its body block.  Same AST node as `ExistsExpr`.
 CondExistsExpr infers Expression:
-    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName
@@ -3199,7 +3201,7 @@ PrimaryExpr infers Expression:
 // `for write` quantifies over the rows the caller may WRITE (the quantified
 // aggregate's read scope AND its write scope) instead of the rows it may read.
 ExistsExpr:
-    'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
+    'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
 
 // Permission query — `can o.ship("DHL")`: true when the operation's own gates
 // (its `requires` predicates and its `when`) would let it run on the bound

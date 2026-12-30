@@ -12,8 +12,10 @@
 // operand is, which fields of the rows the switcher reads, and which paths are
 // tenant-less (the client sends no `x-tenant-context` on them).
 
-import type { AggregateIR, ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import { API_BASE_PATH } from "../../util/api-base.js";
+import type { AggregateIR, ExprIR, PageApiOpIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { forEachUiExpr } from "../util/model-exprs.js";
+import { isRegistry, registryOf } from "../util/tenancy-registry.js";
 import { walkExprDeep } from "../util/walk.js";
 
 const ORG_SWITCH_PRIMITIVE = "OrgSwitch";
@@ -64,29 +66,40 @@ export type OrgSwitchFault =
   | { code: "no-tenancy" }
   | { code: "operand"; operand: OrgSwitchOperand; expected: string };
 
-const elementOf = (t: TypeIR | undefined): string | undefined => {
-  if (t?.kind === "array" && t.element.kind === "entity") return t.element.name;
-  return undefined;
-};
-const pagedElementOf = (t: TypeIR | undefined): string | undefined =>
+const elementOf = (t: TypeIR | undefined): EntityType | undefined =>
+  t?.kind === "array" && t.element.kind === "entity" ? t.element : undefined;
+const pagedElementOf = (t: TypeIR | undefined): EntityType | undefined =>
   t?.kind === "genericInstance" && t.ctor === "paged" && t.arg.kind === "entity"
-    ? t.arg.name
+    ? t.arg
     : undefined;
+
+type EntityType = Extract<TypeIR, { kind: "entity" }>;
+
+/** The context of the row `t` the route `op` answers: a handler names its own
+ *  context's declarations bare. */
+function answeredFrom(sys: SystemIR, op: PageApiOpIR, t: EntityType): string | undefined {
+  if (t.context !== undefined) return t.context;
+  return sys.apis
+    .find((a) => a.name === op.apiName)
+    ?.routes.find(
+      (r) =>
+        r.method.toUpperCase() === op.method.toUpperCase() &&
+        `${API_BASE_PATH}${r.path}` === op.path,
+    )?.binding.context;
+}
 
 /** The fields of one "Your tenants" row. */
 const FEED_ROW_FIELDS = ["tenant", "name", "role"] as const;
 
-/** Whether the declaration `name` (a projection or a response record) declares
- *  every field of `fields`. */
-function hasFields(sys: SystemIR, name: string, fields: readonly string[]): boolean {
-  for (const sd of sys.subdomains)
-    for (const ctx of sd.contexts) {
-      const declared =
-        ctx.projections.find((p) => p.name === name)?.stateFields ??
-        ctx.payloads.find((p) => p.name === name)?.fields;
-      if (declared) return fields.every((f) => declared.some((d) => d.name === f));
-    }
-  return false;
+/** Whether the row a route answers (a projection or a response record) declares
+ *  every field of a "Your tenants" row. */
+function isFeedRow(sys: SystemIR, op: PageApiOpIR, row: EntityType): boolean {
+  const context = answeredFrom(sys, op, row);
+  const home = sys.subdomains.flatMap((s) => s.contexts).find((c) => c.name === context);
+  const declared =
+    home?.projections.find((p) => p.name === row.name)?.stateFields ??
+    home?.payloads.find((p) => p.name === row.name)?.fields;
+  return !!declared && FEED_ROW_FIELDS.every((f) => declared.some((d) => d.name === f));
 }
 
 const opRef = (e: ExprIR | undefined, kind: "route"): RouteRefExpr | undefined =>
@@ -96,15 +109,6 @@ const opRef = (e: ExprIR | undefined, kind: "route"): RouteRefExpr | undefined =
   e.pageApiOp.method.toUpperCase() === "GET"
     ? (e as RouteRefExpr)
     : undefined;
-
-function aggregateNamed(sys: SystemIR, name: string): AggregateIR | undefined {
-  for (const sd of sys.subdomains)
-    for (const ctx of sd.contexts) {
-      const a = ctx.aggregates.find((x) => x.name === name);
-      if (a) return a;
-    }
-  return undefined;
-}
 
 /** `display` when the registry derives one, else `name`, else its first
  *  required string field, else its id. */
@@ -120,9 +124,8 @@ export function planOrgSwitch(
   sys: SystemIR,
   call: Extract<ExprIR, { kind: "call" }>,
 ): { plan: OrgSwitchPlan } | { fault: OrgSwitchFault } {
-  const registry = sys.tenancy?.registryName;
-  const registryAgg = registry ? aggregateNamed(sys, registry) : undefined;
-  if (!registry || !sys.tenancy?.bindings?.membership || !registryAgg) {
+  const registry = registryOf(sys)?.aggregate;
+  if (!registry || !sys.tenancy?.bindings?.membership) {
     return { fault: { code: "no-tenancy" } };
   }
   const bad = (operand: OrgSwitchOperand, expected: string) => ({
@@ -130,20 +133,22 @@ export function planOrgSwitch(
   });
   const mine = opRef(orgSwitchOperand(call, "mine"), "route");
   const row = elementOf(mine?.pageApiOp.responseType);
-  if (!mine || row === undefined || !hasFields(sys, row, FEED_ROW_FIELDS))
+  if (!mine || row === undefined || !isFeedRow(sys, mine.pageApiOp, row))
     return bad("mine", "a GET route answering a list of rows with `tenant`, `name` and `role`");
   const others = opRef(orgSwitchOperand(call, "others"), "route");
   const search = others?.pageApiOp.params.find((p) => p.location === "query");
-  if (!others || pagedElementOf(others.pageApiOp.responseType) !== registry || !search)
+  const found = pagedElementOf(others?.pageApiOp.responseType);
+  const from = others && found && answeredFrom(sys, others.pageApiOp, found);
+  if (!others || !found || !search || !isRegistry(sys.tenancy, from, found.name))
     return bad(
       "others",
-      `a GET route answering '${registry} paged' with a query parameter to search by`,
+      `a GET route answering '${registry.name} paged' with a query parameter to search by`,
     );
   return {
     plan: {
       mine,
       others,
-      registryLabelField: labelFieldOf(registryAgg),
+      registryLabelField: labelFieldOf(registry),
       searchParam: search.wire,
       tenantlessPaths: [mine.pageApiOp.path, others.pageApiOp.path],
     },

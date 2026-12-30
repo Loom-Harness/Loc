@@ -18,11 +18,15 @@ import { withHostedNamesakes, withNamesakeContext } from "../_helpers/namesake-c
 
 const CORPUS = path.resolve(__dirname, "../fixtures/corpus");
 
-/** Models whose events, tenants and references cross contexts. */
+/** Models whose events, tenants and references cross contexts, and whose tenancy
+ *  binds a registry, a membership and a partnership. */
 const FIXTURES = [
   "event-org",
   "fold-operating-org",
   "mask-lookups",
+  "tenancy-registry-split",
+  "tenant-links-sharing",
+  "tenant-membership",
   "timer-each-tenant",
   "workflow-instance-tenancy",
   "workflow-state-references",

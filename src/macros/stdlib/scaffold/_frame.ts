@@ -44,6 +44,7 @@ import {
   type Workflow,
 } from "../../../language/generated/ast.js";
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
+import { type BoundDecl, isBoundDecl } from "../../../language/tenancy-scope.js";
 import { apisInScope } from "../../../language/ui-apis.js";
 import { uiHosts } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
@@ -194,10 +195,12 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
   if (byPath) return [];
   // The ui's apis say which tenancy it serves, in a project that declares several.
   const routed = (
-    owners: ReadonlySet<string> | undefined,
+    owners: readonly BoundDecl[] | undefined,
     handler: (owner: string) => string,
   ): Expression | undefined => {
-    const reads = [...(owners ?? [])].flatMap((o) => readRoutedBy(opts.apis, o, handler(o)) ?? []);
+    const reads = [...(owners ?? [])].flatMap(
+      (o) => readRoutedBy(opts.apis, o, handler(o.name)) ?? [],
+    );
     return reads.length === 1 ? reads[0] : undefined;
   };
   const mine = routed(opts.facts?.memberships, () => MEMBERSHIP_FEED_HANDLER);
@@ -217,11 +220,11 @@ function orgSwitch(ui: Ui, opts: { apis: readonly Api[]; facts?: MacroFacts }): 
  *  `has routes(of: …)` that will write one. */
 function readRoutedBy(
   apis: readonly Api[],
-  owner: string,
+  owner: BoundDecl,
   handler: string,
 ): Expression | undefined {
   const holds = (ctx: BoundedContext): boolean =>
-    ctx.members.some((m) => isAggregate(m) && m.name === owner) &&
+    ctx.members.some((m) => isAggregate(m) && isBoundDecl(m, owner)) &&
     ctx.members.some((m) => m.$type === "QueryHandler" && (m as { name: string }).name === handler);
   const api = apis.find((a) => {
     const ctx = apiContexts(a).find(holds);

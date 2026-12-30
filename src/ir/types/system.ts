@@ -321,9 +321,11 @@ export interface AuthIR {
 /** System-level tenancy declaration (tenancy.md).  Lowered from
  *  `tenancy using <registryName>` with `tenant: user.<claimField>`: `claimField` names
  *  the `user { … }` claim that partitions the data; `registryName` the
- *  aggregate acting as the tenant registry.  Both are plain names here,
- *  read off real cross-references at lowering — existence is the
- *  linker's job, singularity the tenancy validators', and
+ *  aggregate acting as the tenant registry, in `registryContext`.  Another
+ *  context may declare an aggregate of that name, so whether a declaration or an
+ *  id is the registry's is asked in `src/ir/util/tenancy-registry.ts` only
+ *  (`test/system/tenancy-name-census.test.ts`), never by the name.  Existence is
+ *  the linker's job, singularity the tenancy validators', and
  *  an aggregate's tenancy *stance* is derived on demand from
  *  `crossTenant` + capabilities (derive-don't-stamp), never stored on
  *  the IR. */
@@ -332,14 +334,25 @@ export interface TenancyIR {
   subdomain: string;
   claimField: string;
   registryName: string;
+  /** Absent where the name means no one aggregate, which is refused. */
+  registryContext?: string;
+  /** The name generated code gives the registry's id type, where a deployable
+   *  tells it from another's (`src/ir/plan/shared-names.ts`). */
+  registryTypeName?: string;
   /** The aggregates the registry subdomain's `tenancy using <Registry> { … }`
    *  entries bind, by kind: `membership using M(…)`, `partnership using P(…)`. */
-  bindings?: { membership?: string; partnership?: string };
+  bindings?: { membership?: BoundDeclIR; partnership?: BoundDeclIR };
   /** The `membership using M(inviteTtl: N)` days, when the entry writes one. */
   inviteTtlDays?: number;
   /** The `membership using M(founderRole: R)` role, when the entry writes one:
    *  founding a tenant with an `owner` invites them in this role. */
   founderRole?: string;
+}
+
+/** An aggregate a tenancy binds, by its context and its name. */
+export interface BoundDeclIR {
+  readonly context: string;
+  readonly name: string;
 }
 
 /** End-to-end test that targets a running deployable. */

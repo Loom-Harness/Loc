@@ -16,6 +16,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.block-comma-mixed": "01-lexical-structure.md#separators",
   "loom.multiple-systems": "02-systems-and-topology.md#system",
   "loom.duplicate-theme-block": "02-systems-and-topology.md#theme",
+  "loom.ambiguous-name": "02-systems-and-topology.md#foreign-names",
   "loom.ambiguous-ui-type": "02-systems-and-topology.md#foreign-names",
   "loom.ambiguous-value-object": "02-systems-and-topology.md#foreign-names",
   "loom.ambiguous-enum-value": "03-domain-modeling.md#bare-values-across-two-enums",
