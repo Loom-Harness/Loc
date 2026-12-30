@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { TARGET_FACTS } from "../../src/platform/target-facts.js";
+import { expectReach } from "../_helpers/census-reach.js";
 
 const SRC = path.resolve(import.meta.dirname, "../../src");
 
@@ -24,14 +25,16 @@ const isFrozen = (file: string): boolean =>
     ([name, facts]) => facts.frozen && file.startsWith(`generator/${name}/`),
   );
 
-const askers = (fs.readdirSync(SRC, { recursive: true }) as string[])
+const scanned = (fs.readdirSync(SRC, { recursive: true }) as string[])
   .map((f) => f.split(path.sep).join("/"))
-  .filter((f) => f.endsWith(".ts") && !isFrozen(f))
+  .filter((f) => f.endsWith(".ts") && !isFrozen(f));
+const askers = scanned
   .filter((f) => /\bdirectParent(Of|Name)\(/.test(fs.readFileSync(path.join(SRC, f), "utf8")))
   .sort();
 
 describe("part keys census", () => {
   it("only the listed files ask for a part's one parent", () => {
+    expectReach("source files", scanned.length, 1000);
     expect(askers).toEqual(Object.keys(ALLOWED).sort());
   });
 });

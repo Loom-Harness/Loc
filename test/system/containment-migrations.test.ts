@@ -224,6 +224,16 @@ describe("a changed `contains` clause", () => {
     });
   });
 
+  it("an owner whose table goes is refused as a dropped table", async () => {
+    const box = (name: string) => `entity ${name} { label: string  contains inner: Quote? }`;
+    const from = model(`${ONE}  contains box: Box?`, "", box("Box"));
+    const to = model(`${ONE}  contains box: Crate?`, "", box("Crate"));
+    expect(await evolve(from, to)).toMatchObject({
+      code: "loom.migration-destructive",
+      message: expect.stringContaining("DROP TABLE c.box"),
+    });
+  });
+
   it("a new part takes the old part's name: the rows leave with the renamed one, once", async () => {
     const OFFER = "entity Offer { note: string }";
     const next = model(

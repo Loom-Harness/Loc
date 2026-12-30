@@ -102,17 +102,17 @@ function renamesInOrder(
   stored: readonly string[],
   now: readonly string[],
   renames: readonly ClauseRename[],
-): Map<string, string> {
+): [string, string][] {
   const left = renames.filter(
     (r) => stored.includes(r.from) && now.includes(r.to) && (r.kept || !now.includes(r.from)),
   );
   const taken = new Set(stored);
-  const out = new Map<string, string>();
+  const out: [string, string][] = [];
   for (;;) {
-    const at = left.findIndex((r) => !out.has(r.from) && !taken.has(r.to));
+    const at = left.findIndex((r) => taken.has(r.from) && !taken.has(r.to));
     if (at < 0) return out;
     const [r] = left.splice(at, 1);
-    out.set(r!.from, r!.to);
+    out.push([r!.from, r!.to]);
     taken.delete(r!.from);
     taken.add(r!.to);
   }
@@ -164,7 +164,7 @@ export function containmentPlan(
         renames.filter((r) => isHere(r) && r.ownerColumn === column),
       );
       for (const clause of clauses) {
-        const name = renamed.get(clause) ?? clause;
+        const name = renamed.find(([from]) => from === clause)?.[1] ?? clause;
         if (owner?.clauses.includes(name)) {
           kept.push({ column, clause: name });
           continue;
@@ -175,6 +175,10 @@ export function containmentPlan(
         const rows = rowsOf(before, clause);
         plan.before.push(`DELETE FROM ${qualified(was)}${rows === "" ? "" : ` WHERE ${rows}`}`);
         const holder = was.foreignKeys.find((fk) => fk.column === before)?.refTable;
+        // The table of its owner goes too, which is refused as a dropped table: a rename of
+        // the owner is what would keep both.
+        if (!next.tables.some((t) => tableBefore(prev, t, places.tables)?.name === holder))
+          continue;
         const inPart = prev?.tables.some(
           (t) => t.name === holder && t.schema === was.schema && t.containedBy !== undefined,
         );
