@@ -98,8 +98,8 @@ export function buildRealtimeFile(
   // Such a copy carries `__streamed`.
   const admitted = offBroker
     ? gated.replace(
-        "publishRealtime(event);\n        await inner.dispatch(event);",
-        "if ((event as { __streamed?: boolean }).__streamed !== true) publishRealtime(event);\n        await inner.dispatch(event);",
+        "publishRealtime(event, origin);\n        await inner.dispatch(event, origin);",
+        "if ((event as { __streamed?: boolean }).__streamed !== true) publishRealtime(event, origin);\n        await inner.dispatch(event, origin);",
       )
     : gated;
   if (notices.length === 0) return { routes: admitted, frames };
@@ -170,7 +170,7 @@ export function workflowNotice(type: string, key: string, tenant?: string | null
 }
 
 `;
-  const head = "async dispatch(event: Events.DomainEvent): Promise<void> {\n";
+  const head = "async dispatch(event: Events.DomainEvent, origin: unknown): Promise<void> {\n";
   const at = source.indexOf(head, source.indexOf("/** Dispatcher decorator:")) + head.length;
   const branch = `      const notice = (event as { __notice?: { key: string; tenant?: string | null } }).__notice;
       if (notice !== undefined) {
@@ -344,7 +344,7 @@ type Subscriber = (event: Events.DomainEvent) => void;
 const subscribers = new Set<Subscriber>();
 
 /** Fan a carried event out to every connected SSE subscriber. */
-export function publishRealtime(event: Events.DomainEvent): void {
+export function publishRealtime(event: Events.DomainEvent, _origin: unknown): void {
   if (!REALTIME_EVENT_TYPES.has(event.type)) return;
   for (const s of subscribers) s(event);
 }
@@ -355,7 +355,7 @@ export function publishRealtime(event: Events.DomainEvent): void {
  *  so durable (relayed) and ephemeral (inline) events both stream. */
 export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {
   return {
-    async dispatch(event: Events.DomainEvent): Promise<void> {
+    async dispatch(event: Events.DomainEvent, origin: unknown): Promise<void> {
       // A relayed delivery row streams its frame once per message, after its
       // listener succeeded: only the row the relay marks as the frame row.
       const { ${D.destinationKey}: destination, ${D.frameKey}: frame, ...plain } = event as Events.DomainEvent & {
@@ -363,12 +363,12 @@ export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher
         ${D.frameKey}?: boolean;
       };
       if (destination === undefined) {
-        publishRealtime(event);
-        await inner.dispatch(event);
+        publishRealtime(event, origin);
+        await inner.dispatch(event, origin);
         return;
       }
-      await inner.dispatch(event);
-      if (frame === true) publishRealtime(plain as Events.DomainEvent);
+      await inner.dispatch(event, origin);
+      if (frame === true) publishRealtime(plain as Events.DomainEvent, origin);
     },
   };
 }
@@ -439,7 +439,6 @@ import { frameWire } from "${NODE_MODULES.realtimeWire}";
 import { sseEvent } from "${NODE_MODULES.wire}";
 import type { DomainEventDispatcher } from "${barrel("events")}";
 import type * as Events from "${barrel("events")}";
-import { requestContext } from "${obsModule("als")}";
 
 /** Events carried by a broadcast channel — the UI-observable set. */
 export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${typeList}]);
@@ -450,8 +449,7 @@ export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}(
 const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${tenantList}]);
 
 /** Id-reference (\`<Agg> id\`) fields kept when a tenant-scoped event can't be
- *  tenant-routed (dispatched with no ambient request — outbox relay drain /
- *  timer scheduler): it degrades to a refetch ticket (type + ids, no scalar
+ *  tenant-routed (raised in no tenant, as a timer's tick is): it degrades to a refetch ticket (type + ids, no scalar
  *  payload) and the authorized read re-gates on refetch.  An event with no id
  *  reference degrades to its \`type\` alone. */
 const EVENT_ID_FIELDS: Record<string, readonly string[]> = {
@@ -473,9 +471,11 @@ const subscribers = new Set<Subscriber>();
 type RoomPrincipal = ${principalType};
 
 function orgOf(user: RoomPrincipal | undefined): string | undefined {
-  const tenant = ${orgRead};
-  return typeof tenant === "string" && tenant !== "" ? tenant : undefined;
+  return named(${orgRead});
 }
+
+const named = (tenant: unknown): string | undefined =>
+  typeof tenant === "string" && tenant !== "" ? tenant : undefined;
 
 /** Per-tenant rooms — a connection joins its own tenant's room at connect
  *  (key = \`${roomKey}\`). */
@@ -488,13 +488,6 @@ function roomFor(tenant: string): Set<Subscriber> {
     rooms.set(tenant, room);
   }
   return room;
-}
-
-/** The writing request's tenant, off the ambient AsyncLocalStorage frame —
- *  present for inline-dispatched events (the write that caused them),
- *  undefined outside a request (outbox relay drain / timer scheduler). */
-function ambientTenant(): string | undefined {
-  return orgOf(requestContext()?.currentUser as RoomPrincipal | undefined);
 }
 
 /** Strip a tenant-scoped event to a refetch ticket — its type plus the
@@ -510,16 +503,16 @@ function ticketOf(event: Events.DomainEvent): { type: string } & Record<string, 
 /** Fan a carried event out to the subscribers its policy admits.  A global
  *  event goes to every connection; a tenant-scoped event goes to the
  *  emitter's tenant room only (full payload — same-tenant is a subset of the
- *  authorized audience).  With no ambient tenant the subset can't be proven,
- *  so it degrades to a refetch ticket broadcast (over-delivery of a ticket is
+ *  authorized audience).  \`origin\` is where it was raised; when it names no
+ *  tenant (a timer's tick) the subset can't be proven, so it degrades to a refetch ticket broadcast (over-delivery of a ticket is
  *  harmless — the authorized refetch re-gates). */
-export function publishRealtime(event: Events.DomainEvent): void {
+export function publishRealtime(event: Events.DomainEvent, origin: unknown): void {
   if (!REALTIME_EVENT_TYPES.has(event.type)) return;
   if (!TENANT_SCOPED_EVENT_TYPES.has(event.type)) {
     for (const s of subscribers) s(event);
     return;
   }
-  const tenant = ambientTenant();
+  const tenant = named((origin as ${TT.EventOrigin} | null)?.tenant);
   if (tenant !== undefined) {
     const room = rooms.get(tenant);
     if (room) for (const s of room) s(event);
@@ -535,7 +528,7 @@ export function publishRealtime(event: Events.DomainEvent): void {
  *  so durable (relayed) and ephemeral (inline) events both stream. */
 export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {
   return {
-    async dispatch(event: Events.DomainEvent): Promise<void> {
+    async dispatch(event: Events.DomainEvent, origin: unknown): Promise<void> {
       // A relayed delivery row streams its frame once per message, after its
       // listener succeeded: only the row the relay marks as the frame row.
       const { ${D.destinationKey}: destination, ${D.frameKey}: frame, ...plain } = event as Events.DomainEvent & {
@@ -543,12 +536,12 @@ export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher
         ${D.frameKey}?: boolean;
       };
       if (destination === undefined) {
-        publishRealtime(event);
-        await inner.dispatch(event);
+        publishRealtime(event, origin);
+        await inner.dispatch(event, origin);
         return;
       }
-      await inner.dispatch(event);
-      if (frame === true) publishRealtime(plain as Events.DomainEvent);
+      await inner.dispatch(event, origin);
+      if (frame === true) publishRealtime(plain as Events.DomainEvent, origin);
     },
   };
 }

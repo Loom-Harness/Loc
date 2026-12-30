@@ -130,7 +130,9 @@ describe("a consumer whose database is away", () => {
     await handler(envelope, true);
     expect(seen.map((e) => e.__streamed === true)).toEqual([false, true]);
     // The tee that writes the frame reads the mark.
-    expect(await file("host/realtime.ts")).toContain("__streamed !== true) publishRealtime(event)");
+    expect(await file("host/realtime.ts")).toContain(
+      "__streamed !== true) publishRealtime(event, origin)",
+    );
   });
 
   it("ships the kit's wait verbatim, and only with a broker", async () => {

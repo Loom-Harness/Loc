@@ -29,7 +29,9 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     expect(rt).toContain(
       'export const REALTIME_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
     );
-    expect(rt).toContain("export function publishRealtime(event: Events.DomainEvent): void {");
+    expect(rt).toContain(
+      "export function publishRealtime(event: Events.DomainEvent, _origin: unknown): void {",
+    );
     expect(rt).toContain("if (!REALTIME_EVENT_TYPES.has(event.type)) return;");
     expect(rt).toContain(
       "export function realtimeTee(inner: DomainEventDispatcher): DomainEventDispatcher {",
@@ -139,14 +141,11 @@ describe("realtime rooms — Hono (tenant-scoped delivery)", () => {
       'const TENANT_SCOPED_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced"]);',
     );
     expect(rt).toContain('OrderPlaced: ["order"],');
-    // The tenant room key comes from the ambient principal at publish and the
+    // The tenant room key comes from the event's origin at publish and the
     // verified principal at connect.
-    expect(rt).toContain('import { requestContext } from "../platform/obs/als";');
+    expect(rt).not.toContain("requestContext");
     expect(rt).toContain("const rooms = new Map<string, Set<Subscriber>>();");
-    expect(rt).toContain("function ambientTenant(): string | undefined {");
-    expect(rt).toContain(
-      "return orgOf(requestContext()?.currentUser as RoomPrincipal | undefined);",
-    );
+    expect(rt).toContain("const tenant = named((origin as EventOrigin | null)?.tenant);");
     // Publish routes tenant-scoped events to the emitter's room, never all.
     expect(rt).toContain("if (!TENANT_SCOPED_EVENT_TYPES.has(event.type)) {");
     expect(rt).toContain("const room = rooms.get(tenant);");

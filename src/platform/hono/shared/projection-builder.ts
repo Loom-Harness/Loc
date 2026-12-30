@@ -478,7 +478,7 @@ function emitProjectionTee(
     ...(consumed ? [`  opts: { propagateFailures?: boolean } = {},`] : []),
     `): ${TT.DomainEventDispatcher} {`,
     `  return {`,
-    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent, origin: unknown): Promise<void> {`,
     ...(consumed ? [`      let __failure: { err: unknown } | undefined;`] : []),
     ...(relayed
       ? [
@@ -493,7 +493,7 @@ function emitProjectionTee(
     out.push(`          break;`);
   }
   out.push(`      }`);
-  out.push(`      await inner.dispatch(event);`);
+  out.push(`      await inner.dispatch(event, origin);`);
   // Last, so one failing fold starves neither its siblings nor the reactors.
   if (consumed) {
     out.push(`      if (opts.propagateFailures && __failure) throw __failure.err;`);

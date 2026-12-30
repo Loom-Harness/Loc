@@ -195,7 +195,7 @@ The plan also decides:
 
 ```ts
 // host/channels.ts
-if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(event);
+if (!(await queue?.(event, envelope.id, origin))) await dispatcher.dispatch(event, origin);
 ```
 
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,

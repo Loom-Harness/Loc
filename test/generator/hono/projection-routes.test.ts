@@ -38,7 +38,7 @@ describe("hono projection runtime", () => {
     expect(p).toContain("export function projectionTee(");
     expect(p).toContain('case "OrderPlaced":');
     expect(p).toContain('case "OrderShipped":');
-    expect(p).toContain("await inner.dispatch(event);");
+    expect(p).toContain("await inner.dispatch(event, origin);");
   });
 
   it("emits list + by-key read routes", async () => {
