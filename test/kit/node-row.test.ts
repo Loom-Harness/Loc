@@ -554,18 +554,24 @@ describe("a row whose save failed or was undone", () => {
       expect(row.bal).toBe(8);
     }));
 
+  /** A read that has found `row` before `end` lets it answer. */
+  const slowRead = (work: Work<unknown>, row: Purse) => {
+    let end = () => {};
+    const until = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const read = work.run(async () => {
+      await until;
+      return asLoaded(work, row);
+    });
+    return { read, end };
+  };
+
   it("does not take back what a read under way during its save had found", () =>
     inTransaction(async (work) => {
       const row = asLoaded(work, new Purse());
       await put(work, row, 5);
-      let end = () => {};
-      const read = work.run(async () => {
-        const found = new Purse();
-        await new Promise<void>((resolve) => {
-          end = resolve;
-        });
-        return asLoaded(work, found);
-      });
+      const { read, end } = slowRead(work, new Purse());
       await save(work, row);
       end();
       expect(await read).toBe(row);
@@ -574,6 +580,21 @@ describe("a row whose save failed or was undone", () => {
       const stored = Object.assign(new Purse(), { bal: 7 });
       expect(await work.run(async () => asLoaded(work, stored))).toBe(row);
       expect(row.bal).toBe(7);
+    }));
+
+  it("is refused to a read that spans a good save and a failed one", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      const { read, end } = slowRead(work, new Purse());
+      await save(work, row);
+      await put(work, row, 1);
+      await save(work, row, failing).catch(() => undefined);
+      end();
+      await expect(read).rejects.toThrow("a read that began before the last save");
+      // One that starts now answers what the good save stored.
+      const stored = Object.assign(new Purse(), { bal: 5 });
+      expect(await work.run(async () => asLoaded(work, stored))).toBe(stored);
     }));
 
   it("is spent once its removal fails", () =>

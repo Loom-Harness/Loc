@@ -58,8 +58,8 @@ interface RowRecord {
   /** Why nobody can use the row any more: the act that failed partway through changing it,
    *  or the store that failed to write it, or whose write was undone. */
   spent?: string;
-  /** Whether a call that ran when the last write ended still does.  It may be a read that
-   *  found the row as it was before. */
+  /** Whether a call that ran when the last good write ended still does.  It may be a read
+   *  that found the row as it was before. */
   overlapped?: () => boolean;
   /** A store is writing the row.  A load still answers it: whether it is spent shows when
    *  the write has ended. */
@@ -208,11 +208,13 @@ export function asLoaded<Row extends object>(
   const alone = aside.has(work);
   const held = alone ? undefined : copyOf(body, row);
   const record = held && records.get(held);
-  // One an act left half changed is no longer of use, and "load it again" is the way on.
+  // What a read under way during a write found may be older than the copy.
+  const older = record?.overlapped?.() === true;
+  if (older && record?.spent !== undefined)
+    throw new UngatedRow(`a read that began before the last save of this row answers it as it was before: ${record.spent}`);
+  // A spent one is no longer of use, and "load it again" is the way on.
   if (held !== undefined && record !== undefined && record.spent === undefined) {
     const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");
-    // What a read under way during the write found may be older than the copy.
-    const older = record.overlapped?.() === true;
     if (settled && record.behind && !older) {
       Object.assign(held, row);
       record.behind = false;
@@ -379,12 +381,12 @@ async function written(row: object, write: Promise<void>): Promise<RowRecord> {
   const fresh = record.passed === "new";
   try {
     await write;
+    if (record.body !== undefined) record.overlapped = callsRunning(record.body);
   } catch (error) {
     lost(record, fresh);
     throw error;
   } finally {
     record.writing = false;
-    if (record.body !== undefined) record.overlapped = callsRunning(record.body);
   }
   return record;
 }
