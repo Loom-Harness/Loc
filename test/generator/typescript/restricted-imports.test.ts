@@ -183,8 +183,10 @@ describe("a module that is handed its caller", () => {
   ])("%s does not ask the frame", (file) => {
     for (const line of [
       'import { requestContext } from "~/platform/obs/als";',
+      'import { requestContextStore } from "~/platform/obs/als";',
       'import { requireCurrentUser } from "~/platform/auth/middleware";',
       'import { currentEventOrigin } from "~/platform/auth/middleware";',
+      'import { raisedOrigin } from "~/platform/auth/middleware";',
     ])
       expect(write(file, line), line).toThrow(/only shrinks/);
   });

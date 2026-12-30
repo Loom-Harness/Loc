@@ -271,13 +271,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // Who the caller is stands on the `work`.  The frame may name somebody else.
     from: (module) => `~/${module}` === obsModule("als"),
-    names: ["requestContext"],
+    names: ["requestContext", "requestContextStore"],
     only: ["ambientReader", "auth", "obs", "bridge"],
     why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["requireCurrentUser", "currentEventOrigin"],
+    names: ["requireCurrentUser", "currentEventOrigin", "raisedOrigin"],
     only: ["ambientReader", "bridge"],
     why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
   },
