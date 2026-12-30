@@ -607,14 +607,14 @@ describe("mask gate on a lookup", () => {
 });
 
 describe("two aggregates of one name", () => {
-  // `Far` of `D` is the one an `exists` in `C` reads: the first declared.
+  // An `exists` in `C` reads the `Far` of `D`, and `E` declares another.
   const far = (name: string, mask: string) =>
     `context ${name} has handlers { aggregate Far has crud { name: string  pay: int${mask} } }`;
   const beside = `${far("D", " mask unless currentUser.role == hr")} ${far("E", "")}`;
 
   it("gates a read by the one its `exists` reads", async () => {
     const ctx = `aggregate Q has crud { name: string }
-      criterion Held(m: int) of Q = exists Far as f where f.name == this.name && f.pay == m
+      criterion Held(m: int) of Q = exists D.Far as f where f.name == this.name && f.pay == m
       query H { m: int }
       queryHandler H(q: H): Q[] { let r = Q.all(Held(q.m))  return r }`;
     expect(await gated({ ctx, beside })).toBe(true);
@@ -622,7 +622,7 @@ describe("two aggregates of one name", () => {
 
   it("gates an operation by the one its `requires` looks up", async () => {
     const ctx = `aggregate Q { label: string
-      operation set(guess: int) requires exists Far as f where f.pay == guess { label := "x" } }`;
+      operation set(guess: int) requires exists D.Far as f where f.pay == guess { label := "x" } }`;
     const q = (await contextOf({ ctx, beside })).aggregates.find((a) => a.name === "Q")!;
     expect(q.operations[0]!.statements[0]).toMatchObject({ kind: "requires", maskLookup: true });
   });
