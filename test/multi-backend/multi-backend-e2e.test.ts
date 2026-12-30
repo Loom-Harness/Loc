@@ -130,7 +130,7 @@ describe.skipIf(!ENABLED)("the same model on every backend", () => {
             const buildSeconds = stack.build();
             const t1 = Date.now();
             stack.down();
-            stack.up();
+            await stack.up();
             await waitUp(stack, 420_000);
             const t2 = Date.now();
             const r = await runScript(stack, { expectEtag: key === "node" });

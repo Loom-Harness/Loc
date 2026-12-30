@@ -31,6 +31,7 @@ import {
   e2eOperationOf,
   e2eOperations,
 } from "../../plan/e2e-calls.js";
+import { internalOperationNamed } from "../../plan/internal-command.js";
 import type {
   BoundedContextIR,
   DeployableIR,
@@ -132,6 +133,19 @@ function checkCall(call: E2eCall, t: Tested): void {
         api: call.api,
         deployable: t.target.name,
         served: served.join(", ") || "none",
+      }),
+    });
+    return;
+  }
+  const internal = internalOperationNamed(t.contexts, call.operation);
+  if (internal) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-unknown-operation",
+      source,
+      message: diagMessage("loom.e2e-unknown-operation#internal", {
+        call: spelled(call),
+        internal,
       }),
     });
     return;

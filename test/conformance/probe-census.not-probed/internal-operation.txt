@@ -1,0 +1,3 @@
+d: concurrency on GET /api/receipts/{id} :: no create operation for Receipt, so the gate cannot seed one
+d: concurrency on POST /api/receipts/{id}/drop :: no create operation for Receipt, so the gate cannot seed one
+d: requires on POST /api/orders/pay-now :: no claim values satisfy currentUser.isSystem

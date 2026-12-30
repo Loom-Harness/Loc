@@ -73,6 +73,7 @@ system PerTenantJob {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
     let before = BooksApi.listClosings().total
     advance 25h
+    settle
     expect(BooksApi.listClosings().total).toBe(before + 1)
     as { id: "gus", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk", permissions: [] }
     expect(BooksApi.listClosings().total).toBe(1)

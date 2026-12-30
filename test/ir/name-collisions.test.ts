@@ -397,6 +397,42 @@ system S {
     expect(ds.map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual(["aggregate 'Deal'"]);
   });
 
+  // A fold's row type, its file and its handlers all have the projection's name.
+  const folds = (first: string, second: string, handlers: string) => {
+    const context = (name: string, agg: string, event: string, fold: string) => `
+    context ${name} ${handlers} {
+      aggregate ${agg} is optimisticallyConcurrent has crud {
+        code: string
+        operation touch() { emit ${event} { row: id, code: code } }
+      }
+      ${handlers ? "" : `response ${agg}Response { code: string  rowVersion: int }`}
+      event ${event} { row: ${agg} id, code: string }
+      projection ${fold} key: ref { ref: ${agg} id  code: string?  on(e: ${event}) by e.row { code := e.code } }
+    }`;
+    return `
+system S {
+  subdomain D {${context("Sales", "Order", "Placed", first)}${context("Stock", "Item", "Moved", second)}
+  }
+  ${handlers ? "api A has routes(of: D)" : ""}
+  storage pg { type: postgres }
+  resource s { for: Sales, kind: state, use: pg }
+  resource b { for: Stock, kind: state, use: pg }
+  deployable d { platform: node  contexts: [Sales, Stock]  serves: ${handlers ? "A" : "none"}  dataSources: [s, b]  port: 8080 }
+}
+language Domain { term Order { plural: Orders } term Item { plural: Items } term Seen { plural: Seens } term Viewed { plural: Vieweds } }`;
+  };
+  it.each([
+    "",
+    "has handlers",
+  ])("refuses two projections of one name once (%s)", async (handlers) => {
+    const names = (ds: { code?: string; message: string }[]) =>
+      codes(ds).map((d) => d.message.split(" ").slice(0, 5).join(" "));
+    expect(names(await irDiagnostics(folds("Seen", "Seen", handlers)))).toEqual([
+      "projection 'Seen' in context 'Stock'",
+    ]);
+    expect(names(await irDiagnostics(folds("Seen", "Viewed", handlers)))).toEqual([]);
+  });
+
   it("is a refusal, not a crash: generation never reaches the emitters", async () => {
     await expect(
       generateSystemFiles(twoContexts("payload Ping { b: int }", "dotnet")),
