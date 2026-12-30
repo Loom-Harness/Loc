@@ -1170,9 +1170,9 @@ describe("mikroorm — persist-time audit stamping", () => {
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         stamped createdAt: datetime
-        createdBy:  guid
+        stamped createdBy: guid
         stamped updatedAt: datetime
-        updatedBy:  guid
+        stamped updatedBy: guid
       }
     }
   }

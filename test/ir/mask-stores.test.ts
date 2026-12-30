@@ -120,7 +120,12 @@ describe("a masked value left where its mask does not follow is refused", () => 
       "",
       "contains slips: Slip[]  entity Slip { net: int }  operation go() { slips += Slip { net: pay } }",
     ],
-    ["a stamp", "Emp.last", "", "stamped last: int = 0  stamp onUpdate { last := pay }"],
+    [
+      "a stamp",
+      "Emp.last",
+      "",
+      "stamped last: int  stamp onCreate { last := 0 }  stamp onUpdate { last := pay }",
+    ],
     ["a create", "Note.amount", flow(`${LOAD} let m = Note.create(amount: e.pay, kept: 0)`), ""],
     ["another aggregate's operation", "Note.amount", flow(`${LOAD} n.amend(e.pay)`), ""],
     [
