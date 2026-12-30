@@ -71,7 +71,7 @@ const codes = async (o: Parameters<typeof source>[0]): Promise<string[]> =>
 describe("a form over a hand-written command", () => {
   it("prefills by name and type, never an internal field", async () => {
     expect(await seedOf("OperationForm { A.adjust(id: id) }")).toBe(
-      '{ id: given.id, code: record.code, salary: record.salary == null ? undefined : record.salary, secretNote: undefined, due: record.due }',
+      "{ id: given.id, code: record.code, salary: record.salary == null ? undefined : record.salary, secretNote: undefined, due: record.due }",
     );
   });
 

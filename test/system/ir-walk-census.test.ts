@@ -819,7 +819,6 @@ const WAIVERS: Record<string, Waiver> = {
   "src/generator/_frontend/form-helpers.ts#probe": TYPE_PREDICATE,
   "src/generator/_frontend/form-spec.ts#formFieldKindOf": TYPE_POSITION,
   "src/generator/_frontend/form-spec.ts#formFieldKindOf$2": TYPE_POSITION,
-  "src/ir/util/same-value-type.ts#sameValueType": TYPE_PREDICATE,
   "src/generator/_frontend/page-objects-builder.ts#fillBlock": TYPE_POSITION,
   "src/generator/_frontend/value-equals.ts#typeContainsValueObject": TYPE_PREDICATE,
   "src/generator/_frontend/workflows-module.ts#ensure": TYPE_IMPORT_COLLECTOR,
