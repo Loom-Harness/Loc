@@ -24,16 +24,16 @@ import { modelContents } from "./model-contents.js";
 const homeOf = (n: AstNode): string | undefined =>
   AstUtils.getContainerOfType(n, isBoundedContext)?.name;
 
-/** What to say of the bare `name` when `declared`, what it may mean, stands in more
- *  than one context. */
-export function ambiguity(name: string, declared: readonly AstNode[]): string | undefined {
+/** The contexts of `declared`, what the bare `name` may mean, and the spelling of each,
+ *  when there is more than one. */
+export function ambiguity(name: string, declared: readonly AstNode[]) {
   const contexts = [...new Set(declared.flatMap((d) => homeOf(d) ?? []))];
   if (contexts.length < 2) return undefined;
-  return diagMessage("loom.ambiguous-name", {
+  return {
     name,
     contexts: contexts.map((c) => `'${c}'`).join(", "),
     spellings: contexts.map((c) => `\`${c}.${name}\``).join(" or "),
-  });
+  };
 }
 
 /** Refuse the bare `name` at `at` when `declared`, what it may mean, stands in more
@@ -44,9 +44,9 @@ export function refuseAmbiguous(
   at: { readonly node: AstNode; readonly property: string },
   accept: ValidationAcceptor,
 ): boolean {
-  const message = ambiguity(name, declared);
-  if (message === undefined) return false;
-  accept("error", message, {
+  const several = ambiguity(name, declared);
+  if (!several) return false;
+  accept("error", diagMessage("loom.ambiguous-name", several), {
     node: at.node,
     property: at.property as never,
     code: "loom.ambiguous-name",

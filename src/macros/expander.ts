@@ -2013,12 +2013,12 @@ export function collectUnresolvedMacroRefs(
     const targets = resolveRef(inv, kind, name, contextOfCall(call, inv));
     const [target, another] = targets;
     if (another) {
-      const message = ambiguity(name, targets);
-      if (message)
+      const several = ambiguity(name, targets);
+      if (several)
         record({
           severity: "error",
           code: "loom.ambiguous-name",
-          message,
+          message: diagMessage("loom.ambiguous-name", several),
           node: arg,
           property: "value",
         });
