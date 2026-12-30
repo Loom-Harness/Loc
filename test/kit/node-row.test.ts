@@ -506,14 +506,25 @@ describe("a row whose save failed or was undone", () => {
     throw new Error("stale");
   };
   const undone = "its write failed or was undone: load it again to change it";
-  /** Nothing takes `row`, and a load answers the database's. */
-  const isSpent = async (work: Work<unknown>, row: Purse): Promise<void> => {
-    expect(() => put(work, row, 1)).toThrow(undone);
-    await expect(save(work, row)).rejects.toThrow(undone);
-    const again = asLoaded(work, new Purse());
-    await put(work, again, 5);
-    await save(work, again);
-    expect(again.bal).toBe(5);
+  const refusal = (run: () => Promise<void>): Promise<string> =>
+    (async () => run())().then(
+      () => "none",
+      (error: Error) => error.message,
+    );
+  /** What an act on `row` and a save of it end in, and what the row holds once it is loaded
+   *  again, changed and saved. */
+  const goingOnWith = async (work: Work<unknown>, row: Purse) => {
+    const act = await refusal(() => put(work, row, 1));
+    const again = await refusal(() => save(work, row));
+    const loaded = asLoaded(work, new Purse());
+    await put(work, loaded, 5);
+    await save(work, loaded);
+    return { act, save: again, bal: loaded.bal };
+  };
+  const spent = {
+    act: expect.stringContaining(undone),
+    save: expect.stringContaining(undone),
+    bal: 5,
   };
 
   it("is spent once the savepoint around its save is rolled back", () =>
@@ -528,7 +539,7 @@ describe("a row whose save failed or was undone", () => {
           throw new Error("the other row is stale");
         })
         .catch(() => undefined);
-      await isSpent(work, row);
+      expect(await goingOnWith(work, row)).toEqual(spent);
     }));
 
   it("is spent once the save itself fails", () =>
@@ -536,7 +547,7 @@ describe("a row whose save failed or was undone", () => {
       const row = asLoaded(work, new Purse());
       await put(work, row, 5);
       await save(work, row, failing).catch(() => undefined);
-      await isSpent(work, row);
+      expect(await goingOnWith(work, row)).toEqual(spent);
     }));
 
   it("is what a load answers while it is written, and takes no act until that has ended", () =>
