@@ -549,8 +549,8 @@ function checkWorkflowCreateReturn(c: WorkflowCreateDecl, accept: ValidationAcce
         diagMessage("loom.workflow-return-type-mismatch", {
           workflow: wfName,
           create: label,
-          actual: typeToString(bad.type),
-          declared: typeToString(declared),
+          actual: typeToString(bad.type, declared),
+          declared: typeToString(declared, bad.type),
           branch: bad.branch,
         }),
         { node: ret, property: "value", code: "loom.workflow-return-type-mismatch" },

@@ -332,8 +332,8 @@ function checkField(
     diagMessage("loom.construction-field-type", {
       name,
       type: owner,
-      expected: typeToString(expected),
-      actual: typeToString(bad.type),
+      expected: typeToString(expected, bad.type),
+      actual: typeToString(bad.type, expected),
       branch: bad.branch,
     }),
     { node: field, property: "value", code: "loom.construction-field-type" },
@@ -630,8 +630,8 @@ function checkEmit(stmt: EmitStmt, env: Env, accept: ValidationAcceptor): void {
         "error",
         diagMessage("loom.emit-field-type", {
           name: f.name,
-          expected: typeToString(expected),
-          actual: typeToString(bad.type),
+          expected: typeToString(expected, bad.type),
+          actual: typeToString(bad.type, expected),
           branch: bad.branch,
         }),
         { node: f, property: "value", code: "loom.emit-field-type" },
@@ -770,8 +770,8 @@ function checkAssignment(
       accept(
         "error",
         diagMessage("loom.assign-type-mismatch", {
-          actual: typeToString(bad.type),
-          expected: typeToString(target),
+          actual: typeToString(bad.type, target),
+          expected: typeToString(target, bad.type),
           branch: bad.branch,
         }),
         { node: stmt, property: "value", code: "loom.assign-type-mismatch" },
@@ -794,8 +794,8 @@ function checkAssignment(
         "error",
         diagMessage("loom.operator-operand-mismatch", {
           op: stmt.op,
-          left: typeToString(target),
-          right: typeToString(added),
+          left: typeToString(target, added),
+          right: typeToString(added, target),
           hint: "",
         }),
         { node: stmt, property: "value", code: "loom.operator-operand-mismatch" },
@@ -811,8 +811,8 @@ function checkAssignment(
       "error",
       diagMessage("loom.collection-mutation-element-type", {
         verb: stmt.op === "+=" ? "add" : "remove",
-        actual: typeToString(bad.type),
-        element: typeToString(target.element),
+        actual: typeToString(bad.type, target.element),
+        element: typeToString(target.element, bad.type),
         branch: bad.branch,
       }),
       { node: stmt, property: "value", code: "loom.collection-mutation-element-type" },
@@ -930,8 +930,8 @@ function checkStateInit(
       "error",
       diagMessage("loom.property-default-type-mismatch", {
         name: field.name,
-        actual: typeToString(bad.type),
-        declared: typeToString(declared),
+        actual: typeToString(bad.type, declared),
+        declared: typeToString(declared, bad.type),
         branch: bad.branch,
       }),
       { node: field, property: "init", code: "loom.property-default-type-mismatch" },
@@ -1012,8 +1012,8 @@ function checkProjectionSelects(p: Projection, accept: ValidationAcceptor): void
         diagMessage("loom.projection-select-type", {
           projection: p.name,
           field: s.field,
-          declared: typeToString(declared),
-          actual: typeToString(bad.type),
+          declared: typeToString(declared, bad.type),
+          actual: typeToString(bad.type, declared),
           branch: bad.branch,
         }),
         { node: s, property: "expr", code: "loom.projection-select-type" },
@@ -1208,8 +1208,8 @@ function checkArgType(
     diagMessage("loom.call-arg-type", {
       i: i + 1,
       label,
-      expected: typeToString(expected),
-      actual: typeToString(bad.type),
+      expected: typeToString(expected, bad.type),
+      actual: typeToString(bad.type, expected),
       branch: bad.branch,
     }),
     { node: arg, code: "loom.call-arg-type" },

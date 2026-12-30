@@ -584,8 +584,8 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
             diagMessage("loom.component-prop-type", {
               name: param.name,
               label,
-              expected: typeToString(expected),
-              actual: typeToString(handler),
+              expected: typeToString(expected, handler),
+              actual: typeToString(handler, expected),
             }),
             { node: arg.node, property: "value", code: "loom.component-prop-type" },
           );
@@ -603,8 +603,8 @@ export function checkComponentPropTypes(model: Model, accept: ValidationAcceptor
           diagMessage("loom.component-prop-type", {
             name: param.name,
             label,
-            expected: typeToString(expected),
-            actual: typeToString(bad.type),
+            expected: typeToString(expected, bad.type),
+            actual: typeToString(bad.type, expected),
             branch: bad.branch,
           }),
           { node: arg.node, property: "value", code: "loom.component-prop-type" },

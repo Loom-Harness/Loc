@@ -1,0 +1,12 @@
+system DefaultNoUser {
+  user { id: string }
+  subdomain D {
+    context Work has handlers {
+      event Closed { note: string }
+      aggregate Note has crud { owner: string = currentUser.id  text: string }
+      command AddNote { text: string }
+      commandHandler AddNote(c: AddNote) { let n = Note.create(text: c.text) }
+      workflow follow { on(e: Closed) { send AddNote { text: e.note } } }
+    }
+  }
+}

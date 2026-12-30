@@ -1029,6 +1029,7 @@ stored parts become:
 | a declared rename (`migration "…" { Job.spare -> reserve }`) | the clause's rows take the new name |
 | another entity contains the part too | adds its key column; the first one becomes optional |
 | a clause, or an owner, is gone | refused; `--allow-destructive` deletes its parts |
+| a list becomes a single part (`contains quote: Quote[]` → `Quote?`) | builds the unique index that allows one, and deletes nothing: an owner with two stored parts fails it, and the generation is not applied. `loom.migration-unique-on-existing-table` announces it, with a `sql before` step that keeps one part of each owner |
 
 A clause renamed without the declaration looks like one that is gone, and is
 refused for the same reason. A step names a clause of the aggregate; a clause
