@@ -5,8 +5,10 @@
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
+  type Api,
   isAggregate,
   isArea,
+  isCreate,
   isPage,
   isProjection,
   isProperty,
@@ -64,6 +66,7 @@ import {
   instanceReadTargets,
   isCorrelationCandidate,
   queryProjectionReadTargets,
+  replacedWrites,
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
@@ -79,7 +82,7 @@ import { cloneGateInliningPolicies } from "./_policy-inline.js";
 export function areaForAggregate(
   agg: Aggregate,
   ui: Ui,
-  api: string,
+  api: Api,
   facts: MacroFacts | undefined,
 ): Area {
   return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
@@ -123,9 +126,13 @@ function isTenantRegistry(agg: Aggregate): boolean {
   return subdomain.tenancies.some((t) => t.registry.$refText === agg.name);
 }
 
-/** `api` is the api the pages read through (`pages(of: [SalesApi])`): the list
- *  and the record are read as that api's operations. */
-export function pagesForAggregate(agg: Aggregate, ui: Ui, api: string, facts?: MacroFacts): Page[] {
+/** `from` is the api the pages read through (`pages(of: [SalesApi])`): the list
+ *  and the record are read as that api's operations, and a write whose route its
+ *  author gave to a command of their own gets no form. */
+export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: MacroFacts): Page[] {
+  const api = from.name;
+  const replaced = replacedWrites(from, agg);
+  const creates = ![...replaced].some(isCreate);
   const pagedHistory = historyPages(agg, facts?.servedLive);
   const stepHistory = (name: string, op: "+" | "-") => ({
     name,
@@ -154,6 +161,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, api: string, facts?: M
       body: scaffoldList(aggName, list.columns, links, {
         api,
         paged: aggregateHasPagedFindAll(agg),
+        creates,
         label: list.label,
       }),
       // The interactive-table sort/page state (M-T1.1):
@@ -173,15 +181,19 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, api: string, facts?: M
         label: modelTextExpr("plural", [aggName]),
       },
     }),
-    page({
-      name: "New",
-      route: `/${pluralSnake}/new`,
-      body: scaffoldNewForm(aggName, links, {
-        api,
-        registry: isTenantRegistry(agg),
-      }),
-      menu: { hidden: boolLit(true) },
-    }),
+    ...(creates
+      ? [
+          page({
+            name: "New",
+            route: `/${pluralSnake}/new`,
+            body: scaffoldNewForm(aggName, links, {
+              api,
+              registry: isTenantRegistry(agg),
+            }),
+            menu: { hidden: boolLit(true) },
+          }),
+        ]
+      : []),
     page({
       name: "Detail",
       route: `/${pluralSnake}/:id`,
@@ -196,6 +208,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, api: string, facts?: M
         ...scaffoldDetailsParts(agg, links, {
           api,
           withWrites: true,
+          replaced,
           pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },

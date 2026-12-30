@@ -58,7 +58,7 @@ import {
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
 import { hydrateRootExpr } from "../repository-find-builder.js";
-import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
+import { hydrateEntityExpr, nestedLocal, storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
@@ -328,26 +328,26 @@ function nestedContainMikroLoads(
     const ncPart = partForContainment(agg, nc);
     if (!ncPart) return [];
     const ncRow = partRow(ncPart.name);
-    const rowsLocal = `${storedLocal(nc.name)}Rows`;
+    const rowsLocal = `${nestedLocal(agg, part, nc)}Rows`;
     const out = [
       `${indent}const ${rowsLocal} = ${rowsVar}.length === 0 ? [] : await ${emVar}.find(${ncRow}, { parentId: { $in: ${rowsVar}.map((r) => r.id) } }, { orderBy: { parentId: "asc", id: "asc" } });`,
       ...nestedContainMikroLoads(ncPart, rowsLocal, emVar, indent, agg, ctx),
     ];
     if (nc.collection) {
       out.push(
-        `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}[]>();`,
+        `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}[]>();`,
         `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  const list = ${storedLocal(nc.name)}ByParent.get(r.parentId) ?? [];`,
+        `${indent}  const list = ${nestedLocal(agg, part, nc)}ByParent.get(r.parentId) ?? [];`,
         `${indent}  list.push(${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
-        `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, list);`,
+        `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, list);`,
         `${indent}}`,
       );
     } else {
       out.push(
-        `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}>();`,
+        `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}>();`,
         `${indent}for (const r of ${rowsLocal}) {`,
-        `${indent}  if (${storedLocal(nc.name)}ByParent.has(r.parentId)) continue;`,
-        `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, ${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
+        `${indent}  if (${nestedLocal(agg, part, nc)}ByParent.has(r.parentId)) continue;`,
+        `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, ${mikroHydrateEntity(ncPart, "r", agg, ctx)});`,
         `${indent}}`,
       );
     }

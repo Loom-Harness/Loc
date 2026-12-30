@@ -56,6 +56,7 @@ import {
   hydrateEntityExpr,
   hydrateRootExpr,
   hydrateRootForFindAllExpr,
+  nestedLocal,
   partValueCollectionMap,
   storedLocal,
   valueCollectionElementExpr,
@@ -275,7 +276,7 @@ function nestedContainLoads(
       const ncPart = agg.parts.find((p) => p.name === nc.partName);
       if (!ncPart) return [];
       const ncTable = tsTableConst(ncPart.name);
-      const rowsLocal = `${storedLocal(nc.name)}Rows`;
+      const rowsLocal = `${nestedLocal(agg, part, nc)}Rows`;
       const out = [
         `${indent}const ${rowsLocal} = ${partRowsQuery(nc, ncTable, dbExpr, `${T.inArray}(${T.schema}.${ncTable}.parentId, ${rowsVar}.map((r) => r.id))`)};`,
         // Recurse deeper before grouping THIS level.
@@ -283,19 +284,19 @@ function nestedContainLoads(
       ];
       if (nc.collection) {
         out.push(
-          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}[]>();`,
+          `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}[]>();`,
           `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  const list = ${storedLocal(nc.name)}ByParent.get(r.parentId) ?? [];`,
+          `${indent}  const list = ${nestedLocal(agg, part, nc)}ByParent.get(r.parentId) ?? [];`,
           `${indent}  list.push(${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
-          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, list);`,
+          `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, list);`,
           `${indent}}`,
         );
       } else {
         out.push(
-          `${indent}const ${storedLocal(nc.name)}ByParent = new Map<string, ${ncPart.name}>();`,
+          `${indent}const ${nestedLocal(agg, part, nc)}ByParent = new Map<string, ${ncPart.name}>();`,
           `${indent}for (const r of ${rowsLocal}) {`,
-          `${indent}  if (${storedLocal(nc.name)}ByParent.has(r.parentId)) continue;`,
-          `${indent}  ${storedLocal(nc.name)}ByParent.set(r.parentId, ${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
+          `${indent}  if (${nestedLocal(agg, part, nc)}ByParent.has(r.parentId)) continue;`,
+          `${indent}  ${nestedLocal(agg, part, nc)}ByParent.set(r.parentId, ${hydrateEntityExpr(ncPart, "r", agg, ctx)});`,
           `${indent}}`,
         );
       }

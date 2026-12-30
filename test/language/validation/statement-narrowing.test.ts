@@ -33,6 +33,22 @@ const NULLABLE = "loom.nullable-receiver";
 describe("statement narrowing — admitted", () => {
   it.each([
     [
+      "a call before the test in the same condition",
+      "private operation wipe(): bool { note := null  return true } operation a() { if wipe() && note != null { name := note.trim() } }",
+    ],
+    [
+      "a test repeated after the call",
+      "private operation wipe(): bool { note := null  return true } operation a() { if note != null && wipe() && note != null { name := note.trim() } }",
+    ],
+    [
+      "a parameter, which no operation changes",
+      "private operation wipe(): bool { note := null  return true } operation a(o: string?) { if o != null && wipe() { name := o.trim() } }",
+    ],
+    [
+      "a pure call after the test",
+      'function ok(): bool = name != "" operation a() { if note != null && ok() { name := note.trim() } }',
+    ],
+    [
       "an `if != null` block, param",
       "operation a(o: string?) { if o != null { name := o.trim() } }",
     ],
@@ -114,6 +130,26 @@ describe("statement narrowing — refused", () => {
       "operation a() { if note != null { touch()  name := note.trim() } }",
     ],
     [
+      "an operation call after the test in an `if`",
+      "private operation wipe(): bool { note := null  return true } operation a() { if note != null && wipe() { name := note.trim() } }",
+    ],
+    [
+      "an operation call after the test in a `precondition`",
+      "private operation wipe(): bool { note := null  return true } operation a() { precondition note != null && wipe()  name := note.trim() }",
+    ],
+    [
+      "an operation call after the test in an early return",
+      "private operation wipe(): bool { note := null  return true } operation a(): int { if note == null || !wipe() { return 1 }  name := note.trim()  return 2 }",
+    ],
+    [
+      "an operation call after the test in a nested chain",
+      'private operation wipe(): bool { note := null  return true } operation a() { if (note != null && wipe()) && name != "" { name := note.trim() } }',
+    ],
+    [
+      "an operation call after the test in a `? :`",
+      'private operation wipe(): bool { note := null  return true } operation a() { name := (note != null && wipe()) ? note.trim() : "" }',
+    ],
+    [
       "an `if == null` guard that does not return",
       'operation a() { if note == null { name := "" }  name := note.trim() }',
     ],
@@ -136,6 +172,7 @@ describe("a null test that ended says why, and what to write", () => {
           contains box: Box?
           contains box2: Box2
           operation touch() { note := null }
+          operation wiped(): bool { note := null  return true }
         }
         private operation prune() { lines := lines.where(l => l.qty > 0) }
         private operation take(s: string) { name := s }
@@ -152,6 +189,13 @@ describe("a null test that ended says why, and what to write", () => {
 
   it.each([
     ["a result", "if l.note != null { prune()  return l.note }", "l.note", "prune()", "note"],
+    [
+      "a call in the condition",
+      "if l.note != null && l.wiped() { return l.note }",
+      "l.note",
+      "l.wiped()",
+      "note",
+    ],
     [
       "an assignment",
       "if l.note != null { l.touch()  name := l.note }",

@@ -179,7 +179,7 @@ export function portKitSource(): string {
     `}`,
     "",
     `/** \`upstreamCall\` without the limit, for a file's bytes: how long they take`,
-    ` *  depends on the file. */`,
+    ` *  depends on the file.  The client that moves them ends a silent store's call. */`,
     `export async function upstreamTransfer<T>(port: string, op: string, run: () => Promise<T>): Promise<T> {`,
     `  try {`,
     `    return await run();`,

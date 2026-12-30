@@ -31,7 +31,12 @@ import type {
   ValueObject,
   Workflow,
 } from "../../../language/generated/ast.js";
-import { isEnumDecl, isPayloadDecl, isValueObject } from "../../../language/generated/ast.js";
+import {
+  isDestroy,
+  isEnumDecl,
+  isPayloadDecl,
+  isValueObject,
+} from "../../../language/generated/ast.js";
 import { hasWrittenPermissionQuery } from "../../../language/op-gate-params.js";
 import { serverSortable } from "../../../language/server-sortable.js";
 import { aggregateServesHistory } from "../../../util/audit-ast.js";
@@ -208,12 +213,19 @@ function softDeletes(agg: Aggregate): boolean {
   return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
 }
 
+/** The operations a Detail page offers a form for. */
+function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operation[] {
+  return agg.members.filter(
+    (m): m is Operation => m.$type === "Operation" && !m.private && !replaced.has(m),
+  );
+}
+
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
  *  `Group(Modal × N)`, one Modal per public operation, each holding an
  *  `OperationForm(<Api>.<operation>)` and triggered by a button (the
  *  first operation's button is primary, the rest secondary).  No public
  *  operations ⇒ an empty `Group()`.
- *  public = the aggregate's non-`private` operations.
+ *  public = the aggregate's non-`private` operations that the api routes.
  *
  *  ONE operation shape breaks out of the modal: a soft delete.  Once it
  *  succeeds the row is behind the capability's read filter, so the Detail page
@@ -229,11 +241,11 @@ export function scaffoldOperations(
   /** The api the page writes through (`pages(of: [SalesApi])`): each form names
    *  the api's operation (`OperationForm { SalesApi.shipOrder }`). */
   api: string,
+  /** Writes the api routes to a record of the author's: they get no form. */
+  replaced: ReadonlySet<AstNode> = new Set(),
 ): Expression {
   const slug = routeSegmentFor(agg.name);
-  const publicOps = agg.members.filter(
-    (m): m is Operation => m.$type === "Operation" && !m.private,
-  );
+  const publicOps = formOperations(agg, replaced);
   if (publicOps.length === 0) return callExpr("Group", []);
   const opForm = (op: Operation): Expression =>
     callExpr("OperationForm", [
@@ -873,6 +885,8 @@ export function scaffoldDetailsParts(
     api: string;
     /** Offer the aggregate's operations and its hard delete. */
     withWrites?: boolean;
+    /** The writes whose route the api's author gave away (`replacedWrites`). */
+    replaced?: ReadonlySet<AstNode>;
     /** The api's history route answers a page (`historyPages`): the History
      *  section reads one page and steps through them. */
     pagedHistory?: boolean;
@@ -887,13 +901,16 @@ export function scaffoldDetailsParts(
   // Operation modals render INSIDE the `data` lambda (below the record card, only
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
-  const hasPublicOps = agg.members.some((m) => m.$type === "Operation" && !m.private);
+  const replaced = opts.replaced ?? new Set<AstNode>();
+  const hasPublicOps = formOperations(agg, replaced).length > 0;
   const dataExtras: Expression[] = [...related];
-  if (opts.withWrites && hasPublicOps) dataExtras.push(scaffoldOperations(agg, cellVar, opts.api));
+  if (opts.withWrites && hasPublicOps)
+    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced));
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
   // aggregate already offers its delete as an operation above, and a second
   // button that destroys the row for good would sit beside it.
-  if (opts.withWrites && hasCanonicalDestroy(agg) && !softDeletes(agg))
+  const destroys = hasCanonicalDestroy(agg) && ![...replaced].some(isDestroy);
+  if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
         { value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name))) },
@@ -1697,6 +1714,8 @@ export function scaffoldList(
      *  read as `SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
     api: string;
     paged?: boolean;
+    /** The ui has the page that creates a row; default yes. */
+    creates?: boolean;
     /** The column that names each row and links to its Detail page, in place
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
@@ -1876,13 +1895,17 @@ export function scaffoldList(
             { name: "level", value: intLit(2) },
           ]),
         },
-        {
-          value: callExpr("Button", [
-            { value: stringLit(`New ${singular}`) },
-            links.to([plural(aggName), "New"]),
-            { name: "testid", value: stringLit(`${slug}-list-create`) },
-          ]),
-        },
+        ...((opts.creates ?? true)
+          ? [
+              {
+                value: callExpr("Button", [
+                  { value: stringLit(`New ${singular}`) },
+                  links.to([plural(aggName), "New"]),
+                  { name: "testid", value: stringLit(`${slug}-list-create`) },
+                ]),
+              },
+            ]
+          : []),
       ]),
     },
     { value: makeQueryView(listRead, serverPagedAll) },

@@ -10,7 +10,9 @@
 //   3. every row carries its subtype's `type` tag and that subtype's own fields;
 //   4. the order is ONE global `id` order across subtypes and a page window is
 //      cut from it — a reader that concatenated the subtypes' reads would
-//      answer each subtype's rows as a block.
+//      answer each subtype's rows as a block;
+//   5. a page of a TPC base loads its own rows alone, not every row of every
+//      subtype (counted on PGlite, where the queries pass through this process).
 //
 // The emitted DSL `test e2e` cannot express this: an abstract base has no
 // `api.<bases>` accessor.
@@ -92,13 +94,34 @@ import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 
+/** \`client\`, noting in \`full\` how many rows of more than one column each query answers. */
+const counted = (client, full) => new Proxy(client, {
+  get(target, key) {
+    const value = target[key];
+    if (key === "query") return async (...args) => {
+      const answer = await target.query(...args);
+      if (answer.fields.length > 1) full.push(answer.rows.length);
+      return answer;
+    };
+    if (key === "transaction") return (body) => target.transaction((tx) => body(counted(tx, full)));
+    return typeof value === "function" ? value.bind(target) : value;
+  },
+});
+
 export async function boot() {
   const pglite = new PGlite();
-  const db = drizzle(pglite, { schema });
+  const full = [];
+  const db = drizzle(counted(pglite, full), { schema });
   ${applyMigrationsStmt(deplDir)}
   const app = createApp(db);
   const dispatch = (path, init) => app.fetch(new Request("http://x" + path, init));
-  return { dispatch, close: async () => pglite.close?.() };
+  /** The whole rows the requests \`body\` makes load. */
+  const rowsLoaded = async (body) => {
+    full.length = 0;
+    await body();
+    return full.reduce((sum, n) => sum + n, 0);
+  };
+  return { dispatch, rowsLoaded, close: async () => pglite.close?.() };
 }
 `;
   }
@@ -218,7 +241,7 @@ async function assertBaseRead(dispatch, layout, path, seeded, ownField) {
 }
 
 /** Every assertion, against one booted backend. */
-async function scenario(dispatch) {
+async function scenario(dispatch, rowsLoaded) {
   // TPH.  `capacity > 0` is the BASE's filter; `doors > 0` is Car's and
   // `payloadKg < 10000` is Truck's.  `truck-heavy` would pass Car's filter
   // and `car-doorless` Truck's — each must be judged by its own only.
@@ -248,7 +271,8 @@ async function scenario(dispatch) {
     }
   }
 
-  // TPC.  No base filter; `age > 0` is Person's, `employees < 100` Company's.
+  // TPC.  No base filter; `age > 0` is Person's, `employees < 100` Company's,
+  // `members > 0` Team's.
   const parties = await seed(dispatch, [
     { label: "person-a", path: "persons", kind: "Person", visible: true, body: { name: "a", age: 30 } },
     { label: "company-b", path: "companies", kind: "Company", visible: true, body: { name: "b", employees: 10 } },
@@ -256,9 +280,17 @@ async function scenario(dispatch) {
     { label: "company-big", path: "companies", kind: "Company", visible: false, body: { name: "y", employees: 500 } },
     { label: "person-c", path: "persons", kind: "Person", visible: true, body: { name: "c", age: 40 } },
     { label: "company-d", path: "companies", kind: "Company", visible: true, body: { name: "d", employees: 0 } },
+    { label: "team-f", path: "teams", kind: "Team", visible: true, body: { name: "f", members: 3 } },
+    { label: "team-none", path: "teams", kind: "Team", visible: false, body: { name: "z", members: 0 } },
     { label: "person-e", path: "persons", kind: "Person", visible: true, body: { name: "e", age: 50 } },
   ]);
-  await assertBaseRead(dispatch, "TPC", "parties", parties, { Person: "age", Company: "employees" });
+  await assertBaseRead(dispatch, "TPC", "parties", parties, { Person: "age", Company: "employees", Team: "members" });
+  if (rowsLoaded) {
+    // Two persons, two companies and a document lie before or after the one row asked for.
+    // The documents are read whole, for the ids and for the page.
+    const loaded = await rowsLoaded(() => dispatch("/api/parties?page=1&pageSize=1", { method: "GET" }));
+    check("TPC: a page of one loads one row beside the documents", loaded <= 1 + 2 * 2, `loaded=${loaded}`);
+  }
 
   const bad = await dispatch("/api/vehicles?page=0", { method: "GET" });
   check("a page below 1 is refused (422)", bad.status === 422, `status=${bad.status}`);
@@ -318,9 +350,9 @@ async function main() {
       const { boot } = await import(pathToFileURL(bundle).href);
       booted = await boot();
     }
-    const { dispatch, close } = booted;
+    const { dispatch, rowsLoaded, close } = booted;
     try {
-      await scenario(dispatch);
+      await scenario(dispatch, rowsLoaded);
     } finally {
       await close();
     }
