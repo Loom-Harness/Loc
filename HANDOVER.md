@@ -26,9 +26,10 @@ This branch holds notes only. Delete it when done; never merge it.
    Four suites passed on it (zero-warnings, readme-quickstart, order-explicit-equivalence, acme-explicit-architecture). The other suites
    that read the examples did not finish locally: expect a snapshot or the .NET acme baseline to need a refresh.
    The PR body still says the examples keep their leftover values and that json-report.test.ts names a warning. Both are no longer true.
-2. 2c: when #9107 is on main, move the commit onto main, run frozen-output-lock, tenant-compare-census, typing-differential and the
-   censuses (not finished on this version), then open the PR as ready. Body: HANDOVER-PR2C-BODY.md. Do not arm.
-   file-link.ddd grew; its typing-differential allowance may need new counts.
+2. 2c: 177 suites ran on it, frozen locks and censuses included: 3594 pass, 10 fail, all in
+   test/generator/typescript/file-access-store.test.ts with "savedAddress is not a function". Its stub of
+   `../platform/file-address` (line ~151) needs `savedAddress` beside `fileAddress`. Then, when #9107 is on main, move
+   the commit onto main and open the PR as ready. Body: HANDOVER-PR2C-BODY.md. Do not arm.
 3. 2b: its red shard was the wire golden of timer-each-tenant. It is re-recorded and pushed.
 
 ## Proven
