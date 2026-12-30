@@ -12,6 +12,7 @@
 
 import type { Lines, ResourceAdapter } from "../../../../generator/_adapters/index.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import { PORT_CALL_TIMEOUT_MS } from "../../../../ir/plan/index.js";
 import type { DataSourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
 import {
   RESOURCE_HOST_ENV,
@@ -30,7 +31,8 @@ function verb(resource: string, op: string, signature: string, body: readonly st
   return outside(T.upstreamCall, resource, op, signature, signal, body);
 }
 
-/** A verb helper that moves a file's bytes, which take as long as the file is large. */
+/** A verb helper that moves a file's bytes, which take as long as the file is large.
+ *  A client that speaks to a server bounds the silence instead (`SILENCE_LIMIT`). */
 function bytesVerb(
   resource: string,
   op: string,
@@ -57,6 +59,31 @@ function outside(
     ``,
   ];
 }
+
+/** The S3 client's own limits: how long a server may take to accept the connection,
+ *  and how long no byte may move in either direction. */
+const SILENCE_LIMIT = `{ connectionTimeout: ${PORT_CALL_TIMEOUT_MS}, socketTimeout: ${PORT_CALL_TIMEOUT_MS} }`;
+
+/** The emitted function that keeps the SDK from asking a silent store again.  The SDK
+ *  repeats every `TimeoutError`, one behind a `cause` included, which would triple the wait. */
+const GIVE_UP_ON_SILENCE = [
+  `/** A store that stays silent is not asked again: the SDK repeats a call that fails`,
+  ` *  as a \`TimeoutError\`. */`,
+  `function giveUpOnSilence(client: S3Client): S3Client {`,
+  `  client.middlewareStack.add(`,
+  `    (next) => async (args) => {`,
+  `      try {`,
+  `        return await next(args);`,
+  `      } catch (err) {`,
+  `        if (err instanceof Error && err.name === "TimeoutError") throw new Error(err.message);`,
+  `        throw err;`,
+  `      }`,
+  `    },`,
+  `    { step: "deserialize", priority: "low", name: "giveUpOnSilence" },`,
+  `  );`,
+  `  return client;`,
+  `}`,
+];
 
 /** Read a string `config` value from a storage by key. */
 function cfg(store: StorageIR | undefined, key: string): string | undefined {
@@ -104,6 +131,8 @@ export const s3ResourceAdapter: ResourceAdapter = {
       `} from "@aws-sdk/client-s3";`,
       `import { getSignedUrl } from "@aws-sdk/s3-request-presigner";`,
       ``,
+      ...GIVE_UP_ON_SILENCE,
+      ``,
     ];
     for (const r of resources) {
       const store = storeOf(r, stores);
@@ -119,11 +148,15 @@ export const s3ResourceAdapter: ResourceAdapter = {
       out.push(
         `const ${r.name}Endpoint = process.env.${resourceEnvEndpointVar(r.name)} || ${endpoint ? JSON.stringify(endpoint) : "undefined"};`,
       );
-      out.push(`export const ${r.name} = new S3Client({`);
+      out.push(
+        `// No answer and no byte for ${PORT_CALL_TIMEOUT_MS / 1000} seconds ends a call, however large its file is.`,
+      );
+      out.push(`export const ${r.name} = giveUpOnSilence(new S3Client({`);
+      out.push(`  requestHandler: ${SILENCE_LIMIT},`);
       out.push(`  region: process.env.${envVar(r.name)}_REGION || ${JSON.stringify(region)},`);
       out.push(`  endpoint: ${r.name}Endpoint,`);
       out.push(`  forcePathStyle: ${r.name}Endpoint !== undefined,`);
-      out.push(`});`);
+      out.push(`}));`);
       out.push(``);
       // Verb helpers consumed by workflow bodies (`files.put`/`files.get`
       // → `<resource>$put`/`<resource>$get`).  These own the SDK mapping

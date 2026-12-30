@@ -1,6 +1,7 @@
 // Calls on outside systems that accept the connection and never answer
-// (hanging-calls.mjs), each made by a reaction, whose delivery holds a
-// transaction and its place in the relay until the call ends.
+// (hanging-calls.mjs): two made by a reaction, whose delivery holds a
+// transaction and its place in the relay until the call ends, and the upload
+// and download of a `File`.
 system HangingCalls {
   subdomain Shop {
     context Shop has handlers {
@@ -9,6 +10,7 @@ system HangingCalls {
         operation pay() { emit Paid { order: id, code: code } }
         operation pack() { emit Packed { order: id, code: code } }
       }
+      aggregate Scan is optimisticallyConcurrent, has crud { doc: File }
       event Paid { order: Order id, code: string }
       event Packed { order: Order id, code: string }
       channel Feed { carries: [Paid, Packed]  delivery: queue  retention: work }
@@ -40,6 +42,7 @@ system HangingCalls {
 
 language Domain {
   term Order { plural: Orders }
+  term Scan { plural: Scans }
   term Charge { plural: Charges }
   term Label { plural: Labels }
 }
