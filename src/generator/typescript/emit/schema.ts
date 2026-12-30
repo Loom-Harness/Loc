@@ -234,6 +234,10 @@ export function renderSchema(
           ),
         );
       }
+      // …and its `X id[]` fields their join tables.
+      for (const assoc of agg.associations) {
+        tables.push(emitJoinTable(assoc, { schema, tenant: rowTenantProp(agg) !== undefined }));
+      }
       // …and its value-object array fields keep their child tables, FK'd to
       // the shared base table like the parts (the migration builder's TPH
       // branch derives the same tables).
@@ -999,10 +1003,12 @@ function emitTphTable(
   const seen = new Set(base.fields.map((f) => f.name));
   for (const concrete of tphConcretesOf(base, ctx.aggregates)) {
     for (const f of ownFieldsOf(concrete, base)) {
-      if (seen.has(f.name)) continue;
+      // A list takes no column, so it leaves the name to a sibling's field.
+      const columns = storedColumns({ ...f, optional: true }, ctx, "tables");
+      if (columns.length === 0 || seen.has(f.name)) continue;
       seen.add(f.name);
       // Force nullable: only rows of this concrete's `kind` populate it.
-      lines.push(...columnLines(storedColumns({ ...f, optional: true }, ctx, "tables"), enums));
+      lines.push(...columnLines(columns, enums));
     }
   }
   // The indexes the migration puts on the shared table: its `X id` columns,

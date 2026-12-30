@@ -5841,6 +5841,21 @@ system S {
     }
   }
 }`,
+  // An operation gives its row another tenant.
+  "loom.tenant-moved": `
+system M {
+  user { id: string  tenantId: Org id }
+  subdomain S {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org { name: string }
+      aggregate Job is tenantOwned {
+        code: string
+        operation move(to: Org id) { tenant := to }
+      }
+    }
+  }
+}`,
   // `is tenantRegistry` written by hand: the `tenancy using` block writes the marker.
   "loom.tenant-registry-authored": `
 system S {

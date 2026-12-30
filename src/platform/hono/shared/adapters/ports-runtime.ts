@@ -22,7 +22,6 @@
 
 import { ref } from "../../../../generator/_imports/symbol.js";
 import {
-  jsGlobal,
   refType,
   type TsDeclaration,
   tsDeclSlot,
@@ -121,8 +120,8 @@ const payloadDecls = (ctxs: readonly BoundedContextIR[]): TsDeclaration[] =>
       })),
   );
 
-/** `platform/resources/port-kit.ts`: the failure an outside call raises, and the
- *  calls type of a hand-written body's ports.  A module of its own that binds no
+/** `platform/resources/port-kit.ts`: the time limit of an outside call, the failure
+ *  it raises, and the calls type of a hand-written body's ports.  A module of its own that binds no
  *  model name, so a domain record of the same name is imported beside them under
  *  an alias. */
 export function portKitSource(): string {
@@ -148,9 +147,40 @@ export function portKitSource(): string {
     `  }`,
     `}`,
     "",
-    `/** Run a call on an outside system: a failure is logged and raised as`,
-    ` *  \`UpstreamFailed\`.  What \`run\` answers, an absent read included, passes. */`,
-    `export async function upstreamCall<T>(port: string, op: string, run: () => Promise<T>): Promise<T> {`,
+    `/** Run \`work\`, given up after ${PORT_CALL_TIMEOUT_MS / 1000} seconds.  Its signal then ends what it`,
+    ` *  still waits for, so that no socket is held for an answer nobody reads. */`,
+    `export async function withinLimit<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {`,
+    `  const abort = new AbortController();`,
+    `  let timer: ReturnType<typeof setTimeout> | undefined;`,
+    `  try {`,
+    `    return await Promise.race([`,
+    `      work(abort.signal),`,
+    `      new Promise<never>((_, reject) => {`,
+    `        timer = setTimeout(() => {`,
+    `          const late = new Error("timed out after ${PORT_CALL_TIMEOUT_MS} ms");`,
+    `          reject(late);`,
+    `          abort.abort(late);`,
+    `        }, ${PORT_CALL_TIMEOUT_MS});`,
+    `      }),`,
+    `    ]);`,
+    `  } finally {`,
+    `    clearTimeout(timer);`,
+    `  }`,
+    `}`,
+    "",
+    `/** Run a call on an outside system within the limit: a failure is logged and`,
+    ` *  raised as \`UpstreamFailed\`.  What \`run\` answers, an absent read included, passes. */`,
+    `export function upstreamCall<T>(`,
+    `  port: string,`,
+    `  op: string,`,
+    `  run: (signal: AbortSignal) => Promise<T>,`,
+    `): Promise<T> {`,
+    `  return upstreamTransfer(port, op, () => withinLimit(run));`,
+    `}`,
+    "",
+    `/** \`upstreamCall\` without the limit, for a file's bytes: how long they take`,
+    ` *  depends on the file. */`,
+    `export async function upstreamTransfer<T>(port: string, op: string, run: () => Promise<T>): Promise<T> {`,
     `  try {`,
     `    return await run();`,
     `  } catch (err) {`,
@@ -313,18 +343,8 @@ export function emitPortsRuntime(
     `): Promise<R> {`,
     '  const opts = { idempotencyKey: effect ? nextKey(`${port}.${op}`) : "" };',
     "  const span = " + `${T.tracer}` + ".startSpan(`${port}.${op}`);",
-    `  let timer: ReturnType<typeof setTimeout> | undefined;`,
     `  try {`,
-    `    const result = await Promise.race([`,
-    `      call(opts),`,
-    `      new Promise<never>((_, reject) => {`,
-    `        timer = setTimeout(() => reject(new ${jsGlobal("Error")}(\`timed out after ` +
-      PORT_CALL_TIMEOUT_MS +
-      " ms`)), " +
-      PORT_CALL_TIMEOUT_MS +
-      ");",
-    `      }),`,
-    `    ]);`,
+    `    const result = await ${T.withinLimit}(() => call(opts));`,
     `    span.setStatus({ code: ${T.SpanStatusCode}.OK });`,
     `    return result;`,
     `  } catch (err) {`,
@@ -332,7 +352,6 @@ export function emitPortsRuntime(
     `    span.setStatus({ code: ${T.SpanStatusCode}.ERROR });`,
     `    throw new ${T.UpstreamFailed}(port, op, err);`,
     `  } finally {`,
-    `    if (timer) clearTimeout(timer);`,
     `    span.end();`,
     `  }`,
     `}`,

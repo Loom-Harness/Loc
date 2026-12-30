@@ -547,6 +547,7 @@ loom.tenant-membership-no-tenancy
 loom.tenant-membership-not-bound
 loom.tenant-membership-not-tenant-owned
 loom.tenant-membership-user-fields
+loom.tenant-moved
 loom.tenant-registry-authored
 loom.tenant-registry-not-constructible
 loom.tenantless-tenant-work

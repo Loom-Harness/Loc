@@ -57,6 +57,7 @@ import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
 import { runNamesakeRowChecks } from "./namesake-rows.mjs";
 import { runDeliveryChecksOnMikroorm } from "./delivery-relay.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runHangingCallChecksOnMikroorm } from "./hanging-calls.mjs";
 import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
 import { runMikroInstanceFreshnessChecks } from "./instance-freshness-mikroorm.mjs";
@@ -587,6 +588,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-lanes"))) {
   relayBad = !reportChecks(await runRelayLaneChecks(DATABASE_URL)) || relayBad;
 }
 
+// A reaction's call on an outside system that never answers is given up
+// (hanging-calls.mjs).
+let hangingBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("hanging-calls"))) {
+  process.stdout.write("\n▶ hanging-calls  [mikroorm]\n");
+  hangingBad = !reportChecks(await runHangingCallChecksOnMikroorm({ databaseUrl: DATABASE_URL, port: PORT }));
+}
+
 // Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
 // callers and at two workflows, which a `test e2e` block cannot send.
 let effectKeysBad = false;
@@ -706,7 +715,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

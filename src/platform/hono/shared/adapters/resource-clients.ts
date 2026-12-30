@@ -11,7 +11,6 @@
 // see `generator/_adapters/persistence-surface.ts` for why.
 
 import type { Lines, ResourceAdapter } from "../../../../generator/_adapters/index.js";
-import { RABBIT_CONFIRM_TIMEOUT_MS } from "../../../../generator/_channels/delivery-policy.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import type { DataSourceIR, StorageIR } from "../../../../ir/types/loom-ir.js";
 import {
@@ -23,12 +22,35 @@ import {
 } from "../../../../util/resource-env.js";
 import { JOIN_URL_TS } from "./join-url.js";
 
-/** A verb helper whose body runs as a call on an outside system (502 when it
- *  fails). */
+/** A verb helper whose body runs as a call on an outside system: 502 when it
+ *  fails or runs past the limit.  A body that hands its client `signal` ends the
+ *  call at the limit; any other is only no longer waited for. */
 function verb(resource: string, op: string, signature: string, body: readonly string[]): string[] {
+  const signal = body.some((l) => /\bsignal\b/.test(l)) ? "signal" : "";
+  return outside(T.upstreamCall, resource, op, signature, signal, body);
+}
+
+/** A verb helper that moves a file's bytes, which take as long as the file is large. */
+function bytesVerb(
+  resource: string,
+  op: string,
+  signature: string,
+  body: readonly string[],
+): string[] {
+  return outside(T.upstreamTransfer, resource, op, signature, "", body);
+}
+
+function outside(
+  runner: string,
+  resource: string,
+  op: string,
+  signature: string,
+  runParam: string,
+  body: readonly string[],
+): string[] {
   return [
     `export async function ${resource}$${op}${signature} {`,
-    `  return ${T.upstreamCall}(${JSON.stringify(resource)}, ${JSON.stringify(op)}, async () => {`,
+    `  return ${runner}(${JSON.stringify(resource)}, ${JSON.stringify(op)}, async (${runParam}) => {`,
     ...body.map((l) => `    ${l}`),
     `  });`,
     `}`,
@@ -118,11 +140,12 @@ export const s3ResourceAdapter: ResourceAdapter = {
           `    Body: JSON.stringify(body),`,
           `    ContentType: "application/json",`,
           `  }),`,
+          `  { abortSignal: signal },`,
           `);`,
         ]),
         ...verb(r.name, "get", "(key: string): Promise<unknown>", [
           `try {`,
-          `  const res = await ${r.name}.send(new GetObjectCommand({ ${bucketKey} }));`,
+          `  const res = await ${r.name}.send(new GetObjectCommand({ ${bucketKey} }), { abortSignal: signal });`,
           `  const text = await res.Body?.transformToString();`,
           `  return text ? JSON.parse(text) : null;`,
           `} catch (err) {`,
@@ -131,20 +154,20 @@ export const s3ResourceAdapter: ResourceAdapter = {
           `}`,
         ]),
         ...verb(r.name, "list", "(prefix: string): Promise<string[]>", [
-          `const res = await ${r.name}.send(new ListObjectsV2Command({ Bucket: ${r.name}Bucket, Prefix: prefix }));`,
+          `const res = await ${r.name}.send(new ListObjectsV2Command({ Bucket: ${r.name}Bucket, Prefix: prefix }), { abortSignal: signal });`,
           `return (res.Contents ?? []).map((o) => o.Key ?? "").filter((k) => k.length > 0);`,
         ]),
         ...verb(r.name, "signedUrl", "(key: string): Promise<string>", [
           `return getSignedUrl(${r.name}, new GetObjectCommand({ ${bucketKey} }), { expiresIn: 3600 });`,
         ]),
         ...verb(r.name, "delete", "(key: string): Promise<void>", [
-          `await ${r.name}.send(new DeleteObjectCommand({ ${bucketKey} }));`,
+          `await ${r.name}.send(new DeleteObjectCommand({ ${bucketKey} }), { abortSignal: signal });`,
         ]),
         // Raw-bytes verbs consumed by the File upload/download endpoints.
         // Unlike `$put`/`$get` (which JSON-encode), these store the exact bytes
         // with their contentType, so a downloaded object streams back
         // byte-identical.
-        ...verb(
+        ...bytesVerb(
           r.name,
           "putBytes",
           "(key: string, body: Uint8Array, contentType: string): Promise<void>",
@@ -159,7 +182,7 @@ export const s3ResourceAdapter: ResourceAdapter = {
             `);`,
           ],
         ),
-        ...verb(
+        ...bytesVerb(
           r.name,
           "getBytes",
           "(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null>",
@@ -238,7 +261,7 @@ export const localDiskResourceAdapter: ResourceAdapter = {
           `await fs.rm(${r.name}$path(key) + ".meta.json", { force: true });`,
         ]),
         // Raw-bytes verbs — the File endpoints' storage seam.
-        ...verb(
+        ...bytesVerb(
           r.name,
           "putBytes",
           "(key: string, body: Uint8Array, contentType: string): Promise<void>",
@@ -248,7 +271,7 @@ export const localDiskResourceAdapter: ResourceAdapter = {
             `await fs.writeFile(${r.name}$path(key) + ".meta.json", JSON.stringify({ contentType, size: body.byteLength }));`,
           ],
         ),
-        ...verb(
+        ...bytesVerb(
           r.name,
           "getBytes",
           "(key: string): Promise<{ body: Uint8Array; contentType: string; size: number } | null>",
@@ -281,15 +304,6 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
   emitClientModule(resources): Lines {
     const out: string[] = [
       `import * as amqp from "amqplib";`,
-      ``,
-      `/** \`work\`, given up when the broker does not answer in time. */`,
-      `async function inTime<R>(work: Promise<R>): Promise<R> {`,
-      `  let late: ReturnType<typeof setTimeout> | undefined;`,
-      `  const refusal = new Promise<never>((_, reject) => {`,
-      `    late = setTimeout(() => reject(new Error("the broker did not confirm the message")), ${RABBIT_CONFIRM_TIMEOUT_MS});`,
-      `  });`,
-      `  return Promise.race([work, refusal]).finally(() => clearTimeout(late));`,
-      `}`,
       ``,
       `/** Resolves once the broker has confirmed the message \`send\` hands over.  A socket`,
       ` *  write is no proof: a broker that dies then loses the message without a word. */`,
@@ -337,11 +351,9 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
       // answers them and touches no message.  publish → named topic exchange.
       out.push(
         ...verb(r.name, "enqueue", "(message: unknown): Promise<void>", [
-          `await inTime((async () => {`,
-          `  const ch = await ${r.name}$channel();`,
-          `  await ch.assertQueue("${r.name}", { durable: true });`,
-          `  await confirmed((done) => ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
-          `})());`,
+          `const ch = await ${r.name}$channel();`,
+          `await ch.assertQueue("${r.name}", { durable: true });`,
+          `await confirmed((done) => ch.sendToQueue("${r.name}", Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
         ]),
         ...verb(r.name, "stats", "(): Promise<{ depth: number; consumers: number }>", [
           `const ch = await ${r.name}$channel();`,
@@ -349,11 +361,9 @@ export const rabbitmqResourceAdapter: ResourceAdapter = {
           `return { depth: q.messageCount, consumers: q.consumerCount };`,
         ]),
         ...verb(r.name, "publish", "(topic: string, message: unknown): Promise<void>", [
-          `await inTime((async () => {`,
-          `  const ch = await ${r.name}$channel();`,
-          `  await ch.assertExchange("${r.name}", "topic", { durable: true });`,
-          `  await confirmed((done) => ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
-          `})());`,
+          `const ch = await ${r.name}$channel();`,
+          `await ch.assertExchange("${r.name}", "topic", { durable: true });`,
+          `await confirmed((done) => ch.publish("${r.name}", topic, Buffer.from(JSON.stringify(message)), { persistent: true }, done));`,
         ]),
       );
     }
@@ -375,7 +385,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
       out.push(``);
       out.push(
         ...verb(r.name, "get", "(path: string): Promise<unknown>", [
-          `const res = await fetch(joinUrl(${r.name}BaseUrl, path));`,
+          `const res = await fetch(joinUrl(${r.name}BaseUrl, path), { signal });`,
           // A read is absent only when the thing is not there.
           `if (res.status === 404) return null;`,
           `if (!res.ok) throw new Error(\`${r.name} GET \${path} failed: \${res.status}\`);`,
@@ -386,6 +396,7 @@ export const restApiResourceAdapter: ResourceAdapter = {
           `  method: "POST",`,
           `  headers: { "content-type": "application/json" },`,
           `  body: JSON.stringify(body),`,
+          `  signal,`,
           `});`,
           `if (!res.ok) throw new Error(\`${r.name} POST \${path} failed: \${res.status}\`);`,
           `return res.json();`,
@@ -404,19 +415,9 @@ function mailFromLine(r: DataSourceIR, stores: readonly StorageIR[]): string {
 }
 
 /** A mailer's `$send`.  A recipient the mailer refuses and a mail it cannot
- *  deliver are both logged and raised as `UpstreamFailed`, which the error ladder
- *  answers with `UPSTREAM_FAILED` (502), as a failed port call is. */
+ *  deliver fail as any other call on an outside system does. */
 function mailSendFunction(r: DataSourceIR, send: readonly string[]): Lines {
-  return [
-    `export async function ${r.name}$send(to: string, subject: string, body: string): Promise<void> {`,
-    `  try {`,
-    ...send.map((l) => `    ${l}`),
-    `  } catch (err) {`,
-    `    ${T.requestLog}().error({ event: "port_call_failed", port: ${JSON.stringify(r.name)}, op: "send", error: String(err) });`,
-    `    throw new ${T.UpstreamFailed}(${JSON.stringify(r.name)}, "send", err);`,
-    `  }`,
-    `}`,
-  ];
+  return verb(r.name, "send", "(to: string, subject: string, body: string): Promise<void>", send);
 }
 
 export const smtpResourceAdapter: ResourceAdapter = {
@@ -437,7 +438,6 @@ export const smtpResourceAdapter: ResourceAdapter = {
           `await ${r.name}Transport.sendMail({ from: ${r.name}From, to, subject, text: body });`,
         ]),
       );
-      out.push(``);
     }
     return out;
   },
@@ -470,10 +470,10 @@ export const sesResourceAdapter: ResourceAdapter = {
           `    Destination: { ToAddresses: [to] },`,
           `    Message: { Subject: { Data: subject }, Body: { Text: { Data: body } } },`,
           `  }),`,
+          `  { abortSignal: signal },`,
           `);`,
         ]),
       );
-      out.push(``);
     }
     return out;
   },
@@ -507,7 +507,6 @@ export const sendgridResourceAdapter: ResourceAdapter = {
           `await ${r.name}Mail.send({ to, from: ${r.name}From, subject, text: body });`,
         ]),
       );
-      out.push(``);
     }
     return out;
   },

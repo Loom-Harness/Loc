@@ -228,6 +228,7 @@ import {
 import { validateTargetCapabilities } from "./checks/target-capability-checks.js";
 import { validateTenancy } from "./checks/tenancy-checks.js";
 import { validateTenantCompares } from "./checks/tenant-compare-checks.js";
+import { validateTenantMoves } from "./checks/tenant-moved-checks.js";
 import { validateTenantScopes } from "./checks/tenant-scope-checks.js";
 import {
   validateAggregateTestBodies,
@@ -672,6 +673,7 @@ function validateLoomModelIn(
     // `ignoring tenantOwned` widens a read; it admits no write outside a
     // tenant block.
     validateCrossTenantWrites(c, diags);
+    validateTenantMoves(c, diags);
     // Such a read sees committed rows only, so it comes before the first write.
     validateLateWidenedReads(c, host, diags);
     validateCurrentUserScope(c, diags);
