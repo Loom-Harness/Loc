@@ -46,7 +46,7 @@ system RepeatedPartTables {
           quote := spare
           spare := held
           lines := others
-          if box != null && shelf != null { box.inner := shelf.inner }
+          if box != null { if shelf != null { box.inner := shelf.inner } }
         }
       }
 
@@ -89,7 +89,7 @@ system RepeatedPartTables {
           quote := spare
           spare := held
           lines := others
-          if box != null && shelf != null { box.inner := shelf.inner }
+          if box != null { if shelf != null { box.inner := shelf.inner } }
         }
       }
 
@@ -132,7 +132,7 @@ system RepeatedPartTables {
           quote := spare
           spare := held
           lines := others
-          if box != null && shelf != null { box.inner := shelf.inner }
+          if box != null { if shelf != null { box.inner := shelf.inner } }
         }
       }
 

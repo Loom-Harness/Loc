@@ -41,12 +41,12 @@ system RepeatedPartGates {
           box := Box { label: "b", inner: Quote { note: "i", cost: 4 } }
         }
         operation priceSpare(c: int) { if spare != null { spare.price(c) } }
-        operation priceInner(c: int) { if box != null && box.inner != null { box.inner.price(c) } }
+        operation priceInner(c: int) { if box != null { if box.inner != null { box.inner.price(c) } } }
         operation rewordAll(s: string) {
           if quote != null { quote.reword(s + "1") }
           if spare != null { spare.reword(s + "2") }
           for l in lines { l.reword(s + "3") }
-          if box != null && box.inner != null { box.inner.reword(s + "4") }
+          if box != null { if box.inner != null { box.inner.reword(s + "4") } }
         }
         operation rewordLine(line: Quote id, s: string) { let l = lines.get(line)  l.reword(s) }
         operation clearSpare() { spare := null }
