@@ -559,6 +559,8 @@ let deadLettersBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   process.stdout.write("\n▶ dead-letters  [mikroorm]\n");
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
+  process.stdout.write("\n▶ dead-letters  [drizzle]\n");
+  deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT, "drizzle")) || deadLettersBad;
 }
 
 // Rows an event left while it was the only one of its name (namesake-rows.mjs),
