@@ -45,7 +45,7 @@ system Shop {
     }
   }
 
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
 }
 `);

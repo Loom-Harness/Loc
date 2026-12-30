@@ -9,7 +9,7 @@ system BuiltinRecordsTwoContexts {
       aggregate Lead is optimisticallyConcurrent has crud {
         title: string
         price: Money
-        state: LeadState managed = Open
+        managed state: LeadState = Open
         operation close() when state == Open { state := Closed }
       }
       command CountLead { text: string }
@@ -28,7 +28,7 @@ system BuiltinRecordsTwoContexts {
       aggregate Item is optimisticallyConcurrent has crud {
         label: string
         price: Money
-        state: ItemState managed = Fresh
+        managed state: ItemState = Fresh
         operation sell() when state == Fresh { state := Sold }
       }
       command CountItem { text: string }
@@ -58,7 +58,7 @@ system BuiltinRecordsTwoContexts {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, Stock]
-    dataSources: [salesState, stockState, salesJobs, stockJobs]
+    resources: [salesState, stockState, salesJobs, stockJobs]
     serves: ShopApi
     port: 4000
   }

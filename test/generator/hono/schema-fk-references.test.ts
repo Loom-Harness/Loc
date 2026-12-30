@@ -35,7 +35,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [S]
-    dataSources: [sState]
+    resources: [sState]
     serves: SalesApi
     port: 3001
   }
@@ -93,7 +93,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [Ord]
-    dataSources: [ordState]
+    resources: [ordState]
     serves: OrdApi
     port: 3001
   }

@@ -73,7 +73,7 @@ system F3 {
   }
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  resources: [booksState]  serves: BooksApi  port: 4000  auth: required tenant: user.tenantId }
 }
 
 language Domain { term Ledger { plural: Ledgers } term Tag { plural: Tags } term Org { plural: Orgs } }

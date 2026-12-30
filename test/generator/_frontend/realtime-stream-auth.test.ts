@@ -66,7 +66,7 @@ system RealtimeAuth {
   resource fulfillmentState { for: Fulfillment, kind: state, use: loomDb }
   deployable backend {
     platform: node
-    contexts: [Fulfillment] dataSources: [fulfillmentState]
+    contexts: [Fulfillment] resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 3000
     auth: required

@@ -52,7 +52,7 @@ system MemberNamedLikeVo {
   deployable d {
     platform: __PLATFORM__
     contexts: [Claiming]
-    dataSources: [claimingState]
+    resources: [claimingState]
     serves: ClaimsApi
     port: 4000
   }

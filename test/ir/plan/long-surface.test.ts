@@ -29,7 +29,7 @@ system W {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platform}${platform === "elixir" ? " design: coreComponents" : ""}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: ${platform}${platform === "elixir" ? " design: coreComponents" : ""}, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   ${ui}
 }`);
 

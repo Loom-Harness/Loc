@@ -319,7 +319,7 @@ const system = (ui: string, i18n = ""): string =>
     ${ui}
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: DemoApi, port: 3000 }
     deployable web { platform: web, targets: api, ui: Web, design: mantine, port: 3001 }
   }
 `);

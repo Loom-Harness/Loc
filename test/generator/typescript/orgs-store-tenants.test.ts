@@ -27,7 +27,7 @@ const model = (closable: boolean): string => `system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [s] serves: A port: 3000 auth: required tenant: user.tenantId }
+  deployable d { platform: node contexts: [C] resources: [s] serves: A port: 3000 auth: required tenant: user.tenantId }
 }`;
 
 interface Row {

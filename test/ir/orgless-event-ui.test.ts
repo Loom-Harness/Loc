@@ -35,7 +35,7 @@ system Shop {
     platform: node
     contexts: [Directory, Catalog]
     serves: ShopApi
-    dataSources: [st, st2]
+    resources: [st, st2]
     port: 3000
     tenant: user.tenantId
   }

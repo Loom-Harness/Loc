@@ -42,7 +42,7 @@ const SRC = `system RU {
   deployable ruApi {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

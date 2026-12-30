@@ -13,7 +13,7 @@ system CreateBodyPrincipal {
         title: string
         openedBy: string
         due: datetime
-        stage: Stage managed
+        managed stage: Stage
         margin: money provenanced
         // A new row holds no value the caller may not see, so what they send
         // for a masked field is stored without a gate and read back redacted.
@@ -45,7 +45,7 @@ system CreateBodyPrincipal {
   deployable d {
     platform: __PLATFORM__
     contexts: [Quotes]
-    dataSources: [quoteState]
+    resources: [quoteState]
     serves: QuotesApi
     port: 4000
     auth: required

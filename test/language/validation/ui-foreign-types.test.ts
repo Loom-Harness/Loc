@@ -41,9 +41,9 @@ system P {
   ui WebApp { ${ui} }
   ${
     together
-      ? "deployable one { platform: node contexts: [C, Two] dataSources: [st, st2] serves: [CApi, TApi] port: 4000 }"
-      : `deployable one { platform: node contexts: [C] dataSources: [st] serves: CApi port: 4000 }
-  deployable two { platform: node contexts: [Two] dataSources: [st2] serves: TApi port: 4001 }`
+      ? "deployable one { platform: node contexts: [C, Two] resources: [st, st2] serves: [CApi, TApi] port: 4000 }"
+      : `deployable one { platform: node contexts: [C] resources: [st] serves: CApi port: 4000 }
+  deployable two { platform: node contexts: [Two] resources: [st2] serves: TApi port: 4001 }`
   }
   deployable web { platform: web ui: WebApp targets: one design: shadcn port: 3000 }
 }

@@ -19,7 +19,7 @@ system Garage {
   deployable d {
     platform: __PLATFORM__
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     serves: FleetApi
     port: 4000
   }

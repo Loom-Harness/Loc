@@ -125,7 +125,7 @@ system T {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Sales], resources: [st], serves: A, port: 4000 }
 }`;
     const files = await generateSystemFiles(withPlurals(RETRIEVAL_SRC));
     const repo = files.get("d/sales/doc.repository.ts")!;
@@ -156,7 +156,7 @@ system T {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Sales], resources: [st], serves: A, port: 4000 }
 }`;
     const repo = (await generateSystemFiles(withPlurals(NOFILTER_SRC))).get(
       "d/sales/doc.repository.ts",
@@ -207,7 +207,7 @@ system Bank {
   api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ledger], dataSources: [ledgerState], serves: LedgerApi, auth: required, port: 4000 }
+  deployable api { platform: node, contexts: [Ledger], resources: [ledgerState], serves: LedgerApi, auth: required, port: 4000 }
 }
 `;
 

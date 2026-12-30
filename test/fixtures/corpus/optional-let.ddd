@@ -106,7 +106,7 @@ system OptionalLet {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: A
     port: 4000
   }

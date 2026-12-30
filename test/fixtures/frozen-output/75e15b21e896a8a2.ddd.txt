@@ -17,7 +17,7 @@ system Catalog {
   }
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: CatalogApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Shop], resources: [orderState], serves: CatalogApi, port: 4000 }
 }
 
 language Domain {

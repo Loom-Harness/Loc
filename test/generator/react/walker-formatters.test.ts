@@ -34,7 +34,7 @@ function pageWithBody(body: string, design = "shadcn"): string {
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
       api MApi has routes(of: M)
-      deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+      deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
       deployable web {
         platform: web
@@ -115,7 +115,7 @@ describe("formatter primitives", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web
@@ -159,7 +159,7 @@ language Domain { term Customer { plural: Customers } }
         }
         storage loomDb { type: postgres }
         resource shopState { for: Shop, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
+        deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp { ShopApi: api }, port: 3001 }
       }
     
@@ -196,7 +196,7 @@ language Domain { term Invoice { plural: Invoices } }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web {
           platform: web

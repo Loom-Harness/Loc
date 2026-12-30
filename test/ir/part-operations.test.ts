@@ -60,7 +60,7 @@ async function modelOf(
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platform}  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: ${platform}  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }`);
   expect(errors).toEqual([]);
   return enrichLoomModel(lowerModel(model));

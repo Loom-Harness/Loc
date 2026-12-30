@@ -94,7 +94,7 @@ system InheritanceBaseReads {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     serves: FleetApi
     port: 4000
   }

@@ -50,7 +50,7 @@ system DapperEmbeddedNestedParts {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 8080
   }

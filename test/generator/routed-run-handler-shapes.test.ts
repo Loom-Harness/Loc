@@ -48,7 +48,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [Sales] dataSources: [st] serves: ShopApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Sales] resources: [st] serves: ShopApi port: 4000 }
 }
 `;
 

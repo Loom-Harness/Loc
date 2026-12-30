@@ -43,7 +43,7 @@ system Soft {
   deployable api {
     platform: node
     contexts: [W]
-    dataSources: [wState]
+    resources: [wState]
     serves: WorkApi
     port: 4501
   }

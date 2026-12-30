@@ -193,7 +193,7 @@ const fullstack = (platform: string, framework: string, port: number): string =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     deployable srv {
-      platform: ${platformSource(platform)}${designClauseFor(framework)}, contexts: [C], dataSources: [cState], serves: DemoApi,
+      platform: ${platformSource(platform)}${designClauseFor(framework)}, contexts: [C], resources: [cState], serves: DemoApi,
       ui: Web, port: ${port}
     }
   }

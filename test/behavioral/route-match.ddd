@@ -85,7 +85,7 @@ system RouteMatch {
   deployable d {
     platform: node
     contexts: [Board]
-    dataSources: [state, scans]
+    resources: [state, scans]
     serves: [TownApi, SignApi]
     port: 4000
     auth: required

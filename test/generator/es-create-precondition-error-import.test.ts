@@ -39,7 +39,7 @@ system S {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [cState, cLog]
+    resources: [cState, cLog]
     serves: A
     port: 4000
   }

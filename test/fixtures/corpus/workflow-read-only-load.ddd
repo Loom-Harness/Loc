@@ -41,7 +41,7 @@ system WorkflowReadOnlyLoad {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desks]
-    dataSources: [desksState]
+    resources: [desksState]
     serves: DesksApi
     port: 4000
   }

@@ -23,7 +23,7 @@ const SRC = `system S { subdomain O { context O has handlers {
   }
 } } api A has routes(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
-  deployable api { platform: node contexts: [O] serves: A dataSources: [oState] port: 8080 } }`;
+  deployable api { platform: node contexts: [O] serves: A resources: [oState] port: 8080 } }`;
 
 async function gen(): Promise<Map<string, string>> {
   return await generateSystemFiles(SRC);

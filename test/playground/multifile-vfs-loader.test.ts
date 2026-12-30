@@ -191,7 +191,7 @@ describe("playground project loader (VFS-backed)", () => {
           storage pg { type: postgres }
           resource catalogState { for: Catalog, kind: state, use: pg }
           api CatalogApi has routes(of: M)
-          deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi }
+          deployable api { platform: node, contexts: [Catalog], resources: [catalogState], serves: CatalogApi }
         }
       `,
       "/workspace/shared/money.ddd": `

@@ -43,7 +43,7 @@ const SEEDED = `system SeedSys {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Catalog, kind: state, use: primary }
-  deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [st], serves: A, port: 8081 }
+  deployable api1 { platform: elixir design: coreComponents, contexts: [Catalog], resources: [st], serves: A, port: 8081 }
 }`;
 
 const SEEDS = "api1/lib/api1/catalog/seeds.ex";
@@ -99,7 +99,7 @@ describe("elixir/vanilla generator — first-boot seeding", () => {
       api A has routes(of: Bank)
       storage primary { type: postgres }
       resource bankLog { for: Bank, kind: eventLog, use: primary }
-      deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], dataSources: [bankLog], serves: A, port: 8081 }
+      deployable api1 { platform: elixir design: coreComponents, contexts: [Bank], resources: [bankLog], serves: A, port: 8081 }
     }`;
     const files = await generateSystemFiles(ES);
     const seeds = files.get("api1/lib/api1/bank/seeds.ex")!;

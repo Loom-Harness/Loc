@@ -27,7 +27,7 @@ const model = (platform: string): string => `system S {
   api DeskApi has routes(of: M) { route POST "/ship-by-hand" send Desk.ShipByHand }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Desk]  dataSources: [deskState]  serves: DeskApi  port: 4000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Desk]  resources: [deskState]  serves: DeskApi  port: 4000 }
 }
 `;
 const HANDLER = "out/d/desk/ship-by-hand-handler-impl.ts";

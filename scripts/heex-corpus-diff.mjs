@@ -73,7 +73,7 @@ const showcaseCell = (binding) => `    deployable feCell {
         platform: elixir
         design: coreComponents
         contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState]
+        resources: [catalogState, buildsState, peopleState]
         serves: [ProjectsApi, DeliveryApi, AccountsApi]
         ${binding}
         port: 3900

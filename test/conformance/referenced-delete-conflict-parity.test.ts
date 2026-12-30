@@ -61,7 +61,7 @@ system Refd {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [refdState]
+    resources: [refdState]
     serves: RefdApi
     port: ${port}
   }
@@ -183,7 +183,7 @@ system Plain {
   deployable api {
     platform: java
     contexts: [C]
-    dataSources: [plainState]
+    resources: [plainState]
     serves: PlainApi
     port: 4107
   }

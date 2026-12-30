@@ -17,7 +17,7 @@ system Hr {
   auth { enforcement: opt provider: keycloak claims: { permissions: "realm_access.roles" } }
 subdomain People {
 
-  // The data categories a People field may be tagged with (`sensitive(pii) of this`).
+  // The data categories a People field may be tagged with (`sensitive(pii)`).
   sensitivity { pii }
 
   // Typed permission catalogue.  `permissions.employeesManage` lowers to
@@ -36,7 +36,7 @@ subdomain People {
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
     aggregate Department is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
-      tenantId: string managed
+      managed tenantId: string
       code: string
       name: string check departmentNameIsRequired: name.trim().length > 0
       invariant departmentCodeIsRequired: code.length > 0
@@ -44,13 +44,13 @@ subdomain People {
     }
 
     aggregate Employee is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
-      tenantId: string managed
+      managed tenantId: string
       name: PersonName
-      email: string sensitive(pii) of this check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
-      phone: string? sensitive(pii) of this mask unless currentUser.role == hr
+      email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
+      phone: string? sensitive(pii) mask unless currentUser.role == hr
       departmentRef: Department id
       status: EmployeeStatus = Active
-      salary: money sensitive(pii) of this check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
+      salary: money sensitive(pii) check salaryCannotBeNegative: salary >= 0 mask unless currentUser.role == hr
 
       derived display: string = name.label
 
@@ -85,7 +85,7 @@ subdomain People {
   storage pg { type: postgres }
   resource peopleState { for: People, kind: state, use: pg }
   ui HrWeb has pages(of: [PeopleApi]), home { }
-  deployable api { platform: node, contexts: [People], serves: PeopleApi, dataSources: [peopleState], port: 3000, auth: required }
+  deployable api { platform: node, contexts: [People], serves: PeopleApi, resources: [peopleState], port: 3000, auth: required }
   deployable webApp { platform: web design: shadcn targets: api ui: HrWeb { PeopleApi: api } port: 3001 auth: ui }
 }
 language Domain {

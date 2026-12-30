@@ -36,8 +36,8 @@ system Shop {
 describe("compose uniqueness — host ports (B24)", () => {
   it("rejects two deployables sharing a default host port", async () => {
     const src = twoDeployables(
-      "one { platform: node, contexts: [A], dataSources: [stA], serves: Aapi }",
-      "two { platform: node, contexts: [B], dataSources: [stB], serves: Aapi }",
+      "one { platform: node, contexts: [A], resources: [stA], serves: Aapi }",
+      "two { platform: node, contexts: [B], resources: [stB], serves: Aapi }",
     );
     expect(await codes(src)).toContain("loom.duplicate-host-port");
   });
@@ -47,8 +47,8 @@ describe("compose uniqueness — host ports (B24)", () => {
     // deployable claiming 8081 relocates Keycloak (8082) instead of colliding
     // (showcase's javaApi does exactly this).
     const src = twoDeployables(
-      "one { platform: node, contexts: [A], dataSources: [stA], serves: Aapi, auth: required, port: 8081 }",
-      "two { platform: node, contexts: [B], dataSources: [stB], serves: Aapi, auth: required, port: 3001 }",
+      "one { platform: node, contexts: [A], resources: [stA], serves: Aapi, auth: required, port: 8081 }",
+      "two { platform: node, contexts: [B], resources: [stB], serves: Aapi, auth: required, port: 3001 }",
       "auth",
     );
     const errs = await codes(src);
@@ -57,8 +57,8 @@ describe("compose uniqueness — host ports (B24)", () => {
 
   it("accepts distinct host ports", async () => {
     const src = twoDeployables(
-      "one { platform: node, contexts: [A], dataSources: [stA], serves: Aapi, port: 3000 }",
-      "two { platform: node, contexts: [B], dataSources: [stB], serves: Aapi, port: 3001 }",
+      "one { platform: node, contexts: [A], resources: [stA], serves: Aapi, port: 3000 }",
+      "two { platform: node, contexts: [B], resources: [stB], serves: Aapi, port: 3001 }",
     );
     expect(await codes(src)).not.toContain("loom.duplicate-host-port");
   });
@@ -67,16 +67,16 @@ describe("compose uniqueness — host ports (B24)", () => {
 describe("compose uniqueness — service slugs (B24)", () => {
   it("rejects case-variant deployable names that slug-collide", async () => {
     const src = twoDeployables(
-      "SalesApi2 { platform: node, contexts: [A], dataSources: [stA], serves: Aapi, port: 3000 }",
-      "salesApi2 { platform: node, contexts: [B], dataSources: [stB], serves: Aapi, port: 3001 }",
+      "SalesApi2 { platform: node, contexts: [A], resources: [stA], serves: Aapi, port: 3000 }",
+      "salesApi2 { platform: node, contexts: [B], resources: [stB], serves: Aapi, port: 3001 }",
     );
     expect(await codes(src)).toContain("loom.duplicate-service-slug");
   });
 
   it("accepts distinct slugs", async () => {
     const src = twoDeployables(
-      "salesApi { platform: node, contexts: [A], dataSources: [stA], serves: Aapi, port: 3000 }",
-      "billingApi { platform: node, contexts: [B], dataSources: [stB], serves: Aapi, port: 3001 }",
+      "salesApi { platform: node, contexts: [A], resources: [stA], serves: Aapi, port: 3000 }",
+      "billingApi { platform: node, contexts: [B], resources: [stB], serves: Aapi, port: 3001 }",
     );
     expect(await codes(src)).not.toContain("loom.duplicate-service-slug");
   });

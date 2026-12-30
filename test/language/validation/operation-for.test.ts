@@ -30,7 +30,7 @@ system S { subdomain D { context C has handlers {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }`;
 
@@ -181,7 +181,7 @@ system S { subdomain D { context C has handlers {
 } } api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
-  deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: A, port: 4000 } }
+  deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: A, port: 4000 } }
 language Domain { term Order { plural: Orders } }`;
     const found = async (fold: string, platform?: string) => {
       const { model: ast, diagnostics } = await parseString(src(fold, platform), {

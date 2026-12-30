@@ -63,7 +63,7 @@ system S {
   }
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  serves: SApi  dataSources: [cState]  port: 3000 }
+  deployable api { platform: node  contexts: [C]  serves: SApi  resources: [cState]  port: 3000 }
 }
 language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
@@ -206,7 +206,7 @@ system T {
     route GET "/orders/scoped" send C.ScopedCode
     route GET "/orders/mine" send C.MyFirst
   }
-  deployable api { platform: node  contexts: [C]  serves: CApi  dataSources: [cState]  port: 3000  auth: required tenant: user.tenantId }
+  deployable api { platform: node  contexts: [C]  serves: CApi  resources: [cState]  port: 3000  auth: required tenant: user.tenantId }
 }
 language Domain { term Organization { plural: Organizations } term Order { plural: Orders } }
 `;
@@ -238,7 +238,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
-  deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Ordering] serves: ShopApi resources: [st] port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -310,7 +310,7 @@ system S {
   }}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+  deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000   serves: none
 }
 }
 language Domain { term Order { plural: Orders } }

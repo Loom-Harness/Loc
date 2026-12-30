@@ -44,7 +44,7 @@ system Reaping {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OrdersApi
     port: 4000
   }

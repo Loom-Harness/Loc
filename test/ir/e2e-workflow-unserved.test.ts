@@ -19,7 +19,7 @@ system S {
   api Engine ${api}
   storage pg { type: postgres }
   resource st { for: Flows, kind: state, use: pg }
-  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: Engine port: 8080 }
+  deployable d { platform: node contexts: [Flows] resources: [st] serves: Engine port: 8080 }
   test e2e "run" against d { ${call} }
 }`;
 

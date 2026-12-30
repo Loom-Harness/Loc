@@ -68,7 +68,7 @@ system Crud {
   deployable app {
     platform: elixir,
     contexts: [Projects],
-    dataSources: [appState],
+    resources: [appState],
     serves: TasksApi,
     ui: WebApp,
     port: 4000,

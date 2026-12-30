@@ -40,7 +40,7 @@ system PackWire {
     platform: elixir
     ${design || "design: coreComponents"}
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     ui: Admin
     port: 4000
@@ -64,7 +64,7 @@ system PackWireApi {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }

@@ -14,7 +14,7 @@ system S {
   deployable shop {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: ShopApi
     port: 8080
   }

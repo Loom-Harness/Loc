@@ -58,7 +58,7 @@ system S {
   api A has routes(of: D) { ${o.routes ?? ""} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${o.platform ?? "node"} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${o.platform ?? "node"} contexts: [C] resources: [st] serves: A port: 4000 }
 }
 language L { term Entry { plural: ${o.plural ?? "Entries"} } term Note { plural: Notes } }`;
 

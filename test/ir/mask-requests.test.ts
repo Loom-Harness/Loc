@@ -139,7 +139,7 @@ describe("field rules follow a request through every body it runs", () => {
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     deployable d {
-      platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000  auth: required
+      platform: node  contexts: [C]  resources: [st]  serves: none  port: 4000  auth: required
     }
   }`;
   const first = (sort: string) =>
@@ -214,7 +214,7 @@ describe("field rules follow a request through every body it runs", () => {
     resource st { for: C, kind: state, use: pg }
     resource sf { for: F, kind: state, use: pg }
     deployable d {
-      platform: node  contexts: [C, F]  dataSources: [st, sf]  serves: none  port: 4000
+      platform: node  contexts: [C, F]  resources: [st, sf]  serves: none  port: 4000
       auth: required
     }
   }`;

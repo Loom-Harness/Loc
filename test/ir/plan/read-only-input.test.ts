@@ -17,16 +17,16 @@ system Shop {
     context Orders has handlers {
       aggregate Order is optimisticallyConcurrent, attributed has crud {
         code: string
-        placed: int managed = 0
-        cost: int internal = 0
-        pin: string secret
-        margin: int managed = 0 mask unless currentUser.role == agent
+        managed placed: int = 0
+        internal cost: int = 0
+        secret pin: string
+        managed margin: int = 0 mask unless currentUser.role == agent
         derived twice: int = margin * 2
         operation close() { code := "closed" }
       }
       aggregate Signup {
         email: string
-        score: int managed = 0
+        managed score: int = 0
         create(email: string) requires true
       }
       ${policy}
@@ -35,7 +35,7 @@ system Shop {
   api ShopApi ${routes}
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable d { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 auth: required }
+  deployable d { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 auth: required }
 }
 language Domain { term Order { plural: Orders } term Signup { plural: Signups } }
 `;

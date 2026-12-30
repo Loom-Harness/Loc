@@ -78,7 +78,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Shelves]
-    dataSources: [shelvesState]
+    resources: [shelvesState]
     serves: ShopApi
     port: 3000
   }

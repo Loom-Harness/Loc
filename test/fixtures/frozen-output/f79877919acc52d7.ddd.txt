@@ -19,7 +19,7 @@ system Docs {
   ui WebApp {
     page Home { route: "/" body: Heading { "WebApp", level: 1 } }
   }
-  deployable api { platform: node contexts: [Library] dataSources: [libState] serves: LibApi port: 8080 }
+  deployable api { platform: node contexts: [Library] resources: [libState] serves: LibApi port: 8080 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3000 }
 }
 

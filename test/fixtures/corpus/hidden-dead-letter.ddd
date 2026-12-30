@@ -13,7 +13,7 @@ system HiddenDeadLetter {
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Halls has handlers {
-      event Rung { note: Note id, text: string, tone: string secret, volume: int internal }
+      event Rung { note: Note id, text: string, secret tone: string, internal volume: int }
       channel Bells { carries: Rung  delivery: queue  retention: work }
       aggregate Note has crud {
         text: string
@@ -67,7 +67,7 @@ system HiddenDeadLetter {
   deployable d {
     platform: __PLATFORM__
     contexts: [Halls]
-    dataSources: [hallsState]
+    resources: [hallsState]
     serves: HallsApi
     port: 4000
     auth: required

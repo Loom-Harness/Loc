@@ -52,7 +52,7 @@ system ContainedPartRebuild {
   deployable d {
     platform: __PLATFORM__
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 4000
   }

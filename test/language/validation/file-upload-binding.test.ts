@@ -48,7 +48,7 @@ system S {
       body: ${opts.body}
     }
   }
-  deployable api { platform: node contexts: [C] dataSources: [st, fl] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st, fl] serves: A port: 3000 }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: mantine }
 }
 `);

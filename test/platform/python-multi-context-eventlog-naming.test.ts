@@ -47,7 +47,7 @@ system MC {
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }
-  deployable api { platform: python contexts: [Alpha, Beta] serves: A dataSources: [alphaState, betaLog] port: 8080 }
+  deployable api { platform: python contexts: [Alpha, Beta] serves: A resources: [alphaState, betaLog] port: 8080 }
 }`;
 
 describe("multi-context event-log naming (Python, merged contexts)", () => {

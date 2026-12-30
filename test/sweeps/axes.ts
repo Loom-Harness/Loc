@@ -106,7 +106,7 @@ export function system(p: Point): string {
   ${p.cached ? "storage hot { type: inMemory } resource ch { for: C, kind: cache, use: hot, ttl: 5m }" : ""}
   ${files ? "storage up { type: localDisk } resource fs { for: C, kind: objectStore, use: up }" : ""}
   ${(p.adapters ?? []).map((a) => `adapter ${a}`).join("\n  ")}
-  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] dataSources: [${sources.join(", ")}] ${p.adapters ? `adapters: [${p.adapters.map((a) => a.split(" ")[0]).join(", ")}]` : ""} serves: A port: 4000 ${p.user ? "auth: required" : ""} }
+  deployable d { platform: ${p.platform ?? "node"} contexts: [C${p.other ? ", C2" : ""}] resources: [${sources.join(", ")}] ${p.adapters ? `adapters: [${p.adapters.map((a) => a.split(" ")[0]).join(", ")}]` : ""} serves: A port: 4000 ${p.user ? "auth: required" : ""} }
   ${p.ui ? "deployable web { platform: web targets: d ui: W design: shadcn port: 3000 }" : ""}
 }
 ${
@@ -414,7 +414,7 @@ const PRINCIPAL: Readonly<Record<string, Point>> = {
     body: "aggregate K is optimisticallyConcurrent has crud { who: string = currentUser.name }",
   },
   createStamp: {
-    body: "aggregate K is optimisticallyConcurrent has crud { who: string managed n: int stamp onCreate { who := currentUser.name } }",
+    body: "aggregate K is optimisticallyConcurrent has crud { managed who: string n: int stamp onCreate { who := currentUser.name } }",
   },
   fieldMask: {
     body: "aggregate K is optimisticallyConcurrent has crud { pay: int mask unless currentUser.permissions.contains(permissions.manage) }",

@@ -20,7 +20,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   adapter FakeShop for Shop
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A adapters: [FakeShop] port: 3000 }
+  deployable d { platform: ${platform} contexts: [C] resources: [st] serves: A adapters: [FakeShop] port: 3000 }
 }`;
 
 const errors = async (src: string): Promise<string[]> =>

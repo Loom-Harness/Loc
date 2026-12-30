@@ -73,7 +73,7 @@ system Acme {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api CoreApi has routes(of: Core)
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] port: 3000 serves: CoreApi }
+  deployable ordersSvc { platform: node contexts: [Orders] resources: [ordersState] port: 3000 serves: CoreApi }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -332,7 +332,7 @@ system Fleet {
   storage primary { type: postgres }
   resource yardState { for: Yard, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
   api CoreApi has routes(of: Core)
-  deployable yardSvc { platform: node contexts: [Yard] dataSources: [yardState] port: 3000 serves: CoreApi }
+  deployable yardSvc { platform: node contexts: [Yard] resources: [yardState] port: 3000 serves: CoreApi }
 }
 
 language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } }
@@ -353,7 +353,7 @@ system Books {
   storage primary { type: postgres }
   resource shelfState { for: Shelf, kind: state, use: primary }
   api CoreApi has routes(of: Core)
-  deployable shelfSvc { platform: node contexts: [Shelf] dataSources: [shelfState] port: 3000 serves: CoreApi }
+  deployable shelfSvc { platform: node contexts: [Shelf] resources: [shelfState] port: 3000 serves: CoreApi }
 }
 
 language Domain { term Book { plural: Books } }

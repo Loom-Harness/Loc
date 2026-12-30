@@ -206,7 +206,7 @@ describe("an unprobed reference in a system without tenancy", () => {
       resource cs { for: Cat, kind: state, use: pg }
       resource os { for: Ops, kind: state, use: pg }
       resource ol { for: Ops, kind: eventLog, use: pg }
-      deployable d { platform: node, contexts: [Cat, Ops], dataSources: [cs, os, ol], serves: Api, port: 3000 }
+      deployable d { platform: node, contexts: [Cat, Ops], resources: [cs, os, ol], serves: Api, port: 3000 }
     }`;
 
   it("speaks of existence, not of a tenant, and `unchecked` validates", async () => {

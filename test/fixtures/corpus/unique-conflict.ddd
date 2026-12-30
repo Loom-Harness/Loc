@@ -38,7 +38,7 @@ system UniqueConflictSystem {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory]
-    dataSources: [directoryState]
+    resources: [directoryState]
     serves: DirectoryApi
     port: 4000
   }

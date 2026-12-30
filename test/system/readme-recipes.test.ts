@@ -47,7 +47,7 @@ function model(platform: Backend): string {
     api CoreApi has routes(of: Core)
     deployable api {
       platform: ${platformSource(platform)}, contexts: [Accounting],
-      dataSources: [accountingState], port: 3000, serves: CoreApi
+      resources: [accountingState], port: 3000, serves: CoreApi
     }
     ${ui ? "deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { CoreApi: api }, port: 3001 }" : ""}
     test e2e "an entry round-trips" against api {

@@ -55,7 +55,7 @@ system SeedSys {
   deployable api {
     platform: python
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 8000
   }

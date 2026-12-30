@@ -43,7 +43,7 @@ system ApiScopeByRoutes {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: ShopApi
     port: 4000
   }

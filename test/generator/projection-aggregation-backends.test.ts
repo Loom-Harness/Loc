@@ -46,7 +46,7 @@ const system = (platform: string) => `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
 }`;
 
 async function fileEndingWith(platform: string, suffix: string): Promise<string> {
@@ -121,7 +121,7 @@ const decimalColumnSystem = `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: dotnet contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
 }`;
 
 /** The correctly-rounded narrowing, as `csDecimalToWireDouble` renders it. */

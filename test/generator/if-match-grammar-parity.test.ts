@@ -49,7 +49,7 @@ system OccDemo {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   api CApi has routes(of: S)
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], serves: CApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [r], serves: CApi, port: 3000 }
 }
 `;
 

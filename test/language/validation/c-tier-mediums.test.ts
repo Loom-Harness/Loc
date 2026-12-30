@@ -159,7 +159,7 @@ describe("C7 — hosts:-mounted uis get api-binding validation", () => {
       ui WebApp { framework: react  page P { route: "/" body: QueryView { of: SalesApi.listAs(), data: r => Text { "x" } } } }
       storage pg { type: postgres }
       resource s { for: Sales, kind: state, use: pg }
-      deployable api { platform: node, contexts: [Sales], dataSources: [s], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Sales], resources: [s], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: shadcn, targets: api, ${mount}, port: 3001 }
     }
     language Domain { term A { plural: As } }

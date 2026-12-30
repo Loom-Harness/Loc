@@ -21,7 +21,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: A }
+  deployable d { platform: ${platformSource(platform)} contexts: [Shop] resources: [st] serves: A }
 }
 `;
 

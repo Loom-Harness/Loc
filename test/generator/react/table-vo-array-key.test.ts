@@ -39,7 +39,7 @@ const page = (table: string) =>
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: CatalogApi, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: CatalogApi, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
 `);

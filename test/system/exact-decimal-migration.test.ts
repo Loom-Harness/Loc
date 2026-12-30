@@ -16,7 +16,7 @@ const system = async (type: string) => {
       api Api has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: Api }
+      deployable d { platform: node, contexts: [C], resources: [st], port: 3000, serves: Api }
     }
 language Domain { term Rate { plural: Rates } }`,
   );

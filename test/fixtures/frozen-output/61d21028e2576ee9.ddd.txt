@@ -82,7 +82,7 @@ system VoFieldDefault {
   deployable d {
     platform: java
     contexts: [Invoicing]
-    dataSources: [invoicingState]
+    resources: [invoicingState]
     serves: BillingApi
     port: 4000
   }

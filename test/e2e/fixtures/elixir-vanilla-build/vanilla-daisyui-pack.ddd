@@ -43,7 +43,7 @@ system DaisyuiPack {
     platform: elixir
     design: daisyui
     contexts: [Sales, Shopping]
-    dataSources: [salesState, shoppingState]
+    resources: [salesState, shoppingState]
     serves: [SalesApi, ShoppingApi]
     ui: SalesAdmin
     port: 4000

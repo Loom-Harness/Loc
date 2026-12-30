@@ -32,7 +32,7 @@ system GuardedNotNull {
   deployable d {
     platform: python
     contexts: [Rules]
-    dataSources: [rulesState]
+    resources: [rulesState]
     serves: RulesApi
     port: 4000
   }

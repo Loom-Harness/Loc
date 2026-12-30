@@ -321,7 +321,7 @@ export function composeSource(c: SourceCase): string {
     "  deployable d {",
     `    platform: ${platformSource(PLATFORM_TOKEN)}`,
     `    contexts: [Main${tenancy ? ", Registry" : ""}]`,
-    `    dataSources: [mainState${baseState ? ", mainBase" : ""}${tenancy ? ", registryState" : ""}]`,
+    `    resources: [mainState${baseState ? ", mainBase" : ""}${tenancy ? ", registryState" : ""}]`,
     "    serves: MainApi",
     "    port: 4000",
     // `auth: required` whenever ANY principal-referencing machinery is on —

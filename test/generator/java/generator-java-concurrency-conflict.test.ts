@@ -7,7 +7,7 @@
 //     (RS-20).  Hibernate's `@Version` counts ROW DIRTINESS: a command confined
 //     to a `contains` child never bumped it, an idempotent re-assignment never
 //     bumped it, and a create that also wrote a value-object collection bumped
-//     it twice.  The capability declares a COMMAND counter (`version: int token
+//     it twice.  The capability declares a COMMAND counter (`token version: int
 //     = 1`, +1 per persisted mutation — ir/util/versioned-capability.ts), which
 //     is what node/dotnet/python/elixir emit, so java drives the counter itself
 //     from the repository save: a guarded `update … set version = version + 1
@@ -46,7 +46,7 @@ const javaSystem = (cap: string) => `
     deployable api {
       platform: java
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 8081
     }
@@ -156,7 +156,7 @@ describe("java generator — versioned optimistic-concurrency", () => {
         deployable api {
           platform: java
           contexts: [C]
-          dataSources: [st]
+          resources: [st]
           serves: A
           port: 8081
         }
@@ -250,7 +250,7 @@ language Domain { term Ledger { plural: Ledgers } }
     deployable api {
       platform: java
       contexts: [Yard]
-      dataSources: [st]
+      resources: [st]
       serves: A
       port: 8081
     }

@@ -87,7 +87,7 @@ ${stmts}
   api LedgerApi has routes(of: Core)
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
-  deployable d { platform: node  contexts: [Accounts]  dataSources: [accountsLog]  serves: LedgerApi  port: 4000 }
+  deployable d { platform: node  contexts: [Accounts]  resources: [accountsLog]  serves: LedgerApi  port: 4000 }
 }`;
 }
 
@@ -109,7 +109,7 @@ ${stmts}
   api CoreApi has routes(of: Core)
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Core]  resources: [coreState]  serves: CoreApi  port: 4000 }
 }`;
 }
 
@@ -131,7 +131,7 @@ ${stmts}
   api CoreApi has routes(of: Core)
   storage pg { type: postgres }
   resource coreState { for: Core, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
+  deployable d { platform: node  contexts: [Core]  resources: [coreState]  serves: CoreApi  port: 4000 }
 }`;
 }
 
@@ -156,7 +156,7 @@ ${stmts}
   api CmsApi has routes(of: Cms)
   storage primary { type: postgres }
   resource cmsState { for: Cms, kind: state, use: primary, shape: { Article: document } }
-  deployable d { platform: elixir design: coreComponents  contexts: [Cms]  dataSources: [cmsState]  serves: CmsApi  port: 4000 }
+  deployable d { platform: elixir design: coreComponents  contexts: [Cms]  resources: [cmsState]  serves: CmsApi  port: 4000 }
 }`;
 }
 
@@ -177,7 +177,7 @@ function page(slot: string): string {
       body: Stack { Heading { ${slot}, level: 1 } }
     }
   }
-  deployable d { platform: node  contexts: [Core]  dataSources: [coreState]  serves: CoreApi  port: 4000 }
+  deployable d { platform: node  contexts: [Core]  resources: [coreState]  serves: CoreApi  port: 4000 }
   deployable web { platform: web design: mantine  mounts: WebApp  targets: [d]  port: 3000 }
 }`;
 }

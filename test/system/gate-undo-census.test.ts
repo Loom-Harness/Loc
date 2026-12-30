@@ -77,7 +77,7 @@ const SOURCE = `system Undo {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [a, b]
+    resources: [a, b]
     serves: DeskApi
     port: 8080
     auth: required

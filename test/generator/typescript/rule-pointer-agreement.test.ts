@@ -25,7 +25,7 @@ system Shop {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Projects, kind: state, use: pg }
-  deployable d { platform: node contexts: [Projects] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: node contexts: [Projects] resources: [st] serves: A port: 3000 }
 }
 `;
 

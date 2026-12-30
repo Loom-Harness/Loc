@@ -34,7 +34,7 @@ system ConcurrencyWorkflowIfMatchSystem {
   deployable d {
     platform: __PLATFORM__
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }

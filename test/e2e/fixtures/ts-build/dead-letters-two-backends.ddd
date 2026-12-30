@@ -38,8 +38,8 @@ system SharedBuiltinNames {
   resource orderState { for: Ordering, kind: state, use: primary }
   resource stockState { for: Stock, kind: state, use: primary }
 
-  deployable api { platform: node contexts: [Ordering] dataSources: [orderState] serves: SalesApi port: 8080 }
-  deployable stock { platform: node contexts: [Stock] dataSources: [stockState] serves: StockApi port: 8081 }
+  deployable api { platform: node contexts: [Ordering] resources: [orderState] serves: SalesApi port: 8080 }
+  deployable stock { platform: node contexts: [Stock] resources: [stockState] serves: StockApi port: 8081 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3001 }
 }
 

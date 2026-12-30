@@ -58,7 +58,7 @@ system T {
   deployable api {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     port: 3000
     auth: required
 ${tenantClause}

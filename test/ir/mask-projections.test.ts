@@ -43,7 +43,7 @@ const model = (projection: string, members: string) => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node, contexts: [C], dataSources: [st], port: 8080, auth: required, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [st], port: 8080, auth: required, serves: none }
 }`;
 
 async function read(projection: string, opts: { members?: string } = {}) {
@@ -174,7 +174,7 @@ describe("a row read as another principal", () => {
     }
     storage db { type: postgres }
     resource st { for: C, kind: state, use: db }
-    deployable api { platform: node, contexts: [C, D], dataSources: [st], port: 8080, auth: required, serves: none }
+    deployable api { platform: node, contexts: [C, D], resources: [st], port: 8080, auth: required, serves: none }
   }`;
   const handler = (field: string, out: string, denied: string, gate = "") =>
     `query Q { }  queryHandler Q(q: Q): ${out} or ${denied} ${gate} {

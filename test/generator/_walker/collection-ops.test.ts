@@ -66,8 +66,8 @@ async function page(expr: string, framework: Framework): Promise<string> {
   // bind a separate one against the api.
   const web =
     platform === "elixir"
-      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  dataSources: [st]  ui: Web { A: web }  serves: A  port: 4000 }`
-      : `deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+      ? `deployable web { platform: elixir design: coreComponents  contexts: [C]  resources: [st]  ui: Web { A: web }  serves: A  port: 4000 }`
+      : `deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
          deployable web { platform: ${platform}${designClauseFor(framework)}  targets: api  ui: Web { A: api }  port: 3001 }`;
   const files = await generateSystemFiles(
     bindUiApis(`
@@ -318,7 +318,7 @@ ${storeBody}
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
 }`),
     );
@@ -369,7 +369,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`);
     const comp = [...files.entries()].find(([p]) => p.includes("Tally"))?.[1] ?? "";

@@ -27,7 +27,7 @@ system Parties {
     platform: elixir
     design: coreComponents
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 4000
   }

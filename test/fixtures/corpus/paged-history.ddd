@@ -58,7 +58,7 @@ system PagedHistory {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering]
-    dataSources: [state]
+    resources: [state]
     serves: SalesApi
     port: 4000
     auth: required

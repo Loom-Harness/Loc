@@ -227,7 +227,7 @@ system StorefrontSystem {
 
   deployable api {
     platform: node, contexts: [Storefront],
-    dataSources: [storefrontState], serves: StorefrontApi, port: 3000
+    resources: [storefrontState], serves: StorefrontApi, port: 3000
   }
   deployable webApp { platform: web design: shadcn targets: api ui: WebApp { StorefrontApi: api } port: 3001 }
 

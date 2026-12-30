@@ -76,7 +76,7 @@ system EmptyListTernary {
   deployable d {
     platform: java
     contexts: [Matching]
-    dataSources: [matchingState]
+    resources: [matchingState]
     serves: MatchingApi
     port: 4000
   }

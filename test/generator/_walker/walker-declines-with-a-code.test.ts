@@ -98,7 +98,7 @@ const source = (body: string, t: (typeof TARGETS)[number]): string =>
   api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable app { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
+  deployable app { platform: elixir design: coreComponents contexts: [Ops] resources: [st] serves: OpsApi ui: App port: 4400 }
 }`)
     : bindUiApis(`system P {
   subdomain S { context Ops has handlers { aggregate Job { name: string } } }
@@ -106,7 +106,7 @@ const source = (body: string, t: (typeof TARGETS)[number]): string =>
   api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${t.platform}${designClauseFor("framework" in t ? t.framework : t.platform)} targets: api ui: App port: 3007 }
 }`);
 

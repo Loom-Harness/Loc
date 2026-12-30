@@ -40,7 +40,7 @@ system VoParamInvariant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Lots]
-    dataSources: [lotState]
+    resources: [lotState]
     serves: ShopApi
     port: 4000
   }

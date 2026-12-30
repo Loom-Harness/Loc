@@ -47,7 +47,7 @@ system PolymorphicRead {
   deployable api {
     platform: node
     contexts: [Fleet]
-    dataSources: [fleetState]
+    resources: [fleetState]
     port: 3000
     serves: FleetApi
   }

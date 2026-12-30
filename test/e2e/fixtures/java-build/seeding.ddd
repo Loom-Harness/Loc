@@ -45,7 +45,7 @@ system Seeding {
   deployable seedApi {
     platform: java
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 8081
   }

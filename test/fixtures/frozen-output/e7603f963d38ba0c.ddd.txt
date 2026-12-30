@@ -53,7 +53,7 @@ system WorkflowSaveOnceRelations {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Blog]
-    dataSources: [blogState]
+    resources: [blogState]
     serves: BlogApi
     port: 4000
   }

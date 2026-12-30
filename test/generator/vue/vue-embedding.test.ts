@@ -24,7 +24,7 @@ system Sys {
     platform: ${platformSource(platform)}
     design: vuetify
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     hosts: WebApp
     port: 8080${extra}
   serves: none

@@ -41,14 +41,14 @@ system D2 {
       name: string
       n: int = 5
       m: money = money("1.50")
-      nm: int managed = 7
-      im: string internal = "hidden"
-      mm: money managed = money("2.50")
+      managed nm: int = 7
+      internal im: string = "hidden"
+      managed mm: money = money("2.50")
     }
   }
   storage primary { type: postgres }
   resource s { for: D, kind: state, use: primary }
-  deployable nodeApi { platform: node contexts: [D], dataSources: [s], port: 3000, serves: none
+  deployable nodeApi { platform: node contexts: [D], resources: [s], port: 3000, serves: none
 }
 }
 `;

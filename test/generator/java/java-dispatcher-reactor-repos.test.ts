@@ -55,7 +55,7 @@ const FANOUT = `system S { subdomain D { context Community has handlers {
   }
 } } api A has routes(of: D) storage pg { type: postgres }
   resource st { for: Community, kind: state, use: pg }
-  deployable api { platform: java contexts: [Community] serves: A dataSources: [st] port: 8080 } }`;
+  deployable api { platform: java contexts: [Community] serves: A resources: [st] port: 8080 } }`;
 
 async function dispatcher(src: string): Promise<string> {
   const files = await generateSystemFiles(withPlurals(src));

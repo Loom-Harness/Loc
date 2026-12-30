@@ -47,7 +47,7 @@ system FindAllShape {
   resource st { for: C, kind: state, use: primary${layout} }
   api SApi has routes(of: S)
   deployable api {
-    platform: node contexts: [C] dataSources: [st] auth: required port: 3000
+    platform: node contexts: [C] resources: [st] auth: required port: 3000
   serves: SApi
   }
   deployable web {

@@ -106,7 +106,7 @@ system PolicyDocument {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Main, Registry]
-    dataSources: [mainState, registryState]
+    resources: [mainState, registryState]
     serves: MainApi
     port: 4000
     auth: required

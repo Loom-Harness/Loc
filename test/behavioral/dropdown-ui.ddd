@@ -34,7 +34,7 @@ system DropdownUiSystem {
   deployable api {
     platform: node
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 3000
   }

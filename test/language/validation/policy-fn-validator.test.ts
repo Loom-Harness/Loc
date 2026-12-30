@@ -25,7 +25,7 @@ const ctx = (body: string) => `
     }
     storage s { type: postgres }
     resource st { for: Orders, kind: state, use: s }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [st]  port: 8080  auth: required  serves: none }
+    deployable api { platform: node  contexts: [Orders]  resources: [st]  port: 8080  auth: required  serves: none }
   }
 `;
 
@@ -111,7 +111,7 @@ describe("validator — a policy function called from another context", () => {
       storage s { type: postgres }
       resource st { for: Orders, kind: state, use: s }
       resource st2 { for: Billing, kind: state, use: s }
-      deployable api { platform: node  contexts: [Orders, Billing]  dataSources: [st, st2]  port: 8080  auth: required  serves: none }
+      deployable api { platform: node  contexts: [Orders, Billing]  resources: [st, st2]  port: 8080  auth: required  serves: none }
     }
   `;
 

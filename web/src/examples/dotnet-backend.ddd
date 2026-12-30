@@ -95,7 +95,7 @@ system SalesBackend {
   deployable api {
     platform: dotnet
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     port: 8080
     serves: SalesApi
   }

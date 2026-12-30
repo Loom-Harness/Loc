@@ -58,7 +58,7 @@ system Shop {
   deployable app {
     platform: ${platformSource(platform)}
     contexts: [Billing, Ordering]
-    dataSources: [billingState, orderingState]
+    resources: [billingState, orderingState]
     port: 4000
   serves: none
   }

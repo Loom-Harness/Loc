@@ -90,7 +90,7 @@ system ExternShowcase {
   api SalesApi has routes(of: Sales)
   deployable api {
     platform: node contexts: [Sales]
-    dataSources: [salesState] port: 3000
+    resources: [salesState] port: 3000
     serves: SalesApi
   }
   deployable webApp { platform: web design: shadcn targets: api ui: Console { SalesApi: api } port: 3001 }

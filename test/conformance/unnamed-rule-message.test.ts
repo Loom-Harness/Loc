@@ -50,7 +50,7 @@ const fixture = (platform: string) => `system S {
   api BillingApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Billing, kind: state, use: db }
-  deployable api { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Billing] resources: [st] serves: BillingApi port: 8080 }
 }
 
 language Domain { term Customer { plural: Customers } }

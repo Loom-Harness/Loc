@@ -45,7 +45,7 @@ const SOURCE = `system Shop {
   deployable d {
     platform: node
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

@@ -38,7 +38,7 @@ system S {
   }}
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [st]  serves: none }
 }
 `;
   const { model } = await parseString(src, { validate: false });

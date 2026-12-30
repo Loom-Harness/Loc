@@ -203,7 +203,7 @@ const LEAK_SHAPES = `system LeakShapes {
   deployable d {
     platform: __PLATFORM__
     contexts: [Store, Accounts]
-    dataSources: [storeState, accountsState]
+    resources: [storeState, accountsState]
     serves: VaultApi
     port: 4000
     auth: required
@@ -261,7 +261,7 @@ const GATE_SHAPES = `system GateShapes {
   }
   storage pg { type: postgres }
   resource st { for: Support, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__ contexts: [Support] dataSources: [st] serves: DeskApi port: 8080 auth: required }
+  deployable d { platform: __PLATFORM__ contexts: [Support] resources: [st] serves: DeskApi port: 8080 auth: required }
 }
 `;
 

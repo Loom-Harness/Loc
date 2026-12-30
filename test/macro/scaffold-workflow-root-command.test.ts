@@ -20,7 +20,7 @@ system M { subdomain D { context C has handlers {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 } }`;
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 } }`;
 
 async function errors(src: string): Promise<string[]> {
   const report = await validate(src);

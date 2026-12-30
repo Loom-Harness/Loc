@@ -60,7 +60,7 @@ system Echoes {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }
@@ -100,7 +100,7 @@ system Shop {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 5001
   }
@@ -322,7 +322,7 @@ system ExternHandlerSys {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

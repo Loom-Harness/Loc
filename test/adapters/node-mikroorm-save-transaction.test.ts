@@ -30,7 +30,7 @@ const DURABLE_CHANNEL_SYS = `
     deployable d {
       platform: node { persistence: mikroorm }
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       channels: [lifecycleBus]
       serves: OrdersApi
       port: 4000

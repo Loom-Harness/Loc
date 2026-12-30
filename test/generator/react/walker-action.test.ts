@@ -37,7 +37,7 @@ const SRC = `
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api {
       platform: node
-      contexts: [Sales] dataSources: [salesState]
+      contexts: [Sales] resources: [salesState]
       serves: SalesApi
       port: 3000
     }

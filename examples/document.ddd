@@ -109,7 +109,7 @@ system Shopping {
   storage db { type: postgres }
   resource shoppingState { for: Shopping, kind: state, use: db, shape: { Cart: document, Wishlist: embedded } }
   api ShoppingApi has routes(of: Shopping)
-  deployable shopping { platform: node, contexts: [Shopping], dataSources: [shoppingState], serves: ShoppingApi }
+  deployable shopping { platform: node, contexts: [Shopping], resources: [shoppingState], serves: ShoppingApi }
 }
 
 language Domain {

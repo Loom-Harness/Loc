@@ -54,7 +54,7 @@ system Billder {
   resource accountsState { for: Accounts, kind: state, use: primary }
   deployable api {
     platform: node  contexts: [Catalog, Invoicing, Accounts]  port: 3000
-    dataSources: [catalogState, invoicingState, accountsState]
+    resources: [catalogState, invoicingState, accountsState]
     auth: required                // the filter/stamp read the principal
     tenant: user.tenantId         // the claim that carries the caller's tenant
     serves: none
@@ -114,7 +114,7 @@ system Billder {
     number: string
     amountDue: decimal
     // — what `is tenantOwned` expands to —
-    tenant: Organization id unchecked internal
+    internal tenant: Organization id unchecked
     stamp onCreate { tenant := currentTenant }
     filter this.tenant == currentTenant
   }
@@ -557,7 +557,7 @@ reference. The frozen backends check every reference on every save.
 
 ```ddd
 aggregate AgentRun is tenantOwned {
-  agent: Agent id immutable
+  immutable agent: Agent id
   operation settle(cost: decimal) { … }
 }
 ```
@@ -1371,7 +1371,7 @@ names. `ddd conform` judges one deployable by its own tenancy's rules, and
 
 Where the tenancy binds a membership, the `tenancy using <Registry>` block
 writes the founding beside the registry: `published event <Registry>Founded
-{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii) of this` when the
+{ tenant: <Registry> id, owner: string? }` (`owner` is `sensitive(pii)` when the
 subdomain's catalogue declares `pii`), and an input-only `owner` parameter on
 the registry's canonical create, which raises the event. The registry's context
 holds no tenant data, so the event carries no tenant. `owner` is the founder's
@@ -1392,7 +1392,7 @@ subdomain Core {
     //     name: string
     //     create(name: string, owner: string?) { emit OrgFounded { tenant: id, owner: owner } }
     //   }
-    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) of this }
+    //   published event OrgFounded { tenant: Org id, owner: string? sensitive(pii) }
   }
 }
 ```

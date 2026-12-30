@@ -189,7 +189,7 @@ system Tasks {
     platform: elixir
     design: coreComponents
     contexts: [Tracker]
-    dataSources: [trackerState, files]
+    resources: [trackerState, files]
     serves: TrackerApi
     port: 4000
   }

@@ -40,7 +40,7 @@ system S {
   ui W has pages(of: [A]), home { }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
   deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
 }`;
 const PEOPLE = model("language L { term Person { plural: People } }");

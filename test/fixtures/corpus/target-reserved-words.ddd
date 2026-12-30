@@ -382,7 +382,7 @@ system TargetReservedWords {
   deployable d {
     platform: __PLATFORM__
     contexts: [Lexicon]
-    dataSources: [lexState]
+    resources: [lexState]
     serves: WordsApi
     port: 4000
   }

@@ -134,7 +134,7 @@ system InheritanceReadRestrictions {
   deployable d {
     platform: __PLATFORM__
     contexts: [Fleet, Accounts]
-    dataSources: [fleetState, accountsState]
+    resources: [fleetState, accountsState]
     serves: FleetApi
     port: 4000
     auth: required

@@ -39,7 +39,7 @@ system RouteRedirect {
   deployable d {
     platform: __PLATFORM__
     contexts: [Links]
-    dataSources: [linksState]
+    resources: [linksState]
     serves: LinksApi
     origins: ["https://shop.example"]
     port: 4000

@@ -86,7 +86,7 @@ system Ing {
   api A has routes(of: D), getRoute(of: PricedFrom)
   storage db { type: postgres }
   resource st { for: Shop, kind: state, use: db }
-  deployable api1 { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: A port: 8080 }
+  deployable api1 { platform: ${platformSource(platform)} contexts: [Shop] resources: [st] serves: A port: 8080 }
 }
 `;
 

@@ -119,7 +119,7 @@ system VoCrossContext {
   deployable d {
     platform: python
     contexts: [Directory, Billing]
-    dataSources: [directoryState, billingState]
+    resources: [directoryState, billingState]
     serves: CommerceApi
     port: 4000
   }

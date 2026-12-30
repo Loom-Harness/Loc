@@ -10,5 +10,5 @@ system S {
   storage pg { type: postgres }
   resource c { for: C, kind: state, use: pg }
   resource d { for: D, kind: state, use: pg }
-  deployable app { platform: node { persistence: mikroorm } contexts: [C, D] dataSources: [c, d] serves: A port: 4000 auth: required }
+  deployable app { platform: node { persistence: mikroorm } contexts: [C, D] resources: [c, d] serves: A port: 4000 auth: required }
 }

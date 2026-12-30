@@ -63,7 +63,7 @@ const DURABLE = (platform: string) => `system OS {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }
@@ -99,7 +99,7 @@ const BROKER = (platform: string) => `system BS {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     channels: [lifecycleBus]
     serves: A
     port: 4000

@@ -382,7 +382,7 @@ system TargetReservedWords {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Lexicon]
-    dataSources: [lexState]
+    resources: [lexState]
     serves: WordsApi
     port: 4000
   }

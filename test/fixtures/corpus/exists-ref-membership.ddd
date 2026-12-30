@@ -55,7 +55,7 @@ system Favourites {
   deployable d {
     platform: __PLATFORM__
     contexts: [Blog]
-    dataSources: [blogState]
+    resources: [blogState]
     serves: BlogApi
     port: 4000
   }

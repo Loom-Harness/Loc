@@ -10,7 +10,7 @@ system Shop {
     framework: flutter
     page Home { route: "/" body: Heading { "App", level: 1 } }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 

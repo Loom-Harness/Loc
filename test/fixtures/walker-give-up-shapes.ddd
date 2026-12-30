@@ -85,7 +85,7 @@ system WalkerGiveUpShapes {
   deployable d {
     platform: node
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     port: 4000
   }

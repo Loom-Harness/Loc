@@ -34,7 +34,7 @@ system Ix {
     inheritanceUsing: { Party: sharedTable, Doc: ownTable }
     index: [Cust.email, Cust.home, Party.name, Doc.title, Plain.code, Line.sku, Boxed.label]
   }
-  deployable d { platform: node  contexts: [Sales]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [Sales]  resources: [st]  serves: A  port: 4000 }
 }
 language Domain {
   term City { plural: Cities } term Party { plural: Parties } term Cust { plural: Custs }

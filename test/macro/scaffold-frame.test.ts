@@ -55,7 +55,7 @@ system PetShop {
   resource orderState { for: Ordering, kind: state, use: primary }
   ${o.billing ? "resource billingState { for: Billing, kind: state, use: primary }" : ""}
   deployable svc {
-    platform: node  contexts: [Ordering${o.billing ? ", Billing" : ""}]  dataSources: [orderState${o.billing ? ", billingState" : ""}]  serves: [SalesApi]  port: 3000
+    platform: node  contexts: [Ordering${o.billing ? ", Billing" : ""}]  resources: [orderState${o.billing ? ", billingState" : ""}]  serves: [SalesApi]  port: 3000
     ${o.auth ? "auth: required" : ""} ${o.tenant ?? ""}
   }
   ui Web ${o.header ?? HEADER} { ${o.body ?? ""} }

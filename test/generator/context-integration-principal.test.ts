@@ -39,7 +39,7 @@ system P {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required tenant: user.tenantId }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string => {
@@ -87,7 +87,7 @@ system P {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }`);
     const t = get(files, "test/c.integration.test.ts");
     expect(t).not.toContain("runAsUser");

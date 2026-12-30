@@ -30,7 +30,7 @@ system Sys {
   resource salesFiles { for: Sales, kind: objectStore, use: files }
   resource salesJobs  { for: Sales, kind: queue, use: bus }
   resource salesApi   { for: Sales, kind: api, use: pay }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles, salesJobs, salesApi], port: 3000 serves: SalesApi }
+  deployable api { platform: node, contexts: [Sales], resources: [salesState, salesFiles, salesJobs, salesApi], port: 3000 serves: SalesApi }
 }`;
 
 describe("hono 4b verb emission", () => {

@@ -26,7 +26,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource orderState { for: Ordering, kind: state, use: primary }
-  deployable svc { platform: node, contexts: [Ordering], dataSources: [orderState], serves: [SalesApi], port: 3000 }
+  deployable svc { platform: node, contexts: [Ordering], resources: [orderState], serves: [SalesApi], port: 3000 }
   ${ui}
   deployable fe { platform: web, design: shadcn, targets: svc, ui: Web, port: 3001 }
 }

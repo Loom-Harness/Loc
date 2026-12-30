@@ -27,6 +27,6 @@ system S {
   storage pg { type: postgres }
   resource os { for: Ordering, kind: state, use: pg }
   resource bs { for: Billing, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Ordering, Billing], dataSources: [os, bs], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Ordering, Billing], resources: [os, bs], port: 3000, serves: none }
   
 }

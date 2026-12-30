@@ -57,7 +57,7 @@ system Desk {
   api DeskApi has routes(of: Money)
   storage db { type: postgres }
   resource st { for: Till, kind: state, use: db }
-  deployable api { platform: node contexts: [Till] serves: DeskApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Till] serves: DeskApi resources: [st] port: 8080 auth: required }
 }
 
 language Domain {

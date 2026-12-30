@@ -25,7 +25,7 @@ system ResourcesLocalDiskSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState, orderFiles]
+    resources: [ordersState, orderFiles]
     serves: OrdersApi
     port: 4000
   }

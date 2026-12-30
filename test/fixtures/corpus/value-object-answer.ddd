@@ -50,7 +50,7 @@ system ValueObjectAnswer {
   deployable d {
     platform: __PLATFORM__
     contexts: [Offers]
-    dataSources: [offersState]
+    resources: [offersState]
     serves: OffersApi
     port: 4000
   }

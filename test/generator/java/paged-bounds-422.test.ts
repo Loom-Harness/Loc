@@ -63,7 +63,7 @@ system PB {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: java, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: java, contexts: [Sales], resources: [salesState], serves: A, port: 4000 }
 }
 `;
 

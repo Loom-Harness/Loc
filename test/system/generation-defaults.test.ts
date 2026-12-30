@@ -65,7 +65,7 @@ system Shop {
   api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable ordersApi { platform: node contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 }
+  deployable ordersApi { platform: node contexts: [Orders] serves: OrdersApi resources: [st] port: 8080 }
   ui web { }
   deployable webApp { platform: web design: mantine ui: web targets: ordersApi port: 3000 }
 }`;

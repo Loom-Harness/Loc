@@ -21,7 +21,7 @@ system TabCaption {
       body: Tabs { Tab { label, Text { "y" } }, Tab { "Plain", Text { "z" } } }
     }
   }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: web design: shadcn targets: api ui: App port: 3007 }
 }`;
 

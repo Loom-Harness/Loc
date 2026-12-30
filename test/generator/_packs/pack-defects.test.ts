@@ -77,7 +77,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }
@@ -110,7 +110,7 @@ system Shop {
     platform: elixir
     design: ${JSON.stringify(design)}
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     ui: WebApp
     port: 4000

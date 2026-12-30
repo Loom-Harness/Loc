@@ -59,7 +59,7 @@ ${body}
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   api MApi has routes(of: M)
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+  deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi }
 }
 
 language Domain { term Cart { plural: Carts } }
@@ -115,13 +115,13 @@ language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
-      const src = aggWith("total: int provenanced sensitive(pii) of this managed = 0");
+      const src = aggWith("managed total: int provenanced sensitive(pii) = 0");
       const { errors } = await parseModel(src);
       expect(errors).toEqual([]);
     });
 
     it("parses when `provenanced` is written after `sensitive(...)` (regression)", async () => {
-      const src = aggWith("total: int sensitive(pii) of this provenanced");
+      const src = aggWith("total: int sensitive(pii) provenanced");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -130,7 +130,7 @@ language Domain { term Cart { plural: Carts } }
     });
 
     it("parses when `provenanced` is written after an access modifier (regression)", async () => {
-      const src = aggWith("total: int managed provenanced");
+      const src = aggWith("managed total: int provenanced");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -139,7 +139,7 @@ language Domain { term Cart { plural: Carts } }
     });
 
     it("parses with all three flags in a third order (access, provenanced, sensitivity)", async () => {
-      const src = aggWith("total: int managed provenanced sensitive(pii, phi) of this");
+      const src = aggWith("managed total: int provenanced sensitive(pii, phi)");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
@@ -482,7 +482,7 @@ system S {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   api MApi has routes(of: M)
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+  deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi }
 }
 
 language Domain { term Cart { plural: Carts } }
@@ -534,7 +534,7 @@ system S {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   api MApi has routes(of: M)
-  deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+  deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi }
 }
 
 language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term Fulfillment { plural: Fulfillments } }

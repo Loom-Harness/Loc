@@ -16,7 +16,7 @@ system StoredValues {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "lists and early datetimes read back as written" against d {
     let rec = A.createRec(at: "0001-01-01T00:00:00.000Z",

@@ -26,7 +26,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
-  deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
 }
@@ -38,7 +38,7 @@ system Plain {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
-  deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [opsState], serves: A, port: 4000 }
 }
 `;
 
@@ -124,9 +124,9 @@ system T {
   resource billState { for: Billing, kind: state, use: pg }
   timerSource t { for: Tick, every: 30s }
   channelSource tb { for: Ticks, use: bus }
-  deployable up { platform: node contexts: [Clock] dataSources: [clockState] channels: [tb] port: 3000   serves: none
+  deployable up { platform: node contexts: [Clock] resources: [clockState] channels: [tb] port: 3000   serves: none
 }
-  deployable down { platform: node contexts: [Billing] dataSources: [billState] channels: [tb] port: 3001   serves: none
+  deployable down { platform: node contexts: [Billing] resources: [billState] channels: [tb] port: 3001   serves: none
 }
 }`;
     const files = await generateSystemFiles(src);

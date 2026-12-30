@@ -33,7 +33,7 @@ const TAIL = (platform: string, ctxs: string, ds: string) => `
   api A has routes(of: O)
   storage pg { type: postgres }
 ${ds}
-  deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  dataSources: [${ds
+  deployable d { platform: ${platformSource(platform)}  contexts: [${ctxs}]  serves: A  resources: [${ds
     .split("\n")
     .map((l) => l.trim().split(" ")[1])
     .filter(Boolean)
@@ -136,9 +136,9 @@ ${second}
   resource b { for: Billing, kind: state, use: pg }
 ${
   sameDeployable
-    ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }`
-    : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  dataSources: [s]  port: 8080 }
-  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  dataSources: [b]  port: 8081 }`
+    ? `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales, Billing]  serves: A  resources: [s, b]  port: 8080 }`
+    : `  deployable d { platform: ${platformSource(depPlatform)}  contexts: [Sales]  serves: A  resources: [s]  port: 8080 }
+  deployable e { platform: ${platformSource(depPlatform)}  contexts: [Billing]  resources: [b]  port: 8081 }`
 }
 }
 language Domain { term Order { plural: Orders } }
@@ -181,7 +181,7 @@ system S {
   storage pg { type: postgres }
   resource s1 { for: Sales, kind: state, use: pg }
   resource s2 { for: Billing, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s1, s2]  port: 8080 }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  resources: [s1, s2]  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -236,7 +236,7 @@ ${body("B")}
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Sales, Billing]  serves: A  resources: [s, b]  port: 8080 }
 }`;
 
   it("a root-level payload / command / query / response / error used by both contexts is one declaration", async () => {
@@ -314,7 +314,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  resources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
 }`;
     const loom = lowerModel((await parseString(shared, { validate: false })).model);
     const contexts = loom.systems[0]!.subdomains[0]!.contexts;
@@ -394,7 +394,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
   resource b { for: Billing, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  dataSources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [Sales, Billing]  serves: A  resources: [s, b]  port: 8080  auth: required  tenant: user.tenantId }
 }`;
     const ds = codes(await irDiagnostics(src));
     expect(ds.map((d) => d.message.split(" ").slice(0, 2).join(" "))).toEqual(["aggregate 'Deal'"]);
@@ -420,7 +420,7 @@ system P {
   storage mailServer { type: smtp, config: { from: "no-reply@p.test" } }
   resource st { for: C, kind: state, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable d { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st, mail]  serves: A  port: 4000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [C]  resources: [st, mail]  serves: A  port: 4000 }
 }`;
 
 describe("loom.dotnet-name-collision — package namespaces and case-only member pairs", () => {
@@ -440,7 +440,7 @@ describe("loom.dotnet-name-collision — package namespaces and case-only member
     const noMail = dotnetMail("Org")
       .replace('workflow remind { create(to: string) { mail.send(to, "Hi", "Hello") } }', "")
       .replace("resource mail { for: C, kind: mailer, use: mailServer }", "")
-      .replace("dataSources: [st, mail]", "dataSources: [st]");
+      .replace("resources: [st, mail]", "resources: [st]");
     expect(dn(await irDiagnostics(noMail))).toEqual([]);
   });
 
@@ -475,7 +475,7 @@ system S {
   api A has routes(of: O) { route POST "/orders/{orderId}/bump" send O.RaiseQty }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable d { platform: dotnet  contexts: [O]  serves: A  dataSources: [s]  port: 8080 }
+  deployable d { platform: dotnet  contexts: [O]  serves: A  resources: [s]  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;

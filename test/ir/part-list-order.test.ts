@@ -26,7 +26,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${shape && `, shape: { Cart: ${shape} }`} }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
 }
 language Domain { term Cart { plural: Carts } term Line { plural: Lines } term Note { plural: Notes } }
 `;

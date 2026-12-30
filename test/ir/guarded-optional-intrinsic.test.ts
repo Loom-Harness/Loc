@@ -45,7 +45,7 @@ system Notes {
   api NotesApi has routes(of: Core)
   storage pg { type: postgres }
   resource notesState { for: Notes, kind: state, use: pg }
-  deployable nodeApi   { platform: node,   contexts: [Notes], dataSources: [notesState], serves: NotesApi, port: 3000 }
+  deployable nodeApi   { platform: node,   contexts: [Notes], resources: [notesState], serves: NotesApi, port: 3000 }
 }
 
 language Domain { term Note { plural: Notes } }

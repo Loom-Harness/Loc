@@ -64,7 +64,7 @@ system Crit {
   api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [ordersState], serves: OrdersApi, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -111,7 +111,7 @@ system OrderingSystem {
   api OrderingApi has routes(of: Ordering)
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ordering], resources: [orderingState], serves: OrderingApi, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -129,7 +129,7 @@ system Shop {
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
   api CoreApi has routes(of: Core)
-  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], resources: [ordersState], port: 4000, serves: CoreApi }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -150,7 +150,7 @@ system Ledger {
   storage pg { type: postgres }
   resource accountsLog { for: Accounts, kind: eventLog, use: pg }
   api CoreApi has routes(of: Core)
-  deployable d { platform: ${platformSource(platform)}, contexts: [Accounts], dataSources: [accountsLog], port: 4000, serves: CoreApi }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Accounts], resources: [accountsLog], port: 4000, serves: CoreApi }
 }
 language Domain { term Account { plural: Accounts } }
 `;
@@ -167,7 +167,7 @@ system TPH {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Fleet], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Fleet], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Vehicle { plural: Vehicles } term Car { plural: Cars } term Truck { plural: Trucks } }
 `;
@@ -193,7 +193,7 @@ system PQH {
   api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -218,7 +218,7 @@ system QTP {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term LiveTotals { plural: LiveTotalses } }
 `;
@@ -241,7 +241,7 @@ system WTA {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term OrderVolume { plural: OrderVolumes } }
 `;
@@ -266,7 +266,7 @@ system GBP {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term ByRegion { plural: ByRegions } }
 `;
@@ -297,7 +297,7 @@ system WSP {
   api A has routes(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term Fulfil { plural: Fulfils } term ActiveFulfils { plural: ActiveFulfilses } }
 `;
@@ -326,7 +326,7 @@ system PSP {
   api A has routes(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } term BigOrders { plural: BigOrderses } }
 `;
@@ -354,7 +354,7 @@ system Masked {
   api A has routes(of: People)
   storage pg { type: postgres }
   resource s { for: Staff, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Staff], dataSources: [s], serves: A, port: 4000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Staff], resources: [s], serves: A, port: 4000, auth: required }
 }
 language Domain { term Employee { plural: Employees } }
 `;
@@ -377,7 +377,7 @@ system ShopLc {
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
   api CoreApi has routes(of: Core)
-  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], dataSources: [ordersState], port: 4000, serves: CoreApi }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Ordering], resources: [ordersState], port: 4000, serves: CoreApi }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -403,7 +403,7 @@ system ESWF {
   api A has routes(of: D)
   storage sql { type: postgres }
   resource st { for: C, kind: state, use: sql }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } term Fulfil { plural: Fulfils } }
 `;
@@ -422,7 +422,7 @@ system GC {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -444,7 +444,7 @@ system WG {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -466,7 +466,7 @@ system UR {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [st], serves: A, port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -516,7 +516,7 @@ system BypassShop {
   api CatalogApi has routes(of: Sales)
   storage primary { type: postgres }
   resource catState { for: Catalog, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Catalog], dataSources: [catState], serves: CatalogApi, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Catalog], resources: [catState], serves: CatalogApi, port: 4000 }
 }
 language Domain { term Product { plural: Products } }
 `;

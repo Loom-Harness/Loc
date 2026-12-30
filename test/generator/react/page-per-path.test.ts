@@ -30,7 +30,7 @@ system S {
   }
   storage db { type: postgres }
   resource shopState { for: Shop, kind: state, use: db }
-  deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 3000 }
+  deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 3000 }
   deployable web { platform: web, targets: api, ui: Web { ShopApi: api }, port: 3001, design: shadcn }
 }
 language Domain { term Item { plural: Items } }

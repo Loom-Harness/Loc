@@ -64,7 +64,7 @@ system RowLists {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Folded: embedded, Whole: document } }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "a list taken from a value object, a part or a parameter is its own" against d {
     let f = A.createFlat(notes: ["n"], kept: [], labels: { name: "l", tags: ["a", "b"], more: null })

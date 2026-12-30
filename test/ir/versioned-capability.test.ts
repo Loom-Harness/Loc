@@ -4,7 +4,7 @@
 // on API reads, dropped from create/update input bodies, carried into
 // `updatePreconditions()` (the client echoes it as the optimistic-lock guard).
 // This test pins the INTEGRATION point — that the prelude capability actually
-// contributes a `version: int token` field to the wire shape — since the
+// contributes a `token version: int` field to the wire shape — since the
 // projection matrix itself is proven generically elsewhere.
 
 import { describe, expect, it } from "vitest";

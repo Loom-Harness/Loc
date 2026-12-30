@@ -27,7 +27,7 @@ system RuleParamsMoneyTime {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: DeskApi
     port: 4000
   }

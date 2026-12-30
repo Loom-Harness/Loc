@@ -82,7 +82,7 @@ system ExactDecimal {
   deployable d {
     platform: __PLATFORM__
     contexts: [Rates]
-    dataSources: [ratesState]
+    resources: [ratesState]
     serves: RatesApi
     port: 3000
   }

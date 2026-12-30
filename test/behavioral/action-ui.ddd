@@ -12,7 +12,7 @@ system ActionUi {
       error Full { left: int }
       aggregate Seat has crud {
         name: string
-        claims: int managed = 0
+        managed claims: int = 0
         operation claim(mode: string): Seat or Gone or Full {
           if mode == "gone" { fail Gone { why: "seat withdrawn" } }
           if mode == "full" { fail Full { left: 2 } }
@@ -243,7 +243,7 @@ system ActionUi {
   storage primary { type: postgres }
   resource deskState { for: Desk, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [Desk], dataSources: [deskState], serves: DeskApi, port: 3000 }
+  deployable api { platform: node, contexts: [Desk], resources: [deskState], serves: DeskApi, port: 3000 }
   deployable web { platform: web, targets: api, ui: WebApp { DeskApi: api }, port: 3001, design: shadcn }
 }
 

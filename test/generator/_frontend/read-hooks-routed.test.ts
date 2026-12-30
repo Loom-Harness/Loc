@@ -108,7 +108,7 @@ system P {
   ui WebApp has pages(of: [PApi]), home { }
   storage primary { type: postgres }
   resource s { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [s]  serves: PApi  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [s]  serves: PApi  port: 3000 }
   deployable web { platform: web design: shadcn  targets: api  ui: WebApp { PApi: api }  port: 3001 }
 }`;
 

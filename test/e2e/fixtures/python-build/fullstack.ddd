@@ -24,7 +24,7 @@ system PyFullstack {
     platform: python
     design: shadcn
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     ui: WebApp { SalesApi: app }
     port: 8000

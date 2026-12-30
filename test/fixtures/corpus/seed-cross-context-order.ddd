@@ -27,7 +27,7 @@ system SeedCrossContextOrder {
   deployable d {
     platform: __PLATFORM__
     contexts: [Links, Directory]
-    dataSources: [linksState, directoryState]
+    resources: [linksState, directoryState]
     serves: CoreApi
     port: 4000
   }

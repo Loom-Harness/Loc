@@ -34,7 +34,7 @@ system Bank {
   }
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: eventLog, use: pg }
-  deployable api { platform: ${opts.platform ?? "node"}, serves: none, contexts: [Ledger], dataSources: [ledgerState], port: 3000 }
+  deployable api { platform: ${opts.platform ?? "node"}, serves: none, contexts: [Ledger], resources: [ledgerState], port: 3000 }
 }`;
 
 const V1 = "event Deposited { account: Account id, amount: int, note: Note, via: Channel }";

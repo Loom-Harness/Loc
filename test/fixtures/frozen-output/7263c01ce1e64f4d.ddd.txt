@@ -36,7 +36,7 @@ system ConcurrencyTwoWritersSystem {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }

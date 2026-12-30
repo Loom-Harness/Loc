@@ -84,7 +84,7 @@ system Banking {
     platform: elixir
     design: coreComponents
     contexts: [Banking]
-    dataSources: [bankingLog]
+    resources: [bankingLog]
     serves: BankingApi
     port: 4000
   }

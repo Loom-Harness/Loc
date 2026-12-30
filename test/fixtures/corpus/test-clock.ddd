@@ -56,7 +56,7 @@ system Clocks {
   deployable api {
     platform: __PLATFORM__
     contexts: [Invoicing]
-    dataSources: [st]
+    resources: [st]
     serves: BillingApi
     port: 4000
   }

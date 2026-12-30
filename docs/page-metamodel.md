@@ -172,7 +172,7 @@ system Acme {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
-  deployable api    { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080, serves: SalesApi }
+  deployable api    { platform: dotnet, contexts: [Orders], resources: [ordersState], port: 8080, serves: SalesApi }
   deployable webApp { platform: web design: shadcn,  targets: api, ui: SalesAdmin { SalesApi: api }, port: 3001 }
 }
 ```

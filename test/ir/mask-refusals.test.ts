@@ -47,7 +47,7 @@ const model = ({ members = "", line = "", ctx = "", caps = "" }: Shape) => `syst
   api WorkApi has routes(of: Core)
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
-  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
 }`;
 
 const refused = (unit: string, via: string) => diagMessage("loom.mask-flow#refused", { unit, via });
@@ -244,7 +244,7 @@ describe("a part or a row found by a hidden id", () => {
   const parts = (on: string) => ({
     members: `contains slots: Slot[]  contains picks: Pick[]
       entity Slot { n: int  tags: int[]  cost: int mask unless ${HR} }
-      entity Pick { slot: Slot id mask unless ${HR}  key: Slot id secret }
+      entity Pick { slot: Slot id mask unless ${HR}  secret key: Slot id }
       ${on}`,
   });
   const secretGet = (unit: string, via: string) =>
@@ -285,7 +285,7 @@ describe("a part or a row found by a hidden id", () => {
 
   it("is refused in a handler that gets a row by a `secret`", async () => {
     const shape = (key: string) => ({
-      members: "owner: Boss id secret",
+      members: "secret owner: Boss id",
       ...handler(`let b = Boss.get(${key})`),
     });
     expect((await findings(shape("x.owner"))).refused).toEqual([secretGet("Q", "P.owner")]);

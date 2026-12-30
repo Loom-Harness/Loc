@@ -18,7 +18,7 @@ system Orders {
   storage db { type: postgres }
   resource ordersState { for: Orders, kind: state, use: db, index: [Order.region] }
   api OrdersApi has routes(of: Orders)
-  deployable orders { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: OrdersApi }
+  deployable orders { platform: dotnet, contexts: [Orders], resources: [ordersState], serves: OrdersApi }
 }
 
 language Domain {

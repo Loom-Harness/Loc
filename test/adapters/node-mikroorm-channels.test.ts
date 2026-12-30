@@ -64,7 +64,7 @@ system M {
   deployable api {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     channels: [lifecycleBus]
     serves: A
     port: 8080
@@ -98,7 +98,7 @@ system M {
   deployable api {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     channels: [lifecycleBus]
     serves: A
     port: 8080

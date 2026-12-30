@@ -27,7 +27,7 @@ ${aggregates}
   }
   storage pg { type: postgres }
   resource st { for: Hr, kind: state, use: pg, inheritanceUsing: { Asset: ownTable, Laptop: ownTable, Phone: ownTable } }
-  deployable api { platform: node  contexts: [Hr]  dataSources: [st]  port: 3000  serves: none }
+  deployable api { platform: node  contexts: [Hr]  resources: [st]  port: 3000  serves: none }
 }
 ${migration}
 `;
@@ -110,7 +110,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Legal, kind: state, use: pg }
-  deployable api { platform: node  contexts: [Legal]  dataSources: [st]  port: 3000  serves: none }
+  deployable api { platform: node  contexts: [Legal]  resources: [st]  port: 3000  serves: none }
 }
 ${migration}
 `;

@@ -36,7 +36,7 @@ const src = (platformDecl: string, authLine = ", auth: required") => `
     api A has routes(of: D)
     storage primary { type: postgres }
     resource st { for: Shop, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], dataSources: [st], serves: A, port: 8081${authLine} }
+    deployable api { platform: ${platformSource(platformDecl)}, contexts: [Shop], resources: [st], serves: A, port: 8081${authLine} }
   }
 `;
 
@@ -149,7 +149,7 @@ describe("lifecycle-stamp backend support gate", () => {
       storage pg { type: postgres }
       resource st { for: C, kind: eventLog, use: pg }
       resource st2 { for: C, kind: state, use: pg }
-      deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
+      deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
     }
   `;
 
@@ -190,7 +190,7 @@ describe("lifecycle-stamp backend support gate", () => {
         api A has routes(of: D)
         storage primary { type: postgres }
         resource st { for: Shop, kind: state, use: primary }
-        deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
+        deployable api { platform: node, contexts: [Shop], resources: [st], serves: A, port: 8081 }
       }
     `);
     const stampErrors = validateLoomModel(loom).filter((d) => /^loom\.stamp-/.test(d.code ?? ""));

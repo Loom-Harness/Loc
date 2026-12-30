@@ -31,7 +31,7 @@ system Demo {
   deployable api {
     platform: ${platformSource(platform)},
     contexts: [Projects],
-    dataSources: [appState],
+    resources: [appState],
     serves: TasksApi,
     port: 3000
   }

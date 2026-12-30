@@ -76,7 +76,7 @@ system TenantGated {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Billing, Accounts]
-    dataSources: [billingState, accountsState]
+    resources: [billingState, accountsState]
     serves: BillingApi
     port: 4000
     auth: required

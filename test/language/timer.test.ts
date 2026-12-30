@@ -30,7 +30,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
-  deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [opsState], serves: A, port: 4000 }
   timerSource sweep   { for: SweepTick, cron: "*/5 * * * *" }
   timerSource healthz { for: HealthTick, every: 15s }
 }
@@ -91,7 +91,7 @@ function cadence(clause: string): string {
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       api Api has routes(of: M)
-      deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+      deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
       timerSource t { for: Tick${clause ? `, ${clause}` : ""} }
     }
   `;

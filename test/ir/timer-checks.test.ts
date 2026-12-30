@@ -47,7 +47,7 @@ system Reaping {
   storage pg { type: postgres }
   resource opsState { for: Orders, kind: state, use: pg }
   api A has routes(of: Ops)
-  deployable d { platform: node, contexts: [Orders], dataSources: [opsState], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [opsState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, cron: "*/5 * * * *" }
 }
 `;
@@ -64,7 +64,7 @@ describe("timerSource IR lowering", () => {
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)
-        deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
         timerSource cronTs { for: Tick, cron: "0 2 * * *" }
         timerSource everyTs { for: Beat, every: 15s }
       }
@@ -100,7 +100,7 @@ describe("timerSource IR validation", () => {
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)
-        deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
         timerSource t { for: Made, cron: "*/5 * * * *" }
       }
     `;
@@ -159,7 +159,7 @@ describe("timerSource IR validation", () => {
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)
-        deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
         timerSource t { for: NoAt, cron: "*/5 * * * *" }
       }
     `;
@@ -198,7 +198,7 @@ describe("timerSource IR validation", () => {
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)
-        deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
         timerSource orphan { for: Orphan, cron: "@daily" }
       }
     `;
@@ -233,8 +233,8 @@ describe("timerSource IR validation", () => {
       resource billState { for: Billing, kind: state, use: pg }
       timerSource t { for: Tick, every: 30s }
       ${channel ? "channelSource tb { for: Ticks, use: bus }" : ""}
-      deployable up { platform: node contexts: [Clock] dataSources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000  serves: none }
-      deployable down { platform: python contexts: [Billing] dataSources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001  serves: none }
+      deployable up { platform: node contexts: [Clock] resources: [clockState] ${channel ? "channels: [tb]" : ""} port: 3000  serves: none }
+      deployable down { platform: python contexts: [Billing] resources: [billState] ${channel ? "channels: [tb]" : ""} port: 3001  serves: none }
     }
   `;
 
@@ -258,7 +258,7 @@ describe("timerSource IR validation", () => {
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         api Api has routes(of: M)
-        deployable d { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 4000 }
+        deployable d { platform: node, contexts: [C], resources: [st], serves: Api, port: 4000 }
       }
     `;
     expect(await timerDiags(src)).toEqual([]);
@@ -284,7 +284,7 @@ describe("timerSource IR validation", () => {
       resource st { for: C, kind: state, use: pg }
       resource rt { for: R, kind: state, use: pg }
       api Api has routes(of: M)
-      deployable d { platform: node, contexts: [C, R], dataSources: [st, rt], serves: Api, port: 4000, tenant: user.tenantId }
+      deployable d { platform: node, contexts: [C, R], resources: [st, rt], serves: Api, port: 4000, tenant: user.tenantId }
       timerSource t { for: Tick, every: 30s }
     }
   `;

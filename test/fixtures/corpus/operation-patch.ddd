@@ -13,7 +13,7 @@ system OperationPatch {
         operation update(title: string, note: string?) requires title != "locked" {
           patch(title, note)
         }
-        last: string managed = ""
+        managed last: string = ""
         operation renamed(to: string) { last := to }
       }
       command ReviseCard { card: Card id, title: string?, note: string? }
@@ -75,7 +75,7 @@ system OperationPatch {
   deployable d {
     platform: __PLATFORM__
     contexts: [Tracking]
-    dataSources: [trackingState]
+    resources: [trackingState]
     serves: TrackingApi
     port: 4000
   }

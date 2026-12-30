@@ -40,7 +40,7 @@ system EmbSys {
   deployable api {
     platform: python
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 8000
   }

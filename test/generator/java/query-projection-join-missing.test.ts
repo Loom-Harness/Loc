@@ -63,7 +63,7 @@ const SRC = `
     deployable d {
       platform: java
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: OrdersApi
       port: 4000
     }

@@ -23,7 +23,7 @@ system R {
   resource st { for: C, kind: state, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
   api SApi has routes(of: S)
-  deployable api { platform: java, contexts: [C], dataSources: [st, mail], port: 3000, serves: SApi }
+  deployable api { platform: java, contexts: [C], resources: [st, mail], port: 3000, serves: SApi }
 }
 
 language Domain {

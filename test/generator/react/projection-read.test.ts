@@ -51,7 +51,7 @@ system Shop {
     }
   }
 
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 `;
@@ -102,7 +102,7 @@ describe("react projection client", () => {
   ui WebApp has pages(of: [SalesApi]), home {
     page Dash { route: "/dash"  title: "D"  body: Stack { Text { "hi" } } }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }`;
     expect((await files(plain)).has("src/api/projections.ts")).toBe(false);

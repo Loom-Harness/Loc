@@ -35,7 +35,7 @@ const inAggregate = (member: string) => `system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: none port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: none port: 3000 }
 }`;
 const value = (match: string, type = "string") => inAggregate(`derived d: ${type} = ${match}`);
 const statement = (match: string) => inAggregate(`operation go() { ${match} }`);
@@ -46,7 +46,7 @@ const inPage = (rest: string, framework = "react") =>
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
     ui W { framework: ${framework}  page P { route: "/p"  state { stage: Stage = New  n: int = 0 } ${rest} } }
-    deployable api { platform: node contexts: [C] dataSources: [st] serves: AApi port: 3000 }
+    deployable api { platform: node contexts: [C] resources: [st] serves: AApi port: 3000 }
     deployable web { platform: web${designClauseFor(framework)} targets: api, ui: W, port: 3001 }
   }`);
 
@@ -194,7 +194,7 @@ describe("match over an enum value", () => {
       api AApi has routes(of: D)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: AApi port: 3000 }
+      deployable api { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: AApi port: 3000 }
     }`;
     expect(await errors(backend("node"))).toEqual([]);
     for (const platform of ["dotnet", "java", "python", "elixir"]) {

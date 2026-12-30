@@ -38,7 +38,7 @@ system S {
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SApi port: 3000 }
+  deployable api { platform: node contexts: [Sales] resources: [salesState] serves: SApi port: 3000 }
   deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: WebApp port: 3005 }
 }`);
 }
@@ -67,7 +67,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: ${hostOf(frontend)}${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
 }`);
 }
@@ -159,7 +159,7 @@ describe("frontend-body register repros — each is refused at `ddd parse`", () 
 
 describe("a ui reads a record as the api answers it", () => {
   const HIDDEN =
-    "aggregate Vault has crud { name: string  code: string internal  pin: string secret }";
+    "aggregate Vault has crud { name: string  internal code: string  secret pin: string }";
   const read = (field: string) =>
     onePage(
       "react",

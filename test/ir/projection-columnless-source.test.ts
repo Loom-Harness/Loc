@@ -72,7 +72,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
   ${extra}
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [s${extra ? ", es" : ""}], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [s${extra ? ", es" : ""}], serves: A, port: 4000 }
 }`;
 
 const RELATIONAL_AGG = `aggregate Order { code: string  total: int }`;
@@ -204,7 +204,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, inheritanceUsing: { Payment: ownTable } }
-  deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [s], serves: A, port: 4000 }
 }`;
     expect(await codesFor(src)).toContain(CODE);
   });
@@ -238,7 +238,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, shape: { Order: document } }
-  deployable d { platform: node, contexts: [Orders], dataSources: [s], serves: A, port: 4000, auth: required tenant: user.tenantId }
+  deployable d { platform: node, contexts: [Orders], resources: [s], serves: A, port: 4000, auth: required tenant: user.tenantId }
 }`;
     expect(await codesFor(src)).not.toContain(CODE);
   });
@@ -272,7 +272,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg, shape: { Doc: document } }
   resource es { for: Orders, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [Orders], dataSources: [s, es], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Orders], resources: [s, es], serves: A, port: 4000 }
 }`;
     expect(await codesFor(src)).not.toContain(CODE);
   });

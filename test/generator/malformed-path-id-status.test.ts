@@ -48,7 +48,7 @@ system MPI {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], resources: [salesState], serves: A, port: 4000 }
 }
 `;
 

@@ -167,7 +167,7 @@ system NodeDataSafety {
   deployable d {
     platform: node
     contexts: [Core]
-    dataSources: [coreState]
+    resources: [coreState]
     serves: CoreApi
     port: 4000
   }
