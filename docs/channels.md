@@ -197,7 +197,7 @@ The plan also decides:
 
 ```ts
 // host/channels.ts
-if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);
+if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);
 ```
 
   The envelope's `id` may be any text. One that is no uuid is kept as the uuid that the
@@ -775,8 +775,8 @@ ui Web { on Shipment.updated(k) { refetch(Shipment) } … }
 ```
 
 ```ts
-// http/workflows.ts — buffered until the writing transaction commits
-await events.dispatch(workflowNotice("Shipment.updated", String(__key)));
+// orders/shipment.workflow.ts — held until the writing transaction commits
+await work.raise(raisedBy(work.caller, [workflowNotice("Shipment.updated", String(orderId))]));
 
 // web/src/components/RealtimeHandlers.tsx
 case "Shipment.updated":
@@ -827,7 +827,11 @@ The producing replica hands the event to the broker only, and every replica, the
 
 ```ts
 // host/channels.ts
-await t.subscribe(b.address, `${b.group}.browsers.${randomUUID()}`, async (envelope) => publishRealtime(event));
+await t.subscribe(b.address, `${b.group}.browsers.${randomUUID()}`, async (envelope) => {
+  const event = receivedEvent(b, envelope);
+  …
+  publishRealtime(event, originOf(envelope));
+});
 ```  Without such a binding the event reaches only the browsers connected to the replica that raised it, and the validator warns (`loom.ui-event-single-replica`).
 
 ## Testing

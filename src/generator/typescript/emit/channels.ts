@@ -88,13 +88,14 @@ function consumeLines(o: {
   streams: boolean;
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
+  const origin = o.carriesOrigin ? "origin" : "null";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered}, ${origin});${
         o.streamsQueued
-          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
+          ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, ${origin});`
           : ""
       }\n        }`
-    : `() => dispatcher.dispatch(${delivered})`;
+    : `() => dispatcher.dispatch(${delivered}, ${origin})`;
   if (o.carriesOrigin)
     return [
       "        const origin = originOf(envelope);",
@@ -102,7 +103,7 @@ function consumeLines(o: {
     ];
   return o.queues
     ? [`        await (${run})();`]
-    : [`        await dispatcher.dispatch(${delivered});`];
+    : [`        await dispatcher.dispatch(${delivered}, ${origin});`];
 }
 export function renderChannelsModule(
   bindings: BrokerBinding[],
@@ -1195,7 +1196,7 @@ export function renderChannelsModule(
       "  opts: { fromRelay?: boolean } = {},",
       `): ${TT.DomainEventDispatcher} {`,
       "  return {",
-      `    async dispatch(event: ${TT.DomainEvent}): Promise<void> {`,
+      `    async dispatch(event: ${TT.DomainEvent}, origin: unknown): Promise<void> {`,
       // A relayed channel row names the address it is published to; a relayed
       // listener row names no channel and re-enters the local chain.
       `      const destination = (event as { ${DELIVERY_ENVELOPE.destinationKey}?: string }).${DELIVERY_ENVELOPE.destinationKey};`,
@@ -1205,9 +1206,9 @@ export function renderChannelsModule(
       "          : CHANNEL_BINDINGS.some((b) => b.address === destination)",
       "            ? destination",
       "            : undefined;",
-      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event);",
+      "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event, origin);",
       "      if (durableAddress) {",
-      "        if (!opts.fromRelay) return inner.dispatch(event); // outbox captures; relay publishes",
+      "        if (!opts.fromRelay) return inner.dispatch(event, origin); // outbox captures; relay publishes",
       "        const envelope = envelopeFor(event, durableAddress);",
       "        try {",
       "          await transportForAddress(transports, durableAddress).publish(durableAddress, envelope);",
@@ -1234,7 +1235,7 @@ export function renderChannelsModule(
       "        return;",
       "      }",
       "      const address = CHANNEL_ROUTING[event.type];",
-      "      if (!address) return inner.dispatch(event);",
+      "      if (!address) return inner.dispatch(event, origin);",
       "      const envelope = envelopeFor(event, address);",
       "      // An ephemeral channel is at-most-once and runs after the command",
       "      // committed: a broker that is down loses the envelope, never the",
@@ -1478,8 +1479,8 @@ export function renderChannelsModule(
             "        // A refused envelope is reported by the listeners' consumer.",
             "        if (event === null) return;",
             carriesOrigin
-              ? `        await ${T.runAsEventOrigin}(originOf(envelope), async () => ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event));`
-              : `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`,
+              ? `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, originOf(envelope));`
+              : `        ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event, null);`,
             "      }),",
             "    );",
           ]

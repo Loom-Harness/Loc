@@ -139,6 +139,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(wf).toContain("const payload = { ...event, type, __origin: origin };");
       expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
+      expect(wf).toContain(" as unknown as Events.DomainEvent, origin ?? null)");
       expect(wf).toContain(
         'import {\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
       );
@@ -150,7 +151,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(ch).toContain("    ...originAttributes(currentEventOrigin()),");
       expect(ch).toContain("        const origin = originOf(envelope);");
       expect(ch).toContain(
-        "        await runAsEventOrigin(origin, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event);",
+        "        await runAsEventOrigin(origin, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);",
       );
       expect(ch).toContain("  return { tenant: tenantid ?? null, causedBy: causedby ?? null };");
       // Absence check: the envelope carries no hierarchy-path attribute.
@@ -169,7 +170,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(get(files, "sales_api/host/outbox.ts")).not.toContain("__origin");
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
-        "        await (async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);",
+        "        await (async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event, null);",
       );
     });
   });
