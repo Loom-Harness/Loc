@@ -2994,8 +2994,8 @@ system P {
   // A `softDeletable` aggregate that keeps `crud`'s canonical destroy —
   // `DELETE /{id}` is a hard delete, documented but rarely what was meant.
   "loom.loop-gate-not-implied": repoOnly(`    enum Status { Open, Resolved, Closed }
-    aggregate Ticket has crud {
-      immutable status: Status
+    aggregate Ticket {
+      status: Status = Open
       age: int
       operation close() when status == Resolved { status := Closed }
     }
