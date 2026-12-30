@@ -13,8 +13,8 @@
 //                                   `loom.timer-tenant-read`)
 //   loom.cross-tenant-event-raised  a shared event raised outside the platform
 //                                   places: its timer, a shared aggregate, a
-//                                   reaction to another shared event; or, in
-//                                   one of them, inside a `with currentTenant`
+//                                   reaction to another shared event (a tick is
+//                                   one); or, in one of them, inside a `with currentTenant`
 //                                   block (`#in-tenant`)
 //   loom.cross-tenant-event-ui      a ui listens to a tenant-less event that is not
 //                                   `published`, or that carries a masked field
@@ -224,9 +224,8 @@ function checkCrossTenantRaises(
   tenantless: readonly TenantlessBody[],
   diags: LoomDiagnostic[],
 ): void {
-  const reactions = new Set(
-    tenantless.filter((b) => b.reason === "cross-tenant-event").map((b) => b.statements),
-  );
+  // A tick is a shared event too, so its listener is one of them.
+  const reactions = new Set(tenantless.map((b) => b.statements));
   eachContextBody(ctx, { test: "a test raises an event to drive the model" }, (b) => {
     const platform = b.aggregate
       ? !isTenantData(b.aggregate)

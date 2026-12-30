@@ -1318,7 +1318,7 @@ workflow closeDay {
 }
 ```
 
-A shared event is raised only by its timer, a shared aggregate (an operation, or an observer of it), or a reaction to another shared event, and never inside a `with currentTenant` block; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
+A shared event is raised only by its timer, a shared aggregate (an operation, or an observer of it), or a reaction to another shared event (a timer's tick is one), and never inside a `with currentTenant` block; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
 
 | Situation | Diagnostic |
 | --- | --- |

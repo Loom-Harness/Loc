@@ -1,6 +1,8 @@
 // `loom.cross-tenant-event-raised`: which bodies may raise a shared event.  The
 // listener of a shared event and a shared aggregate may, outside a
-// `with currentTenant` block; every other kind of body is refused.
+// `with currentTenant` block; every other kind of body is refused.  The tick of a
+// timer is a shared event.  The booted half is
+// `test/fixtures/corpus/timer-each-tenant.ddd`.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -49,6 +51,7 @@ const inBlock = (place: string) => `${refused(place)} inside a \`with currentTen
 
 describe("loom.cross-tenant-event-raised", () => {
   it("admits the listener of another shared event, and a shared aggregate", async () => {
+    expect(await raised(`workflow onTick { on(e: Tick) { emit Swept { at: e.at } } }`)).toEqual([]);
     expect(
       await raised(`event Later { at: datetime }
         workflow onSwept { on(e: Swept) { emit Later { at: e.at } } }`),
@@ -58,6 +61,9 @@ describe("loom.cross-tenant-event-raised", () => {
   });
 
   it("refuses the listener of a shared event inside a tenant's block", async () => {
+    expect(await raised(`workflow onTick { on(e: Tick) { ${BLOCK} } }`)).toEqual([
+      inBlock("onTick"),
+    ]);
     const heard = "event Later { at: datetime }  workflow onLater { on(e: Later) {";
     expect(await raised(`${heard} ${BLOCK} } }`)).toEqual([inBlock("onLater")]);
     expect(
