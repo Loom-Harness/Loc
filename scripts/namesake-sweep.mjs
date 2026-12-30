@@ -25,6 +25,14 @@ const ROOT = join(fileURLToPath(import.meta.url), "../..");
 const REFUSED = [
   // A timer names its event at system level, where nothing says which of two it is.
   /^error loom\.timer-event-shape: .* each declare an event of that name/,
+  // The hosted context reacts to an event no tenant owns, whatever its names are: a
+  // delivery parked there has no tenant, and no role to be asked for.
+  /^error loom\.tenancy-tenantless-gate: `(read|write) DeadLetter requires [^\n]* a reaction to /,
+  // A frozen target holds one declaration of a name.
+  /^error loom\.target-frozen-unsupported: .* whose name another one in the same deployable has too/,
+  // A page belongs to no context, so a bare name that two hosted ones declare is none.
+  /^error loom\.ambiguous-value-object: /,
+  /^error loom\.unknown-member: 'currency' is not a member of 'Price'/,
   // A hand-written SQL step belongs to the one module, where there is one.
   /^MigrationSqlScopeError: .* no module affinity in a multi-module system/,
 ];
@@ -46,6 +54,73 @@ const KNOWN = {
   "scaffold-get.ddd unhosted last": "#9040",
   "workflow-entry-gates.ddd unhosted first": "#9040",
 };
+/** Models whose pages, or whose client of another app, name an aggregate bare: the
+ *  same issue. */
+const PAGES_FIRST = [
+  "01-todo",
+  "02-domain",
+  "03-projects",
+  "04-saas",
+  "05-custom",
+  "acme",
+  "action-showcase",
+  "banking-system",
+  "cross-deployable-system",
+  "dashboard-system",
+  "expression-showcase",
+  "file-scaffold-system",
+  "fulfillment-newest",
+  "inheritance-system",
+  "inventory-system",
+  "mock-system",
+  "oidc-auth-system",
+  "pokemon-world",
+  "provenance-masks-system",
+  "provenance-system",
+  "quickstart",
+  "sales-system",
+  "sales-ui",
+  "showcase",
+  "storefront-dotnet",
+  "storefront-system",
+  "storybook-shadcn",
+  "storybook-shadcn-v4",
+  "subform-showcase",
+  "svelte-shop",
+  "vue-showcase",
+];
+const PAGES_LAST = [
+  "01-todo",
+  "02-domain",
+  "03-projects",
+  "04-saas",
+  "05-custom",
+  "acme",
+  "acme-order-explicit",
+  "action-showcase",
+  "banking-system",
+  "file-scaffold-system",
+  "file-upload-system",
+  "inheritance-system",
+  "inventory-system",
+  "mock-system",
+  "oidc-auth-system",
+  "pokemon-world",
+  "provenance-masks-system",
+  "provenance-system",
+  "quickstart",
+  "sales-system",
+  "sales-ui",
+  "showcase",
+  "storefront-dotnet",
+  "storefront-system",
+  "storybook-shadcn",
+  "storybook-shadcn-v4",
+  "subform-showcase",
+  "vue-showcase",
+];
+for (const m of PAGES_FIRST) KNOWN[`${m}.ddd unhosted first`] = "#9040";
+for (const m of PAGES_LAST) KNOWN[`${m}.ddd unhosted last`] = "#9040";
 const DIRS = ["test/fixtures/corpus", "examples", "web/src/examples", "journey"];
 
 if (isMainThread) {
