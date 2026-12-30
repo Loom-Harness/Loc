@@ -133,7 +133,10 @@ export function generateMockProject(args: {
   // Beside `problem-details.ts`, so that module imports it as node's does.
   out.set("http/wire.ts", kitFile("node", NODE_FILES.wire));
   out.set("http/mock-runtime.ts", mockRuntimeTs());
-  out.set("http/index.ts", renderHttpIndex({ models, routers, auth }));
+  out.set(
+    "http/index.ts",
+    renderHttpIndex({ models, routers, auth, apiTitle: `${sys.name} ${deployable.name}` }),
+  );
   finalizeModules(out);
   // What the routers import decides which shared module and package the project
   // carries.

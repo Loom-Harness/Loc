@@ -101,6 +101,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // beside a domain type of the same name.
     "UpstreamFailed",
     "PortCallsOf",
+    // Its time limit reads the global, which no model type shadows there.
+    "AbortController",
     // The guarded fetch (`platform/fetch-outside.ts`) binds no model name.
     "AsyncIterable",
     "HeadersInit",

@@ -129,7 +129,13 @@ function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
     ...head,
     ...(owned ? [] : reaction([])),
     ...nobodyLines(target, producer, ref.gate, "work.caller", "  "),
-    ...(gate ? [`  if (work.caller.kind !== "reaction" && !(${gate})) throw ${REFUSE}();`] : []),
+    // Where no tenant owns the row a reaction has returned by now, and tsc refuses to
+    // compare the narrowed kind once more.
+    ...(gate
+      ? [
+          `  if (${owned ? 'work.caller.kind !== "reaction" && ' : ""}!(${gate})) throw ${REFUSE}();`,
+        ]
+      : []),
     ...foundLines(probe, usingMikro),
     "  const rest = ids.filter((id) => !found.has(id));",
     "  if (rest.length === 0) return;",

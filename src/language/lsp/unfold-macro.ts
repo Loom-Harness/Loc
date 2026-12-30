@@ -33,7 +33,12 @@ import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
-import { completeTenantField, macroFacts, resolveMacroArgs } from "../../macros/expander.js";
+import {
+  completeTenantField,
+  macroFacts,
+  resolveMacroArgs,
+  unfoldTargets,
+} from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
 import { inLanguageOf } from "../../util/naming.js";
@@ -185,10 +190,13 @@ function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult
     else byDest.set(dest, members);
   }
 
+  // What the author declares stands, as in the expansion.
   const edits: TextEdit[] = [];
-  for (const [dest, nodes] of byDest) {
-    const insertEdit = buildInsertEdit(document, dest, nodes);
-    if (insertEdit) edits.push(insertEdit);
+  for (const [host, produced] of byDest) {
+    for (const [dest, nodes] of unfoldTargets(host, produced)) {
+      const insertEdit = buildInsertEdit(document, dest, nodes);
+      if (insertEdit) edits.push(insertEdit);
+    }
   }
 
   // Group the header additions by target so every addition to the same

@@ -72,6 +72,22 @@ describe("loom.column-name-collision", () => {
     ]);
   });
 
+  it("refuses one field name that two subtypes of a shared table store differently", async () => {
+    const pair = (one: string, two: string) =>
+      clashes(`aggregate Cust { name: string }  enum Hue { red }  enum Tone { low }
+        abstract aggregate Doc { no: string }
+        aggregate Inv extends Doc { ${one} }
+        aggregate Two extends Doc { ${two} }`);
+    expect(await pair("ref: Cust id", "ref: Inv id")).toEqual([
+      "'ref' is 'Cust id' in 'Inv' and 'Inv id' in 'Two', and both are stored in the shared table of 'Doc', where one field name is one column. Rename one of the fields, or store the subtypes in tables of their own (`inheritanceUsing: { Doc: ownTable }`).",
+    ]);
+    expect(await pair("size: int", "size: string")).toHaveLength(1);
+    expect(await pair("hue: Hue", "hue: Tone")).toHaveLength(1);
+    // The same column in both, and a list, which has none.
+    expect(await pair("ref: Cust id", "ref: Cust id?")).toEqual([]);
+    expect(await pair("refs: Cust id[]", "refs: string")).toEqual([]);
+  });
+
   it("asks for the names of the backend that owns the table", async () => {
     // A frozen backend stores the reference as `customer`.
     expect(

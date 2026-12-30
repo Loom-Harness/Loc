@@ -1159,7 +1159,14 @@ export function limitBody(maxFor: (path: string) => number): MiddlewareHandler {
       }
       chunks.push(value);
     }
-    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body: Buffer.concat(chunks), signal: raw.signal });
+    // No \`Buffer\`: the mock app carries this file and also runs in a browser.
+    const body = new Uint8Array(size);
+    let at = 0;
+    for (const chunk of chunks) {
+      body.set(chunk, at);
+      at += chunk.byteLength;
+    }
+    c.req.raw = new Request(raw.url, { method: raw.method, headers: raw.headers, body, signal: raw.signal });
     return next();
   };
 }
@@ -1641,7 +1648,7 @@ export function generateTypeScriptForContexts(
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
-  const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
+  const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
     // The MikroORM persistence model stays one deployable-wide module; each
@@ -1654,7 +1661,7 @@ export function generateTypeScriptForContexts(
     }
     out.set(
       NODE_FILES.hostEntities,
-      renderMikroEntities(merged.aggregates, merged, mikroShapeOf, {
+      renderMikroEntities(merged.aggregates, merged, shapeOfStored, {
         systemTables,
         provenance: provenanceTargets,
         // Transactional-outbox Row — the mikro twin of the drizzle
@@ -2739,7 +2746,14 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "drizzle-repository",
         base.name,
-        buildTpcBaseReaderFile(base, concretes, ctx, usingMikro ? "mikroorm" : "drizzle"),
+        buildTpcBaseReaderFile(
+          base,
+          concretes,
+          ctx,
+          usingMikro ? "mikroorm" : "drizzle",
+          (c) => c.persistedAs !== "eventLog" && shapeOfStored(c) !== "document",
+          databaseOfContext(ctx.name),
+        ),
         base.origin,
         baseConstruct,
       );

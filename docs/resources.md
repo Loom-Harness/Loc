@@ -207,6 +207,11 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   port call does. A `get` of something that is not there (a missing object, a
   404) is not a failure: it answers absent. The route's OpenAPI document lists
   the 502.
+- **a call has 10 seconds** (node) — the limit of a port call. One that runs
+  longer is given up and fails, so a reaction's delivery spends an attempt and
+  is retried. An upload or a download of a `File` takes as long as the file is
+  large; an `s3` store that moves no byte for 10 seconds ends it, with the
+  502 of a failed call.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, and so does a field of the enclosing aggregate, entity, value object,
@@ -870,7 +875,8 @@ listener failure.
   the header runs as before.
 - **Retries keep the key.** A network error, a `5xx` or a `429` is tried again
   with the same key under the one retry policy (5 attempts, backoff from
-  500 ms doubling); any other `4xx` is final.
+  500 ms doubling); any other `4xx` is final. The 10-second limit of a call
+  covers its attempts together.
 - **A failure fails the reaction.** A call that fails for good raises
   `RemoteCallError`, and the reaction fails like any listener: its trigger is
   retried with backoff, then parks as a dead letter. There are no outcome arms
@@ -893,11 +899,12 @@ beginEffectKeys(message.id);
 const first = (await orders$createOrder(({ code: e.code, status: "Draft" })));
 // shipping_svc/resources/api-clients.ts (excerpt)
 const key = nextEffectKey("orders.createOrder");
-const res = await remoteFetch(url, {
+const res = await upstreamCall("orders", "createOrder", (signal) => remoteFetch(url, {
   method: "POST",
   headers: { ...keyHeader(key), "content-type": "application/json" },
   body: JSON.stringify(body),
-});
+  signal,
+}));
 ```
 
 A message redelivered after the reaction died between the call and its own

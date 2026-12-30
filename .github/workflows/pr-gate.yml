@@ -210,6 +210,7 @@ on:
       - 'Corpus compile gate (Elixir)'
       - 'Cross-backend response differential (report-only)'
       - 'Frozen scope'
+      - 'Mock backend runtime (nightly)'
       - 'Queue same tree'
       - '.NET build verification'
       - '.NET observability events (runtime e2e)'

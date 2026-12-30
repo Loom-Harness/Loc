@@ -422,7 +422,12 @@ export function createBodyParams(agg: CreateBodyHost): ParamIR[] {
  *  they are threaded the same way.  The gates are the caller's
  *  ({@link lifecycleGatesUseCurrentUser}). */
 export function createBodyUsesCurrentUser(agg: CreateBodyHost): boolean {
-  return createBodyStatements(agg).some(stmtUsesCurrentUser);
+  // An event-sourced create runs its whole body, whatever the create is called.
+  const body =
+    agg.persistedAs === "eventLog"
+      ? (agg.creates?.[0]?.statements ?? []).filter((s) => s.kind !== "requires")
+      : createBodyStatements(agg);
+  return body.some(stmtUsesCurrentUser);
 }
 
 /** True when a workflow / handler body constructs (`let x = Agg.create(…)`) an

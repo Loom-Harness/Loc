@@ -17,6 +17,7 @@
       "route:DELETE /api/refunds/{id}": "destroy",
       "route:GET /api/refunds": "autoFindAll",
       "route:GET /api/refunds/{id}": "getById",
+      "route:GET /api/workflows/follow/instances": "autoFindAll",
       "route:GET /api/workflows/settle/instances": "autoFindAll",
       "route:GET /api/workflows/settle/instances/{id}": "getById",
       "route:POST /api/refunds/{id}/update": "crudishUpdate"

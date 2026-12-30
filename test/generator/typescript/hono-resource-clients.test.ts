@@ -35,7 +35,7 @@ describe("hono resource-client emission", () => {
     const s3 = files.get("api/platform/resources/s3.ts")!;
     expect(s3).toMatch(/S3Client/);
     expect(s3).toMatch(/from "@aws-sdk\/client-s3";/);
-    expect(s3).toMatch(/export const salesFiles = new S3Client\(\{/);
+    expect(s3).toMatch(/export const salesFiles = giveUpOnSilence\(new S3Client\(\{/);
     expect(s3).toMatch(/salesFilesBucket = .*"app-files"/);
     expect(s3).toMatch(/"eu-central-1"/);
 

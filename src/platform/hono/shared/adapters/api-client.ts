@@ -391,7 +391,7 @@ export function emitApiClientModule(
       const step = JSON.stringify(apiCallStepName(b.resource.name, op.id));
       out.push(keyed ? `  const key = nextEffectKey(${step});` : `  nextEffectKey(${step});`);
       out.push(
-        `  const res = await ${T.upstreamCall}(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, () => remoteFetch(url, {`,
+        `  const res = await ${T.upstreamCall}(${JSON.stringify(b.resource.name)}, ${JSON.stringify(op.id)}, (signal) => remoteFetch(url, {`,
       );
       out.push(`    method: ${JSON.stringify(op.method.toUpperCase())},`);
       if (bodyParams.length > 0) {
@@ -408,7 +408,7 @@ export function emitApiClientModule(
           `    headers: { ${[forward ? "...callerCredentialHeaders()" : "", keyed ? "...keyHeader(key)" : ""].filter(Boolean).join(", ")} },`,
         );
       }
-      out.push(`  }));`);
+      out.push(`    signal,`, `  }));`);
       if (absentAgg) {
         // The absent variant is a VALUE, not a failure: `match o { Order x =>
         // …, else => … }` narrows on presence.  Every OTHER non-2xx is still a
@@ -430,7 +430,7 @@ export function emitApiClientModule(
           !createName && coll?.carrier === "array"
             ? `z.array(${parseSchema})`
             : (parseSchema as string);
-        out.push(`  return ${expr}.parse(await res.json());`);
+        out.push(`  return ${expr}.parse(JSON.parse(res.text));`);
       }
       out.push(`}`);
       out.push(``);
@@ -493,19 +493,24 @@ function effectKeyScope(): string[] {
     `  return Math.min(${OUTBOX_RELAY.intervalMs} * 2 ** Math.min(attempt - 1, ${OUTBOX_RELAY.maxBackoffDoublings}), ${OUTBOX_RELAY.maxBackoffMs});`,
     `}`,
     ``,
-    `/** One call, tried up to ${OUTBOX_RELAY.maxAttempts} times with the same request: a network error${retry.serverErrors ? ", a 5xx" : ""}${retry.statuses.length > 0 ? ` or ${retry.statuses.join(", ")}` : ""} is tried again, any other answer is final. */`,
-    `async function remoteFetch(url: URL, init: Parameters<typeof fetch>[1]): Promise<Response> {`,
+    `/** One call, tried up to ${OUTBOX_RELAY.maxAttempts} times with the same request: a network error${retry.serverErrors ? ", a 5xx" : ""}${retry.statuses.length > 0 ? ` or ${retry.statuses.join(", ")}` : ""} is tried again, any other answer is final.`,
+    ` *  The call's time limit covers all of it, the reading of the answer included. */`,
+    `async function remoteFetch(`,
+    `  url: URL,`,
+    `  init: RequestInit & { signal: AbortSignal },`,
+    `): Promise<{ status: number; ok: boolean; text: string }> {`,
     `  for (let attempt = 1; ; attempt += 1) {`,
     `    const last = attempt >= ${OUTBOX_RELAY.maxAttempts};`,
     `    let res: Response;`,
     `    try {`,
     `      res = await fetch(url, init);`,
     `    } catch (err) {`,
-    `      if (last || !${retry.networkErrors}) throw err;`,
+    `      if (last || init.signal.aborted || !${retry.networkErrors}) throw err;`,
     `      await new Promise((r) => setTimeout(r, retryBackoffMs(attempt)));`,
     `      continue;`,
     `    }`,
-    `    if (last || !retried(res.status)) return res;`,
+    `    if (last || !retried(res.status))`,
+    `      return { status: res.status, ok: res.ok, text: await res.text() };`,
     `    await res.body?.cancel();`,
     `    await new Promise((r) => setTimeout(r, retryBackoffMs(attempt)));`,
     `  }`,
