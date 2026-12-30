@@ -156,7 +156,7 @@ describe("an answer that keeps the masked value from the caller is admitted", ()
     ["a gate on the mask", query("int", "return e.pay", `requires ${HR}`)],
     ["a branch on the mask", query("int?", `return match { ${HR} => e.pay else => null }`)],
     ["a ternary on the mask", query("int", `return ${HR} ? e.pay : 0`)],
-    ["a comparison behind the mask", query("bool", `return ${HR} && e.pay > 100`)],
+    ["a comparison behind the mask", query("bool", `return ${HR} and e.pay > 100`)],
     ["an unmasked member of a part", query("int", "return e.slips.sum(s => s.no)")],
     [
       "a service that ignores the argument",

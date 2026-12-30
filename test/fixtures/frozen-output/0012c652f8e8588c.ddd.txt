@@ -10,7 +10,7 @@ system S {
         archived: bool = false
         filter !this.archived
       }
-      // (2) an && operand, beside a comparison that is already a predicate.
+      // (2) an `and` operand, beside a comparison that is already a predicate.
       aggregate Conjoined extends ThingBase is optimisticallyConcurrent, has crud {
         live: bool = false
         rank: int = 0

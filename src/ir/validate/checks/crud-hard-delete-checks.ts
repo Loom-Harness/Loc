@@ -5,7 +5,7 @@
 // author adds the soft-delete capability and expects `DELETE /accounts/{id}`
 // to soft-delete.  It does not: `crud` synthesises the canonical `destroy`,
 // which every backend emits as a physical row DELETE.  `softDeletable` is a
-// pure mixin (the `isDeleted`/`deletedAt` state and the `!this.isDeleted` read
+// pure mixin (the `isDeleted`/`deletedAt` state and the `not this.isDeleted` read
 // filter); the soft-delete OPERATION is the `softDelete` macro's
 // `POST /{id}/soft_delete`.
 //

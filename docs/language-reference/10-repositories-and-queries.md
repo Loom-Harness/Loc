@@ -323,7 +323,7 @@ end
 
 ## The queryable subset
 
-A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `&& || !`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `!this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
+A `criterion` body (and a `retrieval` `where`, a `projection` `where`, a capability `filter`) is **not** a general expression — it must lower to SQL. The oracle `firstNonQueryableNode` admits exactly: comparisons (`== != < <= > >=`), `and` / `or` / `not`, parenthesised groups, `this.<column>` (or the projection alias `o.<column>`) and one-level `this.<vo>.<sub>` flattened value-object refs (a whole value object — `this.<vo> == v`, `this.<vo> == null`, or one nested in a value object, `this.<vo>.<inner> == v` — is refused: it is stored as its fields, not one column), `currentUser.<field>`, parameter refs, literals and enum values, a named `criterion` reference, membership over a reference collection (`this.<refColl>.contains(x)` — a subquery on the join table), membership in a list parameter (`ids.contains(this.<column>)` — `<column> IN (…)`, node only), and the bool-returning queryable intrinsics with the **column as receiver** (`this.path.startsWith(p)` → a prefix filter). On an optional column these text tests need no null guard: a row with an empty value does not match `this.nick.contains(q)` and matches `not this.nick.contains(q)`. Everything richer is rejected — lambdas, collection projections (`.count` / `.first`), arithmetic, value-object construction, calls, ternaries, `match`, conversions, and column-vs-column comparisons.
 
 ```ddd
 // rejected: `.count` on a list is a projection needing a subquery
@@ -334,13 +334,13 @@ criterion Busy of Order = this.lines.count > 0
 ```
 error  loom.retrieval-where-not-queryable
 retrieval 'findAllByBusy': where-clause is not queryable (collection projection '.count' on a
-list). Allowed: comparisons, &&/||/!, parens, 'this.<column>' / 'this.<vo>.<sub>' refs,
+list). Allowed: comparisons, and/or/not, parens, 'this.<column>' / 'this.<vo>.<sub>' refs,
 parameter refs, literals.
 ```
 
 Sibling codes: `loom.criterion-not-selectable`, the `loom.retrieval-where-*` twins and `loom.projection-where-not-queryable` for the other positions. There is no per-backend escape hatch: rejecting at the IR layer means no backend silently emits broken SQL, and every relational adapter lowers the same subset.
 
-The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `&&` / `||` / `!`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
+The oracle comes in two halves, because a predicate and a value are different questions. `firstNonQueryableNode` asks "could this node reach SQL at all", which is right for a comparison OPERAND. `firstNonQueryablePredicate` (same file) asks the PREDICATE question: every leaf must TEST a column — a comparison with a column-rooted operand, a bare boolean column (`this.active`, `this.flags.active`), a `.contains(<value>)` membership, a bool-returning queryable intrinsic (`this.path.startsWith(p)`), or an authorization sentinel — combined with `and` / `or` / `not`. So `where true`, `where f` (a `bool` parameter), `where currentUser.isAdmin` and `where 1 == 1` are refused: every relational lowerer's output vocabulary is `<fn>(<column>, <value>)`, with no bare-value position for them to land in.
 
 A column the queries filter on with no covering index is listed under `Suggestions:` (`loom.index-suggestion`); it never affects the exit code.
 
@@ -371,7 +371,7 @@ On an optional column the generated SQL is null-safe, so a query answers as the 
 const otherCriterion = (v: string) => or(isNull(schema.orders.note), ne(schema.orders.note, v));
 ```
 
-A method call on an optional column needs a null guard (`this.note == null || …`, `this.note != null && …`), as anywhere else.
+A method call on an optional column needs a null guard (`this.note == null or …`, `this.note != null and …`), as anywhere else.
 
 ## `exists` — quantifying over another aggregate
 
@@ -382,15 +382,15 @@ aggregate CategoryShare is optimisticallyConcurrent, has crud {
   category: Category id
   grantee: guid
   revoked: bool
-  filter !this.revoked
+  filter not this.revoked
 }
 aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
-  filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
+  filter exists CategoryShare as s where s.category == this.category and s.grantee == currentUser.id
 }
-criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
+criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category and s.grantee == g
 ```
 
 ```sql
@@ -400,9 +400,9 @@ WHERE EXISTS (SELECT 1 FROM category_shares q_s
                 AND NOT q_s.revoked)
 ```
 
-**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter !this.revoked` is part of the subquery.
+**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter not this.revoked` is part of the subquery.
 
-`where` takes a whole expression, so the predicate runs to the end of the enclosing expression. Parenthesise the quantifier to combine it: `(exists S as s where s.a == this.b) || this.public`.
+`where` takes a whole expression, so the predicate runs to the end of the enclosing expression. Parenthesise the quantifier to combine it: `(exists S as s where s.a == this.b) or this.public`.
 
 ### `for write` — the rows the caller may write
 
@@ -417,10 +417,10 @@ aggregate Rack is optimisticallyConcurrent {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
-  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
+  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category and s.grantee == currentUser.id {
   }
   // 409 while no live share of the rack's category exists; 403 when another rack has the label
-  operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
+  operation relabel(to: string) requires not exists Rack as o where o.label == to and o.category == this.category and o.id != this.id when exists CategoryShare as s where s.category == this.category {
     label := to
   }
 }
@@ -438,7 +438,7 @@ async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<Cate
 }
 ```
 
-**A gate does not keep a key free.** `create(…) requires !exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `!exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
+**A gate does not keep a key free.** `create(…) requires !exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `not exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
 
 The read is not an HTTP route. In a gate the quantified aggregate may be the gated row's own (`Rack` above): the read is a separate query, so it needs no second alias. A create gate reads the create's arguments that name a create-input field.
 
@@ -552,7 +552,7 @@ A read of another aggregate that asks whether a row of this one `exists` takes t
 
 ## `criterion`
 
-A `criterion` is a named, parameterised, **pure boolean predicate** over a candidate type (the Specification pattern). `of <Agg>` names the candidate; inside the body, bare field names (and `this`) resolve against it — the same convention as `invariant`/`derived`. `of <Agg> as <alias>` binds an explicit candidate name instead (an alias that shadows a parameter is `loom.criterion-alias-collision`); `of bool` is an ambient predicate with no candidate — those two are the only admitted targets (`loom.criterion-unsupported-target`), and a criterion may only filter the aggregate it is declared `of` (`loom.criterion-target-mismatch` when a `find`/`retrieval`/`filter` on another aggregate names it). Criteria compose with `&& || !` (the boolean operators *are* the composition), must be pure (`loom.criterion-impure`), acyclic (`loom.criterion-cycle`), and called with the right arity (`loom.criterion-arity`).
+A `criterion` is a named, parameterised, **pure boolean predicate** over a candidate type (the Specification pattern). `of <Agg>` names the candidate; inside the body, bare field names (and `this`) resolve against it — the same convention as `invariant`/`derived`. `of <Agg> as <alias>` binds an explicit candidate name instead (an alias that shadows a parameter is `loom.criterion-alias-collision`); `of bool` is an ambient predicate with no candidate — those two are the only admitted targets (`loom.criterion-unsupported-target`), and a criterion may only filter the aggregate it is declared `of` (`loom.criterion-target-mismatch` when a `find`/`retrieval`/`filter` on another aggregate names it). Criteria compose with `and` / `or` / `not` (the boolean operators *are* the composition), must be pure (`loom.criterion-impure`), acyclic (`loom.criterion-cycle`), and called with the right arity (`loom.criterion-arity`).
 
 ```ddd
 criterion ActiveOrder of Order = status != OrderStatus.Closed

@@ -1396,7 +1396,7 @@ function renderSystemPrincipal(
     "/** The system principal for an event origin: no claims, `isSystem`, the",
     " *  origin's tenant, `causedBy` and the tenant a delivery between orgs was",
     " *  sent from for audit.  Gates are evaluated against it",
-    " *  normally — a gate that admits it says `currentUser.isSystem || …`.  No",
+    " *  normally — a gate that admits it says `currentUser.isSystem or …`.  No",
     " *  origin (a timer tick) ⇒ an empty tenant, which matches no tenant-owned",
     " *  row. */",
     "export function systemPrincipalFor(origin: EventOrigin | null): User {",

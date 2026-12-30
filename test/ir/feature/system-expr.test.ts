@@ -215,7 +215,7 @@ describe("structured expression editor — model", () => {
         receiver: { kind: "raw", text: "this" },
       },
     });
-    expect(emitExpr(tree)).toBe('this.customerId != "" && this.status == Draft');
+    expect(emitExpr(tree)).toBe('this.customerId != "" and this.status == Draft');
   });
 
   it("lists invariants (by predicate) and derived props (by name)", () => {

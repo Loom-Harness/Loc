@@ -153,7 +153,7 @@ describe("printExpr — binary precedence + spacing", () => {
 
   it("UnaryExpr renders with the operator immediately adjacent to the operand", async () => {
     const e = await derivedExpr(`active: bool  derived inactive: bool = !active`, "inactive");
-    expect(printExpr(e)).toBe("!active");
+    expect(printExpr(e)).toBe("not active");
   });
 
   it("TernaryExpr renders with `cond ? then : else` spacing", async () => {

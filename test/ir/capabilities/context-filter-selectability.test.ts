@@ -27,7 +27,7 @@ async function filterDiags(source: string): Promise<string[]> {
 }
 
 describe("filter-capability selectability validation", () => {
-  it("accepts a column predicate (`filter !this.isDeleted`)", async () => {
+  it("accepts a column predicate (`filter not this.isDeleted`)", async () => {
     const diags = await filterDiags(`
       system Demo {
         subdomain M { context C {

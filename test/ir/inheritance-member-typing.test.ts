@@ -67,7 +67,7 @@ const src = (body: string) => `
 
 describe("a subtype's `this.<baseField>` carries the base's declared type", () => {
   it("a bool base field types as bool, not the string fallback", async () => {
-    const body = await criterionBody(src("!this.retired"), "Probe");
+    const body = await criterionBody(src("not this.retired"), "Probe");
     expect(typeOfThisField(body, "retired")).toEqual({ kind: "primitive", name: "bool" });
   });
 

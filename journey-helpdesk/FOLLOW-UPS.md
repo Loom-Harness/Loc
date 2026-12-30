@@ -106,7 +106,7 @@ Never fix one backend only. Value-object fields (`structural.ts:896`) raise the 
 **Slice 2 is new surface; design it first.** The helpdesk wants to hide *whole elements*, keyed on a sibling field of the element: comments where `internal` is true. A field mask cannot say that. The workaround of moving notes into their own aggregate leaks through `GET /internal_notes/{id}` instead (M-T3.19). A sketch:
 
 ```ddd
-contains comments: Comment[] visible when !internal || currentUser.role == agent
+contains comments: Comment[] visible when not internal or currentUser.role == agent
 ```
 
 Target output: the containment serializer filters the elements before mapping them.
@@ -143,7 +143,7 @@ The helpdesk's `Ticket.flagBreached()` and `Ticket.escalate()` are called by the
 
 ```ddd
 // proposed surface — does not parse yet …
-system operation flagBreached() when !breached { breached := true }
+system operation flagBreached() when not breached { breached := true }
 ```
 
 The keyword is the owner's call. `internal` is already a field modifier, which argues for a different word; `system` reads well beside `currentUser.isSystem`.
@@ -184,7 +184,7 @@ operation reassign() requires currentUser.customerId != null {
 - **(2) needs the create input to be nameable inside a stamp.** The name is either `input.<field>` or a declared create param, which depends on M-T5.32 (the declared parameter list becomes the POST contract). Build (2) after M-T5.32. Target output on node: `customer: currentUser?.customerId ?? body.customer`, keeping the existing 403 when both are absent. The other four backends do the same at their own stamp sites: the .NET SaveChanges interceptor, java `@PrePersist`, the python stamp method, and the elixir changeset.
 
 **Verification.**
-- (3): an AST and IR type case covering both the narrowed case and the not-narrowed case after `||`. Mutation-prove by dropping the narrowing arm.
+- (3): an AST and IR type case covering both the narrowed case and the not-narrowed case after `or`. Mutation-prove by dropping the narrowing arm.
 - (2): a five-backend behavioral case with three tokens. A customer token stamps its own id. An agent token with a supplied customer stores that customer. An agent token without one gets 403 or 422, not a NOT NULL 500 (the M-T3.20 class).
 
 ## M-T4.14 (#3846) — Lint: a workflow loop over a retrieval calls a `when`-gated operation whose gate the criterion does not imply — `open` · **S–M** · P3 (suggestion only)
@@ -192,7 +192,7 @@ operation reassign() requires currentUser.customerId != null {
 The helpdesk's SLA sweep ran:
 
 ```ddd
-criterion Overdue(at: datetime) of Ticket = status != Resolved && dueAt < at
+criterion Overdue(at: datetime) of Ticket = status != Resolved and dueAt < at
 let due = Tickets.all(OverdueTickets(t.at))
 for ticket in due { ticket.flagBreached() }          // operation flagBreached() when !breached && status != Closed
 ```
@@ -203,9 +203,9 @@ The first already-breached ticket made the `when` gate refuse it with a 409. The
 - a workflow, `commandHandler` or `on` body contains `for x in xs { … x.op(…) … }`;
 - `xs` is bound by `let xs = Repo.all(R(args))` (the only legal `for` source, per `loom.workflow-foreach-source`);
 - `op` carries a `when` gate;
-- a conservative syntactic check cannot show that `R`'s criterion (after inlining named criteria) implies the gate. Take the gate as a conjunction of atoms; each atom must occur among the criterion's conjuncts, or be entailed by one of them through a small table (`a == V` entails `a != W` for distinct enum values V and W; `b == false` entails `!b`).
+- a conservative syntactic check cannot show that `R`'s criterion (after inlining named criteria) implies the gate. Take the gate as a conjunction of atoms; each atom must occur among the criterion's conjuncts, or be entailed by one of them through a small table (`a == V` entails `a != W` for distinct enum values V and W; `b == false` entails `not b`).
 
-Message sketch: *"`Ticket.flagBreached` is gated `when !breached && status != Closed`, but retrieval `OverdueTickets` does not guarantee `!breached`. One non-matching row refuses the call with a 409 and aborts the whole workflow. Add the conjunct to criterion `Overdue`, or wrap the call in an `if` that tests the gate condition."*
+Message sketch: *"`Ticket.flagBreached` is gated `when not breached and status != Closed`, but retrieval `OverdueTickets` does not guarantee `not breached`. One non-matching row refuses the call with a 409 and aborts the whole workflow. Add the conjunct to criterion `Overdue`, or wrap the call in an `if` that tests the gate condition."*
 
 It must walk the IR through `src/ir/util/walk.ts` (`walkWorkflowStmtsDeep`), not a hand-rolled traversal (`test/system/ir-walk-census.test.ts`). The message goes in `src/diagnostics/messages.ts`.
 

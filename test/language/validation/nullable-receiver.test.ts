@@ -49,8 +49,8 @@ describe("loom.nullable-receiver", () => {
     ["a guarded contained part", 'derived mark: string = seal != null ? seal.mark : ""'],
     ["an optional part cleared with null", "operation unseal() { seal := null }"],
     ["the null branch of `== null`", "derived len: int = note == null ? 0 : note.length"],
-    ["a later `&&` operand", "derived some: bool = note != null && note.length > 0"],
-    ["a later `||` operand", "invariant note == null || note.length <= 10"],
+    ["a later `&&` operand", "derived some: bool = note != null and note.length > 0"],
+    ["a later `||` operand", "invariant note == null or note.length <= 10"],
     [
       "a ternary on an `&&` condition",
       'derived up: string = note != null && name != "" ? note.toUpper() : ""',
@@ -60,8 +60,8 @@ describe("loom.nullable-receiver", () => {
   });
 
   it.each([
-    ["an earlier `&&` operand", "derived some: bool = note.length > 0 && note != null"],
-    ["an `||` operand after `!= null`", "derived some: bool = note != null || note.length > 0"],
+    ["an earlier `&&` operand", "derived some: bool = note.length > 0 and note != null"],
+    ["an `||` operand after `!= null`", "derived some: bool = note != null or note.length > 0"],
     [
       "the else branch of an `&&` condition",
       'derived up: string = note != null && name != "" ? "" : note.toUpper()',

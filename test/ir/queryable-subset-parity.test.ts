@@ -103,7 +103,7 @@ const QUERYABLE: { name: string; e: ExprIR }[] = [
     },
   },
   {
-    name: "!this.isDeleted",
+    name: "not this.isDeleted",
     e: {
       kind: "unary",
       op: "!",
@@ -117,7 +117,7 @@ const QUERYABLE: { name: string; e: ExprIR }[] = [
     },
   },
   {
-    name: "this.a == x && this.b == x",
+    name: "this.a == x and this.b == x",
     e: { kind: "binary", op: "&&", left: cmpThisCol("a"), right: cmpThisCol("b") },
   },
   { name: "this.vo.sub == literal (VO member form)", e: cmpVoMember },

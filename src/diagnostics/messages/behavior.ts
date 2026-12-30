@@ -281,7 +281,7 @@ export const messages = {
   }) =>
     `${p.where} calls '${p.op}' on every '${p.loopVar}' in '${p.source}', but the read's predicate does not ` +
     `include the operation's gate '${p.gate}' — every row that fails it aborts the loop with 409 Disallowed. ` +
-    `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… && ${p.gate}\`).`,
+    `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… and ${p.gate}\`).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts

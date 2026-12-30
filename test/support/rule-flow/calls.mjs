@@ -305,9 +305,9 @@ const text = (e) => {
 };
 const cond = (c) =>
   c.k === "and"
-    ? `(${cond(c.l)} && ${cond(c.r)})`
+    ? `(${cond(c.l)} and ${cond(c.r)})`
     : c.k === "or"
-      ? `(${cond(c.l)} || ${cond(c.r)})`
+      ? `(${cond(c.l)} or ${cond(c.r)})`
       : `${text(c.l)} < ${text(c.r)}`;
 const lines = (stmts) =>
   stmts

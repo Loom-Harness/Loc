@@ -179,7 +179,7 @@ export function scaffoldNewForm(
 }
 
 /** The field the built-in `softDeletable` capability adds (`src/macros/prelude.ts`)
- *  and whose query filter (`filter !this.isDeleted`) hides a flagged row from
+ *  and whose query filter (`filter not this.isDeleted`) hides a flagged row from
  *  every read. */
 const SOFT_DELETE_FLAG = "isDeleted";
 

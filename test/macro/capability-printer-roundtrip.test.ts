@@ -63,7 +63,7 @@ describe("capability source surface roundtrips through structural printer", () =
         }
       }
     `);
-    expect(printed).toMatch(/filter !this\.isDeleted/);
+    expect(printed).toMatch(/filter not this\.isDeleted/);
   });
 
   it("`filter !this.isDeleted` at context level prints", async () => {
@@ -76,7 +76,7 @@ describe("capability source surface roundtrips through structural printer", () =
         }
       }
     `);
-    expect(printed).toMatch(/filter !this\.isDeleted/);
+    expect(printed).toMatch(/filter not this\.isDeleted/);
   });
 
   it("`stamp onCreate { ... }` block prints with its assignments", async () => {
