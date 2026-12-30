@@ -532,9 +532,10 @@ class Work<out Caller> extends Handed<Caller> {
   }
 
   /** Store `rows` with `save`, one at a time in the order of their ids, in one
-   *  transaction.  What each raises goes out in the order the rows are given: ids are
-   *  random, so events sent in id order would leave in a different order each time.  An
-   *  `undefined` is skipped, and a row given twice is stored once, with all it raised. */
+   *  transaction: the one already open, which a failure ends (`join`).  What each raises
+   *  goes out in the order the rows are given: ids are random, so events sent in id order
+   *  would leave in a different order each time.  An `undefined` is skipped, and a row given
+   *  twice is stored once, with all it raised. */
   async inIdOrder<Row extends { readonly id: unknown }>(
     rows: readonly (Row | undefined)[],
     save: (work: Work<Caller>, row: Row) => Promise<void>,
@@ -543,7 +544,7 @@ class Work<out Caller> extends Handed<Caller> {
     const byId = given
       .map((row) => ({ row, id: String(row.id) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    await this.transaction(async (work) => {
+    await this.join(async (work) => {
       const raised = new Map<Row, readonly Raised[]>();
       for (const { row } of byId) {
         const held: Raised[] = [];
