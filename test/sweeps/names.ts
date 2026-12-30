@@ -42,7 +42,7 @@ const criterionParam = (stored?: Slot["stored"]): Slot => ({
   shared: HOST,
   ...(stored ? { stored } : {}),
   one: (n, i) => ({
-    body: `criterion Cr${i}(${n}: string) of H = this.name == ${n} && this.name != "" query Ask${i} { v: string } queryHandler V${i}(q8: Ask${i}): int { return H.all(Cr${i}(q8.v)).count }`,
+    body: `criterion Cr${i}(${n}: string) of H = this.name == ${n} and this.name != "" query Ask${i} { v: string } queryHandler V${i}(q8: Ask${i}): int { return H.all(Cr${i}(q8.v)).count }`,
     route: `route GET "/v${i}/{v}" send C.Ask${i}`,
   }),
 });

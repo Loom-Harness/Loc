@@ -28,7 +28,7 @@ system WhenImports {
       aggregate Order is optimisticallyConcurrent {
         code: string
         owner: string
-        operation lock() when this.owner == "system" && this.code.matches("^sys") {
+        operation lock() when this.owner == "system" and this.code.matches("^sys") {
           owner := "locked"
         }
       }

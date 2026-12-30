@@ -2,7 +2,7 @@
 // vanilla (plain Ecto) foundation.  `tenancy using Organization`
 // makes enrichment append `this.id == currentUser.<claim>` to the registry's
 // capability filters (the author writes NO filter on Organization), which
-// AND-s `record.id == ^(current_user && current_user.tenant_id)` into every
+// AND-s `record.id == ^(current_user and current_user.tenant_id)` into every
 // registry read.  Ecto casts the pinned string claim against the binary_id
 // column; a nil actor pins `= NULL` → no rows (fail-closed).  The insert path
 // takes bare attrs (no stamp, no filter), so the claim-less signup bootstrap

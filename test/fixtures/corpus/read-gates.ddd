@@ -57,7 +57,7 @@ system ReadGates {
         }
         // A `when`-gated operation, so the order carries a `can_reopen` probe:
         // the probe reads the row, so the read gate below gates it too.
-        operation reopen() when !open {
+        operation reopen() when not open {
           open := true
         }
       }
@@ -153,7 +153,7 @@ system ReadGates {
     expect(SalesApi.getOrderById(id: a.id)).toThrow(404)
     let remaining = SalesApi.listOrders()
     expect(remaining.total).toBe(1)
-    // The placed order is closed, so `when !open` admits `reopen()`.
+    // The placed order is closed, so `when not open` admits `reopen()`.
     SalesApi.reopenOrder(id: b.id)
     expect(SalesApi.getOrderById(id: b.id).open).toBe(true)
   }

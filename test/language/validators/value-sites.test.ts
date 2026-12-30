@@ -214,8 +214,8 @@ const SITES: readonly [string, string, string, string][] = [
   ],
   [
     "the operand of a not",
-    "domainService Q { operation f(a: bool): bool { return !a } }",
-    "domainService Q { operation f(a: int): bool { return !a } }",
+    "domainService Q { operation f(a: bool): bool { return not a } }",
+    "domainService Q { operation f(a: int): bool { return not a } }",
     "loom.operator-operand-mismatch",
   ],
   [

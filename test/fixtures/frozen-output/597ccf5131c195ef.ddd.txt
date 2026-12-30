@@ -31,13 +31,13 @@ system Sharing {
         grantee: guid
         revoked: bool
         // The quantified aggregate's own scope: a revoked share grants nothing.
-        filter !this.revoked
+        filter not this.revoked
       }
       aggregate Product is optimisticallyConcurrent, has crud {
         name: string
         category: Category id
         // THE POLICY POSITION — products follow their category's shares.
-        filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
+        filter exists CategoryShare as s where s.category == this.category and s.grantee == currentUser.id
       }
 
       // THE IN-APP POSITIONS — a `requires` gate and an operation `when` are
@@ -50,18 +50,18 @@ system Sharing {
         // A create gate over the create's own arguments: a rack is opened
         // only for a category shared with the caller (a revoked share is out
         // of `CategoryShare`'s read scope, so it opens nothing).
-        create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
+        create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category and s.grantee == currentUser.id {
         }
         // An operation `when` (409) over the loaded row, and a `requires`
         // (403) quantifying over the row's OWN aggregate with an argument:
         // no OTHER rack of the category carries the new label.
-        operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
+        operation relabel(to: string) requires not exists Rack as o where o.label == to and o.category == this.category and o.id != this.id when exists CategoryShare as s where s.category == this.category {
           label := to
         }
         // `for write`: a sealed category keeps its racks, but `Seal` is
         // write-denied, so no seal is WRITABLE and the gate passes even
         // while one is readable.  Without `for write` it would refuse.
-        destroy requires !exists Seal for write as z where z.category == this.category requires exists Seal as z where z.category == this.category {
+        destroy requires not exists Seal for write as z where z.category == this.category requires exists Seal as z where z.category == this.category {
         }
       }
       aggregate Seal is optimisticallyConcurrent, has crud {
@@ -72,7 +72,7 @@ system Sharing {
       }
       // THE FILTER POSITION — every product whose category is shared with `g`,
       // whoever asks.  (It reads `Product`, so the row filter above ANDs in.)
-      criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
+      criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category and s.grantee == g
       query ListSharedWith { g: guid }
       queryHandler ListSharedWith(q: ListSharedWith): Product[] {
         let r = Product.all(SharedWith(q.g))

@@ -136,7 +136,7 @@ system HistoryActors {
 
       policy {
         write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
-        allow on Org when currentUser.staff == true || currentUser.tenantId == "c0000000-0000-4000-8000-000000000001"
+        allow on Org when currentUser.staff == true or currentUser.tenantId == "c0000000-0000-4000-8000-000000000001"
         read AccessRecord requires currentUser.role == admin
         read AuditEntry requires currentUser.id != ""
       }

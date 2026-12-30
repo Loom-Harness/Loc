@@ -32,7 +32,7 @@ system SystemGate {
           emit CardFiled { card: id }
         }
         // A claim test that is vacuously true of an absent claim.
-        operation mark() requires !currentUser.permissions.contains(permissions.blocked) {
+        operation mark() requires not currentUser.permissions.contains(permissions.blocked) {
           state := "marked"
         }
       }
@@ -50,21 +50,21 @@ system SystemGate {
       // Its own gate, with the same test: nothing is written.
       workflow traceRefused {
         card: Card id
-        create(e: CardFiled) by e.card requires !currentUser.permissions.contains(permissions.blocked) {
+        create(e: CardFiled) by e.card requires not currentUser.permissions.contains(permissions.blocked) {
           send CreateTrace { label: "refused" }
         }
       }
       // The gate says the system principal passes it.
       workflow traceAdmitted {
         card: Card id
-        create(e: CardFiled) by e.card requires currentUser.isSystem || !currentUser.permissions.contains(permissions.blocked) {
+        create(e: CardFiled) by e.card requires currentUser.isSystem or not currentUser.permissions.contains(permissions.blocked) {
           send CreateTrace { label: "admitted" }
         }
       }
       // `isSystem` alone is not enough when a claim test stands beside it.
       workflow traceBoth {
         card: Card id
-        create(e: CardFiled) by e.card requires currentUser.isSystem && !currentUser.permissions.contains(permissions.blocked) {
+        create(e: CardFiled) by e.card requires currentUser.isSystem and not currentUser.permissions.contains(permissions.blocked) {
           send CreateTrace { label: "both" }
         }
       }

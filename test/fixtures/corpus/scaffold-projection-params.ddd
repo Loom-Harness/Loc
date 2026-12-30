@@ -57,7 +57,7 @@ system ScaffoldProjectionParamsSys {
       // REPOSITORY arm + decimal / bool / date params.
       projection Qualifying(minScore: decimal, q: bool, since: date) {
         from MatchResult as m
-        where m.score >= minScore && m.qualifies == q && m.matchedOn >= since
+        where m.score >= minScore and m.qualifies == q and m.matchedOn >= since
       }
     }
   }

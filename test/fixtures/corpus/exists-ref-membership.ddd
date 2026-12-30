@@ -19,13 +19,13 @@ system Favourites {
       aggregate Rack is optimisticallyConcurrent, has crud {
         label: string
         owners: Profile id[]
-        filter exists Profile as p where !p.hidden && this.owners.contains(p.id)
+        filter exists Profile as p where not p.hidden and this.owners.contains(p.id)
       }
 
       // The member is a column of the quantified row.
-      criterion FavoritedByName(name: string) of Article = exists Profile as u where u.username == name && this.favoritedBy.contains(u.id)
+      criterion FavoritedByName(name: string) of Article = exists Profile as u where u.username == name and this.favoritedBy.contains(u.id)
       // The member is a parameter, under a quantifier and on its own.
-      criterion FavoritedWhileNamed(p: Profile id, name: string) of Article = exists Profile as u where u.username == name && this.favoritedBy.contains(p)
+      criterion FavoritedWhileNamed(p: Profile id, name: string) of Article = exists Profile as u where u.username == name and this.favoritedBy.contains(p)
       criterion FavoritedByProfile(p: Profile id) of Article = this.favoritedBy.contains(p)
 
       query ByName { name: string }

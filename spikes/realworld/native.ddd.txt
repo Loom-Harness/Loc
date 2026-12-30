@@ -64,7 +64,7 @@ system Conduit {
         invariant bodyNotBlank: body.trim().length > 0
         invariant slugNotBlank: slug.trim().length > 0
         derived display: string = title
-        create(slug: string, title: string, description: string, body: string, author: Profile id) requires exists Profile as p where p.id == author && p.createdBy == currentUser.id {
+        create(slug: string, title: string, description: string, body: string, author: Profile id) requires exists Profile as p where p.id == author and p.createdBy == currentUser.id {
         }
         operation update(slug: string, title: string, description: string, body: string) requires createdBy == currentUser.id {
           slug := slug
@@ -83,7 +83,7 @@ system Conduit {
         unique (article, tag)
         invariant tagNotBlank: tag.trim().length > 0
         derived display: string = tag
-        create(article: Article id, tag: string) requires exists Article as a where a.id == article && a.createdBy == currentUser.id {
+        create(article: Article id, tag: string) requires exists Article as a where a.id == article and a.createdBy == currentUser.id {
         }
         destroy requires createdBy == currentUser.id { }
       }
@@ -101,20 +101,20 @@ system Conduit {
         body: string
         invariant commentNotBlank: body.trim().length > 0
         derived display: string = body
-        create(article: Article id, author: Profile id, body: string) requires exists Profile as p where p.id == author && p.createdBy == currentUser.id {
+        create(article: Article id, author: Profile id, body: string) requires exists Profile as p where p.id == author and p.createdBy == currentUser.id {
         }
         destroy requires createdBy == currentUser.id { }
       }
 
       // ---- Reads --------------------------------------------------------------
       criterion Tagged(t: string) of Article =
-        exists Tagging as g where g.article == this.id && g.tag == t
+        exists Tagging as g where g.article == this.id and g.tag == t
       criterion ByAuthor(name: string) of Article =
-        exists Profile as p where p.id == this.author && p.username == name
+        exists Profile as p where p.id == this.author and p.username == name
       criterion FavoritedBy(name: string) of Article =
-        exists Favorite as f where f.article == this.id && (exists Profile as p where p.username == name && p.createdBy == f.createdBy)
+        exists Favorite as f where f.article == this.id and (exists Profile as p where p.username == name and p.createdBy == f.createdBy)
       criterion MyFeed of Article =
-        exists Follow as f where f.createdBy == currentUser.id && f.followee == this.author
+        exists Follow as f where f.createdBy == currentUser.id and f.followee == this.author
       criterion OnArticle(a: Article id) of Comment = this.article == a
 
       retrieval RecentTagged(t: string) of Article { where: Tagged(t)  sort: [createdAt desc] }

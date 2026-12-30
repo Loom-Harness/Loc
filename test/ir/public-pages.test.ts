@@ -55,7 +55,7 @@ describe("which pages are public", () => {
       page Open { route: "/" requires true body: Text { "a" } }
       page Plain { route: "/plain" body: Text { "a" } }
       page Gated { route: "/gated" requires currentUser.role == agent body: Text { "a" } }
-      page Either { route: "/either" requires true || currentUser.role == agent body: Text { "a" } }`);
+      page Either { route: "/either" requires true or currentUser.role == agent body: Text { "a" } }`);
     expect(ui.pages.filter(isPublicPage).map((p) => p.name)).toEqual(["Open"]);
     // The closed ones first: of two routes that fit an address equally, sign-in wins.
     expect(pageAccess(ui)).toEqual([
@@ -104,7 +104,7 @@ describe("loom.current-user-may-be-absent", () => {
     ["the wrong branch", `currentUser != null ? Text { "x" } : Text { currentUser.id }`],
     [
       "an `||` that lets nobody through",
-      `(currentUser != null || 1 < 2) ? Text { currentUser.id } : Text { "y" }`,
+      `(currentUser != null or 1 < 2) ? Text { currentUser.id } : Text { "y" }`,
     ],
     ["a default behind the read", `Text { currentUser.id ?? "nobody" }`],
   ])("refuses %s", async (_what, body) => {
@@ -118,11 +118,11 @@ describe("loom.current-user-may-be-absent", () => {
     ["the null on the left", `null == currentUser ? Text { "y" } : Text { currentUser.id }`],
     [
       "an `&&` chain",
-      `(currentUser != null && currentUser.role == agent) ? Text { currentUser.id } : Text { "y" }`,
+      `(currentUser != null and currentUser.role == agent) ? Text { currentUser.id } : Text { "y" }`,
     ],
     [
       "an `||` chain",
-      `(currentUser == null || currentUser.role != agent) ? Text { "y" } : Text { currentUser.id }`,
+      `(currentUser == null or currentUser.role != agent) ? Text { "y" } : Text { currentUser.id }`,
     ],
     ["a match", `match { currentUser == null => Text { "y" }, else => Text { currentUser.id } }`],
   ])("accepts %s", async (_what, body) => {

@@ -27,7 +27,7 @@ system ServicePrincipalGates {
         create(name: string) requires currentUser.role == agent { name := name }
       }
       policy {
-        read Room requires currentUser.role == agent || currentUser.id == "inspector"
+        read Room requires currentUser.role == agent or currentUser.id == "inspector"
       }
     }
     context Desk has handlers {
@@ -40,10 +40,10 @@ system ServicePrincipalGates {
           guest := guest
           trial := trial
         }
-        operation confirm(amount: int) requires currentUser.permissions.contains(bookingsConfirm) && amount > 0 {
+        operation confirm(amount: int) requires currentUser.permissions.contains(bookingsConfirm) and amount > 0 {
           amount := amount
         }
-        operation cancel() requires currentUser.role == auditor || trial { cancelled := true }
+        operation cancel() requires currentUser.role == auditor or trial { cancelled := true }
         operation spend(limit: int) requires currentUser.role == agent {
           precondition cheap: amount < limit
           amount := 0
@@ -177,7 +177,7 @@ system ServicePrincipalGates {
     let own = DeskApi.listBookings().items
     expect(own.count).toBe(2)
     let trial = own.where(x => x.trial).first
-    let paid = own.where(x => !x.trial).first
+    let paid = own.where(x => not x.trial).first
     expect(trial.amount).toBe(2)
 
     as { id: "gus", role: "guest", permissions: [] }

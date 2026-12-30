@@ -243,7 +243,7 @@ describe("loom.repo-unknown-call", () => {
           let a = Trainer.get(cmd.t)
           let b = Trainer.find(cmd.t)
           let l = Ledger.open("x")
-          precondition a.name != "" && b != null
+          precondition a.name != "" and b != null
         }
         test "t" { let n = Trainer.create(name: "a")  let r = Trainer.get(n.id)  expect(r.name).toBe("a") }`),
     );

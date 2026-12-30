@@ -20,7 +20,7 @@ async function built(context: string, members = "") {
   auth { provider: keycloak  enforcement: opt }
   subdomain M { context C has handlers {
     policy Over(amount: int): bool = amount > 100
-    policy Told(amount: int): bool = currentUser.role == hr || Over(amount)
+    policy Told(amount: int): bool = currentUser.role == hr or Over(amount)
     policy Own(name: string): bool = name == currentUser.id
     policy Whole(p: P): bool = p.pay > 100
     aggregate Q has crud { name: string  boss: P id }

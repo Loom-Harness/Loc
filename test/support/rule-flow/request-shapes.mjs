@@ -21,7 +21,7 @@ export const REQUEST_SHAPES = {
   "a create's `let`, then its rule": { verdict: refused, doing: "pin", pin: note("cmd.q", "e.pay"), noteBody: "let k = h + 1  precondition k < x" },
   "a value object a create builds": { verdict: refused, doing: "pin", pin: note("cmd.q", "e.pay"), noteBody: "let k = Pos@ { a: h }" },
   "an event a create raises": { verdict: refused, doing: "pin", pin: note("cmd.q", "e.pay"), noteBody: "emit Made@ { tag: tag, x: h }" },
-  "a create's rule that names a `secret`": { verdict: refused, doing: "pin", pin: note("9", "cmd.s", "e.tok"), noteBody: 'precondition known: c != "zz" && x < 5', hidden: ["tok"] },
+  "a create's rule that names a `secret`": { verdict: refused, doing: "pin", pin: note("9", "cmd.s", "e.tok"), noteBody: 'precondition known: c != "zz" and x < 5', hidden: ["tok"] },
   "a create a hidden value decides on": { verdict: refused, doing: "pin", pin: `if e.pay > cmd.q { ${note("1", "2")} }` },
   "an event-sourced create": { verdict: refused, doing: "open-stream", open: "let z = Acc@.create(tag: cmd.tag, x: 1, h: e.pay)", opened: "x: h, h: h" },
   "a create given what may be seen": { verdict: "open", doing: "pin", pin: note("cmd.q", "cmd.s"), noteBody: "precondition small: h < x" },

@@ -17,7 +17,7 @@ system S {
       operation touch() { open := true }
 ${members.includes("TICKET_OP") ? "      operation bad() { notFound }" : ""}
     }
-    criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
+    criterion OpenFor(c: string) of Ticket = this.customer == c and this.open
 ${members.replace("TICKET_OP", "")}
   } }
 }`;

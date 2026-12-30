@@ -302,7 +302,7 @@ describe("F3 — `??` nullish coalescing", () => {
       p: bool?
       q: bool
       operation run(r: bool) {
-        flag := p ?? q || r
+        flag := p ?? q or r
       }
     }`),
       "Task",

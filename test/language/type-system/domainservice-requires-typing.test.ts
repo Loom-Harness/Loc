@@ -66,7 +66,7 @@ const systemWithAndTrue = (): string => `
   context Sales {
     aggregate Order {
       qty: int
-      operation cancel() requires Rules.isCancellable(this.qty) && true {
+      operation cancel() requires Rules.isCancellable(this.qty) and true {
       }
     }
     domainService Rules {

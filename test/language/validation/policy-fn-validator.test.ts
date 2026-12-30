@@ -34,7 +34,7 @@ describe("validator — named policy functions", () => {
     const { errors } = await parseString(
       ctx(`
         policy CanApprove(cap: money): bool =
-          currentUser.permissions.contains(permissions.approve) && cap <= 10000
+          currentUser.permissions.contains(permissions.approve) and cap <= 10000
         policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
       `),
     );
@@ -45,7 +45,7 @@ describe("validator — named policy functions", () => {
     const { errors } = await parseString(
       ctx(`
         policy IsManager(): bool = currentUser.permissions.contains(permissions.manage)
-        policy CanApprove(cap: money): bool = IsManager() && cap <= 10000
+        policy CanApprove(cap: money): bool = IsManager() and cap <= 10000
       `),
     );
     expect(errors).toEqual([]);

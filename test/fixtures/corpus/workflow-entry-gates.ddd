@@ -38,7 +38,7 @@ system WorkflowEntryGates {
       aggregate Draft is optimisticallyConcurrent {
         label: string
         create(label: string) { }
-        destroy requires currentUser.role == agent && label != "keep" { }
+        destroy requires currentUser.role == agent and label != "keep" { }
       }
 
       // Only a manager reads; anyone an agent can reach writes.
@@ -54,7 +54,7 @@ system WorkflowEntryGates {
         label: string
         state: string = "open"
         create(label: string) { }
-        destroy requires currentUser.isSystem || currentUser.role != agent { }
+        destroy requires currentUser.isSystem or currentUser.role != agent { }
         operation close() {
           emit TicketClosed { ticket: id }
         }

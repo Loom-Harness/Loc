@@ -32,7 +32,7 @@ system DeadLetterError {
       response Mention { letters: int  mentioned: bool }
       queryHandler ErrorMentions(q: ErrorMentions): Mention {
         let found = DeadLetter.all(LettersOf(q.type))
-        return Mention { letters: found.count, mentioned: found.any(l => l.error != null && l.error.contains(q.text)) }
+        return Mention { letters: found.count, mentioned: found.any(l => l.error != null and l.error.contains(q.text)) }
       }
       // A read over a criterion takes `sort:`, on the built-in as on any aggregate.
       query ParkedOrder { type: string }

@@ -62,7 +62,7 @@ system LifecycleGuard {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
-        destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
+        destroy requires currentUser.permissions.contains(permissions.manage) and quantity == 0 {
         }
 
         operation restock(by: int) {
@@ -134,7 +134,7 @@ system LifecycleGuard {
     let crate = WarehouseApi.createCrate(label: "C-1")
     expect(WarehouseApi.getCrateById(id: crate.id).label).toBe("C-1")
 
-    // ── GATE 2: principal AND row — `destroy requires ... && quantity == 0` ──
+    // ── GATE 2: principal AND row — `destroy requires ... and quantity == 0` ──
     // TWO rows, identical principal, different quantity — the only way to show
     // the ROW half is really evaluated.  `restock` is ungated but carries
     // `precondition by > 0`, so quantity moves one way only: a row is brought

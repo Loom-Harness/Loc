@@ -13,7 +13,7 @@ const SRC = (op: string) => `system S { subdomain D { context C {
   aggregate Order {
     code: string
     shipped: bool = false
-    function isOpen(): bool = !shipped
+    function isOpen(): bool = not shipped
     ${op}
   }
   query Ask { id: Order id  carrier: string }
@@ -45,7 +45,7 @@ describe("can o.op(args) lowers to the operation's gates on o", () => {
   });
 
   it("joins the `when` after the `requires`", async () => {
-    const e = await answer(`operation ship(c: string) requires (c != code) when (!shipped) { }`);
+    const e = await answer(`operation ship(c: string) requires (c != code) when (not shipped) { }`);
     expect(e.kind).toBe("paren");
     const inner = (e as { inner: ExprIR }).inner;
     expect(inner).toMatchObject({ kind: "binary", op: "&&" });
@@ -63,7 +63,7 @@ describe("can o.op(args) lowers to the operation's gates on o", () => {
     // Written row-first; the operation's route checks the caller-only gate
     // before it loads the row, so the permission query does too.
     const e = await answer(
-      `operation ship(c: string) requires code != "" requires c != "" when (!shipped) { shipped := true }`,
+      `operation ship(c: string) requires code != "" requires c != "" when (not shipped) { shipped := true }`,
     );
     const conjuncts: string[] = [];
     const flat = (x: ExprIR): void => {

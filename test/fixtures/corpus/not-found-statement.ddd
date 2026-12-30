@@ -24,7 +24,7 @@ system NotFoundStatement {
         }
       }
 
-      criterion OpenFor(c: string) of Ticket = this.customer == c && this.open
+      criterion OpenFor(c: string) of Ticket = this.customer == c and this.open
 
       command EscalateOpen { customer: string }
       commandHandler EscalateOpen(cmd: EscalateOpen) {

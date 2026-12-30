@@ -245,7 +245,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
         code: string
         quantity: int
         function isEmpty(): bool { return quantity == 0 }
-        destroy requires currentUser.role == admin && quantity == 0 && this.quantity == 0 && isEmpty() {
+        destroy requires currentUser.role == admin and quantity == 0 and this.quantity == 0 and isEmpty() {
         }
       }`),
     ).not.toContain(CODE);
@@ -331,7 +331,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       await codesFor(`
       aggregate Order {
         code: string
-        create(code: string, qty: int) requires currentUser.role == admin && qty > 0 { }
+        create(code: string, qty: int) requires currentUser.role == admin and qty > 0 { }
       }`),
     ).not.toContain(CODE);
   });
@@ -381,7 +381,7 @@ describe("a lifecycle `requires` may only read what the gate can see", () => {
       aggregate Order {
         code: string
         quantity: int
-        destroy requires currentUser.role == admin && quantity == 0 { }
+        destroy requires currentUser.role == admin and quantity == 0 { }
       }`),
     ).not.toContain(CODE);
   });

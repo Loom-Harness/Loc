@@ -36,7 +36,7 @@ system DocSys {
       aggregate Draft is optimisticallyConcurrent, has crud {
         title: string
         archived: bool
-        filter !this.archived
+        filter not this.archived
         operation shelve() { archived := true }
       }
 

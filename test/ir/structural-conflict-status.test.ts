@@ -25,7 +25,7 @@ const SYS = (apiBody: string) => `
           code: string
           status: OrderStatus
           unique (code)
-          operation cancel() when this.status != Shipped && this.status != Cancelled {
+          operation cancel() when this.status != Shipped and this.status != Cancelled {
             status := Cancelled
           }
         }
