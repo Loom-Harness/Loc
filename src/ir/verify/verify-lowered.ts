@@ -59,6 +59,7 @@ import {
 } from "../types/lowered.js";
 import type { OriginRef } from "../types/origin.js";
 import type { DeclaredSystemIR } from "../types/system.js";
+import { projectionSourceContext } from "../util/projection-source.js";
 import { foreignEnums, foreignValueObjects } from "../util/reachable-types.js";
 import { uiContextsByPrecedence } from "../util/ui-contexts.js";
 import {
@@ -1335,7 +1336,8 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
   if (!q) return;
   // The query half reads the source row (its fields bare, or through its
   // alias) and each join alias.
-  const sourceSelf = projectionSourceMembers(q, index);
+  const home = projectionSourceContext(p, index.ctx, [...index.modelWide.contexts.values()]);
+  const sourceSelf = projectionSourceMembers(q, home, index);
   verifyBody(
     {
       where: `${where}.query`,
@@ -1344,7 +1346,7 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
       params: names(loweredProjection(p).params),
       // A call through the `from` alias (`p.initials()`) is a self-call on the
       // source row, so it names one of the source aggregate's functions.
-      functions: sourceFunctions(q, index),
+      functions: sourceFunctions(q, home, index),
       operations: new Set(),
       origin: p.origin,
     },
@@ -1369,10 +1371,11 @@ function verifyProjection(p: ProjectionIR, index: ContextIndex, out: LoweringVio
  *  ones included; a workflow or projection source has none a row can call. */
 function sourceFunctions(
   q: NonNullable<ProjectionIR["query"]>,
+  home: BoundedContextIR | undefined,
   index: ContextIndex,
 ): ReadonlySet<string> {
   if (!q.source || q.sourceKind !== "aggregate") return new Set();
-  const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+  const agg = home?.aggregates.find((a) => a.name === q.source);
   return new Set(
     agg ? aggregateChain(agg, index).flatMap((a) => a.functions.map((f) => f.name)) : [],
   );
@@ -1382,12 +1385,12 @@ function sourceFunctions(
  *  fields of the workflow / projection it selects from. */
 function projectionSourceMembers(
   q: NonNullable<ProjectionIR["query"]>,
+  home: BoundedContextIR | undefined,
   index: ContextIndex,
 ): MemberSet | undefined {
   if (!q.source) return undefined;
-  const ctxs = [index.ctx];
   const find = <T extends { name: string }>(pick: (c: BoundedContextIR) => readonly T[]) =>
-    ctxs.flatMap(pick).find((x) => x.name === q.source);
+    home && pick(home).find((x) => x.name === q.source);
   switch (q.sourceKind) {
     case "workflow": {
       const wf = find((c) => c.workflows);
@@ -1398,7 +1401,7 @@ function projectionSourceMembers(
       return pr ? memberSet(pr.stateFields, [], []) : undefined;
     }
     default: {
-      const agg = index.aggregates.get(q.source) ?? index.modelWide.aggregates.get(q.source);
+      const agg = find((c) => c.aggregates);
       return agg ? aggregateMembers(agg, index) : undefined;
     }
   }
