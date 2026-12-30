@@ -226,7 +226,7 @@ function maskWrites(agg: AggregateIR, op: OperationIR, names: WriteNames): MaskW
 
 /** What the bodies of a context are looked up in: its aggregates by name, and its domain
  *  services. */
-type Bodies = Pick<BoundedContextIR, "aggregates"> &
+type Bodies = Pick<BoundedContextIR, "name" | "aggregates"> &
   Partial<
     Pick<
       BoundedContextIR,
@@ -250,7 +250,7 @@ function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
     const { source, sourceContext, filter, groupBy, selects, joins = [] } = p.query ?? {};
     // Another context's rows go by their context too: what is written here is not in them.
     const placed = (name: string, context: string | undefined) =>
-      context === undefined ? name : `${context}.${name}`;
+      context === undefined || context === ctx.name ? name : `${context}.${name}`;
     const tests = [
       ...(filter ? [filter] : []),
       ...(groupBy ?? []),

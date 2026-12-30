@@ -269,7 +269,7 @@ describe("visibility taint — write sinks", () => {
 
   it("enrichment is idempotent", async () => {
     const { agg } = await enriched(sys(""));
-    const again = applyMaskWriteGates(agg, {});
+    const again = applyMaskWriteGates(agg, { name: "C" });
     const count = (a: typeof agg) =>
       a.operations.find((o) => o.name === "update")!.statements.length;
     expect(count(again)).toBe(count(agg));
