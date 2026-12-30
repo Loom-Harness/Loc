@@ -17,16 +17,27 @@ const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([
   PART_GET,
 ]);
 
+/** The path `e` reads, or the expression itself where it is none. */
+function pathKey(e: ExprIR): string {
+  if (e.kind === "paren") return pathKey(e.inner);
+  if (e.kind === "ref") return e.refKind === "this-prop" ? e.name : `${e.refKind} ${e.name}`;
+  if (e.kind === "member") return memberOf(e.receiver, e.member);
+  return exprKey(e);
+}
+
+const memberOf = (holder: ExprIR, member: string): string =>
+  holder.kind === "this" ? member : `${pathKey(holder)}.${member}`;
+
 /** The containment a statement writes, as the expression that reads it. */
 export function writtenPlace({ into, segments }: PathIR): string {
-  return into ? `${exprKey(into.ref)}.${into.member}` : segments.join(".");
+  return into ? memberOf(into.ref, into.member) : segments.join(".");
 }
 
 /** The containment `e` names by its path, in the spelling of `writtenPlace`. */
 export function readPlace(e: ExprIR): string | undefined {
   if (e.kind === "paren") return readPlace(e.inner);
   if (e.kind === "ref" && e.refKind === "this-prop") return e.name;
-  return e.kind === "member" ? `${exprKey(e.receiver)}.${e.member}` : undefined;
+  return e.kind === "member" ? memberOf(e.receiver, e.member) : undefined;
 }
 
 /** The containment `e` reads a part or a list of them out of, in the spelling
@@ -41,7 +52,7 @@ export function sourceOf(e: ExprIR, lets: ReadonlyMap<string, ExprIR>): string |
       return bound && sourceOf(bound, lets);
     }
     case "member":
-      return `${exprKey(e.receiver)}.${e.member}`;
+      return memberOf(e.receiver, e.member);
     case "method-call":
       return e.isCollectionOp && KEEPS_ELEMENTS.has(e.member)
         ? sourceOf(e.receiver, lets)

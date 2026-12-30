@@ -246,7 +246,7 @@ export function csClaimStampsFor(
  *  trailing underscores (eval item 6, ruling D2); every other entity keeps the
  *  unchanged name. */
 function invariantHelperName(entity: EnrichedAggregateIR | EnrichedEntityPartIR): string {
-  const ops = "operations" in entity ? entity.operations : [];
+  const ops = "parentName" in entity ? [] : entity.operations;
   const taken = new Set<string>([
     ...entity.fields.map((f) => upperFirst(f.name)),
     ...entity.fields.map((f) => `${upperFirst(f.name)}Provenance`),
@@ -316,10 +316,10 @@ export function renderEntity(
   sourceTexts?: ReadonlyMap<string, string>,
 ): string {
   const assertName = invariantHelperName(entity);
-  // `operations` is the discriminator between EnrichedAggregateIR and
-  // EnrichedEntityPartIR — wrapped in a type predicate so the union
+  // `parentName` is the discriminator between EnrichedEntityPartIR and
+  // EnrichedAggregateIR — wrapped in a type predicate so the union
   // narrows in every downstream consumer without per-site casts.
-  const isAgg = (e: typeof entity): e is EnrichedAggregateIR => "operations" in e;
+  const isAgg = (e: typeof entity): e is EnrichedAggregateIR => !("parentName" in e);
   // TPH (`sharesIdentity`): the concrete shares the base's single-table key,
   // so its `Id` / `State.Id` / `Create` mint the inherited `<Base>Id`.  TPC
   // and standalone aggregates use their own id class.

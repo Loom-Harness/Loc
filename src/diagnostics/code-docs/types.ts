@@ -19,7 +19,6 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.generic-position": "04-type-system.md#generic-carriers--paged",
   "loom.transport-type-position": "04-type-system.md#where-a-type-form-may-appear",
   "loom.token-nullable": "04-type-system.md#options--t",
-  "loom.nullable-receiver": "04-type-system.md#options--t",
   "loom.money-sort-mixed-currency": "10-repositories-and-queries.md#retrieval",
   "loom.money-literal-malformed": "05-expressions.md#money-literals-vs-moneyx-conversion",
   "loom.interp-format-in-domain": "05-expressions.md#string-interpolation",

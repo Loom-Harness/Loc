@@ -263,6 +263,7 @@ export function typeRefPosition(t: AstNode): TypePosition {
   if (t.$containerProperty === "returnType") {
     switch (c.$type) {
       case "Operation":
+      case "PartOperation":
         return "operation-return";
       case "DomainServiceOperation":
         return "domain-service-return";
@@ -300,6 +301,7 @@ export function typeRefPosition(t: AstNode): TypePosition {
   if (c.$type === "Parameter") {
     switch (c.$container?.$type) {
       case "Operation":
+      case "PartOperation":
       case "Create":
       case "Destroy":
         return "operation-param";

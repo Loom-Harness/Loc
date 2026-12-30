@@ -26,7 +26,7 @@ const HR = '{ id: "00000000-0000-0000-0000-000000000001", role: "hr" }';
 function suite(groups, trials, seed, out) {
   return `
 import { writeFileSync } from "node:fs";
-const GROUPS = ${JSON.stringify(groups.map((g) => ({ i: g.i, seed: g.seed, turns: hiddenIn(g.text) })))};
+const GROUPS = ${JSON.stringify(groups.map((g) => ({ i: g.i, seed: g.seed, turns: hiddenIn(whole(g)) })))};
 ${String(rngText())}
 describe("RuleFlow e2e", () => { it("seed against d", async () => {
   const base = ENDPOINTS.d;
@@ -123,6 +123,9 @@ describe("RuleFlow e2e", () => { it("seed against d", async () => {
 `;
 }
 
+/** A group as written: its operations of a line, then those of the row. */
+const whole = (g) => (g.part ? `${g.part}\n${g.text}` : g.text);
+
 /** The hidden values of a row a body names, itself or through the model's own members. */
 const HIDDEN = [
   ["pay", /\bpay\b|\bdpay\b/],
@@ -134,7 +137,7 @@ const HIDDEN = [
 ];
 
 function hiddenIn(text) {
-  const body = text.replace(/^operation .*$/m, "");
+  const body = text.replace(/^operation .*$/gm, "");
   const named = HIDDEN.filter(([, at]) => at.test(body)).map(([name]) => name);
   return named.length > 0 ? named : HIDDEN.map(([name]) => name);
 }
@@ -160,7 +163,7 @@ export const BODIES = {
   model: modelOf,
   suite,
   named: (message) => {
-    const m = /\b(?:[oO](\d+)(?:Emp)?|p(\d+)[a-h])\b/.exec(message);
+    const m = /\b(?:[oO](\d+)(?:Emp)?|p(\d+)[a-z])\b/.exec(message);
     return m ? Number(m[1] ?? m[2]) : undefined;
   },
 };
@@ -249,7 +252,7 @@ export async function runBodies(kit, options) {
       const { found, counts } = JSON.parse(readFileSync(out, "utf8"));
       rmSync(out);
       result.run += left.length;
-      for (const f of found) result.found.push({ ...f, rules, text: groups.find((g) => g.i === f.i).text });
+      for (const f of found) result.found.push({ ...f, rules, text: whole(groups.find((g) => g.i === f.i)) });
       for (const [k, n] of Object.entries(counts)) result.counts[k] = (result.counts[k] ?? 0) + n;
       log(result);
     }

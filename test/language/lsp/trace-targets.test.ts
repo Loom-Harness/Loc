@@ -53,6 +53,50 @@ describe("traceability targets — go to definition", () => {
   });
 });
 
+/** One operation on a part and one of the aggregate, sharing the name `change`. */
+const withPart = (on: { part: string; root?: string; refs: string }) => `
+system Shop {
+  subdomain Sales {
+    context Orders {
+      aggregate Order is optimisticallyConcurrent {
+        contains lines: Line[]
+        entity Line {
+          qty: int
+          operation ${on.part}(q: int) { qty := q }
+        }
+        operation ${on.root ?? "change"}(line: Line id, q: int) { lines.get(line).change(q) }
+      }
+    }
+  }
+}
+requirement US-1 { type: UserStory  title: "t" }
+testCase TC-1 verifies US-1 {
+  covers: [ ${on.refs} ]
+}
+`;
+
+describe("traceability targets — an operation of a part", () => {
+  it("is reached through its part", async () => {
+    await expectDef({
+      text: withPart({ part: "<|change|>", refs: "<|>Sales.Orders.Order.Line.change" }),
+      index: 0,
+      rangeIndex: 0,
+    });
+  });
+
+  it("is not what the aggregate's own path names", async () => {
+    await expectDef({
+      text: withPart({
+        part: "change",
+        root: "<|change|>",
+        refs: "<|>Sales.Orders.Order.change",
+      }),
+      index: 0,
+      rangeIndex: 0,
+    });
+  });
+});
+
 describe("traceability targets — find references", () => {
   it("finds the covers entry from the field declaration", async () => {
     await expectRefs({

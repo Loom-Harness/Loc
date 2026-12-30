@@ -33,7 +33,39 @@ export const didYouMean = (suggestion: unknown): string =>
 export type Branched = { branch?: unknown };
 
 /** The tail a type diagnostic appends when the value that does not fit is one
- *  branch of a `match`, `?:` or `??`: the branch, as written.  Empty for a
- *  value that is not a branch.  One builder so every site words it alike. */
-export const misfitBranch = (branch: unknown): string =>
-  branch ? `  The branch that does not fit is '${branch}'.` : "";
+ *  branch of a `match`, `?:` or `??`: the branch, as written, and when a null test of it no
+ *  longer holds where it is read.  Empty for any other value.  One builder so every site
+ *  words it alike. */
+export const misfitBranch = (tail: unknown): string => {
+  const { branch, ended } = (tail ?? {}) as {
+    branch?: string;
+    ended?: { path: string; by: string };
+  };
+  return (
+    (branch ? `  The branch that does not fit is '${branch}'.` : "") +
+    endedNullTest(ended?.path, ended?.by)
+  );
+};
+
+/** The tail of a message about a value that may be absent, where a test had found `path` and
+ *  `by`, a call or a write after the test, may have changed it.  Empty without a `path`. */
+export const endedNullTest = (path: unknown, by: unknown): string => {
+  if (!path) return "";
+  const member = String(path)
+    .split(".")
+    .filter((s) => s !== "this");
+  const name = member.length > 1 ? member.at(-1) : "found";
+  return (
+    `  The null test of '${path}' no longer holds here: '${by}' runs after it and may change '${path}'. ` +
+    `Take the value right after the test, \`let ${name} = ${path}\`, and use '${name}' from there on.`
+  );
+};
+
+/** The same for a part that is written or called, which has to be the stored one. */
+export const endedPartTest = (path: unknown, by: unknown): string => {
+  if (!path) return "";
+  return (
+    `  The null test of '${path}' no longer holds here: '${by}' runs after it and may change '${path}'. ` +
+    `Do this before '${by}', or test '${path}' again after it.`
+  );
+};

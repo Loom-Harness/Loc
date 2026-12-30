@@ -50,13 +50,17 @@ const WRITES_STATE = {
 } as const satisfies Record<StmtIR["kind"], boolean>;
 
 /** True when an aggregate `operation` writes its own (`this`-rooted) state — an
- *  `assign` / `add` / `remove` statement anywhere in its body, nested branches
- *  included (`walkStmtsDeep`, not a top-level `.some`). */
+ *  `assign` / `add` / `remove` statement, or a call of an operation of one of its
+ *  parts, anywhere in its body, nested branches included (`walkStmtsDeep`, not a
+ *  top-level `.some`). */
 export function isMutatingOperation(op: OperationIR): boolean {
   let writes = false;
   for (const top of op.statements) {
     walkStmtsDeep(top, (s) => {
       if (WRITES_STATE[s.kind]) writes = true;
+    });
+    walkStmtExprsDeep(top, (e) => {
+      if (e.kind === "call" && e.callKind === "part-operation") writes = true;
     });
   }
   return writes;

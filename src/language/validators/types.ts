@@ -22,6 +22,7 @@ import {
   valueObjectEqualsSignature,
 } from "../../util/value-object-intrinsics.js";
 import { roleNamed, roleOperands } from "../catalogue.js";
+import { endedNullTest } from "../ended-null-test.js";
 import type {
   Aggregate,
   BinaryChain,
@@ -51,6 +52,7 @@ import {
   isCriterion,
   isDerivedProp,
   isDestroy,
+  isEntityPart,
   isEnumDecl,
   isFunctionDecl,
   isIfStmt,
@@ -59,7 +61,6 @@ import {
   isMemberSuffix,
   isNameRef,
   isObserveDecl,
-  isOperation,
   isParameter,
   isPolicyDecl,
   isPostfixChain,
@@ -76,6 +77,7 @@ import {
   type UnaryExpr,
 } from "../generated/ast.js";
 import { isWellFormedMoneyLiteral, moneyLiteralText } from "../money-literal.js";
+import { isAnyOperation } from "../operation-decl.js";
 import {
   absentPrimitiveMember,
   absentRecordMember,
@@ -1249,6 +1251,10 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
               ? ` Numeric arithmetic requires both operands in the int / long / decimal chain; ` +
                 `string concatenation requires both operands 'string'.`
               : ` Numeric arithmetic requires both operands in the int / long / decimal chain.`;
+      const ended =
+        (lt.kind === "optional" && endedNullTest(leftExprForPromotion)) ||
+        (rt.kind === "optional" && endedNullTest(rhsExpr)) ||
+        undefined;
       accept(
         "error",
         diagMessage("loom.operator-operand-mismatch", {
@@ -1256,6 +1262,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
           left: typeToString(lt),
           right: typeToString(rt),
           hint: moneyHint,
+          ended: ended?.path,
+          endedBy: ended?.by,
         }),
         { ...info, code: "loom.operator-operand-mismatch" },
       );
@@ -1625,16 +1633,17 @@ function unaddressableIndex(root: AstNode): ReadonlyMap<string, string> {
   return index;
 }
 
-/** The mutating action names declared on the aggregate / value object that owns
+/** The mutating action names declared on the aggregate / part / value object that owns
  *  this rule — `operation` (incl. `private` / `extern`), `create`, `destroy`. */
 function ownerActionNames(from: AstNode): ReadonlySet<string> {
   const owner =
+    AstUtils.getContainerOfType(from, isEntityPart) ??
     AstUtils.getContainerOfType(from, isAggregate) ??
     AstUtils.getContainerOfType(from, isValueObject);
   const out = new Set<string>();
   if (!owner) return out;
   for (const m of owner.members) {
-    if (isOperation(m) || isCreate(m) || isDestroy(m)) {
+    if (isAnyOperation(m) || isCreate(m) || isDestroy(m)) {
       const name = m.name;
       // The canonical (unnamed) `create` / `destroy` have no name to collide on.
       out.add(typeof name === "string" && name.length > 0 ? name : m.$type.toLowerCase());

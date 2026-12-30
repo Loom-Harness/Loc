@@ -516,6 +516,10 @@ function verifyCallTarget(
     case "private-operation":
       if (!scope.operations.has(e.name)) miss("operation");
       return;
+    case "part-operation":
+      if (!scope.index.parts.get(e.part)?.operations.some((o) => o.name === e.name))
+        miss("operation of a part");
+      return;
     case "value-object-ctor":
       if (!scope.index.valueObjects.has(e.name)) miss("value object");
       return;
@@ -851,6 +855,13 @@ function verifyPart(part: EntityPartIR, index: ContextIndex, out: LoweringViolat
     const { stmts, exprs } = functionBody(fn);
     verifyBody(base(fn.name, fn.params), stmts, [...exprs, ...paramDefaults(fn.params)], out);
   }
+  for (const o of part.operations)
+    verifyBody(
+      { ...base(o.name, o.params), ...(o.origin ? { origin: o.origin } : {}) },
+      o.statements,
+      [o.when, ...paramDefaults(o.params)],
+      out,
+    );
   for (const d of part.derived) verifyBody(base(d.name, []), [], [d.expr], out);
   verifyBody(base("invariants", []), [], invariantExprs(part.invariants), out);
   verifyBody(

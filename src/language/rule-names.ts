@@ -33,6 +33,7 @@ import {
   isDomainService,
   isInvariant,
   isOperation,
+  isPartOperation,
   isPreconditionStmt,
   isProperty,
   isQueryHandler,
@@ -80,6 +81,8 @@ export function ruleOwner(n: AstNode): RuleOwner | undefined {
  *  the owner itself. */
 export function ruleAction(n: AstNode): string | undefined {
   for (let cur: AstNode | undefined = n; cur && !isOwner(cur); cur = cur.$container) {
+    // A part's operation may share its name with one of the aggregate.
+    if (isPartOperation(cur)) return `${cur.$container.name}.${cur.name}`;
     if (isOperation(cur)) return cur.name;
     if (isCreate(cur)) return cur.name ?? "create";
     if (isDestroy(cur)) return cur.name ?? "destroy";

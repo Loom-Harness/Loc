@@ -95,6 +95,7 @@ function declaredBy(c: BoundedContextIR): Declared {
     for (const p of a.parts) {
       fields.set(p.name, slots(p.fields));
       callables(p.name, p.functions);
+      callables(p.name, p.operations);
     }
   }
   for (const v of c.valueObjects) {
@@ -275,6 +276,8 @@ function callSig(
     }
     case "page-api-op":
       return e.pageApiOp.params.map((p) => p.type);
+    case "part-operation":
+      return scope.params(e.part, e.name);
     default:
       return scope.params(owner, e.name);
   }

@@ -18,6 +18,7 @@ import {
   isAggregate,
   isNameRef,
   isOperation,
+  isPartOperation,
   isRateLimit,
   isThisRef,
   isWorkflowCreateDecl,
@@ -32,6 +33,8 @@ export function checkRateLimits(model: Model, accept: ValidationAcceptor): void 
   for (const node of modelContents(model)) {
     if (!isRateLimit(node)) continue;
     const owner = node.$container;
+    // Refused with the other header clauses it takes none of (`callable-sites.ts`).
+    if (isPartOperation(owner)) continue;
     const onRow = isAggregate(owner) || isOperation(owner);
     const label = refusedSite(owner);
     if (label !== undefined) {
@@ -57,10 +60,7 @@ export function checkRateLimits(model: Model, accept: ValidationAcceptor): void 
  *  does. */
 function refusedSite(owner: RateLimit["$container"]): string | undefined {
   if (isAggregate(owner)) return undefined;
-  if (isOperation(owner)) {
-    if (owner.private) return "a private operation";
-    if (!isAggregate(owner.$container)) return "an entity part's operation";
-  }
+  if (isOperation(owner) && owner.private) return "a private operation";
   const site = callableSiteOf(owner.$type);
   return site?.clauses.includes("rateLimited") ? undefined : (site?.label ?? "this declaration");
 }

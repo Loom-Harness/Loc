@@ -6,7 +6,7 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { type Branched, type MessageEntry, misfitBranch } from "./_shared.js";
+import { type Branched, endedNullTest, type MessageEntry, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -21,7 +21,6 @@ export const segments = [
   "duration",
   "convert",
   "compare",
-  "nullable",
   "absent",
   "token",
   "interp",
@@ -352,8 +351,10 @@ export const messages = {
     left: unknown;
     right: unknown;
     hint: unknown;
+    ended?: unknown;
+    endedBy?: unknown;
   }) =>
-    `Operator '${p.op}' has incompatible operand types: left is '${p.left}', right is '${p.right}'.${p.hint}`,
+    `Operator '${p.op}' has incompatible operand types: left is '${p.left}', right is '${p.right}'.${p.ended ? endedNullTest(p.ended, p.endedBy) : p.hint}`,
   "loom.convert-aggregate-no-display": (p: { name: unknown; lower: unknown }) =>
     `Aggregate '${p.name}' has no display form — ` +
     `declare \`derived display: string = ...\` on '${p.name}' ` +
@@ -393,16 +394,6 @@ export const messages = {
   "loom.collection-op-in-ui#avg":
     "collection op '.avg' isn't available in a page body — the frontends render the ops that RESHAPE a collection (count, where, any, all, map, sortBy, take, skip, join), but not this one: it desugars to a sum over the projected values, and 'money' is a Decimal object on React/Vue/Svelte/Angular and Phoenix but a native scalar on Feliz and Flutter. Do the transformation server-side instead — a 'derived' or a 'projection' read model.",
   "loom.avg-non-numeric": "`.avg` requires a numeric projection (int, long, decimal, or money).",
-  "loom.nullable-receiver#write": (p: { path: unknown; holder: unknown; type: unknown }) =>
-    `Cannot assign '${p.path}': '${p.holder}' ('${p.type}') may be absent. ` +
-    `Write it where a test has found it: \`if ${p.holder} != null { … }\`, or after \`precondition ${p.holder} != null\`.`,
-  "loom.nullable-receiver": (p: { member: unknown; recv: unknown }) =>
-    `'${p.member}' can't be read on '${p.recv}' — the receiver may be null and every backend emits a bare dereference. ` +
-    `Guard it with a null test the read depends on: '<expr> != null ? <expr>${p.member} : …', ` +
-    `'<expr> != null && <expr>${p.member} …' or '<expr> == null || <expr>${p.member} …'.`,
-  "loom.nullable-receiver#with": (p: { value: unknown; recv: unknown }) =>
-    `'${p.value} with { … }' needs a value to start from, and '${p.value}' is '${p.recv}', which may be null. ` +
-    `Guard it with a null test first, or build the value from its type.`,
   "loom.copy-not-a-value": (p: { value: unknown; actual: unknown }) =>
     `'with { … }' makes a changed copy of a value object or a payload record, and '${p.value}' is '${p.actual}'.`,
   "loom.copy-not-a-value#aggregate": (p: { value: unknown; actual: unknown }) =>
@@ -416,10 +407,6 @@ export const messages = {
     "Write out the fields to send, as in '{ street: \"b\", zip: h.addr.zip }'.",
   "loom.copy-duplicate-field": (p: { name: unknown }) =>
     `'with { … }' names the field '${p.name}' twice, and it can hold one value.`,
-  "loom.nullable-receiver#statement": (p: { where: unknown; name: unknown; use: unknown }) =>
-    `'${p.where}': '${p.name}' may be null (it is bound to a read that can find no row), so ` +
-    `'${p.use}' dereferences it unguarded on every backend.  Narrow it first: ` +
-    `'if let x = ${p.name} { … } else { … }'.`,
   "loom.ternary-condition": (p: { condT: unknown }) =>
     `Ternary condition must be of type 'bool', got '${p.condT}'.`,
   "loom.ternary-branches": (p: { thenT: unknown; elseT: unknown }) =>

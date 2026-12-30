@@ -1,0 +1,1989 @@
+{
+  "case": "part-write-order",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/rels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/rels/{id}/move_bill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 2,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 2,
+        "spare": null
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/rels/{id}/city_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 5,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/rels/{id}/widen",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 8
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 4,
+        "spare": null
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/rels/{id}/box_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 9,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 5,
+        "spare": null
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/rels/{id}/retag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 6,
+        "spare": null
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/rels/{id}/swap_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 7,
+        "spare": null
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/rels/{id}/lid_over",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": {
+              "id": "<volatile:key>",
+              "text": "hi!"
+            },
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 8,
+        "spare": null
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/rels/{id}/lid_over",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/rels/{id}/lid_over",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/rels/{id}/add_more",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/rels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/rels/{id}/dropped",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/rels/{id}/dropped",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/rels/{id}/dropped_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/rels/{id}/dropped_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/rels/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/embs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/embs/{id}/move_bill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 2,
+        "spare": null
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/embs/{id}/city_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/embs/{id}/widen",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 8
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 4,
+        "spare": null
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/embs/{id}/box_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 5,
+        "spare": null
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/embs/{id}/retag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 6,
+        "spare": null
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/embs/{id}/swap_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 7,
+        "spare": null
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/embs/{id}/lid_over",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": {
+              "id": "<volatile:key>",
+              "text": "hi!"
+            },
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 8,
+        "spare": null
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/embs/{id}/lid_over",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/embs/{id}/lid_over",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/embs/{id}/add_more",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/embs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/embs/{id}/dropped",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/embs/{id}/dropped",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/embs/{id}/dropped_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/embs/{id}/dropped_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/embs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/docs/{id}/move_bill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 2,
+        "spare": null
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/docs/{id}/city_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 55,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 3,
+        "spare": null
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/docs/{id}/widen",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 8
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 4,
+        "spare": null
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/docs/{id}/box_of",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 5,
+        "spare": null
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/docs/{id}/retag",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 5
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 6,
+        "spare": null
+      }
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/docs/{id}/swap_all",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 7,
+        "spare": null
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/docs/{id}/lid_over",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": {
+              "id": "<volatile:key>",
+              "text": "hi!"
+            },
+            "note": "a",
+            "qty": 1,
+            "tags": [
+              {
+                "id": "<volatile:key>",
+                "text": "kept"
+              }
+            ]
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 8,
+        "spare": null
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/docs/{id}/lid_over",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/docs/{id}/lid_over",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/docs/{id}/add_more",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "given",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 6
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 3
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "c",
+            "qty": 9,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 9,
+        "spare": null
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/docs/{id}/dropped",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/docs/{id}/dropped",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/docs/{id}/dropped_qty",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/docs/{id}/dropped_qty",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "bill": {
+          "city": "old",
+          "id": "<volatile:key>"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 1
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "a",
+            "qty": 1,
+            "tags": []
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "w": 2
+            },
+            "id": "<volatile:key>",
+            "lid": null,
+            "note": "b",
+            "qty": 2,
+            "tags": []
+          }
+        ],
+        "name": "a",
+        "rowVersion": 1,
+        "spare": null
+      }
+    },
+    {
+      "seq": 75,
+      "method": "PATCH",
+      "path": "/api/rels",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/rels",
+        "instance": "/api/rels",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 76,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/rels",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/rels",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 78,
+      "method": "POST",
+      "path": "/api/rels/{id}/move_bill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rels/{id}/move_bill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 79,
+      "method": "POST",
+      "path": "/api/rels/{id}/move_bill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rels/{id}/move_bill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 80,
+      "method": "POST",
+      "path": "/api/rels/{id}/move_bill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rels/{id}/move_bill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 81,
+      "method": "POST",
+      "path": "/api/rels/{id}/retag",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "line is required",
+            "pointer": "/line"
+          }
+        ],
+        "instance": "/api/rels/{id}/retag",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

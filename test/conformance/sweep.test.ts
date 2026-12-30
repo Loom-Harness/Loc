@@ -605,6 +605,37 @@ describe("the attack sweep", () => {
     });
   }
 
+  it("knows who may change each field of a part, whichever body writes it", async () => {
+    const f = await facts(
+      MODEL.replace(
+        "salary: int mask unless currentUser.role == hr\n",
+        `salary: int mask unless currentUser.role == hr
+        contains lines: Line[]
+        entity Line {
+          qty: int
+          grade: int
+          note: string
+          operation regrade(to: int) requires currentUser.role == hr { grade := to }
+          operation count(q: int) requires q > 0 { qty := q }
+          operation jot(to: string) requires currentUser.role == hr { note := to }
+        }
+        operation annotate(line: Line id, to: string) { let l = lines.get(line)  l.note := to }
+        operation regradeOver(line: Line id, to: int) {
+          let l = lines.get(line)
+          if to > 10 { l.regrade(to) }
+        }
+`,
+      ),
+    );
+    const ways = f.tables.find((t) => t.owner === "Emp.Line")!.fieldWays!;
+    const gates = Object.fromEntries(
+      Object.entries(ways).map(([field, w]) => [field, w.map((g) => g.length).sort()]),
+    );
+    // `qty` is asked only about an argument, and `note` is open through the aggregate.
+    expect(gates).toEqual({ grade: [1], qty: [0], note: [0, 1] });
+    expect(f.tables.find((t) => t.owner === "Emp")!.fieldWays).not.toHaveProperty("grade");
+  });
+
   it("has something to protect only where the model declares it", async () => {
     const f = await facts();
     expect(hasSomethingToProtect(f)).toBe(true);

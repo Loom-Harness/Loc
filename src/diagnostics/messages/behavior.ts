@@ -89,6 +89,11 @@ export const messages = {
   // `src/language/callable-sites.ts`); this is only its wording.
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
+  "loom.callable-modifier-not-allowed-here#part-operation": (p: {
+    feature: unknown;
+    label: unknown;
+  }) =>
+    `'${p.feature}' is not allowed on ${p.label}. Only a body of its aggregate calls one: no request enters by it, no code outside runs it, and every one is as private as the next. It takes 'requires' and 'when'. Put '${p.feature}' on the operation of the aggregate that calls it, or drop it.`,
   "loom.callable-modifier-not-allowed-here#applier": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. An applier is a PURE FOLD replayed from the event log — it must produce the same state on every replay — so nothing that can refuse the fold ('requires' / 'when') or hand it to a hand-written module ('extern') belongs on it. The command that emitted the event is where those rules go.`,
   "loom.callable-modifier-not-allowed-here#function": (p: { feature: unknown; label: unknown }) =>

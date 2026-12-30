@@ -1,6 +1,6 @@
 {
   "kind": "flow-through",
-  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. Identifiers, file names and comments change; no route, wire field, column or status does.",
-  "reviewUntil": "2027-01-23",
-  "hash": "086cfd2d56efd1b17784424e393417f128c38b24d16f19a45554c7edfbc424d5"
+  "why": "Readable generated names (#8267, #8268, #8269): the owner lifted the freeze for names only. And a byte-identical refactor: a part is recognized by its parentName, since a part may hold operations; the output lock passes unchanged.",
+  "reviewUntil": "2027-01-28",
+  "hash": "5e61e4ee70614378f3527deae2f65ac018a7caa5cfda9d748ffdbc898c441d2b"
 }

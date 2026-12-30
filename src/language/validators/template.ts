@@ -29,13 +29,13 @@ import {
   isDomainServiceOperation,
   isFunctionDecl,
   isOnDecl,
-  isOperation,
   isQueryHandler,
   isTemplateStr,
   isUi,
   isWorkflow,
   type Model,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import {
   envForNode,
   isImplicitlyStringifiable,
@@ -88,7 +88,7 @@ function domainCodeHost(node: AstNode): DomainHost | undefined {
     if (host) continue;
     if (isDerivedProp(n)) host = "derived";
     else if (isFunctionDecl(n)) host = "function";
-    else if (isOperation(n) || isDomainServiceOperation(n)) host = "operation";
+    else if (isAnyOperation(n) || isDomainServiceOperation(n)) host = "operation";
     else if (isCommandHandler(n) || isQueryHandler(n)) host = "handler";
     else if (isWorkflow(n)) host = "workflow";
     else if (isOnDecl(n)) host = "listener";

@@ -121,3 +121,182 @@ describe("statement narrowing — refused", () => {
     expect(await codes(op)).toContain(NULLABLE);
   });
 });
+
+describe("a null test that ended says why, and what to write", () => {
+  const messages = async (body: string): Promise<string[]> => {
+    const { errors } = await parseString(
+      `system Demo { subdomain S { context C { aggregate Order has crud {
+        name: string
+        tag: string?
+        contains lines: Line[]
+        entity Box { city: string  operation move(to: string) { city := to } }
+        entity Box2 { city: string  operation move(to: string) { city := to } }
+        entity Line {
+          qty: int  note: string?
+          contains box: Box?
+          contains box2: Box2
+          operation touch() { note := null }
+        }
+        private operation prune() { lines := lines.where(l => l.qty > 0) }
+        private operation take(s: string) { name := s }
+        operation go(line: Line id): string { let l = lines.get(line)  ${body}  return "" }
+      } } } }`,
+      { validate: true },
+    );
+    return errors;
+  };
+  const ended = (path: string, by: string) =>
+    `The null test of '${path}' no longer holds here: '${by}' runs after it and may change '${path}'.`;
+  const takeIt = (path: string, name: string) =>
+    `Take the value right after the test, \`let ${name} = ${path}\`, and use '${name}' from there on.`;
+
+  it.each([
+    ["a result", "if l.note != null { prune()  return l.note }", "l.note", "prune()", "note"],
+    [
+      "an assignment",
+      "if l.note != null { l.touch()  name := l.note }",
+      "l.note",
+      "l.touch()",
+      "note",
+    ],
+    [
+      "an argument",
+      "precondition l.note != null  prune()  take(l.note)",
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "an operand",
+      'if l.note != null { prune()  return l.note + "x" }',
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "a member read",
+      "if l.note != null { prune()  name := l.note.trim() }",
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    [
+      "a branch",
+      'if l.note != null { prune()  return name == "" ? l.note : "b" }',
+      "l.note",
+      "prune()",
+      "note",
+    ],
+    ["a field of the row", "if tag != null { prune()  return tag }", "tag", "prune()", "found"],
+    ["a write", "if tag != null { tag := null  return tag }", "tag", "tag := null", "found"],
+  ])("%s", async (_what, body, path, by, name) => {
+    const found = await messages(body);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`${ended(path, by)} ${takeIt(path, name)}`);
+  });
+
+  it.each([
+    ["a call", 'if l.box != null { prune()  l.box.move("a") }'],
+    ["a write of a part", 'if l.box != null { prune()  l.box.city := "a" }'],
+  ])("%s has to reach the stored part", async (_what, body) => {
+    const found = await messages(body);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(
+      `${ended("l.box", "prune()")} Do this before 'prune()', or test 'l.box' again after it.`,
+    );
+  });
+
+  it.each([
+    [
+      "the value taken before the call",
+      "if l.note != null { let note = l.note  prune()  return note }",
+    ],
+    [
+      "the test repeated",
+      "if l.note != null { prune()  precondition l.note != null  return l.note }",
+    ],
+    ["a part's operation before the call", 'if l.box != null { l.box.move("a")  prune() }'],
+  ])("%s is taken", async (_what, body) => {
+    expect(await messages(body)).toEqual([]);
+  });
+
+  /** A body of the part `Line`, which is handed another line. */
+  const inLine = async (body: string): Promise<string[]> => {
+    const { errors } = await parseString(
+      `system Demo { subdomain S { context C { aggregate Order has crud {
+        name: string
+        contains lines: Line[]
+        contains spare: Spare?
+        entity Spare {
+          city: string  note: string?
+          contains box: Box?
+          operation move(to: string) { city := to }
+        }
+        entity Box { w: int  label: string?  operation widen(by: int) { w += by } }
+        entity Line {
+          must: string  note: string?
+          contains box: Box?
+          derived firstNote: string? = note
+          derived boxLabel: string? = box != null ? box.label : null
+          operation wipe() { note := null }
+          operation go(o: Line) { ${body} }
+        }
+        operation all(line: Line id) { let l = lines.get(line)  l.go(l) }
+      } } } }`,
+      { validate: true },
+    );
+    return errors;
+  };
+
+  it.each([
+    ["a call", "note", "wipe()"],
+    ["a write of its own field", "note", "note := null"],
+    ["a call, for a derived member", "firstNote", "wipe()"],
+  ])("a part handed in as a parameter may be the one a body runs on: %s", async (_what, m, by) => {
+    const found = await inLine(`if o.${m} != null { ${by}  must := o.${m} }`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended(`o.${m}`, by));
+  });
+
+  it("a reference bound in parentheses is one all the same", async () => {
+    const found = await messages(
+      "let p = (lines.get(line))  if p.note != null { l.touch()  name := p.note }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("p.note", "l.touch()"));
+  });
+
+  it.each([
+    ["the part that holds it", 'if l.box != null { l.box.move("a")  l.box.move("b") }'],
+    ["another kind of part", 'if l.note != null { l.box2.move("a")  name := l.note }'],
+  ])("an operation of a part does not change %s", async (_what, body) => {
+    expect(await messages(body)).toEqual([]);
+  });
+
+  it.each([
+    ["its holder", "if box != null { box.widen(1)  box.widen(2) }"],
+    ["a field of its holder", "if note != null && box != null { box.widen(1)  must := note }"],
+  ])("in a part, one of a part inside does not change %s", async (_what, body) => {
+    expect(await inLine(body)).toEqual([]);
+  });
+
+  it("an operation of a part changes that part's own fields", async () => {
+    const found = await inLine(
+      "if box != null { if box.label != null { box.widen(1)  must := box.label } }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("box.label", "box.widen(1)"));
+  });
+
+  it("an operation of a part changes what a derived member reads out of it", async () => {
+    const found = await inLine(
+      "if box != null { if boxLabel != null { box.widen(1)  must := boxLabel } }",
+    );
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(ended("boxLabel", "box.widen(1)"));
+  });
+
+  it("says nothing of a test where there was none", async () => {
+    expect((await messages("prune()  return l.note")).join()).not.toContain("null test");
+  });
+});

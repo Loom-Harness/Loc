@@ -84,7 +84,6 @@ import {
   isNameRef,
   isNotFoundStmt,
   isOnDecl,
-  isOperation,
   isPage,
   isPostfixChain,
   isProjectionOn,
@@ -98,6 +97,7 @@ import {
   isWorkflowCreateDecl,
   type Model,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { typeToString } from "../type-system.js";
 import { typingFor } from "../typing/shared.js";
 import { modelContents } from "./model-contents.js";
@@ -126,7 +126,7 @@ export function zoneOf(node: AstNode): Zone {
       return "workflow";
     }
     if (
-      isOperation(c) ||
+      isAnyOperation(c) ||
       isCreate(c) ||
       isDestroy(c) ||
       isApply(c) ||
@@ -145,7 +145,7 @@ export function zoneOf(node: AstNode): Zone {
 export function describeOwner(node: AstNode): string {
   for (let c: AstNode | undefined = node.$container; c; c = c.$container) {
     if (isActionDecl(c)) return `action '${c.name}'`;
-    if (isOperation(c)) return `operation '${c.name}'`;
+    if (isAnyOperation(c)) return `operation '${c.name}'`;
     if (isFunctionDecl(c)) return `function '${c.name}'`;
     if (isDomainServiceOperation(c)) return `domain-service operation '${c.name}'`;
     if (isCreate(c)) return "a 'create' body";
@@ -169,7 +169,7 @@ function inPureBody(node: AstNode): boolean {
   for (let c: AstNode | undefined = node.$container; c; c = c.$container) {
     if (isApply(c) || isProjectionOn(c) || isFunctionDecl(c)) return true;
     if (
-      isOperation(c) ||
+      isAnyOperation(c) ||
       isCreate(c) ||
       isDestroy(c) ||
       isDomainServiceOperation(c) ||
@@ -385,7 +385,7 @@ function checkWalkedList(loop: ForStmt, accept: ValidationAcceptor): void {
 /** True when the nearest body owning `node` is an aggregate `operation`. */
 function inAggregateOperation(node: AstNode): boolean {
   for (let c: AstNode | undefined = node.$container; c; c = c.$container) {
-    if (isOperation(c)) return true;
+    if (isAnyOperation(c)) return true;
     if (
       isCreate(c) ||
       isDestroy(c) ||

@@ -24,6 +24,7 @@ import { CHANGES_FN, SNAPSHOT_FN, TYPE_NAME_FN } from "../../util/snapshot-names
 import { contextMembers } from "../builtin-libraries.js";
 import { bindCallArgs } from "../call-args.js";
 import { calleeParams, resourceNamed, workflowFunction } from "../callee-params.js";
+import { endedNullTest } from "../ended-null-test.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type AssignOrCallStmt,
@@ -50,6 +51,7 @@ import {
   isDerivedProp,
   isDomainService,
   isEmitStmt,
+  isEntityPart,
   isFunctionDecl,
   isIfStmt,
   isLetStmt,
@@ -57,7 +59,6 @@ import {
   isModel,
   isNameRef,
   isObjectLit,
-  isOperation,
   isParameter,
   isPayloadDecl,
   isPostfixChain,
@@ -86,6 +87,7 @@ import {
   type StateField,
   type WithExpr,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
 import {
   inPartWritingBody,
@@ -226,11 +228,17 @@ function checkWith(expr: WithExpr, env: Env, accept: ValidationAcceptor, admit?:
   const type = typeOf(expr.value, env);
   if (type.kind === "unknown") return;
   const value = expr.value.$cstNode?.text ?? "x";
+  const ended = endedNullTest(expr.value);
   const info = { node: expr, property: "value" as const };
   if (type.kind === "optional") {
     accept(
       "error",
-      diagMessage("loom.nullable-receiver#with", { value, recv: typeToString(type) }),
+      diagMessage("loom.nullable-receiver#with", {
+        value,
+        recv: typeToString(type),
+        ended: ended?.path,
+        endedBy: ended?.by,
+      }),
       {
         ...info,
         code: "loom.nullable-receiver",
@@ -429,7 +437,7 @@ function checkCallChain(
   for (const s of chain.suffixes) {
     if (isMemberSuffix(s) && s.call && curType.kind !== "unknown") {
       const member = stepIntoNode(curType, s.member);
-      if (member && (isFunctionDecl(member) || isOperation(member))) {
+      if (member && (isFunctionDecl(member) || isAnyOperation(member))) {
         checkCallArgs(member.params, s.args, env, `'${s.member}'`, s, accept, admit);
       }
     }
@@ -669,7 +677,9 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
     return false;
   const lv = stmt.target;
   // A head that names a local is `loom.assign-through-local`'s, unless it refers to a part.
-  const owner = AstUtils.getContainerOfType(stmt, isAggregate);
+  const owner =
+    AstUtils.getContainerOfType(stmt, isEntityPart) ??
+    AstUtils.getContainerOfType(stmt, isAggregate);
   if (!lv.thisRef && !(owner && declaresDataMember(owner, lv.head))) {
     const bound = env.resolve(lv.head)?.origin;
     if ((isLetStmt(bound) && !isPartReference(bound)) || isParameter(bound)) return false;
@@ -715,16 +725,25 @@ function checkAssignInto(stmt: AssignOrCallStmt, env: Env, accept: ValidationAcc
 
 /** An optional part is written only where a test has found it there, as it is
  *  read.  Returns true when it refused. */
-function checkPartPresent(lv: LValue, steps: readonly Ty[], accept: ValidationAcceptor): boolean {
-  const at = steps.slice(1, -1).findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
+export function checkPartPresent(
+  lv: LValue,
+  steps: readonly Ty[],
+  accept: ValidationAcceptor,
+): boolean {
+  // The last step of an assignment is the member it writes.
+  const holders = lv.call ? steps.slice(1) : steps.slice(1, -1);
+  const at = holders.findIndex((t) => t.kind === "optional" && isPartTy(t.inner));
   if (at < 0) return false;
+  const holder = [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join(".");
+  const path = pathString(lv);
+  const type = typeToString(steps[at + 1]!);
+  const test = endedNullTest(lv, holder);
+  const [ended, endedBy] = [test?.path, test?.by];
   accept(
     "error",
-    diagMessage("loom.nullable-receiver#write", {
-      path: pathString(lv),
-      holder: [...(lv.thisRef ? ["this"] : []), lv.head, ...lv.tail.slice(0, at)].join("."),
-      type: typeToString(steps[at + 1]!),
-    }),
+    lv.call
+      ? diagMessage("loom.nullable-receiver#call", { path, holder, type, ended, endedBy })
+      : diagMessage("loom.nullable-receiver#write", { path, holder, type, ended, endedBy }),
     { node: lv, code: "loom.nullable-receiver" },
   );
   return true;

@@ -352,7 +352,7 @@ public stampOrg(): void {
 }
 ```
 
-The region must not change the path before the use. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing after it; the value it assigns is read first, so `if addr != null { addr := addr with { city: c } }` is fine. In a loop, a write anywhere in the loop blocks. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
+The region must not change the path before the use. A write to it, or to a prefix of it (`addr := …` changes `addr.city`), blocks narrowing after it; the value it assigns is read first, so `if addr != null { addr := addr with { city: c } }` is fine. In a loop, a write anywhere in the loop blocks. So does an operation call when the path is aggregate state, because the operation can assign the field; a param, a `let` and a `currentUser` claim cannot change under a call. A field of a contained part is state however the body got hold of the part (a reference, a loop variable, a parameter). An operation of a part changes that part and the ones inside it, so it ends the tests of their fields alone: after `if spare != null { spare.move(a) …`, `spare` is still there, and a test of `spare.note` has ended. A `requires` does not narrow: it is checked at the route, before the aggregate method runs.
 
 ### A parameterless operation needs no request body
 
@@ -426,6 +426,8 @@ public maybe(to: number, currentUser: User): void {
   }
 }
 ```
+
+An operation [of a part](#operations-of-a-part) is called the same way, on the part, and its checks are judged the same.
 
 No other place calls an operation: a `when`, a `requires`, a `function` or a `stamp` that does is `loom.operation-call-placement`, since it would change the row while it reads.
 
@@ -612,6 +614,7 @@ public changeQty(line: Ids.LineId, q: number): void {
 - An id never changes (`loom.assign-to-id`), and a masked field takes the same write gate in a part as in the aggregate ([auth](17-auth.md)).
 - A part put in a second place (`quote := spare`, `others += l`), or once more in its own list (`lines += l`), is a copy with a new id, down to the parts inside it: a later write reaches only the one it names. A part the body built (`let l = Line { … }  lines += l`) is stored itself the first time, under the id the body reads off it. In the fold of an event a copy has the same id on every replay.
 - A write through a reference to a part the body has taken out (`lines -= l`, `lines := []`, a new `bill`) is refused (`loom.part-write-lost`), in one of two branches too. Where the part only may have left (after `lines := lines.where(…)`, or an operation the body calls that removes parts) the write asks the list for the part when it runs, and fails the request with a 500 (`LostPartWrite` in the log) when it is gone. A part may be written first and removed after.
+- The value of a write, and the arguments of an operation of a part, are evaluated before the part is looked up. An operation called there may replace the part (`bill.move(newBill())`), and the one that is there then is written; or it may take the part out (`l.qty := drop(line)`), and the request fails with the 500 above.
 - A body that changes a part and then answers its `error` stores nothing, and the caller sees that error, not a broken invariant.
 - In an event-sourced aggregate the write stands in the `apply` that folds the event; an operation there only emits.
 
@@ -731,6 +734,73 @@ An operation refuses both on any other type (`loom.collection-mutation-non-colle
 ### Collections of parts and references
 
 `+=` / `-=` on a `contains` collection append/remove an entity part; on an `X id[]` reference collection they attach/detach a target id (the join-table row is written on save).
+
+### Operations of a part
+
+An `entity` part declares operations too. One runs on the part: its bare names and `this` are the part's own members. Only a body of the aggregate that may change the part calls it, on the reference or the path a direct write takes: an operation or a `create`, another operation of the same part (`bump()`), or one of a part around it.
+
+```ddd
+aggregate Order {
+  open: bool
+  contains lines: Line[]
+  contains bill: Bill
+  entity Bill { city: string  operation move(to: string) { city := to } }
+  entity Line {
+    qty: int
+    shipped: bool
+    invariant qtyPositive: qty > 0
+    operation change(q: int) requires currentUser.role == clerk when !shipped {
+      precondition small: q < 100
+      qty := q
+    }
+  }
+  operation changeQty(line: Line id, q: int) when open {
+    let l = lines.get(line)          // an unknown id answers 404
+    l.change(q)
+  }
+  operation moveBill(to: string) { bill.move(to) }
+}
+```
+
+::: tabs backend
+== node
+```ts
+// order.ts — `change$` is a symbol only this file holds
+export class Line {
+  [change$](q: number): void {
+    if (!(!this._shipped)) throw new DisallowedError("operation 'change' is not allowed in the current state of Line.");
+    if (!(q < 100)) throw new DomainError("Not met: small", "precondition", "C.Order.Line.change.rule.small", "/q", { q });
+    this[assign$]({ qty: q });
+  }
+}
+export class Order {
+  public changeQty(line: Ids.LineId, q: number): void {
+    if (!this._open) throw new DisallowedError("operation 'changeQty' is not allowed in the current state of Order.");
+    const l = partOf(this._lines, "Line", line);
+    l[change$](q);
+    assertKept("Order.changeQty", () => this._assertInvariants());
+  }
+}
+```
+::: end
+
+It gets no route, no form and no `can` query: the aggregate's operation has them. The rest follows from the two things it is:
+
+- **As a called operation:** its `requires` (403), `when` (409, on the part as the body has left it) and `precondition`s (422) are judged, and nothing is stored when one refuses ([a called operation's gates](#a-called-operations-gates)). It may take parameters, a part among them, which it reads and does not write. It may answer a result or a declared error, which the caller handles (`let r = l.take(n)  match r { … }`).
+- **As a write into a part:** the part keeps its id, and the rules hold once, at the end of the aggregate's body: those of every part it changed, then the aggregate's. So a value may be out of range between two calls. A call after the part was taken out is `loom.part-write-lost`, and one that changes the list a loop walks is `loom.for-changes-list`.
+
+Refused:
+
+| Case | Diagnostic |
+|---|---|
+| A call from a handler, a workflow, a `function`, a `destroy`, a test, or a body of another aggregate | `loom.part-operation-call` |
+| A call on a part picked out of a list (`let l = lines.where(…).first  l.change(q)`), on one selected in the same expression (`let r = lines.get(id).take(n)`), or on a parameter | `loom.part-operation-call` |
+| `lines.get(id).change(q)` as a statement: a statement starts with a name and a path. Bind the part first: `let l = lines.get(id)  l.change(q)` | does not parse |
+| A call of the aggregate's own operations or functions, or of another part's, from a part operation | `loom.part-operation-call` |
+| `emit`: the aggregate's operation raises the event and names both (`emit LineClosed { order: id, line: l.id }`) | `loom.part-operation-emit` |
+| `private`, `extern`, `rateLimited` | `loom.callable-modifier-not-allowed-here` |
+| On an event-sourced aggregate, whose parts change in `apply` | `loom.part-operation-event-sourced` |
+| On a frozen target | `loom.target-frozen-unsupported` |
 
 ## Call statements
 
@@ -1785,6 +1855,7 @@ A named body of statements runs in `operation`, `create`, `destroy`, `apply`, `f
 | site | `private` | `extern` | `requires` | `when` | `rateLimited` |
 |---|---|---|---|---|---|
 | aggregate `operation` | yes | yes | yes | yes | yes |
+| `operation` of an `entity` part | — | — | yes | yes | — |
 | `create` / `destroy` | — | — | yes | — | — |
 | `commandHandler` / `queryHandler` | — | yes | yes | — | yes |
 | workflow `create` | — | — | yes | — | yes |

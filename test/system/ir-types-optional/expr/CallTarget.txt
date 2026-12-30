@@ -1,4 +1,5 @@
 called — only where the called operation has a gate judged there or reads the caller
+called — only where the called operation of the part has a gate judged there or reads the caller
 remoteApiOp.answersId
 resourceOp.boundApi
 resourceOp.interface
