@@ -27,6 +27,12 @@ describe(CODE, () => {
     expect(found[0]).toContain("`changedType`");
   });
 
+  it("refuses a name of the keys a stored event's delivery keeps", async () => {
+    const found = await hits("__origin: string?");
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("'__origin'");
+  });
+
   it("accepts a field that only starts with `type`", async () => {
     expect(await hits("typeName: string, kind: Kind")).toEqual([]);
   });

@@ -142,3 +142,28 @@ describe("a `policy` line on `DeadLetter` in a context that only listens", () =>
     expect(hits[0]).toContain("no delivery of 'Halls' can become a dead letter");
   });
 });
+
+describe("a heard event's tagged field in a payload handed out", () => {
+  it("is refused as one of the context's own event is, where nobody could record it", async () => {
+    const source = model(
+      `response Out { p: json }  query Q { id: DeadLetter id }
+    policy { read DeadLetter requires currentUser.role == operator }
+    queryHandler QH(q: Q): Out { let r = DeadLetter.get(q.id)  return Out { p: r.payload } }
+    workflow Ring { ringId: Note id  create(e: Doors.Opened) by e.door { } }`,
+      "",
+      "",
+    )
+      .replace("channel Bells { carries: Rung  delivery: queue  retention: work }", "")
+      .replace(
+        "context Halls has",
+        `context Doors has handlers {
+    published event Opened { door: Halls.Note id, name: string sensitive(pii) }
+  }
+  context Halls is disclosureAudited has`,
+      )
+      .replace("contexts: [Halls]", "contexts: [Halls, Doors]");
+    const hits = await refusalsOf(source);
+    expect(hits.map((h) => h.split(" ")[0])).toContain("loom.disclosure-unnamed");
+    expect(hits.join()).not.toContain("loom.ir-internal");
+  });
+});

@@ -120,7 +120,7 @@ aggregate Building is optimisticallyConcurrent, has crud { constructor: string }
 aggregate Building is optimisticallyConcurrent, has crud { builder: string }      // fine
 ```
 
-An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name.
+An event may not declare a field named `type` (`loom.reserved-event-field`). Every emitted event carries its own name under that key — the discriminant of the event union and of its wire form — so the field would be a second member of the same name. A name that starts with `__` is refused too: a stored event keeps its delivery's own keys under such names.
 
 ```ddd
 event TypeChanged { item: Item id, type: Kind }     // error: loom.reserved-event-field

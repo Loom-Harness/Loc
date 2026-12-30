@@ -120,6 +120,9 @@ export const messages = {
     `event '${p.event}' declares a field named 'type', which every emitted event already ` +
     `carries: it holds the event's name and tells events apart on the wire.  Rename the field ` +
     `(\`kind\`, \`${String(p.event).replace(/^[A-Z]/, (c) => c.toLowerCase())}Type\`).`,
+  "loom.reserved-event-field#runtime-key": (p: { event: unknown; field: unknown }) =>
+    `event '${p.event}' declares a field named '${p.field}'.  A stored event keeps its delivery's ` +
+    `own keys beside its fields, and their names start with '__'.  Rename the field.`,
   "loom.reserved-union-field": (p: { name: unknown }) =>
     `'${p.name}' is a variant of a union and has a field named 'type', which a union value already ` +
     `carries: it holds the variant's name.  Rename the field (\`kind\`), or make the variant a ` +
