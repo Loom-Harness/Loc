@@ -1,0 +1,86 @@
+// A timer's work over many rows, each row in a transaction of its own
+// (docs/language-reference/13-workflows.md → "One transaction per row").  The
+// tick's listener does no work itself: it raises one event per row, and the
+// event's listener does that row's work.  A row that refuses parks its own
+// delivery, the others are stored, and a retry runs that row alone.
+//
+// The deployable platform is substituted per leg.
+system TimerEachRow {
+  roles { clerk }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Trade {
+    context Sales has handlers {
+      enum Status { open, expired }
+      aggregate Order is optimisticallyConcurrent {
+        code: string
+        held: bool
+        status: Status = open
+        create(code: string, held: bool) { code := code  held := held }
+        operation release() { held := false }
+        operation expire() {
+          precondition notHeld: !held
+          status := expired
+        }
+      }
+      criterion Open of Order = this.status == open
+
+      event NightFell { at: datetime }
+      event OrderDue { order: Order id }
+      // Durable, so a parked delivery is kept and served as a dead letter.
+      channel DueOrders { carries: OrderDue  delivery: queue  retention: work }
+      workflow expiry {
+        on(n: NightFell) {
+          for o in Order.all(Open) { emit OrderDue { order: o.id } }
+        }
+      }
+      workflow expireOne {
+        on(d: OrderDue) { send ExpireOrder { id: d.order } }
+      }
+      policy {
+        read DeadLetter requires currentUser.role == clerk
+        write DeadLetter requires currentUser.role == clerk
+      }
+    }
+  }
+  api TradeApi has routes(of: Trade)
+  storage primary { type: postgres }
+  resource sales { for: Sales, kind: state, use: primary, index: [Order.status] }
+  timerSource night { for: NightFell, cron: "0 0 * * *" }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Sales]
+    resources: [sales]
+    serves: TradeApi
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a row that refuses stops no other row, and is retried alone" against d {
+    as { id: "a", role: clerk }
+    let first = TradeApi.createOrder(code: "o1", held: false)
+    let refusing = TradeApi.createOrder(code: "o2", held: true)
+    let last = TradeApi.createOrder(code: "o3", held: false)
+    expect(TradeApi.expireOrder(id: refusing.id)).toThrow(422)
+    advance 25h
+    expect(settle).toPark()
+    expect(TradeApi.listOrders().total).toBe(3)
+    expect(TradeApi.getOrderById(id: first.id).status).toBe(expired)
+    expect(TradeApi.getOrderById(id: refusing.id).status).toBe(open)
+    expect(TradeApi.getOrderById(id: last.id).status).toBe(expired)
+
+    let dead = TradeApi.listSalesDeadLetters()
+    expect(dead.total).toBe(1)
+    expect(dead.items.first().type).toBe("Sales.OrderDue")
+    TradeApi.releaseOrder(id: refusing.id)
+    TradeApi.retrySalesDeadLetter(id: dead.items.first().id)
+    settle
+    expect(TradeApi.getOrderById(id: refusing.id).status).toBe(expired)
+    expect(TradeApi.listSalesDeadLetters().total).toBe(0)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+}
