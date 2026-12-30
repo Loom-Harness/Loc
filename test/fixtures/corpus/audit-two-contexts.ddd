@@ -1,6 +1,7 @@
 // Two contexts of one deployable use the audit store.  Each has its own table,
 // its own gate and its own address, `/audit_entries/sales` and
 // `/audit_entries/stock_room`; both answer the one record `AuditEntryResponse`.
+// Each context has a by-id cache as well, which names the store it reads.
 system AuditTwoContexts {
   roles { seller, keeper }
   user { id: string  role: string }
@@ -17,12 +18,15 @@ system AuditTwoContexts {
   }
   api ShopApi has routes(of: Shop)
   storage pg { type: postgres }
+  storage hot { type: inMemory }
   resource salesState { for: Sales, kind: state, use: pg }
   resource stockState { for: StockRoom, kind: state, use: pg }
+  resource salesCache { for: Sales, kind: cache, use: hot, ttl: 5m }
+  resource stockCache { for: StockRoom, kind: cache, use: hot, ttl: 5m }
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, StockRoom]
-    resources: [salesState, stockState]
+    resources: [salesState, stockState, salesCache, stockCache]
     serves: ShopApi
     port: 4000
     auth: required
@@ -40,6 +44,7 @@ system AuditTwoContexts {
     expect(ShopApi.getSalesAuditEntryById(id: saleId).targetId).toBe(lead.id)
     expect(ShopApi.listStockRoomAuditEntries()).toThrow(403)
     expect(ShopApi.getLeadById(id: lead.id).title).toBe("b")
+    expect(ShopApi.getLeadById(id: lead.id)).toBeCached()
     expect(ShopApi.getLeadHistory(id: lead.id).total).toBe(2)
 
     as { id: "k", role: "keeper" }
@@ -52,6 +57,7 @@ system AuditTwoContexts {
     expect(ShopApi.getStockRoomAuditEntryById(id: saleId)).toThrow(404)
     expect(ShopApi.getItemHistory(id: item.id).total).toBe(1)
     expect(ShopApi.getItemById(id: item.id).title).toBe("c")
+    expect(ShopApi.getItemById(id: item.id)).toBeCached()
 
     // A destroy is recorded in the trail of the context that kept the row.
     ShopApi.updateItem(id: item.id, title: "d")
