@@ -549,6 +549,13 @@ export const messages = {
     `context '${p.ctx}' reads 'currentTenant', but deployable '${p.dep}' hosts it ` +
     `without 'auth: required' (and a 'user { … }' block) — the operating scope is resolved by ` +
     `the auth middleware's fail-closed 'x-tenant-context' switch gate, and a deployable with no ` +
+  "loom.tenancy-tenantless-ref#subtype": (
+    p: Record<"kind" | "owner" | "field" | "target" | "subtypes", unknown>,
+  ) =>
+    `The shared ${p.kind} '${p.owner}' is read by every tenant, but its field '${p.field}' ` +
+    `references '${p.target}', and a '${p.target}' can be a row of the tenant-owned ${p.subtypes}, so every ` +
+    `tenant would see another tenant's ids. Move the reference into tenant data (a \`tenantOwned\` ` +
+    `aggregate or a tenant event), or reference the registry or other shared data instead.`,
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
   "loom.tenancy-registry-duplicate": (p: { registry: unknown; subdomains: unknown }) =>
