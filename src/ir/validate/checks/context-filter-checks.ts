@@ -9,6 +9,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { factsFor } from "../../../platform/metadata.js";
 import { repoOpVerb } from "../../../util/repository-contract.js";
+import { concretes } from "../../plan/disclosures.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -307,9 +308,9 @@ function capitalizeSite(s: string): string {
 function bypassTarget(
   read: BypassRead,
   host: BoundedContextIR,
-): { agg: AggregateIR | undefined; ctxName: string } {
+): { agg: AggregateIR | undefined; home: BoundedContextIR; ctxName: string } {
   const home = read.aggContext ?? host;
-  return { agg: home.aggregates.find((a) => a.name === read.aggName), ctxName: home.name };
+  return { agg: home.aggregates.find((a) => a.name === read.aggName), home, ctxName: home.name };
 }
 
 /** The verdict needs only the read and its target aggregate, so it runs per
@@ -394,10 +395,17 @@ export function validateFilterBypassSupport(
 /** The tenancy-origin filters a read's `ignoring` clause drops, as
  *  human-readable clause names.  Empty when the bypass touches no tenancy
  *  filter — the silent, legitimate case (`ignoring softDeletable`, `ignoring *`
- *  on an untenanted aggregate). */
-function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): string[] {
+ *  on an untenanted aggregate).  A read of an abstract base answers rows of its
+ *  subtypes, so it drops their filters too. */
+function droppedTenancyFilters(
+  read: BypassRead,
+  agg: AggregateIR | undefined,
+  home: BoundedContextIR,
+): string[] {
   const origins = new Set(
-    (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
+    (agg ? [agg, ...concretes(agg, home)] : [])
+      .flatMap((a) => loweredAggregate(a).contextFilterOrigins)
+      .filter((o): o is string => o != null),
   );
   const dropped: string[] = [];
   const named = (read.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
@@ -443,8 +451,8 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
     for (const ctx of mod.contexts) {
       for (const read of bypassReadsInContext(ctx, contexts)) {
         if (read.fromMembership) continue;
-        const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
-        const dropped = droppedTenancyFilters(read, agg);
+        const { agg, home, ctxName: aggCtxName } = bypassTarget(read, ctx);
+        const dropped = droppedTenancyFilters(read, agg, home);
         if (dropped.length === 0) continue;
         diags.push({
           severity: "warning",

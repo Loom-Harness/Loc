@@ -131,6 +131,31 @@ describe("loom.tenancy-filter-bypass — the tenancy escape hatch is loud", () =
     expect(bypass.map((m) => m.split(" on aggregate")[0])).toEqual([site]);
   });
 
+  // The rows of an abstract base are its subtypes' rows.
+  const PARTY = "abstract aggregate Party is optimisticallyConcurrent { n: string }";
+  const CUST = "tenantOwned { v: int  create(n: string, v: int) { n := n  v := v } }";
+  const WIDE = "projection Wide { t: string  from Party as p ignoring *  select t = p.n }";
+  it.each([
+    ["a tenant's subtype", `${PARTY}  aggregate Cust extends Party is ${CUST}`],
+    [
+      "a tenant's subtype of an abstract subtype",
+      `${PARTY}  abstract aggregate Buyer extends Party { b: string? }
+       aggregate Cust extends Buyer is ${CUST}`,
+    ],
+  ])("fires on `ignoring *` over a shared base with %s", async (_what, aggregates) => {
+    const { errors, bypass } = await diagnose(sys({ members: `${aggregates}  ${WIDE}` }));
+    expect(errors).toEqual([]);
+    expect(bypass).toHaveLength(1);
+    expect(bypass[0]).toContain("Query-time projection 'Wide' on aggregate 'Work.Party'");
+  });
+
+  it("stays silent on `ignoring *` over a shared base with shared subtypes", async () => {
+    const { bypass } = await diagnose(
+      sys({ members: `${PARTY}  aggregate Cust extends Party has crud { v: int }  ${WIDE}` }),
+    );
+    expect(bypass).toEqual([]);
+  });
+
   it("warns, never errors — the platform-admin cross-tenant report still compiles", async () => {
     const { model } = await parseString(sys({ projectionIgnoring: " ignoring tenantOwned" }), {
       validate: false,
