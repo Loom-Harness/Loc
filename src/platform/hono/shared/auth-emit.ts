@@ -24,7 +24,7 @@ import { readOnlyListType } from "../../../generator/typescript/render-expr.js";
 import { renderModuleType } from "../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { hostedAskedRegistry, hostedClosableRegistry } from "../../../ir/plan/closed-org.js";
-import { systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
+import { hostedPartnerLink, systemHasCrossOrgEmits } from "../../../ir/plan/cross-org-emit.js";
 import {
   type EffectivePermissionsPlan,
   effectivePermissions,
@@ -32,6 +32,7 @@ import {
 } from "../../../ir/plan/effective-permissions.js";
 import { type MembershipBindPlan, membershipRole } from "../../../ir/plan/membership-role.js";
 import {
+  hostedMembershipRole,
   type OrgAdmission,
   type OrgAdmissionRule,
   orgAdmission,
@@ -188,12 +189,7 @@ export function emitAuthFiles(
   if (callers)
     out.set(
       authFile("callers"),
-      renderCallers(
-        callersPlan(sys, plan, closable, {
-          asksRegistry: hostedAskedRegistry(sys, hostedContextNames) !== undefined,
-          refusesInBlocks,
-        }),
-      ),
+      renderCallers(callersPlan(sys, hostedContextNames, tenantSource, refusesInBlocks)),
     );
   out.set(
     authFile("openapi-security"),
@@ -1587,12 +1583,15 @@ function tenantOfUser(tenantClaim: string | undefined, operating: boolean): stri
   return tenantClaim ? `user.${tenantClaim} == null ? null : String(user.${tenantClaim})` : "null";
 }
 
-function callersPlan(
+/** What `platform/auth/callers.ts` is written from on a deployable that hosts
+ *  `hostedContextNames`. */
+export function callersPlan(
   sys: SystemIR,
-  plan: TenantContextPlan,
-  closable: boolean,
-  { asksRegistry, refusesInBlocks }: Pick<CallersPlan, "asksRegistry" | "refusesInBlocks">,
+  hostedContextNames: readonly string[],
+  tenantSource: TenantSourceIR | undefined,
+  refusesInBlocks = false,
 ): CallersPlan {
+  const plan = tenantContextPlan(sys, hostedContextNames, tenantSource);
   const user = sys.user!;
   const claim = sys.tenancy?.claimField;
   const member = claim;
@@ -1620,10 +1619,12 @@ function callersPlan(
     ],
     idField: id === null ? null : id,
     membership: membershipRole(sys) !== undefined,
+    looksUpRole: hostedMembershipRole(sys, hostedContextNames) !== undefined,
     grants: effectivePermissions(sys)?.source,
-    closable,
-    asksRegistry,
+    closable: hostedClosableRegistry(sys, hostedContextNames) !== undefined,
+    asksRegistry: hostedAskedRegistry(sys, hostedContextNames) !== undefined,
     crossTenant: systemHasCrossOrgEmits(sys),
+    keepsPartners: hostedPartnerLink(sys, hostedContextNames) !== undefined,
     principals: usesWithUser(sys) || servicePrincipals(sys).length > 0,
     keepsHome: copiesHomeTenant(principalCopy(sys)),
     entersTenants: copiesOperatingTenant(principalCopy(sys)),
