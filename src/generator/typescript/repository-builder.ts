@@ -300,11 +300,11 @@ function deleteObserve(
       ...(observerAppendTargets(agg, "delete").length > 0
         ? [
             `        const appended = ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal).slice(0, -1)};`,
-            `        const pendingEvents = ${pulledEvents(agg, "persisted")};`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]
         : [
             `        ${observerCall(agg, "delete", PERSISTED_NAME, PERSISTED_NAME, principal)}`,
-            `        const pendingEvents = ${pulledEvents(agg, "persisted")};`,
+            `        const pendingEvents = ${pulledEvents(agg, PERSISTED_NAME)};`,
           ]),
       `        ${raiseLine(agg, rowTenantOf(agg, PERSISTED_NAME), "pendingEvents", "id as string")}`,
       ...(observerAppendTargets(agg, "delete").length > 0
