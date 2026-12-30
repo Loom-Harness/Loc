@@ -209,8 +209,9 @@ The vocabulary is registry-defined (`src/ir/resource-verbs.ts`). Rules:
   the 502.
 - **a call has 10 seconds** (node) — the limit of a port call. One that runs
   longer is given up and fails, so a reaction's delivery spends an attempt and
-  is retried. An upload or a download of a `File` has no limit: it takes as long
-  as the file is large.
+  is retried. An upload or a download of a `File` takes as long as the file is
+  large; an `s3` store that moves no byte for 10 seconds ends it, with the
+  502 of a failed call.
 - **lexically shadowable** — unlike `currentUser`, the handle is an ordinary
   outer name: a parameter or `let` of the same name shadows it inside its
   scope, and so does a field of the enclosing aggregate, entity, value object,

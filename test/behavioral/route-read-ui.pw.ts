@@ -39,6 +39,8 @@ test("an operation on the page refetches the history it reads from a route", asy
   await page.goto(`/tickets/${id}`);
   const entries = page.getByTestId("tickets-detail-history-timeline").locator("li");
   await expect(entries).toHaveCount(1);
+  // The api's author replaced this operation's route, so no form offers it.
+  await expect(page.getByTestId("tickets-op-retitle")).toHaveCount(0);
   await page.getByTestId("tickets-op-close").click();
   await page.getByTestId("tickets-op-close-submit").click();
   // Without a reload: the write invalidates the route read.

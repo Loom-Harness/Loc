@@ -178,6 +178,8 @@ export function renderHttpIndex(args: {
   models: readonly { name: string; module: string }[];
   routers: readonly MockRouterMount[];
   auth: boolean;
+  /** The title of the served OpenAPI document, the node backend's. */
+  apiTitle: string;
 }): string {
   const imports = new Map<string, string[]>();
   const add = (module: string, name: string): void => {
@@ -230,7 +232,7 @@ export function renderHttpIndex(args: {
     "  });",
     '  app.doc31("/openapi.json", {',
     '    openapi: "3.1.0",',
-    '    info: { title: "Generated API", version: "1.0.0" },',
+    `    info: { title: ${JSON.stringify(args.apiTitle)}, version: "1.0.0" },`,
     "  });",
     "  return app;",
     "}",

@@ -37,11 +37,16 @@ system PolymorphicRead {
         employees: int
         filter this.employees < 100
       }
+      // A document: its restriction runs in memory.
+      aggregate Team extends Party is optimisticallyConcurrent, has crud {
+        members: int
+        filter this.members > 0
+      }
     }
   }
 
   storage primary { type: postgres }
-  resource fleetState { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable } }
+  resource fleetState { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable }, shape: { Team: document } }
 
   api FleetApi has routes(of: Fleet)
   deployable api {
@@ -60,4 +65,5 @@ language Domain {
   term Party { plural: Parties }
   term Person { plural: Persons }
   term Company { plural: Companies }
+  term Team { plural: Teams }
 }

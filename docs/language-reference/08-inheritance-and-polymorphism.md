@@ -323,7 +323,7 @@ async findAll(): Promise<Party[]> {
   const rows = await this.#query((db) => db.select().from(schema.party).orderBy(asc(schema.party.id)));
   return this.hydrate(rows);
 }
-// <context>/asset.repository.ts (TPC): read each concrete, merge by id
+// <context>/asset.repository.ts (TPC): read each concrete, merge by id; a page merges ids and loads its own rows
 ```
 == dotnet
 ```csharp

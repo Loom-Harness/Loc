@@ -106,7 +106,9 @@ when it keeps any; an api with explicit routes gives only the ones it lists. `ho
 totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
 starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
 ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
-"not found" page. The reads are the api's operations, so `unfold` prints
+"not found" page. A create, operation or destroy whose route
+the api's author gave to a command of their own gets no form, since the api no longer serves it: write a page for
+that command. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd

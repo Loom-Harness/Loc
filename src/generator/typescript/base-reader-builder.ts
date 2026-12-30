@@ -19,7 +19,7 @@
 //     concrete its `kind` names.
 //   - TPC: one table per concrete, so the reader runs each concrete's own read
 //     (which applies that concrete's whole scope) and merges them in the one
-//     global order before it pages.
+//     global order.  A page merges ids first and loads its own rows alone.
 //
 // On MikroORM the scope is declared on the entity schemas (single-table
 // inheritance + root-hosted default filters, see mikroorm-schema-filters.ts),
@@ -302,29 +302,65 @@ export function buildBaseWireFile(
  *  A TPC base has NO table — each concrete is a standalone table with its own
  *  fully-featured repository, so each concrete's own read applies its whole
  *  scope and loads its whole tree.  `findAll` merges those reads in the one
- *  global order (`id`), and `findPage` pages the merge, so a page spans
- *  subtypes exactly as one query over a union would. */
+ *  global order (`id`).
+ *
+ *  `findPage` answers what one query over a union would.  The rows of page `n` are among
+ *  the first `n * pageSize` of each table, so it asks each for its count and those ids,
+ *  merges the ids, and loads the rows of the page alone.  A concrete whose restrictions
+ *  only run in memory (`inTable` false: a document, an event stream) gives the ids of its
+ *  whole read. */
 export function buildTpcBaseReaderFile(
   base: EnrichedAggregateIR,
   concretes: EnrichedAggregateIR[],
   ctx: EnrichedBoundedContextIR,
-  persistence: "drizzle" | "mikroorm" = "drizzle",
+  persistence: "drizzle" | "mikroorm",
+  /** Whether the concrete's rows are read by one query that applies its whole scope. */
+  inTable: (concrete: EnrichedAggregateIR) => boolean,
+  /** The context's database, on a deployable with several (`ownHandle`). */
+  database?: string,
 ): string {
   const mikro = persistence === "mikroorm";
+  const queried = concretes.some(inTable);
+  const firstIds = (c: EnrichedAggregateIR): string[] => {
+    if (!inTable(c)) {
+      return [
+        `      this.${repoField(c.name)}.all().then((rows) => ({ total: rows.length, ids: rows.map((r) => r.id as string) })),`,
+      ];
+    }
+    if (mikro) {
+      const row = ref(tsNamed(barrel("entities"), rowClassOf(c.name)));
+      return [
+        `      this.#query(async (em) => ({`,
+        `        total: await em.count(${row}, {}),`,
+        `        ids: (await em.find(${row}, {}, { fields: ["id"], orderBy: { id: "asc" }, limit: end })).map((r) => r.id),`,
+        `      })),`,
+      ];
+    }
+    const table = `${T.schema}.${repoTableName(c, ctx)}`;
+    const scope = drizzleScopeCall(c, ctx, { by: OWN_CALLER });
+    const where = scope ? `.where(${scope})` : "";
+    return [
+      `      this.#query(async (__conn) => ({`,
+      `        total: Number((await __conn.select({ value: ${T.count}() }).from(${table})${where})[0]?.value ?? 0),`,
+      `        ids: (await __conn.select({ id: ${table}.id }).from(${table})${where}.orderBy(${T.asc}(${table}.id)).limit(end)).map((r) => r.id),`,
+      `      })),`,
+    ];
+  };
   const body = lines(
     mikro
       ? `type ${DB} = ${TT.EntityManager};`
       : `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     `// Polymorphic ${base.name} reader (TPC / ownTable): each concrete's own read`,
-    `// applies that concrete's whole scope; the reads merge in one global \`id\``,
-    `// order before paging.  Read-only; writes go through the per-concrete repos.`,
+    `// applies that concrete's whole scope, and they merge in one global \`id\` order.`,
+    `// Read-only; writes go through the per-concrete repos.`,
     `export class ${base.name}Repository {`,
     ...concretes.map((c) => `  private readonly ${repoField(c.name)}: ${repoType(c.name)};`),
-    `  constructor(work: ${STORE_WORK}) {`,
+    ...(queried ? workMember(database).slice(0, -1) : [`  constructor(work: ${STORE_WORK}) {`]),
     ...concretes.map((c) => `    this.${repoField(c.name)} = ${openOnWork(repoCtor(c.name))};`),
     `  }`,
     "",
+    ...(queried ? (mikro ? [...mikroQueryMember(), ""] : queryMember(DB)) : []),
     `  async findById(id: ${TT.Ids}.${base.name}Id): Promise<${domainClassType(base)} | null> {`,
     ...concretes.flatMap((c) => [
       `    const ${repoField(c.name)}Hit = await this.${repoField(c.name)}.findById(id as unknown as ${TT.Ids}.${c.name}Id);`,
@@ -342,11 +378,15 @@ export function buildTpcBaseReaderFile(
     `  }`,
     "",
     `  async findPage(page: number, pageSize: number): Promise<{ items: ${domainClassType(base)}[]; page: number; pageSize: number; total: number; totalPages: number }> {`,
-    `    const offset = (page - 1) * pageSize;`,
-    `    const merged = await this.findAll();`,
-    `    const total = merged.length;`,
+    `    const end = page * pageSize;`,
+    `    const found = await Promise.all([`,
+    ...concretes.flatMap(firstIds),
+    `    ]);`,
+    `    const total = found.reduce((sum, f) => sum + f.total, 0);`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
-    `    return { items: merged.slice(offset, offset + pageSize), page, pageSize, total, totalPages };`,
+    `    const ids = found.flatMap((f) => f.ids).sort().slice(end - pageSize, end);`,
+    `    const items = ids.length === 0 ? [] : await this.findManyByIds(ids.map((id) => ${T.Ids}.${base.name}Id(id)));`,
+    `    return { items, page, pageSize, total, totalPages };`,
     `  }`,
     "",
     ...mergedReadLines(base, concretes, projectionFindNames(base, ctx)),

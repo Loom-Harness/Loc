@@ -9,7 +9,8 @@
 //   * No `ignoring` drops the rules: there is no tenant in them to drop.
 //   * The system principal reads every row, so a listener loads what another
 //     user wrote.
-//   * A reference to a ruled row resolves among the rows its writer may read.
+//   * A reference to a ruled row resolves among the rows its writer may read; the
+//     state of a workflow a request starts too, one that an event starts holds any.
 //
 // Each storage shape filters somewhere else: a table (`Order`), a document
 // (`Memo`), an event stream (`row-rules-without-tenant-stream`) and the change
@@ -17,7 +18,7 @@
 //
 // The deployable platform is substituted per leg.
 system RowRulesWithoutTenant {
-  roles { buyer  admin  clerk  guest }
+  roles { buyer  admin  clerk  guest  banned }
   user { id: string  role: string }
   auth { provider: keycloak  enforcement: opt }
 
@@ -31,7 +32,7 @@ system RowRulesWithoutTenant {
       aggregate Refund is optimisticallyConcurrent has crud {
         order: Order id
         memo: Memo id?
-        operation file() { emit Filed { refund: id, order: order } }
+        operation file() { emit Filed { refund: id, order: order, memo: memo } }
       }
       aggregate Memo is attributed, optimisticallyConcurrent has crud { body: string }
 
@@ -56,13 +57,15 @@ system RowRulesWithoutTenant {
         o.settle()
         return 1
       }
-      event Filed { refund: Refund id  order: Order id }
+      published event Filed { refund: Refund id  order: Order id  memo: Memo id? }
+      channel Files { carries: [Filed]  delivery: broadcast  retention: ephemeral }
       workflow Settle {
         refund: Refund id
         create(e: Filed) by e.refund { send CloseByRefund { order: e.order } }
       }
 
       policy {
+        read Memo requires currentUser.role != banned
         allow own on Order when currentUser.role == buyer
         allow local on Order when currentUser.role == admin
         allow local on Order as o when currentUser.role == clerk where o.open
@@ -72,6 +75,18 @@ system RowRulesWithoutTenant {
         allow local on Memo when currentUser.role == admin
       }
     }
+    // Another context's rules and read gate hold for a row its state names.
+    context Desk has handlers {
+      workflow Watch {
+        memo: Sales.Memo id
+        create(memo: Sales.Memo id) { }
+      }
+      workflow Follow {
+        refund: Sales.Refund id
+        memo: Sales.Memo id?
+        create(e: Sales.Filed) by e.refund { memo := e.memo }
+      }
+    }
   }
   api ShopApi has routes(of: Shop) {
     route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
@@ -79,10 +94,11 @@ system RowRulesWithoutTenant {
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary, shape: { Memo: document } }
+  resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
     platform: __PLATFORM__
-    contexts: [Sales]
-    dataSources: [salesState]
+    contexts: [Sales, Desk]
+    dataSources: [salesState, deskState]
     serves: ShopApi
     port: 4000
     auth: required
@@ -157,11 +173,27 @@ system RowRulesWithoutTenant {
   test e2e "a listener reads and changes what another user wrote" against d {
     as { id: "ann", role: "buyer" }
     let a = ShopApi.createOrder(note: "open", open: true)
-    let r = ShopApi.createRefund(order: a.id)
+    let m = ShopApi.createMemo(body: "ann")
+    let r = ShopApi.createRefund(order: a.id, memo: m.id)
     as { id: "bob", role: "buyer" }
     ShopApi.fileRefund(id: r.id)
     as { id: "ann", role: "buyer" }
     expect(ShopApi.getOrderById(id: a.id).note).toBe("settled")
+    expect(ShopApi.getFollowInstance(id: r.id).memo).toBe(m.id)
+  }
+
+  test e2e "a workflow's state holds a row the caller who starts it may read" against d {
+    as { id: "ann", role: "buyer" }
+    let m = ShopApi.createMemo(body: "ann")
+    as { id: "bob", role: "buyer" }
+    expect(ShopApi.startWatch(memo: m.id)).toThrow(422)
+    let b = ShopApi.createMemo(body: "bob")
+    as { id: "bob", role: "banned" }
+    expect(ShopApi.startWatch(memo: b.id)).toThrow(422)
+    as { id: "ann", role: "buyer" }
+    ShopApi.startWatch(memo: m.id)
+    expect(ShopApi.getWatchInstance(id: m.id).memo).toBe(m.id)
+    expect(ShopApi.listWatchInstances().total).toBe(1)
   }
 }
 
@@ -170,4 +202,6 @@ language Domain {
   term Refund { plural: Refunds }
   term Memo { plural: Memos }
   term Settle { plural: Settles }
+  term Watch { plural: Watches }
+  term Follow { plural: Follows }
 }
