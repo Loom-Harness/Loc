@@ -54,8 +54,9 @@ interface RowRecord {
   passed?: Passed | "saved" | undefined;
   /** Stored since it was read: the database may have filled in columns. */
   behind?: boolean;
-  /** The act that failed partway through changing the row. */
-  partway?: string;
+  /** Why nobody can use the row any more: the act that failed partway through changing it,
+   *  or the save that failed or was undone.  Set from the start of a save to its end, too. */
+  spent?: string | undefined;
   /** The work a store last took it on (`onceSettled`). */
   takenOn?: HandedWork<unknown>;
   /** The operation of the running act answered an error, and its changes are undone. */
@@ -126,6 +127,7 @@ function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord 
   const record = records.get(row);
   if (record?.entry !== entry) throw elsewhere(act);
   ownRow(work, record, act);
+  if (record.spent !== undefined) throw new UngatedRow(`${act}: ${record.spent}`);
   return record;
 }
 
@@ -194,7 +196,7 @@ export function asLoaded<Row extends object>(
   const held = alone ? undefined : copyOf(body, row);
   const record = held && records.get(held);
   // One an act left half changed is no longer of use, and "load it again" is the way on.
-  if (held !== undefined && record !== undefined && record.partway === undefined) {
+  if (held !== undefined && record !== undefined && record.spent === undefined) {
     const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");
     if (settled && record.behind) {
       Object.assign(held, row);
@@ -295,7 +297,7 @@ export function change<Result>(
     }
     return result;
   } catch (err) {
-    records.get(row)!.partway = act;
+    records.get(row)!.spent = `${act} failed partway through it: load it again to change it`;
     throw err;
   }
 }
@@ -321,7 +323,7 @@ function undoOf(row: object): () => void {
 }
 
 /** Refuses a row of `aggregate` a store on `work` may not take: an act is still running on it,
- *  one failed partway, none made it what `as` says, or its gates ran in another entry.
+ *  one failed partway, a save of it failed or was undone, none made it what `as` says, or its gates ran in another entry.
  *  Answers whether there is something to store: not on a row that is saved again with no
  *  act since, as where two reads answered one copy and the body saves both. */
 export function assertPassed(
@@ -334,10 +336,7 @@ export function assertPassed(
   const record = records.get(row);
   const act = record?.acts[0];
   if (act !== undefined) throw new UngatedRow(`${act} was not awaited before the row was saved`);
-  if (record?.partway !== undefined)
-    throw new UngatedRow(
-      `${record.partway} failed partway through this ${aggregate}: load it again to change it`,
-    );
+  if (record?.spent !== undefined) throw new UngatedRow(`a store does not take this ${aggregate}: ${record.spent}`);
   const again = as === "changed" && record?.passed === "saved";
   if (record?.passed !== as && !again)
     throw new UngatedRow(
@@ -346,23 +345,17 @@ export function assertPassed(
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
   if (again) return false;
-  onUndone(work, () => beforeSave(record, row));
+  if (as !== "removed") {
+    const spent = `its save failed or was undone: ${as === "new" ? "make a new one" : "load it again to change it"}`;
+    record.spent = spent;
+    // Also once this save has succeeded: a savepoint around it may still be rolled back.
+    onUndone(work, () => {
+      record.spent = spent;
+    });
+  }
   noteStored(work);
   record.takenOn = work;
   return true;
-}
-
-/** What puts `row` back to where it was before a store took it: with its version, its events
- *  and its mark, so that it can be saved again. */
-function beforeSave(record: RowRecord, row: object): () => void {
-  const undo = undoOf(row);
-  const { passed, behind, takenOn, owner } = record;
-  const storedIn = owner?.stored;
-  return () => {
-    undo();
-    Object.assign(record, { passed, behind, takenOn });
-    if (owner !== undefined) owner.stored = storedIn;
-  };
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every
@@ -427,6 +420,7 @@ export class LostRow extends Error {
 export function stored(row: object): void {
   const record = records.get(row)!;
   record.passed = undefined;
+  record.spent = undefined;
   record.behind = true;
   if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
@@ -436,5 +430,6 @@ export function stored(row: object): void {
 export function saved(row: object): void {
   const record = records.get(row)!;
   record.passed = "saved";
+  record.spent = undefined;
   record.behind = true;
 }

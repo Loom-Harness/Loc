@@ -137,7 +137,7 @@ describe("the table", () => {
       line: 'import { afterwards } from "../platform/work";',
       admits: ["platform/gate.ts"],
     },
-    "only `platform/gate.ts` puts a row back": {
+    "only `platform/gate.ts` hears": {
       line: 'import { onUndone } from "~/platform/work";',
       admits: ["platform/gate.ts"],
     },

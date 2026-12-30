@@ -17,7 +17,7 @@
 //             the block's caller: they are stored, and their events are raised, in its
 //             tenant; a row of the caller's own tenant is not found there
 //   caught    a hand-written body catches the failure of two saves: the row that had been
-//             stored is saved again, with its event, and is not taken for a stored one
+//             stored is refused until it is loaded again, and its change is stored once
 //   databases with two databases, two rows of either are written together
 //   apart     a refused workflow whose command to the other database has already
 //             committed says so, and does not say that it can be sent again (drizzle)
@@ -364,7 +364,8 @@ system Caught {
 language Domain { term Purse { plural: Purses } term Note { plural: Notes } }
 `;
 
-/** Saves both, catches the failure, and saves the first one alone. */
+/** Saves both and catches the failure.  Saves the first one alone: as it is, and loaded again.
+ *  Answers how often it was refused. */
 const PAY_ONE = `
 import type { PayOneCtx, PayOneRequest, PayOneResult } from "./pay-one-handler-contract";
 import { putPurse } from "./purse.gates";
@@ -373,8 +374,10 @@ export async function payOneImpl(request: PayOneRequest, ctx: PayOneCtx): Promis
   const x = await putPurse(ctx.work, await purses.getById(request.a), 5);
   const y = await putPurse(ctx.work, await purses.getById(request.b), 5);
   await purses.saveAll([x, y]).catch(() => undefined);
-  await purses.save(x);
-  return 1;
+  let refused = 0;
+  await purses.save(x).catch(() => refused++);
+  await purses.save(await putPurse(ctx.work, await purses.getById(request.a), 5));
+  return refused;
 }
 `;
 
@@ -395,8 +398,8 @@ export const checkCaught = (databaseUrl, persistence) =>
       if (n === 0) await new Promise((r) => setTimeout(r, 100));
     }
     check(
-      "caught: a row whose save was undone with the other one's is saved again, with its event",
-      answer.status < 300 && stored === "bad 0 v1, good 5 v2" && n === 1,
+      "caught: a row whose save was undone with the other one's is loaded again, and stored once with its event",
+      answer.status < 300 && JSON.parse(answer.body) === 1 && stored === "bad 0 v1, good 5 v2" && n === 1,
       { answer, stored, notes: n, log: log() },
     );
   });

@@ -330,7 +330,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     from: kit("work"),
     names: ["onUndone"],
     only: ["gateRecords"],
-    why: "only `platform/gate.ts` puts a row back when its savepoint is undone",
+    why: "only `platform/gate.ts` hears that a savepoint is rolled back",
   },
   {
     // Each puts back what a mask hides, for the viewer it is given.

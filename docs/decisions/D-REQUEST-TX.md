@@ -33,9 +33,9 @@ commits it before the answer goes out.
   matches no row answers 409.  Without a version it is `problem.concurrent-write`, the
   answer to a transaction the database refused because a row was changed under it: the
   request can be sent again, and then finds what is there.
-- **A row goes back with its savepoint.**  Hand-written code that catches a failed `saveAll`
-  finds each row as it was before the save, with its version and its events, and can save it
-  again.
+- **A row whose save failed or was undone is spent.**  Hand-written code that catches the
+  failure of a `save` or a `saveAll` loads each of its rows again: an act on the old object, or
+  a save of it, throws.  Its fields, version and events belong to a write that is not there.
 - **What a store keeps for its own writes** (`keep` in `platform/work.ts`) lives as long as
   the transaction and goes with a savepoint that is rolled back.  It never answers a read:
   one transaction can hold several callers.

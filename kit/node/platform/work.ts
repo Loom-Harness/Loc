@@ -78,7 +78,7 @@ interface Unit {
   stored: { any: boolean };
   /** The rows a store keeps for its own writes, by table and id (`keep`). */
   readonly kept: Map<string, Map<string, unknown>>;
-  /** Of a savepoint: what puts back in memory what its stores noted there (`onUndone`). */
+  /** Of a savepoint: what runs when it is rolled back (`onUndone`). */
   readonly undos: (() => void)[];
   /** The transaction or savepoint this one is nested in. */
   within?: Unit;
@@ -169,8 +169,8 @@ function hold(u: Unit, table: string, id: string, row: unknown): void {
   u.kept.set(table, rows.set(id, row));
 }
 
-/** Leaves `undos` to the savepoint around `u`.  Around the outermost transaction there is
- *  nobody left to use what they put back. */
+/** Leaves `undos` to the savepoint around `u`.  Outside one a failure ends the whole
+ *  transaction, and nobody goes on with its rows. */
 function leave(u: Unit, undos: readonly (() => void)[]): void {
   if (u.holder.within !== undefined) u.holder.undos.push(...undos);
 }
@@ -267,8 +267,8 @@ class Work<out Caller> extends Handed<Caller> {
     return work.#unit.stored.any;
   }
 
-  static onUndone(work: Work<unknown>, note: () => () => void): void {
-    if (work.#unit.holder.within !== undefined) leave(work.#unit, [note()]);
+  static onUndone(work: Work<unknown>, undo: () => void): void {
+    leave(work.#unit, [undo]);
   }
 
   static keep(work: Work<unknown>, table: string, id: string, row: unknown): void {
@@ -421,7 +421,7 @@ class Work<out Caller> extends Handed<Caller> {
       value = await running;
     } catch (err) {
       if (!begins) outer.holder.spoilt = true;
-      for (const undo of inner.undos.reverse()) undo();
+      for (const undo of inner.undos) undo();
       if (nested) outer.apart.push(...inner.apart);
       else await this.#writeApart(inner.apart, true);
       throw err;
@@ -782,11 +782,9 @@ export const keep = (work: Handed<unknown>, table: string, id: string, row: unkn
 export const kept = (work: Handed<unknown>, table: string, id: string): unknown =>
   Work.kept(own(work), table, id);
 
-/** Asks `note` now what puts a row back in memory, and runs that when the savepoint `work`
- *  stands in is rolled back.  Outside a savepoint nothing is noted: a failure ends the whole
- *  transaction, and nobody goes on with the row. */
-export const onUndone = (work: Handed<unknown>, note: () => () => void): void =>
-  Work.onUndone(own(work), note);
+/** Runs `undo` when the savepoint `work` stands in is rolled back, or one around that. */
+export const onUndone = (work: Handed<unknown>, undo: () => void): void =>
+  Work.onUndone(own(work), undo);
 
 /** Whether the transaction of `work` is open.  What a request that only reads finds there
  *  is as old as its snapshot. */
