@@ -467,6 +467,61 @@ describe("a find across tenants in a hand-written body", () => {
   });
 });
 
+describe("a row saved in a savepoint that is rolled back", () => {
+  const db = {
+    transaction: (body: (tx: Db) => Promise<unknown>) => body(db),
+  } as unknown as Db;
+  const quiet: Delivery = {
+    record: async (raised) => raised,
+    deliver: async () => {},
+    failed: () => {},
+    unwritten: () => {},
+  };
+  const ann = principalScope({ id: "ann" }, "acme");
+  class Versioned extends Order {
+    _events = ["shipped"];
+    override pullEvents(): string[] {
+      const events = this._events;
+      this._events = [];
+      return events;
+    }
+  }
+  const save = (work: Work<unknown>, row: Versioned): string[] | undefined => {
+    if (!assertPassed(work, row, "changed", "Order")) return undefined;
+    const raised = row.pullEvents();
+    row._version++;
+    saved(row);
+    return raised;
+  };
+  const shipped = (work: Work<unknown>): Versioned => {
+    const row = asLoaded(work, new Versioned());
+    change(row, "ship", () => row.ship("DHL"));
+    return pass(work, row, "changed");
+  };
+
+  it("is as it was before the save, and can be saved again", async () => {
+    await withWork(db, ann, quiet, (work) =>
+      work.transaction(async (work) => {
+        const row = shipped(work);
+        await work
+          .transaction(async (outer) => {
+            // The savepoint in it succeeds, and goes with the one around it.
+            await outer.transaction(async (inner) => {
+              expect(save(inner, row)).toEqual(["shipped"]);
+            });
+            expect(row._version).toBe(2);
+            throw new Error("the other row is stale");
+          })
+          .catch(() => undefined);
+        expect([row.code, row._version]).toEqual(["DHL", 1]);
+        expect(save(work, row)).toEqual(["shipped"]);
+        expect(row._version).toBe(2);
+        expect(save(work, row)).toBeUndefined();
+      }),
+    );
+  });
+});
+
 describe("a row read twice in one entry", () => {
   class Tally {
     tags = ["x"];

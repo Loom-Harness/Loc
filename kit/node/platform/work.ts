@@ -78,6 +78,8 @@ interface Unit {
   stored: { any: boolean };
   /** The rows a store keeps for its own writes, by table and id (`keep`). */
   readonly kept: Map<string, Map<string, unknown>>;
+  /** Of a savepoint: what puts back in memory what its stores noted there (`onUndone`). */
+  readonly undos: (() => void)[];
   /** The transaction or savepoint this one is nested in. */
   within?: Unit;
   /** Opens the transaction of a request, at its first store call (`Work.request`). */
@@ -134,6 +136,7 @@ const unit = (
     apart: [],
     stored: { any: false },
     kept: new Map(),
+    undos: [],
     spoilt: false,
   };
   return Object.assign(made, { holder: made as Unit });
@@ -164,6 +167,12 @@ function* standing(within: Unit): Generator<Unit> {
 function hold(u: Unit, table: string, id: string, row: unknown): void {
   const rows = u.kept.get(table) ?? new Map<string, unknown>();
   u.kept.set(table, rows.set(id, row));
+}
+
+/** Leaves `undos` to the savepoint around `u`.  Around the outermost transaction there is
+ *  nobody left to use what they put back. */
+function leave(u: Unit, undos: readonly (() => void)[]): void {
+  if (u.holder.within !== undefined) u.holder.undos.push(...undos);
 }
 
 /** `u`, or the transaction that took its place. */
@@ -256,6 +265,10 @@ class Work<out Caller> extends Handed<Caller> {
 
   static hasStored(work: Work<unknown>): boolean {
     return work.#unit.stored.any;
+  }
+
+  static onUndone(work: Work<unknown>, note: () => () => void): void {
+    if (work.#unit.holder.within !== undefined) leave(work.#unit, [note()]);
   }
 
   static keep(work: Work<unknown>, table: string, id: string, row: unknown): void {
@@ -408,6 +421,7 @@ class Work<out Caller> extends Handed<Caller> {
       value = await running;
     } catch (err) {
       if (!begins) outer.holder.spoilt = true;
+      for (const undo of inner.undos.reverse()) undo();
       if (nested) outer.apart.push(...inner.apart);
       else await this.#writeApart(inner.apart, true);
       throw err;
@@ -415,6 +429,7 @@ class Work<out Caller> extends Handed<Caller> {
     if (nested) {
       outer.apart.push(...inner.apart);
       outer.raised.push(...inner.raised);
+      leave(outer, inner.undos);
       for (const [table, rows] of inner.kept) for (const [id, row] of rows) hold(outer, table, id, row);
       return value;
     }
@@ -766,6 +781,12 @@ export const keep = (work: Handed<unknown>, table: string, id: string, row: unkn
 /** What `keep` kept, or undefined. */
 export const kept = (work: Handed<unknown>, table: string, id: string): unknown =>
   Work.kept(own(work), table, id);
+
+/** Asks `note` now what puts a row back in memory, and runs that when the savepoint `work`
+ *  stands in is rolled back.  Outside a savepoint nothing is noted: a failure ends the whole
+ *  transaction, and nobody goes on with the row. */
+export const onUndone = (work: Handed<unknown>, note: () => () => void): void =>
+  Work.onUndone(own(work), note);
 
 /** Whether the transaction of `work` is open.  What a request that only reads finds there
  *  is as old as its snapshot. */

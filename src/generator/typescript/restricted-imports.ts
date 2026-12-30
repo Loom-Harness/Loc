@@ -327,6 +327,12 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },
   {
+    from: kit("work"),
+    names: ["onUndone"],
+    only: ["gateRecords"],
+    why: "only `platform/gate.ts` puts a row back when its savepoint is undone",
+  },
+  {
     // Each puts back what a mask hides, for the viewer it is given.
     from: kit("refusedParams"),
     names: ["refusedTo"],

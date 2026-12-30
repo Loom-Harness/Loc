@@ -32,6 +32,7 @@ import {
   type HandedWork,
   hasStored,
   noteStored,
+  onUndone,
   type Work,
 } from "./work";
 
@@ -345,9 +346,23 @@ export function assertPassed(
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
   if (again) return false;
+  onUndone(work, () => beforeSave(record, row));
   noteStored(work);
   record.takenOn = work;
   return true;
+}
+
+/** What puts `row` back to where it was before a store took it: with its version, its events
+ *  and its mark, so that it can be saved again. */
+function beforeSave(record: RowRecord, row: object): () => void {
+  const undo = undoOf(row);
+  const { passed, behind, takenOn, owner } = record;
+  const storedIn = owner?.stored;
+  return () => {
+    undo();
+    Object.assign(record, { passed, behind, takenOn });
+    if (owner !== undefined) owner.stored = storedIn;
+  };
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every

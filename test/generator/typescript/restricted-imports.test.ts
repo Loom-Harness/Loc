@@ -137,6 +137,10 @@ describe("the table", () => {
       line: 'import { afterwards } from "../platform/work";',
       admits: ["platform/gate.ts"],
     },
+    "only `platform/gate.ts` puts a row back": {
+      line: 'import { onUndone } from "~/platform/work";',
+      admits: ["platform/gate.ts"],
+    },
     "only the by-id cache": {
       line: 'import { onceSettled } from "~/platform/gate";',
       admits: ["platform/cache/by-id-cache.ts"],

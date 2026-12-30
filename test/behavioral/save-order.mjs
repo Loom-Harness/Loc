@@ -16,6 +16,8 @@
 //   tenant    rows changed inside a `with currentTenant` block are written together as
 //             the block's caller: they are stored, and their events are raised, in its
 //             tenant; a row of the caller's own tenant is not found there
+//   caught    a hand-written body catches the failure of two saves: the row that had been
+//             stored is saved again, with its event, and is not taken for a stored one
 //   databases with two databases, two rows of either are written together
 //   apart     a refused workflow whose command to the other database has already
 //             committed says so, and does not say that it can be sent again (drizzle)
@@ -24,7 +26,7 @@
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { startTestIssuer } from "../support/bearer.mjs";
@@ -334,12 +336,77 @@ const checkTwoDatabases = (databaseUrl, persistence) =>
     }
   });
 
+const CAUGHT = `
+system Caught {
+  subdomain S {
+    context Store has handlers {
+      event Paid { purse: Purse id  n: int }
+      aggregate Purse is optimisticallyConcurrent, has crud {
+        name: string
+        bal: int
+        operation put(n: int) { bal := bal + n  emit Paid { purse: id, n: n } }
+      }
+      aggregate Note has crud { n: int }
+      command AddNote { n: int }
+      commandHandler AddNote(c: AddNote) { let note = Note.create(n: c.n) }
+      workflow Book { on(e: Paid) { send AddNote { n: e.n } } }
+      command PayBoth { a: Purse id  b: Purse id }
+      commandHandler PayBoth(c: PayBoth) { let x = Purse.get(c.a)  let y = Purse.get(c.b)  x.put(1)  y.put(1) }
+      command PayOne { a: Purse id  b: Purse id }
+      commandHandler PayOne(c: PayOne): int extern;
+    }
+  }
+  api A has routes(of: S) { route POST "/pay-both" send Store.PayBoth  route POST "/pay-one" send Store.PayOne }
+  storage pg { type: postgres }
+  resource st { for: Store, kind: state, use: pg }
+  deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
+}
+language Domain { term Purse { plural: Purses } term Note { plural: Notes } }
+`;
+
+/** Saves both, catches the failure, and saves the first one alone. */
+const PAY_ONE = `
+import type { PayOneCtx, PayOneRequest, PayOneResult } from "./pay-one-handler-contract";
+import { putPurse } from "./purse.gates";
+export async function payOneImpl(request: PayOneRequest, ctx: PayOneCtx): Promise<PayOneResult> {
+  const { purses } = ctx.repositories;
+  const x = await putPurse(ctx.work, await purses.getById(request.a), 5);
+  const y = await putPurse(ctx.work, await purses.getById(request.b), 5);
+  await purses.saveAll([x, y]).catch(() => undefined);
+  await purses.save(x);
+  return 1;
+}
+`;
+
+export const checkCaught = (databaseUrl, persistence) =>
+  booted(databaseUrl, persistence, CAUGHT, { dir: "d", name: "save_caught", write: (dir) => writeFileSync(join(dir, "store/pay-one-handler-impl.ts"), PAY_ONE) }, async ({ url, post, check, log }) => {
+    const purse = async (name) => idOf(await post("/purses", { name, bal: 0 }));
+    // The first one has the lower id, so it is stored before the second one fails.
+    const [a, b] = [await purse("good"), await purse("bad")];
+    await query(url, `create function store.refuse() returns trigger language plpgsql as $f$ begin
+        if new.name = 'bad' then raise exception 'refused' using errcode = '23505'; end if; return new; end $f$;
+      create trigger refuse before update on store.purses for each row execute function store.refuse()`);
+    const answer = await post("/pay-one", { a, b });
+    const stored = (await query(url, "select name, bal, row_version from store.purses order by name")).map((r) => `${r.name} ${r.bal} v${r.row_version}`).join(", ");
+    // The listener runs after the commit.
+    let n = 0;
+    for (let tries = 0; n === 0 && tries < 100; tries++) {
+      [{ n }] = await query(url, "select count(*)::int as n from store.notes");
+      if (n === 0) await new Promise((r) => setTimeout(r, 100));
+    }
+    check(
+      "caught: a row whose save was undone with the other one's is saved again, with its event",
+      answer.status < 300 && stored === "bad 0 v1, good 5 v2" && n === 1,
+      { answer, stored, notes: n, log: log() },
+    );
+  });
+
 /** Print the checks for both adapters; returns how many failed. */
 export async function reportSaveOrder(databaseUrl) {
   process.stdout.write("\n▶ save-order  [drizzle and mikroorm]\n");
   let failed = 0;
   for (const persistence of ["drizzle", "mikroorm"])
-    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
+    for (const c of [...(await checkSaves(databaseUrl, persistence)), ...(await checkForms(databaseUrl, persistence)), ...(await checkTenantBlock(databaseUrl, persistence)), ...(await checkCaught(databaseUrl, persistence)), ...(await checkTwoDatabases(databaseUrl, persistence))]) {
       if (!c.ok) failed++;
       process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}\n`);
     }
