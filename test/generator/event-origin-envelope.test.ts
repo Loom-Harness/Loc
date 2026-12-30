@@ -148,7 +148,8 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("envelope carries tenantid / causedby; the consumer delivers inside the origin", async () => {
       const ch = get(await gen("node"), "ship_api/host/channels.ts");
       expect(ch).toContain("  tenantid?: string;");
-      expect(ch).toContain("    ...originAttributes(currentEventOrigin()),");
+      expect(ch).toContain("    ...originAttributes(origin),");
+      expect(ch).not.toContain("currentEventOrigin");
       expect(ch).toContain("        const origin = originOf(envelope);");
       expect(ch).toContain(
         "        await runAsEventOrigin(origin, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);",

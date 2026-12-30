@@ -144,6 +144,7 @@ export function renderChannelsModule(
   keepsUnknown = false,
 ): string {
   const topo = topologyOf(bindings);
+  const given = carriesOrigin ? `, origin as ${TT.EventOrigin} | null` : "";
   const sharedCarried = carriedEvents
     .map((e) => e.name)
     .filter((n) => orgless.has(n))
@@ -1074,6 +1075,7 @@ export function renderChannelsModule(
       "function envelopeFor(",
       `  event: ${TT.DomainEvent} & { readonly ${DELIVERY_ENVELOPE.eventIdKey}?: string; readonly ${DELIVERY_ENVELOPE.destinationKey}?: string; readonly ${DELIVERY_ENVELOPE.frameKey}?: boolean },`,
       "  address: string,",
+      ...(carriesOrigin ? [`  origin: ${TT.EventOrigin} | null,`] : []),
       "): EventEnvelope {",
       `  const { type, ${DELIVERY_ENVELOPE.eventIdKey}, ${DELIVERY_ENVELOPE.destinationKey}: _destination, ${DELIVERY_ENVELOPE.frameKey}: _frame, ...fields } = event;`,
       "  const data: Record<string, unknown> = fields;",
@@ -1111,8 +1113,8 @@ export function renderChannelsModule(
       ...(carriesOrigin
         ? [
             sharedCarried.length === 0
-              ? `    ...originAttributes(${T.currentEventOrigin}()),`
-              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(${T.currentEventOrigin}()) : ${T.currentEventOrigin}()),`,
+              ? "    ...originAttributes(origin),"
+              : `    ...originAttributes(${JSON.stringify(sharedCarried)}.includes(type) ? ${T.orglessOrigin}(origin) : origin),`,
           ]
         : []),
       ...(hasKafka
@@ -1209,7 +1211,7 @@ export function renderChannelsModule(
       "      if (destination !== undefined && durableAddress === undefined) return inner.dispatch(event, origin);",
       "      if (durableAddress) {",
       "        if (!opts.fromRelay) return inner.dispatch(event, origin); // outbox captures; relay publishes",
-      "        const envelope = envelopeFor(event, durableAddress);",
+      `        const envelope = envelopeFor(event, durableAddress${given});`,
       "        try {",
       "          await transportForAddress(transports, durableAddress).publish(durableAddress, envelope);",
       "        } catch (err) {",
@@ -1236,7 +1238,7 @@ export function renderChannelsModule(
       "      }",
       "      const address = CHANNEL_ROUTING[event.type];",
       "      if (!address) return inner.dispatch(event, origin);",
-      "      const envelope = envelopeFor(event, address);",
+      `      const envelope = envelopeFor(event, address${given});`,
       "      // An ephemeral channel is at-most-once and runs after the command",
       "      // committed: a broker that is down loses the envelope, never the",
       "      // command's answer.",
