@@ -41,6 +41,8 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/ir/util/renamed-declarations.ts": 2,
   "src/ir/validate/checks/e2e-call-checks.ts": 2,
   "src/ir/validate/checks/hosted-shared-record-checks.ts": 1,
+  // Asks how many contexts declare the registry's name, to spell it in a message.
+  "src/ir/validate/checks/tenancy-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
   "src/platform/hono/shared/adapters/drizzle-persistence.ts": 1,
   "src/platform/hono/shared/adapters/layered-style.ts": 1,
@@ -81,6 +83,8 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/store-checks.ts": 1,
   "src/ir/validate/checks/system-compose-channel-checks.ts": 2,
   "src/ir/validate/checks/target-capability-checks.ts": 1,
+  // Asks how many contexts declare the registry's name, to spell it in a message.
+  "src/ir/validate/checks/tenancy-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
   "src/ir/validate/checks/ui-body-vocabulary-checks.ts": 2,
   "src/ir/validate/checks/ui-checks.ts": 6,
