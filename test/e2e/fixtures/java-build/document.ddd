@@ -25,7 +25,7 @@ system DOC {
   deployable docApi {
     platform: java
     contexts: [Cms]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

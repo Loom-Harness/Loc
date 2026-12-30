@@ -48,7 +48,7 @@ system WorkflowReactions {
   deployable d {
     platform: node
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BankApi
     port: 4000
   }

@@ -40,7 +40,7 @@ system Docs {
       body: Stack { Heading { "Upload", level: 1 }, FileUpload { "Doc", bind: doc } }
     }
   }
-  deployable api { platform: node contexts: [Documents] dataSources: [docState, docFiles] serves: DocsApi port: 3000 }
+  deployable api { platform: node contexts: [Documents] resources: [docState, docFiles] serves: DocsApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `;

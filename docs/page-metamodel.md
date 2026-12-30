@@ -172,7 +172,7 @@ system Acme {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
 
-  deployable api    { platform: dotnet, contexts: [Orders], dataSources: [ordersState], port: 8080, serves: SalesApi }
+  deployable api    { platform: dotnet, contexts: [Orders], resources: [ordersState], port: 8080, serves: SalesApi }
   deployable webApp { platform: web design: shadcn,  targets: api, ui: SalesAdmin { SalesApi: api }, port: 3001 }
 }
 ```
@@ -911,7 +911,7 @@ page OrderDetail(id: Order id) {
 
 It renders the same form as `OperationForm { SalesApi.shipOrder }`. Inside a `QueryView` whose `data`
 is a record of the write's aggregate, the form acts on that record and opens on its current values, as
-`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: !can SalesApi.shipOrder(id: id)` is
+`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: not can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 

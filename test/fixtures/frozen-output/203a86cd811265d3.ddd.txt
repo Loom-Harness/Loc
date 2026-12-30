@@ -53,7 +53,7 @@ system CacheById {
   deployable d {
     platform: python
     contexts: [Catalog]
-    dataSources: [catalogState, catalogCache]
+    resources: [catalogState, catalogCache]
     serves: CatalogApi
     port: 4000
     auth: required

@@ -166,10 +166,10 @@ system DevPlatform {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crud's generic update cannot bypass their `requires`.
-                name: string immutable
+                immutable name: string
                 description: string?
                 visibility: Visibility
-                active: bool immutable
+                immutable active: bool
                 sequence: int
                 externalId: guid?
                 tags: string[]?
@@ -392,7 +392,7 @@ system DevPlatform {
                 // free of lineage keys.  The `provenanced` modifier is demonstrated
                 // in examples/provenance.ddd.
                 // `immutable`: only the gated `promote` moves it after creation.
-                total: int immutable
+                immutable total: int
                 cost: money? check costCannotBeNegative: cost == null or cost >= 0
                 startedAt: datetime
 
@@ -446,7 +446,7 @@ system DevPlatform {
                   check handleMustBeThreeToThirtyTwoCharacters: handle.length >= 3 and handle.length <= 32
                 // SensitivityClause — PII tagging on a field, redacted on the
                 // wire for every caller but an admin (`mask unless`).
-                email: string sensitive(pii) of this
+                email: string sensitive(pii)
                   check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") and email.length <= 120
                   mask unless currentUser.role == admin
                 level: int check levelMustBeBetweenOneAndTen: level >= 1 and level <= 10
@@ -570,7 +570,7 @@ system DevPlatform {
     deployable api {
         platform: python
         contexts: [Catalog, Builds, People]
-        dataSources: [catalogState, buildsState, peopleState, catalogCache]
+        resources: [catalogState, buildsState, peopleState, catalogCache]
         serves: [ProjectsApi, DeliveryApi, AccountsApi]
         port: 3000
         auth: required

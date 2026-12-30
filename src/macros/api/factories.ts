@@ -342,9 +342,8 @@ export function field(
     provenanced?: boolean;
     access?: FieldAccess;
     default?: Expression;
-    /** `sensitive(<tags…>) of <subject>`: the classification tags, and the
-     *  reference that names whose data it is, or `this` for the row itself. */
-    sensitive?: { readonly tags: readonly string[]; readonly of: string };
+    /** `sensitive(<tags…>)`: the classification tags. */
+    sensitive?: readonly string[];
     /** The `mask unless <expr>` read mask. */
     maskUnless?: Expression;
   } = {},
@@ -354,8 +353,7 @@ export function field(
     ? tag(
         mkAst<SensitivityClause>({
           $type: "SensitivityClause",
-          tags: [...opts.sensitive.tags],
-          subject: opts.sensitive.of,
+          tags: [...opts.sensitive],
         }),
         origin,
       )
@@ -434,6 +432,7 @@ export function operation(
       limits: [],
       body,
       private: opts.private ?? false,
+      internal: false,
       extern: opts.extern ?? false,
     }),
     origin,
@@ -473,6 +472,7 @@ export function create(
       // `CallableSigModifiers` fragment at every site), so a macro-built node
       // states the whole set explicitly, at the defaults it already had.
       private: false,
+      internal: false,
       extern: false,
     }),
     origin,
@@ -509,6 +509,7 @@ export function destroy(
       limits: [],
       body,
       private: false,
+      internal: false,
       extern: false,
     }),
     origin,
@@ -904,6 +905,7 @@ export function commandHandler(
       $type: "CommandHandler",
       name,
       private: false,
+      internal: false,
       extern: false,
       params,
       gates: split.gates,
@@ -943,6 +945,7 @@ export function queryHandler(
       $type: "QueryHandler",
       name,
       private: false,
+      internal: false,
       extern: false,
       params,
       gates: split.gates,
@@ -1672,7 +1675,7 @@ export function declaredProperties(target: Aggregate): readonly Property[] {
  *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
- * `slug: string immutable` is excluded by (2) alone; a macro-added
+ * `immutable slug: string` is excluded by (2) alone; a macro-added
  * `createdAt: datetime` is excluded by (1) regardless of whether the
  * macro thought to set `access: "managed"`.
  *
@@ -1853,11 +1856,11 @@ export function workflowsIn(
 // AST nodes (`UnaryExpr`, `NameRef`, etc.) that the IR layer
 // lowers through `lowerExpr` after the linker runs.
 
-/** Boolean negation: `!operand`.  Builds a `UnaryExpr` matching
- * the grammar's `(op='!' | op='-') operand=Expression` shape. */
+/** Boolean negation: `not operand`.  Builds a `UnaryExpr` matching
+ * the grammar's `(op='not' | op='-') operand=Expression` shape. */
 export function not(operand: Expression): UnaryExpr {
   const origin = currentOrigin();
-  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "!", operand }), origin);
+  const u: UnaryExpr = tag(mkUnaryExpr({ $type: "UnaryExpr", op: "not", operand }), origin);
   setContainer(operand, u, "operand");
   return u;
 }
@@ -2428,6 +2431,7 @@ export function workflowCreate(
       limits: [],
       body,
       private: false,
+      internal: false,
       extern: false,
       ...(opts.correlation ? { correlation: opts.correlation } : {}),
     }),
@@ -2458,6 +2462,7 @@ export function workflowOn(name: string, event: string, rawBody: Statement[]): O
       limits: [],
       body: split.body,
       private: false,
+      internal: false,
       extern: false,
     }),
     origin,

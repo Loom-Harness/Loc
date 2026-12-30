@@ -46,7 +46,7 @@ system TypedLits {
   api A has routes(of: D)
   storage db { type: postgres }
   resource st { for: Fulfilment, kind: state, use: db }
-  deployable honoApi   { platform: node   contexts: [Fulfilment] dataSources: [st] serves: A port: 3000 }
+  deployable honoApi   { platform: node   contexts: [Fulfilment] resources: [st] serves: A port: 3000 }
 }
 `;
 

@@ -223,7 +223,7 @@ system FindShadow {
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
   api WorkApi has routes(of: Ops)
-  deployable honoApi { platform: node contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
+  deployable honoApi { platform: node contexts: [Work] resources: [workState] serves: WorkApi port: 3000 }
 }
 
 language Domain { term WorkOrder { plural: WorkOrders } }
@@ -260,7 +260,7 @@ system IdShadow {
   storage pg { type: postgres }
   resource workState { for: Work, kind: state, use: pg }
   api WorkApi has routes(of: Ops)
-  deployable honoApi    { platform: node   contexts: [Work] dataSources: [workState] serves: WorkApi port: 3000 }
+  deployable honoApi    { platform: node   contexts: [Work] resources: [workState] serves: WorkApi port: 3000 }
 }
 
 language Domain { term WorkOrder { plural: WorkOrders } }

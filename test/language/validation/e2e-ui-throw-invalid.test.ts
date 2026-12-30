@@ -46,7 +46,7 @@ const system = (target: string, body: string): string => `
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
 
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: TechApi }
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: TechApi }
     deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { TechApi: api }, port: 3001 }
 
     test e2e "probe" against ${target} {
@@ -80,7 +80,7 @@ const fullstack = (body: string): string => `
       platform: elixir
       design: coreComponents
       contexts: [C]
-      dataSources: [cState]
+      resources: [cState]
       ui: WebApp { TechApi: app }
       port: 4000
       serves: TechApi

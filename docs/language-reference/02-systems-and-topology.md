@@ -99,7 +99,7 @@ No generated tab on its own — what this chapter shows is how a context is *shi
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign enum, value object, id or event may share its name with one the context has itself ([Two declarations of one name](#two-declarations-of-one-name)). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign enum, value object, id or event may share its name with one the context has itself ([Two declarations of one name](#two-declarations-of-one-name)). The aggregate an `exists` quantifies takes either spelling: bare, it is the enclosing context's own or the one context's that declares it, and two in other contexts are refused (`loom.ambiguous-name`). At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
@@ -167,7 +167,7 @@ deployable api { platform: node  contexts: [Billing, Sales]  … }
 
 - **A union's tag is the declared name.** `Billing.Total or string` answers `{ "type": "Total", … }` whatever the type is called in the code, and an event-sourced stream stores `Placed`. A union that would hold two members of one declared name is refused, naming both (`loom.union-duplicate-variant`).
 - **The prefixed name must be free.** Where `SalesKind` is declared too, the model is refused (`loom.foreign-name-clash`).
-- **An aggregate, workflow, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
+- **An aggregate, workflow, projection, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
 - **Only node and React tell them apart.** A frozen target refuses the model (`loom.target-frozen-unsupported`).
 
 **A durable event is always stored as `<Context>.<Event>`**, with or without a second one of its name: that is the `type` of its outbox row and of its dead letter, and a listener's `destination` and its claim name the event the same way (`Sales/fold/Deals.Sales.Placed`). So no stored row changes its meaning when a context, an event or a listener is added or removed, and two versions of the app may run side by side during a deploy.
@@ -205,6 +205,8 @@ A frontend is generated against one backend and knows the types of the contexts 
 | a bare name two contexts declare | `loom.ambiguous-ui-type` in a type, `loom.ambiguous-value-object` in a builder; the message lists the spellings |
 | two enums or value objects of one name, `Seats.Place` and `Shelves.Place` | legal; the frontend gives them the names of its backend |
 | two records, aggregates or projections of one name | `loom.foreign-name-clash`. Both would have that name in the frontend, so rename one |
+
+A claim of `user { }`, and an aggregate a `tenancy using` block names, stand outside every context too. A bare name two contexts declare is refused there (`loom.ambiguous-name`), and the message lists the spellings: `user { tenantId: Directory.Org id }`.
 
 A component declared at the root is generated into every frontend, so its types are checked against each of them. An `X id` is a string in a frontend and may name any context's aggregate.
 
@@ -274,23 +276,23 @@ error loom.foreign-internal-declaration: Shipping uses 'Orders.Stage', which is 
 Deployable:
   'deployable' name=LooseName '{'
     'platform' ':' Platform ('{' realization-axes '}')?
-    ( contexts: [...] | dataSources: [...] | channels: [...] | gathers: [...] | targets: Deployable
+    ( contexts: [...] | resources: [...] | channels: [...] | gathers: [...] | targets: Deployable
     | serves: Api, ... | ui: Ui | ui: Ui { Param: Deployable, ... } | hosts: [Ui...]
     | port: INT | auth: required|ui | design: DesignPack | favicon: STRING )*
   '}'
 ```
 
-A `deployable` is one shippable project. `platform:` is the lead clause; every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `dataSources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui except `flutter`, `loom.design-required`). One frontend or fullstack deployable may serve several uis with `hosts: [Web, Admin]`, and a subdomain's contexts may be inherited by any number of frontends. `port:` is the *host* port published in compose, from 1 to 65535 (`loom.deployable-port-range`); the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` names the icon the app's page links to.  A clause on a deployable that has no use for it is `loom.deployable-clause-misplaced`: `design:` and `favicon:` where no ui is rendered, and `contexts:`, `origins:` and `auth: required` on a frontend.
+A `deployable` is one shippable project. `platform:` is the lead clause; every other clause is **order-independent**. A backend deployable lists the `contexts:` it hosts, the `resources:` binding those contexts to physical storage (plus `channels:` for broker-transported events — [Channels](14-apis-storage-resources-channels.md#channel--channelsource)), and the `serves:` api contracts it exposes. `serves:` is required on a backend deployable (`loom.serves-required`); one that serves no api (a consumer or listener) writes `serves: none`. A frontend deployable `targets:` a backend (inheriting its module set), mounts a `ui:`, and names its `design:` pack (required on every deployable that renders a ui except `flutter`, `loom.design-required`). One frontend or fullstack deployable may serve several uis with `hosts: [Web, Admin]`, and a subdomain's contexts may be inherited by any number of frontends. `port:` is the *host* port published in compose, from 1 to 65535 (`loom.deployable-port-range`); the container's internal port is the platform default. A project run natively — `npm run dev`, `dotnet run`, `gradle bootRun`, `mix phx.server`, `ng serve` — listens on its `port:` too (a `PORT` env overrides it on the node, vite and Phoenix projects), and a frontend's dev server proxies `/api` to its target backend's `port:`. `auth: required` (backend) / `auth: ui` (frontend) opts into the OIDC layer ([Auth](17-auth.md)); `favicon:` names the icon the app's page links to.  A clause on a deployable that has no use for it is `loom.deployable-clause-misplaced`: `design:` and `favicon:` where no ui is rendered, and `contexts:`, `origins:` and `auth: required` on a frontend.
 
 A context belongs to exactly one backend deployable: its tables, its migrations and its rows live in that deployable's database. A second backend listing the same context in `contexts:` is refused (`loom.deployable-shares-context`); another deployable reads the context through its api or receives its events.
 
-`dataSources:` is the explicit list of resource bindings the deployable wires: a hosted aggregate with no listed binding of the kind it needs is `loom.datasource-binding-missing`. A deployable serves one tenancy: hosting contexts of two is `loom.tenancy-deployable-several`, while a context of a subdomain without a tenancy may be hosted by any. In the generated project each context is one folder beside the shared `host/`, `platform/` and `kernel/`, so a context with one of those names is refused (`loom.reserved-context-name`).
+`resources:` is the explicit list of resource bindings the deployable wires: a hosted aggregate with no listed binding of the kind it needs is `loom.resource-binding-missing`. A deployable serves one tenancy: hosting contexts of two is `loom.tenancy-deployable-several`, while a context of a subdomain without a tenancy may be hosted by any. In the generated project each context is one folder beside the shared `host/`, `platform/` and `kernel/`, so a context with one of those names is refused (`loom.reserved-context-name`).
 
 ```ddd
 deployable apiNode {
   platform: node
   contexts: [Orders]
-  dataSources: [ordersState]
+  resources: [ordersState]
   serves: OrdersApi
   port: 3001
 }
@@ -702,7 +704,7 @@ A gateway hosts nothing of its own — no context, ui, api or database. The vali
 |---|---|
 | `gathers:` appears only on a `gateway` deployable | `loom.gateway-gathers-misplaced` |
 | a gateway gathers at least one deployable | `loom.gateway-gathers-missing` |
-| a gateway declares no `contexts:`, `dataSources:`, `channels:`, `serves:`, `ui:` or `hosts:` | `loom.gateway-clause-invalid` |
+| a gateway declares no `contexts:`, `resources:`, `channels:`, `serves:`, `ui:` or `hosts:` | `loom.gateway-clause-invalid` |
 | a path starts with `/`, ends in `/` only when it is the root `/`, is made of plain segments (letters, digits, `-`, `_`, `.`, `~`; never empty, `.` or `..`), and stays out of `/api` and `/_gateway`, which the gateway keeps for the backend and for itself | `loom.gateway-path-invalid` |
 | no two parts share a path (`/` and `/ops` coexist: only an exact duplicate is refused) | `loom.gateway-path-duplicate` |
 | no part is listed twice | `loom.gateway-part-duplicate` |

@@ -177,7 +177,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/platform/hono/shared/workflow/instances.ts": {
     "wf.name": "route segment",
   },
-  "src/system/datasources.ts": {
+  "src/system/resources.ts": {
     "ds.contextName": "schema",
   },
   "src/system/migration-chain.ts": {

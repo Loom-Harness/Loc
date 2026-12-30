@@ -49,7 +49,7 @@ system WF {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: CApi
     port: 4000
   }

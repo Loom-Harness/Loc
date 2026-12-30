@@ -28,7 +28,7 @@ const SOURCE = `system S {
   api DeskApi has routes(of: M) { route POST "/ship-by-hand" send Desk.ShipByHand }
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Desk]  dataSources: [deskState]  serves: DeskApi  port: 4000 }
+  deployable d { platform: node  contexts: [Desk]  resources: [deskState]  serves: DeskApi  port: 4000 }
 }
 `;
 const HANDLER = "desk/ship-by-hand-handler-impl.ts";

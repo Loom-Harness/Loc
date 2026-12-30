@@ -35,7 +35,7 @@ system ES {
   deployable esApi {
     platform: java
     contexts: [Accounts]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

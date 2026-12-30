@@ -56,7 +56,7 @@ system VoXCtx {
   deployable api {
     platform: node
     contexts: [Owner, Consumer]
-    dataSources: [s1, s2]
+    resources: [s1, s2]
     port: 3000
     serves: none
 }
@@ -157,7 +157,7 @@ system EnumXCtx {
   deployable api {
     platform: node
     contexts: [Owner, Consumer]
-    dataSources: [s1, s2]
+    resources: [s1, s2]
     port: 3000
     serves: none
 }

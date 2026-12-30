@@ -31,7 +31,7 @@ system L {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

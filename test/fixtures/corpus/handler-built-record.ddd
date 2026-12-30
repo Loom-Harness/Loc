@@ -33,7 +33,7 @@ system HandlerBuiltRecord {
   deployable d {
     platform: __PLATFORM__
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
   }

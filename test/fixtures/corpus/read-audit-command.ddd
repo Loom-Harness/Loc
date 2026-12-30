@@ -52,7 +52,7 @@ system ReadAuditCommand {
   deployable d {
     platform: __PLATFORM__
     contexts: [Vault]
-    dataSources: [state]
+    resources: [state]
     serves: VaultApi
     port: 4000
     auth: required

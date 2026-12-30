@@ -41,10 +41,10 @@ system Poly {
   resource yardState  { for: Yard,  kind: state, use: pg }
   resource fleet      { for: Yard,  kind: api,   use: FleetApi }
   deployable fleetSvc {
-    platform: node contexts: [Fleet] dataSources: [fleetState] serves: FleetApi port: 4000
+    platform: node contexts: [Fleet] resources: [fleetState] serves: FleetApi port: 4000
   }
   deployable yardSvc {
-    platform: ${platformSource(caller)} contexts: [Yard] dataSources: [yardState, fleet] port: 4001
+    platform: ${platformSource(caller)} contexts: [Yard] resources: [yardState, fleet] port: 4001
   serves: none
   }
 }

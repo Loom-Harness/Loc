@@ -85,7 +85,7 @@ ${uiBody}
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
+  deployable api { platform: node contexts: [Sales] serves: SalesApi resources: [salesState] port: 3000 }
   deployable web { platform: ${platform}${designClauseFor(frontend)} targets: api ui: WebApp port: 3005 }
 }`);
 };
@@ -436,7 +436,7 @@ system Helpdesk {
   api SupportApi has routes(of: Support)
   storage primary { type: postgres }
   resource st { for: Tickets, kind: state, use: primary }
-  deployable api { platform: node contexts: [Tickets] serves: SupportApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Tickets] serves: SupportApi resources: [st] port: 8080 auth: required }
   ui WebApp {
     framework: flutter
 ${uiBody}

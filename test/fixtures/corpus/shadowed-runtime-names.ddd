@@ -82,7 +82,7 @@ system ShadowedRuntimeNames {
   deployable d {
     platform: __PLATFORM__
     contexts: [Names]
-    dataSources: [namesState]
+    resources: [namesState]
     serves: NamesApi
     port: 4000
     auth: required

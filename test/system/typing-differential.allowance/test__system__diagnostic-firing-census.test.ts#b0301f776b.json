@@ -1,4 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#b0301f776b :: nobody-knows": {"n": 1, "why": "the firing fixture of loom.unresolved-type: a member a `use` handle does not have, which is the subject"},
-  "test/system/diagnostic-firing-census.test.ts#b0301f776b :: unknown{unresolved-member}": {"n": 1, "why": "the firing fixture of loom.unresolved-type: a member a `use` handle does not have, which is the subject"}
-}

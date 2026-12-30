@@ -10,6 +10,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-resource-kind": "14-apis-storage-resources-channels.md#resource",
   "loom.removed-resource-knob": "14-apis-storage-resources-channels.md#resource",
   "loom.removed-union-bar": "09-payloads-and-unions.md#named-union--payload-foo--a-or-b",
+  "loom.removed-operator-symbol": "05-expressions.md#precedence--associativity",
   "loom.removed-repository": "10-repositories-and-queries.md#reads-go-through-the-aggregate",
   "loom.removed-valueobject": "03-domain-modeling.md#valueobject",
   "loom.removed-backfill-equals": "../migrations.md#data-migrations-m-t23",
@@ -30,6 +31,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.removed-auditable": "../capabilities.md#built-in-capabilities",
   "loom.removed-versioned": "../capabilities.md#built-in-capabilities",
   "loom.removed-extern-last": "21-externs.md#extern-commandhandler--queryhandler",
+  "loom.removed-sensitive-of": "17-auth.md#sensitive--field-tagging",
   "loom.removed-route-arrow":
     "14-apis-storage-resources-channels.md#route--the-explicit-transport-binding",
   "loom.removed-scaffold": "../scaffold-macros.md#the-page-macros-pagesof-api-and-home",

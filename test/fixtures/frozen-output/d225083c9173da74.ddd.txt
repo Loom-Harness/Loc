@@ -18,7 +18,7 @@ system FU {
   storage files { type: localDisk }
   resource obj { for: Shop, kind: objectStore, use: files }
   resource st { for: Shop, kind: state, use: db }
-  deployable api1 { platform: node contexts: [Shop] dataSources: [st, obj] serves: ShopApi port: 8081 }
+  deployable api1 { platform: node contexts: [Shop] resources: [st, obj] serves: ShopApi port: 8081 }
   deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
 

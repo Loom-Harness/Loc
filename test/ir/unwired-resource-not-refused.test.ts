@@ -5,7 +5,7 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { parseString } from "../_helpers/parse.js";
 
 // A capability refusal is about what a deployable wires.  A resource on a hosted
-// context that the deployable does not list in `dataSources:` refuses nothing.
+// context that the deployable does not list in `resources:` refuses nothing.
 
 const src = (listed: string) => `
   system S {
@@ -15,7 +15,7 @@ const src = (listed: string) => `
     resource st { for: C, kind: state, use: pg }
     resource ev { for: C, kind: eventLog, use: kf }
     api A has routes(of: M)
-    deployable d { platform: node, contexts: [C], dataSources: [${listed}], serves: A, port: 3000 }
+    deployable d { platform: node, contexts: [C], resources: [${listed}], serves: A, port: 3000 }
   }
 `;
 

@@ -28,7 +28,7 @@ system AppendOnlyLedger {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BooksApi
     port: 4000
   }

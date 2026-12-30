@@ -22,7 +22,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Sales]
-    dataSources: [salesState, salesFiles, salesJobs, salesApi]
+    resources: [salesState, salesFiles, salesJobs, salesApi]
     port: 3000
     serves: none
 }
@@ -66,7 +66,7 @@ system Sys {
   subdomain Sales { context Sales has handlers { aggregate Order is optimisticallyConcurrent { name: string } } }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none
+  deployable api { platform: node, contexts: [Sales], resources: [salesState], port: 3000, serves: none
 }
 }
 `;

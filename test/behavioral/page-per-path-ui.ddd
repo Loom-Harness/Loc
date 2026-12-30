@@ -47,7 +47,7 @@ system PagePerPath {
   }
   storage primary { type: postgres }
   resource billingState { for: Billing, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi, port: 3000 }
+  deployable api { platform: node, contexts: [Billing], resources: [billingState], serves: BillingApi, port: 3000 }
   deployable web { platform: web, targets: api, ui: WebApp { BillingApi: api }, port: 3001, design: shadcn }
 }
 

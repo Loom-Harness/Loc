@@ -40,7 +40,7 @@ system P {
       body: Stack { Text { match { rows.isLoading => "…"  else => "ready" } } }
     }
   }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable d { platform: node contexts: [Orders] resources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }
 }
 `;

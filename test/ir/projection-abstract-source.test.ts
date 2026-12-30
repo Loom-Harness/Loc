@@ -27,7 +27,7 @@ system R {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, inheritanceUsing: { Unit: sharedTable, Home: sharedTable, Lonely: sharedTable } }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 4000 }
 }`;
   const { model } = await parseString(source, { validate: false });
   return validateLoomModel(enrichLoomModel(lowerModel(model)))

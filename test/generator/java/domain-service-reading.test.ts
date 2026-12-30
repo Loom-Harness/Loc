@@ -62,7 +62,7 @@ system Banking {
   deployable api {
     platform: java
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     port: 8080
     serves: none
 }

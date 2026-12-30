@@ -74,7 +74,7 @@ system ClaimIntake {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Claims]
-    dataSources: [claimsState]
+    resources: [claimsState]
     serves: ClaimsApi
     port: 4000
   }

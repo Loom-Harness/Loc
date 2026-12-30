@@ -25,7 +25,7 @@ system Billing {
     platform: elixir
     design: coreComponents
     contexts: [Invoicing]
-    dataSources: [invoicingState]
+    resources: [invoicingState]
     serves: InvoicingApi
     port: 4000
   }

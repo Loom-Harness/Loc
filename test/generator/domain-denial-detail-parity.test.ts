@@ -72,7 +72,7 @@ system Denials {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
     auth: required
@@ -219,7 +219,7 @@ system Denials2 {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
   }
@@ -288,7 +288,7 @@ system Denials3 {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
   }

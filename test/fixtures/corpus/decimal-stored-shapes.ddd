@@ -110,7 +110,7 @@ system DecimalStoredShapes {
   deployable d {
     platform: __PLATFORM__
     contexts: [Work]
-    dataSources: [state, log]
+    resources: [state, log]
     serves: WorkApi
     port: 4000
   }

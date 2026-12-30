@@ -67,6 +67,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { entryResult } from "../../../ir/util/entry-result.js";
 import { requestRecordFor } from "../../../ir/util/handler-contracts.js";
+import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { wholeRecord } from "../../../ir/util/request-record.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { errorLadderUse } from "./error-ladder.js";
@@ -96,6 +97,14 @@ export interface ExplicitRouter {
   readonly fn: string;
   readonly round: number;
 }
+
+/** What the records of `contexts` may name: their own declarations, then those of
+ *  contexts hosted elsewhere. */
+const inScope = <T>(
+  contexts: readonly EnrichedBoundedContextIR[],
+  own: (c: EnrichedBoundedContextIR) => readonly T[],
+  pool: (c: EnrichedBoundedContextIR) => readonly T[],
+): T[] => [...contexts.flatMap(own), ...contexts.flatMap(pool)];
 
 /** Build the per-api router file (`http/<api>-routes.ts`) for an api whose
  *  `route` list resolves to at least one hosted handler.  Returns `undefined`
@@ -230,8 +239,8 @@ export function buildExplicitRoutesFile(
     tsImportSlot(barrel("value-objects")),
     tsImportSlot(barrel("services")),
     "",
-    tsDeclSlot(enumSchemaDecls(contexts.flatMap((c) => c.enums))),
-    tsDeclSlot(valueObjectSchemaDecls(contexts.flatMap((c) => c.valueObjects))),
+    tsDeclSlot(enumSchemaDecls(inScope(contexts, (c) => c.enums, enumPool))),
+    tsDeclSlot(valueObjectSchemaDecls(inScope(contexts, (c) => c.valueObjects, valueObjectPool))),
     tsDeclSlot([PROVENANCE_LINEAGE_DECL, ...offered.values(), ...pages.values()]),
     "",
     ...body,

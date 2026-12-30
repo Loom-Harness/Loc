@@ -97,7 +97,7 @@ system DatetimeWire {
   deployable d {
     platform: __PLATFORM__
     contexts: [Booking]
-    dataSources: [bookingState]
+    resources: [bookingState]
     serves: BookingApi
     port: 4000
   }

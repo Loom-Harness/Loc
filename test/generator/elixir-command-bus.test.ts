@@ -37,7 +37,7 @@ const SOURCE = `system Shop {
     platform: elixir
     design: coreComponents
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     port: 4000
     serves: none
 }

@@ -40,7 +40,7 @@ const SRC = (persistence: string) => `
     api A has routes(of: C)
     storage pg { type: postgres }
     resource sagaState { for: C, kind: state, use: pg }
-    deployable d { platform: node${persistence}  contexts: [C]  dataSources: [sagaState]  serves: A  port: 4000 }
+    deployable d { platform: node${persistence}  contexts: [C]  resources: [sagaState]  serves: A  port: 4000 }
   }
 `;
 

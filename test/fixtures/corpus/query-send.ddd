@@ -129,7 +129,7 @@ system QuerySend {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, Catalog]
-    dataSources: [salesState, catalogState]
+    resources: [salesState, catalogState]
     serves: ShopApi
     port: 4000
     auth: required

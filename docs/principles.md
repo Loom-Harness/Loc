@@ -36,7 +36,7 @@ Names follow one rule: a declaration of another context is written qualified (`D
 
 ```text
 page Detail(id: Customer id) { route: "/customers/:id"  body: … }
-deployable api { platform: node  contexts: [Billing]  dataSources: [st]  serves: BillingApi }
+deployable api { platform: node  contexts: [Billing]  resources: [st]  serves: BillingApi }
 ```
 
 ## 4. Refuse rather than invent

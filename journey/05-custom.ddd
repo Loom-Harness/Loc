@@ -37,7 +37,7 @@ system Todo {
       aggregate Task is optimisticallyConcurrent, has crud {
         project: Project id
         title: string
-        status: Status immutable
+        immutable status: Status
         priority: Priority
 
         invariant title.length > 0
@@ -218,7 +218,7 @@ system Todo {
   deployable api {
     platform: node,
     contexts: [Work],
-    dataSources: [appState],
+    resources: [appState],
     serves: WorkApi,
     port: 3000
   }

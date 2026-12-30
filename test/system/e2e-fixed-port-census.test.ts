@@ -10,7 +10,9 @@
 // Two shapes count as a fixed port:
 //   - a docker publication with a literal host side: `-p 5432:5432`;
 //   - a port constant bound to a literal: `const PG_PORT = 55450;`
-//     (4–5 digits, so a container-internal `443` is not one).
+//     (4–5 digits, so a container-internal `443` is not one); under
+//     `test/multi-backend`, which publishes containers, also one that falls
+//     back to a literal: `Number(process.env.PG_PORT ?? 55450)`.
 // A port spelled inside a `.ddd` fixture (`port: 3000`) is the deployable's own
 // listen port inside its container and is not a host binding.
 //
@@ -24,7 +26,7 @@ import { describe, expect, it } from "vitest";
 import { expectReach } from "../_helpers/census-reach.js";
 import { fenceProblem } from "../_helpers/live-fences.js";
 
-const ROOTS = ["test/e2e", "test/behavioral"];
+const ROOTS = ["test/e2e", "test/behavioral", "test/multi-backend"];
 const MAX_DEFERRAL_DAYS = 180;
 
 type Waiver = { deferred: string; reviewUntil: string; blockedBy: string };
@@ -56,6 +58,11 @@ const WAIVERS: Record<string, Waiver> = {
 
 const PUBLISH = /-p [0-9]+:[0-9]+/;
 const CONSTANT = /\bconst [A-Za-z_]*(?:port|PORT|Port)[A-Za-z_]* = [0-9]{4,5};/;
+const FALLBACK =
+  /\bconst [A-Za-z_]*(?:port|PORT|Port)[A-Za-z_]* = Number\(process\.env\.\w+ \?\? "?[0-9]{4,5}"?\);/;
+/** Where a fallback counts.  A behavioural runner boots one app and reads its port
+ *  from the environment. */
+const NO_FALLBACK = "test/multi-backend/";
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -70,7 +77,10 @@ function fixedPortSites(sources: { path: string; text: string }[]): string[] {
   return sources.flatMap(({ path, text }) =>
     text
       .split("\n")
-      .filter((l) => PUBLISH.test(l) || CONSTANT.test(l))
+      .filter(
+        (l) =>
+          PUBLISH.test(l) || CONSTANT.test(l) || (path.startsWith(NO_FALLBACK) && FALLBACK.test(l)),
+      )
       .map((l) => `${path}: ${l.trim()}`),
   );
 }
@@ -130,5 +140,7 @@ describe("e2e fixed-port census", () => {
       "x.ts: const PG_PORT = 55450;",
       "x.ts: `docker run -p 5432:5432 postgres`,",
     ]);
+    const fallback = "const REDIS_PORT = Number(process.env.REDIS_PORT ?? 56379);";
+    expect(fixedPortSites([{ path: `${NO_FALLBACK}x.mjs`, text: fallback }])).toHaveLength(1);
   });
 });

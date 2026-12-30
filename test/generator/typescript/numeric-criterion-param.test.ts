@@ -46,7 +46,7 @@ system Market {
   }
   storage primary { type: postgres }
   resource storeState { for: Store, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Store], dataSources: [storeState], serves: StoreApi, port: 3000 }
+  deployable api { platform: node, contexts: [Store], resources: [storeState], serves: StoreApi, port: 3000 }
 }
 `;
 

@@ -143,7 +143,6 @@ import { findVerb, type ResourceVerbDef } from "../resource-verbs.js";
 import { pagedReturn } from "../stdlib/generics.js";
 import { variantTag } from "../stdlib/unions.js";
 import type {
-  BinOp,
   CallTarget,
   DataSourceKind,
   ExprIR,
@@ -161,6 +160,7 @@ import { gateRungs, type RequiresStmtIR } from "../util/op-gates.js";
 import { snapshotIdFor } from "../util/prov-id.js";
 import { rebindThis } from "../util/rebind-this.js";
 import type { RouteOperation } from "../util/route-operations.js";
+import { irOperator } from "../util/source-operator.js";
 import { UNRESOLVED_LAMBDA_PARAM_SHAPE } from "../util/unresolved-lambda-param.js";
 import { enumArms } from "./lower-enum-match.js";
 import {
@@ -196,6 +196,7 @@ import {
   SERVED_TYPE,
   USER_SHAPE_NAME,
   withLocal,
+  writtenIn,
 } from "./lower-types.js";
 import { originFor } from "./origin.js";
 import { matchRepoRead } from "./repo-read.js";
@@ -335,7 +336,7 @@ function lowerBinaryChain(chain: BinaryChain, env: Env): ExprIR {
     // counterpart, and `lowerCoalesceChain` above has already claimed every
     // chain that carries it (the band is homogeneous), so nothing reaching this
     // fold can be `??`.
-    const op = chain.ops[i]! as BinOp;
+    const op = irOperator(chain.ops[i]!);
     const rhsExpr = chain.rest[i]!;
     const fold = folds[i];
     let accType = fold ? irType(fold.left, contextAround(chain, env)) : passType(chain.head, env);
@@ -1960,10 +1961,13 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     return expr.exposed ? { kind: "paren", inner, exposed: true } : { kind: "paren", inner };
   }
   if (isUnaryExpr(expr)) {
+    const operand = lowerExpr(expr.operand, env);
+    if (expr.op === "-") return { kind: "unary", op: "-", operand };
+    // `not a == b` negates the comparison; every target's own `!` binds tighter.
     return {
       kind: "unary",
-      op: expr.op as "-" | "!",
-      operand: lowerExpr(expr.operand, env),
+      op: "!",
+      operand: isBinaryChain(expr.operand) ? { kind: "paren", inner: operand } : operand,
     };
   }
   if (isBinaryChain(expr)) {
@@ -2012,8 +2016,11 @@ function lowerExprInner(expr: Expression | undefined, env: Env): ExprIR {
     // `exists <Agg> as s where p` — `s` binds one row of `<Agg>` (a `row`
     // local, so `s.field` lowers to an ordinary typed `member`); the enclosing
     // row stays `this`, so bare names keep resolving against the owner.
-    const aggregate = expr.aggregate?.ref?.name ?? expr.aggregate?.$refText ?? "";
-    const from = foreignContextOf(expr.aggregate?.ref, env.ctx);
+    // A macro writes an unlinked reference, which its text resolves.
+    const written = expr.aggregate?.$refText ?? "";
+    const row = expr.aggregate?.ref ?? findEntityByName(...writtenIn(env, written));
+    const aggregate = row?.name ?? written;
+    const from = foreignContextOf(row, env.ctx);
     const inner = withLocal(env, expr.binding, "row", {
       kind: "entity",
       name: aggregate,
@@ -3510,7 +3517,13 @@ export function thisDataRef(name: string, env: Env): ExprIR | undefined {
  *  tenancy the read is refused, and any type does. */
 function tenantType(at: AstNode | undefined): TypeIR {
   const registry = at && tenantRegistryAt(at);
-  return registry ? { kind: "id", targetName: registry } : { kind: "primitive", name: "string" };
+  if (!registry) return { kind: "primitive", name: "string" };
+  const here = AstUtils.getContainerOfType(at, isBoundedContext)?.name;
+  return {
+    kind: "id",
+    targetName: registry.name,
+    ...(registry.context === here ? {} : { context: registry.context }),
+  };
 }
 
 export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {

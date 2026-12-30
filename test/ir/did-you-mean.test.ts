@@ -56,7 +56,7 @@ system S {
   ${s.ui ?? ""}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg ${s.resource ?? ""} }
-  deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
   ${s.test ? `test e2e "t" against d { ${s.test} }` : ""}
 }
 language Domain { term Order { plural: Orders } term Fulfillment { plural: Fulfillments } }

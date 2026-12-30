@@ -70,7 +70,7 @@ system BootSmoke {
   deployable api {
     platform: node
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     channels: [listingsBus]
     serves: SalesApi
     port: 3000

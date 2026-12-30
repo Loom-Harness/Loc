@@ -57,7 +57,7 @@ system NullSafeFilters {
   deployable d {
     platform: python
     contexts: [Tickets]
-    dataSources: [ticketsState]
+    resources: [ticketsState]
     serves: TicketsApi
     port: 4000
   }

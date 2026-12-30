@@ -59,7 +59,7 @@ system Roster {
     platform: elixir
     design: coreComponents
     contexts: [Roster]
-    dataSources: [rosterState]
+    resources: [rosterState]
     serves: RosterApi
     port: 4000
   }

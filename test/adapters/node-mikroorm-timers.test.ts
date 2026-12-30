@@ -52,7 +52,7 @@ system M {
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }
@@ -201,7 +201,7 @@ system M {
   deployable d {
     platform: node { persistence: mikroorm }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }

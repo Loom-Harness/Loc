@@ -34,7 +34,7 @@ system SortShop {
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
   ui WebApp has pages(of: [SalesApi]), home { }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 8080, auth: required }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 8080, auth: required }
   deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3000 }
 }`;
 

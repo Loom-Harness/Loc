@@ -37,7 +37,7 @@ const system = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Orders]
-      dataSources: [st]
+      resources: [st]
       port: 8080
       auth: required
       serves: SalesApi
@@ -73,7 +73,7 @@ describe("named policy functions — per-backend requires enforcement", () => {
         storage s { type: postgres }
         resource st { for: C, kind: state, use: s }
         api SApi has routes(of: S)
-        deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080 serves: SApi }
+        deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080 serves: SApi }
       }
     `;
     const files = await generateSystemFiles(plain);

@@ -50,7 +50,7 @@ system Shop {
   deployable shopApi {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8081
   }

@@ -37,7 +37,7 @@ system LeasingSystem {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Leasing]
-    dataSources: [leasingState]
+    resources: [leasingState]
     serves: LeasingApi
     port: 4000
   }

@@ -46,7 +46,7 @@ system S {
   storage mq { type: rabbitmq }
   resource cState { for: C, kind: state, use: primary }
   resource jobs { for: C, kind: queue, use: mq }
-  deployable d { platform: node, contexts: [C], dataSources: [cState, jobs], serves: A, port: 3000 }
+  deployable d { platform: node, contexts: [C], resources: [cState, jobs], serves: A, port: 3000 }
 }`;
 
 async function client(connect: unknown): Promise<{ enqueue(message: unknown): Promise<void> }> {

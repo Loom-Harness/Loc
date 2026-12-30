@@ -27,9 +27,9 @@ system S {
     context Clinic has handlers {
       aggregate Patient has handlers {
         name: string
-        diagnosis: string sensitive(health) of this mask unless currentUser.role == doctor
-        note: string internal = ""
-        pin: string secret = ""
+        diagnosis: string sensitive(health) mask unless currentUser.role == doctor
+        internal note: string = ""
+        secret pin: string = ""
         create(name: string, diagnosis: string) { name := name  diagnosis := diagnosis }
         operation touch() { ${body} }
       }
@@ -41,7 +41,7 @@ system S {
   deployable d {
     platform: ${platform}
     contexts: [Clinic]
-    dataSources: [clinicState]
+    resources: [clinicState]
     serves: CareApi
     port: 4000
     auth: required

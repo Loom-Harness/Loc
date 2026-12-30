@@ -14,7 +14,7 @@ const model = (body: string, listed: string, extra = ""): string => `system S {
   resource log { for: C, kind: eventLog, use: pg }
   resource mail { for: C, kind: mailer, use: out }
   resource files { for: C, kind: objectStore, use: blobs }
-  deployable d { platform: node contexts: [C] dataSources: [${listed}] serves: Api port: 3000 }
+  deployable d { platform: node contexts: [C] resources: [${listed}] serves: Api port: 3000 }
   ${extra}
 }`;
 
@@ -23,14 +23,14 @@ const raised = async (source: string, code: string): Promise<string[]> =>
 
 const NOTIFY = `workflow Notify { create(to: string) { mail.send(to, "Hi", "Hello")  mail.send(to, "Hi", "Again") } }`;
 const UNLISTED = "loom.resource-op-unlisted";
-const UNUSED = "loom.datasource-unused";
+const UNUSED = "loom.resource-unused";
 
 describe("a resource a body uses and its deployable does not list", () => {
   it("is refused once per deployable, naming the body, the resource and the list to add it to", async () => {
     const [message, ...rest] = await raised(model(NOTIFY, "st"), UNLISTED);
     expect(rest).toEqual([]);
     expect(message).toMatch(/Notify/);
-    expect(message).toMatch(/Add 'mail' to the 'dataSources:' of 'd'/);
+    expect(message).toMatch(/Add 'mail' to the 'resources:' of 'd'/);
   });
 
   it("is refused in a handler, in a branch and beside a listed one", async () => {
@@ -41,10 +41,10 @@ describe("a resource a body uses and its deployable does not list", () => {
   });
 
   it("is refused only on the deployable that leaves it out", async () => {
-    const other = `deployable e { platform: node contexts: [C] dataSources: [st] port: 3001 }`;
+    const other = `deployable e { platform: node contexts: [C] resources: [st] port: 3001 }`;
     const got = await raised(model(NOTIFY, "st, mail", other), UNLISTED);
     expect(got).toHaveLength(1);
-    expect(got[0]).toMatch(/'dataSources:' of 'e'/);
+    expect(got[0]).toMatch(/'resources:' of 'e'/);
   });
 
   it("is accepted when listed", async () => {
@@ -52,7 +52,7 @@ describe("a resource a body uses and its deployable does not list", () => {
   });
 });
 
-describe("loom.datasource-unused in a context with no aggregate", () => {
+describe("loom.resource-unused in a context with no aggregate", () => {
   const TICK = `event Tick { key: O.A id }`;
 
   it("does not call a mailer unused", async () => {

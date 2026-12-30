@@ -73,7 +73,7 @@ system Ledger {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Accounts]
-    dataSources: [accountsLog]
+    resources: [accountsLog]
     serves: LedgerApi
     port: 4000
   }

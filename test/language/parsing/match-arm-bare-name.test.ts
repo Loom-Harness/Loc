@@ -39,7 +39,7 @@ system M {
   }
   storage primary { type: postgres }
   resource cs { for: C, kind: state, use: primary }
-  deployable api { platform: node, contexts: [C], dataSources: [cs], serves: CApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [cs], serves: CApi, port: 3000 }
   deployable w { platform: web design: mantine, targets: api, ui: W, port: 3001 }
 }`);
 
@@ -84,7 +84,7 @@ describe("a bare-name condition in a predicate match", () => {
   it("still parses a negated bare name", async () => {
     expect(
       await errorsFor(`match {
-        !pwOk => Text { "no" }
+        not pwOk => Text { "no" }
         else => Badge { "ok" }
       }`),
     ).toEqual([]);

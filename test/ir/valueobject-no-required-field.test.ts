@@ -35,7 +35,7 @@ const sys = (header: string, body: string, extra = "", layout = "") => `
     api A has routes(of: Core)
     storage pg { type: postgres }
     resource st { for: People, kind: state, use: pg${layout} }
-    deployable api { platform: node  contexts: [People]  dataSources: [st]  serves: A  port: 3000 }
+    deployable api { platform: node  contexts: [People]  resources: [st]  serves: A  port: 3000 }
   }
 `;
 

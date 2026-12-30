@@ -29,7 +29,7 @@ const wrap = (resource: string) => `
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     ${resource}
-    deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+    deployable api { platform: node  contexts: [Ordering]  resources: [ordState]  serves: SalesApi  port: 3001 }
   }
 `;
 

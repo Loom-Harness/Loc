@@ -1,0 +1,3 @@
+{
+  "test/generator/typescript/traced-rules.test.ts#d9d4b4e127 :: ir-differs": {"n": 2, "why": "the `null` of the two `precondition x != null` tests this file is about: the pass types it never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+}

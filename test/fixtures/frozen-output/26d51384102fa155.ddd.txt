@@ -75,7 +75,7 @@ system CreateContract {
   deployable d {
     platform: java
     contexts: [Scheduling]
-    dataSources: [schedulingState]
+    resources: [schedulingState]
     serves: SchedulingApi
     port: 4000
   }

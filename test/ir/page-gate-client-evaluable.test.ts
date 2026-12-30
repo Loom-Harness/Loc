@@ -80,7 +80,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     auth: required
     port: 8080
@@ -225,7 +225,7 @@ describe("the accepted subset is exactly what the frontend gate renderers can re
   });
 
   it("a named policy in a `find all` gate is inlined onto the List page", async () => {
-    const opts = { policies: POLICIES, findAllGate: `CanManage() || HasRole("admin")` };
+    const opts = { policies: POLICIES, findAllGate: `CanManage() or HasRole("admin")` };
     expect(await gateDiags(opts)).toEqual([]);
     // The List page is the only gated page (no workflow header gate here).
     const gates = Object.values(await pageGateIR(opts));

@@ -34,7 +34,7 @@ system Shop {
   }
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable d { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable d { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
 }
 `;
 

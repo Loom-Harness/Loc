@@ -1,0 +1,3 @@
+{
+  "test/ir/domain-service-repo-read-binding.test.ts#1a19bee4bc :: ir-differs": {"n": 4, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

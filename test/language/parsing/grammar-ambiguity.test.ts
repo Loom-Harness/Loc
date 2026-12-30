@@ -102,7 +102,7 @@ system Probe {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: WorkApi
     port: 4000
   }

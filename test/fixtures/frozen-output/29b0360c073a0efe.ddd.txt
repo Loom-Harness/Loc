@@ -42,7 +42,7 @@ system VoDateInvariant {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Stays]
-    dataSources: [staysState]
+    resources: [staysState]
     serves: LodgingApi
     port: 4000
   }

@@ -65,7 +65,7 @@ system RetrievalShop {
   deployable crmApi {
     platform: java
     contexts: [Crm]
-    dataSources: [crmState]
+    resources: [crmState]
     serves: CrmApi
     port: 8081
   }

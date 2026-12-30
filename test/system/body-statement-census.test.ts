@@ -273,7 +273,7 @@ ${copies("track", trackHost)}
   resource st { for: C, kind: state, use: pg }
   resource log { for: C, kind: eventLog, use: pg }
   resource mail { for: C, kind: mailer, use: mailServer }
-  deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st, log, mail] serves: PA port: 4000 }
+  deployable api { platform: ${platformSource(backend)} contexts: [C] resources: [st, log, mail] serves: PA port: 4000 }
 }
 `;
 }

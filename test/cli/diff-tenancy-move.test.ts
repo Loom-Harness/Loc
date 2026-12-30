@@ -56,7 +56,7 @@ system Mv {
   deployable d {
     platform: node
     contexts: [Directory, Leases, Ledgers]
-    dataSources: [directoryState, leasesState, ledgersState]
+    resources: [directoryState, leasesState, ledgersState]
     serves: CoreApi
     port: 4000
     auth: required

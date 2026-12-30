@@ -51,7 +51,7 @@ const CROSS_TENANT = `system X {
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
   resource st2 { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
+  deployable d { platform: node contexts: [C] resources: [st, st2] serves: A port: 4000 auth: required tenant: user.tenantId }
 }`;
 
 describe("node: a tenantOwned event-sourced stream carries and scopes its tenant", async () => {

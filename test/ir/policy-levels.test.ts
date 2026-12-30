@@ -37,7 +37,7 @@ const shop = (opts: { policy: string; extra?: string }): string => `
     deployable api {
       platform: node
       contexts: [C]
-      dataSources: [shopState]
+      resources: [shopState]
       serves: ShopApi
       port: 3001
       auth: required

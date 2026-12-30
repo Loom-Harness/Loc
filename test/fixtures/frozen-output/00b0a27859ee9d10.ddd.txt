@@ -40,7 +40,7 @@ system DocSys {
     platform: elixir
     design: coreComponents
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 4000
   }

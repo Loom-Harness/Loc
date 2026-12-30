@@ -24,7 +24,7 @@ system S {
   ${api}
   storage Db { type: postgres }
   resource cState { for: C, kind: state, use: Db }
-  deployable B { platform: node  contexts: [C]  serves: [A]  dataSources: [cState] }
+  deployable B { platform: node  contexts: [C]  serves: [A]  resources: [cState] }
 }`;
 
 async function enriched(source: string) {

@@ -41,7 +41,7 @@ system Shop {
     }
     component Tag(default: string, class: int) {
       state { switch: bool = false  new: int = class }
-      action flip() { switch := !switch }
+      action flip() { switch := not switch }
       action bump(var: int) { let case = var + 1  new := new + case }
       body: Card { Stack { Text { \`{default} {new}\` }, Button { "flip", onClick: flip } } }
     }
@@ -66,7 +66,7 @@ system Shop {
     }
     page Other(default: string) { route: "/o/:default" body: Text { default } }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }`;
 

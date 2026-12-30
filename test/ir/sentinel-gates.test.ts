@@ -64,7 +64,7 @@ system RouteSys {
     page Alpha { route: "${alpha}" body: Stack { Heading { "Alpha", level: 1 } } }
     page Beta { route: "${beta}" body: Stack { Heading { "Beta", level: 1 } } }
   }
-  deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
+  deployable api { platform: node, contexts: [Ops], resources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
 
@@ -107,7 +107,7 @@ system ScaffoldRoute {
     page Dashboard { route: "${customRoute}" body: Stack { Heading { "D", level: 1 } } }
 ${extra}
   }
-  deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
+  deployable api { platform: node, contexts: [Ops], resources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
 
@@ -136,7 +136,7 @@ system ThreeAtRoot {
     page Dashboard { route: "/" body: Stack { Heading { "D", level: 1 } } }
     page Landing { route: "/" body: Stack { Heading { "L", level: 1 } } }
   }
-  deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
+  deployable api { platform: node, contexts: [Ops], resources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: shadcn, targets: api, ui: Console, port: 3001 }
 }`);
     expect(found).toContain("loom.ui-page-route-collision");
@@ -178,7 +178,7 @@ ${body}
       body: Stack { Heading { "Edit", level: 1 }, Button { "bump", onClick: bump } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
 }`);
 
@@ -242,7 +242,7 @@ ${decls}
       body: Stack { Heading { "Edit", level: 1 }, ${body} }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable app { platform: ${framework === "feliz" ? "feliz" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
 }`);
 
@@ -346,7 +346,7 @@ ${actionBody}
       body: Stack { Heading { "Edit", level: 1 }, Button { "go", onClick: go } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 8080 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 8080 }
   deployable app { platform: ${framework === "flutter" ? "flutter" : "web"}${designClauseFor(framework)}, targets: api, ui: App, port: 3006 }
 }`);
 

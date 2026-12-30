@@ -66,7 +66,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg${layout} }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }
 `;
 }

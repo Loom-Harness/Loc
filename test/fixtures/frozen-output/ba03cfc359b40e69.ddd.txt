@@ -43,7 +43,7 @@ system PartValueCollection {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Matching]
-    dataSources: [matchingState]
+    resources: [matchingState]
     serves: MatchingApi
     port: 4000
   }

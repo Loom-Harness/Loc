@@ -69,7 +69,7 @@ system ScaffoldProjectionParamsSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ranking]
-    dataSources: [runsState]
+    resources: [runsState]
     serves: RankingApi
     port: 4000
     auth: required

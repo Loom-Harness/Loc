@@ -75,7 +75,7 @@ describe("exists quantifier", () => {
   storage b { type: postgres }
   resource cState { for: C, kind: state, use: ${storages[0]} }
   resource otherState { for: Other, kind: state, use: ${storages[1]} }
-  deployable d { platform: ${platform}  contexts: [C, Other]  dataSources: [cState, otherState]  port: 4000 }`;
+  deployable d { platform: ${platform}  contexts: [C, Other]  resources: [cState, otherState]  port: 4000 }`;
 
   it("is admitted over another context's aggregate on the same storage", async () => {
     const c = await codes(
@@ -196,7 +196,7 @@ describe("exists quantifier", () => {
         }`,
       `storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable d { platform: ${platform}  contexts: [C]  dataSources: [state]  port: 4000  serves: none }`,
+  deployable d { platform: ${platform}  contexts: [C]  resources: [state]  port: 4000  serves: none }`,
     ).replace(
       "    }\n    context Other {",
       `      command Touch { d: Doc id }  commandHandler Touch(cmd: Touch) {
@@ -267,7 +267,7 @@ describe("exists quantifier", () => {
         resource a { for: A, kind: state, use: pg }
         resource b { for: B, kind: state, use: pg }
         deployable d {
-          platform: node  contexts: [T, A, B]  dataSources: [t, a, b]
+          platform: node  contexts: [T, A, B]  resources: [t, a, b]
           tenant: user.tenantId  port: 4000
         }
       }`);
@@ -278,7 +278,7 @@ describe("exists quantifier", () => {
     const host = (platform: string) => `
   storage a { type: postgres }
   resource cState { for: C, kind: state, use: a }
-  deployable d { platform: ${platform}  contexts: [C]  dataSources: [cState]  port: 4000 }`;
+  deployable d { platform: ${platform}  contexts: [C]  resources: [cState]  port: 4000 }`;
     const rowFilter = sys(
       `friends: Share id[]
         filter exists Share as s where this.friends.contains(s.id)`,

@@ -176,7 +176,7 @@ system FormSpecUi {
       aggregate Lock {
         label: string
         held: bool
-        count: int managed = 0
+        managed count: int = 0
         create() { }
         operation bump() {
           precondition count < 1
@@ -216,7 +216,7 @@ system FormSpecUi {
   deployable api {
     platform: node
     contexts: [Cover]
-    dataSources: [coverState, coverFiles, coverLog]
+    resources: [coverState, coverFiles, coverLog]
     serves: CoverApi
     port: 3000
     auth: required

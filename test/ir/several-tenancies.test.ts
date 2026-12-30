@@ -69,6 +69,34 @@ describe("the view a tenancy gets", () => {
     expect(membershipRole(lab)).toBeUndefined();
   });
 
+  it("two memberships of one name are each their own tenancy's", async () => {
+    const named = BOTH.replaceAll("Doctor", "Member");
+    const src = [
+      [
+        "tenancy using Lab\n",
+        "tenancy using Lab {\n membership using Member(manage: labsFound) }\n",
+      ],
+      ["permissions { labsFound }", "permissions { labsFound }\n    sensitivity { pii }"],
+      [
+        "context Samples has",
+        "context LabPeople has handlers, multitenancy(Lab) { aggregate Member { } }\n    context Samples has",
+      ],
+      ["contexts: [LabDirectory, Samples]", "contexts: [LabDirectory, LabPeople, Samples]"],
+      ["resources: [labDirectoryState,", "resources: [labPeopleState, labDirectoryState,"],
+      [
+        "resource labDirectoryState",
+        "resource labPeopleState { for: LabPeople, kind: state, use: pg }\n  resource labDirectoryState",
+      ],
+    ].reduce((s, [from, to]) => edit(s, from!, to!), named);
+    expect((await errors(src)).map((d) => `${d.code}: ${d.message}`)).toEqual([]);
+    const sys = await system(src);
+    for (const [d, context] of [
+      ["clinics", "ClinicPeople"],
+      ["labs", "LabPeople"],
+    ])
+      expect(membershipRole(deployableView(sys, deployable(sys, d!)))?.context.name).toBe(context);
+  });
+
   it("a deployable of shared contexts serves no tenancy", async () => {
     const sys = await system(BOTH);
     const view = deployableView(sys, deployable(sys, "reference"));
@@ -226,16 +254,16 @@ describe("what may not cross", () => {
     const said = await refusal(
       edit(
         BOTH,
-        "contexts: [LabDirectory, Samples]\n    dataSources: [labDirectoryState, samplesState]",
-        "contexts: [LabDirectory, Samples, Visits]\n    dataSources: [labDirectoryState, samplesState, visitsState]",
+        "contexts: [LabDirectory, Samples]\n    resources: [labDirectoryState, samplesState]",
+        "contexts: [LabDirectory, Samples, Visits]\n    resources: [labDirectoryState, samplesState, visitsState]",
       )
         .replace(
           "contexts: [ClinicDirectory, ClinicPeople, Visits]",
           "contexts: [ClinicDirectory, ClinicPeople]",
         )
         .replace(
-          "dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]",
-          "dataSources: [clinicDirectoryState, clinicPeopleState]",
+          "resources: [clinicDirectoryState, clinicPeopleState, visitsState]",
+          "resources: [clinicDirectoryState, clinicPeopleState]",
         ),
     );
     expect(said).toContain("loom.tenancy-deployable-several: deployable 'labs'");
@@ -352,8 +380,8 @@ describe("what may not cross", () => {
     const api = members.flatMap((m) => (isSystem(m) ? m.members : [])).find(isApi)!;
     const facts = tenancyFacts(api, declaredTenancies(members));
     expect(() => facts.tenancyRegistry).toThrow(/asked for one tenancy of 2/);
-    expect([...facts.registries!]).toEqual(["Clinic", "Lab"]);
-    expect([...facts.memberships!]).toEqual(["Doctor"]);
+    expect(facts.registries!.map((r) => r.name)).toEqual(["Clinic", "Lab"]);
+    expect(facts.memberships!.map((m) => m.name)).toEqual(["Doctor"]);
   });
 
   it("a frozen target takes one tenancy", async () => {

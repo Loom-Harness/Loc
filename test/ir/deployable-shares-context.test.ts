@@ -36,8 +36,8 @@ describe("loom.deployable-shares-context", () => {
       system(
         `  resource st { for: Orders, kind: state, use: pg }
   resource st2 { for: Orders, kind: state, use: pg2 }`,
-        `  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable b { platform: python contexts: [Orders] dataSources: [st2] serves: OrdersApi port: 3001 }`,
+        `  deployable a { platform: node contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
+  deployable b { platform: python contexts: [Orders] resources: [st2] serves: OrdersApi port: 3001 }`,
       ),
     );
     expect(out).toEqual([
@@ -49,8 +49,8 @@ describe("loom.deployable-shares-context", () => {
     const out = await shared(
       system(
         "  resource st { for: Orders, kind: state, use: pg }",
-        `  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
-  deployable b { platform: python contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3001 }`,
+        `  deployable a { platform: node contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
+  deployable b { platform: python contexts: [Orders] resources: [st] serves: OrdersApi port: 3001 }`,
       ),
     );
     expect(out).toHaveLength(1);
@@ -60,7 +60,7 @@ describe("loom.deployable-shares-context", () => {
     const out = await shared(
       system(
         "  resource st { for: Orders, kind: state, use: pg }",
-        `  deployable a { platform: node contexts: [Orders] dataSources: [st] serves: OrdersApi port: 3000 }
+        `  deployable a { platform: node contexts: [Orders] resources: [st] serves: OrdersApi port: 3000 }
   ui Web { }
   deployable w { platform: web targets: a ui: Web { OrdersApi: a } port: 3001 }`,
       ),

@@ -181,7 +181,7 @@ system Storybook {
   deployable api {
     platform: node
     contexts: [Storybook]
-    dataSources: [storybookState]
+    resources: [storybookState]
     port: 3000
     serves: StoriesApi
   }

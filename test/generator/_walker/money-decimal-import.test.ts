@@ -53,7 +53,7 @@ system S {
       body: ${body}
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
 }
 `);
@@ -108,7 +108,7 @@ describe("money intrinsics render in a page body on every JS frontend", () => {
           framework: react
           page P { route: "/p" state { n: int = 1 } body: Text { string(n.abs()) } }
         }
-        deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
         deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
       }
     `);
@@ -153,7 +153,7 @@ system MF {
     page P { route: "/p" body: CreateForm { Api.createA } }
     page Q(id: A id) { route: "/q/:id" body: OperationForm { Api.repriceA } }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
 }
 `);
@@ -217,7 +217,7 @@ describe("a React component brings its own `Decimal` into scope", () => {
           }
           page P { route: "/p" body: Wallet() }
         }
-        deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
         deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
       }
     `);
@@ -252,7 +252,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases", () 
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
       ui W { framework: svelte  page P { route: "/p" body: Text { "Prices" } } }
-      deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+      deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
       deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
     }
   `;
@@ -283,7 +283,7 @@ describe("the Svelte api module exports the dual FormState/Payload aliases", () 
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
         ui W { framework: svelte  page P { route: "/p" body: Text { "Names" } } }
-        deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
         deployable web { platform: web design: shadcnSvelte, targets: api, ui: W, port: 3001 }
       }
     `);

@@ -17,8 +17,8 @@ system M {
   storage pg { type: postgres }
   resource s1 { for: C1, kind: state, use: pg }
   resource s2 { for: C2, kind: state, use: pg }
-  deployable b1 { platform: node contexts: [C1] dataSources: [s1] serves: X1 port: 4000 }
-  deployable b2 { platform: node contexts: [C2] dataSources: [s2] serves: X2 port: 4001 }
+  deployable b1 { platform: node contexts: [C1] resources: [s1] serves: X1 port: 4000 }
+  deployable b2 { platform: node contexts: [C2] resources: [s2] serves: X2 port: 4001 }
   deployable web { platform: web design: shadcn targets: ${target} ui: W port: 3000 }
 }
 language Domain { term Note { plural: Notes } }

@@ -53,7 +53,7 @@ system ProjectionSys {
   deployable d {
     platform: dotnet { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

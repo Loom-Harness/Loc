@@ -33,7 +33,7 @@ const SYS = ({
 system S {
   subdomain Sales {
     context Orders has handlers {
-      valueObject Contact { city: string  phone: string ${modifier} }
+      valueObject Contact { city: string  ${modifier} phone: string }
       aggregate Order has crud { code: string  contact: Contact }
       ${body}
     }
@@ -42,7 +42,7 @@ system S {
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
   ui Web has pages(of: [A]), home { framework: ${framework}  }
-  deployable d { platform: ${platform}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: ${platform}  contexts: [Orders]  resources: [s]  serves: A  port: 3000 }
   deployable w { platform: web  design: ${framework === "react" ? "shadcn" : "shadcnVue"}  targets: d  ui: Web  port: 3001 }
 }
 language Domain { term Order { plural: Orders } }
@@ -111,8 +111,8 @@ describe("loom.mask-value-object-field", () => {
     expect(supplied.join("\n")).toContain("takes from a client");
     const built = await refusals({
       modifier: "secret",
-      body: `valueObject Seal { note: string  ref: string internal }
-             aggregate Box has crud { seal: Seal? managed }`,
+      body: `valueObject Seal { note: string  internal ref: string }
+             aggregate Box has crud { managed seal: Seal? }`,
     });
     expect(built).toEqual([]);
   });
@@ -122,7 +122,7 @@ describe("loom.mask-value-object-field", () => {
       .replace(
         "deployable w {",
         `resource sales { for: Billing, kind: api, use: A }
-  deployable e { platform: node  contexts: [Billing]  dataSources: [sales, b]  port: 3002 }
+  deployable e { platform: node  contexts: [Billing]  resources: [sales, b]  port: 3002 }
   deployable w {`,
       )
       .replace(
@@ -157,8 +157,8 @@ describe("a value object's hidden fields in what is generated", () => {
   it("leaves an internal field out of the contract and the client", async () => {
     const files = await generateSystemFiles(
       SYS({
-        body: `valueObject Seal { note: string  ref: string internal }
-               aggregate Box has crud { seal: Seal? managed }`,
+        body: `valueObject Seal { note: string  internal ref: string }
+               aggregate Box has crud { managed seal: Seal? }`,
       }),
     );
     const doc = JSON.parse(files.get("contracts/d.openapi.json")!);

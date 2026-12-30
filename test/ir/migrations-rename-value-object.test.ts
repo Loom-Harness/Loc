@@ -25,7 +25,7 @@ const system = (field: string, deployable: string, migration = "") => `system S 
   api A has routes(of: HR)
   storage pg { type: postgres }
   resource st { for: People, kind: state, use: pg }
-  deployable d { platform: ${platformSource(deployable)}  contexts: [People]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: ${platformSource(deployable)}  contexts: [People]  resources: [st]  serves: A  port: 4000 }
 }
 ${migration}
 language Domain { term Person { plural: Persons } }

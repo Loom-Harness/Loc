@@ -39,7 +39,7 @@ subdomain Sales {
       customerId: Customer id
       status: SalesOrderStatus = Draft
       priority: Priority = Normal
-      placedAt: datetime managed
+      managed placedAt: datetime
       shipTo: Address
       contains lines: SalesOrderLine[]
 

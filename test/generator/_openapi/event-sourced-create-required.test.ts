@@ -39,7 +39,7 @@ system L {
   api A has routes(of: S)
   storage db { type: postgres }
   resource log { for: Ledger, kind: eventLog, use: db }
-  deployable api { platform: ${platformSource(platform)} contexts: [Ledger] dataSources: [log] serves: A port: 3000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Ledger] resources: [log] serves: A port: 3000 }
 }`;
 
 describe("the OpenAPI create request of an event-sourced aggregate is its create params", () => {

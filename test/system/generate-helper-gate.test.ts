@@ -28,7 +28,7 @@ const VALID = `
     api A has routes(of: M)
     storage db { type: postgres }
     resource cState { for: C, kind: state, use: db }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: A, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: A, port: 3000 }
   }
 `;
 
@@ -59,12 +59,12 @@ describe("generateSystemFiles — the fixture gate", () => {
     // Drop the dataSource binding: the deployable hosts an aggregate with no
     // matching dataSource.  This is the single largest class the M-T9.34 drain
     // cleared (636 generations), so it is the one worth freezing.
-    const err = await generateSystemFiles(VALID.replace(" dataSources: [cState],", "")).catch(
+    const err = await generateSystemFiles(VALID.replace(" resources: [cState],", "")).catch(
       (e: Error) => e,
     );
     expect(err).toBeInstanceOf(Error);
     expect((err as Error).message).toMatch(/phase ⑦/);
-    expect((err as Error).message).toMatch(/loom\.datasource-binding-missing/);
+    expect((err as Error).message).toMatch(/loom\.resource-binding-missing/);
   });
 
   it("refuses an inline effect handler (phase ⑦, a different code)", async () => {
@@ -86,7 +86,7 @@ describe("generateSystemFiles — the fixture gate", () => {
   it("names the escape hatch in the failure message", async () => {
     // The message has to tell the next author what to do, or the gate just
     // reads as breakage.
-    await expect(generateSystemFiles(VALID.replace(" dataSources: [cState],", ""))).rejects.toThrow(
+    await expect(generateSystemFiles(VALID.replace(" resources: [cState],", ""))).rejects.toThrow(
       /generateSystemFilesUnchecked/,
     );
   });
@@ -95,7 +95,7 @@ describe("generateSystemFiles — the fixture gate", () => {
 describe("generateSystemFilesUnchecked — the deliberate exception", () => {
   it("emits from a phase-⑦-rejected model, which is its whole purpose", async () => {
     const files = await generateSystemFilesUnchecked(
-      VALID.replace(" dataSources: [cState],", ""),
+      VALID.replace(" resources: [cState],", ""),
       "the self-test for the escape hatch — a rejected model must still reach the emitter",
     );
     expect(files.size).toBeGreaterThan(0);

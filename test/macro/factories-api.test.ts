@@ -172,11 +172,11 @@ describe("expression + statement factories", () => {
     expect(() => assignStmtPath([], nameRef("x"))).toThrow(/at least one segment/);
   });
 
-  it("not(expr) wraps the operand in a UnaryExpr with op '!'", () => {
+  it("not(expr) wraps the operand in a UnaryExpr with op 'not'", () => {
     const inner = nameRef("active");
     const n = not(inner);
     expect(n.$type).toBe("UnaryExpr");
-    expect(n.op).toBe("!");
+    expect(n.op).toBe("not");
     expect((inner as { $container?: unknown }).$container).toBe(n);
   });
 

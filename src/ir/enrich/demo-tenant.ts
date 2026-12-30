@@ -35,18 +35,18 @@ import {
 } from "../util/demo-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
 import { catalogueRoleNames } from "../util/role-names.js";
+import { isRegistry } from "../util/tenancy-registry.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 
 export function applyDemoTenantSeed(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   if (!demoTenantClaim(sys) || !sys.tenancy) return m;
-  const registryName = sys.tenancy.registryName;
   return {
     ...m,
     contexts: m.contexts.map((ctx) => {
       // Replaced, never appended to: enriching an enriched model changes nothing.
       const own = ctx.seeds.filter((s) => s.dataset !== DEMO_TENANT_DATASET);
       const c = withDemoInvites({ ...ctx, seeds: own }, sys);
-      const registry = c.aggregates.find((a) => a.name === registryName);
+      const registry = c.aggregates.find((a) => isRegistry(sys.tenancy, c.name, a.name));
       if (!registry || !registryOnPostgres(c.name, sys)) return c;
       const seed = demoTenantSeed(registry, hasOnlyLiveBackends(sys));
       return seed ? { ...c, seeds: [...c.seeds, { ...seed, context: c.name }] } : c;

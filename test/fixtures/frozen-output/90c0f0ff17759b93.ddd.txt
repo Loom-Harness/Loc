@@ -67,7 +67,7 @@ system AuditingSystem {
   deployable d {
     platform: java
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

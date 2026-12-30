@@ -33,7 +33,7 @@ system D {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: DApi
     port: 4000
   }

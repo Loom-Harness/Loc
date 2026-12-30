@@ -73,7 +73,7 @@ system Kernel {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Routing]
-    dataSources: [routingState]
+    resources: [routingState]
     serves: FreightApi
     port: 4000
   }

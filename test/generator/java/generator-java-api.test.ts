@@ -53,7 +53,7 @@ system Shop {
   deployable shopApi {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8081
   }
@@ -136,14 +136,14 @@ system S {
     context C has handlers {
       aggregate Squad is softDeletable, optimisticallyConcurrent has crud {
         name: string
-        apiKey: string secret
+        secret apiKey: string
       }
     }
   }
   api A has routes(of: Core)
   storage pg { type: postgres }
   resource cs { for: C, kind: state, use: pg }
-  deployable api { platform: java contexts: [C] serves: A dataSources: [cs] port: 8080 }
+  deployable api { platform: java contexts: [C] serves: A resources: [cs] port: 8080 }
 }
 language Domain { term Squad { plural: Squads } }
 `;
@@ -300,7 +300,7 @@ system Demo {
   api AccountApi has routes(of: S)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: java contexts: [C] dataSources: [cState] serves: AccountApi port: 8080 }
+  deployable api { platform: java contexts: [C] resources: [cState] serves: AccountApi port: 8080 }
 }
 
 language Domain { term Account { plural: Accounts } }
@@ -404,7 +404,7 @@ system Abs {
   api A has routes(of: S), getRoute(of: ByCode)
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
-  deployable api { platform: java contexts: [C] dataSources: [cState] serves: A port: 8080 }
+  deployable api { platform: java contexts: [C] resources: [cState] serves: A port: 8080 }
 }
 
 language Domain { term Order { plural: Orders } }

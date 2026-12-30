@@ -64,7 +64,7 @@ system Acme {
   deployable api {
     platform: dotnet
     contexts: [Desk]
-    dataSources: [deskState, deskMail]
+    resources: [deskState, deskMail]
     serves: DeskApi
     port: 8080
   }

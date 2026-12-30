@@ -144,7 +144,7 @@ system StateNowUi {
 
   storage pg { type: postgres }
   resource deskState { for: Desk, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Desk], dataSources: [deskState], serves: DeskApi, port: 3000 }
+  deployable api { platform: node, contexts: [Desk], resources: [deskState], serves: DeskApi, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, ui: WebApp { DeskApi: api }, port: 3001 }
 }
 language Domain { term Seat { plural: Seats } }

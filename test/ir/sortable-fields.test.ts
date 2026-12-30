@@ -47,8 +47,8 @@ context Accounts {
   aggregate User {
     email: string
     displayName: string
-    passwordHash: string secret
-    tenantKey: string internal
+    secret passwordHash: string
+    internal tenantKey: string
   }
 }
 `;
@@ -117,7 +117,7 @@ describe("sortableFields — a dead letter", () => {
   } }
   storage pg { type: postgres }
   resource st { for: Halls, kind: state, use: pg }
-  deployable d { platform: node contexts: [Halls] dataSources: [st] serves: none port: 4000 auth: required }
+  deployable d { platform: node contexts: [Halls] resources: [st] serves: none port: 4000 auth: required }
 }`,
       "DeadLetter",
     );

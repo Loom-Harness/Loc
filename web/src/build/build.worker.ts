@@ -508,7 +508,7 @@ function emptyResult(parseDiags: BuildDiagnostic[], irDiags: BuildDiagnostic[]):
         severity: "warning",
         message:
           "Source declares no deployable — nothing to generate.  Add a `system` with a " +
-          "backend `deployable { platform: …, contexts: […], dataSources: […] }`.",
+          "backend `deployable { platform: …, contexts: […], resources: […] }`.",
         source: "loom-gen",
       },
     ],

@@ -80,7 +80,7 @@ system CoreShop {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

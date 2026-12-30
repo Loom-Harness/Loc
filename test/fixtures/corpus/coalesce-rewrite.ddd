@@ -40,7 +40,7 @@ system CoalesceRewrite {
   deployable d {
     platform: __PLATFORM__
     contexts: [Notes]
-    dataSources: [notesState]
+    resources: [notesState]
     serves: NotesApi
     port: 4000
   }

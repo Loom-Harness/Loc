@@ -67,7 +67,7 @@ system HRC {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState, salesFiles, salesJobs, mail]
+    resources: [salesState, salesFiles, salesJobs, mail]
     serves: A
     port: 4000
   }
@@ -119,7 +119,7 @@ system Plain {
   storage files { type: s3, config: { bucket: "b" } }
   resource salesState { for: Sales, kind: state, use: pg }
   resource salesFiles { for: Sales, kind: objectStore, use: files }
-  deployable d { platform: node, contexts: [Sales], dataSources: [salesState, salesFiles], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [Sales], resources: [salesState, salesFiles], serves: A, port: 4000 }
 }
 `;
     const dispatch = fileEndingWith(await generateSystemFiles(plain), "/sales/dispatch.ts");

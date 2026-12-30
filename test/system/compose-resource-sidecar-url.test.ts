@@ -38,7 +38,7 @@ system RC {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState, salesJobs, mail]
+    resources: [salesState, salesJobs, mail]
     serves: A
     port: 4000
   }
@@ -118,7 +118,7 @@ describe.each([
         "storage pg { type: postgres }",
         `storage pg { type: postgres }\n  storage crmApi { type: restApi, config: { baseUrl: "http://crm.example:9000" } }\n  resource crm { for: Sales, kind: api, use: crmApi }`,
       )
-      .replace("dataSources: [salesState, salesJobs, mail]", "dataSources: [salesState, crm]")
+      .replace("resources: [salesState, salesJobs, mail]", "resources: [salesState, crm]")
       .replace(
         /salesJobs\.enqueue\(name\)\n\s*mail\.send\([^\n]*\)/,
         `let info = crm.get("/customers")`,

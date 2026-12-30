@@ -83,7 +83,7 @@ async function genBoth(expr: string, framework = "react", backendDerived = false
         }
       }
       resource ordersState { for: Orders, kind: state, use: pg }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }
     }
   `),

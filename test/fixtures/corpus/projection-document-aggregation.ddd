@@ -92,7 +92,7 @@ system ProjectionDocumentAggregation {
   deployable d {
     platform: __PLATFORM__
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 4000
   }

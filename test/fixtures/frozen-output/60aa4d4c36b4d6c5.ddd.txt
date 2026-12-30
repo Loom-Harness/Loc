@@ -23,7 +23,7 @@ system ElxConcat {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: App
     port: 4000

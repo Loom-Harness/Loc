@@ -70,7 +70,7 @@ system S {
   deployable d {
     platform: node
     contexts: [Customers, Orders, Archive, Reports, Accounts]
-    dataSources: [customersState, ordersState, archiveState, accountsState]
+    resources: [customersState, ordersState, archiveState, accountsState]
     serves: SalesApi
     port: 4000
     auth: required
@@ -79,7 +79,7 @@ system S {
   deployable e {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 4001
     auth: required
     tenant: user.tenantId

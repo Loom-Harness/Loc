@@ -22,7 +22,7 @@ system Gw {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: CatalogApi }
+  deployable admin { platform: node contexts: [Catalog] resources: [catalogState] port: 3000  serves: CatalogApi }
   deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
   deployable ops { platform: web design: shadcn targets: admin ui: Ops { CatalogApi: admin } port: 3002 }
   deployable site {

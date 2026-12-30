@@ -35,7 +35,7 @@ system FactoryLocal {
   deployable d {
     platform: __PLATFORM__
     contexts: [Work]
-    dataSources: [workState, workLog]
+    resources: [workState, workLog]
     serves: WorkApi
     port: 4000
   }

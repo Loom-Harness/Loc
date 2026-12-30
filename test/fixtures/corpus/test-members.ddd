@@ -25,7 +25,7 @@ system TestMembers {
       aggregate Member is timestamped, attributed, optimisticallyConcurrent { nickname: string? }
       aggregate Order is optimisticallyConcurrent has crud {
         title: string
-        archived: bool immutable = false
+        immutable archived: bool = false
         operation archive() requires currentUser.permissions.contains(ordersArchive) { archived := true }
         operation rename(title: string) requires currentUser.role == clerk { title := title }
       }
@@ -38,7 +38,7 @@ system TestMembers {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState]
+    resources: [directoryState, salesState]
     serves: ShopApi
     port: 4000
     auth: required

@@ -25,7 +25,7 @@ system DocSys {
   deployable api {
     platform: python
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 8000
   }

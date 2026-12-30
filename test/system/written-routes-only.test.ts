@@ -54,7 +54,7 @@ system S {
   api A has routes(of: Sales) { }
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node contexts: [Ordering] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [Ordering] resources: [st] serves: A port: 4000 }
 }`);
   const contract = [...files].find(([path]) => path.endsWith("d.openapi.json"))![1];
   // No router of the written route declares an `<Enum>Schema`, so naming one

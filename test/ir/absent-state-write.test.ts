@@ -17,7 +17,7 @@ system S {
   api SeatApi has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: SeatApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: SeatApi, port: 3000 }
   ui WebApp { ${ui} }
   deployable web { ${web}, targets: api, ui: WebApp, port: 3001 }
 }

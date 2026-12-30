@@ -110,7 +110,7 @@ system TenantRealtime {
   deployable backend {
     platform: node
     contexts: [Fulfillment]
-    dataSources: [coreState]
+    resources: [coreState]
     serves: FulfillmentApi
     port: 3000
     auth: required
@@ -218,7 +218,7 @@ system RealtimeShop {
   deployable backend {
     platform: node
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 3000
   }
@@ -347,13 +347,13 @@ system Clin {
     notes: string
     operation note(text: string) { notes := text  emit VisitNoted { visit: id, notes: text, ref: text } }
   }
-  event VisitNoted is tenantOwned { visit: Visit id  notes: string internal sensitive(phi) of visit  ref: string mask unless currentUser.role == doctor }
+  event VisitNoted is tenantOwned { visit: Visit id  internal notes: string sensitive(phi)  ref: string mask unless currentUser.role == doctor }
   channel Live { carries: VisitNoted  delivery: broadcast  retention: ephemeral }
   }
   }
   storage primary { type: postgres }
   resource state { for: Clinic, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Clinic]  dataSources: [state]  port: 4000  auth: required   serves: none
+  deployable d { platform: node  contexts: [Clinic]  resources: [state]  port: 4000  auth: required   serves: none
 }
 }
 language Domain { term Visit { plural: Visits } }

@@ -27,7 +27,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 3000
     serves: none
 }

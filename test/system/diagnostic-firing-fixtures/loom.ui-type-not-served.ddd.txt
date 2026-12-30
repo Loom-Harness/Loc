@@ -9,8 +9,8 @@ system P {
   ui WebApp {
     page Now { route: "/now" state { p: Place } body: Text { p.row } }
   }
-  deployable one { platform: node contexts: [C] dataSources: [st] serves: CApi port: 4000 }
-  deployable two { platform: node contexts: [Two] dataSources: [st2] serves: TApi port: 4001 }
+  deployable one { platform: node contexts: [C] resources: [st] serves: CApi port: 4000 }
+  deployable two { platform: node contexts: [Two] resources: [st2] serves: TApi port: 4001 }
   deployable web { platform: web ui: WebApp targets: one design: shadcn port: 3000 }
 }
 language Domain { term A1 { plural: A1s } term A2 { plural: A2s } }

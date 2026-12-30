@@ -59,7 +59,7 @@ system TextParsing {
   deployable d {
     platform: python
     contexts: [Readings]
-    dataSources: [readingsState]
+    resources: [readingsState]
     serves: ReadingsApi
     port: 4000
   }

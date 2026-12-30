@@ -56,7 +56,7 @@ system ChannelsBrokerMixedDurableSys {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000

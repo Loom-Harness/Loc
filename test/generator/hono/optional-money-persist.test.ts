@@ -23,7 +23,7 @@ const FIXTURE = `system Shop {
   deployable api {
     platform: node
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: SalesApi
     port: 3000
   }

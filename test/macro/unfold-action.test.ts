@@ -254,7 +254,7 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
     const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
     // The clause is gone; the members materialized as source:
     expect(unfolded).not.toMatch(/is tenantOwned/);
-    expect(unfolded).toMatch(/tenant: Org id unchecked internal/);
+    expect(unfolded).toMatch(/internal tenant: Org id unchecked/);
     expect(unfolded).toMatch(/stamp onCreate \{/);
     expect(unfolded).toMatch(/tenant := currentTenant/);
     // Absence: rows carry `tenant` only.
@@ -268,7 +268,7 @@ language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
   it("unfolds a capability carrying save-time preconditions into re-parsing source", async () => {
     const source = `
 capability optimisticallyConcurrent {
-  lockVersion: int token = 1
+  token lockVersion: int = 1
   stamp onUpdate { lockVersion := lockVersion + 1 }
   precondition onUpdate persisted.lockVersion == lockVersion else ConcurrencyConflict
   precondition onDelete persisted.lockVersion == lockVersion
@@ -306,8 +306,8 @@ language Domain { term Order { plural: Orders } }
     const unfolded = await unfold(source, "softDeletable", "Unfold capability");
     expect(unfolded).toMatch(/has softDelete \{/);
     expect(unfolded).not.toMatch(/softDeletable/);
-    expect(unfolded).toMatch(/isDeleted: bool internal/);
-    expect(unfolded).toMatch(/filter !this\.isDeleted/);
+    expect(unfolded).toMatch(/internal isDeleted: bool/);
+    expect(unfolded).toMatch(/filter not this\.isDeleted/);
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
@@ -335,7 +335,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
     // The same capability with no `ignoring` reference still unfolds.
     const plain = source.replace(" ignoring softDeletable", "");
     await expect(unfold(plain, "softDeletable", "Unfold capability")).resolves.toMatch(
-      /filter !this\.isDeleted/,
+      /filter not this\.isDeleted/,
     );
   });
 
@@ -507,7 +507,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Ordering]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [Ordering]  resources: [st]  serves: A  port: 3000 }
 }
 `;
 

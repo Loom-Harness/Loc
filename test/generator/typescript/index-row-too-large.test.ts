@@ -16,7 +16,7 @@ system S {
   api A has routes(of: M) { route POST "/open" send C.Open }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`;
 
 describe("a value too long to index", () => {

@@ -524,7 +524,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     port: 3000
     serves: PartiesApi
   }
@@ -652,7 +652,7 @@ system Sys {
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: ownTable, Customer: ownTable, Supplier: ownTable } }
   api PartiesApi has routes(of: Parties)
-  deployable api { platform: ${platformSource(platform)} contexts: [Parties] dataSources: [partiesState] port: ${port} serves: PartiesApi }
+  deployable api { platform: ${platformSource(platform)} contexts: [Parties] resources: [partiesState] port: ${port} serves: PartiesApi }
 }
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } }
 `;
@@ -731,7 +731,7 @@ system Sys {
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
   api PartiesApi has routes(of: Parties)
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
+  deployable api { platform: node contexts: [Parties] resources: [partiesState] port: 3000 serves: PartiesApi }
 }
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Supplier { plural: Suppliers } }
 `;
@@ -945,7 +945,7 @@ system Sys {
   storage primary { type: postgres }
   resource partiesState { for: Parties, kind: state, use: primary, inheritanceUsing: { Party: sharedTable } }
   api PartiesApi has routes(of: Parties)
-  deployable api { platform: node contexts: [Parties] dataSources: [partiesState] port: 3000 serves: PartiesApi }
+  deployable api { platform: node contexts: [Parties] resources: [partiesState] port: 3000 serves: PartiesApi }
 }
 language Domain { term Party { plural: Parties } term Customer { plural: Customers } term Address { plural: Addresses } term Supplier { plural: Suppliers } }
 `;

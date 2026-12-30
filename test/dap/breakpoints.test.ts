@@ -455,7 +455,7 @@ system SourceMapDemo {
   api SalesApi has routes(of: Sales)
   ui SalesUi has pages(of: [SalesApi]), home { }
 
-  deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
+  deployable honoApi { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }
 }
 `);
 

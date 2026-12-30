@@ -510,8 +510,6 @@ function servedWrittenRow(p: ProjectionIR, ctx: EnrichedBoundedContextIR): Serve
           const mask = masks.get(f);
           return mask && writtenMaskPasses(mask);
         },
-        nullable: () => true,
-        inDomain: true,
       },
     ),
   };

@@ -38,14 +38,14 @@ system S {
   deployable api {
     platform: node
     contexts: [NotesCtx]
-    dataSources: [notesState]
+    resources: [notesState]
     serves: NotesApi
     port: 3000
   }
   deployable tasksApi {
     platform: node
     contexts: [TasksCtx]
-    dataSources: [tasksState]
+    resources: [tasksState]
     serves: TasksApi
     port: 3002
   }
@@ -201,7 +201,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
     page Board(id: Order id) {
@@ -251,7 +251,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
     page Board(id: Order id) {
@@ -269,17 +269,17 @@ language Domain { term Order { plural: Orders } }
       .map((d) => d.code);
 
   it("reads the api's routed probe", async () => {
-    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))')).toEqual([]);
+    expect(await problems('not (can SalesApi.shipOrder(id: "o-1"))')).toEqual([]);
   });
 
   it("refuses a write the api routes no probe for", async () => {
-    expect(await problems('!(can SalesApi.noteOrder(id: "o-1"))')).toEqual([
+    expect(await problems('not (can SalesApi.noteOrder(id: "o-1"))')).toEqual([
       "loom.api-call-unrouted-probe",
     ]);
   });
 
   it("refuses the probe on a frozen frontend", async () => {
-    expect(await problems('!(can SalesApi.shipOrder(id: "o-1"))', "vue")).toContain(
+    expect(await problems('not (can SalesApi.shipOrder(id: "o-1"))', "vue")).toContain(
       "loom.target-frozen-unsupported",
     );
   });
@@ -304,7 +304,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
     page Board(id: Order id) {
@@ -393,7 +393,7 @@ describe("an explicit api route a page links to", () => {
   }
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
     page Board {
@@ -461,7 +461,7 @@ system S {
   api SalesApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
     store Desk {
@@ -567,7 +567,7 @@ describe("a link to a route that binds wire names", () => {
   }
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: react
     page Board {
@@ -639,7 +639,7 @@ describe("a page reads an explicit route", () => {
   }
   storage db { type: postgres }
   resource st { for: SalesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [SalesCtx], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [SalesCtx], resources: [st], serves: SalesApi, port: 3000 }
   ui Web {
     framework: ${frontend}
     page Board {

@@ -43,7 +43,7 @@ system Shop {
   api A has routes(of: D) { httpStatus Rejected -> 409 }
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], resources: [st], serves: A, port: 4000 }
 }`;
 
 /** The `#slug`-identifying first words of each refusal the source draws. */

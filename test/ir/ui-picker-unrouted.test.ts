@@ -25,7 +25,7 @@ system S {
   resource st { for: Runs, kind: state, use: pg }
   resource st2 { for: Flows, kind: state, use: pg }
   ui Web { page P(id: Runs.Run id) { route: "/p/:id"  body: ${body} } }
-  deployable d { platform: node contexts: [Runs, Flows] dataSources: [st, st2] serves: [RunApi, Engine] port: 8080 }
+  deployable d { platform: node contexts: [Runs, Flows] resources: [st, st2] serves: [RunApi, Engine] port: 8080 }
   deployable w { platform: web design: shadcn targets: d ui: Web port: 8081 }
 }`);
 
@@ -64,7 +64,7 @@ describe("a form picker over an unrouted list", () => {
         .replace(
           "  deployable w ",
           `  resource st3 { for: Others, kind: state, use: pg }
-  deployable d2 { platform: node contexts: [Others] dataSources: [st3] serves: OtherApi port: 8082 }
+  deployable d2 { platform: node contexts: [Others] resources: [st3] serves: OtherApi port: 8082 }
   deployable w `,
         );
     const errors = async (routes: string) =>

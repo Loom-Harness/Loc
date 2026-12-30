@@ -7,7 +7,7 @@ system Desk {
       aggregate Customer is optimisticallyConcurrent, has crud { name: string }
       aggregate Ticket is optimisticallyConcurrent, has crud {
         subject: string
-        requester: Customer id immutable
+        immutable requester: Customer id
         watcher: Customer id?
         qty: int = 1
       }
@@ -51,7 +51,7 @@ system Desk {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: dotnet contexts: [C] dataSources: [st] port: 3000  serves: none  auth: required }
+  deployable api { platform: dotnet contexts: [C] resources: [st] port: 3000  serves: none  auth: required }
 }
 
 language Domain {

@@ -16,6 +16,7 @@ import {
   formResultSitesOf,
   unmatchedApiFormsOf,
 } from "../../plan/form-result.js";
+import { internalOperationNamed } from "../../plan/internal-command.js";
 import {
   callParameters,
   pageCallsOf,
@@ -170,6 +171,22 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             site: c.site,
             api: c.api,
             operation: c.operation,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
+      const internal =
+        c.unroutedForm || !c.resolved ? internalOperationNamed(contexts, c.operation) : undefined;
+      if (internal) {
+        once({
+          severity: "error",
+          code: "loom.api-call-unknown-operation",
+          message: diagMessage("loom.api-call-unknown-operation#internal", {
+            site: c.site,
+            api: c.api,
+            operation: c.operation,
+            internal,
           }),
           source: `${ui.name}/${c.site}`,
         });

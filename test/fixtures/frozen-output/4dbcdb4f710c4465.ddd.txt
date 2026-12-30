@@ -24,7 +24,7 @@ system Extern501Scaffolded {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Post]
-    dataSources: [postState]
+    resources: [postState]
     serves: PostApi
     port: 4000
   }

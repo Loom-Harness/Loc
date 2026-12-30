@@ -82,7 +82,7 @@ api CrmApi has routes(of: Crm)
 deployable coreApi {
   platform: node
   contexts: [Sales, Inventory, Procurement, Crm, Ledger]
-  dataSources: [salesState, inventoryState, procurementState, crmState, ledgerState, ledgerEvents]
+  resources: [salesState, inventoryState, procurementState, crmState, ledgerState, ledgerEvents]
   port: 3000
   serves: [SalesApi, InventoryApi, ProcurementApi, CrmApi]
 }
@@ -104,7 +104,7 @@ deployable webApp {
 deployable financeApi {
   platform: dotnet
   contexts: [Billing]
-  dataSources: [billingState]
+  resources: [billingState]
   port: 8080
   serves: none
 }
@@ -115,7 +115,7 @@ deployable financeApi {
 deployable peopleApi {
   platform: dotnet
   contexts: [People]
-  dataSources: [peopleState]
+  resources: [peopleState]
   port: 8081
   auth: required
   serves: none

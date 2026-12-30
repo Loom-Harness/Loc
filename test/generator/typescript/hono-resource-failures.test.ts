@@ -31,7 +31,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Sales, Stock]
-    dataSources: [salesState, salesFiles, stockState, stockDisk, salesJobs, salesApi, salesMail]
+    resources: [salesState, salesFiles, stockState, stockDisk, salesJobs, salesApi, salesMail]
     port: 3000
     serves: none
   }

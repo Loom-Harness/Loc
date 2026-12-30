@@ -41,9 +41,9 @@ const SRC = `system S {
       aggregate Employee is changeAudited, optimisticallyConcurrent {
         name: string
         salary: decimal mask unless currentUser.permissions.contains(permissions.unmask)
-        ssn: string secret
-        scratch: string internal
-        touchedAt: datetime managed
+        secret ssn: string
+        internal scratch: string
+        managed touchedAt: datetime
         create(name: string, salary: decimal, ssn: string, scratch: string, touchedAt: datetime) {
           name := name
           salary := salary
@@ -62,7 +62,7 @@ const SRC = `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required   serves: none
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required   serves: none
 }
 }`;
 

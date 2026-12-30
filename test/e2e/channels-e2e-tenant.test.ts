@@ -79,8 +79,8 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   api SalesApi has routes(of: Sales)
-  deployable salesApi { platform: ${platformSource("node")} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 auth: required tenant: user.tenantId }
-  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] dataSources: [shippingState] channels: [lifecycleBus] serves: none port: 3001 auth: required }
+  deployable salesApi { platform: ${platformSource("node")} contexts: [Orders] serves: SalesApi resources: [ordersState] channels: [lifecycleBus] port: 3000 auth: required tenant: user.tenantId }
+  deployable shipApi  { platform: ${platformSource("node")} contexts: [Shipping] resources: [shippingState] channels: [lifecycleBus] serves: none port: 3001 auth: required }
 }
 `;
 

@@ -44,7 +44,7 @@ system Desk {
   }
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [T], dataSources: [st], auth: required, port: 3000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [T], resources: [st], auth: required, port: 3000, serves: none }
 }
 `;
 

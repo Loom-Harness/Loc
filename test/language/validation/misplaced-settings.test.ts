@@ -28,7 +28,7 @@ system S {
     page About { route: "/about"  body: Text { "a" } }
     page Home { route: "/"  ${home}  body: Text { "h" } }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st, log], serves: P, auth: required ${api} }
+  deployable api { platform: node, contexts: [C], resources: [st, log], serves: P, auth: required ${api} }
   deployable web { platform: web, targets: api, ui: W, design: shadcn ${web} }
 }
 language L { term A { plural: As } term B { plural: Bs } }`;

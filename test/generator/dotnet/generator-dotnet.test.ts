@@ -354,7 +354,7 @@ describe(".NET generator", () => {
         api SalesApi has routes(of: Sales), getRoute(of: ByCode) { }
         storage pg { type: postgres }
         resource st { for: Orders, kind: state, use: pg }
-        deployable api { platform: dotnet  contexts: [Orders]  dataSources: [st]  serves: SalesApi  port: 8080 }
+        deployable api { platform: dotnet  contexts: [Orders]  resources: [st]  serves: SalesApi  port: 8080 }
       }
     `),
     );
@@ -1632,7 +1632,7 @@ describe(".NET generator", () => {
           }
           storage pg { type: postgres }
           resource st { for: Roster, kind: state, use: pg }
-          deployable api { platform: dotnet  contexts: [Roster]  dataSources: [st]  port: 8080   serves: none
+          deployable api { platform: dotnet  contexts: [Roster]  resources: [st]  port: 8080   serves: none
 }
         }
       `),

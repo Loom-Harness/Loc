@@ -13,6 +13,7 @@ import { isStdlibError } from "../../../util/error-defaults.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
 import { RESERVED_WIRE_HEADERS } from "../../../util/runtime-wire-names.js";
 import { handlersOf, sentRecord } from "../../plan/command-bus.js";
+import { internalCommandOf, internalOperationNamed } from "../../plan/internal-command.js";
 import {
   routeContext,
   routedStart,
@@ -522,11 +523,14 @@ function validateSendRoute(
   const send = sendBinding(route);
   const record = send.record;
   const decl = sentRecord(ctx, record);
-  if (!decl) {
+  const internal = decl ? internalCommandOf(ctx, record) : internalOperationNamed([ctx], record);
+  if (!decl || internal) {
     diags.push({
       severity: "error",
       code: "loom.route-send-record",
-      message: diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
+      message: internal
+        ? diagMessage("loom.route-send-record#internal", { label, record, operation: internal })
+        : diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
       source,
     });
     return false;

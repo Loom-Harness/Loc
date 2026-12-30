@@ -41,7 +41,7 @@ const SRC = `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
-  deployable api { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: python contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
 }`;
 
 async function routesFile(src: string): Promise<string> {
@@ -82,7 +82,7 @@ const GATED = `system S {
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
   api Api has routes(of: D)
-  deployable api { platform: python  contexts: [C]  dataSources: [cState]  serves: Api  port: 8080  auth: required }
+  deployable api { platform: python  contexts: [C]  resources: [cState]  serves: Api  port: 8080  auth: required }
 }`;
 
 describe("python grouped aggregation `requires` gate", () => {

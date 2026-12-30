@@ -20,7 +20,7 @@ ${body}
   api A has routes(of: P)
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: node contexts: [T] dataSources: [st] serves: A port: 4000 }
+  deployable api { platform: node contexts: [T] resources: [st] serves: A port: 4000 }
 }
 `;
 

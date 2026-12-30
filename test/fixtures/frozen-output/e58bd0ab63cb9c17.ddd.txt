@@ -15,7 +15,7 @@ system S {
   api MainApi has routes(of: Core)
   storage primary { type: postgres }
   resource mainState { for: Main, kind: state, use: primary, inheritanceUsing: { ThingBase: ownTable } }
-  deployable d { platform: python  contexts: [Main]  dataSources: [mainState]  serves: MainApi  port: 4000  auth: required }
+  deployable d { platform: python  contexts: [Main]  resources: [mainState]  serves: MainApi  port: 4000  auth: required }
 }
 
 language Domain {

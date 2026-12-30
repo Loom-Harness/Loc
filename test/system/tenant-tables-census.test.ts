@@ -103,7 +103,7 @@ const FILES = `system Files {
   resource st { for: C, kind: state, use: db }
   resource files { for: C, kind: objectStore, use: disk }
   deployable d {
-    platform: node  contexts: [D, C]  dataSources: [dst, st, files]  serves: A
+    platform: node  contexts: [D, C]  resources: [dst, st, files]  serves: A
     port: 4000  auth: required  tenant: user.tenantId
   }
 }

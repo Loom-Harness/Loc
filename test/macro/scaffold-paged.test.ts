@@ -42,7 +42,7 @@ const SRC = `
     api SalesApi has routes(of: Sales), pagedRoute(of: InRegion) { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -71,7 +71,7 @@ const EXPLICIT = `
     }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -186,7 +186,7 @@ const RETRIEVAL_SRC = (platform: string, ctxMacro: string, apiMacro: string, bod
     api SalesApi has routes(of: Sales)${apiMacro.replace(/^ with /, ", ")} { }
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
-    deployable api { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 5001, auth: required }
+    deployable api { platform: ${platformSource(platform)}, contexts: [Sales], resources: [st], serves: SalesApi, port: 5001, auth: required }
   }
 
 language Domain { term Order { plural: Orders } }

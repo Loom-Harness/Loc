@@ -42,7 +42,7 @@ system C {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource ca { for: Main, kind: cache, use: hot, keyPrefix: "app", ttl: 30s }
-  deployable d { platform: node, contexts: [Main], dataSources: [st, ca], port: 3000, auth: required, serves: none tenant: user.tenantId }
+  deployable d { platform: node, contexts: [Main], resources: [st, ca], port: 3000, auth: required, serves: none tenant: user.tenantId }
 }
 `;
 
@@ -215,7 +215,7 @@ describe("cache plan", () => {
       .replace("subdomain Core {", "subdomain Core {\n    sensitivity { pii }")
       .replace(
         "code: string",
-        "code: string sensitive(pii) of this mask unless currentUser.role == manager",
+        "code: string sensitive(pii) mask unless currentUser.role == manager",
       );
     expect((await recorded(context))[0]).toEqual(["Plan"]);
   });

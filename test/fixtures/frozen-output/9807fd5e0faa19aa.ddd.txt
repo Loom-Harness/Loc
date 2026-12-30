@@ -19,7 +19,7 @@ system Acme {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
-    platform: python  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  auth: required  port: 3000
+    platform: python  contexts: [Ops]  resources: [opsState]  serves: OpsApi  auth: required  port: 3000
   }
 }
 

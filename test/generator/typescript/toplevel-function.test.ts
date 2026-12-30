@@ -44,7 +44,7 @@ const SYSTEM = `
     api A has routes(of: S)
     storage pg { type: postgres }
     resource st { for: Sales, kind: state, use: pg }
-    deployable app { platform: node  contexts: [Sales]  dataSources: [st]  serves: A }
+    deployable app { platform: node  contexts: [Sales]  resources: [st]  serves: A }
   }
 `;
 

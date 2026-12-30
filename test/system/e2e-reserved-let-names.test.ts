@@ -25,7 +25,7 @@ system KwE2e {
   deployable d {
     platform: node
     contexts: [Tracking]
-    dataSources: [trackingState]
+    resources: [trackingState]
     serves: TrackingApi
     port: 4000
   }

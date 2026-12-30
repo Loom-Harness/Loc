@@ -83,7 +83,6 @@ describe("the table", () => {
     "the caller is the `work`'s": {
       line: 'import { requestContext } from "../platform/obs/als";',
       admits: [
-        "host/closed-orgs.ts",
         "platform/auth/middleware.ts",
         "platform/obs/command.ts",
         "platform/ambient-work.ts",

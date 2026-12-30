@@ -71,7 +71,7 @@ system OrderingSystem {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

@@ -243,7 +243,7 @@ system S {
   api EngineApi { route POST "/workflows/publish_flow" send Flows.StartPublishFlow }
   storage pg { type: postgres }
   resource st { for: Flows, kind: state, use: pg }
-  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: EngineApi port: 4000 }
+  deployable d { platform: node contexts: [Flows] resources: [st] serves: EngineApi port: 4000 }
 }
 
 language Domain { term Flow { plural: Flows } }
@@ -275,7 +275,7 @@ system S {
   api EngineApi has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Flows, kind: state, use: pg }
-  deployable d { platform: node contexts: [Flows] dataSources: [st] serves: EngineApi port: 4000 }
+  deployable d { platform: node contexts: [Flows] resources: [st] serves: EngineApi port: 4000 }
 }
 
 language Domain { term Flow { plural: Flows } }
@@ -316,7 +316,7 @@ describe("an operation whose `when` looks up other rows", () => {
   api ShopApi has routes(of: Core)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: ShopApi, port: 4000 }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: ShopApi, port: 4000 }
 }`;
 
   it("has no permission query in the document, as the app serves none", async () => {

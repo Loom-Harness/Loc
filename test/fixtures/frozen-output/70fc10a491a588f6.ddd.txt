@@ -23,7 +23,7 @@
     deployable api {
       platform: node
       contexts: [Posts]
-      dataSources: [postsState]
+      resources: [postsState]
       serves: PostsApi
       port: 8080
     }

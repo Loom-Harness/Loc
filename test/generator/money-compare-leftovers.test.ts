@@ -60,7 +60,7 @@ system R {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Ledger: document } }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [st], port: 3000, serves: none }
 }
 `);
 
@@ -96,7 +96,7 @@ system U {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: CApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: CApi, port: 3000 }
   deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
 }
 `);

@@ -42,7 +42,7 @@ function sys(members: string, aggregate = ""): string {
   api A has routes(of: D) { ${routes.join(" ")} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 auth: required }
 }`;
 }
 

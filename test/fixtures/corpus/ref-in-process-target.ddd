@@ -68,7 +68,7 @@ system RefInProcessTarget {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Prod, Sales]
-    dataSources: [directoryState, prodState, prodLog, salesState]
+    resources: [directoryState, prodState, prodLog, salesState]
     serves: ShopApi
     port: 4000
     auth: required

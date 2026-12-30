@@ -35,7 +35,7 @@ system RouteReadUiSystem {
     context Support has handlers, dashboard {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         title: string
-        closed: bool managed = false
+        managed closed: bool = false
         operation close() when not closed {
           closed := true
         }
@@ -223,7 +223,7 @@ system RouteReadUiSystem {
   deployable api {
     platform: node
     contexts: [Support, Seating]
-    dataSources: [supportState, seatingState]
+    resources: [supportState, seatingState]
     serves: [DeskApi, SeatApi]
     port: 3000
   }

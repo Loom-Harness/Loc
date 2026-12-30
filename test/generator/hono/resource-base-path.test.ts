@@ -19,7 +19,7 @@ const src = `
     resource st { for: C, kind: state, use: db }
     resource crm { for: C, kind: api, use: crmStore }
     api A has routes(of: M)
-    deployable api { platform: node, contexts: [C], dataSources: [st, crm], serves: A, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [st, crm], serves: A, port: 3000 }
   }
 `;
 

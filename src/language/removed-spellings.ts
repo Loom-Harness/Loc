@@ -112,8 +112,13 @@ const SPELLINGS: readonly Spelling[] = [
   },
   {
     code: "loom.removed-union-bar",
-    pattern: /\b(?:payload|command|query|response|error)\s+\w+\s*=[^{}=|]*(?<word>\|)/dg,
+    pattern: /\b(?:payload|command|query|response|error)\s+\w+\s*=[^{}=|]*(?<word>\|)(?!\|)/dg,
     message: () => diagMessage("loom.removed-union-bar", {}),
+  },
+  {
+    code: "loom.removed-operator-symbol",
+    pattern: /(?<word>&&|\|\||!(?!=))/dg,
+    message: (g) => diagMessage("loom.removed-operator-symbol", { symbol: g.word ?? "" }),
   },
   {
     code: "loom.removed-backfill-equals",
@@ -181,6 +186,11 @@ const SPELLINGS: readonly Spelling[] = [
     pattern:
       /\b(?:command|query)Handler\s+(?<name>\w+)[^{};]*?\b(?:requires|when|rateLimited)\b[^{};]*?\b(?<word>extern)\s*[;{]/dg,
     message: (g) => diagMessage("loom.removed-extern-last", { name: g.name }),
+  },
+  {
+    code: "loom.removed-sensitive-of",
+    pattern: /\bsensitive\s*\([^()]*\)\s*(?<word>of)\s+\w+/dg,
+    message: () => diagMessage("loom.removed-sensitive-of", {}),
   },
   {
     code: "loom.removed-route-arrow",

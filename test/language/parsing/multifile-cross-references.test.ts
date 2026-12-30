@@ -41,7 +41,7 @@ const events = {
     resource s1 { for: Pa, kind: state, use: pg }
     resource s2 { for: Pb, kind: state, use: pg }
     channelSource cs { for: Makes, use: bus }
-    deployable d { platform: node contexts: [Pa, Pb] dataSources: [s1, s2] channels: [cs] serves: A port: 4000 }`,
+    deployable d { platform: node contexts: [Pa, Pb] resources: [s1, s2] channels: [cs] serves: A port: 4000 }`,
   // declarable only inside `system { }`
   inSystem: `timerSource sw { for: Tick, cron: "*/5 * * * *" }`,
 };
@@ -78,8 +78,8 @@ const resources = {
     resource files         { for: Shipping, kind: objectStore, use: blob }
     channelSource cs { for: Life, use: bus }
     api OrdersApi has routes(of: Core)
-    deployable a { platform: node contexts: [Orders] dataSources: [ordersState] channels: [cs] serves: OrdersApi port: 3000 }
-    deployable b { platform: node contexts: [Shipping] dataSources: [shippingState, orders, jobs, files] channels: [cs] port: 3001 serves: none }`,
+    deployable a { platform: node contexts: [Orders] resources: [ordersState] channels: [cs] serves: OrdersApi port: 3000 }
+    deployable b { platform: node contexts: [Shipping] resources: [shippingState, orders, jobs, files] channels: [cs] port: 3001 serves: none }`,
 };
 
 // A ui in its own file: its api handle, a `match await` error variant of a
@@ -121,7 +121,7 @@ const pages = {
     storage pg { type: postgres }
     resource s1 { for: Accounts, kind: state, use: pg }
     api SalesApi has routes(of: Billing)
-    deployable d { platform: node contexts: [Accounts] dataSources: [s1] serves: SalesApi port: 3000 auth: required tenant: user.tenantId }
+    deployable d { platform: node contexts: [Accounts] resources: [s1] serves: SalesApi port: 3000 auth: required tenant: user.tenantId }
     deployable w { platform: web design: shadcn targets: d ui: Web { SalesApi: d } port: 3001 }`,
 };
 
@@ -162,7 +162,7 @@ const authorization = {
     storage pg { type: postgres }
     resource s1 { for: People, kind: state, use: pg }
     resource s2 { for: Sweeps, kind: state, use: pg }
-    deployable d { platform: node contexts: [People, Sweeps] dataSources: [s1, s2] serves: CoreApi port: 3000
+    deployable d { platform: node contexts: [People, Sweeps] resources: [s1, s2] serves: CoreApi port: 3000
       auth: required tenant: user.tenantId }`,
   inSystem: `roles { admin grants [membersManage] }
     user { id: string  tenantId: Organization id  role: string  permissions: string[] }

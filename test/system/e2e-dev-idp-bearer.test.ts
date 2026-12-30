@@ -32,7 +32,7 @@ const SYS = (authBlock: string, extra = "") => `
     deployable d {
       platform: node
       contexts: [Orders]
-      dataSources: [s]
+      resources: [s]
       serves: OrdersApi
       port: 4000
       auth: required

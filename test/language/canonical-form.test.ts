@@ -50,7 +50,7 @@ const FORMS: Record<string, string> = {
   "price + a - 1": "sub(add(member(this,Order.price),local(a)),int(1))",
   "price * (a + 2)": "mul(member(this,Order.price),add(local(a),int(2)))",
   "price / 2 % 3": "mod(div(member(this,Order.price),int(2)),int(3))",
-  "!(a > 1) && a != 2 || a <= 3":
+  "not (a > 1) and a != 2 or a <= 3":
     "or(and(not(gt(local(a),int(1))),ne(local(a),int(2))),le(local(a),int(3)))",
   "a >= 1 == (a < 2)": "eq(ge(local(a),int(1)),lt(local(a),int(2)))",
   "x ?? a ?? 0": "else(local(x),else(local(a),int(0)))",

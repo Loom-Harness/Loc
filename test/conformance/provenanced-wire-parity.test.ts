@@ -59,7 +59,7 @@ system ProvShop {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Ordering]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

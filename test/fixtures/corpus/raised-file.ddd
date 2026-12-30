@@ -36,7 +36,7 @@ system RaisedFile {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desk]
-    dataSources: [deskState, deskFiles]
+    resources: [deskState, deskFiles]
     serves: DeskApi
     port: 4000
   }

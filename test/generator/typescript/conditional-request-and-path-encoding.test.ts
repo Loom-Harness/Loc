@@ -40,7 +40,7 @@ system Acme {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 3000
   }
@@ -76,7 +76,7 @@ system Ledger {
   deployable api {
     platform: node
     contexts: [Accounts]
-    dataSources: [accountsLog]
+    resources: [accountsLog]
     serves: AccountsApi
     port: 3000
   }

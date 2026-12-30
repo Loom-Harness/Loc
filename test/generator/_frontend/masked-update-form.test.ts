@@ -34,7 +34,7 @@ system R {
       ? "ui W has pages(of: [A]), home { framework: react }"
       : `ui W { framework: ${frontend} page Home { route: "/" body: Heading { "Patients" } } }`
   }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
   deployable web { platform: web${designClauseFor(frontend)} targets: api ui: W port: 3001 }
 }`);
 

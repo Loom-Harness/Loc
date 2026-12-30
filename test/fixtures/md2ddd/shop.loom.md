@@ -36,11 +36,11 @@ Orders owns the order lifecycle, from draft to confirmed.
 
 An order collects lines and moves through its lifecycle.
 
-| Field | Type | Modifiers | Default | Description |
+| Access | Field | Type | Default | Description |
 |---|---|---|---|---|
-| `customerId` | `string` | | | Who placed it |
-| `status` | `OrderStatus` | `managed` | `Draft` | Set only by operations |
-| `placedAt` | `datetime` | | | |
+| | `customerId` | `string` | | Who placed it |
+| `managed` | `status` | `OrderStatus` | `Draft` | Set only by operations |
+| | `placedAt` | `datetime` | | |
 
 - `contains lines: OrderLine[]` — the lines, saved with the order
 - `invariant confirmedHasLines: lines.count > 0 when status == Confirmed`

@@ -50,7 +50,7 @@ system S {
   deployable d {
     platform: dotnet
     contexts: [C, A]
-    dataSources: [cState, aState]
+    resources: [cState, aState]
     serves: Api
     port: 4000
     auth: required

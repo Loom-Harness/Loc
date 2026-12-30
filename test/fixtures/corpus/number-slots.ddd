@@ -55,7 +55,7 @@ system NumberSlots {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, index: [Bill.total] }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "a number written as a money argument or answer is stored and answered as one" against d {
     let b = A.createBill(total: "10.00")

@@ -16,9 +16,9 @@ system CanScaffold {
     context Support has handlers {
       aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
         title: string
-        owner: string immutable
-        closed: bool managed = false
-        resolution: string managed = ""
+        immutable owner: string
+        managed closed: bool = false
+        managed resolution: string = ""
         create(title: string, owner: string) {
           title := title
           owner := owner
@@ -39,7 +39,7 @@ system CanScaffold {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
   }

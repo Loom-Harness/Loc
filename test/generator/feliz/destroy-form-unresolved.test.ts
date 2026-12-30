@@ -44,7 +44,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
 }
 `;

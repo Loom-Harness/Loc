@@ -27,7 +27,7 @@ const SRC = `
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
     api Api has routes(of: D)
-    deployable api { platform: node  contexts: [C]  dataSources: [cState]  serves: Api  port: 3000  auth: required }
+    deployable api { platform: node  contexts: [C]  resources: [cState]  serves: Api  port: 3000  auth: required }
   }
 `;
 

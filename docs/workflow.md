@@ -185,7 +185,7 @@ workflow**, fold the events into a local **replica aggregate** and read that
 by its own name — a workflow loads only its own context's aggregates:
 
 ```ddd
-aggregate TechReplica has crud { tech: Technician id immutable  unique (tech)  skills: string[] }
+aggregate TechReplica has crud { immutable tech: Technician id  unique (tech)  skills: string[] }
 criterion ForTech(t: Technician id) of TechReplica = tech == t
 
 workflow replicateTechs {

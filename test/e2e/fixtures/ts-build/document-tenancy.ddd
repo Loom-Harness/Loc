@@ -36,7 +36,7 @@ system DocTenancy {
   deployable api {
     platform: node
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     auth: required
     port: 4100

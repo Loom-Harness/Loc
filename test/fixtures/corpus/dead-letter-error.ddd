@@ -7,14 +7,14 @@ system DeadLetterError {
   auth { provider: keycloak  enforcement: opt }
   subdomain Ops {
     context Halls has handlers {
-      event Tagged { note: Note id, code: string secret }
+      event Tagged { note: Note id, secret code: string }
       channel Tagging { carries: Tagged  delivery: queue  retention: work }
       aggregate Note has crud {
         text: string
         operation tag(code: string) { emit Tagged { note: id, code: code } }
       }
       aggregate Tag {
-        code: string secret
+        secret code: string
         create(code: string) { code := code }
         unique (code)
       }
@@ -53,7 +53,7 @@ system DeadLetterError {
   deployable d {
     platform: __PLATFORM__
     contexts: [Halls]
-    dataSources: [hallsState]
+    resources: [hallsState]
     serves: HallsApi
     port: 4000
     auth: required

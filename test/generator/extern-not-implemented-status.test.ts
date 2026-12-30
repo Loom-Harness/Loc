@@ -45,7 +45,7 @@ system ExternStatus {
   deployable api {
     platform: node
     contexts: [C]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4201
   }

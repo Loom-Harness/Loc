@@ -8,6 +8,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
+import { internalActionOf } from "../../plan/internal-command.js";
 import type { AggregateIR, BoundedContextIR, ExprIR, LoomModel } from "../../types/loom-ir.js";
 import { eachBody } from "../../util/bodies.js";
 import { emitsRestCreate } from "../../util/canonical-lifecycle.js";
@@ -85,6 +86,16 @@ function checkUiCall(
             .sort()
             .join(", ") || "(none)",
       }),
+    });
+    return;
+  }
+  const internal = internalActionOf(agg, verb);
+  if (internal) {
+    diags.push({
+      severity: "error",
+      code: "loom.e2e-unrouted-verb",
+      source,
+      message: diagMessage("loom.e2e-unrouted-verb#internal", { slug, verb, internal }),
     });
     return;
   }

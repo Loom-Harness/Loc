@@ -35,7 +35,7 @@ system Sys {
   deployable api {
     platform: python
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 8081
   }

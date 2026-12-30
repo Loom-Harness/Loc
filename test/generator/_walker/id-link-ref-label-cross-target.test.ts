@@ -60,7 +60,7 @@ const displaySystem = (target: string): string =>
     storage primary { type: postgres }
     resource appState { for: Projects, kind: state, use: primary }
     api CoreApi has routes(of: Core)
-    deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
+    deployable api { platform: node, contexts: [Projects], resources: [appState], port: 3000, serves: CoreApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 
@@ -88,7 +88,7 @@ const noDisplaySystem = (target: string): string =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     api MApi has routes(of: M)
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi }
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi }
     deployable web { platform: ${platformOf(target)}${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
   }
 

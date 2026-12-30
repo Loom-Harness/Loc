@@ -55,7 +55,7 @@ ${authBits}  subdomain Sales {
     platform: elixir
     design: coreComponents
     contexts: [Tickets]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     ui: Web
     port: 4000

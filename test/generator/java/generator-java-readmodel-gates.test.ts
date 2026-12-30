@@ -63,7 +63,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [st], serves: A, port: 4000 }
 }`;
 
 // VO-typed projection row field — the read-model row carries a valueobject
@@ -95,7 +95,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [st], serves: A, port: 4000 }
 }`;
 
 const WF_ROOT = "d/src/main/java/com/loom/d/application/workflows";
@@ -163,7 +163,7 @@ ${member}
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: java, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: java, contexts: [Orders], resources: [st], serves: A, port: 4000 }
 }`;
 
 describe("entity-typed read-model fields are unreachable (M-T6.36)", () => {

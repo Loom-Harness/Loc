@@ -88,7 +88,7 @@ system EffectKeyOwners {
     platform: node
     adapters: [FakeBank]
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState, ledger]
+    resources: [directoryState, salesState, ledger]
     serves: ShopApi
     port: 4000
     auth: required
@@ -97,7 +97,7 @@ system EffectKeyOwners {
   deployable ledgerSvc {
     platform: node
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 4001
   }

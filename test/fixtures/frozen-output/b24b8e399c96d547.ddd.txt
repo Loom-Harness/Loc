@@ -34,7 +34,7 @@ system WorkflowParentFirst {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Fanout]
-    dataSources: [fanoutState]
+    resources: [fanoutState]
     serves: FanoutApi
     port: 4000
   }

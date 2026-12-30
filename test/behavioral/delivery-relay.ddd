@@ -101,7 +101,7 @@ system DeliverySys {
   storage pg { type: postgres }
   resource ledgerState { for: Ledger, kind: state, use: pg }
   resource ledgerLog { for: Ledger, kind: eventLog, use: pg }
-  deployable d { platform: node contexts: [Ledger] dataSources: [ledgerState, ledgerLog] serves: LedgerApi port: 4000 }
+  deployable d { platform: node contexts: [Ledger] resources: [ledgerState, ledgerLog] serves: LedgerApi port: 4000 }
 }
 
 language Domain {

@@ -28,7 +28,7 @@ system UncheckedReference {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ordering, Catalog]
-    dataSources: [orderingState, catalogState]
+    resources: [orderingState, catalogState]
     serves: ShopApi
     port: 4000
   }

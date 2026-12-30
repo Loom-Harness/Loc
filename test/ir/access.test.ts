@@ -11,7 +11,7 @@ import { parseHelper } from "../_helpers/versioned.js";
 
 // ---------------------------------------------------------------------------
 // Field access modifier — grammar + lowering + enrichment resolution.
-// Covers the declared form (`name: T managed`), the type-driven inference
+// Covers the declared form (`managed name: T`), the type-driven inference
 // (`X id` → token), the default (no modifier → editable), the nullable-
 // token validator rule, and the propagation onto `WireField.access`.
 // ---------------------------------------------------------------------------
@@ -64,11 +64,11 @@ ${fields}
 describe("field access — grammar + lowering", () => {
   it("parses every declared modifier", async () => {
     const src = SYSTEM(`        label: string
-        slug: string immutable
-        createdAt: datetime managed
-        version: int token
-        notes: string internal
-        secretBlob: string secret
+        immutable slug: string
+        managed createdAt: datetime
+        token version: int
+        internal notes: string
+        secret secretBlob: string
 `);
     const { errors } = await parseModel(src);
     expect(errors).toEqual([]);
@@ -76,8 +76,8 @@ describe("field access — grammar + lowering", () => {
 
   it("lowers the declared modifier with accessSource=declared", async () => {
     const src = SYSTEM(`        label: string
-        slug: string immutable
-        createdAt: datetime managed
+        immutable slug: string
+        managed createdAt: datetime
 `);
     const { model, errors } = await parseModel(src);
     expect(errors).toEqual([]);
@@ -117,7 +117,7 @@ describe("field access — enrichment defaults", () => {
   });
 
   it("declared modifier wins over default", async () => {
-    const src = SYSTEM(`        author: Post id internal
+    const src = SYSTEM(`        internal author: Post id
 `);
     const { model } = await parseModel(src);
     const agg = aggregateFrom(model, "Post");
@@ -130,7 +130,7 @@ describe("field access — enrichment defaults", () => {
 describe("field access — wireShape projection", () => {
   it("attaches access to every WireField including the implicit id", async () => {
     const src = SYSTEM(`        label: string
-        createdAt: datetime managed
+        managed createdAt: datetime
 `);
     const { model } = await parseModel(src);
     const enriched = enrichLoomModel(lowerModel(model));
@@ -146,14 +146,14 @@ describe("field access — wireShape projection", () => {
 
 describe("field access — validator", () => {
   it("rejects nullable token", async () => {
-    const src = SYSTEM(`        version: int? token
+    const src = SYSTEM(`        token version: int?
 `);
     const { errors } = await parseModel(src);
     expect(errors.some((e) => /Token field .* cannot be nullable/.test(e))).toBe(true);
   });
 
   it("accepts non-nullable token", async () => {
-    const src = SYSTEM(`        version: int token
+    const src = SYSTEM(`        token version: int
 `);
     const { errors } = await parseModel(src);
     expect(errors).toEqual([]);

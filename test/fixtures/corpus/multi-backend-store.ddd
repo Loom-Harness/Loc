@@ -39,7 +39,7 @@ system MultiBackendStore {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState, ordersCache]
+    resources: [ordersState, ordersCache]
     serves: OrdersApi
     port: 4000
   }

@@ -8,29 +8,40 @@
 import { type AstNode, AstUtils } from "langium";
 import { projectSystemMembers } from "./composed-roots.js";
 import { type Aggregate, type BoundedContext, isBoundedContext } from "./generated/ast.js";
-import { tenancyAt, tenancyDecls } from "./tenancy-scope.js";
+import {
+  type BoundDecl,
+  boundDecl,
+  registryNode,
+  type TenancyDecl,
+  tenancyAt,
+  tenancyDecls,
+} from "./tenancy-scope.js";
 
-const libraryRegistry = new WeakMap<BoundedContext, string>();
+const libraryRegistry = new WeakMap<BoundedContext, BoundDecl>();
 
 /** Record the registry a built-in library's tenant fields are typed by. */
-export function setLibraryRegistry(ctx: BoundedContext, registry: string): void {
+export function setLibraryRegistry(ctx: BoundedContext, registry: BoundDecl): void {
   libraryRegistry.set(ctx, registry);
 }
 
 /** The registry whose id names a tenant at `node`; undefined where the node
  *  belongs to no single tenancy. */
-export function tenantRegistryAt(node: AstNode): string | undefined {
-  return tenantIdTargetAt(node)?.name;
+export function tenantRegistryAt(node: AstNode): BoundDecl | undefined {
+  const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
+  const built = ctx && libraryRegistry.get(ctx);
+  return built ?? boundDecl(ownTenancy(node), "registry");
 }
 
-/** The same with its declaration, where the name resolved. */
+const ownTenancy = (node: AstNode): TenancyDecl | undefined =>
+  tenancyAt(node, tenancyDecls(projectSystemMembers(node)));
+
+/** Its written name, with its declaration where the name means one. */
 export function tenantIdTargetAt(
   node: AstNode,
 ): { readonly name: string; readonly ref?: Aggregate } | undefined {
   const ctx = AstUtils.getContainerOfType(node, isBoundedContext);
   const built = ctx && libraryRegistry.get(ctx);
-  if (built !== undefined) return { name: built };
-  const own = tenancyAt(node, tenancyDecls(projectSystemMembers(node)));
-  const name = own?.registry.split(".").pop();
-  return name ? { name, ref: own?.block.registry?.ref } : undefined;
+  if (built !== undefined) return { name: built.name };
+  const own = ownTenancy(node);
+  return own?.registry ? { name: own.registry, ref: registryNode(own) } : undefined;
 }

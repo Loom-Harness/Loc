@@ -29,7 +29,7 @@ system ServiceCallsService {
   deployable d {
     platform: __PLATFORM__
     contexts: [Members]
-    dataSources: [membersState]
+    resources: [membersState]
     serves: MembersApi
     port: 4000
   }

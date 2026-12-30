@@ -48,7 +48,7 @@ async function gen(rawContextSrc: string): Promise<Map<string, string>> {
       resource fleetState { for: Fleet, kind: state, use: primary }
       deployable api { platform: node
         contexts: [Fleet]
-        dataSources: [fleetState]
+        resources: [fleetState]
         port: 3000 serves: DApi
       }
     }
@@ -78,7 +78,7 @@ const hierarchy = (criterionBody: string): string => `
 
 describe("TPH × capability filter (Hono/Drizzle)", () => {
   it("a criterion reading a BASE-declared field still emits its predicate", async () => {
-    const files = await gen(hierarchy("!this.retired"));
+    const files = await gen(hierarchy("not this.retired"));
     const repo = nodeFile(files, "db/repositories/car-repository.ts") ?? "";
     expect(repo, "concrete repository emitted").not.toEqual("");
     // The criterion body is rendered into Car's scope helper, and `retired`
@@ -137,7 +137,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
         deployable d {
           platform: node
           contexts: [Fleet, Accounts]
-          dataSources: [fleetState, accountsState]
+          resources: [fleetState, accountsState]
           serves: A
           port: 4000
           auth: required
@@ -164,7 +164,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
   });
 
   it("the polymorphic base reader applies each concrete's filter, guarded by its kind", async () => {
-    const files = await gen(hierarchy("!this.retired"));
+    const files = await gen(hierarchy("not this.retired"));
     const base = nodeFile(files, "db/repositories/vehicle-repository.ts") ?? "";
     expect(base, "base reader emitted").not.toEqual("");
     // One select over the shared table per read …
@@ -182,7 +182,7 @@ describe("TPH × capability filter (Hono/Drizzle)", () => {
   });
 
   it("a query-time projection `from <TPH base>` applies each concrete's filter, kind-guarded", async () => {
-    const src = hierarchy("!this.retired").replace(
+    const src = hierarchy("not this.retired").replace(
       /\n {2}\}\n$/,
       `
     projection VehicleCount {

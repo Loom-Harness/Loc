@@ -32,7 +32,7 @@ ${body}
   api A has routes(of: S) { httpStatus InsufficientCredit -> 409 }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: A }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [st]  serves: A }
 }
 `;
 

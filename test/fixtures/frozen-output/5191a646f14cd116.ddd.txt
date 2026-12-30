@@ -16,7 +16,7 @@ system X {
   storage bus { type: redis }
   resource r { for: C, kind: state, use: p }
   channelSource lifeBus { for: Life, use: bus }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [r], channels: [lifeBus], port: 8080, serves: none }
+  deployable api { platform: dotnet, contexts: [C], resources: [r], channels: [lifeBus], port: 8080, serves: none }
 }
 
 language Domain {

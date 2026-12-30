@@ -35,7 +35,7 @@ system Desks {
   storage pg { type: postgres }
   resource st { for: Desk, kind: state, use: pg }
   deployable d {
-    platform: node contexts: [Desk] dataSources: [st] serves: A port: 4000
+    platform: node contexts: [Desk] resources: [st] serves: A port: 4000
     auth: required ${tenancy ? "tenant: user.tenantId" : ""}
   }
 }

@@ -45,7 +45,7 @@ system ListenerCause {
 
       aggregate Order is optimisticallyConcurrent has crud {
         title: string
-        archived: bool immutable = false
+        immutable archived: bool = false
 
         operation file() { emit Filed { order: id } }
         operation archive() requires currentUser.permissions.contains(ordersArchive) {
@@ -90,7 +90,7 @@ system ListenerCause {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: ShopApi
     port: 4000
     auth: required

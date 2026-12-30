@@ -34,7 +34,7 @@ system RouteFloor {
     page Alpha { route: "${alphaRoute}" body: Stack { Heading { "Alpha", level: 1 } } }
     page Beta { route: "${betaRoute}" body: Stack { Heading { "Beta", level: 1 } } }
   }
-  deployable api { platform: node, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 8080 }
+  deployable api { platform: node, contexts: [Ops], resources: [st], serves: OpsApi, port: 8080 }
   deployable web { platform: web design: shadcnSvelte, targets: api, ui: Console, port: 3001 }
 }`);
 

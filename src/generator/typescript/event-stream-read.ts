@@ -128,7 +128,7 @@ export function renderEventStreamWire(
           ctx,
           e,
           shown.map((f) => f.name),
-          { event: "ev", row: "row", passes },
+          { row: "row", passes },
         )
       : [];
     return [

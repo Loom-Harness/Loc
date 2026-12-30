@@ -26,7 +26,7 @@ system Shop {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8000
     ${auth ? "auth: required" : ""}
@@ -51,7 +51,7 @@ system Shop {
   deployable api {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8080
   }

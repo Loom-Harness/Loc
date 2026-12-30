@@ -33,7 +33,7 @@ const sys = (members: string, extra = "") => `system S {
   }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 language Domain { term P { plural: Ps } }
 `;
@@ -294,7 +294,7 @@ describe("visibility taint — write sinks", () => {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 language Domain { term P { plural: Ps } }`);
       const update = agg.operations.find((o) => o.name === "update")!;
@@ -332,7 +332,7 @@ language Domain { term P { plural: Ps } }`);
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 language Domain { term P { plural: Ps } }`;
     const rule = "precondition total > name";
@@ -412,7 +412,7 @@ const sinkSys = (aggBody: string, ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 language Domain { term P { plural: Ps } }
 `;
@@ -477,7 +477,7 @@ system S {
   storage bus { type: kafka }
   resource st { for: C, kind: state, use: pg }
   ${bound ? "channelSource outBus { for: Out, use: bus }" : ""}
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A ${bound ? "channels: [outBus]" : ""} port: 8080 auth: required }
 }
 language Domain { term P { plural: Ps } }
 `;
@@ -590,7 +590,7 @@ const partSys = (partBody: string, aggBody = "", ctxExtra = "") => `system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  port: 8080  auth: required  serves: none }
+  deployable api { platform: node  contexts: [C]  resources: [st]  port: 8080  auth: required  serves: none }
 }
 language Domain { term T { plural: Ts } term Comment { plural: Comments } }
 `;
@@ -620,7 +620,7 @@ system S {
   api A has routes(of: M)
   storage pg { type: postgres }
   resource log { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [log], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [log], serves: A, port: 4000 }
 }`;
 
   it("a masked state field folded from a clear event field is refused unless `exposed(…)`", async () => {

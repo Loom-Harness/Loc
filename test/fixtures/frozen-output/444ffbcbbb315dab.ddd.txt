@@ -16,7 +16,7 @@ system S { subdomain O { context O has handlers {
     on(s: ShipmentRequested) by s.order { send MarkShipment { id: s.shipment } } }
 } } api A has routes(of: O) storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
-  deployable api { platform: java contexts: [O] serves: A dataSources: [oState] port: 8080 } }
+  deployable api { platform: java contexts: [O] serves: A resources: [oState] port: 8080 } }
 
 language Domain {
   term Order { plural: Orders }

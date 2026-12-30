@@ -183,7 +183,7 @@ describe("reserved type names — Program.cs declares no top-level local", () =>
   deployable d {
     platform: dotnet { persistence: ${persistence} }
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: PApi
     port: 4000
   }

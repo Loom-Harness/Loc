@@ -241,7 +241,7 @@ system KeyedGate {
   api DesksApi has routes(of: Office)
   storage primary { type: postgres }
   resource desksState { for: Desks, kind: state, use: primary }
-  deployable d { platform: __PLATFORM__ contexts: [Desks] dataSources: [desksState] serves: DesksApi port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Desks] resources: [desksState] serves: DesksApi port: 4000 }
 }
 language Domain { term Seat { plural: Seats } term Swap { plural: Swaps } }
 `;
@@ -282,7 +282,7 @@ system KeyedCount {
   api DesksApi has routes(of: Office)
   storage primary { type: postgres }
   resource desksState { for: Desks, kind: state, use: primary }
-  deployable d { platform: __PLATFORM__ contexts: [Desks] dataSources: [desksState] serves: DesksApi port: 4000 }
+  deployable d { platform: __PLATFORM__ contexts: [Desks] resources: [desksState] serves: DesksApi port: 4000 }
 }
 language Domain { term Seat { plural: Seats } term Tick { plural: Ticks } }
 `;
@@ -397,7 +397,7 @@ function blockSource() {
 
 /** A block that holds a transaction of one database and sends to another, where the
  *  save reads the first again.  MikroORM refuses the send
- *  (`loom.datasource-several-databases-unsupported`). */
+ *  (`loom.resource-several-databases-unsupported`). */
 const checkBlock = (databaseUrl) =>
   booted(
     databaseUrl,

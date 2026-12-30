@@ -50,7 +50,7 @@ system Sys {
   deployable api {
     platform: node
     contexts: [Orders, Invoices]
-    dataSources: [ordersState, invoicesState]
+    resources: [ordersState, invoicesState]
     port: 3000
   serves: none
   }
