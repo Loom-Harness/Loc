@@ -1,4 +1,3 @@
-import { partTableName } from "../ir/enrich/storage-names.js";
 import type {
   AggregateIR,
   EnrichedAggregateIR,
@@ -6,8 +5,10 @@ import type {
   RenameIntentIR,
   TableRenameIntentIR,
 } from "../ir/types/loom-ir.js";
-import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
+import type { ColumnShape, SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
 import { columnOf, valueColumn } from "../ir/util/column-name.js";
+import { snake } from "../util/naming.js";
+import { type RenameStep, replayRenames } from "./rename-replay.js";
 import type { RecordedColumnRename } from "./snapshot.js";
 
 // ---------------------------------------------------------------------------
@@ -33,6 +34,16 @@ export interface PendingRename extends RenameIntentIR {
   readonly sharedWith?: readonly string[];
 }
 
+/** A declared rename no single migration can make. */
+export interface UnmadeRename {
+  readonly aggregate: string;
+  /** Another value is still under the new name (`taken`), or the values end up under each
+   *  other's names (`circle`). */
+  readonly why:
+    | { readonly taken: { readonly from: string; readonly to: string } }
+    | { readonly circle: readonly string[] };
+}
+
 export interface RenameEnv {
   contexts: readonly EnrichedBoundedContextIR[];
   baseline: SchemaSnapshot | null;
@@ -48,6 +59,8 @@ export interface RenameEnv {
     name: string;
   };
   tableRenameIntents: readonly TableRenameIntentIR[];
+  /** The recorded table of the entity part `name`. */
+  partTable(name: string): string;
   recorded: readonly RecordedColumnRename[];
 }
 
@@ -75,10 +88,12 @@ export function renamedColumn(
 export function pendingRenames(
   intents: readonly RenameIntentIR[],
   env: RenameEnv,
-): { pending: PendingRename[]; settled: string[] } {
+): { pending: PendingRename[]; settled: string[]; unmade: UnmadeRename[] } {
   const ledger = new Set(env.baseline?.appliedDataMigrations ?? []);
   const pending: PendingRename[] = [];
   const settledKeys: string[] = [];
+  const unmade: UnmadeRename[] = [];
+  const byAggregate = new Map<string, Owed[]>();
   for (const [i, r] of intents.entries()) {
     const ctx = env.contexts.find((c) => c.name === r.context);
     const agg = ctx?.aggregates.find((a) => a.name === r.aggregate);
@@ -91,6 +106,18 @@ export function pendingRenames(
     const find = (s: SchemaSnapshot | null, at: typeof place): TableShape | undefined =>
       s?.tables.find((t) => t.name === at.name && t.schema === at.schema);
     const column = (name: string): string => renamedColumn(agg, r, name);
+    // A step of an entity part, whose rows are a table of their own.
+    if (agg.parts.some((p) => p.name === r.to)) {
+      const holds = (name: string): boolean =>
+        find(env.baseline, { schema: place.schema, name: env.partTable(name) }) !== undefined;
+      const made = formerNames(r, env.tableRenameIntents).some((n) => ledger.has(renameKey(r, n)));
+      settledKeys.push(renameKey(r, r.aggregate));
+      if (made || !holds(r.from)) continue;
+      if (holds(r.to)) unmade.push({ aggregate: r.aggregate, why: { taken: r } });
+      else pending.push(r);
+      continue;
+    }
+
     // Every name the value goes through, this step's and the later ones'.
     const hops = [r.to];
     for (const later of intents.slice(i + 1)) {
@@ -105,13 +132,7 @@ export function pendingRenames(
       holdsColumn(find(env.next, place), column(name));
     const stored = (name: string): boolean =>
       holdsColumn(find(env.baseline, was), column(name)) ||
-      (ofClause &&
-        agg.parts.some((p) =>
-          find(env.baseline, {
-            schema: place.schema,
-            name: partTableName(p),
-          })?.containedBy?.some((o) => o.clauses.includes(name)),
-        )) ||
+      (ofClause && storesClause(env.baseline, was, name)) ||
       (env.baseline?.storedJson ?? []).some(
         (j) =>
           j.table === was.name &&
@@ -133,22 +154,118 @@ export function pendingRenames(
       settledKeys.push(renameKey(r, r.aggregate));
     }
 
-    if (!live(r.from)) {
-      pending.push(r);
+    if (settled) {
+      if (!live(r.from)) pending.push(r);
       continue;
     }
-    if (settled || hops.at(-1) === r.from) continue;
-    const free = (name: string): boolean =>
-      !stored(name) ||
-      intents.some(
-        (o) => o.context === r.context && o.aggregate === r.aggregate && o.from === name,
-      );
-    const to = hops.filter((h) => live(h) && free(h)).at(-1);
-    if (to === undefined) continue;
-    const sharedWith = sharers(r, agg, ctx, intents, env);
-    pending.push({ ...r, to, kept: true, ...(sharedWith.length > 0 ? { sharedWith } : {}) });
+    const key = `${r.context}.${r.aggregate}`;
+    if (!byAggregate.has(key)) byAggregate.set(key, []);
+    byAggregate.get(key)!.push({
+      block: r.migration,
+      from: r.from,
+      to: r.to,
+      intent: r,
+      hops,
+      live,
+      stored,
+      storedAnywhere: (name) =>
+        stored(name) ||
+        storesClause(env.baseline, was, name) ||
+        formerNames(r, env.tableRenameIntents).some(
+          (owner) =>
+            find(env.baseline, {
+              schema: was.schema,
+              name: `${snake(owner)}_${snake(name)}`,
+            }) !== undefined,
+        ),
+      column: (name) => {
+        const [before, after] = [find(env.baseline, was), find(env.next, place)].map((t) =>
+          t?.columns.find((c) => c.name === column(name)),
+        );
+        return before && after ? before : undefined;
+      },
+      sharedWith: () => sharers(r, agg, ctx, intents, env),
+    });
   }
-  return { pending, settled: settledKeys };
+
+  for (const owed of byAggregate.values()) {
+    const { paths, taken, circles } = replayRenames(owed, owed[0]!.storedAnywhere);
+    const aggregate = owed[0]!.intent.aggregate;
+    if (taken) unmade.push({ aggregate, why: { taken } });
+    for (const circle of circles)
+      if (!tradesColumns(circle, owed)) unmade.push({ aggregate, why: { circle } });
+    if (env.baseline === null) {
+      pending.push(...owed.filter((o) => !o.live(o.from)).map((o) => o.intent));
+      continue;
+    }
+    for (const o of owed) {
+      const { intent: r, live, stored } = o;
+      if (!live(r.from)) {
+        pending.push(r);
+        continue;
+      }
+      const hops = paths.get(o) ?? o.hops;
+      if (hops.at(-1) === r.from || circles.some((c) => c.includes(r.from))) continue;
+      const free = (name: string): boolean =>
+        !stored(name) ||
+        intents.some(
+          (o) => o.context === r.context && o.aggregate === r.aggregate && o.from === name,
+        );
+      const to = hops.filter((h) => live(h) && free(h)).at(-1);
+      if (to === undefined) continue;
+      const sharedWith = o.sharedWith();
+      pending.push({ ...r, to, kept: true, ...(sharedWith.length > 0 ? { sharedWith } : {}) });
+    }
+  }
+  return { pending, settled: settledKeys, unmade };
+}
+
+/** A step of a field or a clause not made yet, with what its aggregate stores. */
+interface Owed extends RenameStep {
+  readonly intent: RenameIntentIR;
+  readonly hops: readonly string[];
+  readonly live: (name: string) => boolean;
+  readonly stored: (name: string) => boolean;
+  /** Also in a table of its own: a clause's parts, a list of references. */
+  readonly storedAnywhere: (name: string) => boolean;
+  /** The one column of a field that is there before and after. */
+  readonly column: (name: string) => ColumnShape | undefined;
+  readonly sharedWith: () => readonly string[];
+}
+
+/** Whether a circle is two plain columns of one shape that one block trades: their values
+ *  change places in one statement (`swappedFieldFixups`). */
+function tradesColumns(circle: readonly string[], owed: readonly Owed[]): boolean {
+  const [a, b] = circle;
+  const at = (from?: string, to?: string) => owed.find((o) => o.from === from && o.to === to);
+  const [there, back] = [at(a, b), at(b, a)];
+  if (circle.length !== 2 || !there || !back || there.block !== back.block) return false;
+  const [x, y] = [there.column(a!), there.column(b!)];
+  return (
+    x !== undefined &&
+    y !== undefined &&
+    x.nullable === y.nullable &&
+    JSON.stringify(x.type) === JSON.stringify(y.type)
+  );
+}
+
+/** Whether `root`'s own `contains` clause `name` holds parts in the recorded schema. */
+function storesClause(
+  baseline: SchemaSnapshot | null,
+  root: { schema: string | undefined; name: string },
+  name: string,
+): boolean {
+  return (
+    baseline?.tables.some(
+      (t) =>
+        t.schema === root.schema &&
+        t.containedBy?.some(
+          (o) =>
+            o.clauses.includes(name) &&
+            t.foreignKeys.some((fk) => fk.column === o.column && fk.refTable === root.name),
+        ),
+    ) ?? false
+  );
 }
 
 /** Whether `table` stores the field of `column`: in that column, or — a value

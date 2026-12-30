@@ -194,6 +194,7 @@ import {
   pendingRenames,
   renamedColumn,
   renameKey,
+  type UnmadeRename,
 } from "./declared-renames.js";
 import { systemForSchema } from "./deployable-view.js";
 import {
@@ -2598,6 +2599,25 @@ class MigrationStoredRowsError extends MigrationDestructiveError {
   }
 }
 
+/** Raised for declared renames one migration cannot make.  No flag accepts it: a step that
+ *  is written and not carried out leaves its values under the wrong name. */
+class MigrationRenameUnmadeError extends MigrationDestructiveError {
+  override readonly code = "loom.migration-rename-unmade";
+  constructor(module: string, unmade: readonly UnmadeRename[]) {
+    super(module, []);
+    const changes = unmade.map(({ aggregate, why }) =>
+      "taken" in why
+        ? `  - ${aggregate}.${why.taken.from} -> ${why.taken.to}: '${why.taken.to}' still holds values of its own`
+        : `  - ${aggregate}: ${[...why.circle, why.circle[0]].join(" -> ")} trade names in a circle`,
+    );
+    this.message = diagMessage("loom.migration-rename-unmade", {
+      module,
+      changes: changes.join("\n"),
+    });
+    this.name = "MigrationRenameUnmadeError";
+  }
+}
+
 /** Raised under `--allow-destructive` for a NOT NULL column add that no
  *  backfill and no default covers, and for an optional column made required
  *  that no backfill covers. */
@@ -4425,8 +4445,14 @@ function buildMigrationsIn(
           return tr ? { schema: renamedFromSchema(tr), name: tr.from } : t;
         },
         tableRenameIntents: options.tableRenameIntents ?? [],
+        partTable: (name) => tableStepEnv.recorded(name, oldSpellings(name)),
         recorded: recordedRenames,
       });
+      if (declared.unmade.length > 0) {
+        const refusal = new MigrationRenameUnmadeError(m.name, declared.unmade);
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
       const renameIntents = declared.pending.filter((r) => r.sharedWith === undefined);
       // Resolve this module's rename intents to per-table column renames, keyed
       // by the table's schema-qualified key so the diff can fold them in.  A
@@ -4438,12 +4464,7 @@ function buildMigrationsIn(
       // column renames join the column-rename list; the table renames feed
       // `diffSchema` so a renamed or moved table pairs with its new self.
       const tableRenamePlan = tableStepPlans.get(key)!;
-      const partRenames = partRenamePlan(
-        m,
-        options.renameIntents ?? [],
-        schemaOf,
-        tableStepEnv.recorded,
-      );
+      const partRenames = partRenamePlan(m, declared.pending, schemaOf, tableStepEnv.recorded);
       const allRenames = [
         ...renames,
         ...tableRenamePlan.columnRenames,
@@ -4463,8 +4484,17 @@ function buildMigrationsIn(
           ],
           columns: allRenames,
         },
-        clauseRenames(m, tradedNames(options.renameIntents ?? []), schemaOf),
       );
+      // Ahead of the policy on the steps, which sees only the column that goes.
+      if (contained.refusals.length > 0 && !moduleAllowDestructive) {
+        const refusal = new MigrationStoredRowsError(
+          m.name,
+          "loom.migration-contained-rows",
+          contained.refusals,
+        );
+        if (!options.destructiveRefusals) throw refusal;
+        options.destructiveRefusals.push(refusal);
+      }
       const backfills = [
         ...resolveBackfills(m, options.backfillIntents ?? [], schemaOf),
         ...contained.backfills,
@@ -4789,7 +4819,6 @@ function buildMigrationsIn(
           pendingSql,
         ),
       ]);
-      refuse("loom.migration-contained-rows", contained.refusals);
       const stored = recordedStoredEvents(storedWas, storedNow);
       const streams = unit.kind === "context" ? unit.module.contexts.flatMap(eventStreams) : [];
       const stamped: SchemaSnapshot = {
@@ -5537,23 +5566,6 @@ function clauseRenames(
   });
 }
 
-/** The declared renames that trade two names in one block (`A.x -> y  A.y -> x`), each pair
- *  by its first step. */
-function tradedNames(intents: readonly RenameIntentIR[]): RenameIntentIR[] {
-  return intents.filter((a, i) =>
-    intents
-      .slice(i + 1)
-      .some(
-        (b) =>
-          b.migration === a.migration &&
-          b.context === a.context &&
-          b.aggregate === a.aggregate &&
-          b.from === a.to &&
-          b.to === a.from,
-      ),
-  );
-}
-
 /** The table renames of declared field renames whose field has a table of its
  *  own: a value-object list's child table and an `X id[]` join table are named
  *  `<owner>_<field>`. */
@@ -5595,7 +5607,7 @@ function partRenamePlan(
     const ctx = module.contexts.find((c) => c.name === ri.context);
     const agg = ctx?.aggregates.find((a) => a.name === ri.aggregate);
     const part = agg?.parts.find((p) => p.name === ri.to);
-    if (!ctx || !agg || !part || agg.parts.some((p) => p.name === ri.from)) continue;
+    if (!ctx || !agg || !part) continue;
     const schema = schemaOf(agg, ctx);
     const [oldStem, newStem] = [snake(ri.from), snake(ri.to)];
     tableRenames.push({
@@ -5603,7 +5615,12 @@ function partRenamePlan(
       to: partTableName(part),
       schema,
     });
-    const ownerKey = { from: ownerKeyColumn(ri.from), to: ownerKeyColumn(ri.to) };
+    const kept = agg.parts.some((p) => p.name === ri.from);
+    const ownerKey = {
+      from: ownerKeyColumn(ri.from),
+      to: ownerKeyColumn(ri.to),
+      ...(kept ? { kept: true as const } : {}),
+    };
     for (const vc of valueCollectionsFor(part)) {
       if (!vc.childTable.startsWith(`${newStem}_`)) continue;
       tableRenames.push({

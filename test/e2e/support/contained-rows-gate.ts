@@ -135,10 +135,29 @@ export async function runContainedRowsGate(): Promise<void> {
     evolve(offer(`${taken}  contains box: Box?`));
     expect(offers("note, contained_as")).toEqual(["a|price", "b|reserve", "c|inner"]);
 
-    const last = offer("contains price: Quote?").replace(/entity Box.*/, "");
+    // A chain of clauses, and a new part under the old part's name.
+    const deal = (clauses: string): string =>
+      offer(clauses)
+        .replace(/\bOffer\b(?! ->)/g, "Deal")
+        .replace("-> Deal", "-> Offer")
+        .replace("entity Box", "entity Offer { note: string }\n      entity Box")
+        .concat(
+          'migration "deal" { Job.Offer -> Deal  Job.price -> reserve  Job.reserve -> late }',
+        );
+    const chained = "contains quote: Quote?  contains reserve: Quote?  contains late: Quote?";
+    evolve(
+      deal(`${chained}  contains box: Box?`).replace(
+        "contains box",
+        "contains fresh: Offer?  contains box",
+      ),
+    );
+    expect(rows("deal", "note, contained_as")).toEqual(["a|reserve", "b|late", "c|inner"]);
+    expect(offers("note")).toEqual([]);
+
+    const last = deal("contains reserve: Quote?").replace(/entity (Box|Offer).*/g, "");
     expect(() => evolve(last)).toThrow();
     evolve(last, true);
-    expect(offers("note, job_id")).toEqual([`a|${JOB}`]);
+    expect(rows("deal", "note, job_id")).toEqual([`a|${JOB}`]);
   } finally {
     server?.stop();
     fs.rmSync(tree, { recursive: true, force: true });

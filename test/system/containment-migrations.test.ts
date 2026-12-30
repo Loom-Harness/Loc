@@ -154,48 +154,126 @@ describe("a changed `contains` clause", () => {
     ]);
   });
 
-  it("two clauses that trade names are refused, not left where they are", async () => {
-    const traded = 'migration "r" { Job.quote -> spare  Job.spare -> quote }';
-    expect(await evolve(model(TWO), model(TWO, traded))).toMatchObject({
-      code: "loom.migration-contained-rows",
-      message: expect.stringContaining("'quote' and 'spare' trade names"),
-    });
-    // One step undone by a later block moves nothing.
-    const undone = 'migration "a" { Job.quote -> spare }  migration "b" { Job.spare -> quote }';
-    const steps = await evolve(model(TWO), model(TWO, undone));
-    expect(JSON.stringify(steps)).not.toMatch(/UPDATE|DELETE/);
+  const UNMADE = "loom.migration-rename-unmade";
+  const three = (a: string, b: string, c: string, block = "") =>
+    model(`contains ${a}: Quote?  contains ${b}: Quote?  contains ${c}: Quote?`, block);
+
+  it("a chain moves the rows of every clause one step", async () => {
+    const chain = 'migration "m" { Job.a -> b  Job.b -> c  Job.c -> d }';
+    const steps = (await evolve(three("a", "b", "c"), three("b", "c", "d", chain))) as string[];
+    expect(steps.filter((s) => /UPDATE|DELETE/.test(s)).map((s) => s.match(/'\w+'/g))).toEqual([
+      ["'d'", "'c'"],
+      ["'c'", "'b'"],
+      ["'b'", "'a'"],
+    ]);
   });
 
-  it("a chain recorded without clauses: the rows go to the one clause it can be", async () => {
+  it("a circle of names is refused, however it is written", async () => {
+    const abc = three("a", "b", "c");
+    const round = 'migration "m" { Job.a -> b  Job.b -> c  Job.c -> a }';
+    expect(await evolve(abc, three("a", "b", "c", round), true)).toMatchObject({ code: UNMADE });
+    const traded = 'migration "r" { Job.quote -> spare  Job.spare -> quote }';
+    expect(await evolve(model(TWO), model(TWO, traded))).toMatchObject({ code: UNMADE });
+    const inThree =
+      'migration "m1" { Job.quote -> tmp }  migration "m2" { Job.spare -> quote }  migration "m3" { Job.tmp -> spare }';
+    expect(await evolve(model(TWO), model(TWO, inThree))).toMatchObject({ code: UNMADE });
+  });
+
+  it("the advice for a circle works: one name freed and recorded, then the rest", async () => {
     const at = { name: "initial", now: "20260101000000" };
-    const entries = recordPendingMigrations(await buildLoomModel(model(ONE)), EMPTY_CHAIN, at);
-    const old = JSON.parse(
-      JSON.stringify(entries, (k, v) => (k === "containedBy" ? undefined : v)),
-    ) as typeof entries;
-    const change = { name: "change", now: "20270101000000" };
-    const add = async (source: string, from = old) =>
-      JSON.stringify(
-        recordPendingMigrations(await buildLoomModel(source), { entries: from }, change),
+    const first = recordPendingMigrations(await buildLoomModel(model(TWO)), EMPTY_CHAIN, at);
+    const m1 = 'migration "m1" { Job.quote -> tmp }';
+    const freed = recordPendingMigrations(
+      await buildLoomModel(model("contains tmp: Quote?  contains spare: Quote?", m1)),
+      { entries: first },
+      { name: "one", now: "20270101000000" },
+    );
+    const rest = `${m1}  migration "m2" { Job.spare -> quote  Job.tmp -> spare }`;
+    const last = recordPendingMigrations(
+      await buildLoomModel(model(TWO, rest)),
+      { entries: [...first, ...freed] },
+      { name: "two", now: "20280101000000" },
+    );
+    const updates = last.flatMap((e) =>
+      e.steps.flatMap((s) => (s.op === "sqlExec" ? [s.sql.match(/'\w+'/g)] : [])),
+    );
+    expect(updates).toEqual([
+      ["'quote'", "'spare'"],
+      ["'spare'", "'tmp'"],
+    ]);
+  });
+
+  it("a rename onto a clause that is still stored is refused, naming it", async () => {
+    const onto = 'migration "m" { Job.quote -> spare }';
+    expect(await evolve(model(TWO), model("contains spare: Quote?", onto), true)).toMatchObject({
+      code: UNMADE,
+      message: expect.stringContaining("Job.quote -> spare: 'spare' still holds"),
+    });
+  });
+
+  it("a removed clause is named, ahead of the column that goes", async () => {
+    expect(await evolve(model(TWO), model(ONE))).toMatchObject(gone("spare"));
+  });
+
+  it("a clause of a part is refused without advice to rename it", async () => {
+    const box = (c: string) => `entity Box { label: string  contains ${c}: Quote? }`;
+    const from = model(`${TWO}  contains box: Box?`, "", box("inner"));
+    const to = model(`${TWO}  contains box: Box?`, "", box("core"));
+    expect(await evolve(from, to)).toMatchObject({
+      message: expect.stringMatching(/'inner'.*no step can rename/),
+    });
+  });
+
+  it("a new part takes the old part's name: the rows leave with the renamed one, once", async () => {
+    const OFFER = "entity Offer { note: string }";
+    const next = model(
+      "contains quote: Offer?  contains other: Quote?",
+      'migration "m" { Job.Quote -> Offer }',
+      OFFER,
+    );
+    const steps = (await evolve(model(ONE), next)) as string[];
+    expect(steps.slice(0, 1)).toEqual(["renameTable"]);
+    expect(steps).toContain("createTable");
+    expect(steps.filter((s) => /UPDATE|DELETE/.test(s))).toEqual([]);
+
+    const both = model(
+      "contains offer: Offer?  contains extra: Offer?  contains quote: Quote?  contains spare: Quote?",
+      'migration "m" { Job.Quote -> Offer  Job.quote -> offer  Job.spare -> extra }',
+      OFFER,
+    );
+    const moved = (await evolve(model(TWO), both)) as string[];
+    expect(moved.slice(0, 1)).toEqual(["renameTable"]);
+    expect(moved.filter((s) => /UPDATE|DELETE/.test(s))).toEqual([
+      `UPDATE "c"."offer" SET "contained_as" = 'offer' WHERE "contained_as" = 'quote'`,
+      `UPDATE "c"."offer" SET "contained_as" = 'extra' WHERE "contained_as" = 'spare'`,
+    ]);
+
+    // Settled: made once, also when the new name is dropped and declared again.
+    const at = (n: number) => ({ name: `s${n}`, now: `20${30 + n}0101000000` });
+    let entries = recordPendingMigrations(await buildLoomModel(model(ONE)), EMPTY_CHAIN, at(0));
+    const gone_ = model("contains other: Quote?", 'migration "m" { Job.Quote -> Offer }');
+    const seen: string[][] = [];
+    for (const [n, source] of [next, next, gone_, next].entries()) {
+      const made = recordPendingMigrations(
+        await buildLoomModel(source),
+        { entries },
+        { ...at(n + 1), allowDestructive: true },
       );
-    await expect(add(model(TWO))).rejects.toThrow(
-      /'quote' or 'spare'; first record any other change/,
+      seen.push(made.flatMap((e) => e.steps.map((s) => s.op)).filter((op) => /Table$/.test(op)));
+      entries = [...entries, ...made];
+    }
+    expect(seen).toEqual([["renameTable", "createTable"], [], ["dropTable"], ["createTable"]]);
+  });
+
+  it("a renamed part whose new name another part's table holds is refused", async () => {
+    const OFFER = "entity Offer { note: string }";
+    const from = model("contains quote: Quote?  contains offer: Offer?", "", OFFER);
+    const to = model("contains offer: Offer?", 'migration "m" { Job.Quote -> Offer }', OFFER);
+    expect(await evolve(from, to.replace("entity Quote { note: string }", ""), true)).toMatchObject(
+      {
+        code: UNMADE,
+      },
     );
-    // As told: another change first, which records the clause.
-    const other = model(ONE).replace("name: string", "name: string  note: string?");
-    const then = recordPendingMigrations(
-      await buildLoomModel(other),
-      { entries: old },
-      { name: "between", now: "20260601000000" },
-    );
-    const both = other.replace(ONE, TWO);
-    expect(await add(both, [...old, ...then])).toContain(`"'quote'"`);
-    // One clause it can be: a rename names it, or the owner has no other.
-    const renamed = "contains price: Quote?  contains spare: Quote?";
-    expect(await add(model(renamed, 'migration "r" { Job.quote -> price }'))).toContain(
-      `"'price'"`,
-    );
-    const twice = "entity Box { label: string  contains inner: Quote?  contains outer: Quote? }";
-    expect(await add(model(BOXED, "", twice))).toContain(`"'quote'"`);
   });
 
   it("a renamed part keeps its rows and their clauses", async () => {

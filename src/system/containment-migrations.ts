@@ -37,7 +37,14 @@ export interface PlaceRenames {
     from: string;
     to: string;
   }[];
-  readonly columns: readonly { schema?: string; table: string; from: string; to: string }[];
+  readonly columns: readonly {
+    schema?: string;
+    table: string;
+    from: string;
+    to: string;
+    /** The old name is a new column. */
+    kept?: true;
+  }[];
 }
 
 export interface ContainmentPlan {
@@ -55,7 +62,7 @@ export interface ContainmentPlan {
   readonly after: readonly string[];
   /** `schema.table.column` of an owner key that is required again once `before` ran. */
   readonly filled: readonly { schema?: string; table: string; column: string }[];
-  /** One line per clause whose stored parts would be deleted, and per trade of two names. */
+  /** One line per clause whose stored parts would be deleted. */
   readonly refusals: readonly string[];
 }
 
@@ -74,7 +81,12 @@ function tableBefore(
   const named = (name: string, schema: string | undefined): TableShape | undefined =>
     prev?.tables.find((t) => t.name === name && t.schema === schema);
   const same = named(now.name, now.schema);
-  if (same) return same;
+  // A renamed part's old name may belong to a new part, whose table starts empty.
+  const left = tables.some(
+    (r) =>
+      r.from === now.name && (r.fromSchema ?? r.schema) === now.schema && !named(r.to, r.schema),
+  );
+  if (same && !left) return same;
   for (const r of tables) {
     if (r.to !== now.name || r.schema !== now.schema) continue;
     const from = r.fromSchema === undefined ? r.schema : (r.fromSchema ?? undefined);
@@ -106,38 +118,11 @@ function renamesInOrder(
   }
 }
 
-/** The one clause that held the rows of a table recorded without its clauses: there never was
- *  a second one then.  Undefined where no column names a clause now either; a refusal where
- *  the owner has several it could have been. */
-function onlyClause(
-  was: TableShape,
-  now: TableShape,
-  columnNow: (column: string) => string,
-  renames: readonly ClauseRename[],
-): TableShape["containedBy"] | string {
-  if (!has(now, CLAUSE_COLUMN)) return undefined;
-  for (const { name: column } of was.columns) {
-    const owner = now.containedBy?.find((o) => o.column === columnNow(column));
-    if (!owner) continue;
-    const renamed = renames.filter((r) => r.ownerColumn === owner.column);
-    if (renamed.length === 1) return [{ column, clauses: [renamed[0]!.from] }];
-    if (owner.clauses.length === 1) return [{ column, clauses: [...owner.clauses] }];
-    return (
-      `  - ${qualified(was)}: recorded before the migrations named the clause of a part, so ` +
-      `nothing says whether its rows are '${owner.clauses.join("' or '")}'; first record any ` +
-      `other change of this context with the one clause there was`
-    );
-  }
-  return undefined;
-}
-
 export function containmentPlan(
   prev: SchemaSnapshot | null,
   next: SchemaSnapshot,
   renames: readonly ClauseRename[],
   places: PlaceRenames,
-  /** Renames that trade the names of two clauses, each pair once. */
-  traded: readonly ClauseRename[],
 ): ContainmentPlan {
   const plan = {
     backfills: [] as ContainmentPlan["backfills"][number][],
@@ -148,25 +133,20 @@ export function containmentPlan(
   };
   for (const now of next.tables) {
     const was = tableBefore(prev, now, places.tables);
-    if (!was || !now.containedBy) continue;
+    if (!was?.containedBy || !now.containedBy) continue;
     const at = { table: now.name, ...(now.schema === undefined ? {} : { schema: now.schema }) };
     const isHere = (r: { table: string; schema?: string }): boolean =>
       r.table === now.name && r.schema === now.schema;
     const columnNow = (column: string): string =>
-      has(now, column)
-        ? column
-        : (places.columns.find((r) => isHere(r) && r.from === column && has(now, r.to))?.to ??
-          column);
-    const recorded = was.containedBy ?? onlyClause(was, now, columnNow, renames.filter(isHere));
-    if (recorded === undefined) continue;
-    if (typeof recorded === "string") {
-      plan.refusals.push(recorded);
-      plan.before.push(`DELETE FROM ${qualified(was)}`);
-      const valueSql = literal(now.containedBy[0]!.clauses[0]!);
-      plan.backfills.push({ ...at, column: CLAUSE_COLUMN, valueSql, constant: true });
-      continue;
-    }
-    const several = recorded.length > 1;
+      places.columns.find(
+        (r) =>
+          isHere(r) &&
+          r.from === column &&
+          has(now, r.to) &&
+          !has(was, r.to) &&
+          (r.kept || !has(now, column)),
+      )?.to ?? column;
+    const several = was.containedBy.length > 1;
     const named = has(was, CLAUSE_COLUMN);
     /** The rows of one clause, under the names the table has before or after the steps. */
     const rowsOf = (column: string, clause: string): string =>
@@ -175,18 +155,9 @@ export function containmentPlan(
         ...(named ? [`${quoteIdent(CLAUSE_COLUMN)} = ${literal(clause)}`] : []),
       ].join(" AND ");
     const kept: { column: string; clause: string }[] = [];
-    for (const { column: before, clauses } of recorded) {
+    for (const { column: before, clauses } of was.containedBy) {
       const column = columnNow(before);
       const owner = now.containedBy.find((o) => o.column === column);
-      // Both names are there before and after, so nothing in the schema would say the trade
-      // has been made, and it would be made again.
-      for (const t of traded.filter((r) => isHere(r) && r.ownerColumn === column)) {
-        if (![t.from, t.to].every((c) => clauses.includes(c) && owner?.clauses.includes(c)))
-          continue;
-        plan.refusals.push(
-          `  - ${qualified(was)}: '${t.from}' and '${t.to}' trade names in one step, which moves no parts; rename one of them to a third name in a migration of its own, or take the step out`,
-        );
-      }
       const renamed = renamesInOrder(
         clauses,
         owner?.clauses ?? [],
@@ -203,8 +174,15 @@ export function containmentPlan(
         if (!named && !has(now, CLAUSE_COLUMN) && owner) continue;
         const rows = rowsOf(before, clause);
         plan.before.push(`DELETE FROM ${qualified(was)}${rows === "" ? "" : ` WHERE ${rows}`}`);
+        const holder = was.foreignKeys.find((fk) => fk.column === before)?.refTable;
+        const inPart = prev?.tables.some(
+          (t) => t.name === holder && t.schema === was.schema && t.containedBy !== undefined,
+        );
         plan.refusals.push(
-          `  - ${qualified(was)}: the parts held as '${clause}' (${before}) have no clause left`,
+          `  - ${qualified(was)}: the parts held as '${clause}' (${before}) have no clause left; ` +
+            (inPart
+              ? "it is a clause of a part, which no step can rename"
+              : `if it was renamed, say so, and they stay: \`migration "…" { <Aggregate>.${clause} -> <new name> }\``),
         );
       }
       if (!named || !has(now, CLAUSE_COLUMN)) continue;
@@ -227,7 +205,7 @@ export function containmentPlan(
         constant: names.length <= 1,
       });
     }
-    for (const { column: before } of recorded) {
+    for (const { column: before } of was.containedBy) {
       const column = columnNow(before);
       const optional = was.columns.find((c) => c.name === before)?.nullable;
       if (optional && now.columns.some((c) => c.name === column && !c.nullable))
