@@ -14,19 +14,22 @@
 // (`_writeAppended`).
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
-import { observerAppendTargets, observersAt, observesAt } from "../../../ir/plan/observers.js";
+import {
+  eventKeepsCaller,
+  observerAppendTargets,
+  observersAt,
+  observesAt,
+} from "../../../ir/plan/observers.js";
 import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
 import type {
   AggregateIR,
   BoundedContextIR,
   EnrichedBoundedContextIR,
-  ExprIR,
   ObserveEventIR,
   ObserverIR,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../../ir/types/loom-ir.js";
 import { tenantField, tenantFieldName } from "../../../ir/util/tenant-field.js";
-import { walkExprDeep, walkStmtExprsDeep } from "../../../ir/util/walk.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsNamed } from "../../_imports/ts.js";
@@ -69,20 +72,6 @@ function observerUsesUser(o: ObserverIR): boolean {
  *  then takes the principal. */
 function eventUsesUser(agg: AggregateIR, event: ObserveEventIR): boolean {
   return observersAt(agg, event).some(observerUsesUser);
-}
-
-/** True when an observer of `agg` at `event` keeps who the caller is, as
- *  `currentUser.copy` or in an `AuditEntry` it appends. */
-function eventKeepsCaller(agg: AggregateIR, event: ObserveEventIR): boolean {
-  let keeps = observerAppendTargets(agg, event).includes(AUDIT_ENTRY_AGGREGATE);
-  for (const o of observersAt(agg, event)) {
-    const see = (e: ExprIR): void => {
-      if (e.kind === "ref" && e.refKind === "principal-copy") keeps = true;
-    };
-    if (o.guard) walkExprDeep(o.guard, see);
-    for (const s of o.body) walkStmtExprsDeep(s, see);
-  }
-  return keeps;
 }
 
 /** Whether `agg` is the built-in audit store under a tenancy. */
