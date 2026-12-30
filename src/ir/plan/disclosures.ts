@@ -540,7 +540,7 @@ function declared(
     const holders: readonly { readonly name: string; readonly fields: readonly FieldIR[] }[] = [
       ...ctx.aggregates,
       ...ctx.aggregates.flatMap((a) => a.parts),
-      ...ctx.events,
+      ...letterEvents(ctx),
       ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
       ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields ?? [] })),
       ...ctx.valueObjects,
