@@ -70,11 +70,13 @@ import { isDerivedGate } from "../../util/op-gates.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type {
   EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
   EnrichedDeclaredSystemIR,
   ExprIR,
   OperationIR,
   StmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { walkReachedExprs } from "../../util/reached-exprs.js";
 import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -125,14 +127,44 @@ function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): bool
 
 type Gate = "requires" | "when" | "precondition";
 
+/** The body of each aggregate operation and `create` of the context. */
+function operationBodies(ctx: EnrichedBoundedContextIR): Map<OperationIR, readonly StmtIR[]> {
+  const out = new Map<OperationIR, readonly StmtIR[]>();
+  eachContextBody(
+    ctx,
+    {
+      expr: "a transition is a statement",
+      workflow: "a workflow or handler moves a field through the aggregate's operation",
+      test: "a test calls the operations; it declares no route",
+      destroy: "nothing it writes is read again",
+      "part-operation": "crud's update writes the aggregate's own fields only",
+      applier: "a fold replays what an operation decided, and carries no gate",
+      observer: "it runs beside an operation, and carries no gate",
+      "read-observer": "it runs beside a read, and carries no gate",
+      "domain-service": "it holds no aggregate field to assign",
+      function: "it answers a value and assigns nothing",
+    },
+    (b) => {
+      if (b.form !== "stmts") return;
+      if (b.kind === "operation" || b.kind === "create") out.set(b.decl, b.stmts);
+    },
+  );
+  return out;
+}
+
 /** Which gate on `op` guards the transition of `fName`, if any — see SCOPE. */
-function gateKind(op: OperationIR, fName: string, agg: EnrichedAggregateIR): Gate | undefined {
-  if (op.statements.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
+function gateKind(
+  op: OperationIR,
+  body: readonly StmtIR[],
+  fName: string,
+  agg: EnrichedAggregateIR,
+): Gate | undefined {
+  if (body.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
     return "requires";
   }
   if (op.when) return "when";
   let pre = false;
-  for (const s of op.statements) {
+  for (const s of body) {
     walkStmtsDeep(s, (x) => {
       if (x.kind === "precondition" && isStateGateOn(x.expr, fName, agg)) pre = true;
     });
@@ -146,17 +178,19 @@ export function validateUpdateGateSuggestions(
 ): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
+      const bodies = operationBodies(ctx);
+      const assigned = (op: OperationIR) => assignedFieldNames(bodies.get(op) ?? []);
       for (const agg of ctx.aggregates) {
         const update = crudishUpdate(agg);
         if (!update) continue;
         // What the generic update actually writes — the fields
         // `writableUpdateFields` admitted, read off the emitted body.
-        const massAssigned = assignedFieldNames(update.statements);
+        const massAssigned = assigned(update);
         // The same fields on `create`, unless the author wrote that one.
         const seeded = new Set(
           agg.creates
             .filter((c) => macroNameOf(c.origin) === "crud")
-            .flatMap((c) => [...assignedFieldNames(c.statements)]),
+            .flatMap((c) => [...assigned(c)]),
         );
         if (massAssigned.size === 0) continue;
 
@@ -167,8 +201,8 @@ export function validateUpdateGateSuggestions(
           let hit: { op: OperationIR; gate: Gate } | undefined;
           for (const op of agg.operations) {
             if (op === update || op.visibility === "private") continue;
-            if (!assignedFieldNames(op.statements).has(f.name)) continue;
-            const gate = gateKind(op, f.name, agg);
+            if (!assigned(op).has(f.name)) continue;
+            const gate = gateKind(op, bodies.get(op) ?? [], f.name, agg);
             if (gate) {
               hit = { op, gate };
               break;
