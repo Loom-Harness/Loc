@@ -77,9 +77,12 @@ describe("the rows a load kept", () => {
 
   it("are not kept, nor listed, in a request that only reads", () =>
     request(async (work) => {
+      let listed = false;
       keepLoaded(work, "Order", "1", "7", () => {
-        throw new Error("listed");
+        listed = true;
+        return { line: [] };
       });
+      expect([listed, (await save(work, "7")).rows]).toEqual([false, undefined]);
     }, true));
 });
 
