@@ -16,6 +16,8 @@ import {
   frameDestination,
   type ListenerOrderKey,
   oneAtATimeDestinations,
+  RECEIVED_KIND,
+  type ReceivedChannel,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
@@ -147,9 +149,12 @@ export function renderOutbox(args: {
   /** The events the broker consumer writes listener rows for
    *  (`channelPlan(...).queuedFromBroker`). */
   readonly queued?: ReadonlySet<string>;
+  /** The channels whose unknown envelopes wait here (`receivedChannels`). */
+  readonly received?: readonly ReceivedChannel[];
 }): string {
   const { durable, carriesOrigin, delivery, contexts, sys } = args;
   const queued = args.queued ?? new Set<string>();
+  const received = args.received ?? [];
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
   // tenants keeps the origin it was raised with (`crossOrgEmits`).
@@ -217,7 +222,19 @@ export function renderOutbox(args: {
   out.push(``);
   out.push(...emitDeploymentNumbers());
   out.push(``);
-  out.push(...emitDeliveryTable(delivery, keptAs, carriesOrigin, event, originOf, queued), ``);
+  out.push(
+    ...emitDeliveryTable(
+      delivery,
+      keptAs,
+      carriesOrigin,
+      event,
+      originOf,
+      queued,
+      received.length > 0,
+    ),
+    ``,
+  );
+  if (received.length > 0) out.push(...emitReceived(received, carriesOrigin, queued.size > 0), ``);
   out.push(
     ...emitOutboxDispatcher(),
     ``,
@@ -227,7 +244,12 @@ export function renderOutbox(args: {
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
       carriesOrigin && sys?.tenancy ? tenantBoundDestinations(delivery, contexts) : undefined,
-      oneAtATimeDestinations(delivery),
+      // Envelopes that waited go on in the order they came.
+      new Map([
+        ...oneAtATimeDestinations(delivery),
+        ...received.flatMap((r) => r.takes.map(([, to]) => [to, [to]] as const)),
+      ]),
+      received.length === 0 ? undefined : queued.size > 0 ? "takeReceived" : "nothing",
     ),
   );
   return declareLocals(`${out.join("\n")}\n`, NODE_FILES.outbox);
@@ -268,6 +290,8 @@ function emitDeliveryTable(
   /** The expression reading a captured event's origin. */
   originOf = `${T.currentEventOrigin}()`,
   queued: ReadonlySet<string> = new Set(),
+  /** `messageIdOf` is read beside the consumed events too (`emitReceived`). */
+  receives = false,
 ): string[] {
   // A raise writes no listener row for a queued event: its listeners' rows are
   // written when it comes back off the broker.
@@ -303,7 +327,7 @@ function emitDeliveryTable(
     }
     out.push(`};`);
   };
-  if (consumedRows.length > 0) out.push(...messageIdOf());
+  if (consumedRows.length > 0 || receives) out.push(...messageIdOf());
   out.push(`/** The rows each durable event writes, one per listener or channel. */`);
   table("DELIVERY_TARGETS", raisedRows);
   if (consumedRows.length > 0) {
@@ -372,6 +396,69 @@ function emitDeliveryTable(
     );
   }
   return out;
+}
+
+/** An envelope of a type this version does not carry: how it is kept, and what the version
+ *  that carries it makes of it. */
+function emitReceived(
+  received: readonly ReceivedChannel[],
+  carriesOrigin: boolean,
+  /** Some listener here hears a durably carried event. */
+  hears: boolean,
+): string[] {
+  const envelope = refType(tsNamed(NODE_MODULES.channels, "EventEnvelope"));
+  const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
+  return [
+    `/** Where an envelope waits whose type this version does not carry, by its channel, and`,
+    ` *  the context whose events that channel carries. */`,
+    `const RECEIVED_AT: Readonly<Record<string, { readonly destination: string; readonly context: string }>> = {`,
+    ...received.map(
+      (r) =>
+        `  ${JSON.stringify(r.address)}: { destination: ${JSON.stringify(r.destination)}, context: ${JSON.stringify(r.context)} },`,
+    ),
+    `};`,
+    ``,
+    `/** Keeps \`envelope\` as it came off the channel \`address\`, for a version of this app`,
+    ` *  that carries its type there: beside this one during a deploy, or after it. */`,
+    `export async function keepEnvelope(db: ${TT.Db}, address: string, envelope: ${envelope}): Promise<void> {`,
+    `  if (typeof envelope.type !== "string") throw new Error("an envelope without a type");`,
+    `  const at = RECEIVED_AT[address];`,
+    `  if (at === undefined) throw new Error(\`no outbox keeps what comes off \${address}\`);`,
+    `  const type = envelope.type.includes(".") ? envelope.type : \`\${at.context}.\${envelope.type}\`;`,
+    ...(carriesOrigin ? [`  const origin = ${T.currentEventOrigin}();`] : []),
+    `  await ${store("recordOutbox")}(db, [`,
+    `    {`,
+    `      type,`,
+    `      payload: { type, ${DELIVERY_ENVELOPE.receivedKey}: { address, envelope }${carriesOrigin ? `, ${DELIVERY_ENVELOPE.originKey}: origin` : ""} },`,
+    `      messageId: messageIdOf(envelope),`,
+    `      kind: ${JSON.stringify(RECEIVED_KIND)},`,
+    `      destination: at.destination,`,
+    `      orderKey: null,`,
+    ...(carriesOrigin
+      ? [`      ${RUNTIME_ROW_TENANT}: origin?.tenant ?? null,`, `      origin,`]
+      : []),
+    `    },`,
+    `  ]);`,
+    `}`,
+    ``,
+    ...(hears
+      ? [
+          `/** A kept envelope, now that this version carries its type: one row per listener, as if`,
+          ` *  it had just come off the broker.  None where nothing here hears it. */`,
+          `async function takeReceived(work: ${work}, messageId: string, { address, envelope }: { address: string; envelope: ${envelope} }): Promise<void> {`,
+          `  let event: ${TT.Events}.DomainEvent | null;`,
+          `  try {`,
+          `    event = ${ref(tsNamed(NODE_MODULES.channels, "eventOffChannel"))}(address, envelope);`,
+          `  } catch (err) {`,
+          `    throw new UnreadableEvent(err instanceof Error ? err.message : String(err), { cause: err });`,
+          `  }`,
+          `  if (event === null) return;`,
+          `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
+          `  await work.run((db) => ${store("recordOutbox")}(db, rows));`,
+          `}`,
+        ]
+      : []),
+  ];
 }
 
 /** `messageIdOf(envelope)`: what a row of a consumed event keeps as its message id, a
@@ -457,6 +544,9 @@ function emitRelay(
   tenantBound: ReadonlyMap<string, string> | undefined,
   /** `oneAtATimeDestinations`. */
   oneAtATime: ReadonlyMap<string, readonly string[]>,
+  /** What a row that holds an envelope as it came is delivered by (`emitReceived`), where
+   *  the app keeps one: "nothing" when no listener here hears any. */
+  received: "takeReceived" | "nothing" | undefined,
 ): string[] {
   const stamps = tenantBound !== undefined && tenantBound.size > 0;
   const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
@@ -509,16 +599,34 @@ function emitRelay(
     `    );`,
     `  const relay: Omit<${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))}, "picked"> = {`,
     `    async send(message, work) {`,
+    ...(received === "nothing"
+      ? [
+          `      // An envelope this version carries now, and nothing here hears.`,
+          `      if (message.payload.${DELIVERY_ENVELOPE.receivedKey} !== undefined) return;`,
+        ]
+      : []),
     ...(carriesOrigin
       ? [
           `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,
           `        ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`,
           `      };`,
           `      await ${T.runAsEventOrigin}(origin, () =>`,
-          `        ${dispatched("payload")},`,
+          ...(received === "takeReceived"
+            ? [
+                `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2]),`,
+              ]
+            : [`        ${dispatched("payload")},`]),
           `      );`,
         ]
-      : [`      await ${dispatched("message.payload")};`]),
+      : [
+          ...(received === "takeReceived"
+            ? [
+                `      const kept = message.payload.${DELIVERY_ENVELOPE.receivedKey};`,
+                `      if (kept !== undefined) return takeReceived(work, message.messageId, kept as Parameters<typeof takeReceived>[2]);`,
+              ]
+            : []),
+          `      await ${dispatched("message.payload")};`,
+        ]),
     `    },`,
     `    failed(message, err) {`,
     `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,

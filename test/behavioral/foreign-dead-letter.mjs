@@ -11,6 +11,9 @@
 //   retry     it applies once
 //   foreign id  an envelope whose id is no uuid runs its listener once, sent twice; two
 //             senders may use one id
+//   version   an event this version does not carry waits, unspent, and after an hour is a
+//             letter that shows its type alone; the next version applies one that waits,
+//             and one that is retried, once, and drops the letter of an event nobody hears
 //
 //   node foreign-dead-letter.mjs [--mikroorm]     (from test/behavioral, after `npm ci`;
 //                                                 `--mikroorm` with DATABASE_URL set)
@@ -41,11 +44,12 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};`,
   open: `
-  const pglite = new PGlite();
+  const pglite = before?.engine ?? new PGlite();
   const db = drizzle(pglite, { schema });
   const q = async (sql) => (await pglite.query(sql)).rows;
+  const engine = pglite;
   const close = () => pglite.close();
-  ${applyMigrationsStmt(dir)}`,
+  if (before === undefined) { ${applyMigrationsStmt(dir)} }`,
 });
 const MIKROORM = (dir) => ({
   imports: `
@@ -56,6 +60,7 @@ import { migrate } from ${J(join(dir, "platform/migrate.ts"))};`,
   const orm = await MikroORM.init(config);
   const db = orm.em;
   const q = async (sql) => db.getConnection().execute(sql);
+  const engine = undefined;
   const close = () => orm.close(true);
   await migrate(db, { migrationsFolder: ${J(join(dir, "migrations"))} });`,
 });
@@ -69,17 +74,18 @@ import { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))}
 
 export const authorization = (id) => bearer({ id });
 
-export async function boot() {
+/** \`before\`: the app that ran on this database so far. */
+export async function boot(before) {
   ${adapter.open}
   const broker = createInProcessTransport();
-  return { ...(await bootApp(db, { channelTransport: () => broker })), broker, q, close };
+  return { ...(await bootApp(db, { channelTransport: () => broker })), broker, q, engine, close };
 }
 `;
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function run(mod) {
+async function run(mod, next) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   let booted;
@@ -106,11 +112,11 @@ async function run(mod) {
       }
       return value;
     };
-    const publish = (id, order, source = "/foreigndeadletter/Orders") =>
+    const publish = (id, order, source = "/foreigndeadletter/Orders", type = "Orders.OrderPlaced") =>
       booted.broker.publish(ADDRESS, {
         specversion: "1.0",
         id,
-        type: "Orders.OrderPlaced",
+        type,
         source,
         time: new Date().toISOString(),
         datacontenttype: "application/json",
@@ -164,6 +170,44 @@ async function run(mod) {
     await sleep(1500);
     check("foreign id: an envelope whose id is no uuid runs its listener once, sent twice", (await invoicesOf(second)) === 1, await invoicesOf(second));
     check("foreign id: the same id from another sender is another event", (await invoicesOf(third)) === 1, await invoicesOf(third));
+
+    const [cancelled, late] = [randomUUID(), randomUUID()];
+    const unknown = async () =>
+      booted.q("select type, attempts, dispatched_at, dead_at, payload from billing.__outbox where kind = 'received' order by position");
+    await publish(randomUUID(), cancelled, undefined, "Orders.OrderCancelled");
+    await publish(randomUUID(), randomUUID(), undefined, "Orders.OrderNoted");
+    await until(async () => (await unknown()).length === 2);
+    await sleep(1500);
+    check(
+      "version: an event this version does not carry waits, unspent",
+      (await unknown()).every((r) => r.attempts === 0 && r.dispatched_at === null && r.dead_at === null) && (await letters()).total === 0,
+      await unknown(),
+    );
+    await booted.q("update billing.__outbox set occurred_at = now() - interval '61 minutes' where kind = 'received'");
+    await until(async () => (await letters()).total === 2);
+    const given = (await letters()).items;
+    check(
+      "version: after an hour it is a letter that says why, and shows its type alone",
+      given.length === 2 && given.every((l) => J(l.payload) === J({ type: l.type }) && l.error === `this app does not carry ${l.type} on the channel it came from`),
+      given,
+    );
+    await publish(randomUUID(), late, undefined, "Orders.OrderCancelled");
+    await until(async () => (await unknown()).length === 3);
+
+    await booted.stop();
+    booted = await next.boot(booted);
+    await until(async () => (await invoicesOf(late)) > 0);
+    check("version: the next version applies one that waited", (await invoicesOf(late)) === 1, await unknown());
+    const letter = (await letters()).items.find((l) => l.type === "Orders.OrderCancelled");
+    await call("POST", `/api/dead_letters/billing/${letter.id}/retry`);
+    await until(async () => (await invoicesOf(cancelled)) > 0);
+    check("version: and one that is retried", (await invoicesOf(cancelled)) === 1, await unknown());
+    // The relay cleans up every five minutes.
+    const now = Date.now;
+    Date.now = () => now() + 6 * 60_000;
+    await until(async () => (await letters()).total === 0);
+    Date.now = now;
+    check("version: a letter of an event nobody hears is gone", (await letters()).total === 0, await letters());
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
@@ -173,25 +217,49 @@ async function run(mod) {
   return checks;
 }
 
-/** Generate the model, bundle the entry, run the checks; returns the checks. */
+/** The model of the next version: two more events on the channel, one of them heard.  Its
+ *  tables are the same. */
+function nextVersion(text) {
+  const edits = [
+    ["published event OrderPlaced", "published event OrderCancelled { order: Order id }\n      published event OrderNoted { order: Order id }\n      published event OrderPlaced"],
+    ["carries: OrderPlaced", "carries: [OrderPlaced, OrderCancelled, OrderNoted]"],
+    ["create(e: Orders.OrderPlaced) by e.order {", "create cancelled(c: Orders.OrderCancelled) by c.order { send NoteInvoice { order: c.order } }\n        create(e: Orders.OrderPlaced) by e.order {"],
+  ];
+  return edits.reduce((t, [from, to]) => {
+    if (!t.includes(from)) throw new Error(`the model has no \`${from}\``);
+    return t.replace(from, to);
+  }, text);
+}
+
+/** Generate `billing` of the model `text` and bundle its entry; returns the module. */
+async function bundled(name, text, mikroorm) {
+  const genDir = mkdtempSync(join(tmpdir(), "loom-foreign-dead-letter-"));
+  const workDir = join(HERE, ".work", `${name}${mikroorm ? "-mikroorm" : ""}`);
+  mkdirSync(workDir, { recursive: true });
+  const model = join(genDir, "system.ddd");
+  writeFileSync(model, mikroorm ? text.replaceAll("platform: node", "platform: node { persistence: mikroorm }") : text);
+  execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", model, "-o", genDir], { stdio: "pipe" });
+  const entry = join(workDir, "app.mts");
+  writeFileSync(entry, appSource(join(genDir, "billing"), (mikroorm ? MIKROORM : DRIZZLE)(join(genDir, "billing"))));
+  const bundle = join(workDir, `app-${Date.now()}.mjs`);
+  await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+  // The migrations are read from it at boot.
+  const drop = () => rmSync(genDir, { recursive: true, force: true });
+  return { mod: await import(pathToFileURL(bundle).href), drop };
+}
+
+/** Run the checks on the app of the model and its next version; returns the checks. */
 async function runChecks(mikroorm) {
   await startMockIssuer();
-  const genDir = mkdtempSync(join(tmpdir(), "loom-foreign-dead-letter-"));
-  const workDir = join(HERE, ".work", mikroorm ? "foreign-dead-letter-mikroorm" : "foreign-dead-letter");
-  mkdirSync(workDir, { recursive: true });
+  process.env.LOG_LEVEL ??= "silent";
+  const text = readFileSync(join(HERE, "foreign-dead-letter.ddd"), "utf8");
+  const app = await bundled("foreign-dead-letter", text, mikroorm);
+  const next = await bundled("foreign-dead-letter-next", nextVersion(text), mikroorm);
   try {
-    const model = join(genDir, "system.ddd");
-    const text = readFileSync(join(HERE, "foreign-dead-letter.ddd"), "utf8");
-    writeFileSync(model, mikroorm ? text.replaceAll("platform: node", "platform: node { persistence: mikroorm }") : text);
-    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", model, "-o", genDir], { stdio: "pipe" });
-    const entry = join(workDir, "app.mts");
-    writeFileSync(entry, appSource(join(genDir, "billing"), (mikroorm ? MIKROORM : DRIZZLE)(join(genDir, "billing"))));
-    process.env.LOG_LEVEL ??= "silent";
-    const bundle = join(workDir, `app-${Date.now()}.mjs`);
-    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    return await run(await import(pathToFileURL(bundle).href));
+    return await run(app.mod, next.mod);
   } finally {
-    rmSync(genDir, { recursive: true, force: true });
+    app.drop();
+    next.drop();
   }
 }
 

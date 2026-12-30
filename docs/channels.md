@@ -411,6 +411,37 @@ has delivered parks with `no destination: this app has no '…' for …`. So a l
 remove leaves its open deliveries among the dead letters. A `retry` of one that no
 version delivers parks it again at the next poll.
 
+An event on a broker waits the same way. Beside a new version that has added an event to
+a durable channel, the old one still takes messages off the shared queue:
+
+```ddd
+channel Lifecycle { carries: [OrderPlaced, OrderCancelled]  delivery: queue  retention: work }  // OrderCancelled is new
+workflow Undo {
+  orderId: Orders.Order id
+  create(e: Orders.OrderCancelled) by e.order { send NoteRefund { order: e.order } }
+}
+```
+
+```ts
+// host/channels.ts of the old version: OrderCancelled is not a type it carries
+await keep(b.address, envelope);   // a row of the outbox, to `Billing/received/shop.Orders.Lifecycle`
+```
+
+The new version makes one row per listener of it, as if it had just come off the broker, but
+after the events that other replicas have delivered meanwhile. If no version takes it
+within the hour, it is a dead letter of the context that listens on the channel, and says
+`this app does not carry Orders.OrderCancelled on the channel it came from`. A `retry` delivers it once
+the new version runs. A version that carries the event and has no listener for it drops
+such rows and letters, within five minutes, so they do not pile up. Until it is
+deployed, each one is a letter; deploy a service with the others even if a new event is
+nothing to it. An event the old version does carry and no listener of it hears is gone
+when the old version takes it, as before the deploy: a new listener of an old event
+hears all of them only once the old version has stopped.
+
+An `ephemeral` channel keeps nothing: there the old version drops what it does not know. A
+service that listens only to `ephemeral` channels has no outbox; what it does not know
+off a durable one goes to the broker's dead-letter queue.
+
 The age of the row decides, not what holds it up. If two versions run side by side for
 over an hour, the older one may park a row the newer one is still retrying, or holds back
 behind an earlier row of its key. It is then listed, and a `retry` delivers it once the
@@ -648,8 +679,9 @@ listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it, and a
 node consumer runs an event only off a channel that `carries` its type: an
-envelope of another type is discarded and logged as `channel_consume_failed`, on
-every broker.
+envelope of another type runs nothing and is logged as `channel_consume_failed`, on
+every broker. Off a durable channel it is kept for [a version that carries
+it](#retries-on-node), and then shows as a dead letter with its type alone.
 `causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
 
 **Upgrading a RabbitMQ broker that keeps its data.** A queue keeps the dead-letter

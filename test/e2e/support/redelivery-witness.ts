@@ -52,7 +52,7 @@ const sh = (cmd: string, input?: string): string =>
 /** Runs `sql` against the consumer's `ship_api` database, in the sidecar
  *  container or, under `LOOM_CHANNELS_PG_URL`, on that server; returns the
  *  unaligned output. */
-function psql(container: string, sql: string): string {
+export function psql(container: string, sql: string): string {
   const override = process.env.LOOM_CHANNELS_PG_URL;
   const target = override
     ? `psql "${new URL("/ship_api", override).toString()}"`
@@ -84,7 +84,7 @@ function envelope(
 
 /** One copy of an envelope on the wire, with the partition key kafka routes
  *  it by (rabbitmq ignores it). */
-interface Copy {
+export interface Copy {
   key: string;
   body: string;
 }
@@ -105,6 +105,15 @@ interface Broker {
 function rabbitPublishCmd(address: string, body: string): string {
   return `rabbitmqadmin publish message --exchange ${address} --payload '${body}'`;
 }
+
+/** Publishes every copy of `copies` with one start of the broker's own tool, where it
+ *  takes several. */
+export const publishAll = {
+  rabbitmq: (container: string, address: string, copies: Copy[]): void =>
+    rabbitmq.publish(container, address, copies),
+  kafka: (container: string, address: string, copies: Copy[]): void =>
+    kafkaProduce(container, address, copies),
+};
 
 const rabbitmq: Broker = {
   publish(container, address, copies) {

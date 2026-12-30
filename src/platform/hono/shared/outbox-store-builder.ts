@@ -27,6 +27,7 @@ import {
   type Deliverable,
   deliveryClaimByIdSql,
   deliveryPickSql,
+  dropUnheardSql,
   parkedCountSql,
   parkUndeliverableSql,
 } from "../../../ir/plan/delivery.js";
@@ -41,6 +42,8 @@ export interface OutboxStoreArgs {
   readonly pinned: boolean;
   /** What the app delivers (`deliverables`). */
   readonly known: readonly Deliverable[];
+  /** Of these, the kept envelopes nobody here hears (`ReceivedChannel.unheard`). */
+  readonly unheard?: readonly Deliverable[];
   /** `consumerDestinations`. */
   readonly together: ReadonlyMap<string, readonly string[]>;
 }
@@ -113,6 +116,7 @@ export function renderOutboxStore({
   tables,
   pinned,
   known,
+  unheard = [],
   together,
 }: OutboxStoreArgs): string {
   const say = usingMikro ? mikroSpelling() : drizzleSpelling();
@@ -223,9 +227,17 @@ export function renderOutboxStore({
     "",
     `export function openOutbox(work: ${WORK}) {`,
     "  return {",
-    "    /** Drop the messages delivered before `cutoff`; a parked one stays. */",
+    unheard.length === 0
+      ? "    /** Drop the messages delivered before `cutoff`; a parked one stays. */"
+      : [
+          "    /** Drop the messages delivered before `cutoff`, and the parked envelopes this version",
+          "     *  knows and nothing here hears; any other parked one stays. */",
+        ],
     "    async prune(cutoff: Date): Promise<void> {",
     `      await work.run((db) => ${say.prune});`,
+    unheard.length === 0
+      ? null
+      : `      await work.run((db) => ${say.select(dropUnheardSql(tables, unheard))});`,
     "    },",
     "    /** Park the rows nobody delivers: those that name no destination, and those older",
     "     *  than `ms` that this version of the app has no listener or channel for.  Until",

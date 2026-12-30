@@ -134,6 +134,9 @@ export function renderChannelsModule(
   ctx?: EnrichedBoundedContextIR,
   /** Every RabbitMQ consumer queue of the system. */
   consumerQueues: readonly RabbitConsumerQueue[] = [],
+  /** The deployable's outbox keeps an envelope of a type this version does not carry
+   *  (`receivedChannels`). */
+  keepsUnknown = false,
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -153,6 +156,10 @@ export function renderChannelsModule(
   // The browsers' frame of an event goes out once, however often its delivery runs.
   const streams = streamed.size > 0;
   const queues = queued.size > 0;
+  // Channels that keep an event until it is consumed: an envelope off one is never lost.
+  const durable = [
+    ...new Set(unique.filter((b) => b.retention !== "ephemeral").map((b) => b.address)),
+  ];
   // A queued event never reaches the dispatcher's browser tee on arrival.
   const streamsQueued = [...queued].some((e) => streamed.has(e));
   // event type -> address, split by durability: ephemeral events publish
@@ -1301,6 +1308,13 @@ export function renderChannelsModule(
             `const UNHEARD_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(unheard)});`,
             "",
           ]),
+      ...(durable.length === 0
+        ? []
+        : [
+            "/** The channels that keep an event until it is consumed. */",
+            `const DURABLE_CHANNELS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(durable)});`,
+            "",
+          ]),
       "/** The event an envelope brings on `b`, or `null` when that channel does not",
       " * carry its type. */",
       "function receivedEvent(",
@@ -1314,6 +1328,20 @@ export function renderChannelsModule(
       "  );",
       "  return type === undefined ? null : decodeChannelEvent(type, envelope.data, envelope.id);",
       "}",
+      ...(keepsUnknown && queues
+        ? [
+            "",
+            "/** The event of an envelope that came off the channel `address`, or `null` when",
+            " * nothing here hears it. */",
+            "export function eventOffChannel(",
+            "  address: string,",
+            "  envelope: EventEnvelope,",
+            `): ${consumedType}<${TT.DomainEvent}> | null {`,
+            "  const b = CHANNEL_BINDINGS.find((b) => b.address === address);",
+            "  return b ? receivedEvent(b, envelope) : null;",
+            "}",
+          ]
+        : []),
       "",
       "/** Consumer loop — subscribes every wired address (competing-consumer",
       " * group on `queue` channels, broadcast otherwise) and dispatches received",
@@ -1334,6 +1362,10 @@ export function renderChannelsModule(
       queues
         ? "  queue?: (event: DomainEvent, envelope: EventEnvelope) => Promise<boolean>,"
         : null,
+      keepsUnknown
+        ? "  /** Keeps an envelope whose type this version does not carry on the channel `address`. */"
+        : null,
+      keepsUnknown ? "  keep?: (address: string, envelope: EventEnvelope) => Promise<void>," : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1353,6 +1385,32 @@ export function renderChannelsModule(
       "        const event = receivedEvent(b, envelope);",
       "        if (event === null) {",
       ...(unheard.length === 0 ? [] : ["          if (UNHEARD_EVENTS.has(envelope.type)) return;"]),
+      ...(durable.length === 0
+        ? []
+        : [
+            "          // Another version of this app beside it, as during a deploy, may carry it.",
+            "          if (DURABLE_CHANNELS.has(b.address)) {",
+            ...(keepsUnknown
+              ? [
+                  '            if (!keep) throw new Error("this version does not carry the event type on the channel");',
+                  carriesOrigin
+                    ? `            await ${T.runAsEventOrigin}(originOf(envelope), () => keep(b.address, envelope));`
+                    : "            await keep(b.address, envelope);",
+                  "            baseLogger.warn({",
+                  '              event: "channel_consume_failed",',
+                  "              address: b.address,",
+                  "              type: envelope.type,",
+                  "              id: envelope.id,",
+                  '              error: "this version does not carry the event type on the channel; envelope kept for one that does",',
+                  "            });",
+                  "            return;",
+                ]
+              : [
+                  // The broker tries again and then parks it.
+                  '            throw new Error("this version does not carry the event type on the channel");',
+                ]),
+            "          }",
+          ]),
       "          baseLogger.error({",
       '            event: "channel_consume_failed",',
       "            address: b.address,",

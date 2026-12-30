@@ -29,7 +29,7 @@ describe("a projection-only broker consumer runs a broker consumer on every back
   it("node: boot starts the consumer into a chain that folds", async () => {
     const boot = file(await files(fixture, "node"), "ship_api/host/boot.ts");
     expect(boot).toContain(
-      "startChannelConsumers(channelTransports, consumedEvents, (event, envelope) => queueConsumedDelivery(db, event, envelope))",
+      "startChannelConsumers(channelTransports, consumedEvents, (event, envelope) => queueConsumedDelivery(db, event, envelope), (address, envelope) => keepEnvelope(db, address, envelope))",
     );
     // The relay hands the queued rows to the folds.
     expect(boot).toMatch(/startOutboxRelay\(db, \(work\) => .*projectionTee\(work, /);

@@ -41,6 +41,7 @@ import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
+import { rollingDeployWitness } from "./support/rolling-deploy.js";
 
 /** Where the consuming node deployable keeps its system tables (its own schema). */
 const CONSUMER_TABLES = systemTablesOf({ name: "shipApi", platform: "node" });
@@ -115,6 +116,7 @@ system Acme {
 
 const SALES_PORT = await freePort();
 const REPLICA_PORTS = await Promise.all([freePort(), freePort()]);
+const NEXT_PORT = await freePort();
 const PG_PORT = await freePort();
 const KAFKA_PORT = await freePort();
 const ORDERS = 6;
@@ -409,6 +411,21 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       "channel_dead_lettered announced by a replica",
     );
   }, 90_000);
+
+  rollingDeployWitness({
+    broker: "kafka",
+    container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
+    address: ADDRESS,
+    fixture: FIXTURE,
+    dir: () => dir,
+    boot: async (app) => {
+      boot(app, NEXT_PORT, "ship_api");
+      await waitFor(ready(NEXT_PORT), 120_000, "the new version of shipApi /ready");
+    },
+    consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: () => "loom-channels-kf-pg",
+    outbox: CONSUMER_TABLES.ref("outbox"),
+  });
 });
 
 // Ruling D3 (eval item 13): a NEW consumer group on a kafka WORK QUEUE starts

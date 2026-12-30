@@ -34,6 +34,7 @@ import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
+import { rollingDeployWitness } from "./support/rolling-deploy.js";
 
 /** Where the node deployables keep their system tables (their own schemas). */
 const PRODUCER_TABLES = systemTablesOf({ name: "salesApi", platform: "node" });
@@ -129,6 +130,7 @@ system Acme {
 
 const SALES_PORT = await freePort();
 const REPLICA_PORTS = await Promise.all([freePort(), freePort(), freePort()]);
+const NEXT_PORT = await freePort();
 const PG_PORT = await freePort();
 const AMQP_PORT = await freePort();
 const PG_NAME = `loom-channels-rb-pg${NAME_SUFFIX}`;
@@ -426,4 +428,19 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
       "channel_dead_lettered announced by a replica",
     );
   }, 60_000);
+
+  rollingDeployWitness({
+    broker: "rabbitmq",
+    container: () => (dlqProbe ? MQ_NAME : undefined),
+    address: ADDRESS,
+    fixture: FIXTURE,
+    dir: () => dir,
+    boot: async (app) => {
+      boot(app, NEXT_PORT, "ship_api");
+      await waitFor(ready(NEXT_PORT), 120_000, "the new version of shipApi /ready");
+    },
+    consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: () => PG_NAME,
+    outbox: CONSUMER_TABLES.ref("outbox"),
+  });
 });

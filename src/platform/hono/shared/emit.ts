@@ -24,6 +24,7 @@ import {
   deliverables,
   deliveryRows,
   listenerRows,
+  receivedChannels,
 } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -1650,6 +1651,8 @@ export function generateTypeScriptForContexts(
       ...listenerRows(chPlan, contexts, system.sys, ev),
     ]);
   }
+  // Where an envelope waits that only another version of the app carries.
+  const received = receivedChannels(chPlan, contexts);
   const durableEvents = chPlan.mapsOutbox;
   const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
@@ -1928,6 +1931,7 @@ export function generateTypeScriptForContexts(
         contexts: [merged],
         sys: system.sys,
         queued: chPlan.queuedFromBroker,
+        received,
       }),
     );
     writeStore(
@@ -1936,7 +1940,11 @@ export function generateTypeScriptForContexts(
         usingMikro,
         tables: systemTables,
         pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
-        known: deliverables(delivery, storedEventNames([merged])),
+        known: [
+          ...deliverables(delivery, storedEventNames([merged])),
+          ...received.flatMap((r) => r.takes),
+        ],
+        unheard: received.flatMap((r) => r.unheard),
         together: consumerDestinations(delivery),
       }),
     );
@@ -3218,6 +3226,7 @@ export function generateTypeScriptForContexts(
         chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
+        received.length > 0,
       ),
     );
   }
@@ -3351,6 +3360,7 @@ export function generateTypeScriptForContexts(
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
     queuesConsumed: chPlan.queuedFromBroker.size > 0,
+    keepsReceived: received.length > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -4006,6 +4016,8 @@ interface ProjectEntryConfig {
   readonly hasChannels: boolean;
   /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
   readonly queuesConsumed: boolean;
+  /** It keeps an envelope of a type this version does not carry (`keepEnvelope`). */
+  readonly keepsReceived: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -4066,6 +4078,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasChannels,
     hasChannelConsumers,
     queuesConsumed,
+    keepsReceived,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -4284,6 +4297,10 @@ ${
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
           ? `, (event, envelope) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, envelope)`
+          : ""
+      }${
+        keepsReceived
+          ? `, (address, envelope) => ${ref(tsNamed(NODE_MODULES.outbox, "keepEnvelope"))}(db, address, envelope)`
           : ""
       });\n`
     : ""
