@@ -13,6 +13,7 @@ system SharedNames {
   subdomain Past {
     context Archive has handlers {
       published valueObject Grade { rank: int  code: string secret }
+      published enum Room { attic, cellar }
       published valueObject Slot { shelf: string  grade: Grade }
       aggregate Order is optimisticallyConcurrent has crud { box: string }
     }
@@ -88,6 +89,14 @@ system SharedNames {
         operation bill(sum: Billing.Total): Billing.Total or Archive.Order id {
           return match { sum.cents > 0 => sum, else => shelved }
         }
+        operation shelve(slot: Archive.Slot, room: Archive.Room) {
+          precondition inCellar: room == cellar
+          slot := slot
+        }
+        operation placard(from: Archive.Slot, bare: bool): Archive.Slot or string {
+          if bare { return title }
+          return from
+        }
         operation hear(times: int) {
           precondition heardOnce: times > 0
           heard := heard + times
@@ -114,6 +123,11 @@ system SharedNames {
         deals: int
         on(e: Billing.Placed) by e.bill { kind := e.kind  cents := e.total.cents }
       }
+      command Shelve { deal: Deal id  slot: Archive.Slot  room: Archive.Room }
+      commandHandler Shelve(cmd: Shelve) {
+        let d = Deal.get(cmd.deal)
+        d.shelve(cmd.slot, cmd.room)
+      }
       command Note { deal: Deal id  times: int }
       commandHandler Note(cmd: Note) {
         let d = Deal.get(cmd.deal)
@@ -139,6 +153,7 @@ system SharedNames {
   api TradeApi has routes(of: Trade) {
     route GET "/orders/of/{kind}" send Billing.OrdersOfKind
     route GET "/orders/paid" send Billing.PaidOrders
+    route POST "/deals/shelve" send Sales.Shelve
   }
   storage pg { type: postgres }
   resource billing { for: Billing, kind: state, use: pg }
@@ -206,6 +221,19 @@ system SharedNames {
     expect(r.grade.code).toBe("own")
     expect(r.slot.shelf).toBe("s")
     expect(r.slot.grade.rank).toBe(2)
+  }
+
+  test e2e "a routed command takes the types of a context hosted elsewhere" against d {
+    as { id: "a", role: "clerk" }
+    let deal = TradeApi.createDeal(title: "s1", shelved: "00000000-0000-4000-8000-00000000000b", total: { net: 3 })
+    TradeApi.shelve(deal: deal.id, slot: { shelf: "low", grade: { rank: 4, code: "hidden" } }, room: cellar)
+    expect(TradeApi.getDealById(id: deal.id).slot.grade.rank).toBe(4)
+    expect(TradeApi.shelveDeal(id: deal.id, slot: { shelf: "top", grade: { rank: 5, code: "hidden" } }, room: attic)).toThrow(422)
+    let plain = TradeApi.placardDeal(id: deal.id, from: { shelf: "low", grade: { rank: 4, code: "hidden" } }, bare: true)
+    expect(plain.value).toBe("s1")
+    let placed = TradeApi.placardDeal(id: deal.id, from: { shelf: "low", grade: { rank: 4, code: "hidden" } }, bare: false)
+    expect(placed.type).toBe("Slot")
+    expect(placed.grade.rank).toBe(4)
   }
 
   test e2e "a union's tag is the declared name" against d {
