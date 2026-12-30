@@ -243,7 +243,11 @@ export function validateColumnNameCollisions(
     const hosts = contextHosts(sys);
     for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
       const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
-      for (const s of withColumnNaming(columnNamingOf(host), () => splitFieldsOf(ctx))) {
+      const { splits, tables } = withColumnNaming(columnNamingOf(host), () => ({
+        splits: splitFieldsOf(ctx),
+        tables: tableColumnsOf(ctx),
+      }));
+      for (const s of splits) {
         diags.push({
           severity: "error",
           code: "loom.column-name-collision",
@@ -259,7 +263,7 @@ export function validateColumnNameCollisions(
           origin: ctx.aggregates.find((a) => a.name === s.second.agg)?.origin,
         });
       }
-      for (const t of withColumnNaming(columnNamingOf(host), () => tableColumnsOf(ctx))) {
+      for (const t of tables) {
         const first = new Map<string, Column>();
         for (const c of t.columns) {
           const column = c.column.slice(0, PG_NAME_LENGTH);
