@@ -31,15 +31,15 @@ import {
   valueColumn,
   withColumnNaming,
 } from "../ir/util/column-name.js";
-
 import {
   declaredInstanceReadGates,
   declaredProjectionReadGates,
 } from "../ir/util/declared-read-gates.js";
-import { eventsByKey, heardKey } from "../ir/util/event-key.js";
+import { eventKey, eventsByKey, heardKey } from "../ir/util/event-key.js";
 import { hasObservers } from "../ir/util/has-observers.js";
 import { collectIdTargets } from "../ir/util/id-targets.js";
 import { fieldMask } from "../ir/util/mask-of.js";
+import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { declaredRoleGrants } from "../ir/util/role-names.js";
 import { aggregatesAskedByScopes } from "../ir/util/scope-asks.js";
 import { tenantField } from "../ir/util/tenant-field.js";
@@ -291,7 +291,7 @@ function factsOf(
     for (const agg of ctx.aggregates) {
       const store = agg.builtin ? runtimeTableStore(agg.name) : undefined;
       if (store && ctx.events[0]) {
-        parked.push({ table: store.table, event: ctx.events[0].name });
+        parked.push({ table: store.table, event: eventKey(ctx.name, ctx.events[0].name) });
         predicates.push(
           ...ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate),
         );
@@ -303,7 +303,7 @@ function factsOf(
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
       }
       const read = ctx.policyReadGates.filter((g) => g.aggregate === agg.name).map((g) => g.gate);
-      const hidden = hiddenColumns(agg.fields, sys, ctx.valueObjects, tenantField(agg));
+      const hidden = hiddenColumns(agg.fields, sys, valueObjectPool(ctx), tenantField(agg));
       const trail = trailOf(ctx, agg);
       const writes = writeGates(ctx, agg);
       const bySystem = system.has(agg.name);
