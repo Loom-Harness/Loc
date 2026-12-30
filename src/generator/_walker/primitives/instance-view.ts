@@ -134,8 +134,7 @@ function fieldRows(
     if (cell === undefined) return [];
     ctx.collectedTestids.add(id);
     const { key, defaultText } = modelTextEntry({
-      ctx: ctx.model.modelTextOwner(owner, home),
-      type: owner,
+      ...ctx.model.modelTextType(owner, home),
       facet: "field",
       member: f.name,
     });

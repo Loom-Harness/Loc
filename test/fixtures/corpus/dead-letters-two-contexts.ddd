@@ -74,18 +74,18 @@ system DeadLettersTwoContexts {
 
     let rung = OpsApi.listHallsDeadLetters()
     expect(rung.total).toBe(1)
-    expect(rung.items.first().type).toBe("Rung")
+    expect(rung.items.first().type).toBe("Halls.Rung")
     let rungId = rung.items.first().id
-    expect(OpsApi.getHallsDeadLetterById(id: rungId).type).toBe("Rung")
+    expect(OpsApi.getHallsDeadLetterById(id: rungId).type).toBe("Halls.Rung")
     expect(OpsApi.listSalesDeskDeadLetters()).toThrow(403)
 
     as { id: "c", role: "clerk" }
     expect(OpsApi.listHallsDeadLetters()).toThrow(403)
     let opened = OpsApi.listSalesDeskDeadLetters()
     expect(opened.total).toBe(1)
-    expect(opened.items.first().type).toBe("Opened")
+    expect(opened.items.first().type).toBe("SalesDesk.Opened")
     let openedId = opened.items.first().id
-    expect(OpsApi.getSalesDeskDeadLetterById(id: openedId).type).toBe("Opened")
+    expect(OpsApi.getSalesDeskDeadLetterById(id: openedId).type).toBe("SalesDesk.Opened")
 
     // The other context's row is no row of this one.
     expect(OpsApi.getSalesDeskDeadLetterById(id: rungId)).toThrow(404)

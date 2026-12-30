@@ -266,6 +266,14 @@ export async function startServer({ distDir, port = 0 }) {
           const chunks = []; for await (const c of req) chunks.push(c); body = Buffer.concat(chunks);
         }
         const fres = await app.fetch(new Request("http://localhost" + req.url, { method: req.method, headers: req.headers, body, duplex: "half" }));
+        // A live-event stream never ends: each frame goes out as it comes.
+        if (fres.body && (fres.headers.get("content-type") ?? "").startsWith("text/event-stream")) {
+          res.writeHead(fres.status, Object.fromEntries(fres.headers)); res.flushHeaders();
+          const frames = fres.body.getReader();
+          res.on("close", () => { frames.cancel().catch(() => {}); });
+          for (let f = await frames.read(); !f.done; f = await frames.read()) res.write(f.value);
+          res.end(); return;
+        }
         const buf = Buffer.from(await fres.arrayBuffer());
         // Set-Cookie is the one header that may repeat (the login handshake
         // sets its state and PKCE cookies together): keep every one of them.
@@ -284,7 +292,7 @@ export async function startServer({ distDir, port = 0 }) {
   await new Promise((r) => server.listen(port, "127.0.0.1", r));
   return {
     port: server.address().port,
-    close: () => new Promise((r) => server.close(() => { try { pglite.close?.(); } catch {} r(); })),
+    close: () => new Promise((r) => { server.closeAllConnections(); server.close(() => { try { pglite.close?.(); } catch {} r(); }); }),
   };
 }
 `;

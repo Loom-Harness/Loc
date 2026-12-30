@@ -48,6 +48,7 @@ import {
   valueColumn,
 } from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
+import { eventKey } from "../../../ir/util/event-key.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
   discriminatorValue,
@@ -923,7 +924,6 @@ function builtinRowEntity(
   aggs: readonly EnrichedAggregateIR[],
   tables: SystemTables,
 ): { block: string; schemaName: string } {
-  const { events } = holder;
   const descriptor = builtinDescriptor(agg.name);
   const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
     string: "string",
@@ -943,7 +943,7 @@ function builtinRowEntity(
       nullable: f.optional,
       primary: false,
       fieldName: f.column,
-      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, events) } : {}),
+      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, holder) } : {}),
     };
   });
   const mapped = new Set(descriptor.fields.map((f) => f.column));
@@ -971,7 +971,7 @@ function builtinRowEntity(
         {
           name: ROWS_FILTER_NAME,
           base: [
-            `{ ${store.presentWhen}: { $ne: null }, ${store.eventField}: { $in: ${JSON.stringify(events.map((e) => e.name))} } }`,
+            `{ ${store.presentWhen}: { $ne: null }, ${store.eventField}: { $in: ${JSON.stringify(holder.events.map((e) => eventKey(holder.name, e.name)))} } }`,
           ],
           guarded: [],
         },

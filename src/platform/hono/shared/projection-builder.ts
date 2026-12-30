@@ -57,10 +57,12 @@ import type {
   WireField,
 } from "../../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, isMaterializedProjection } from "../../../ir/types/loom-ir.js";
+import { storedEventNames } from "../../../ir/util/event-key.js";
 import { wireMaskable } from "../../../ir/util/mask-of.js";
 import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
+import { eventIdent } from "../../../ir/util/view-names.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { snake } from "../../../util/naming.js";
@@ -153,6 +155,7 @@ export function buildProjectionsFile(
   // A durably delivered event can arrive twice with one id: each fold then
   // claims `(projection, event_id)` in the inbox before it applies.
   const dedupe = foldsDedupe(ctx, receivesDurable);
+  const storedAs = storedEventNames([ctx]);
   const body: string[] = [];
   for (const p of folded) body.push(...emitResponseSchemas(p), "");
   for (const p of folded) {
@@ -163,7 +166,7 @@ export function buildProjectionsFile(
     const hs = foldHandlers(p);
     if (hs.length === 0) continue;
     for (const h of hs) {
-      const key = dedupe ? foldConsumerKey(sys, ctx, p.name, h.event) : undefined;
+      const key = dedupe ? foldConsumerKey(sys, ctx, p.name, storedAs(h.event)) : undefined;
       body.push(...emitFoldHandler(p, h, ctx, key, noticed.has(p.name)), "");
     }
   }
@@ -255,9 +258,9 @@ function emitFoldHandler(
       ? ""
       : `{ consumer: ${JSON.stringify(consumerKey)}, id: (${N.binding(h.param)} as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} }, `;
   return [
-    `export async function fold${h.event}Into${T}(`,
+    `export async function fold${eventIdent(h.event)}Into${T}(`,
     `  ${WORK}: ${STORE_WORK},`,
-    `  ${N.binding(h.param)}: ${TT.Events}.${h.event},`,
+    `  ${N.binding(h.param)}: ${TT.Events}.${eventIdent(h.event)},`,
     announced ? `): Promise<{ key: string; tenant?: string } | undefined> {` : `): Promise<void> {`,
     ...(scoped
       ? [
@@ -415,8 +418,8 @@ function emitProjectionTee(
   const byEvent = new Map<string, string[]>();
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
-      const fn = `fold${h.event}Into${N.type(p.name)}`;
-      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${h.event}))`;
+      const fn = `fold${eventIdent(h.event)}Into${N.type(p.name)}`;
+      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(

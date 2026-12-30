@@ -1971,6 +1971,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     ],
     note: "The renderer covers APPLIER_STMT_KINDS (+ `expression`); validateApplierBodies refuses every other kind in a workflow applier.",
   },
+  "src/platform/hono/shared/workflow-eventsourced-builder.ts#rowReaderOf": {
+    invariant:
+      "An `apply(e: Event)` links only to an event of the workflow's own context (another one's is a linking error), and `rowReaders` gives each context a function over every event its workflows fold.",
+  },
   "src/platform/hono/shared/workflow-send-builder.ts#send": {
     guardedBy: ["loom.workflow-send-handler"],
     note: "A send record's one catcher has a dispatch entry: a commandHandler or non-paged queryHandler in its context's dispatch module, a workflow create in the start entries `reachedWorkflowStarts` registers for every send; a paged handler is loom.workflow-send-handler (ruling 583).",

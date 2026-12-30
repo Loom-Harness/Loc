@@ -15,9 +15,9 @@ import { createDddServices } from "../../src/language/ddd-module.js";
 import { loadProject } from "../../src/language/project-loader.js";
 import { parseString } from "../_helpers/parse.js";
 
-async function refusals(root: string, member: string): Promise<string[]> {
+async function refusals(root: string, member: string, beside = ""): Promise<string[]> {
   const { model, errors } = await parseString(`${root}
-system S { subdomain D { context C { ${member}  aggregate A { n: int } } } }`);
+system S { subdomain D { context C { ${member}  aggregate A { n: int } } ${beside} } }`);
   expect(errors).toEqual([]);
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.severity === "error")
@@ -48,6 +48,9 @@ describe("a context type named like a root type", () => {
             ? /^loom\.(valueobject|enum)-shadows-root: /
             : new RegExp(`^loom\\.duplicate-context-type: context 'C' declares ${kind} 'V'$`),
         );
+        // Another context that takes the name too does not hide this one.
+        const both = await refusals(root, member, `context Zzz { ${member} }`);
+        expect(both.filter((m) => m.includes("'C'"))).toEqual(found);
       });
     }
   }

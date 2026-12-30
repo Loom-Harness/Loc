@@ -69,6 +69,7 @@ import type {
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import { tableOwnerName } from "../../../ir/util/inheritance.js";
 import { byIdRouteFind, isAlwaysDenyGate } from "../../../ir/util/read-gates.js";
+import { declaredEvent } from "../../../ir/util/view-names.js";
 import { lines } from "../../../util/code-builder.js";
 import { FILE_REF_TS } from "../../../util/file-ref.js";
 
@@ -140,7 +141,7 @@ function rowHolds(f: StoredFile, key: string): string {
         return `to_jsonb(t) @> jsonb_build_object('${f.column}', ${value})`;
     }
   })();
-  return f.event === undefined ? holds : `t.type = '${f.event}' and ${holds}`;
+  return f.event === undefined ? holds : `t.type = '${declaredEvent(f.event)}' and ${holds}`;
 }
 
 /** The `select … as id` arms whose union is the ids of the rows of `h` that hold

@@ -62,6 +62,7 @@ import {
   aggregatesNeedConcurrency,
 } from "../../../ir/util/aggregate-flags.js";
 import { durableEventTypes } from "../../../ir/util/channels.js";
+import { storedEventNames } from "../../../ir/util/event-key.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
 import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
@@ -711,7 +712,7 @@ function emitSubscriptionHandlers(
     const { statements, correlation } = handler;
     const fn = handlerOf(sub);
     const isolation = bodyIsolation({ kind: "reaction", wf }, ctx, sys).level;
-    const handlerKey = workflowConsumerKey(sys, ctx, sub, subs);
+    const handlerKey = workflowConsumerKey(sys, ctx, sub, subs, storedEventNames([ctx])(sub.event));
     const own = bodies.get(wf.name)!;
     addBody(
       own,

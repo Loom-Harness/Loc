@@ -58,10 +58,15 @@ function reachedFrom(
     const home = homeOf({ context: s.eventContext }, ctx, contexts);
     if (home && home !== ctx) enter(s.event, home);
   }
-  // A root or built-in declaration is folded into every context that reads it.
-  const own = new Set([...ctx.valueObjects, ...ctx.enums].map((d) => d.name));
+  // A root or built-in declaration is folded into every context that reads it.  A
+  // context's own namesake is another declaration (`src/ir/plan/shared-names.ts`).
+  const folded = new Set(
+    [...ctx.valueObjects, ...ctx.enums]
+      .filter((d) => d.systemLevel || d.builtin)
+      .map((d) => d.name),
+  );
   const of = <T extends Declaration>(all: readonly T[]): T[] =>
-    all.filter((d) => reached.has(d) && !own.has(d.name));
+    all.filter((d) => reached.has(d) && !folded.has(d.name));
   return contexts
     .filter((c) => c !== ctx)
     .map((c) => ({

@@ -10,20 +10,20 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { contractComponents } from "../../plan/contract-components.js";
-import type { EnrichedBoundedContextIR, EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
+import type { EnrichedDeclaredSystemIR } from "../../types/loom-ir.js";
 import { mergeContexts } from "../../util/merge-contexts.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
+import { hostedByName } from "./shared-name-checks.js";
 
 export function validateContractNames(
   sys: EnrichedDeclaredSystemIR,
   diags: LoomDiagnostic[],
 ): void {
-  const byName = new Map<string, EnrichedBoundedContextIR>();
-  for (const m of sys.subdomains) for (const c of m.contexts) byName.set(c.name, c);
   // Two deployables hosting one context describe one defect.
   const seen = new Set<string>();
   for (const dep of sys.deployables) {
-    const contexts = dep.contextNames.flatMap((n) => byName.get(n) ?? []);
+    // By the names the deployable's document has.
+    const contexts = hostedByName(sys, dep);
     if (contexts.length === 0) continue;
     const taken = new Map(contractComponents(mergeContexts(contexts)).map((c) => [c.name, c.what]));
     for (const ctx of contexts) {

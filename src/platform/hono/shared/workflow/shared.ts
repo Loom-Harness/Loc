@@ -30,6 +30,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { eventIdent } from "../../../../ir/util/view-names.js";
 import { writeScopeContext } from "../../../../ir/util/write-scope-guards.js";
 import { noticeType } from "../../../../util/read-model-notice.js";
 import { raiseCollected, WORK } from "../body-frame.js";
@@ -116,7 +117,7 @@ export function handlerName(
   ordinal = 0,
 ): string {
   const suffix = ordinal > 0 ? String(ordinal + 1) : "";
-  return `${DOMAIN_NAMES.ts.stem(workflow)}${trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.ts.type(event)}${suffix}`;
+  return `${DOMAIN_NAMES.ts.stem(workflow)}${trigger === "on" ? "On" : "Start"}${DOMAIN_NAMES.ts.type(eventIdent(event))}${suffix}`;
 }
 
 /** Repos referenced by a handler body — same derivation as

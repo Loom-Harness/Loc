@@ -25,6 +25,7 @@ import type {
   WorkflowIR,
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
+import { eventIdent } from "../../../../ir/util/view-names.js";
 import { workflowEmits } from "../../../../ir/util/walk.js";
 import {
   bodyStores,
@@ -77,7 +78,7 @@ function emitReactionWrapper(
           `    if (__eventId !== undefined && !(await ${WORK}.run((db) => ${T.claimDelivery}(db, ${JSON.stringify(consumerKey)}, __eventId)))) return;`,
         ];
   return [
-    `export async function ${fn}(${database === undefined ? WORK : "__given"}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
+    `export async function ${fn}(${database === undefined ? WORK : "__given"}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventIdent(eventName)}): Promise<void> {`,
     ...onDatabaseLine("__given", database, "  "),
     ...(consumerKey === undefined
       ? []
@@ -143,7 +144,7 @@ function applyFunction(
   const lines = [...currentUserLine(body, "  "), ...withoutUnread(body)];
   const work = new RegExp(`\\b${WORK}\\b`).test(lines.join("\n")) ? WORK : "_work";
   return [
-    `async function ${fn}Apply(${work}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventName}): Promise<void> {`,
+    `async function ${fn}Apply(${work}: ${STORE_WORK}, ${paramName}: ${TT.Events}.${eventIdent(eventName)}): Promise<void> {`,
     ...lines,
     `}`,
   ];

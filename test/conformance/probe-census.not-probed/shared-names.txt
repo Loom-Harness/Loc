@@ -1,0 +1,9 @@
+d: concurrency on GET /api/dead_letters/sales/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: concurrency on POST /api/dead_letters/sales/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: concurrency on POST /api/dead_letters/sales/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/dead_letters/billing/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on GET /api/dead_letters/sales/{id} :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/billing/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/billing/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/sales/{id}/discard :: no create operation for DeadLetter, so the gate cannot seed one
+d: requires on POST /api/dead_letters/sales/{id}/retry :: no create operation for DeadLetter, so the gate cannot seed one

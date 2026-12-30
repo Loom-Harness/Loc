@@ -3,6 +3,13 @@ import { liveHostedContexts, withReadsBeforeWrites } from "../enrich/builtin-hos
 import type { BoundedContextIR, EnrichedLoomModel, SystemIR } from "../types/loom-ir.js";
 import { allContexts } from "../types/loom-ir.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import {
+  pathAsDeclared,
+  spelledAsDeclared,
+  withDeclaredNames,
+  withUniqueNames,
+} from "../util/renamed-declarations.js";
+import { refuseTenancyRead } from "../util/tenancy-view.js";
 import { validateAbsentStateWrites } from "./checks/absent-state-write-checks.js";
 import { validateAggregateConstructible } from "./checks/aggregate-constructible-checks.js";
 import { validateAnonymousPrincipalReads } from "./checks/anonymous-principal-checks.js";
@@ -138,6 +145,7 @@ import {
 } from "./checks/sensitivity-checks.js";
 import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
 import { validateSessionEffectAuth } from "./checks/session-effect-checks.js";
+import { validateSharedNames } from "./checks/shared-name-checks.js";
 import { validateSnapshotCalls } from "./checks/snapshot-checks.js";
 import { validateStores } from "./checks/store-checks.js";
 import {
@@ -325,8 +333,27 @@ export function validateLoomModel(
   loom: EnrichedLoomModel,
   options: ValidateLoomModelOptions = {},
 ): LoomDiagnostic[] {
-  return inLanguageOf(loom, () => validateLoomModelIn(loom, options));
+  return inLanguageOf(loom, () => validateLoomModelIn(withUniqueSystems(loom), options)).map(
+    asDeclared,
+  );
 }
+
+/** A check finds an enum, a value object or an event by its name, so two contexts'
+ *  namesakes are told apart for it. */
+const withUniqueSystems = (loom: EnrichedLoomModel): EnrichedLoomModel => ({
+  ...loom,
+  systems: loom.systems.map((s) => {
+    const view = withUniqueNames(s);
+    return view === s ? s : refuseTenancyRead(view);
+  }),
+});
+
+/** `d`, its text spelling each declaration as the model does. */
+const asDeclared = (d: LoomDiagnostic): LoomDiagnostic => ({
+  ...d,
+  message: spelledAsDeclared(d.message),
+  source: pathAsDeclared(d.source),
+});
 
 function validateLoomModelIn(
   loom: EnrichedLoomModel,
@@ -341,7 +368,11 @@ function validateLoomModelIn(
   // …and the model root's type names across kinds (value object / enum /
   // payload), wherever each file declares them.
   validateRootTypeNames(loom, diags);
-  validateContextRootNames(loom, diags);
+  // It compares the names themselves, of the model's root and of each context.
+  validateContextRootNames(
+    { ...loom, systems: loom.systems.map((s) => refuseTenancyRead(withDeclaredNames(s))) },
+    diags,
+  );
   // Several tenancies: what may not cross from one to another.  Until nothing
   // does, a tenancy's view is not a complete system, and the checks below that
   // read one would report what the crossing causes.
@@ -399,8 +430,9 @@ function validateLoomModelIn(
     perTenancy(sys, diags, validateTenancyFilterBypass);
     validateDotnetNameCollisions(sys, diags);
     validateHostedTypeNames(sys, diags);
+    validateSharedNames(sys, diags);
     validateContractNames(sys, diags);
-    validateModelTextOwners(sys, diags);
+    validateModelTextOwners(withDeclaredNames(sys), diags);
     validateReservedFieldNames(sys, diags);
     perTenancy(sys, diags, validateStampSupport);
     validateGuardPrincipalWithoutAuth(sys, diags);

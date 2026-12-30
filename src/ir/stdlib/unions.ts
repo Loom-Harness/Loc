@@ -14,6 +14,7 @@
  */
 
 import type { TypeIR } from "../types/loom-ir.js";
+import { declaredEvent, declaredName, eventIdent, idTypeName } from "../util/view-names.js";
 
 /** The unit variant of an absence: `T?` inside a union contributes `none`. */
 const OPTION_NONE: TypeIR = { kind: "none" };
@@ -51,12 +52,6 @@ export function typeKey(t: TypeIR): string {
   }
 }
 
-/** The wire discriminator value for a union variant — the per-variant tag
- *  serialized under the `type` field (the cross-backend discriminator, pinned
- *  in P4).  A named carrier (entity / value object / enum / payload) tags by
- *  its declared name; an `id`/primitive variant by a readable stem; `none` by
- *  the literal `"none"`.  Shared by every backend so the tag is identical on
- *  the wire. */
 /** Whether a union variant travels as a scalar carrier — `{ type, value }`
  *  on the tagged wire, a one-field `Value` record on .NET / Java — rather
  *  than flattening its own fields beside `type`.  Records are the
@@ -67,26 +62,59 @@ export function isScalarVariant(t: TypeIR): boolean {
   return t.kind !== "entity" && t.kind !== "valueobject" && t.kind !== "none";
 }
 
+/** The wire discriminator value for a union variant — the per-variant tag
+ *  serialized under the `type` field (the cross-backend discriminator, pinned
+ *  in P4).  A named carrier (entity / value object / enum / payload) tags by
+ *  its declared name; an `id`/primitive variant by a readable stem; `none` by
+ *  the literal `"none"`.  Shared by every backend so the tag is identical on
+ *  the wire.
+ *
+ *  Always the DECLARED name: a deployable that holds two declarations of one name
+ *  gives one of them another in its code (`src/ir/plan/shared-names.ts`), and
+ *  which one follows the order of its `contexts:`.  A stored or sent tag may not. */
 export function variantTag(t: TypeIR): string {
+  return variantStem(t, declaredStem);
+}
+
+/** The same path of names, with those generated code gives: what an instance
+ *  name is made of. */
+function variantIdent(t: TypeIR): string {
+  return variantStem(t, generatedStem);
+}
+
+type NamedVariant = Extract<TypeIR, { kind: "entity" | "valueobject" | "enum" | "id" }>;
+
+const declaredStem = (t: NamedVariant): string => {
+  if (t.kind === "id") return t.targetName;
+  if (t.kind === "entity") return t.declKind === "event" ? declaredEvent(t.name) : t.name;
+  return declaredName(t);
+};
+
+const generatedStem = (t: NamedVariant): string => {
+  if (t.kind === "id") return idTypeName(t);
+  return t.kind === "entity" && t.declKind === "event" ? eventIdent(t.name) : t.name;
+};
+
+function variantStem(t: TypeIR, stem: (t: NamedVariant) => string): string {
   switch (t.kind) {
     case "entity":
     case "valueobject":
     case "enum":
-      return t.name;
+      return stem(t);
     case "id":
-      return `${t.targetName}Id`;
+      return `${stem(t)}Id`;
     case "primitive":
       return t.name;
     case "none":
       return "none";
     case "array":
-      return `${variantTag(t.element)}List`;
+      return `${variantStem(t.element, stem)}List`;
     case "optional":
-      return variantTag(t.inner);
+      return variantStem(t.inner, stem);
     case "genericInstance":
-      return `${variantTag(t.arg)}${t.ctor[0]!.toUpperCase()}${t.ctor.slice(1)}`;
+      return `${variantStem(t.arg, stem)}${t.ctor[0]!.toUpperCase()}${t.ctor.slice(1)}`;
     case "union":
-      return t.variants.map(variantTag).join("Or");
+      return t.variants.map((v) => variantStem(v, stem)).join("Or");
     case "action":
     case "slot":
       return "slot";
@@ -128,7 +156,7 @@ function absenceOf(flat: readonly TypeIR[]): TypeIR | undefined {
  *  or none` (= `union[string, none]`) → `StringOrNone`.  Named unions
  *  (`payload Foo = A or B`) keep their author name instead. */
 export function unionInstanceName(variants: TypeIR[]): string {
-  return variants.map(variantTag).join("Or");
+  return variants.map(variantIdent).join("Or");
 }
 
 /** Visit every `union` reachable from a type, descending array / optional /

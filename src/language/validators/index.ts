@@ -42,11 +42,7 @@ export { checkDuplicateNames } from "./duplicates.js";
 export { checkEnumMatches } from "./enum-match.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
-export {
-  checkForeignNames,
-  checkHostedSubscriptionNameClashes,
-  checkSubscriptionNameClashes,
-} from "./foreign-names.js";
+export { checkForeignNames } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkAppsPrimitive } from "./gateway.js";
 export { checkGenericCarriers, checkSelfType } from "./generics.js";

@@ -27,6 +27,7 @@
 import { upperFirst } from "../../util/naming.js";
 import { PROVENANCE_LINEAGE_FIELD, PROVENANCE_VALUE_FIELD } from "../../util/provenance-carrier.js";
 import type { FieldIR, GenericCtorName, TypeIR } from "../types/loom-ir.js";
+import { idTypeName } from "../util/view-names.js";
 
 /** Re-exported so an IR-layer caller reaching for the carrier's member names
  *  finds them beside the shape that uses them; the definition lives in
@@ -130,7 +131,7 @@ function genericArgName(arg: TypeIR): string {
       // audit store aggregate, whose own page is `AuditEntryPaged`.
       return arg.name === "AuditEntry" ? "AuditEntryHistory" : upperFirst(arg.name);
     case "id":
-      return `${upperFirst(arg.targetName)}Id`;
+      return `${upperFirst(idTypeName(arg))}Id`;
     case "enum":
     case "valueobject":
     case "entity":

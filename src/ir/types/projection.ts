@@ -40,11 +40,6 @@ export interface ProjectionIR extends Sourced, Correlating {
    *  backend emitting one context cannot see; consume it only through
    *  `foldTenancyFor`.  Absent ⇒ the fold is unscoped. */
   foldTenantClaim?: string;
-  /** The events a tenant-scoped fold folds that carry no tenant: what they write
-   *  is stored once for every tenant.  Set with `foldTenantClaim`, for the same
-   *  reason; read only through `src/ir/plan/fold-parts.ts`.  Absent when there
-   *  are none. */
-  foldSharedEvents?: string[];
 }
 
 /** The query-time comprehension clauses of a generalised projection
@@ -214,6 +209,11 @@ export interface ProjectionOnIR {
   eventContext?: string;
   /** The parameter name the inbound event instance binds to in the body. */
   param: string;
+  /** The event carries no tenant, and the fold is a tenant-scoped one: what the
+   *  handler writes is stored once for every tenant.  Set with the projection's
+   *  `foldTenantClaim`, for the same reason; read only through
+   *  `src/ir/plan/fold-parts.ts`. */
+  sharedByTenants?: true;
   /** The `by <expr>` key-extraction expression, lowered in the event-binding
    *  scope (e.g. `e.orderId`).  Undefined when the source omits `by`; the
    *  runtime then routes by `e.<correlationField>` (the key field is required

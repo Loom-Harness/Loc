@@ -7,17 +7,25 @@
 // Two AST-level rules pin the variant set:
 //   * `loom.union-duplicate-variant` — each variant must be a distinct type.
 //     `string or string` / `payload F = A or A` is rejected so the wire
-//     discriminator (the per-variant `type` tag) stays unambiguous.
+//     discriminator (the per-variant `type` tag) stays unambiguous.  The tag
+//     is the declared name, so `Billing.Total or Total` is one too.
 //   * `loom.union-variant-not-carrier` — a `slot` variant is rejected: `slot`
 //     is a UI-only param marker, never a boundary-crossing union variant.
 //
 // Match exhaustiveness over a union scrutinee is deferred to P4b — it needs the
 // resolved scrutinee type that arrives with union narrowing + emission.
 
-import { AstUtils, type ValidationAcceptor } from "langium";
+import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Model, TypeAtom, TypeRef } from "../generated/ast.js";
-import { isNamedType, isPayloadDecl, isSlotType, isTypeRef } from "../generated/ast.js";
+import {
+  isBoundedContext,
+  isIdType,
+  isNamedType,
+  isPayloadDecl,
+  isSlotType,
+  isTypeRef,
+} from "../generated/ast.js";
 import { printPrimitive } from "../print/print-type.js";
 import { admittedPositionsText, positionRule, typeRefPosition } from "../type-positions.js";
 import { modelContents } from "./model-contents.js";
@@ -78,11 +86,11 @@ function isErrorAtom(a: TypeRef | TypeAtom): boolean {
   return false;
 }
 
-/** Stable structural key for a variant atom — base identity plus the postfix
- *  ctor list and the array / optional markers.  Two variants with the same key
- *  are the same type (`string` vs `string?` differ; `Customer id` collides
- *  with another `Customer id`). */
-function atomKey(a: TypeRef | TypeAtom): string {
+/** What a variant is on the wire: the name its `type` tag holds.  The postfix
+ *  ctors and markers are part of it (`string` vs `string?` differ).  A named
+ *  type counts by its DECLARED name, so the types of two contexts that share one
+ *  have one tag. */
+function atomTag(a: TypeRef | TypeAtom): string {
   const base = a.base;
   let b: string;
   switch (base.$type) {
@@ -93,10 +101,10 @@ function atomKey(a: TypeRef | TypeAtom): string {
       b = "slot";
       break;
     case "IdType":
-      b = `id:${base.target.$refText}`;
+      b = `id:${bareName(base.target.$refText)}`;
       break;
     case "NamedType":
-      b = base.target.$refText;
+      b = bareName(base.target.$refText);
       break;
     default:
       b = "?";
@@ -104,8 +112,21 @@ function atomKey(a: TypeRef | TypeAtom): string {
   return `${b}|${a.ctors.join(",")}|${a.array ? "[]" : ""}|${a.optional ? "?" : ""}`;
 }
 
+const bareName = (refText: string): string => refText.slice(refText.lastIndexOf(".") + 1);
+
+/** The declaration a variant names, as `<Context>.<Name>`; the bare name where it
+ *  is declared outside every context, or where nothing is linked. */
+function declared(a: TypeRef | TypeAtom): string | undefined {
+  if (!isNamedType(a.base) && !isIdType(a.base)) return undefined;
+  const { ref, $refText } = a.base.target;
+  if (!ref) return $refText;
+  const home = AstUtils.getContainerOfType(ref as AstNode, isBoundedContext);
+  const name = bareName($refText);
+  return home ? `${home.name}.${name}` : name;
+}
+
 function checkVariants(variants: (TypeRef | TypeAtom)[], accept: ValidationAcceptor): void {
-  const seen = new Set<string>();
+  const seen = new Map<string, string | undefined>();
   for (const v of variants) {
     if (isSlotType(v.base)) {
       accept("error", diagMessage("loom.union-variant-not-carrier"), {
@@ -115,14 +136,20 @@ function checkVariants(variants: (TypeRef | TypeAtom)[], accept: ValidationAccep
       });
       continue;
     }
-    const key = atomKey(v);
-    if (seen.has(key)) {
-      accept("error", diagMessage("loom.union-duplicate-variant"), {
-        node: v,
-        code: "loom.union-duplicate-variant",
-      });
+    const tag = atomTag(v);
+    const is = declared(v);
+    if (seen.has(tag)) {
+      const first = seen.get(tag);
+      const namesakes = first !== undefined && is !== undefined && first !== is;
+      accept(
+        "error",
+        namesakes
+          ? diagMessage("loom.union-duplicate-variant#namesake", { first, second: is })
+          : diagMessage("loom.union-duplicate-variant"),
+        { node: v, code: "loom.union-duplicate-variant" },
+      );
       continue;
     }
-    seen.add(key);
+    seen.set(tag, is);
   }
 }

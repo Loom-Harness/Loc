@@ -9,6 +9,9 @@ import type { CommandHandlerIR, QueryHandlerIR, WorkflowIR } from "./workflow.js
 
 export interface EnumIR extends Sourced {
   name: string;
+  /** The name in the model, where a deployable's view gives the declaration
+   *  another (`src/ir/plan/shared-names.ts`).  Read through `declaredName`. */
+  declaredAs?: string;
   values: string[];
   /** Declared at the root of a file, outside every bounded context (the shared
    *  kernel).  Enrichment folds such an enum into every context's `enums`, so
@@ -23,6 +26,8 @@ export interface EnumIR extends Sourced {
 
 export interface ValueObjectIR extends Sourced {
   name: string;
+  /** See {@link EnumIR.declaredAs}. */
+  declaredAs?: string;
   fields: FieldIR[];
   /** Declared outside every bounded context — see {@link EnumIR.systemLevel}. */
   systemLevel: boolean;

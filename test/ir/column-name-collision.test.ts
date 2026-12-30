@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { contextHosts } from "../../src/ir/plan/migration-chains.js";
 import { columnNamingOf, withColumnNaming } from "../../src/ir/util/column-name.js";
+import { withUniqueNames } from "../../src/ir/util/renamed-declarations.js";
 import { tableColumnsOf } from "../../src/ir/validate/checks/column-name-checks.js";
 import { buildMigrations } from "../../src/system/migrations-builder.js";
 import { memorySnapshotStore } from "../../src/system/snapshot.js";
@@ -117,7 +118,8 @@ describe("loom.column-name-collision", () => {
           ),
         );
         const hosts = contextHosts(sys);
-        for (const ctx of sys.subdomains.flatMap((s) => s.contexts)) {
+        // As the validator reads them: each of two namesakes by a name of its own.
+        for (const ctx of withUniqueNames(sys).subdomains.flatMap((s) => s.contexts)) {
           const host = sys.deployables.find((d) => d.name === hosts.get(ctx.name));
           if (!host) continue;
           for (const t of withColumnNaming(columnNamingOf(host), () => tableColumnsOf(ctx))) {

@@ -28,6 +28,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { apiResourceBindings, servedContextsFor } from "../../util/api-resource-binding.js";
+import { valueObjectPool } from "../../util/reachable-types.js";
 import { forApiRead, reachesHiddenValueObjectField } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -66,7 +67,7 @@ function checkSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const hidden = (ctx: EnrichedBoundedContextIR, t: TypeIR) =>
     reachesHiddenValueObjectField(
       t,
-      ctx.valueObjects,
+      valueObjectPool(ctx),
       ctx.payloads,
       (f) => forApiRead([f]).length === 0,
     );
@@ -79,7 +80,8 @@ function checkSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
     });
 
   for (const ctx of contexts) {
-    if (!ctx.valueObjects.some((v) => hidden(ctx, { kind: "valueobject", name: v.name }))) continue;
+    if (!valueObjectPool(ctx).some((v) => hidden(ctx, { kind: "valueobject", name: v.name })))
+      continue;
     for (const event of ctx.events) {
       for (const f of event.fields) {
         if (!hidden(ctx, f.type)) continue;
@@ -107,13 +109,13 @@ function checkSystem(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
     // Once per value object: the first input naming it.  Create, update and
     // their command records all take the same one.
     const reported = new Set<string>();
-    for (const vo of ctx.valueObjects.filter((v) =>
+    for (const vo of valueObjectPool(ctx).filter((v) =>
       v.fields.some((f) => f.access === "internal"),
     )) {
       for (const input of clientInputs(ctx)) {
         const reaches = reachesHiddenValueObjectField(
           input.type,
-          ctx.valueObjects,
+          valueObjectPool(ctx),
           ctx.payloads,
           (f) => f === vo.fields.find((x) => x.access === "internal"),
         );

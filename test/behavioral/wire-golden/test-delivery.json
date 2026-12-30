@@ -138,9 +138,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Sales/create/Fulfilment.Placed",
+            "destination": "Sales/create/Fulfilment.Sales.Placed",
             "error": "send Sales.TakeStock failed by the test (fail send)",
-            "type": "Placed"
+            "type": "Sales.Placed"
           }
         ],
         "settled": true

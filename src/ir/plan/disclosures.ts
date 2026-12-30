@@ -24,7 +24,13 @@
 
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { DEAD_LETTER } from "../../util/builtin-type-names.js";
-import { type FlowScope, labelOf } from "../enrich/mask-flow.js";
+import {
+  type FieldRef,
+  type FlowScope,
+  type HiddenMember,
+  labelOf,
+  partMemberKey,
+} from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -139,8 +145,18 @@ function subjectInValue(
 
 // ── What a served member carries ─────────────────────────────────────────────
 
-/** Tagged field (`<Owner>.<field>`) → the served members that carry it. */
-type Carried = Map<string, { members: Set<string>; manyRows?: true; via?: FieldIR }>;
+/** Each tagged field, by `keyOf`, with the served members that carry it. */
+type Carried = Map<string, { of: FieldRef; members: Set<string>; manyRows?: true; via?: FieldIR }>;
+
+const keyOf = (f: FieldRef): string => partMemberKey(f.owner, f.field);
+
+const same = (a: FieldRef) => (b: FieldRef) => a.owner === b.owner && a.field === b.field;
+
+/** The tagged field a label names. */
+function tagged({ owner, member }: HiddenMember): FieldRef {
+  if (owner === undefined) throw new Error(`the owner of the tagged field '${member}' is lost`);
+  return { owner, field: member };
+}
 
 const TAGGED: ExprIR = { kind: "literal", lit: "bool", value: "false" };
 const isTagged = (f: FieldIR): boolean => (f.sensitivity?.length ?? 0) > 0;
@@ -167,39 +183,42 @@ function tagScope(ctx: BoundedContextIR): MaskScope {
 
 function carry(
   out: Carried,
-  key: string,
+  of: FieldRef,
   member: string,
   extra: { manyRows?: true; via?: FieldIR },
 ) {
-  const seen = out.get(key) ?? { members: new Set<string>() };
+  const key = keyOf(of);
+  const seen = out.get(key) ?? { of, members: new Set<string>() };
   seen.members.add(member);
   if (extra.manyRows) seen.manyRows = true;
   if (extra.via) seen.via = extra.via;
   out.set(key, seen);
 }
 
-/** The tagged fields inside the value object `f` holds, as `<VO>.<field>`.
+/** The tagged fields inside the value object `f` holds.
  *  `sensitivePaths` ends at a tagged field, which covers all it holds; an
  *  observer picks by tag, so what a tagged field holds under another tag is
  *  looked for too. */
-function insideValue(f: FieldIR, ctx: BoundedContextIR, seen = new Set<string>()): string[] {
+function insideValue(f: FieldIR, ctx: BoundedContextIR, seen = new Set<string>()): FieldRef[] {
   return sensitivePaths({ fields: [{ ...f, sensitivity: undefined }] }, ctx).flatMap((p) => {
-    const key = `${p.owner?.name}.${p.field.name}`;
+    if (!p.owner) throw new Error(`no value object declares the tagged field '${p.field.name}'`);
+    const of = { owner: p.owner.name, field: p.field.name };
+    const key = keyOf(of);
     const hidden = p.readers.slice(1).some((r) => r.access === "internal" || r.access === "secret");
     if (hidden || seen.has(key)) return [];
     seen.add(key);
-    return [key, ...insideValue(p.field, ctx, seen)];
+    return [of, ...insideValue(p.field, ctx, seen)];
   });
 }
 
-/** The one field of `owner` whose value object holds tagged field `key`.  None
+/** The one field of `owner` whose value object holds tagged field `of`.  None
  *  when several do: nothing then says which of them a computed value read. */
 function valueHolder(
-  key: string,
+  of: FieldRef,
   owner: { readonly fields: readonly FieldIR[] },
   ctx: BoundedContextIR,
 ): FieldIR | undefined {
-  const holders = owner.fields.filter((f) => insideValue(f, ctx).includes(key));
+  const holders = owner.fields.filter((f) => insideValue(f, ctx).some(same(of)));
   return holders.length === 1 ? holders[0] : undefined;
 }
 
@@ -212,12 +231,12 @@ function carryMember(
   as: string,
   ctx: BoundedContextIR,
 ): void {
-  for (const key of tagScope(ctx).memberLabel(owner.name, member).keys()) {
-    const via = valueHolder(key, owner, ctx);
-    carry(out, key, as, via ? { via } : {});
+  for (const of of [...tagScope(ctx).memberLabel(owner.name, member).values()].map(tagged)) {
+    const via = valueHolder(of, owner, ctx);
+    carry(out, of, as, via ? { via } : {});
   }
   const field = owner.fields.find((f) => f.name === member);
-  if (field) for (const key of insideValue(field, ctx)) carry(out, key, as, { via: field });
+  if (field) for (const of of insideValue(field, ctx)) carry(out, of, as, { via: field });
 }
 
 /** What the response rows of `agg` carry, its contained parts' included. */
@@ -308,10 +327,10 @@ function carriedBySelects(
     const e = aggregateArg(s.aggregate) ?? s.expr;
     const reads = readsOf(e, sources, q.sourceAlias);
     // A key no read explains is computed from its row by a function.
-    for (const key of labelOf(e, scope).keys()) carry(out, key, s.field, many);
+    for (const m of labelOf(e, scope).values()) carry(out, tagged(m), s.field, many);
     for (const read of reads)
-      for (const [key, via] of readCarries(read, scope, contextOf(read.source.declares.name)))
-        carry(out, key, s.field, { ...many, ...(via ? { via } : {}) });
+      for (const [of, via] of readCarries(read, scope, contextOf(read.source.declares.name)))
+        carry(out, of, s.field, { ...many, ...(via ? { via } : {}) });
   }
   return out;
 }
@@ -412,7 +431,7 @@ function readCarries(
   { source: { declares, aggregate }, member, expr }: SourceRead,
   scope: FlowScope,
   ctx: BoundedContextIR,
-): [key: string, via: FieldIR | undefined][] {
+): [of: FieldRef, via: FieldIR | undefined][] {
   const field = member.call ? undefined : declares.fields.find((f) => f.name === member.name);
   const type = expr.kind === "member" ? expr.memberType : field?.type;
   // A value object taken whole takes what it holds along.
@@ -425,11 +444,12 @@ function readCarries(
     ...(aggregate?.parts ?? []).map((x) => x.name),
     ...ctx.valueObjects.map((v) => v.name),
   ]);
-  return [...new Set([...labelOf(expr, scope).keys(), ...inside])]
-    .filter((key) => own.has(key.split(".")[0]!))
-    .map((key) => [
-      key,
-      field && insideValue(field, ctx).includes(key) ? field : valueHolder(key, declares, ctx),
+  const read = [...[...labelOf(expr, scope).values()].map(tagged), ...inside];
+  return [...new Map(read.map((of) => [keyOf(of), of] as const)).values()]
+    .filter((of) => own.has(of.owner))
+    .map((of) => [
+      of,
+      field && insideValue(field, ctx).some(same(of)) ? field : valueHolder(of, declares, ctx),
     ]);
 }
 
@@ -598,14 +618,14 @@ export function recordMembers(row: GatheredRow): string[] {
 
 // ── The fact ─────────────────────────────────────────────────────────────────
 
-/** The declaration of tagged field `key`, where `via` is the field of the row
- *  that holds the value object it sits in. */
+/** The declaration of a tagged field, where `via` is the field of the row that
+ *  holds the value object it sits in.  A field a label names is declared
+ *  somewhere: one that is not found would go unrecorded, so it throws. */
 function declared(
-  key: string,
+  { owner, field: name }: FieldRef,
   via: FieldIR | undefined,
   contexts: readonly BoundedContextIR[],
-): { field: FieldIR; subject: DataSubject | undefined } | undefined {
-  const [owner, name] = key.split(".") as [string, string];
+): { field: FieldIR; subject: DataSubject | undefined } {
   const at = (fields: readonly FieldIR[]) => fields.find((f) => f.name === name);
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) {
@@ -638,24 +658,19 @@ function declared(
       return { field: inner, subject: holder && subjectInValue(inner, vo, via, holder) };
     }
   }
-  return undefined;
+  throw new Error(`no context declares the tagged field '${name}' of '${owner}'`);
 }
 
 function disclosed(carried: Carried, contexts: readonly BoundedContextIR[]): DisclosedField[] {
-  return [...carried].flatMap(([key, { members, manyRows, via }]) => {
-    const found = declared(key, via, contexts);
-    if (!found) return [];
-    const [owner, field] = key.split(".") as [string, string];
-    return [
-      {
-        owner,
-        field,
-        tags: found.field.sensitivity ?? [],
-        members: [...members],
-        subject: found.subject,
-        ...(manyRows ? { manyRows } : {}),
-      },
-    ];
+  return [...carried.values()].map(({ of, members, manyRows, via }) => {
+    const found = declared(of, via, contexts);
+    return {
+      ...of,
+      tags: found.field.sensitivity ?? [],
+      members: [...members],
+      subject: found.subject,
+      ...(manyRows ? { manyRows } : {}),
+    };
   });
 }
 
@@ -682,11 +697,12 @@ const eventDisclosures = (event: EventIR, ctx: BoundedContextIR): DisclosedField
     });
     return [
       ...(isTagged(f) ? [item(event.name, f, dataSubject(f, event))] : []),
-      ...insideValue(f, ctx).flatMap((key) => {
-        const [owner, name] = key.split(".") as [string, string];
+      ...insideValue(f, ctx).map(({ owner, field }) => {
         const vo = findValueObjectInScope(ctx, owner);
-        const inner = vo?.fields.find((x) => x.name === name);
-        return vo && inner ? [item(owner, inner, subjectInValue(inner, vo, f, event))] : [];
+        const inner = vo?.fields.find((x) => x.name === field);
+        if (!vo || !inner)
+          throw new Error(`context '${ctx.name}' reaches no value object '${owner}'`);
+        return item(owner, inner, subjectInValue(inner, vo, f, event));
       }),
     ];
   });
@@ -965,15 +981,9 @@ export function copiedDisclosures(
 ): CopiedDisclosure[] {
   const out = new Map<string, CopiedDisclosure>();
   for (const a of labelledAnswers(ctx, followTags(ctx, contexts))) {
-    const found = declared(a.via, undefined, homesOf(a.via.split(".")[0] ?? "", ctx, contexts));
-    const [owner, field] = a.via.split(".") as [string, string];
-    if (found)
-      out.set(`${a.unit}<${a.via}`, {
-        unit: a.unit,
-        owner,
-        field,
-        tags: found.field.sensitivity ?? [],
-      });
+    const of = tagged(a.from);
+    const found = declared(of, undefined, homesOf(of.owner, ctx, contexts));
+    out.set(`${a.unit}<${a.via}`, { unit: a.unit, ...of, tags: found.field.sensitivity ?? [] });
   }
   return [...out.values()];
 }

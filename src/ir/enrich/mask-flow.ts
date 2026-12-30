@@ -60,8 +60,34 @@ import { isMergePatchUpdate } from "../util/merge-patch.js";
 import { ruleParamRefs } from "../util/rule-params.js";
 import { walkExprChildren, walkExprDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 
-/** Masked member key → the predicate that reveals it, in first-read order. */
-export type Label = ReadonlyMap<string, ExprIR>;
+/** One masked member a value was computed from.  What declares it and which member
+ *  it is are two values: an event of a shared name is `<Context>.<Event>`, so the
+ *  key they are joined to for a message cannot be taken apart again
+ *  (`test/system/joined-name-census.test.ts`). */
+export interface HiddenMember {
+  /** The entity, event, projection, workflow or value object that declares it;
+   *  absent for a member of the aggregate whose own expression is asked. */
+  readonly owner?: string;
+  readonly member: string;
+  /** The predicate that reveals it. */
+  readonly unless: ExprIR;
+}
+
+/** Masked member key → the member, in first-read order. */
+export type Label = ReadonlyMap<string, HiddenMember>;
+
+/** The entry of a label for `member` of `owner`. */
+export const hiddenMember = (
+  owner: string | undefined,
+  member: string,
+  unless: ExprIR,
+): readonly [string, HiddenMember] =>
+  owner === undefined
+    ? [member, { member, unless }]
+    : [partMemberKey(owner, member), { owner, member, unless }];
+
+/** The predicates that reveal what `l` names. */
+export const revealing = (l: Label): ExprIR[] => [...l.values()].map((m) => m.unless);
 
 /** What reveals a `secret`: nothing does. */
 export const NOBODY: ExprIR = { kind: "literal", lit: "bool", value: "false" };
@@ -335,8 +361,8 @@ const CLEAN: Flow = { own: NONE };
 function union(...labels: Label[]): Label {
   const live = labels.filter((l) => l.size > 0);
   if (live.length <= 1) return live[0] ?? NONE;
-  const out = new Map<string, ExprIR>();
-  for (const l of live) for (const [k, pred] of l) if (!out.has(k)) out.set(k, pred);
+  const out = new Map<string, HiddenMember>();
+  for (const l of live) for (const [k, m] of l) if (!out.has(k)) out.set(k, m);
   return out;
 }
 
@@ -652,7 +678,9 @@ const heldWhere = (f: Frame, owner: string, field: string | undefined) =>
 function hidden(f: Frame, l: Label): Label {
   const held = f.held;
   if (!held || held.size === 0 || l.size === 0) return l;
-  return new Map([...l].filter(([, p]) => !conjunctsOf(p).every((t) => held.has(exprKey(t)))));
+  return new Map(
+    [...l].filter(([, m]) => !conjunctsOf(m.unless).every((t) => held.has(exprKey(t)))),
+  );
 }
 
 const hiddenFlow = (f: Frame, v: Flow): Flow => ({
@@ -1301,7 +1329,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           // record has no field nobody reads.
           const row = e.stdlibSnapshot?.aggregate;
           const inside = row === undefined ? NONE : (f.body?.contentOf(row) ?? NONE);
-          const content = new Map([...inside].filter(([, p]) => !revealsToNobody(p)));
+          const content = new Map([...inside].filter(([, m]) => !revealsToNobody(m.unless)));
           return plus(mixed(args), hidden(f, content));
         }
         // What these answer is not declared in the model: at least their
@@ -1802,7 +1830,10 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   // picks is as much as it was compared with, and so is one of a key the request wrote.
   const named = (name: string, op: IfLetOp | RepoOp, by: Flow, stored: Label): Flow => {
     if (!f.callerSent || !NAMES_ROW.has(op)) return plus(by, stored);
-    const one: Label = whole(by).size > 0 ? new Map([[rowKey(f, name), SENT_BY_CALLER]]) : NONE;
+    const one: Label =
+      whole(by).size > 0
+        ? new Map([hiddenMember(undefined, rowKey(f, name), SENT_BY_CALLER)])
+        : NONE;
     return { own: BY_ID.has(op) ? one : union(one, stored) };
   };
   // A row is as hidden as the key it was found by, and where there is none, the
@@ -2298,7 +2329,7 @@ const SENT_BY_CALLER: ExprIR = { kind: "literal", lit: "string", value: "sent by
 
 /** The label of a value the caller sent. */
 const CALLER = "caller";
-const SENT: Label = new Map([[CALLER, SENT_BY_CALLER]]);
+const SENT: Label = new Map([hiddenMember(undefined, CALLER, SENT_BY_CALLER)]);
 
 /** The fields of the row that `op`, of `owner`, writes something its caller
  *  sent into, or writes in a part its caller picked, in the order it reaches them.  An event `appliers` fold carries
@@ -2456,7 +2487,7 @@ function following(
           const known = [...choices].find(([, x]) => x === e)?.[0];
           const as = known ?? `choice ${choices.size}`;
           choices.set(as, e);
-          return new Map([[as, SENT_BY_CALLER]]);
+          return new Map([hiddenMember(undefined, as, SENT_BY_CALLER)]);
         },
         raise(event, fields, at) {
           if (at.owner === undefined) return;

@@ -32,6 +32,7 @@ import {
 } from "../../ir/types/loom-ir.js";
 import { normalizeHandlerReturn } from "../../ir/util/handler-contracts.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
+import { eventIdent } from "../../ir/util/view-names.js";
 import { lines } from "../../util/code-builder.js";
 import { PROVENANCE_LINEAGE_FIELD, PROVENANCE_VALUE_FIELD } from "../../util/provenance-carrier.js";
 import { ref } from "../_imports/symbol.js";
@@ -64,7 +65,7 @@ export interface AnswerEnv {
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
 export function recordWireName(name: string): string {
-  return `${DOMAIN_NAMES.ts.stem(name)}Wire`;
+  return `${DOMAIN_NAMES.ts.stem(eventIdent(name))}Wire`;
 }
 
 /** The serializer of a `json` value, whose interior the model does not describe. */
@@ -215,6 +216,9 @@ function unanswerable(what: string): Error {
  *  from the types its context's bodies answer. */
 interface Declared {
   readonly records: Map<string, readonly FieldIR[] | "value-object">;
+  /** The value objects a union answers: tagged, one is its members and no longer
+   *  an instance of its class. */
+  readonly arms: Set<string>;
   json: boolean;
   file: boolean;
 }
@@ -238,7 +242,10 @@ function collect(t: TypeIR, ctx: BoundedContextIR, into: Declared): void {
       collect(t.arg, ctx, into);
       return;
     case "union":
-      for (const v of t.variants) collect(v, ctx, into);
+      for (const v of t.variants) {
+        collect(v, ctx, into);
+        if (v.kind === "valueobject") into.arms.add(v.name);
+      }
       return;
     case "entity": {
       // An error's body is a problem, not an answer.
@@ -273,7 +280,12 @@ export function renderRecordWires(
    *  recorded. */
   servedOf: (record: string) => ServedLines | undefined = () => undefined,
 ): string | null {
-  const declared: Declared = { records: new Map(), json: false, file: false };
+  const declared: Declared = {
+    records: new Map(),
+    arms: new Set(),
+    json: false,
+    file: false,
+  };
   for (const t of answers) collect(t, ctx, declared);
   const fns = [...declared.records]
     .sort(([a], [b]) => (a < b ? -1 : 1))
@@ -281,7 +293,9 @@ export function renderRecordWires(
       fields === "value-object"
         ? wireFunction(
             recordWireName(name),
-            wireType({ kind: "valueobject", name }, ctx),
+            declared.arms.has(name)
+              ? `{ ${recordMembers(findValueObjectInScope(ctx, name)?.fields ?? [], ctx).join("; ")} }`
+              : wireType({ kind: "valueobject", name }, ctx),
             wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
           )
         : recordWireFunction(recordWireName(name), fields, ctx, undefined, servedOf(name)),

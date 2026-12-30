@@ -76,6 +76,28 @@ describe("loom.mask-value-object-field", () => {
     expect(found[0]).toContain("event 'Moved' field 'to'");
   });
 
+  it("refuses it in an event and a workflow's state of another context", async () => {
+    const found = async (contact: string) => {
+      const source = SYS().replace(
+        "  api A has routes(of: Sales)",
+        `  subdomain Pub { context Desk {
+      aggregate Row is optimisticallyConcurrent { n: int }
+      event Seen { row: Row id  who: ${contact} }
+      workflow Watch { row: Row id  last: ${contact}?  create(e: Seen) by e.row { last := e.who } }
+    } }
+  api A has routes(of: Sales)`,
+      );
+      const { model } = await parseString(source, { validate: false });
+      return validateLoomModel(enrichLoomModel(lowerModel(model)))
+        .filter((d) => d.code === "loom.mask-value-object-field")
+        .map((d) => d.message);
+    };
+    const refused = await found("Orders.Contact");
+    expect(refused).toHaveLength(2);
+    expect(refused.join("\n")).toContain("event 'Seen' field 'who'");
+    expect(await found("string")).toEqual([]);
+  });
+
   it("refuses an event that carries it through a payload record", async () => {
     const found = await refusals({
       body: "payload Card { who: Contact }  event Moved { card: Card[] }",

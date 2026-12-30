@@ -16,7 +16,7 @@
 // (`projection-mask-reads.ts`).
 
 import { storedEventField } from "../../util/builtin-aggregates.js";
-import { type Label, labelOf, NOBODY, revealsToNobody } from "../enrich/mask-flow.js";
+import { hiddenMember, type Label, labelOf, NOBODY, revealsToNobody } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -56,7 +56,7 @@ export interface SecretFilters {
 }
 
 const secretsIn = (l: Label): string[] =>
-  [...l].filter(([, pred]) => revealsToNobody(pred)).map(([via]) => via);
+  [...l].filter(([, m]) => revealsToNobody(m.unless)).map(([via]) => via);
 
 /** The entity a `sort:` term's last member belongs to, and the member. */
 function sortedBy(agg: AggregateIR, term: SortTermIR, scope: MaskScope): [string, string] {
@@ -88,13 +88,12 @@ export function secretFilters(
       .flatMap((home) => home.events)
       .flatMap((e) => {
         const shown = forApiRead(e.fields).filter((f) => !fieldMask(f));
-        return e.fields.filter((f) => !shown.includes(f)).map((f) => `${e.name}.${f.name}`);
+        return e.fields
+          .filter((f) => !shown.includes(f))
+          .map((f) => hiddenMember(e.name, f.name, NOBODY));
       });
-    for (const via of vias) inStoredEvent.add(via);
-    return new Map([
-      ...own.memberLabel(owner, member),
-      ...vias.map((via) => [via, NOBODY] as const),
-    ]);
+    for (const [via] of vias) inStoredEvent.add(via);
+    return new Map([...own.memberLabel(owner, member), ...vias]);
   };
 
   const found = new Map<string, SecretFilter>();

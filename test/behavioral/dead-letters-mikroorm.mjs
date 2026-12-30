@@ -61,15 +61,15 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
 
-    const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 5, null, now()) returning id");
+    const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 5, null, now()) returning id");
 
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter, its payload without the row's origin",
-      list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+      list.status === 200 && letter?.id === first.id && letter.type === "Orders.OrderPlaced" && letter.destination === "Orders/create/Fulfil.Orders.OrderPlaced" &&
         letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
     check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);

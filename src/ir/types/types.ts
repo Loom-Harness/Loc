@@ -175,13 +175,18 @@ export type TypeIR =
   | ({
       kind: "id";
       targetName: string;
+      /** The name generated code gives the id type, where the deployable has
+       *  another of `targetName` (`src/ir/plan/shared-names.ts`).  Read through
+       *  `idTypeName`; everything else about the target goes by `targetName`. */
+      typeName?: string;
       /** The field declared `unchecked`: no save-time existence check, no
        *  foreign key, and following the id yields `X?`.  Carried on the type
        *  so every consumer of the reference reads one answer. */
       unchecked?: true;
     } & FromContext)
-  | ({ kind: "enum"; name: string } & FromContext)
-  | ({ kind: "valueobject"; name: string } & FromContext)
+  /** `declaredAs`: see `EnumIR.declaredAs`. */
+  | ({ kind: "enum"; name: string; declaredAs?: string } & FromContext)
+  | ({ kind: "valueobject"; name: string; declaredAs?: string } & FromContext)
   /** A named record: an aggregate, an entity part, a workflow's state, a
    *  projection row, a payload-family record (`payload` / `event` /
    *  `command` / `query` / `response` / `error`), the authentication

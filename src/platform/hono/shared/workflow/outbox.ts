@@ -21,6 +21,8 @@ import {
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import { storedEventNames } from "../../../../ir/util/event-key.js";
+import { eventAsKey, eventIdent } from "../../../../ir/util/view-names.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
@@ -33,30 +35,32 @@ import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
 import { renderExprWithParams } from "./shared.js";
 
-/** `json` (a stored event) as the event `event`: its fields revived by type, its
- *  `type` tag kept.  A field with a default reads it where the event was stored
+/** `json` (an event stored as `kept`) as the event `event`: its fields revived by type,
+ *  its `type` the one this code knows it by.  A field with a default reads it where the event was stored
  *  before the field existed, as the event log's fold does; a row that lacks any
  *  other required field fails (`holding`). */
-function reviveEventTs(event: string, json: string, contexts: readonly BoundedContextIR[]): string {
+function reviveEventTs(
+  event: string,
+  kept: string,
+  json: string,
+  contexts: readonly BoundedContextIR[],
+): string {
   const declared = contexts.flatMap((c) => c.events).find((e) => e.name === event)?.fields ?? [];
   const needed = declared.filter((f) => !f.optional && f.type.kind !== "optional" && !f.default);
-  const stored = `holding(${JSON.stringify(event)}, ${json}, [${needed.map((f) => JSON.stringify(f.name)).join(", ")}])`;
+  const stored = `holding(${JSON.stringify(kept)}, ${json}, [${needed.map((f) => JSON.stringify(f.name)).join(", ")}])`;
   const o = `(${json} as Record<string, unknown>)`;
   const fields = declared.map((f) => {
     const at = `${o}[${JSON.stringify(f.name)}]`;
     const read = reviveTs(f.optional ? { kind: "optional", inner: f.type } : f.type, at, contexts);
     return `${f.name}: ${f.default ? `${at} === undefined ? ${renderModuleExpr(f.default)} : ${read}` : read}`;
   });
-  // An event with no field names nothing the cast could overlap on, so its tag
-  // is written out (TS2352 otherwise).
-  const tag = declared.length === 0 ? [`type: ${JSON.stringify(event)}`] : [];
-  return `({ ...${needed.length > 0 ? stored : o}${[...tag, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${event})`;
+  return `({ ...${needed.length > 0 ? stored : o}${[`type: ${JSON.stringify(event)}`, ...fields].map((f) => `, ${f}`).join("")} } as ${TT.Events}.${eventIdent(event)})`;
 }
 
 /** The checks a stored event passes before a listener sees it.  A row of an
  *  older version of the app can hold an event in a shape no listener reads:
  *  its delivery parks and shows among the dead letters. */
-function storedEventChecks(declared: readonly string[]): string[] {
+function storedEventChecks(): string[] {
   return [
     `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
     `function holding(type: string, payload: Record<string, unknown>, needed: readonly string[]): Record<string, unknown> {`,
@@ -64,8 +68,6 @@ function storedEventChecks(declared: readonly string[]): string[] {
     `  if (lacks !== undefined) throw new Error(\`the stored \${type} has no '\${lacks}': it was written in an older shape\`);`,
     `  return payload;`,
     `}`,
-    "",
-    `const DECLARED_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${declared.map((t) => JSON.stringify(t)).join(", ")}]);`,
     "",
   ];
 }
@@ -179,21 +181,20 @@ export function renderOutbox(args: {
   // A drained row's payload is the event as JSON: its datetimes, money and
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
-  const declared = [...new Set(contexts.flatMap((c) => c.events.map((e) => e.name)))].sort();
+  const keptAs = storedEventNames(contexts);
   if (stored) out.push(...stored);
   out.push(
-    ...storedEventChecks([...new Set([...declared, ...durable])].sort()),
+    ...storedEventChecks(),
     `function reviveRelayed(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
     `  switch (type) {`,
     ...revived
       .sort()
       .map(
         (t) =>
-          `    case ${JSON.stringify(t)}: return ${reviveEventTs(t, "payload", contexts)} as unknown as Record<string, unknown>;`,
+          `    case ${JSON.stringify(keptAs(t))}: return ${reviveEventTs(t, keptAs(t), "payload", contexts)} as unknown as Record<string, unknown>;`,
       ),
     `    default:`,
-    `      if (!DECLARED_EVENT_TYPES.has(type)) throw new Error(\`the stored event \${type} is no longer declared\`);`,
-    `      return payload;`,
+    `      throw new Error(\`the stored event \${type} is no longer declared\`);`,
     `  }`,
     `}`,
     "",
@@ -216,7 +217,7 @@ export function renderOutbox(args: {
   out.push(``);
   out.push(...emitDeploymentNumbers());
   out.push(``);
-  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued), ``);
+  out.push(...emitDeliveryTable(delivery, keptAs, carriesOrigin, event, originOf, queued), ``);
   out.push(
     ...emitOutboxDispatcher(),
     ``,
@@ -259,6 +260,8 @@ function emitOutboxDispatcher(): string[] {
  *  of one raise shares one message id: the inbox claim key. */
 function emitDeliveryTable(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
+  /** `storedEventNames`. */
+  keptAs: (event: string) => string,
   carriesOrigin: boolean,
   /** The event as the outbox stores it. */
   stored: string,
@@ -289,7 +292,7 @@ function emitDeliveryTable(
     out.push(`const ${name}: Readonly<Record<string, readonly DeliveryTarget[]>> = {`);
     for (const [event, rows] of all) {
       if (rows.length === 0) continue;
-      out.push(`  ${event}: [`);
+      out.push(`  ${eventAsKey(event)}: [`);
       for (const r of rows) {
         const key = r.orderKey ? `, key: ${renderDeliveryKey(r.orderKey, event)}` : "";
         out.push(
@@ -307,11 +310,27 @@ function emitDeliveryTable(
     table("CONSUMED_TARGETS", consumedRows);
   }
   out.push(``);
+  out.push(`/** The name each event is stored by, which says its context, always: it is the same`);
+  out.push(` *  whatever other events this app has, so a stored row never changes its meaning. */`);
+  out.push(`const STORED_AS: Readonly<Record<string, string>> = {`);
+  for (const event of [...delivery.keys()].sort((a, b) => a.localeCompare(b)))
+    out.push(`  ${eventAsKey(event)}: ${JSON.stringify(keptAs(event))},`);
+  out.push(`};`);
+  out.push(``);
+  out.push(`/** Where this app delivers each stored event. */`);
+  out.push(`const DELIVERS: Readonly<Record<string, readonly string[]>> = {`);
+  for (const [event, rows] of [...delivery].sort(([a], [b]) => a.localeCompare(b)))
+    if (rows.length > 0)
+      out.push(
+        `  ${eventAsKey(keptAs(event))}: ${JSON.stringify([...new Set(rows.map((r) => r.destination))])},`,
+      );
+  out.push(`};`);
+  out.push(``);
   out.push(`/** The destination whose row also streams the browser frame. */`);
   out.push(`const FRAME_DESTINATION: Readonly<Record<string, string>> = {`);
   for (const [event, rows] of raisedRows) {
     const frame = frameDestination(rows);
-    if (frame !== undefined) out.push(`  ${event}: ${JSON.stringify(frame)},`);
+    if (frame !== undefined) out.push(`  ${eventAsKey(keptAs(event))}: ${JSON.stringify(frame)},`);
   }
   out.push(`};`);
   out.push(``);
@@ -321,18 +340,19 @@ function emitDeliveryTable(
       : `function deliveryRowsOf(event: ${TT.Events}.DomainEvent) {`,
   );
   if (consumedRows.length === 0) out.push(`  const messageId = ${T.randomUUID}();`);
+  out.push(`  const type = STORED_AS[event.type]!;`);
   if (carriesOrigin) {
     out.push(`  const origin = ${originOf};`);
-    out.push(`  const payload = { ...${stored}, ${DELIVERY_ENVELOPE.originKey}: origin };`);
+    out.push(`  const payload = { ...${stored}, type, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
-    out.push(`  const payload = ${stored};`);
+    out.push(`  const payload = { ...${stored}, type };`);
   }
   out.push(
     `  return (${consumedRows.length > 0 ? "targets" : "DELIVERY_TARGETS"}[event.type] ?? []).map((t) => {`,
   );
   out.push(`    const key = t.key?.(event);`);
   out.push(`    return {`);
-  out.push(`      type: event.type,`);
+  out.push(`      type,`);
   out.push(`      payload,`);
   out.push(`      messageId,`);
   out.push(`      kind: t.kind,`);
@@ -368,7 +388,7 @@ function renderDeliveryKey(key: ListenerOrderKey, event: string): string {
   const body =
     key.kind === "field" ? `${param}.${key.field}` : renderExprWithParams(key.expr, new Map());
   const bound = key.kind === "expr" ? exprParamNames(key.expr) : [param];
-  return `(__e) => { ${bound.map((b) => `const ${b} = __e as ${TT.Events}.${event};`).join(" ")} return ${body}; }`;
+  return `(__e) => { ${bound.map((b) => `const ${b} = __e as ${TT.Events}.${eventIdent(event)};`).join(" ")} return ${body}; }`;
 }
 
 /** The parameter names an order-key expression reads (the listener's event
@@ -478,6 +498,9 @@ function emitRelay(
     `    );`,
     `  const relay: Omit<${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))}, "picked"> = {`,
     `    async send(message, work) {`,
+    // Tried again before it parks: beside a newer version of the app, that one has it.
+    `      if (!DELIVERS[message.type]?.includes(message.destination))`,
+    "        throw new Error(`no destination: this app has no '${message.destination}' for ${message.type}`);",
     ...(carriesOrigin
       ? [
           `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,

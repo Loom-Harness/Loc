@@ -84,7 +84,7 @@ async function run(mod) {
     }, 60_000);
     check(
       "a listener of a broker event that its own rule refuses parks as a dead letter",
-      parked?.total === 1 && parked.items[0].attempts === 1 && parked.items[0].type === "OrderPlaced",
+      parked?.total === 1 && parked.items[0].attempts === 1 && parked.items[0].type === "Orders.OrderPlaced",
       { parked: parked?.items },
     );
     check("it has applied nothing", (await call("GET", "/api/entries")).total === 0, {});

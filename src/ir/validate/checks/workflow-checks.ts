@@ -55,6 +55,7 @@ import { aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
 import { eventKey, type HeardEvent, heardKey } from "../../util/event-key.js";
 import { pagedListIsSingleTable, pagedRunStmt } from "../../util/paged-run.js";
+import { declaredEvent, declaredName } from "../../util/view-names.js";
 import {
   walkExprDeep,
   walkStmtExprsDeep,
@@ -1936,11 +1937,12 @@ function validateWorkflowStatements(
   // A call statement whose head is a declaration, not a binding, is refused on
   // the AST (`loom.statement-receiver`, `loom.repo-unknown-call`); an
   // aggregate's name reaches the IR spelled as its repository's.
-  const declarationHeads = new Set<string>(
-    [...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects, ...ctx.events].map(
-      (d) => d.name,
+  const declarationHeads = new Set<string>([
+    ...[...ctx.repositories, ...ctx.aggregates, ...ctx.enums, ...ctx.valueObjects].map(
+      declaredName,
     ),
-  );
+    ...ctx.events.map((e) => declaredEvent(e.name)),
+  ]);
   /** `let` names bound to a list read this body refuses. */
   const refusedListReads = new Set<string>();
   const checkCriterionRead = (

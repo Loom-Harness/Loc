@@ -7,6 +7,7 @@
 // pure helpers describe the shared join-table shape.
 
 import type { AssociationIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import { targetTypeName } from "../../ir/util/view-names.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { storedLocal } from "./repository-find-hydrate.js";
 import { T, TT } from "./ts-symbols.js";
@@ -36,10 +37,10 @@ export function associationMapLines(
     const map = `${storedLocal(assoc.fieldName)}ByOwner`;
     return [
       `${indent}const ${rows} = await ${dbExpr}.select({ ownerId: ${T.schema}.${joinConst}.${ownerCol}, targetId: ${T.schema}.${joinConst}.${targetCol} }).from(${T.schema}.${joinConst}).where(${T.inArray}(${T.schema}.${joinConst}.${ownerCol}, ${ids})).orderBy(${T.schema}.${joinConst}.${ownerCol}, ${T.schema}.${joinConst}.${targetCol});`,
-      `${indent}const ${map} = new Map<string, ${TT.Ids}.${assoc.targetAgg}Id[]>();`,
+      `${indent}const ${map} = new Map<string, ${TT.Ids}.${targetTypeName(assoc)}Id[]>();`,
       `${indent}for (const r of ${rows}) {`,
       `${indent}  const list = ${map}.get(r.ownerId) ?? [];`,
-      `${indent}  list.push(${T.Ids}.${assoc.targetAgg}Id(r.targetId));`,
+      `${indent}  list.push(${T.Ids}.${targetTypeName(assoc)}Id(r.targetId));`,
       `${indent}  ${map}.set(r.ownerId, list);`,
       `${indent}}`,
     ];

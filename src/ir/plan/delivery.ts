@@ -35,6 +35,7 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
+import { storedEventNames } from "../util/event-key.js";
 import type { BrokerBinding } from "./channel-bindings.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
@@ -165,9 +166,10 @@ export function listenerDestination(
   subs: readonly EventSubscriptionIR[],
 ): string {
   const ctx = declaringContext(sub, contexts);
+  const event = storedEventNames(contexts)(sub.event);
   return sub.projection !== undefined
-    ? foldConsumerKey(sys, ctx, sub.projection, sub.event)
-    : workflowConsumerKey(sys, ctx, sub, subs);
+    ? foldConsumerKey(sys, ctx, sub.projection, event)
+    : workflowConsumerKey(sys, ctx, sub, subs, event);
 }
 
 /** The delivery rows `event`, raised by a hosted context, writes in its

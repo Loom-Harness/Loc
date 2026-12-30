@@ -145,6 +145,9 @@ export interface FrontendContract {
 
 export interface ContractEnum {
   name: string;
+  /** The name in the model, where the served contract gives it another
+   *  (`src/ir/plan/shared-names.ts`): its message ids are made of this one. */
+  declaredAs?: string;
   values: string[];
   /** The bounded context that declares it; absent when it is declared at
    *  system level or is a built-in. */
@@ -261,6 +264,8 @@ export interface ContractRecord {
 
 export interface ContractValueObject {
   name: string;
+  /** See {@link ContractEnum.declaredAs}. */
+  declaredAs?: string;
   /** The bounded context that declares it; absent when it is declared at
    *  system level or is a built-in. */
   context?: string;
@@ -473,6 +478,7 @@ const aggregateRule = record<ContractAggregate>("ContractAggregate", {
 
 const enumRule = record<ContractEnum>("ContractEnum", {
   name: keep,
+  declaredAs: keep,
   values: keep,
   context: keep,
   carriers: keep,
@@ -982,6 +988,7 @@ function closeOverNamedTypes(
         enumRule,
         {
           name: en.name,
+          ...(en.declaredAs !== undefined ? { declaredAs: en.declaredAs } : {}),
           values: [...en.values],
           ...(enCtx !== undefined ? { context: enCtx } : {}),
           ...(enCarriers !== undefined ? { carriers: [...enCarriers] } : {}),
@@ -1043,6 +1050,7 @@ function valueObjectContract(
   const available = new Set(fields.map((f) => f.name));
   return {
     name: vo.name,
+    ...(vo.declaredAs !== undefined ? { declaredAs: vo.declaredAs } : {}),
     ...(context !== undefined ? { context } : {}),
     ...(carriers !== undefined ? { carriers: [...carriers] } : {}),
     fields: fields.map((f) => ({

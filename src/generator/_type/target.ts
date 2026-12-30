@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 import type { PrimitiveName, TypeIR } from "../../ir/types/loom-ir.js";
+import { eventIdent, idTypeName } from "../../ir/util/view-names.js";
 
 /** Boxing/position mode threaded through recursion.  `reference` marks a
  *  position that cannot hold an unboxed primitive — an array element, a
@@ -91,11 +92,11 @@ export function renderTypeWith(t: TypeIR, target: TypeTarget, mode: TypeMode = "
       }
       return target.primitive(t.name, mode);
     case "id":
-      return target.id(t.targetName);
+      return target.id(idTypeName(t));
     case "enum":
     case "valueobject":
     case "entity":
-      return target.named ? target.named(t.kind, t.name) : t.name;
+      return target.named ? target.named(t.kind, t.name) : eventIdent(t.name);
     case "array":
       return target.array(recur(t.element));
     case "optional":
