@@ -1144,11 +1144,11 @@ function checkWorkflowBlocks(block: readonly WorkflowStmtIR[], report: Report): 
 // Ui bodies (pages, components, stores)
 // ---------------------------------------------------------------------------
 
-/** The ui facet of `sys`: each aggregate's operations and finds. */
-function uiFacet(model: LoomModel, sys: DeclaredSystemIR | undefined): UiFacet {
+/** The ui facet over `ctxs`: each aggregate's operations and finds, by its name.  The
+ *  last context of a name is the one meant (`uiContextsByPrecedence`). */
+function uiFacet(model: LoomModel, ctxs: readonly BoundedContextIR[]): UiFacet {
   const operations = new Map<string, Set<string>>();
-  const ctxs = sys?.subdomains.flatMap((sd) => sd.contexts) ?? [];
-  for (const ctx of [...ctxs, ...model.contexts]) {
+  for (const ctx of [...model.contexts, ...ctxs]) {
     for (const a of ctx.aggregates)
       operations.set(
         a.name,
@@ -1173,9 +1173,9 @@ function verifyUiBodies(
   // A ui spans every context of its system; the model-wide maps resolve its
   // receivers' types.
   const base = indexContext(model, ctxs[0]!, modelWide);
-  const ui = uiFacet(model, sys);
   for (const u of sys.uis) {
     const read = uiContextsByPrecedence(sys, u.name);
+    const ui = uiFacet(model, read);
     const aggregates = read.flatMap((c) => c.aggregates);
     const valueObjects = [...model.rootValueObjects, ...read.flatMap((c) => c.valueObjects)];
     const index: ContextIndex = {
@@ -1253,7 +1253,7 @@ function verifyTests(
   const facetFor = (sys: DeclaredSystemIR | undefined): UiFacet => {
     let f = facets.get(sys);
     if (!f) {
-      f = uiFacet(model, sys);
+      f = uiFacet(model, sys?.subdomains.flatMap((sd) => sd.contexts) ?? []);
       facets.set(sys, f);
     }
     return f;

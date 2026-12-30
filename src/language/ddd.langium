@@ -1310,7 +1310,7 @@ MacroArg:
 MacroArgName returns string:
     LooseName | 'requires';
 
-// Macro arg ref-list elements are bare IDs, not Langium cross-
+// Macro arg references are names, bare or `Context.Name`, not Langium cross-
 // references.  We don't use the [Target:ID] form because:
 //   - Macros accept refs to declaration kinds outside the global
 //     scope (Workflow, View, Module), which the default scope
@@ -1325,8 +1325,8 @@ MacroArgValue:
     {infer MacroArgString} string=STRING
     | {infer MacroArgBool} bool=('true' | 'false')
     | {infer MacroArgInt} int=INT
-    | {infer MacroArgRef} ref=ID
-    | {infer MacroArgRefList} '[' (refs+=ID (',' refs+=ID)* ','?)? ']';
+    | {infer MacroArgRef} ref=ContextQualifiedName
+    | {infer MacroArgRefList} '[' (refs+=ContextQualifiedName (',' refs+=ContextQualifiedName)* ','?)? ']';
 
 type AggregateMember =
     Containment | DerivedProp | Invariant | Unique | FunctionDecl | Operation | Create | Destroy | EntityPart | TestBlock | Property
@@ -1692,7 +1692,7 @@ ChannelSource:
 TimerSource:
     'timerSource' name=LooseName '{'
         (
-            ('for'     ':' event=[EventDecl:ID] ','?)
+            ('for'     ':' event=[EventDecl:ContextQualifiedName] ','?)
           | ('cron'    ':' cron=STRING ','?)
           | ('every'   ':' every=DURATION ','?)
         )*

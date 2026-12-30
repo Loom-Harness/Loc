@@ -10618,7 +10618,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "terminal": {
                   "$type": "RuleCall",
                   "rule": {
-                    "$ref": "#/rules@321"
+                    "$ref": "#/rules@103"
                   },
                   "arguments": []
                 }
@@ -10649,7 +10649,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                     "terminal": {
                       "$type": "RuleCall",
                       "rule": {
-                        "$ref": "#/rules@321"
+                        "$ref": "#/rules@103"
                       },
                       "arguments": []
                     }
@@ -10668,7 +10668,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                         "terminal": {
                           "$type": "RuleCall",
                           "rule": {
-                            "$ref": "#/rules@321"
+                            "$ref": "#/rules@103"
                           },
                           "arguments": []
                         }
@@ -13332,7 +13332,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                       "terminal": {
                         "$type": "RuleCall",
                         "rule": {
-                          "$ref": "#/rules@321"
+                          "$ref": "#/rules@103"
                         },
                         "arguments": []
                       },

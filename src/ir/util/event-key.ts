@@ -95,21 +95,6 @@ export const carriedKeys = (
 export const eventsByKey = (contexts: readonly BoundedContextIR[]): Map<string, EventIR> =>
   new Map(contexts.flatMap((c) => c.events.map((e) => [eventKey(c.name, e.name), e] as const)));
 
-/** The hosted contexts that declare an event `name`, in declaration order.  A
- *  timer's `for:` takes a bare name only, so this is a search by name: one answer
- *  is the event it means, and two are refused (`loom.timer-event-shape`).
- *  Two of one declared name are two, whatever the phase calls them. */
-export const hostedDeclarers = (
-  name: string,
-  subdomains: readonly SystemIR["subdomains"][number][],
-  deployables: readonly Pick<DeployableIR, "contextNames">[],
-): string[] =>
-  subdomains
-    .flatMap((s) => s.contexts)
-    .filter((c) => c.events.some((e) => declaredEvent(e.name) === declaredEvent(name)))
-    .map((c) => c.name)
-    .filter((c) => deployables.some((d) => d.contextNames.includes(c)));
-
 /** The uis whose browsers hear `dep`: those it serves itself, and those of a
  *  frontend that targets it. */
 function relayedUis(

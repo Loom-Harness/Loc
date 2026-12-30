@@ -21,7 +21,7 @@ import type {
   TimerSourceIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { eventKey, hostedDeclarers, reactedEvents } from "../../util/event-key.js";
+import { eventKey, reactedEvents } from "../../util/event-key.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { declaredEvent } from "../../util/view-names.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
@@ -71,21 +71,6 @@ export function validateTimerSources(sys: SystemIR, diags: LoomDiagnostic[]): vo
     const eventDecl = ctx?.events.find((e) => e.name === ts.event);
 
     // ── loom.timer-event-shape ──────────────────────────────────────────────
-    // `for:` names the event by its bare name, which must mean one that runs.
-    const hosts = hostedDeclarers(ts.event, sys.subdomains, sys.deployables);
-    if (hosts.length > 1) {
-      diags.push({
-        severity: "error",
-        code: "loom.timer-event-shape",
-        message: diagMessage("loom.timer-event-shape#two-contexts", {
-          name: ts.name,
-          event: declaredEvent(ts.event),
-          contexts: hosts.map((c) => `'${c}'`).join(" and "),
-        }),
-        source: sys.name,
-      });
-      continue;
-    }
     if (ctx && eventDecl) {
       const emitted = collectEmittedEvents(ctx);
       if (emitted.has(ts.event)) {
