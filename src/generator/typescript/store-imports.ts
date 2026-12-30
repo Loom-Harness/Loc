@@ -19,7 +19,6 @@ export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: s
     file: /^host\/workflows\.ts$/,
     asks: "the origin an event is delivered with",
   },
-  { file: /^host\/channels\.ts$/, asks: "the origin an envelope carries" },
   {
     file: /^platform\/delivery\.ts$/,
     asks: "whether an event goes out in the frame it was raised in",
