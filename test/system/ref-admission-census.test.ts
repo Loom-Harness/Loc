@@ -241,6 +241,7 @@ const STATE_FIXTURES = [
   "read-audit-tenant",
   "registry-founded",
   "row-rules-ignoring",
+  "row-rules-without-tenant",
   "shareable",
   "system-gate",
   "tenant-source",

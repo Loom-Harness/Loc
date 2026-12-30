@@ -79,7 +79,7 @@ const GIVE_UP_ON_SILENCE = [
   `        throw err;`,
   `      }`,
   `    },`,
-  `    { step: "deserialize", priority: "low", name: "giveUpOnSilence" },`,
+  `    { step: "deserialize", name: "giveUpOnSilence" },`,
   `  );`,
   `  return client;`,
   `}`,
