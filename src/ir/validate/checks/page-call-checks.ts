@@ -11,11 +11,8 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { controlForWireKey } from "../../../util/paging-controls.js";
-import {
-  formArmForeignReads,
-  formResultSitesOf,
-  unmatchedApiFormsOf,
-} from "../../plan/form-result.js";
+import { formArmForeignReads, formResultSitesOf } from "../../plan/form-result.js";
+import { unmatchedApiFormsOf } from "../../plan/form-write.js";
 import { internalOperationNamed } from "../../plan/internal-command.js";
 import {
   callParameters,

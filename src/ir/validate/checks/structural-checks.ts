@@ -16,7 +16,8 @@ import { snake } from "../../../util/naming.js";
 import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
 import { SHARED_UNITS } from "../../plan/code-layout.js";
-import { formAnswersNothing, formResultSitesOf } from "../../plan/form-result.js";
+import { formResultSitesOf } from "../../plan/form-result.js";
+import { formAnswersNothing } from "../../plan/form-write.js";
 import { awaitedAnswer, foldedEventNames } from "../../plan/index.js";
 import type {
   BoundedContextIR,

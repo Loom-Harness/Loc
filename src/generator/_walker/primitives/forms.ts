@@ -29,7 +29,12 @@ import {
 } from "../../_frontend/form-helpers.js";
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
-import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
+import {
+  clientPrefilled,
+  type FormFieldSpec,
+  formFieldSpec,
+  operationFormSpec,
+} from "../../_frontend/form-spec.js";
 import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
@@ -571,9 +576,9 @@ function emitFormOfWrite(
 
 /** The id a form's call gives, as the string its write takes. */
 function givenIdExpr(id: ExprIR, ctx: WalkContext): string {
-  // The page's own `:id` is absent until the route matches.
-  if (id.kind === "id") return routeIdExpr(ctx);
   const text = emitExpr(id, ctx);
+  // The page's own `:id` is absent until the route matches.
+  if (text === "id") return routeIdExpr(ctx);
   return id.kind === "ref" && ctx.paramNames.has(id.name) ? `${text} ?? ""` : text;
 }
 
@@ -680,19 +685,7 @@ function pushOperationForm(
           { recordVar: seedRecordVar, instants: takesInstants(ctx) },
           env.payloadFields,
           blanksEnums(ctx),
-          {
-            given: new Set(given.keys()),
-            // A field the write requires and the record may hold no value for.
-            ...(isReferencePair(ctx)
-              ? {
-                  mayBeAbsent: new Set(
-                    (agg?.fields ?? [])
-                      .filter((f) => f.optional || f.type.kind === "optional")
-                      .map((f) => f.name),
-                  ),
-                }
-              : {}),
-          },
+          new Set(given.keys()),
         )
       : undefined,
     false,
@@ -762,7 +755,7 @@ function pushOperationForm(
           given: [...given].map(([name, e]) => ({
             name,
             label: humanize(name),
-            value: givenValueExpr(e, t.fields.find((f) => f.name === name)!.type, ctx),
+            value: givenValueExpr(e, spec.fields.find((f) => f.name === name)!, ctx),
           })),
         }
       : {}),
@@ -786,12 +779,10 @@ const NO_AGGREGATE: WalkerAggregate = {
 };
 
 /** A value the call gives for a field, as the field's request type. */
-function givenValueExpr(e: ExprIR, type: TypeIR, ctx: WalkContext): string {
-  const t = type.kind === "optional" ? type.inner : type;
-  if (t.kind === "id") return givenIdExpr(e, ctx);
+function givenValueExpr(e: ExprIR, field: FormFieldSpec, ctx: WalkContext): string {
+  if (field.kind === "ref" || field.kind === "optionalRef") return givenIdExpr(e, ctx);
   // A bare number given to a money field is a money literal.
-  const money = t.kind === "primitive" && t.name === "money";
-  return money && e.kind === "literal" && (e.lit === "int" || e.lit === "decimal")
+  return field.kind === "money" && e.kind === "literal" && (e.lit === "int" || e.lit === "decimal")
     ? emitExpr({ kind: "literal", lit: "money", value: e.value }, ctx)
     : emitExpr(e, ctx);
 }

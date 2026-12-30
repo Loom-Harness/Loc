@@ -215,16 +215,11 @@ export function formSeedTs(
   seedCtx: DefaultSeedCtx,
   payloadFields?: PayloadFieldsOf,
   blankFiles = false,
-  sources: {
-    /** The fields the form's call gives, read off its `given` prop. */
-    readonly given?: ReadonlySet<string>;
-    /** The record's fields that may hold no value: a required input of one
-     *  starts on its zero then. */
-    readonly mayBeAbsent?: ReadonlySet<string>;
-  } = {},
+  /** The fields the form's call gives, read off its `given` prop. */
+  given: ReadonlySet<string> = new Set(),
 ): string {
   const entries = spec.fields.map((f) => {
-    if (sources.given?.has(f.name)) {
+    if (given.has(f.name)) {
       const own = { ...f, prefill: { from: "zero" as const } };
       return `${f.name}: ${recordSeedTs(own, "given", ctx, payloadFields, seedCtx.instants, blankFiles)}`;
     }
@@ -241,7 +236,8 @@ export function formSeedTs(
       (parsedTextBlank(f)
         ? '""'
         : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles));
-    const absent = fromRecord !== null && !f.optional && sources.mayBeAbsent?.has(f.name);
+    const absent =
+      blankFiles && fromRecord !== null && f.prefill.from === "record" && f.prefill.mayBeAbsent;
     return absent
       ? `${f.name}: ${seedCtx.recordVar}.${f.name} == null ? ${zero()} : ${fromRecord}`
       : `${f.name}: ${seed ?? zero()}`;

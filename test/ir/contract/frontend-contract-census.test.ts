@@ -152,8 +152,9 @@ const SHIPPED: Record<string, string[] | null> = {
     "tenantLink",
     "verb",
   ],
+  PageApiForm: ["subject", "unfilled"],
   PageApiOpParam: ["location", "name", "type", "wire"],
-  PageApiSent: ["answer", "context", "idObject", "ifMatch", "params"],
+  PageApiSent: ["answer", "context", "form", "idObject", "ifMatch", "params"],
   PageApiSentParam: ["location", "name", "type", "wire"],
   PageIR: [
     "actions",

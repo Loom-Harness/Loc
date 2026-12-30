@@ -66,7 +66,9 @@ export type FormAbsence = "required" | "null" | "emptyArray";
  *  - `record` — an update / operation form opened on a loaded record seeds the
  *    field from the record's same-named, same-typed field (`field`).  A
  *    `provenanced` record field reads as its wire carrier `{ value, lineage }`,
- *    so `carrier` says the value is the carrier's `value`.
+ *    so `carrier` says the value is the carrier's `value`.  `mayBeAbsent`: the
+ *    form requires the field and the record may hold no value for it, so it
+ *    starts on its `zero` then.
  *  - `default` — the declared `= <expr>` default (`expr`), when the target can
  *    evaluate it client-side; otherwise the target falls back to `zero`.
  *  - `client` — a create-request field whose declared default is one the
@@ -79,7 +81,7 @@ export type FormAbsence = "required" | "null" | "emptyArray";
  *    nothing to compute: the input starts on its `zero`.
  *  - `zero` — the field's {@link FormFieldSpec.zero}. */
 export type FormPrefill =
-  | { from: "record"; field: string; carrier?: true }
+  | { from: "record"; field: string; carrier?: true; mayBeAbsent?: true }
   | { from: "default"; expr: ExprIR }
   | { from: "client"; expr: ExprIR }
   | { from: "zero" };
@@ -571,6 +573,7 @@ export interface FormRecordOwner {
   readonly fields: readonly {
     readonly name: string;
     readonly type: TypeIR;
+    readonly optional?: boolean;
     readonly provenanced?: boolean;
   }[];
 }
@@ -597,11 +600,20 @@ export function operationFormSpec(
 ): FormSpec {
   const recordFields = new Map<string, TypeIR>(agg.fields.map((f) => [f.name, f.type]));
   const carriers = new Set(agg.fields.filter((f) => f.provenanced).map((f) => f.name));
+  const blanks = new Set(
+    agg.fields.filter((f) => f.optional || f.type.kind === "optional").map((f) => f.name),
+  );
   const fields = op.formParams.map((p) => {
     const spec = formFieldSpec(p, env, p.name, recordFields);
-    return spec.prefill.from === "record" && carriers.has(p.name)
-      ? { ...spec, prefill: { ...spec.prefill, carrier: true as const } }
-      : spec;
+    if (spec.prefill.from !== "record") return spec;
+    return {
+      ...spec,
+      prefill: {
+        ...spec.prefill,
+        ...(carriers.has(p.name) ? { carrier: true as const } : {}),
+        ...(blanks.has(p.name) && !spec.optional ? { mayBeAbsent: true as const } : {}),
+      },
+    };
   });
   const fromRecord = fields.filter((f) => f.prefill.from === "record").length;
   return {

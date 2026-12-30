@@ -65,7 +65,7 @@ const seedOf = async (form: string): Promise<string> => {
 const codes = async (o: Parameters<typeof source>[0]): Promise<string[]> =>
   validateLoomModel(await buildLoomModel(source(o)))
     .filter((d) => d.severity === "error")
-    .map((d) => d.code);
+    .map((d) => d.code ?? "");
 
 describe("a form over a hand-written command", () => {
   it("prefills by name and type, never a masked or an internal field", async () => {
