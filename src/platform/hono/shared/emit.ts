@@ -3339,6 +3339,7 @@ export function generateTypeScriptForContexts(
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
     queuesConsumed: chPlan.queuedFromBroker.size > 0,
+    carriesOrigin: authRequired,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -3994,6 +3995,8 @@ interface ProjectEntryConfig {
   readonly hasChannels: boolean;
   /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
   readonly queuesConsumed: boolean;
+  /** A sign-in: an envelope names the origin of its event. */
+  readonly carriesOrigin: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -4054,6 +4057,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasChannels,
     hasChannelConsumers,
     queuesConsumed,
+    carriesOrigin,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -4271,7 +4275,7 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, id, origin) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id, origin)`
+          ? `, (event, id${carriesOrigin ? ", origin" : ""}) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id, ${carriesOrigin ? "origin" : "null"})`
           : ""
       });\n`
     : ""

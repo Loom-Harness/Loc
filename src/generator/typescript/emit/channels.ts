@@ -1337,7 +1337,7 @@ export function renderChannelsModule(
         ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
         : null,
       queues
-        ? "  queue?: (event: DomainEvent, id: string, origin: unknown) => Promise<boolean>,"
+        ? `  queue?: (event: DomainEvent, id: string${carriesOrigin ? ", origin: unknown" : ""}) => Promise<boolean>,`
         : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
