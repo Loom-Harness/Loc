@@ -23,7 +23,6 @@ import type {
   ChannelIR,
   CodeRefKind,
   CommandHandlerIR,
-  ContextStampIR,
   CriterionIR,
   DataSourceKind,
   DeclaredSystemIR,
