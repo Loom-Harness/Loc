@@ -188,7 +188,12 @@ import { ROW_VERSION_COLUMN } from "../util/row-version.js";
 import { fieldTableName } from "../util/storage-names.js";
 import { TENANT_COLUMN } from "../util/tenant-names.js";
 import { callerCopyRenames } from "./caller-copy-renames.js";
-import { type ClauseRename, containmentPlan } from "./containment-migrations.js";
+import {
+  type ClauseRename,
+  clausesMadeSingle,
+  containmentPlan,
+  keepOnePart,
+} from "./containment-migrations.js";
 import {
   type PendingRename,
   pendingRenames,
@@ -2059,6 +2064,7 @@ export function uniqueOnExistingTableWarnings(
   steps: readonly MigrationStep[],
   baseline: SchemaSnapshot | null,
   module: string,
+  next: SchemaSnapshot,
 ): MigrationWarning[] {
   if (baseline === null) return [];
   const key = (schema: string | undefined, name: string): string => qualifiedName(schema, name);
@@ -2098,6 +2104,11 @@ export function uniqueOnExistingTableWarnings(
           i.columns.every((c) => cols.has(renamed.get(c) ?? c)),
       );
     if (rebuild) continue;
+    const [first] = s.index.columns;
+    const ownerKey = [...renamed].find(([, to]) => to === first)?.[0] ?? first!;
+    const now = next.tables.find((t) => key(t.schema, t.name) === tableKey);
+    const single = clausesMadeSingle(s.index, before, now, ownerKey);
+    if (single?.now.length === 0) continue;
     // A `sql before` step, and the author's query, meet the names the database
     // holds before this generation's renames.
     const stored = steps.find(
@@ -2118,6 +2129,21 @@ export function uniqueOnExistingTableWarnings(
       predicate && before.columns.some((c) => predicate.includes(c.name))
         ? ` WHERE ${predicate}`
         : "";
+    if (single) {
+      out.push({
+        code: "loom.migration-unique-on-existing-table",
+        module,
+        message: diagMessage("loom.migration-unique-on-existing-table#part", {
+          module,
+          clauses: single.now.map((c) => `'${c}'`).join(", "),
+          index: s.index.name,
+          table: tableKey,
+          query: `SELECT ${list}, count(*) FROM ${table}${where} GROUP BY ${list} HAVING count(*) > 1;`,
+          statement: keepOnePart(before, ownerKey, single.stored),
+        }),
+      });
+      continue;
+    }
     out.push({
       code: "loom.migration-unique-on-existing-table",
       module,
@@ -4651,7 +4677,9 @@ function buildMigrationsIn(
       // B-20b — announce a `unique (…)` landing on a populated table, unless the
       // author already declared a `sql before` step for this generation.
       if (options.warnings && !newData.some((d) => d.before)) {
-        options.warnings.push(...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name));
+        options.warnings.push(
+          ...uniqueOnExistingTableWarnings(structuralSteps, baseline, m.name, next),
+        );
       }
       // An enum CHECK losing a member on a populated table is breaking-for-data
       // unless something says what the stored values become: a not-yet-applied
