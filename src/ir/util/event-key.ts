@@ -18,7 +18,7 @@ import type {
   WorkflowIR,
 } from "../types/loom-ir.js";
 import { mergedFrom } from "./merge-contexts.js";
-import { declaredEvent, qualifiedEvent } from "./view-names.js";
+import { qualifiedEvent } from "./view-names.js";
 
 /** `<Context>.<Event>`. */
 export const eventKey = qualifiedEvent;

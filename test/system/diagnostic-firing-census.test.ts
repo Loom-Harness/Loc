@@ -7871,6 +7871,9 @@ const NAMESAKES_ADD: Readonly<Record<string, string>> = {
   "loom.published-root-level": SHADOWS,
   "loom.reserved-type-name": "the namesake is named like the reserved type too",
   "loom.store-lifetime-target-unsupported": BARE,
+  // Their timer names its tick bare.
+  "loom.tenant-loop-field": BARE,
+  "loom.tenant-loop-placement": BARE,
 };
 
 /** `source` with a context, hosted nowhere, that declares a namesake of each enum,

@@ -23,7 +23,6 @@ import type {
 import { eachContextBody } from "../../util/bodies.js";
 import { eventKey, reactedEvents } from "../../util/event-key.js";
 import { eventOrg } from "../../util/tenant-stance.js";
-import { declaredEvent } from "../../util/view-names.js";
 import { walkStmtsDeep, workflowEmits } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
