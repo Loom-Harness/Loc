@@ -21,8 +21,12 @@ describe("wireProjectionValue", () => {
       { kind: "action" },
     ] as TypeIR[]) {
       const inList: TypeIR = { kind: "array", element: { kind: "optional", inner: t } };
-      expect(() => wireProjectionValue("v", t, ctx, false), t.kind).toThrow(/cannot write/);
-      expect(() => wireProjectionValue("v", inList, ctx, false), t.kind).toThrow(/cannot write/);
+      expect(() => wireProjectionValue("v", t, ctx, false, "currentUser"), t.kind).toThrow(
+        /cannot write/,
+      );
+      expect(() => wireProjectionValue("v", inList, ctx, false, "currentUser"), t.kind).toThrow(
+        /cannot write/,
+      );
     }
   });
 });

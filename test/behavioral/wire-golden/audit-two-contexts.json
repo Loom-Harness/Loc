@@ -152,6 +152,17 @@
     {
       "seq": 7,
       "method": "GET",
+      "path": "/api/leads/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 2,
+        "title": "b"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
       "path": "/api/leads/{id}/history",
       "status": 200,
       "body": {
@@ -210,7 +221,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 9,
       "method": "GET",
       "path": "/api/audit_entries/sales",
       "status": 403,
@@ -224,7 +235,7 @@
       }
     },
     {
-      "seq": 9,
+      "seq": 10,
       "method": "GET",
       "path": "/api/audit_entries/stock_room",
       "status": 200,
@@ -263,7 +274,7 @@
       }
     },
     {
-      "seq": 10,
+      "seq": 11,
       "method": "GET",
       "path": "/api/audit_entries/stock_room/{id}",
       "status": 200,
@@ -294,7 +305,7 @@
       }
     },
     {
-      "seq": 11,
+      "seq": 12,
       "method": "GET",
       "path": "/api/audit_entries/stock_room/{id}",
       "status": 404,
@@ -311,7 +322,7 @@
       }
     },
     {
-      "seq": 12,
+      "seq": 13,
       "method": "GET",
       "path": "/api/items/{id}/history",
       "status": 200,
@@ -348,7 +359,7 @@
       }
     },
     {
-      "seq": 13,
+      "seq": 14,
       "method": "GET",
       "path": "/api/items/{id}",
       "status": 200,
@@ -359,28 +370,39 @@
       }
     },
     {
-      "seq": 14,
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "c"
+      }
+    },
+    {
+      "seq": 16,
       "method": "POST",
       "path": "/api/items/{id}/update",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 15,
+      "seq": 17,
       "method": "DELETE",
       "path": "/api/items/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 16,
+      "seq": 18,
       "method": "DELETE",
       "path": "/api/leads/{id}",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 17,
+      "seq": 19,
       "method": "GET",
       "path": "/api/items",
       "status": 200,
@@ -393,7 +415,7 @@
       }
     },
     {
-      "seq": 18,
+      "seq": 20,
       "method": "GET",
       "path": "/api/leads",
       "status": 200,
@@ -406,7 +428,7 @@
       }
     },
     {
-      "seq": 19,
+      "seq": 21,
       "method": "GET",
       "path": "/api/audit_entries/stock_room",
       "status": 200,
@@ -497,7 +519,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 22,
       "method": "GET",
       "path": "/api/audit_entries/sales",
       "status": 200,
@@ -588,7 +610,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 23,
       "method": "PATCH",
       "path": "/api/leads",
       "status": 405,
@@ -602,7 +624,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 24,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -616,7 +638,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 25,
       "method": "POST",
       "path": "/api/leads",
       "status": 400,
@@ -630,7 +652,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 26,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -644,7 +666,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 27,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -654,7 +676,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 28,
       "method": "POST",
       "path": "/api/leads/{id}/update",
       "status": 404,
@@ -671,7 +693,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 29,
       "method": "POST",
       "path": "/api/leads",
       "status": 201,
@@ -680,7 +702,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 30,
       "method": "GET",
       "path": "/api/audit_entries/sales",
       "status": 401,
@@ -694,35 +716,35 @@
       }
     },
     {
-      "seq": 29,
-      "method": "GET",
-      "path": "/api/audit_entries/sales",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/sales",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 30,
-      "method": "GET",
-      "path": "/api/audit_entries/sales",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/sales",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 31,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/audit_entries/sales",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 33,
       "method": "GET",
       "path": "/api/audit_entries/sales/{id}",
       "status": 401,
@@ -736,35 +758,35 @@
       }
     },
     {
-      "seq": 32,
-      "method": "GET",
-      "path": "/api/audit_entries/sales/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/sales/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 33,
-      "method": "GET",
-      "path": "/api/audit_entries/sales/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/sales/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 34,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/audit_entries/sales/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/sales/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 36,
       "method": "GET",
       "path": "/api/audit_entries/stock_room",
       "status": 401,
@@ -778,35 +800,35 @@
       }
     },
     {
-      "seq": 35,
-      "method": "GET",
-      "path": "/api/audit_entries/stock_room",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/stock_room",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 36,
-      "method": "GET",
-      "path": "/api/audit_entries/stock_room",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/stock_room",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 37,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 39,
       "method": "GET",
       "path": "/api/audit_entries/stock_room/{id}",
       "status": 401,
@@ -820,35 +842,35 @@
       }
     },
     {
-      "seq": 38,
-      "method": "GET",
-      "path": "/api/audit_entries/stock_room/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/stock_room/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 39,
-      "method": "GET",
-      "path": "/api/audit_entries/stock_room/{id}",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/audit_entries/stock_room/{id}",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 40,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/audit_entries/stock_room/{id}",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/audit_entries/stock_room/{id}",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
       "method": "GET",
       "path": "/api/leads/{id}/history",
       "status": 401,
@@ -862,35 +884,35 @@
       }
     },
     {
-      "seq": 41,
-      "method": "GET",
-      "path": "/api/leads/{id}/history",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/leads/{id}/history",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 42,
-      "method": "GET",
-      "path": "/api/leads/{id}/history",
-      "status": 403,
-      "body": {
-        "code": "problem.forbidden",
-        "detail": "Forbidden",
-        "instance": "/api/leads/{id}/history",
-        "status": 403,
-        "title": "Forbidden",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 43,
+      "method": "GET",
+      "path": "/api/leads/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/leads/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/leads/{id}/history",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/leads/{id}/history",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
       "method": "GET",
       "path": "/api/items/{id}/history",
       "status": 401,
@@ -904,7 +926,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 46,
       "method": "GET",
       "path": "/api/items/{id}/history",
       "status": 403,
@@ -918,7 +940,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 47,
       "method": "GET",
       "path": "/api/items/{id}/history",
       "status": 403,

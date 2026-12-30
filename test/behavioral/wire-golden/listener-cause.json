@@ -159,7 +159,7 @@
         "parked": [
           {
             "destination": "Sales/create/ArchiveFiled.Sales.Filed",
-            "error": "the cause lee is no longer admitted to org {id}",
+            "error": "the user who caused the event is no longer admitted to its tenant",
             "type": "Sales.Filed"
           }
         ],

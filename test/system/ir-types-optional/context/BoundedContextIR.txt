@@ -5,6 +5,7 @@ explicitRouteSlots
 foreignTypes
 joinsTenancy
 joinsTenancy.registry
+linksNameTenant
 readObservers
 readsBeforeWrites
 structuralErrorStatuses

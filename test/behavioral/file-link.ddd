@@ -1,6 +1,10 @@
 // A stored file's address, followed as a browser follows a link: the caller's
 // sign-in and no header.  Ann is a member of two tenants; `file-link.mjs` asks
 // in each of them, once per way a request can name its tenant.
+//
+// `Books` answers a file by every serializer an answer has: a row, a value object, a
+// part, an abstract base, a record, a union, an event stream, the instances of a
+// workflow, a folded projection and the two forms of a query-time one.
 system FileLink {
   roles { admin grants [membersManage] }
   user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
@@ -16,6 +20,113 @@ system FileLink {
         text: string
         attachment: File?
       }
+      valueObject Scan {
+        page: int
+        file: File
+        at: datetime
+        invariant pageOfFile: page > 0 or file == null
+      }
+      aggregate Dossier is tenantOwned, changeAudited, optimisticallyConcurrent has crud(updateOnly: true) {
+        title: string
+        cover: File?
+        scan: Scan?
+        invariant noCoverOnLongTitle: title.length < 40 or cover == null
+        contains pages: Page[]
+        entity Page { file: File }
+        create(title: string, cover: File?, scan: Scan?) { title := title  cover := cover  scan := scan }
+        operation addPage(file: File) { pages += Page { file: file } }
+        operation show(file: File) { emit Shown { dossier: id, file: file } }
+      }
+      event Shown is tenantOwned { dossier: Dossier id, file: File }
+
+      abstract aggregate Paper is tenantOwned, optimisticallyConcurrent { file: File }
+      aggregate Letter extends Paper has crud { to: string }
+      aggregate Receipt extends Paper has crud { total: int }
+
+      event Opened is tenantOwned { led: Led id, proof: File }
+      aggregate Led persistedAs: eventLog is tenantOwned {
+        proof: File
+        create open(proof: File) { emit Opened { led: id, proof: proof } }
+        apply(e: Opened) { proof := e.proof }
+      }
+
+      projection Shelf key: dossier {
+        dossier: Dossier id
+        file: File?
+        on(e: Shown) { file := e.file }
+      }
+      projection Covers {
+        title: string
+        cover: File?
+        from Dossier as d
+        select title = d.title, cover = d.cover
+      }
+      projection Leaves { from Note as n }
+      workflow Tracker {
+        dossierId: Dossier id
+        file: File?
+        create(e: Shown) by e.dossier { file := e.file }
+      }
+
+      // The state of a workflow and a query's own input go through no save, so they hold
+      // whatever address the client sent.
+      workflow Hold {
+        dossier: Dossier id
+        copy: File
+        create(dossier: Dossier id, f: File) { copy := f }
+      }
+      error Refused { why: string  file: File? }
+      command Echo { file: File }
+      commandHandler Echo(cmd: Echo): int or Refused {
+        if cmd.file != null { fail Refused { why: "echo", file: cmd.file } }
+        return 1
+      }
+      query HeldBy { dossier: Dossier id }
+      queryHandler HeldBy(q: HeldBy): int or Refused {
+        let h = Hold.instance(q.dossier)
+        if h.copy != null { fail Refused { why: "held", file: h.copy } }
+        return 1
+      }
+
+      response CoverResponse { title: string  cover: File?  scan: Scan? }
+      query CoverOf { dossier: Dossier id }
+      queryHandler CoverOf(q: CoverOf): CoverResponse {
+        let d = Dossier.get(q.dossier)
+        return CoverResponse { title: d.title, cover: d.cover, scan: d.scan }
+      }
+
+      // Both answer a file of a tenant the caller does not work in: the address names
+      // the tenant of the request, and the file is in the block's, or in the row's.
+      command PinThere { org: Org id, file: File }
+      commandHandler PinThere(cmd: PinThere): PinnedResponse {
+        with currentTenant = cmd.org { let n = Note.create(text: "there", attachment: cmd.file) }
+        return PinnedResponse { file: cmd.file }
+      }
+      response PinnedResponse { file: File }
+      // What is recorded and sent from the block is read by others, in its tenant.
+      command ShowThere { org: Org id, file: File }
+      commandHandler ShowThere(cmd: ShowThere) {
+        with currentTenant = cmd.org {
+          let d = Dossier.create(title: "there", cover: cmd.file)
+          d.show(cmd.file)
+        }
+      }
+      criterion AnyNote of Note = text != ""
+      query EveryNote { }
+      queryHandler EveryNote(q: EveryNote): Note[] {
+        let every = Note.all(AnyNote) ignoring tenantOwned
+        return every
+      }
+
+      // Read from other tenants too, so its reader opens the file from their own.
+      aggregate Flyer is tenantOwned, changeAudited, optimisticallyConcurrent has crud { file: File }
+      aggregate Handout is tenantOwned, optimisticallyConcurrent has crud { flyer: Flyer id  reader: string }
+      policy {
+        allow read on Handout as h where h.reader == currentUser.id
+        allow on Flyer as f
+          where exists Handout as h where h.tenant == f.tenant and h.flyer == f.id and h.reader == currentUser.id
+      }
+
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
 
       seed default raw {
@@ -26,18 +137,27 @@ system FileLink {
         Member { id: "00000000-0000-4000-8000-000000000003", tenant: "00000000-0000-4000-8000-0000000000a1", user: "gil", role: "admin", name: "Gil", status: "active" }
       }
 
+      policy { read AuditEntry requires currentUser.role == admin }
       policy { write Org requires currentUser.id == "root" }
     }
   }
-  api BooksApi has routes(of: Core)
+  api BooksApi has routes(of: Core) {
+    route GET "/dossiers/{dossier}/cover" send Books.CoverOf
+    route POST "/echo" send Books.Echo
+    route GET "/held/{dossier}" send Books.HeldBy
+    route POST "/show_there" send Books.ShowThere
+    route POST "/pin_there" send Books.PinThere
+    route GET "/every_note" send Books.EveryNote
+  }
   storage primary { type: postgres }
   storage disk { type: localDisk }
   resource booksState { for: Books, kind: state, use: primary }
+  resource booksLog { for: Books, kind: eventLog, use: primary }
   resource booksFiles { for: Books, kind: objectStore, use: disk }
   deployable d {
     platform: node
     contexts: [Books]
-    resources: [booksState, booksFiles]
+    resources: [booksState, booksLog, booksFiles]
     serves: BooksApi
     port: 4000
     auth: required
@@ -48,6 +168,18 @@ system FileLink {
 language Domain {
   term Org { plural: Orgs }
   term Note { plural: Notes }
+  term Flyer { plural: Flyers }
+  term Handout { plural: Handouts }
+  term Dossier { plural: Dossiers }
+  term Page { plural: Pages }
+  term Paper { plural: Papers }
+  term Letter { plural: Letters }
+  term Receipt { plural: Receipts }
+  term Led { plural: Leds }
+  term Shelf { plural: Shelves }
+  term Covers { plural: Covers }
+  term Hold { plural: Holds }
+  term Tracker { plural: Trackers }
   term Member { plural: Members }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }

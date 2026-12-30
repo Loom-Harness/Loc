@@ -421,3 +421,40 @@ describe("validator — a role name hidden by something nearer", () => {
     expect(errors.join()).not.toContain("hides the role");
   });
 });
+
+describe("two declarations of one name, from two contexts", () => {
+  const model = (members: string) => `
+    system S { subdomain D {
+      context Directory { published enum Level { low, high }  aggregate Org { name: string } }
+      context Shelf {
+        enum Level { low, high }
+        aggregate Org { name: string }
+        aggregate Box {
+          own: Org id  there: Directory.Org id  mine: Level  theirs: Directory.Level
+          ${members}
+        }
+      }
+    } }`;
+
+  it.each([
+    ["derived x: bool = own == there", "'Shelf.Org id' with 'Directory.Org id'"],
+    ["derived x: bool = mine == theirs", "'Shelf.Level' with 'Directory.Level'"],
+    [
+      "other: Directory.Org id?  derived x: bool = own == other",
+      "'Shelf.Org id' with 'Directory.Org id?'",
+    ],
+    [
+      "derived x: Directory.Org id = own",
+      "type 'Shelf.Org id' but declared type is 'Directory.Org id'",
+    ],
+  ])("%s: the message names each context", async (members, text) => {
+    const { errors } = await parseString(model(members));
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toContain(text);
+  });
+
+  it("names no context where the names tell the types apart", async () => {
+    const { errors } = await parseString(model("derived x: bool = own == mine"));
+    expect(errors[0]).toContain("'Org id' with 'Level'");
+  });
+});

@@ -29,7 +29,7 @@ system AcmeOrderExplicit {
     subdomain Sales {
         context Orders has handlers {
 
-            enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+            enum OrderStatus { Draft, Confirmed }
 
             aggregate Order is optimisticallyConcurrent {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
@@ -41,6 +41,7 @@ system AcmeOrderExplicit {
                     placedAt := placedAt
                 }
                 operation update(customerId: string, placedAt: datetime) { patch(customerId, placedAt) }
+                operation confirm() when status == Draft { status := Confirmed }
                 destroy {}
 
                 derived display: string = customerId

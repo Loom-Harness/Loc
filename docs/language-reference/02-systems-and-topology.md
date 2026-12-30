@@ -99,7 +99,7 @@ No generated tab on its own — what this chapter shows is how a context is *shi
 
 ### Foreign names
 
-Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign enum, value object, id or event may share its name with one the context has itself ([Two declarations of one name](#two-declarations-of-one-name)). The aggregate an `exists` quantifies takes either spelling: bare, it is the enclosing context's own or the one context's that declares it, and two in other contexts are refused (`loom.ambiguous-name`). So do the aggregate or criterion a macro argument names (`getRoute(of: Sales.Item)`), the event a `timerSource` fires (`for: Jobs.SweepTick`) and the `X id` of a page or a component. At system level, outside every context (a `ui`'s types, migration steps, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
+Inside a context, a declaration of **another** context is written with its context: `Context.Name`. That holds in a type (`box: Directory.Addr`), an `X id` (`customer: Customers.Customer id`), a projection's `from` and `join`, and an event subscription (`on(e: Orders.OrderPlaced)`); `send Billing.ChargeAccount { … }` already spells its context. A bare name names a declaration of the enclosing context, a root-level declaration (the shared kernel, visible everywhere), or a built-in library declaration. The enclosing context's declaration comes first, whatever its kind: a local `event Thing` is what `Thing` means there even where a sibling context declares a `valueObject Thing` (an `X id` is the exception: it takes a local aggregate or entity part, and otherwise refuses the foreign one with the qualified spelling to write). A bare name that resolves to another context's declaration is refused (`loom.foreign-name-unqualified`). A foreign enum, value object, id or event may share its name with one the context has itself ([Two declarations of one name](#two-declarations-of-one-name)). The aggregate an `exists` quantifies takes either spelling: bare, it is the enclosing context's own or the one context's that declares it, and two in other contexts are refused (`loom.ambiguous-name`). So do the aggregate or criterion a macro argument names (`getRoute(of: Sales.Item)`), the event a `timerSource` fires (`for: Jobs.SweepTick`), the aggregate or enum of a migration's column step (`Sales.Kind.offer -> deal`) and the `X id` of a page or a component. At system level, outside every context (a `ui`'s types, `covers` / `entitles`), a bare name stays legal and an ambiguous one is refused as before.
 
 ```ddd
 subdomain Sales {
@@ -1032,7 +1032,7 @@ A `migration "name" { … }` block says what the schema diff cannot: a rename, a
 | --- | --- |
 | `Order.qty -> quantity` | rename a column, keeping its data |
 | `Order -> PurchaseOrder`, `A.Note -> B.Memo` | rename or move a table |
-| `Status.Draft -> Pending` | rename a stored enum value |
+| `Status.Draft -> Pending`, `Sales.Status.Draft -> Pending` | rename a stored enum value |
 | `Order.rank := quantity + 1` | backfill a new or newly required column |
 | `sql "…"` / `sql before "…"` | raw Postgres, run once after / before the schema steps |
 | `OrderBoard empty`, `OrderBoard := from … select …` | the initial rows of a new folded projection |
@@ -1051,6 +1051,19 @@ ALTER TABLE "orders"."order" ADD COLUMN "rank" INTEGER NULL;
 UPDATE "orders"."order" SET "rank" = ("quantity" + 1) WHERE "rank" IS NULL;
 -- … a NOT VALID check, VALIDATE, then
 ALTER TABLE "orders"."order" ALTER COLUMN "rank" SET NOT NULL;
+```
+
+A step on a field or an enum value names its owner with the context where several contexts declare the name; the bare name is refused there (`loom.ambiguous-name`):
+
+```ddd
+migration "deal" {
+  Sales.Kind.offer -> deal
+  Sales.Order.total := 0
+}
+```
+
+```sql
+UPDATE "sales"."orders" SET "kind" = 'deal' WHERE "kind" = 'offer'
 ```
 
 **Loom generates no down migration**: you roll forward, and recover from a bad migration with a backup and the next migration. The `.sql` backends are forward-only and EF's `Down()` is empty. Ecto migrations are written as `change/0`, so Ecto itself can reverse the plain DDL in them (not a raw `sql` step), and the Phoenix timer migration carries a `down`. Gates, the chain and every step's rules are in [`../migrations.md`](../migrations.md).

@@ -44,7 +44,7 @@ import {
   WORK,
   withoutUnread,
 } from "../body-frame.js";
-import { answeredArm, answersMasked, REFUSED, refusalType } from "../handler-answer.js";
+import { answerAsksCaller, answeredArm, REFUSED, refusalType } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
@@ -310,7 +310,7 @@ export function entryHandlerBody(
   const hasEmit = workflowEmits(h.statements).length > 0;
   const counted = countedEntry(h, ctx, paramExprs, crossOrg, principal, mode === "dispatch");
   out.push(...counted.lines);
-  out.push(...maskBind(answersMasked(h.returnType, ctx)));
+  out.push(...maskBind(answerAsksCaller(h.returnType, ctx)));
   out.push(`    const __rollback = new Error("expected failure");`);
   out.push(`    let ${REFUSED} = undefined as ${refusalType(er, ctx)} | undefined;`);
   const inTx: string[] = [];

@@ -26,6 +26,7 @@ import {
   isAggregate,
   isBoundedContext,
   isChannel,
+  isColumnStep,
   isComponent,
   isDomainService,
   isEntityPart,
@@ -48,7 +49,7 @@ import {
   type Ui,
   type UiNotification,
 } from "./generated/ast.js";
-import { localDeclarations } from "./local-decl.js";
+import { localDeclarations, systemEnums } from "./local-decl.js";
 import { ownSubdomainAggregates } from "./tenancy-scope.js";
 import { namedTypePosition, positionAdmits } from "./type-positions.js";
 import { apisInScope } from "./ui-apis.js";
@@ -122,6 +123,8 @@ export class DddScopeProvider extends DefaultScopeProvider {
     return new ContextQualifiedScope(
       this.scopeOf(context),
       (name) => {
+        // A migration stands outside every context, where the name is the system's own.
+        if (isColumnStep(context.container)) return systemEnums(context.container, name);
         const local = localDeclarations(context.container, name);
         return identityOnly ? local.filter((n) => isAggregate(n) || isEntityPart(n)) : local;
       },
@@ -409,6 +412,7 @@ const QUALIFIABLE_SLOTS = new Set([
   "ExistsExpr.aggregate",
   "TenancyBlock.registry",
   "TimerSource.event",
+  "ColumnStep.owner",
 ]);
 
 /** A slot's scope with the two name rules of a declaration reference.  A bare

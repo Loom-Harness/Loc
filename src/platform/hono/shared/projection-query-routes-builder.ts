@@ -97,6 +97,7 @@ import {
   memberKey,
   recordMembers,
 } from "../../../ir/plan/disclosures.js";
+import { fieldsLinkFile, rowLinksFile } from "../../../ir/plan/file-links.js";
 import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder.js";
 import {
   type GatheredSource,
@@ -746,7 +747,9 @@ function emitQueryProjectionRoute(
           type: `${refType(tsNamed(NODE_MODULES.queryProjections, `${T}Args`))}[${JSON.stringify(q.name)}]`,
           value: q.name,
         })),
-      ...(binds.length > 0 || selects.some((sel) => exprUsesCurrentUser(sel.expr))
+      ...(binds.length > 0 ||
+      fieldsLinkFile(p.stateFields, ctx) ||
+      selects.some((sel) => exprUsesCurrentUser(sel.expr))
         ? [{ name: "currentUser", type: TT.User, value: "currentUser" }]
         : []),
       ...(served.length > 0 ? [servedRowArg()] : []),
@@ -1043,7 +1046,7 @@ function emitQueryProjectionRoute(
         if (!t || column === undefined) {
           const rendered = renderModuleExpr(e, { thisName: values ? STORED_VALUES : "r" });
           const operand = groupOperand(rendered, e, { parent: "postfix" });
-          const encoded = t ? wireProjectionValue(operand, t, ctx, false) : operand;
+          const encoded = t ? wireProjectionValue(operand, t, ctx, false, "currentUser") : operand;
           return [sel.field, encoded === operand ? rendered : encoded];
         }
         // Every column of a read model but its key is nullable, whatever its
@@ -1324,8 +1327,9 @@ function emitQueryProjectionRoute(
           served,
         )
       : [];
+  const sourceAsksCaller = answered !== undefined && rowLinksFile(answered, recording.home);
   const sourceWire = (row: string): string =>
-    `${aggregateWireRef(source)}(${row}${answered && recordsRow(answered, recording.home) ? servedArg : ""})`;
+    `${aggregateWireRef(source)}(${row}${sourceAsksCaller ? ", currentUser" : ""}${answered && recordsRow(answered, recording.home) ? servedArg : ""})`;
   if ((p.query!.selects?.length ?? 0) === 0) {
     // SHORTHAND (no `select`): the row IS the source aggregate's response, so
     // the aggregate's own serializer writes it.  An abstract base has none for
@@ -1339,7 +1343,7 @@ function emitQueryProjectionRoute(
             const value =
               f.source === "id"
                 ? `${at} as string`
-                : wireProjectionValue(at, present(f.type), ctx, false);
+                : wireProjectionValue(at, present(f.type), ctx, false, "currentUser");
             return [f.name, absent(f) ? `${at} == null ? null : ${value}` : value];
           }),
           [],
@@ -1349,12 +1353,14 @@ function emitQueryProjectionRoute(
     } else if (ownRow("r").length > 0) {
       const name = `${N.stem(p.name)}Wire`;
       wire = [
-        `export function ${name}(r: ${rowTypeOf(source, ctx)}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
+        `export function ${name}(r: ${rowTypeOf(source, ctx)}${sourceAsksCaller ? `, currentUser: ${TT.User}` : ""}, ${servedRowArg().name}: ${servedRowArg().type}) {`,
         ...ownRow("r"),
         `  return ${sourceWire("r")};`,
         "}",
       ];
-      eachRow(`${ref(tsNamed(NODE_MODULES.queryProjectionWires, name))}(r${servedArg})`);
+      eachRow(
+        `${ref(tsNamed(NODE_MODULES.queryProjectionWires, name))}(r${sourceAsksCaller ? ", currentUser" : ""}${servedArg})`,
+      );
     } else {
       eachRow(sourceWire("r"));
     }
@@ -1367,7 +1373,7 @@ function emitQueryProjectionRoute(
       // Grouped first: its wire form reads members off it, and of `c ? a : b`
       // would read the last branch's alone.
       const operand = groupOperand(rendered, s.expr, { parent: "postfix" });
-      const wrapped = t ? wireProjectionValue(operand, t, ctx, false) : rendered;
+      const wrapped = t ? wireProjectionValue(operand, t, ctx, false, "currentUser") : rendered;
       // A `join <Agg> as c on <idRef>` bulk-loads THROUGH the joined
       // aggregate's repository, so that load carries the joined aggregate's
       // own capability filters: a soft-deleted target, an out-of-tenant

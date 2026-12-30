@@ -58,6 +58,9 @@ export const OUTBOX_RELAY = {
  *    back its key.
  *  - An unreachable broker is not the message's fault: it spends no attempt, and its
  *    destination alone rests.
+ *  - A row this version of the app has no listener or channel for is left alone for
+ *    `undeliveredMs`: another version may run beside it and have one, as during a deploy.
+ *    One that nobody has delivered by then parks.
  *  - `lanes` deliveries run at once, `lanesPerDestination` of them to one destination, so
  *    one that waits for a slow service delays its own destination and nothing else. */
 export const NODE_RELAY = {
@@ -70,6 +73,7 @@ export const NODE_RELAY = {
   maxAttempts: 12,
   retryMs: 1_000,
   maxRetryMs: 900_000,
+  undeliveredMs: 3_600_000,
 } as const;
 
 /** Delay (ms) before the next pass after `failures` consecutive failed passes

@@ -16,7 +16,9 @@ export type ProblemParams = { readonly [name: string]: ProblemValue };
 // static type is `unknown`, so the value is looked at before it leaves.  A member
 // that is not a plain wire value, nests deeper than `ECHO_DEPTH` or no longer
 // fits in `ECHO_ROOM` is left out: a `Date` or a class instance cannot be
-// echoed, and an oversized body is not reflected back whole.
+// echoed, and an oversized body is not reflected back whole.  A file goes back
+// without its `url`: every address an answer holds is the server's, and this one
+// is whatever the client wrote.
 const ECHO_DEPTH = 4;
 /** Characters of keys and strings, plus one per value. */
 const ECHO_ROOM = 4096;
@@ -49,7 +51,8 @@ export function echoedParams(value: unknown): ProblemParams {
       }
       return items;
     }
-    return isRecord(v) ? members(v, depth + 1) : undefined;
+    if (!isRecord(v)) return undefined;
+    return members(isFile(v) ? { ...v, url: undefined } : v, depth + 1);
   };
   const members = (record: object, depth: number): ProblemParams => {
     const kept: [string, ProblemValue][] = [];
@@ -70,4 +73,10 @@ function isRecord(v: unknown): v is object {
   if (typeof v !== "object" || v === null) return false;
   const prototype = Object.getPrototypeOf(v);
   return prototype === Object.prototype || prototype === null;
+}
+
+/** What a `File` looks like once its schema has passed; a rule runs only then. */
+function isFile(v: object): boolean {
+  const { url, key, contentType, size } = v as Record<string, unknown>;
+  return [url, key, contentType].every((m) => typeof m === "string") && typeof size === "number";
 }

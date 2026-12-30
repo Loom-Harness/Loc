@@ -1,0 +1,11 @@
+system S {
+  subdomain Store { context Ordering has handlers {
+    aggregate Order is optimisticallyConcurrent has crud { units: int }
+    query Twice { n: int }
+    queryHandler Twice(q: Twice): int { return q.n * 2 }
+  } }
+  api StoreApi has routes(of: Store)
+  storage pg { type: postgres }
+  resource st { for: Ordering, kind: state, use: pg }
+  deployable d { platform: node, contexts: [Ordering], resources: [st], serves: StoreApi, port: 3000 }
+}

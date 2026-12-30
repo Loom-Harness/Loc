@@ -35,8 +35,8 @@ import type {
   SystemIR,
   WorkflowIR,
 } from "../types/loom-ir.js";
-import { storedEventNames } from "../util/event-key.js";
-import type { BrokerBinding } from "./channel-bindings.js";
+import { eventKey, listenedEvents, storedEventNames } from "../util/event-key.js";
+import { type BrokerBinding, carriedEvents } from "./channel-bindings.js";
 import type { ChannelPlan } from "./channel-plan.js";
 import { foldConsumerKey, workflowConsumerKey } from "./consumer-inbox.js";
 import type { SystemTables } from "./system-tables.js";
@@ -111,9 +111,13 @@ export function listenerOrderKey(
 
 /** What a delivery row delivers to: an in-process listener of the raising
  *  deployable, or a broker channel the deployable lists.  A sent command's
- *  handler is the third kind and joins with the command
+ *  handler is another kind and joins with the command
  *  outbox. */
 export type DeliveryKind = "listener" | "channel";
+
+/** The kind of a row that holds an envelope as the broker sent it, of a type this
+ *  version of the app does not carry on that channel (`receivedChannels`). */
+export const RECEIVED_KIND = "received";
 
 /** Where an event's tenant comes from on its delivery rows.  `origin` is the
  *  raising principal's tenant, snapshotted at capture (`DELIVERY_ENVELOPE.
@@ -277,6 +281,58 @@ export function listenerRows(
   return rows;
 }
 
+/** A channel whose envelopes wait in the outbox when this version of the app does not
+ *  carry their type: during a deploy the old version shares a queue with the new one. */
+export interface ReceivedChannel {
+  address: string;
+  /** The context that declares the channel, and with it the events it carries. */
+  context: string;
+  /** Where such an envelope waits.  It starts with the context that hears the channel,
+   *  which then lists it among its dead letters (`letterRows`). */
+  destination: string;
+  /** What this version takes of the envelopes that wait: each type it carries on the
+   *  channel, whichever hosted context another version kept it under. */
+  takes: Deliverable[];
+  /** Those of them that no listener here hears.  Nobody is owed one, so it leaves the
+   *  outbox, parked or not. */
+  unheard: Deliverable[];
+}
+
+const receivedDestination = (context: string, address: string): string =>
+  `${context}/${RECEIVED_KIND}/${address}`;
+
+/** The wired channels whose unknown envelopes the outbox keeps: those that keep an event
+ *  until it is consumed, where the deployable consumes and has an outbox.  An `ephemeral`
+ *  channel may lose one. */
+export function receivedChannels(
+  plan: Pick<ChannelPlan, "bindings" | "runsBrokerConsumer" | "hasOutbox" | "queuedFromBroker">,
+  contexts: readonly BoundedContextIR[],
+): ReceivedChannel[] {
+  const [first] = contexts;
+  if (!plan.runsBrokerConsumer || !plan.hasOutbox || !first) return [];
+  const byAddress = new Map<string, ReceivedChannel>();
+  for (const b of plan.bindings) {
+    if (b.retention === "ephemeral" || byAddress.has(b.address)) continue;
+    const carried = carriedEvents(b);
+    const heard = new Set(
+      b.events.filter((e) => plan.queuedFromBroker.has(e)).map((e) => eventKey(b.contextName, e)),
+    );
+    const hearer = contexts.find((c) => [...listenedEvents(c)].some((e) => carried.includes(e)));
+    const kept = (events: readonly string[]): Deliverable[] =>
+      contexts.flatMap((c) =>
+        events.map((e) => [e, receivedDestination(c.name, b.address)] as const),
+      );
+    byAddress.set(b.address, {
+      address: b.address,
+      context: b.contextName,
+      destination: receivedDestination((hearer ?? first).name, b.address),
+      takes: kept(carried),
+      unheard: kept(carried.filter((e) => !heard.has(e))),
+    });
+  }
+  return [...byAddress.values()];
+}
+
 // ---------------------------------------------------------------------------
 // The table and the claim
 // ---------------------------------------------------------------------------
@@ -300,7 +356,7 @@ export const DELIVERY_COLUMNS: readonly DeliveryColumn[] = [
   { name: "position", type: "bigserial", nullable: false },
   /** The message every row of one raise shares; the inbox claim key. */
   { name: "message_id", type: "uuid", nullable: true },
-  /** `listener` | `channel` (`DeliveryKind`). */
+  /** `listener` | `channel` (`DeliveryKind`) | `received` (`RECEIVED_KIND`). */
   { name: "kind", type: "text", nullable: true },
   { name: "destination", type: "text", nullable: true },
   { name: "order_key", type: "text", nullable: true },
@@ -324,19 +380,48 @@ export const DELIVERY_KEY_INDEX = {
   predicate: "dispatched_at IS NULL",
 } as const;
 
+/** What a version of the app delivers: the stored name of each event, with each
+ *  destination it goes to. */
+export type Deliverable = readonly [event: string, destination: string];
+
+/** `rows` (`deliveryRows` and `listenerRows`, by event) as what the app delivers.
+ *  `storedAs` is `storedEventNames`. */
+export function deliverables(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+  storedAs: (event: string) => string,
+): Deliverable[] {
+  const all = [...rows].flatMap(([event, of]) =>
+    of.map((r) => [storedAs(event), r.destination] as const),
+  );
+  return [...new Map(all.map((d) => [JSON.stringify(d), d])).entries()]
+    .sort(([a], [b]) => (a < b ? -1 : 1))
+    .map(([, d]) => d);
+}
+
+const text = (value: string): string => `'${value.replaceAll("'", "''")}'`;
+
+/** Whether the row `d` is one of `known`.  A row without a destination is none. */
+const isOneOf = (known: readonly Deliverable[]): string =>
+  known.length === 0
+    ? "false"
+    : `(d.type, d.destination) in (${known.map((d) => `(${d.map(text).join(", ")})`).join(", ")})`;
+
 /** The claim a relay runs inside the transaction that then delivers the row, to a
  *  destination that is not in `$1`, a JSON list of names:
  *  the oldest deliverable row (undelivered, not parked, due), skipping a row
  *  another relay holds, and skipping a keyed row while an older undelivered
  *  row of the same consumer and key exists — a parked row included, so a
  *  parked row holds back later rows of its key for that consumer only.
+ *  It takes only what this version of the app delivers (`known`): beside it another
+ *  version may run that has the listener or the channel of the row, and one that nobody
+ *  delivers parks (`parkUndeliverableSql`).
  *  `together` is `consumerDestinations`. */
 export function deliveryPickSql(
   tables: SystemTables,
+  known: readonly Deliverable[],
   together: ReadonlyMap<string, readonly string[]> = new Map(),
 ): string {
   const t = tables.ref("outbox");
-  const text = (name: string): string => `'${name.replaceAll("'", "''")}'`;
   const consumers = [...new Map([...together.values()].map((all) => [all[0], all])).values()]
     .map((all) => all.map(text).join(", "))
     .sort();
@@ -347,7 +432,7 @@ export function deliveryPickSql(
       : `p.destination = any(case ${consumers.map((all) => `when d.destination in (${all}) then array[${all}]`).join(" ")} else array[d.destination] end)`;
   return [
     `select * from ${t} d`,
-    `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `where d.dispatched_at is null and d.dead_at is null and ${isOneOf(known)}`,
     `and d.destination not in (select jsonb_array_elements_text($1::jsonb))`,
     `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
     `and (d.order_key is null or not exists (`,
@@ -368,11 +453,29 @@ export function deliveryClaimByIdSql(tables: SystemTables): string {
   return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null and (d.next_attempt_at is null or d.next_attempt_at <= now()) for update skip locked`;
 }
 
-/** The rows written before the delivery columns existed: no destination, so
- *  no relay can deliver them.  A relay parks them so
- *  they surface as dead letters instead of waiting forever. */
-export function parkUndestinedSql(tables: SystemTables): string {
-  return `update ${tables.ref("outbox")} set dead_at = now(), last_error = 'no destination' where destination is null and dispatched_at is null and dead_at is null`;
+/** Parks the rows nobody delivers, so that they surface as dead letters instead of
+ *  waiting forever, and answers them: those without a destination, written before the
+ *  delivery columns existed, and those that this version of the app does not deliver
+ *  (`known`) and that are `$1` milliseconds old.  Until then another version of the app
+ *  may run beside this one and deliver them, as it does during a deploy.  A row that
+ *  another version is delivering right now is held, and skipped. */
+export function parkUndeliverableSql(tables: SystemTables, known: readonly Deliverable[]): string {
+  const t = tables.ref("outbox");
+  return [
+    `update ${t} set dead_at = now(), last_error = case when destination is null then 'no destination'`,
+    `when kind = '${RECEIVED_KIND}' then 'this version of the app does not know ' || type || ' on the channel it came from; deploy the newer version, or discard the letter'`,
+    `else 'no destination: this app has no ''' || destination || ''' for ' || type end`,
+    `where id in (select d.id from ${t} d where d.dispatched_at is null and d.dead_at is null`,
+    `and (d.destination is null or (not (${isOneOf(known)}) and d.occurred_at < now() - $1::int * interval '1 millisecond'))`,
+    `for update of d skip locked)`,
+    `returning id::text as id, type, destination, attempts, last_error as error`,
+  ].join(" ");
+}
+
+/** Deletes the parked envelopes of types this version carries and nobody here hears
+ *  (`ReceivedChannel.unheard`): a version that did not know the type parked them. */
+export function dropUnheardSql(tables: SystemTables, unheard: readonly Deliverable[]): string {
+  return `delete from ${tables.ref("outbox")} d where d.dead_at is not null and ${isOneOf(unheard)}`;
 }
 
 /** The parked rows of each listener, for the parked-count metric.  Across
@@ -435,6 +538,9 @@ export const DELIVERY_ENVELOPE = {
   /** True on the one row of a message that also tells the browser, so a
    *  message fans out to many listener rows but streams one frame. */
   frameKey: "__frame",
+  /** The key the payload of a `received` row keeps what the broker sent under:
+   *  `{ address, envelope }`. */
+  receivedKey: "__received",
 } as const;
 
 /** The destination of the row of `event` that also streams the browser

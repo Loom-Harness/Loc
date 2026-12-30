@@ -461,6 +461,24 @@ the cookie doesn't imply it (`platform/file-address.ts`):
 | `header "x-tenant"` | `/api/files/<key>?tenant=<tenant id>` |
 | `path "org"` | `/<tenant id>/api/files/<key>` |
 
+Which tenant that is:
+
+- For a file answered on its row, the tenant of the row. A handler that reads rows with
+  `ignoring tenantOwned`, or in a `with currentTenant` block, answers rows of tenants
+  the request doesn't work in. Whoever reads such a row sees the id of its tenant in the
+  address, which opens for the members of that tenant only.
+- For a file on a row that a policy lets other tenants read, the reader's: they open it
+  from where it is shared to.
+- For a value the handler has just saved, the one it was saved in.
+- For any other value, the request's. That includes a file copied from a row into another
+  record, or selected by a projection.
+
+An address that is kept, in an event or a recorded change, always names the tenant, under
+`user.<claim>` and on a shared row as well, because others read it.
+
+A file's key has one shape, the one an upload gives it. A request that sends another is
+refused with 422, wherever the file is in it.
+
 The tenant in the address only names it: the caller still has to be a member. A
 caller admitted by a registry rung instead gets 400, because that entry needs a
 reason (`x-access-reason`) and a link can't send one.
@@ -519,7 +537,7 @@ row stored with another address still answers the right one.
 
 A `File` an operation puts only into an event is checked in the same way, by the
 save that sends the event. The event may also name a file its row holds or held
-until this save. An event a workflow or a handler emits itself isn't checked.
+until this save. An event a workflow or a handler emits itself is checked as it is raised.
 
 Every refused download is the same 404 as an unknown key. The server mints the
 key as `<tenant digest>~<uploader digest>~<uuid>`, so whoever can read a row

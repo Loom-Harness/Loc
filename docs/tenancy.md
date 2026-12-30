@@ -1700,8 +1700,8 @@ public tell(partner: Ids.OrgId): void {
 
 // directory/bulletin.repository.ts, inside save()'s transaction
 for (const event of pendingEvents) if (!(await crossOrgRaiseAllowed(event, tx))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
-// … and after commit
-await runInRowTenant(aggregate.tenant, async () => runAsRaised(event, () => this.events.dispatch(event)));
+// … then each is stored or dispatched with the origin it was raised with
+await work.raise(raisedBy(work.caller, pendingEvents, aggregate.tenant));
 ```
 
 The save is the relational one: an operation on an event-sourced aggregate

@@ -2,7 +2,6 @@
 // The durable ones are written in the transaction that raised them; every event is
 // handed on in the frame of the tenant it was raised in.
 
-import { jsGlobal } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -18,7 +17,7 @@ export function renderDelivery(plan: WorkPlan): string {
     "/** The part of an event dispatcher a `work` uses. */",
     "export interface Dispatcher<E> {",
     "  dispatch(event: E): Promise<void>;",
-    "  recordDurable?(events: readonly E[], tx: unknown): Promise<E[]>;",
+    "  recordDurable?(events: readonly E[], tx: unknown, origin: unknown): Promise<E[]>;",
     "}",
     "",
     ...(plan.signIn
@@ -39,12 +38,15 @@ export function renderDelivery(plan: WorkPlan): string {
     "    async record(raised, tx) {",
     "      if (events.recordDurable === undefined) return raised;",
     "      const rest: Raised[] = [];",
-    `      for (const origin of new ${jsGlobal("Set")}(raised.map((one) => one.origin))) {`,
-    "        const together = raised.filter((one) => one.origin === origin);",
-    "        const kept: readonly unknown[] = await within(origin, () =>",
-    "          events.recordDurable!(together.map((one) => one.event as E), tx),",
-    "        );",
+    "      // Neighbours of one origin in one write, so the rows keep the order of the raises.",
+    "      for (let from = 0; from < raised.length; ) {",
+    "        const { origin } = raised[from]!;",
+    "        let to = from + 1;",
+    "        while (to < raised.length && raised[to]!.origin === origin) to++;",
+    "        const together = raised.slice(from, to);",
+    "        const kept: readonly unknown[] = await events.recordDurable(together.map((one) => one.event as E), tx, origin);",
     "        rest.push(...together.filter((one) => kept.includes(one.event)));",
+    "        from = to;",
     "      }",
     "      return rest;",
     "    },",
@@ -52,9 +54,7 @@ export function renderDelivery(plan: WorkPlan): string {
     "    deliver({ event, origin, on }) {",
     `      if (on) ${renderHonoStoreLogCall("eventDispatched", "event_type: event.type, aggregate: on.aggregate, id: on.id", T.requestLog)}`,
     "      return within(origin, () =>",
-    plan.crossTenant
-      ? `        ${T.runAsRaised}(event, () => events.dispatch(event as E)),`
-      : "        events.dispatch(event as E),",
+    "        events.dispatch(event as E),",
     "      );",
     "    },",
     "    // The dispatcher decides itself which listener's failure to log.",

@@ -89,13 +89,17 @@ function consumeLines(o: {
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered});${
         o.streamsQueued
           ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
           : ""
       }\n        }`
     : `() => dispatcher.dispatch(${delivered})`;
-  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  if (o.carriesOrigin)
+    return [
+      "        const origin = originOf(envelope);",
+      `        await ${T.runAsEventOrigin}(origin, ${run});`,
+    ];
   return o.queues
     ? [`        await (${run})();`]
     : [`        await dispatcher.dispatch(${delivered});`];
@@ -134,6 +138,9 @@ export function renderChannelsModule(
   ctx?: EnrichedBoundedContextIR,
   /** Every RabbitMQ consumer queue of the system. */
   consumerQueues: readonly RabbitConsumerQueue[] = [],
+  /** The deployable's outbox keeps an envelope of a type this version does not carry
+   *  (`receivedChannels`). */
+  keepsUnknown = false,
 ): string {
   const topo = topologyOf(bindings);
   const sharedCarried = carriedEvents
@@ -153,6 +160,10 @@ export function renderChannelsModule(
   // The browsers' frame of an event goes out once, however often its delivery runs.
   const streams = streamed.size > 0;
   const queues = queued.size > 0;
+  // Channels that keep an event until it is consumed: an envelope off one is never lost.
+  const durable = [
+    ...new Set(unique.filter((b) => b.retention !== "ephemeral").map((b) => b.address)),
+  ];
   // A queued event never reaches the dispatcher's browser tee on arrival.
   const streamsQueued = [...queued].some((e) => streamed.has(e));
   // event type -> address, split by durability: ephemeral events publish
@@ -263,6 +274,18 @@ export function renderChannelsModule(
       "  data: Record<string, unknown>;",
       "}",
       "",
+      ...(hasRedis || hasRabbit || hasKafka
+        ? [
+            "/** The envelope `text` holds.  Throws where it holds none: any other JSON value, `null`",
+            " * and a list too, is as malformed as text that is no JSON. */",
+            "function envelopeIn(text: string): EventEnvelope {",
+            "  const value: unknown = JSON.parse(text);",
+            '  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("no envelope");',
+            "  return value as EventEnvelope;",
+            "}",
+            "",
+          ]
+        : []),
       "/** The publish/subscribe seam every transport implements — in-process,",
       " * the broker drivers, and the realtime relay all sit on this",
       " * interface.  `group` is null for broadcast (every subscriber sees every",
@@ -311,7 +334,7 @@ export function renderChannelsModule(
       '          event: "channel_consume_failed",',
       "          address,",
       "          type: envelope.type,",
-      "          error: err instanceof Error ? err.message : String(err),",
+      `          error: ${T.loggedText}(err),`,
       "        });",
       "      });",
       "    }, 0);",
@@ -374,7 +397,7 @@ export function renderChannelsModule(
             '        event: "channel_consume_failed",',
             "        address,",
             "        type: envelope.type,",
-            "        error: err instanceof Error ? err.message : String(err),",
+            `        error: ${T.loggedText}(err),`,
             "      });",
             "    };",
             "    let holding = false;",
@@ -407,7 +430,7 @@ export function renderChannelsModule(
             "    if (!set) return;",
             "    let envelope: EventEnvelope;",
             "    try {",
-            "      envelope = JSON.parse(message) as EventEnvelope;",
+            "      envelope = envelopeIn(message);",
             "    } catch {",
             '      baseLogger.warn({ event: "channel_consume_failed", address, error: "malformed envelope" });',
             "      return;",
@@ -625,7 +648,7 @@ export function renderChannelsModule(
             "      void (async () => {",
             "        let envelope: EventEnvelope;",
             "        try {",
-            "          envelope = JSON.parse(msg.content.toString()) as EventEnvelope;",
+            "          envelope = envelopeIn(msg.content.toString());",
             "        } catch {",
             "          // Malformed body: no retry can fix it — park immediately.",
             "          ch.nack(msg, false, false);",
@@ -641,7 +664,7 @@ export function renderChannelsModule(
             '                event: "channel_consume_failed",',
             "                address,",
             "                type: envelope.type,",
-            "                error: err instanceof Error ? err.message : String(err),",
+            `                error: ${T.loggedText}(err),`,
             "              }),",
             "            alive: () => !closing && !sub.cancelled && !closed.has(ch),",
             "          });",
@@ -650,7 +673,7 @@ export function renderChannelsModule(
             "          ch.ack(msg);",
             "        } catch (err) {",
             `          const attempts = Number(msg.properties.headers?.["${RUNTIME_HEADERS.deliveryAttempts}"] ?? 0) + 1;`,
-            "          const error = err instanceof Error ? err.message : String(err);",
+            `          const error = ${T.loggedText}(err);`,
             "          if (attempts >= CHANNEL_MAX_ATTEMPTS) {",
             "            // nack without requeue routes through the queue's DLX",
             `            // into ${topo.deadLetterQueuePrefix}<address> — parked, not lost.`,
@@ -702,7 +725,7 @@ export function renderChannelsModule(
             "        break;",
             "      } catch (err) {",
             "        forget();",
-            '        baseLogger.warn({ event: "channel_consume_failed", address: subscriptions.map((sub) => sub.address).join(", "), error: err instanceof Error ? err.message : String(err) });',
+            `        baseLogger.warn({ event: "channel_consume_failed", address: subscriptions.map((sub) => sub.address).join(", "), error: ${T.loggedText}(err) });`,
             "        await new Promise((r) => setTimeout(r, delay));",
             `        delay = Math.min(delay * 2, ${CHANNEL_RECONNECT.maxDelayMs});`,
             "      }",
@@ -736,7 +759,7 @@ export function renderChannelsModule(
             "        await attach(await channel(), sub);",
             "      } catch (err) {",
             "        // A broker that is down while the app starts: subscribed once it is there.",
-            '        baseLogger.warn({ event: "channel_consume_failed", address, error: err instanceof Error ? err.message : String(err) });',
+            `        baseLogger.warn({ event: "channel_consume_failed", address, error: ${T.loggedText}(err) });`,
             "        forget();",
             "        void reconnect();",
             "      }",
@@ -861,7 +884,7 @@ export function renderChannelsModule(
             "            const key = message.key ? message.key.toString() : null;",
             "            let envelope: EventEnvelope;",
             "            try {",
-            "              envelope = JSON.parse(raw) as EventEnvelope;",
+            "              envelope = envelopeIn(raw);",
             "            } catch {",
             "              // Malformed record: no retry can fix it — park + advance.",
             "              await park(address, raw, key);",
@@ -877,7 +900,7 @@ export function renderChannelsModule(
             '                  event: "channel_consume_failed",',
             "                  address,",
             "                  type: envelope.type,",
-            "                  error: err instanceof Error ? err.message : String(err),",
+            `                  error: ${T.loggedText}(err),`,
             "                }),",
             "              alive: async () => {",
             "                if (closing || cancelled) return false;",
@@ -897,7 +920,7 @@ export function renderChannelsModule(
             "                address,",
             "                type: envelope.type,",
             "                id: envelope.id,",
-            "                error: err instanceof Error ? err.message : String(err),",
+            `                error: ${T.loggedText}(err),`,
             "              });",
             "            }",
             "          },",
@@ -925,7 +948,7 @@ export function renderChannelsModule(
             "            baseLogger.warn({",
             '              event: "channel_consume_failed",',
             "              address,",
-            "              error: err instanceof Error ? err.message : String(err),",
+            `              error: ${T.loggedText}(err),`,
             "            });",
             "            await new Promise((r) => setTimeout(r, delay));",
             `            delay = Math.min(delay * 2, ${CHANNEL_RECONNECT.maxDelayMs});`,
@@ -1197,7 +1220,7 @@ export function renderChannelsModule(
             "              address: durableAddress,",
             "              type: event.type,",
             "              id: envelope.id,",
-            "              error: err instanceof Error ? err.message : String(err),",
+            `              error: ${T.loggedText}(err),`,
             "            });",
             "            return;",
             "          }",
@@ -1224,7 +1247,7 @@ export function renderChannelsModule(
       "          address,",
       "          type: event.type,",
       "          id: envelope.id,",
-      "          error: err instanceof Error ? err.message : String(err),",
+      `          error: ${T.loggedText}(err),`,
       "        });",
       "        return;",
       "      }",
@@ -1301,6 +1324,21 @@ export function renderChannelsModule(
             `const UNHEARD_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(unheard)});`,
             "",
           ]),
+      ...(durable.length === 0
+        ? []
+        : [
+            "/** The channels that keep an event until it is consumed. */",
+            `const DURABLE_CHANNELS: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(durable)});`,
+            "",
+            ...(keepsUnknown
+              ? [
+                  "/** The channels and types already logged of the envelopes that wait for another",
+                  " * version: one line each, since an old version may see thousands. */",
+                  `const unknownEvents = new ${jsGlobal("Set")}<string>();`,
+                  "",
+                ]
+              : []),
+          ]),
       "/** The event an envelope brings on `b`, or `null` when that channel does not",
       " * carry its type. */",
       "function receivedEvent(",
@@ -1314,6 +1352,20 @@ export function renderChannelsModule(
       "  );",
       "  return type === undefined ? null : decodeChannelEvent(type, envelope.data, envelope.id);",
       "}",
+      ...(keepsUnknown && queues
+        ? [
+            "",
+            "/** The event of an envelope that came off the channel `address`, or `null` when",
+            " * nothing here hears it. */",
+            "export function eventOffChannel(",
+            "  address: string,",
+            "  envelope: EventEnvelope,",
+            `): ${consumedType}<${TT.DomainEvent}> | null {`,
+            "  const b = CHANNEL_BINDINGS.find((b) => b.address === address);",
+            "  return b ? receivedEvent(b, envelope) : null;",
+            "}",
+          ]
+        : []),
       "",
       "/** Consumer loop — subscribes every wired address (competing-consumer",
       " * group on `queue` channels, broadcast otherwise) and dispatches received",
@@ -1331,7 +1383,15 @@ export function renderChannelsModule(
       queues
         ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
         : null,
-      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
+      queues
+        ? `  queue?: (event: DomainEvent, envelope: EventEnvelope${carriesOrigin ? ", origin: unknown" : ""}) => Promise<boolean>,`
+        : null,
+      keepsUnknown
+        ? "  /** Keeps an envelope whose type this version does not carry on the channel `address`. */"
+        : null,
+      keepsUnknown
+        ? `  keep?: (address: string, envelope: EventEnvelope${carriesOrigin ? ", origin: unknown" : ""}) => Promise<void>,`
+        : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1351,6 +1411,37 @@ export function renderChannelsModule(
       "        const event = receivedEvent(b, envelope);",
       "        if (event === null) {",
       ...(unheard.length === 0 ? [] : ["          if (UNHEARD_EVENTS.has(envelope.type)) return;"]),
+      ...(durable.length === 0
+        ? []
+        : [
+            "          // Another version of this app beside it, as during a deploy, may carry it.",
+            "          if (DURABLE_CHANNELS.has(b.address)) {",
+            ...(keepsUnknown
+              ? [
+                  '            if (!keep) throw new Error("this version does not carry the event type on the channel");',
+                  carriesOrigin
+                    ? "            await keep(b.address, envelope, originOf(envelope));"
+                    : "            await keep(b.address, envelope);",
+                  "            const type = envelope.type.slice(0, 200);",
+                  "            const unknown = `${b.address} ${type}`;",
+                  "            if (!unknownEvents.has(unknown)) {",
+                  "              unknownEvents.add(unknown);",
+                  "              baseLogger.warn({",
+                  '                event: "channel_consume_failed",',
+                  "                address: b.address,",
+                  "                type,",
+                  "                id: envelope.id,",
+                  '                error: "this version does not carry the event type on the channel; each such envelope is kept for one that does",',
+                  "              });",
+                  "            }",
+                  "            return;",
+                ]
+              : [
+                  // The broker tries again and then parks it.
+                  '            throw new Error("this version does not carry the event type on the channel");',
+                ]),
+            "          }",
+          ]),
       "          baseLogger.error({",
       '            event: "channel_consume_failed",',
       "            address: b.address,",

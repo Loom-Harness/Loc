@@ -19,7 +19,13 @@ import {
   systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
-import { consumerDestinations, deliveryRows, listenerRows } from "../../../ir/plan/delivery.js";
+import {
+  consumerDestinations,
+  deliverables,
+  deliveryRows,
+  listenerRows,
+  receivedChannels,
+} from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
 import { gatheredRead, subdomainLookup } from "../../../ir/plan/gathered-read.js";
@@ -34,7 +40,6 @@ import {
   membershipRole,
   membershipRoleExemptRoutes,
   orglessEntryRoutes,
-  polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
   workflowsDedupe,
@@ -72,6 +77,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
+import { renderKnownTexts } from "./known-texts.js";
 import { REFUSAL_TITLES } from "./problem-responses.js";
 import { waitsOutside } from "./workflow/route.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -233,6 +239,7 @@ import {
   requiresSignIn,
 } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
+import { callerAskingVariants } from "../../../ir/plan/file-links.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import { chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
@@ -298,6 +305,7 @@ import {
   databasesOf,
 } from "../../../ir/util/databases.js";
 import { CONSTANT_FORBIDDEN_DETAIL } from "../../../ir/util/denial-detail.js";
+import { storedEventNames } from "../../../ir/util/event-key.js";
 import {
   foreignValueTypeSeeds,
   foreignValueTypes,
@@ -1308,7 +1316,7 @@ function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }):
  * resolved style adapter.
  */
 export function generateTypeScriptForContexts(
-  contexts: EnrichedBoundedContextIR[],
+  hosted: EnrichedBoundedContextIR[],
   pins: BackendPins,
   system: {
     deployable: DeployableIR;
@@ -1320,6 +1328,16 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
+  const authRequired = !!(system.deployable.auth?.required && system.sys.user);
+  // How a request names the tenant it works in, where that can be another than the
+  // caller's own: the address of a stored file then names it too.
+  const tenantSource = tenantSourceOf(system.sys, system.deployable);
+  const switchesTenant =
+    authRequired &&
+    tenantContextPlan(system.sys, system.deployable.contextNames, tenantSource).gate;
+  const contexts = switchesTenant
+    ? hosted.map((c) => ({ ...c, linksNameTenant: true as const }))
+    : hosted;
   // An `exists` may quantify an aggregate of another hosted context.
   hostContexts(contexts);
   // Where this deployable keeps its system tables — read by every emitter that
@@ -1349,7 +1367,6 @@ export function generateTypeScriptForContexts(
       (r) => resourceSourceTypes.get(r),
     ),
   );
-  const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   if (authRequired) requiredAuth(system.sys);
   // A hand-written handler's plan reads the host to decide whether the caller
   // is on its `ctx`.
@@ -1583,16 +1600,9 @@ export function generateTypeScriptForContexts(
   const usingMikro = system.deployable.persistence === "mikroorm";
   // What a unit test's principal is built from, and what the
   // generated `User` of this deployable carries beside the claims.
-  const operatingGate =
-    authRequired &&
-    tenantContextPlan(
-      system.sys,
-      system.deployable.contextNames,
-      tenantSourceOf(system.sys, system.deployable),
-    ).gate;
   const testUser = {
     ...testPrincipalShape(system.sys),
-    ...(operatingGate ? { operatingTenantFrom: system.sys.tenancy?.claimField } : {}),
+    ...(switchesTenant ? { operatingTenantFrom: system.sys.tenancy?.claimField } : {}),
     membershipRole:
       authRequired &&
       membershipRole(system.sys) !== undefined &&
@@ -1644,9 +1654,9 @@ export function generateTypeScriptForContexts(
       ...listenerRows(chPlan, contexts, system.sys, ev),
     ]);
   }
-  // Some hosted event is durable (a hosted channel carries it, or a listener
-  // consumes it): the deployable maps the outbox table.
-  const durableEvents = chPlan.hostedDurable.size > 0;
+  // Where an envelope waits that only another version of the app carries.
+  const received = receivedChannels(chPlan, contexts);
+  const durableEvents = chPlan.mapsOutbox;
   const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1825,8 +1835,8 @@ export function generateTypeScriptForContexts(
   if (usesSendFaults(system.sys)) {
     for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
   }
-  // `http/workflows.ts` also carries the outbox machinery, so a deployable
-  // with an outbox tier and no workflow still emits it.
+  // `host/workflows.ts` also carries the dispatcher of the events a deployable
+  // records, so one with an outbox tier and no workflow may still need it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
     // Fragments are only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
@@ -1846,7 +1856,8 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
-    out.set(NODE_FILES.workflows, workflowFiles.host);
+    // An app that only folds events off a broker dispatches nothing itself.
+    if (workflowFiles.host !== "") out.set(NODE_FILES.workflows, workflowFiles.host);
     for (const bodies of workflowFiles.bodies) {
       const path = contextFiles(bodies.context).workflow(bodies.workflow);
       out.set(path, workflowBodiesFile(bodies));
@@ -1917,12 +1928,13 @@ export function generateTypeScriptForContexts(
     out.set(
       NODE_FILES.outbox,
       renderOutbox({
-        durable: chPlan.hostedDurable,
+        durable: chPlan.outboxEvents,
         carriesOrigin: authRequired,
         delivery,
         contexts: [merged],
         sys: system.sys,
         queued: chPlan.queuedFromBroker,
+        received,
       }),
     );
     writeStore(
@@ -1931,11 +1943,18 @@ export function generateTypeScriptForContexts(
         usingMikro,
         tables: systemTables,
         pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+        known: [
+          ...deliverables(delivery, storedEventNames([merged])),
+          ...received.flatMap((r) => r.takes),
+        ],
+        unheard: received.flatMap((r) => r.unheard),
         together: consumerDestinations(delivery),
       }),
     );
-    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+    // The relay's schedule and what a letter says ship as kit source
+    // (`kit/node/platform/outbox`).
+    for (const name of ["relay-loop", "letter-text"])
+      out.set(outboxFile(name), kitFile("node", outboxFile(name)));
   }
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
@@ -2102,7 +2121,7 @@ export function generateTypeScriptForContexts(
           : {}),
       }),
     );
-    out.set(NODE_FILES.filesWire, buildFilesWire());
+    out.set(NODE_FILES.filesWire, buildFilesWire(merged));
     if (uploadCleanup) {
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
       out.set(
@@ -2694,7 +2713,7 @@ export function generateTypeScriptForContexts(
       const concretes = tphConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
       const read = polymorphicReadFor(base, ctx.aggregates);
       if (!read) continue;
-      const masked = new Set(polymorphicReadMasked(base, ctx));
+      const masked = callerAskingVariants(base, ctx);
       if (!usingMikro && wantsReadScope(base, ctx)) scopeSpecs.push({ agg: base, ctx });
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
@@ -2752,7 +2771,7 @@ export function generateTypeScriptForContexts(
       const concretes = tpcConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
       const read = polymorphicReadFor(base, ctx.aggregates);
       if (!read) continue;
-      const masked = new Set(polymorphicReadMasked(base, ctx));
+      const masked = callerAskingVariants(base, ctx);
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
         ctx.name,
@@ -3212,6 +3231,7 @@ export function generateTypeScriptForContexts(
         chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
+        received.length > 0,
       ),
     );
   }
@@ -3260,11 +3280,8 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
-  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
-    const source = tenantSourceOf(system.sys, system.deployable);
-    const switches =
-      authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
-    out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
+  if (system && [...out.values()].some((c) => /\b(?:fileAddress|isFileKey)\b/.test(c))) {
+    out.set(NODE_FILES.fileAddress, renderFileAddress(switchesTenant ? tenantSource : undefined));
   }
   const wireSchemas = new Set(
     [...out.values()].flatMap((c) => [
@@ -3345,6 +3362,8 @@ export function generateTypeScriptForContexts(
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
     queuesConsumed: chPlan.queuedFromBroker.size > 0,
+    carriesOrigin: authRequired,
+    keepsReceived: received.length > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -3470,6 +3489,7 @@ export function generateTypeScriptForContexts(
   // (no tsx/tsup loader) can resolve the whole module graph, chaining
   // through the phase-5 `.ts.map` sidecars straight to `.ddd` coordinates.
   // Flag-off keeps today's extensionless (Bundler-style) imports untouched.
+  if (chPlan.hasOutbox) out.set(outboxFile("known-texts"), renderKnownTexts(out));
   if (sourcemap) addTsExtensionsForNodeDebug(out);
   return out.assertFinal();
 }
@@ -3994,6 +4014,10 @@ interface ProjectEntryConfig {
   readonly hasChannels: boolean;
   /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
   readonly queuesConsumed: boolean;
+  /** A sign-in: an envelope names the origin of its event. */
+  readonly carriesOrigin: boolean;
+  /** It keeps an envelope of a type this version does not carry (`keepEnvelope`). */
+  readonly keepsReceived: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
   readonly noticeBackplane?: { csName: string; subject: string };
   readonly hasChannelConsumers: boolean;
@@ -4053,6 +4077,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasChannels,
     hasChannelConsumers,
     queuesConsumed,
+    carriesOrigin,
+    keepsReceived,
     noticeBackplane: backplane,
     timerTicksOverBroker,
     inProcessDispatcherEmitted,
@@ -4262,7 +4288,11 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id)`
+          ? `, (event, envelope${carriesOrigin ? ", origin" : ""}) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, envelope, ${carriesOrigin ? "origin" : "null"})`
+          : ""
+      }${
+        keepsReceived
+          ? `, (address, envelope${carriesOrigin ? ", origin" : ""}) => ${ref(tsNamed(NODE_MODULES.outbox, "keepEnvelope"))}(db, address, envelope${carriesOrigin ? ", origin" : ""})`
           : ""
       });\n`
     : ""

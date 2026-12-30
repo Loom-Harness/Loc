@@ -1,7 +1,8 @@
 // The built-in dead-letter library (one of the built-in libraries,
 // `builtin-libraries.ts`).  A context that declares a durable channel
-// (`retention: log` or `work`) owns an outbox whose parked rows are its dead
-// letters, and sees, built from `DEAD_LETTER_AGGREGATE`
+// (`retention: log` or `work`), or that has a listener and a `policy` line on
+// `DeadLetter`, owns an outbox whose parked rows are its dead letters, and sees, built
+// from `DEAD_LETTER_AGGREGATE`
 // (`src/util/builtin-aggregates.ts`):
 //
 //   aggregate DeadLetter {
@@ -39,6 +40,7 @@ import {
 } from "../macros/api/index.js";
 import { appendOnlyMembers } from "../macros/prelude.js";
 import type { BuiltinAggregate, BuiltinField } from "../util/builtin-aggregates.js";
+import { DEAD_LETTER } from "../util/builtin-type-names.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { CURRENT_TENANT_ACCESSOR } from "../util/principal.js";
 import { TENANT_FIELD } from "../util/tenant-names.js";
@@ -48,6 +50,12 @@ import {
   type Aggregate,
   type BoundedContext,
   isChannel,
+  isOnDecl,
+  isPolicyDecl,
+  isProjection,
+  isProjectionOn,
+  isWorkflow,
+  isWorkflowCreateDecl,
   type Repository,
   type TypeRef,
 } from "./generated/ast.js";
@@ -58,10 +66,25 @@ const TENANT_OWNED = "tenantOwned";
 /** The capability that makes a built-in's rows write-once. */
 const APPEND_ONLY = "appendOnly";
 
-/** Does `ctx` declare a durable channel, and so own an outbox? */
-export function declaresDurableChannel(ctx: BoundedContext): boolean {
-  return ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work"));
+/** Does `ctx` see `DeadLetter`?  Where it declares a durable channel, always.  Where its
+ *  deliveries are only those its listeners are owed, once a `policy` line names it: the
+ *  aggregate is closed until one does.  That something can park there is a fact of the
+ *  whole system (`loom.policy-unknown-aggregate#nothing-parks`). */
+export function usesDeadLetters(ctx: BoundedContext): boolean {
+  return (
+    ctx.members.some((m) => isChannel(m) && (m.retention === "log" || m.retention === "work")) ||
+    (ctx.members.some(gatesDeadLetter) && ctx.members.some(listens))
+  );
 }
+
+const gatesDeadLetter = (m: AstNode): boolean =>
+  isPolicyDecl(m) && m.rules.some((r) => r.gate !== undefined && r.target === DEAD_LETTER);
+
+/** Has `m` a listener?  A `create` hears an event where its one parameter is one. */
+const listens = (m: AstNode): boolean =>
+  (isProjection(m) && m.members.some(isProjectionOn)) ||
+  (isWorkflow(m) &&
+    m.members.some((x) => isOnDecl(x) || (isWorkflowCreateDecl(x) && x.correlation !== undefined)));
 
 /** Does `ctx` belong to a tenancy?  With one in the project every context does. */
 export function underTenancy(ctx: BoundedContext): boolean {

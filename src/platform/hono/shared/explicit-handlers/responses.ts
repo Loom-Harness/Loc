@@ -39,9 +39,10 @@ import {
 import { pathParamZod } from "./request.js";
 import type { Handler } from "./shared.js";
 
-/** The principal a masked answer is redacted for, bound where the body runs. */
-export const maskBind = (masked: boolean): string[] =>
-  masked ? [`    const ${MASK_USER} = currentUser ?? null;`] : [];
+/** The principal an answer that depends on its caller is written for, bound where the
+ *  body runs. */
+export const maskBind = (asksCaller: boolean): string[] =>
+  asksCaller ? [`    const ${MASK_USER} = currentUser ?? null;`] : [];
 
 /** The workflow instance read a handler returns, if it returns one. */
 export function returnedInstanceRead(

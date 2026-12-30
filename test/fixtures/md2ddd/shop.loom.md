@@ -54,6 +54,7 @@ operation confirm() {
     status := Confirmed
     emit OrderConfirmed { order: id, at: now() }
 }
+operation cancel() when status == Draft { status := Cancelled }
 ```
 
 ##### `entity OrderLine`

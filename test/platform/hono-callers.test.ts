@@ -578,8 +578,13 @@ describe("the ambient functions and this module agree", async () => {
       };
       return {
         dispatch: async () => note(),
-        recordDurable: async (events: readonly { type: string }[]) => {
-          note();
+        // Stored with the origin it is handed, whatever frame it is written in.
+        recordDurable: async (
+          events: readonly { type: string }[],
+          _tx: unknown,
+          { tenant, causedBy, cause, sentFrom }: Loaded,
+        ) => {
+          into.push({ origin: { tenant, causedBy, cause, sentFrom } });
           return events.filter((e) => e.type !== "Kept");
         },
       };
@@ -588,7 +593,9 @@ describe("the ambient functions and this module agree", async () => {
     const leaf = async (): Promise<void> => {
       const today = listener(heard.today);
       const row = rowTenant ?? "";
-      const rest = await ambient.runInRowTenant(row, () => today.recordDurable(events));
+      const rest = await ambient.runInRowTenant(row, () =>
+        today.recordDurable(events, undefined, ambient.currentEventOrigin()),
+      );
       for (const _ of rest) await ambient.runInRowTenant(row, () => today.dispatch());
       const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
       await m.ambientWork(db, listener(heard.bridge)).transaction(async (work: Loaded) => {
@@ -624,10 +631,12 @@ describe("the ambient functions and this module agree", async () => {
           { tenant, causedBy, cause, sentFrom },
         ]);
         // A frame opened for another tenant has a correlation id of its own.
-        const own = heard.today.map((h) => (h as { correlationId: string }).correlationId);
-        const got = heard.bridge.map((h) => (h as { correlationId: string }).correlationId);
+        const own = heard.today.slice(1).map((h) => (h as { correlationId: string }).correlationId);
+        const got = heard.bridge
+          .slice(1)
+          .map((h) => (h as { correlationId: string }).correlationId);
         if (new Set([...own, ...got]).size > 1) {
-          for (const h of [...heard.today, ...heard.bridge])
+          for (const h of [...heard.today.slice(1), ...heard.bridge.slice(1)])
             (h as { correlationId?: string }).correlationId = undefined;
         }
         expect(heard.bridge, `row of ${rowTenant ?? "no tenant"}`).toEqual(heard.today);

@@ -48,6 +48,7 @@ import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
 import * as decimal from "./messages/decimal.js";
+import * as defaults from "./messages/default.js";
 import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
@@ -90,6 +91,7 @@ import * as workflow from "./messages/workflow.js";
  *  in `test/system/diagnostic-catalog.test.ts` both read this list. */
 export const MESSAGE_FAMILIES = {
   core,
+  default: defaults,
   e2e,
   behavior,
   match,
@@ -138,6 +140,7 @@ export const MESSAGE_FAMILIES = {
 
 export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
+  ...defaults.messages,
   ...e2e.messages,
   ...behavior.messages,
   ...match.messages,

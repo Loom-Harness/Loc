@@ -681,7 +681,7 @@ const sessionUser = (claims: UserClaims): string => encodeURIComponent([${sessio
 const LINK_ROUTE_PATHS: readonly RegExp[] = [${links.map(linkPattern).join(", ")}];
 
 function linkTenant(c: Context): string | undefined {
-  if (c.req.method !== "GET" || !LINK_ROUTE_PATHS.some((r) => r.test(c.req.path))) return undefined;
+  if ((c.req.method !== "GET" && c.req.method !== "HEAD") || !LINK_ROUTE_PATHS.some((r) => r.test(c.req.path))) return undefined;
   return c.req.query(${JSON.stringify(LINK_TENANT_PARAM)});
 }
 
@@ -2735,14 +2735,9 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "  return event;",
     "}",
     "",
-    "/** The origin `event` was raised with, else the ambient frame's. */",
-    "export function raisedOrigin(event: object): EventOrigin | null {",
-    "  return raisedIn.has(event) ? (raisedIn.get(event) ?? null) : currentEventOrigin();",
-    "}",
-    "",
-    "/** Run `fn` (the dispatch of `event`) in the frame `event` was raised in. */",
-    "export function runAsRaised<T>(event: object, fn: () => Promise<T>): Promise<T> {",
-    "  return raisedIn.has(event) ? runAsEventOrigin(raisedIn.get(event), fn) : fn();",
+    "/** The origin `event` was tagged with, else `origin`, that of the work it is raised on. */",
+    "export function raisedOrigin(event: object, origin: EventOrigin | null): EventOrigin | null {",
+    "  return raisedIn.has(event) ? (raisedIn.get(event) ?? null) : origin;",
     "}",
   ];
 }

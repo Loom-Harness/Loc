@@ -3,6 +3,7 @@
 // only how a node/Hono emitter interpolates a runtime subject into them, so
 // every node site renders the same sentence the same way.
 
+import { linksFile } from "../../ir/plan/file-links.js";
 import { holdsLong } from "../../ir/plan/long-widening.js";
 import { echoedParams } from "../../ir/plan/mask-points.js";
 import type {
@@ -66,10 +67,12 @@ export function refusalWith(
 
 /** Whether a rule of `agg` answers a value some callers may not read, so that whoever
  *  runs one of its acts says who is asking. */
-export function refusalsAskViewer(agg: AggregateIR): boolean {
+export function refusalsAskViewer(agg: AggregateIR, ctx: BoundedContextIR): boolean {
   const asks = (rule: Rule, owner: Owner): boolean =>
     domainFloorCode(rule.message) !== undefined &&
-    echoedParams(rule, owner).some((p) => p.seenWhen !== undefined);
+    echoedParams(rule, owner).some(
+      (p) => p.seenWhen !== undefined || (p.ref.type !== undefined && linksFile(p.ref.type, ctx)),
+    );
   return [agg, ...agg.parts].some((owner) => {
     const bodies = [
       ...owner.operations.map((o) => o.statements),
@@ -98,15 +101,20 @@ export function tsRuleParams(
   render: (e: ExprIR) => string,
   owner: Parameters<typeof echoedParams>[1],
   ctx: BoundedContextIR,
+  /** The principal a refusal goes to, where the body that throws it has one. */
+  caller?: string,
 ): RefusalParams | undefined {
   const refs = echoedParams(rule, owner);
   if (refs.length === 0) return undefined;
   let guarded = false;
   const entries = refs.flatMap(({ name, ref, seenWhen }) => {
-    const value = problemValue(render(ref), ref.type, ctx);
+    const value = problemValue(render(ref), ref.type, ctx, caller ?? VIEWER);
     if (value === undefined) return [];
     const entry = tsEntry(name, value);
-    if (!seenWhen) return [entry];
+    if (!seenWhen) {
+      if (caller === undefined && ref.type && linksFile(ref.type, ctx)) guarded = true;
+      return [entry];
+    }
     guarded = true;
     const holds = renderModuleExpr(seenWhen, { thisName: "this", principalExpr: VIEWER });
     return [`...(${VIEWER} !== null && (${holds}) ? { ${entry} } : {})`];
@@ -116,20 +124,22 @@ export function tsRuleParams(
 
 /** `expr`, a value a rule read, as a refusal's `params` carries it: the types
  *  whose domain form is not a plain value go through the serializer's own
- *  encoder.  A `json` value has no type to hold it to, so it is left out. */
+ *  encoder.  `to` is who a file's address is written for.  A
+ *  `json` value has no type to hold it to, so it is left out. */
 function problemValue(
   expr: string,
   t: TypeIR | undefined,
   ctx: BoundedContextIR,
+  to: string,
 ): string | undefined {
   if (t === undefined) return expr;
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind === "valueobject" || (inner.kind === "array" && holdsLong(inner)))
-    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional", to);
   if (inner.kind !== "primitive") return expr;
   if (inner.name === "json") return undefined;
   if (["datetime", "money", "File", "long"].includes(inner.name))
-    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional", to);
   return expr;
 }
 

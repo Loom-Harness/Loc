@@ -5,6 +5,7 @@
 // a delivery that waits for a slow or hanging service holds its own lane, and at most
 // `atOnce` lanes for all deliveries to its destination: the others go on.  A lane that
 // comes free picks again at once; the poll finds what was stored meanwhile.
+import { loggedText } from "~/platform/obs/quiet";
 
 /** The relay's defaults. */
 export const RELAY = {
@@ -21,6 +22,9 @@ export const RELAY = {
   maxAttempts: 12,
   retryMs: 1_000,
   maxRetryMs: 900_000,
+  /** How long a row that this version of the app does not deliver is left to another
+   *  version beside it, before it parks. */
+  undeliveredMs: 3_600_000,
 } as const;
 
 /** The delay after `count` consecutive failures of the relay itself, or of a
@@ -43,7 +47,7 @@ const FAILURE_TEXT = 2_000;
 export function failureText(error: unknown): string {
   let text: string;
   try {
-    text = String(error instanceof Error ? error.message : error);
+    text = loggedText(error);
   } catch {
     text = "a value that is no text was thrown";
   }

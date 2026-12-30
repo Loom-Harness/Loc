@@ -85,6 +85,7 @@ import {
 } from "../saved-version.js";
 import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
 import {
   heldRowClassOf,
@@ -1085,9 +1086,10 @@ export function renderMikroRepository(
 
 /** The `save` of a built-in over a runtime table: it writes no fields.  It
  *  applies the runtime effect the operation asked for (`BuiltinOperation.effect`)
- *  to the one row it loaded, within the entity's row filter — so a row that
- *  stopped being this aggregate's (a dead letter another caller already
- *  retried) is left alone. */
+ *  to the one row it loaded, within the entity's row filter.  A row that stopped being
+ *  this aggregate's since it was loaded (a dead letter another caller retried meanwhile)
+ *  is left alone, and the caller hears that it is not there, as one who asks a moment
+ *  later does. */
 function mikroBuiltinSaveLines(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -1106,15 +1108,17 @@ function mikroBuiltinSaveLines(
             .join(", ")} })`;
     return [
       `    ${i === 0 ? "" : "} else "}if (effect === ${JSON.stringify(op.name)}) {`,
-      `      await em.${stmt};`,
+      `      done = await em.${stmt};`,
     ];
   });
   return [
     saveOpening(agg, ctx),
     `    const effect = aggregate.pullRuntimeEffect();`,
     ...queryLines([
+      `    let done: number | undefined;`,
       ...arms.flat(),
       `    }`,
+      `    if (done === 0) ${tsNotFoundThrow(agg.name, "aggregate.id")}`,
       `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,
     ]),
     `  }`,

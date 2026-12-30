@@ -19,6 +19,7 @@ import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import { letterRows } from "../../../ir/plan/letter-events.js";
 import { CLAUSE_COLUMN, CLAUSE_PROP, type PartKeys, partKeys } from "../../../ir/plan/part-keys.js";
 import {
   elementColumns,
@@ -43,7 +44,6 @@ import type {
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
 import { columnNamed, columnOf, valueColumn } from "../../../ir/util/column-name.js";
-import { eventKey } from "../../../ir/util/event-key.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
   discriminatorValue,
@@ -90,7 +90,7 @@ import {
   tphConcreteAggregates,
 } from "./mikroorm-schema-filters.js";
 import { camelizeSnake } from "./schema.js";
-import { storedEventReader } from "./stored-event.js";
+import { type LetterHolder, storedEventReader } from "./stored-event.js";
 
 /** A class of the ORM's core package. */
 const mikroCore = (name: string): string => ref(tsNamed("@mikro-orm/core", name));
@@ -919,18 +919,19 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
 /** The Row of a built-in aggregate over the outbox (`runtimeTableStore`): its
  *  fields (and, under tenancy, its `tenantId`) over the columns of the runtime
  *  table its rows live in, plus the columns its operations set that no field
- *  reads.  `holder` is the context whose events the rows deliver:
+ *  reads.  `holder` is the context whose letters the rows are (`letterRows`):
  *  a default filter no `ignoring` names keeps the aggregate to the rows its
- *  descriptor marks present, of one of those events — on writes as on reads. */
+ *  descriptor marks present, of that context — on writes as on reads. */
 
 function builtinRowEntity(
   agg: EnrichedAggregateIR,
   store: NonNullable<ReturnType<typeof runtimeTableStore>>,
-  holder: Pick<EnrichedBoundedContextIR, "name" | "events">,
+  holder: LetterHolder,
   aggs: readonly EnrichedAggregateIR[],
   tables: SystemTables,
 ): { block: string; schemaName: string } {
   const descriptor = builtinDescriptor(agg.name);
+  const letters = letterRows(holder.name);
   const scalars: Record<Exclude<BuiltinField["type"], "enum">, CodecPrimitive> = {
     string: "string",
     int: "int",
@@ -944,12 +945,12 @@ function builtinRowEntity(
     });
     return {
       prop: f.name,
-      mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,
+      mikroType: f.storedEvent ? "jsonb" : scalar.mikro,
       tsType: scalar.ts,
       nullable: f.optional,
       primary: false,
       fieldName: f.column,
-      ...(f.hiddenKeys ? { readAs: storedEventReader(f.hiddenKeys, holder) } : {}),
+      ...(f.storedEvent ? { readAs: storedEventReader(holder) } : {}),
     };
   });
   const mapped = new Set(descriptor.fields.map((f) => f.column));
@@ -977,7 +978,7 @@ function builtinRowEntity(
         {
           name: ROWS_FILTER_NAME,
           base: [
-            `{ ${store.presentWhen}: { $ne: null }, ${store.eventField}: { $in: ${JSON.stringify(holder.events.map((e) => eventKey(holder.name, e.name)))} } }`,
+            `{ ${store.presentWhen}: { $ne: null }, $or: [{ ${store.eventField}: { $like: ${JSON.stringify(letters.type)} } }, { ${store.listenerField}: { $like: ${JSON.stringify(letters.destination)} } }] }`,
           ],
           guarded: [],
         },

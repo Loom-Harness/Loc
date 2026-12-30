@@ -126,6 +126,9 @@ export interface TsRenderContext {
    *  attribute (`requireCurrentUser().role`) rather than collapsing to the
    *  actor id. */
   principalExpr?: string;
+  /** Who recorded a row's snapshot, where the address of a file in it names their
+   *  tenant.  Unset in a body that has no caller. */
+  snapshotFor?: string;
   /** Text an operation-PARAMETER ref renders as, overriding the default bare
    *  parameter name.  A hoisted `requires` gate (op-gates.ts) is evaluated by
    *  the CALLER, where the operation's arguments are not yet bound to locals —
@@ -838,7 +841,7 @@ function renderCall(
   const fromOutside = ctx.thisName !== "this";
   if (e.stdlibSnapshot) {
     return e.stdlibSnapshot.fn === "snapshot"
-      ? `${receiverText(args[0]!)}.toSnapshot(${args[1] ?? ""})`
+      ? `${receiverText(args[0]!)}.toSnapshot(${ctx.snapshotFor ?? ""})`
       : renderChangesCall(args[0]!, args[1]!);
   }
   switch (e.callKind) {

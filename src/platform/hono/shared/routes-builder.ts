@@ -17,6 +17,7 @@ import {
   FILE_REF_ZOD,
   isNullishZod,
   nullishZod,
+  REQUEST_FILE_REF_ZOD,
   tsIntegerRange,
 } from "../../../generator/typescript/codec-spelling.js";
 import { historyReaderRef } from "../../../generator/typescript/emit/history-query.js";
@@ -806,7 +807,7 @@ const QUERY_PRIMITIVE: Record<WirePrimitive, string> = {
   // a driver error.
   guid: T.UuidString,
   json: T.JsonValue,
-  File: FILE_REF_ZOD,
+  File: REQUEST_FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
 };
@@ -825,7 +826,7 @@ export const BODY_PRIMITIVE: Record<WirePrimitive, string> = {
   date: BODY_DATE,
   guid: T.UuidString,
   json: T.JsonValue,
-  File: FILE_REF_ZOD,
+  File: REQUEST_FILE_REF_ZOD,
   // A request never carries the history entry record (`loom.audit-entry-position`).
   AuditEntry: "z.never()",
 };

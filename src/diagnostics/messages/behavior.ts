@@ -127,6 +127,13 @@ export const messages = {
     context: unknown;
   }) =>
     `'${p.name}' answers '${p.row}', an aggregate row of context '${p.home}', and '${p.context}' has no response record for it. Declare a 'response' record in '${p.context}' with the fields the answer needs, and return that.`,
+  "loom.handler-unreachable": (p: {
+    form: unknown;
+    handler: unknown;
+    record: unknown;
+    route: unknown;
+  }) =>
+    `${p.form} '${p.handler}' can never run: no api routes '${p.record}' and nothing sends it. Add '${p.route}' to an api, or remove the handler.`,
   "loom.handler-one-record": (p: {
     kind: unknown;
     name: unknown;

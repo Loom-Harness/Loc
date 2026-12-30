@@ -2,7 +2,7 @@
 subdomain Sales {
 context Sales has handlers {
 
-  enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+  enum OrderStatus { Draft, Confirmed }
 
   event OrderConfirmed {
     order: Order id,

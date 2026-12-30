@@ -1,6 +1,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import {
   declareLocals,
+  jsGlobal,
   type TsDeclaration,
   tsDeclSlot,
   tsImportSlot,
@@ -38,6 +39,7 @@ import {
   subscriptionOrdinal,
   workflowConsumerKey,
 } from "../../../ir/plan/index.js";
+import { eventsLoggedInFull } from "../../../ir/plan/mask-points.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
@@ -782,6 +784,7 @@ function emitSubscriptionHandlers(
       carriesOrigin ? (event) => !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys, ctx.events) : new Set(),
+      eventsLoggedInFull([ctx]).map((e) => e.name),
     ),
   );
   return out;
@@ -819,7 +822,7 @@ function emitDispatcherFactory(
    *  relayed delivery does: audit and history rows it writes name the system
    *  principal `causedBy` the caller, never the caller.  The dispatching
    *  frame of an event raised in another tenant is the tenant it was raised in
-   *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
+   *  (`platform/delivery.ts`), so the reactor runs there, with
    *  no user. */
   systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
@@ -829,6 +832,8 @@ function emitDispatcherFactory(
    *  own whose principal is the system principal with no tenant
    *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
+  /** The events a log line may hold every value of (`eventsLoggedInFull`). */
+  open: readonly string[] = [],
 ): string[] {
   const out: string[] = [];
   // Reactor failure isolation (H-28, workflow.md § "Reactor failures").  The
@@ -853,13 +858,24 @@ function emitDispatcherFactory(
   out.push(`  raise?: (self: ${TT.DomainEventDispatcher}) => ${TT.DomainEventDispatcher};`);
   out.push(`}`);
   out.push(``);
+  const guarded = [...byEvent.keys()].filter((e) => !open.includes(e)).sort();
+  if (guarded.length > 0) {
+    out.push(
+      `const GUARDED_EVENTS: ReadonlySet<string> = new ${jsGlobal("Set")}<string>(${JSON.stringify(guarded)});`,
+      ``,
+    );
+  }
   if (hasHandlers) {
     out.push(`async function runReactor(`);
     out.push(`  opts: InProcessDispatchOptions,`);
     out.push(`  handler: string,`);
     out.push(`  event: ${TT.Events}.DomainEvent,`);
-    out.push(`  run: () => Promise<void>,`);
+    out.push(`  ${guarded.length > 0 ? "react" : "run"}: () => Promise<void>,`);
     out.push(`): Promise<void> {`);
+    if (guarded.length > 0) {
+      out.push(`  // An event with a protected field: no log line holds the text of a failure.`);
+      out.push(`  const run = GUARDED_EVENTS.has(event.type) ? () => ${T.quietly}(react) : react;`);
+    }
     out.push(`  if (!opts.isolateReactorFailures) return run();`);
     out.push(`  try {`);
     out.push(`    await run();`);
@@ -868,7 +884,7 @@ function emitDispatcherFactory(
       `    const eventId = (event as { ${DELIVERY_ENVELOPE.eventIdKey}?: string }).${DELIVERY_ENVELOPE.eventIdKey} ?? ${T.randomUUID}();`,
     );
     out.push(
-      `    ${storeLog("reactorFailed", "handler, event_type: event.type, event_id: eventId, error: err instanceof Error ? err.message : String(err)")}`,
+      `    ${storeLog("reactorFailed", `handler, event_type: event.type, event_id: eventId, error: ${T.loggedText}(err)`)}`,
     );
     out.push(`  }`);
     out.push(`}`);

@@ -277,9 +277,15 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["requireCurrentUser", "currentEventOrigin", "raisedOrigin"],
+    names: ["requireCurrentUser", "currentEventOrigin"],
     only: ["ambientReader", "bridge"],
     why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
+  },
+  {
+    from: (module) => `~/${module}` === authModule("middleware"),
+    names: ["raisedOrigin"],
+    only: ["callers"],
+    why: "an event carries the origin `raisedBy` gave it (`Raised.origin`)",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),

@@ -6,6 +6,7 @@
 // method builders depend on these, never the other way around.
 
 import { sizeOf } from "../../ir/enrich/codec.js";
+import { letterEvents } from "../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
@@ -361,7 +362,11 @@ function shownPayload(
   ctx: BoundedContextIR,
   value: string,
 ): string {
-  if (storedEventField(agg) !== f.name || eventPayloadMasks(ctx).length === 0) return value;
+  if (
+    storedEventField(agg) !== f.name ||
+    eventPayloadMasks({ events: letterEvents(ctx) }).length === 0
+  )
+    return value;
   return `${T.payloadFor}(${value}, ${T.stampedBy}(${OWN_CALLER}).currentUser)`;
 }
 

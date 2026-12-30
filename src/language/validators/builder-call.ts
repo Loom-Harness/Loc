@@ -723,8 +723,8 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
               : diagMessage("loom.create-field-type#nullable", {
                   name: agg.name,
                   name2: name,
-                  expected: typeToString(expected),
-                  actual: typeToString(value),
+                  expected: typeToString(expected, value),
+                  actual: typeToString(value, expected),
                   src,
                 }),
             { node: entry.node, property: "value", code: "loom.create-field-type" },
@@ -743,8 +743,8 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
           diagMessage("loom.create-field-id-target#guid", {
             name: agg.name,
             name2: name,
-            expected: typeToString(expected),
-            actual: typeToString(typeOf(entry.value, env)),
+            expected: typeToString(expected, typeOf(entry.value, env)),
+            actual: typeToString(typeOf(entry.value, env), expected),
           }),
           { node: entry.node, property: "value", code: "loom.create-field-id-target" },
         );
@@ -769,8 +769,8 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
           diagMessage("loom.create-field-type#type", {
             name: agg.name,
             name2: name,
-            expected: typeToString(expected),
-            actual: typeToString(bad.type),
+            expected: typeToString(expected, bad.type),
+            actual: typeToString(bad.type, expected),
             branch: bad.branch,
           }),
           { node: entry.node, property: "value", code: "loom.create-field-type" },
@@ -802,8 +802,8 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
           diagMessage("loom.create-field-id-target", {
             name: agg.name,
             name2: name,
-            expected: typeToString(expected),
-            actual: typeToString(actual),
+            expected: typeToString(expected, actual),
+            actual: typeToString(actual, expected),
           }),
           { node: entry.node, property: "value", code: "loom.create-field-id-target" },
         );
@@ -823,8 +823,8 @@ export function checkFactoryCreateFieldTypes(model: Model, accept: ValidationAcc
           name: agg.name,
           name2: name,
           expFam: expFam === "num" ? "numeric" : expFam === "bool" ? "boolean" : "text",
-          expected: typeToString(expected),
-          actual: typeToString(actual),
+          expected: typeToString(expected, actual),
+          actual: typeToString(actual, expected),
         }),
         { node: entry.node, property: "value", code: "loom.create-field-type" },
       );

@@ -11,8 +11,9 @@
 //         return wire({ total: r.total.toFixed(…), at: … });
 //       }
 //
-//     It takes no principal: a record names no aggregate and no other record
-//     (the language refuses both), so nothing in it carries a mask.
+//     It takes the principal only where it links a file whose address names the
+//     caller's tenant (`ir/plan/file-links.ts`): a record names no aggregate and
+//     no other record (the language refuses both), so nothing in it carries a mask.
 //
 //   - `answerWire` spells the expression a route hands to `answer()` for a value
 //     of any type, over those functions and the kit's list / page / arm helpers.
@@ -21,6 +22,7 @@
 // a projection row, an audit entry) is spelled by the caller: only the caller
 // knows the principal it is answered to.
 
+import { fieldsLinkFile, linksFile } from "../../ir/plan/file-links.js";
 import { genericShape } from "../../ir/stdlib/generics.js";
 import { unionInstanceName, variantTag } from "../../ir/stdlib/unions.js";
 import {
@@ -42,7 +44,8 @@ import { provenancedEntries } from "../_payload/provenanced-wire.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { NODE_MODULES } from "./layout.js";
 import { renderModuleType } from "./render-module-expr.js";
-import { fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
+import { type AddressedTo, fileUrlExpr, wireProjectionValue } from "./repository-wire-builder.js";
+import { TT } from "./ts-symbols.js";
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
@@ -62,6 +65,8 @@ export interface AnswerEnv {
   readonly auditEntry: (expr: string) => string;
   /** The serializer's argument for a record whose reads are recorded, else "". */
   readonly servedArg?: (record: string) => string;
+  /** The principal the value is answered to. */
+  readonly caller: string;
 }
 
 /** `quoteWire`: the serializer of the record or value object `name`. */
@@ -81,15 +86,16 @@ const FILE_WIRE = "fileRefWire";
 /** The expression that answers `expr`, a value of type `t`: always a `Wire` or a
  *  scalar.  `expr` is evaluated more than once, so it is a name, not a call. */
 export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
+  const caller = linksFile(t, env.ctx) ? `, ${env.caller}` : "";
   const declared = (name: string): string =>
-    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr}${env.servedArg?.(name) ?? ""})`;
+    `${ref(tsNamed(env.module, recordWireName(name)))}(${expr}${caller}${env.servedArg?.(name) ?? ""})`;
   switch (t.kind) {
     case "primitive":
       switch (t.name) {
         case "json":
           return `${ref(tsNamed(env.module, JSON_WIRE))}(${expr})`;
         case "File":
-          return `${ref(tsNamed(env.module, FILE_WIRE))}(${expr})`;
+          return `${ref(tsNamed(env.module, FILE_WIRE))}(${expr}${caller})`;
         case "AuditEntry":
           return env.auditEntry(expr);
         case "bytes":
@@ -104,7 +110,7 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
         case "date":
         case "datetime":
         case "guid":
-          return wireProjectionValue(expr, t, env.ctx, false);
+          return wireProjectionValue(expr, t, env.ctx, false, env.caller);
         default: {
           const unreachable: never = t;
           return unreachable;
@@ -112,7 +118,7 @@ export function answerWire(t: TypeIR, expr: string, env: AnswerEnv): string {
       }
     case "id":
     case "enum":
-      return wireProjectionValue(expr, t, env.ctx, false);
+      return wireProjectionValue(expr, t, env.ctx, false, env.caller);
     case "valueobject":
       return declared(t.name);
     case "optional":
@@ -297,14 +303,15 @@ export function renderRecordWires(
             declared.arms.has(name)
               ? `{ ${recordMembers(forApiRead(findValueObjectInScope(ctx, name)?.fields ?? []), ctx).join("; ")} }`
               : wireType({ kind: "valueobject", name }, ctx),
-            wireProjectionValue("r", { kind: "valueobject", name }, ctx, false),
+            wireProjectionValue("r", { kind: "valueobject", name }, ctx, false, "currentUser"),
+            linksFile({ kind: "valueobject", name }, ctx),
           )
         : recordWireFunction(recordWireName(name), fields, ctx, undefined, servedOf(name)),
     );
   if (declared.file) {
     const file: TypeIR = { kind: "primitive", name: "File" };
     fns.push(
-      `export function ${FILE_WIRE}(r: ${renderModuleType(file)}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
+      `export function ${FILE_WIRE}(r: ${renderModuleType(file)}${linksFile(file, ctx) ? CALLER_PARAM : ""}) {\n  return ${kit("wire")}({ url: ${fileUrlExpr("r", ctx, "currentUser")}, key: r.key, contentType: r.contentType, size: r.size });\n}`,
     );
   }
   if (declared.json) {
@@ -322,9 +329,18 @@ export interface ServedLines {
   readonly lines: readonly string[];
 }
 
-function wireFunction(name: string, type: string, body: string, served?: ServedLines): string {
+/** What a serializer whose answer depends on the caller takes beside its row. */
+export const CALLER_PARAM = `, currentUser: ${TT.User} | null`;
+
+function wireFunction(
+  name: string,
+  type: string,
+  body: string,
+  asksCaller: boolean,
+  served?: ServedLines,
+): string {
   return [
-    `export function ${name}(r: ${type}${served?.param ?? ""}) {`,
+    `export function ${name}(r: ${type}${asksCaller ? CALLER_PARAM : ""}${served?.param ?? ""}) {`,
     ...(served?.lines ?? []),
     `  return ${kit("wire")}(${body});`,
     "}",
@@ -346,7 +362,8 @@ export function recordWireFunction(
   return wireFunction(
     name,
     type,
-    `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx)}`).join(", ")} }`,
+    `{ ${fields.map((f) => `${f.name}: ${memberWire(f, ctx, "currentUser")}`).join(", ")} }`,
+    fieldsLinkFile(fields, ctx),
     served,
   );
 }
@@ -389,9 +406,14 @@ export function wireType(t: TypeIR, ctx: BoundedContextIR): string {
 
 /** One record field's wire expression.  An absent field is `null`, as an
  *  aggregate's is. */
-export function memberWire(f: Member, ctx: BoundedContextIR, record = "r"): string {
+export function memberWire(
+  f: Member,
+  ctx: BoundedContextIR,
+  to: AddressedTo,
+  record = "r",
+): string {
   const at = `${record}.${f.name}`;
-  const value = fieldWire(present(f.type), at, ctx);
+  const value = fieldWire(present(f.type), at, ctx, to);
   return absent(f) ? `${at} == null ? null : ${value}` : value;
 }
 
@@ -403,19 +425,19 @@ export function present(t: TypeIR): TypeIR {
   return t.kind === "optional" ? t.inner : t;
 }
 
-function fieldWire(t: TypeIR, at: string, ctx: BoundedContextIR): string {
+function fieldWire(t: TypeIR, at: string, ctx: BoundedContextIR, to: AddressedTo): string {
   switch (t.kind) {
     case "optional":
-      return `(${at} == null ? null : ${fieldWire(t.inner, at, ctx)})`;
+      return `(${at} == null ? null : ${fieldWire(t.inner, at, ctx, to)})`;
     case "array":
-      return `${at}.map((e) => (${fieldWire(t.element, "e", ctx)}))`;
+      return `${at}.map((e) => (${fieldWire(t.element, "e", ctx, to)}))`;
     case "genericInstance":
       switch (t.ctor) {
         case "provenanced":
           // A record holds the carrier itself; only an entity keeps the value
           // and its lineage in two members.
           return `{ ${provenancedEntries(
-            fieldWire(t.arg, `${at}.${PROVENANCE_VALUE_FIELD}`, ctx),
+            fieldWire(t.arg, `${at}.${PROVENANCE_VALUE_FIELD}`, ctx, to),
             `${at}.${PROVENANCE_LINEAGE_FIELD}`,
           )
             .map(([k, v]) => `${k}: ${v}`)
@@ -430,11 +452,11 @@ function fieldWire(t: TypeIR, at: string, ctx: BoundedContextIR): string {
     case "valueobject":
       if (!findValueObjectInScope(ctx, t.name))
         throw new Error(`internal: no value object '${t.name}' in context '${ctx.name}'`);
-      return wireProjectionValue(at, t, ctx, false);
+      return wireProjectionValue(at, t, ctx, false, to);
     case "primitive":
     case "id":
     case "enum":
-      return wireProjectionValue(at, t, ctx, false);
+      return wireProjectionValue(at, t, ctx, false, to);
     case "entity":
     case "union":
     case "none":
