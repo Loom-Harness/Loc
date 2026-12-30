@@ -532,9 +532,10 @@ class Work<out Caller> extends Handed<Caller> {
   }
 
   /** Store `rows` with `save`, one at a time in the order of their ids, in one
-   *  transaction.  What each raises goes out in the order the rows are given: ids are
-   *  random, so events sent in id order would leave in a different order each time.  An
-   *  `undefined` is skipped, and a row given twice is stored once, with all it raised. */
+   *  transaction: the one already open, which a failure ends (`join`).  What each raises
+   *  goes out in the order the rows are given: ids are random, so events sent in id order
+   *  would leave in a different order each time.  An `undefined` is skipped, and a row given
+   *  twice is stored once, with all it raised. */
   async inIdOrder<Row extends { readonly id: unknown }>(
     rows: readonly (Row | undefined)[],
     save: (work: Work<Caller>, row: Row) => Promise<void>,
@@ -543,7 +544,7 @@ class Work<out Caller> extends Handed<Caller> {
     const byId = given
       .map((row) => ({ row, id: String(row.id) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    await this.transaction(async (work) => {
+    await this.join(async (work) => {
       const raised = new Map<Row, readonly Raised[]>();
       for (const { row } of byId) {
         const held: Raised[] = [];
@@ -625,9 +626,13 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    const same = new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
-    same.#caught = this.#caught;
-    return same;
+    return this.#asCaught(new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at));
+  }
+
+  /** `other`, held by the same code, which may catch what a body on it throws. */
+  #asCaught<Other>(other: Work<Other>): Work<Other> {
+    other.#caught = this.#caught;
+    return other;
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
@@ -644,7 +649,8 @@ class Work<out Caller> extends Handed<Caller> {
     if (this.#unit.database === name) return this;
     const at = this.#at;
     for (const u of standing(at))
-      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u, at);
+      if (u.database === name)
+        return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, u, at));
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = at.others.get(name);
@@ -652,7 +658,7 @@ class Work<out Caller> extends Handed<Caller> {
       there = unit(at.entry, name, db, undefined, at);
       at.others.set(name, there);
     }
-    return new Work(this.#connections, this.caller, this.#delivery, there);
+    return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, there));
   }
 
   /** Write a platform row that must stay when the request is rolled back.  It is
