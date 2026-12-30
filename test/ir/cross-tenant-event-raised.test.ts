@@ -131,3 +131,48 @@ describe("loom.cross-tenant-event-raised", () => {
     ).toEqual([expect.stringMatching(/^loom\.tenantless-tenant-work Directory\/onLater: /)]);
   });
 });
+
+// A shared context of a system with several tenancies: no event there can be a
+// tenant's, so the message names the place that may raise it.
+describe("loom.cross-tenant-event-raised in a context of no tenancy", () => {
+  const several = (handler: string, event = "event Loud { at: datetime }") => `
+system S {
+  user { id: string  clinicId: Clinic id?  labId: Lab id? }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Clinics { tenancy using Clinic
+    context ClinicDirectory has handlers { aggregate Clinic is optimisticallyConcurrent { name: string } } }
+  subdomain Labs { tenancy using Lab
+    context LabDirectory has handlers { aggregate Lab is optimisticallyConcurrent { name: string } } }
+  subdomain Reference { context Geo has handlers {
+    ${event}
+    aggregate Notice is optimisticallyConcurrent {
+      text: string  create(text: string) { text := text }  operation post() { emit Loud { at: now() } }
+    }
+    command Tell { n: Notice id }
+    commandHandler Tell(c: Tell) { ${handler} }
+  } }
+  api GeoApi has routes(of: Reference)
+  storage pg { type: postgres }
+  resource st { for: Geo, kind: state, use: pg }
+  deployable geo { platform: node, contexts: [Geo], resources: [st], serves: GeoApi, port: 4000, auth: required }
+}`;
+  const errors = async (source: string) => {
+    const parsed = await parseString(source);
+    expect(parsed.errors).toEqual([]);
+    return validateLoomModel(enrichLoomModel(lowerModel(parsed.model))).filter(
+      (d) => d.severity === "error",
+    );
+  };
+
+  it("names a shared aggregate's operation, which works, and not `tenantOwned`, which does not", async () => {
+    const found = await errors(several("emit Loud { at: now() }"));
+    expect(found.map((d) => `${d.code} ${d.source}`)).toEqual([
+      "loom.cross-tenant-event-raised Geo/Tell",
+    ]);
+    expect(found[0]!.message).toContain("raise 'Loud' in an operation of one, and call");
+    expect(found[0]!.message).not.toContain("tenantOwned");
+    expect(await errors(several("let n = Notice.get(c.n)  n.post()"))).toEqual([]);
+    const marked = several("", "event Loud is tenantOwned { at: datetime }");
+    expect((await errors(marked)).map((d) => d.code)).toEqual(["loom.tenancy-owned-unjoined"]);
+  });
+});

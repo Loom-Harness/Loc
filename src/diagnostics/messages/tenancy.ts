@@ -163,10 +163,18 @@ export const messages = {
     `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's tenant.`,
-  "loom.cross-tenant-event-raised#in-tenant": (p: { event: unknown; place: unknown }) =>
+  "loom.cross-tenant-event-raised#unjoined": (p: Record<"event" | "place" | "context", unknown>) =>
+    `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
+    `raised only by its timer, a shared aggregate, or a reaction to another shared event.  Context ` +
+    `'${p.context}' belongs to no tenancy, so every aggregate in it is shared: raise '${p.event}' in an ` +
+    `operation of one, and call that operation here.`,
+  // `joined`: the event's context belongs to a tenancy, so the event can be a tenant's.
+  "loom.cross-tenant-event-raised#in-tenant": (
+    p: Record<"event" | "place", unknown> & { joined: boolean },
+  ) =>
     `'${p.place}' raises the shared event '${p.event}' inside a \`with currentTenant = … { }\` block, where it ` +
-    `works for one tenant, and a shared event carries no tenant.  Raise it outside the block, or mark ` +
-    `it \`is tenantOwned\` to give it that tenant.`,
+    `works for one tenant, and a shared event carries no tenant.  Raise it outside the block` +
+    `${p.joined ? ", or mark it `is tenantOwned` to give it that tenant" : ""}.`,
   "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
     `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
@@ -541,6 +549,13 @@ export const messages = {
     `references the tenant-owned aggregate '${p.target}', so every tenant would see another tenant's ` +
     `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
     `tenant event), or reference the registry or other shared data instead.`,
+  "loom.tenancy-tenantless-ref#subtype": (
+    p: Record<"kind" | "owner" | "field" | "target" | "subtypes", unknown>,
+  ) =>
+    `The shared ${p.kind} '${p.owner}' is read by every tenant, but its field '${p.field}' ` +
+    `references '${p.target}', and a '${p.target}' can be a row of the tenant-owned ${p.subtypes}, so every ` +
+    `tenant would see another tenant's ids. Move the reference into tenant data (a \`tenantOwned\` ` +
+    `aggregate or a tenant event), or reference the registry or other shared data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts
@@ -549,13 +564,6 @@ export const messages = {
     `context '${p.ctx}' reads 'currentTenant', but deployable '${p.dep}' hosts it ` +
     `without 'auth: required' (and a 'user { … }' block) — the operating scope is resolved by ` +
     `the auth middleware's fail-closed 'x-tenant-context' switch gate, and a deployable with no ` +
-  "loom.tenancy-tenantless-ref#subtype": (
-    p: Record<"kind" | "owner" | "field" | "target" | "subtypes", unknown>,
-  ) =>
-    `The shared ${p.kind} '${p.owner}' is read by every tenant, but its field '${p.field}' ` +
-    `references '${p.target}', and a '${p.target}' can be a row of the tenant-owned ${p.subtypes}, so every ` +
-    `tenant would see another tenant's ids. Move the reference into tenant data (a \`tenantOwned\` ` +
-    `aggregate or a tenant event), or reference the registry or other shared data instead.`,
     `auth has no gate: the read would be an unvalidated caller-submitted value.  Add ` +
     `'auth: required' to '${p.dep}'.`,
   "loom.tenancy-registry-duplicate": (p: { registry: unknown; subdomains: unknown }) =>
