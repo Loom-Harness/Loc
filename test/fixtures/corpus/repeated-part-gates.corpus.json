@@ -1,0 +1,67 @@
+{
+  "title": "One part type contained more than once by a tenant's aggregate stored as tables: a part's operation, its gate and its mask hold on the clause it is called on, and another tenant reaches none of the parts",
+  "doc": "language-reference/03-domain-modeling",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The registry's derived routes are not the fixture's subject.",
+    "uncalled": {
+      "route:DELETE /api/orgs/{id}": "tenantRegistryRow",
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow",
+      "route:POST /api/orgs": "tenantRegistryRow",
+      "route:POST /api/orgs/{id}/update": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The two harness identities share the tenant, so the floor refuses neither; the fixture's own `test e2e` reads and writes as the other tenant, and prices a part as both roles.",
+    "create POST /api/jobs": "sharedTenancyIdentity",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "destroy DELETE /api/jobs/{id}": "sharedTenancyIdentity",
+    "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/jobs/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/jobs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/jobs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/clear_spare": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/fill": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/price_inner": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/price_spare": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/reword_all": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/reword_line": "sharedTenancyIdentity",
+    "explicitHandler POST /api/jobs/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/jobs": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/jobs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/clear_spare": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/fill": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/price_inner": "rowDataGate",
+    "operation POST /api/jobs/{id}/price_spare": "rowDataGate",
+    "operation POST /api/jobs/{id}/reword_all": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/reword_line": "sharedTenancyIdentity",
+    "operation POST /api/jobs/{id}/update": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 8,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder"
+    },
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

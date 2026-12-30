@@ -989,6 +989,51 @@ two changes the snapshot therefore records per concrete:
 - a concrete that is gone leaves rows no reader selects: declare the rename
   (`Giro -> Transfer`), or delete its rows in a `sql` step.
 
+### A rename one migration cannot make — `loom.migration-rename-unmade`
+
+The steps of one block happen at once, for a field, a `contains` clause and an
+entity part alike, and blocks run in the order they are declared. So a chain
+moves every value one step:
+
+```ddd
+migration "m" { Order.a -> b  Order.b -> c }
+```
+```sql
+ALTER TABLE "orders"."orders" RENAME COLUMN "b" TO "c";
+ALTER TABLE "orders"."orders" RENAME COLUMN "a" TO "b";
+```
+
+A declared step that cannot be carried out is refused, also under
+`--allow-destructive`: one whose new name still holds other values, and steps
+that trade names in a circle. Free a name first. Rename it to one nothing uses
+and record that alone, then add and record the other steps:
+
+```ddd
+migration "m1" { Job.quote -> tmp }                          // recorded first
+migration "m2" { Job.spare -> quote  Job.tmp -> spare }      // then this
+```
+
+Two plain columns of one type are the exception: one block that trades them
+changes their values places.
+
+### A `contains` clause that changes — `loom.migration-contained-rows`
+
+A part has one table however often it is contained: a key column per entity that
+contains it and, where one entity contains it twice, `contained_as` with the
+clause's name. The snapshot records the clauses, so the diff can say what the
+stored parts become:
+
+| Change | What the migration does |
+|---|---|
+| a second clause of the same part (`contains spare: Quote?` beside `quote`) | adds `contained_as`, filled with the clause there was |
+| a declared rename (`migration "…" { Job.spare -> reserve }`) | the clause's rows take the new name |
+| another entity contains the part too | adds its key column; the first one becomes optional |
+| a clause, or an owner, is gone | refused; `--allow-destructive` deletes its parts |
+
+A clause renamed without the declaration looks like one that is gone, and is
+refused for the same reason. A step names a clause of the aggregate; a clause
+of a part has no rename.
+
 ### A stored event changes only compatibly — `loom.migration-stored-event`
 
 The events an event-sourced aggregate or an `eventSourced` workflow folds are

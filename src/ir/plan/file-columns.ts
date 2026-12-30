@@ -22,7 +22,6 @@ import type {
   TypeIR,
 } from "../types/loom-ir.js";
 import { columnOf, ownerKeyColumn, valueColumn } from "../util/column-name.js";
-import { directParentName } from "../util/containment-parent.js";
 import { type FileHolderContext, holdsFiles, typeIsFile } from "../util/file-field.js";
 import { tableOwnerName } from "../util/inheritance.js";
 import { foreignValueObjects } from "../util/reachable-types.js";
@@ -36,6 +35,7 @@ import { workflowEmits } from "../util/walk.js";
 import { commandStarts } from "../util/workflow-command-route.js";
 import { eventLogTable, foldedEventNames, workflowStreamType } from "./event-log.js";
 import { foldTables } from "./fold-parts.js";
+import { partKeys } from "./part-keys.js";
 import { raisedBy } from "./row-ruled-events.js";
 import { voLeaves } from "./value-object-columns.js";
 
@@ -175,11 +175,17 @@ export interface FileTable {
   readonly schema: string | undefined;
   readonly files: readonly StoredFile[];
   /** How a row leads to its root: it is the root's own row, a stream entry, or
-   *  a child row of `parent` (an entity part, or the root) by the column `fk`. */
+   *  a child row, by one of `keys`: the column `fk` holds the id of a row of
+   *  `parent` (an entity part, or the root).  Of several exactly one is set. */
   readonly rows:
     | { readonly of: "root" }
     | { readonly of: "stream" }
-    | { readonly of: "parent"; readonly parent: string; readonly fk: string };
+    | { readonly of: "parent"; readonly keys: readonly FileRowKey[] };
+}
+
+export interface FileRowKey {
+  readonly parent: string;
+  readonly fk: string;
 }
 
 /** Whether an index keeps the lookup in `t` off a table scan.  The lookup asks
@@ -261,26 +267,28 @@ export function fileTables(
   };
   const child = (
     name: string,
-    parent: string,
-    fk: string,
+    keys: readonly FileRowKey[],
     files: readonly StoredFile[],
-  ): FileTable[] => some({ name, schema: ds?.schema, files, rows: { of: "parent", parent, fk } });
+  ): FileTable[] => some({ name, schema: ds?.schema, files, rows: { of: "parent", keys } });
   return [
     ...some({ ...root, files: columnsOf(agg.fields, ctx), rows: { of: "root" } }),
     ...agg.parts.flatMap((part) =>
-      child(
-        partTableName(part),
-        directParentName(agg, part.name, owner),
-        partParentKey(agg, part.name, ctx),
-        columnsOf(part.fields, ctx),
-      ),
+      child(partTableName(part), partRowKeys(agg, part.name, ctx), columnsOf(part.fields, ctx)),
     ),
     ...valueCollectionsFor(agg).flatMap((vc) =>
-      child(vc.childTable, owner, ownerKeyColumn(owner), element(agg.fields, vc.fieldName)),
+      child(
+        vc.childTable,
+        [{ parent: owner, fk: ownerKeyColumn(owner) }],
+        element(agg.fields, vc.fieldName),
+      ),
     ),
     ...agg.parts.flatMap((part) =>
       valueCollectionsFor(part).flatMap((vc) =>
-        child(vc.childTable, part.name, vc.parentFk, element(part.fields, vc.fieldName)),
+        child(
+          vc.childTable,
+          [{ parent: part.name, fk: vc.parentFk }],
+          element(part.fields, vc.fieldName),
+        ),
       ),
     ),
   ];
@@ -288,13 +296,16 @@ export function fileTables(
 
 const some = (t: FileTable): FileTable[] => (t.files.length > 0 ? [t] : []);
 
-/** The column of a part's table naming the row that contains it. */
-export function partParentKey(
+/** The columns of a part's table naming the row that contains it. */
+export function partRowKeys(
   agg: EnrichedAggregateIR,
   partName: string,
   ctx: EnrichedBoundedContextIR,
-): string {
-  return ownerKeyColumn(directParentName(agg, partName, tableOwnerName(agg, ctx.aggregates)));
+): FileRowKey[] {
+  return partKeys(agg, partName, tableOwnerName(agg, ctx.aggregates)).owners.map((o) => ({
+    parent: o.references,
+    fk: o.column,
+  }));
 }
 
 /** The `File`s of `fields` stored as columns of their own.  A value object is
