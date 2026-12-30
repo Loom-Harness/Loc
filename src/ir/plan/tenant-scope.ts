@@ -19,11 +19,13 @@ import type {
   BoundedContextIR,
   DomainServiceOperationIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
+import { type BodyContent, eachContextBody } from "../util/bodies.js";
 import type { HeardEvent } from "../util/event-key.js";
 import { homeOf } from "../util/home-of.js";
 import { tenancySlot } from "../util/row-scope.js";
@@ -37,6 +39,7 @@ import {
 } from "../util/tenant-stance.js";
 import {
   walkExprDeep,
+  walkExprStmtsDeep,
   walkStmtExprsDeep,
   walkStmtsDeep,
   walkWorkflowStmtChildren,
@@ -82,6 +85,51 @@ export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): Tenantle
   return out;
 }
 
+/** One `emit` of a body. */
+export interface BodyEmit {
+  readonly event: string;
+  /** The event is raised inside a `with currentTenant = … { … }` block. */
+  readonly scoped: boolean;
+}
+
+/** Every `emit` of a body at any depth, those in the block of a lambda
+ *  included. */
+export function emitsOf(content: BodyContent): BodyEmit[] {
+  const out: BodyEmit[] = [];
+  const domain =
+    (scoped: boolean) =>
+    (s: StmtIR): void => {
+      if (s.kind === "emit")
+        out.push({ event: s.eventName, scoped: scoped || s.inOrg !== undefined });
+    };
+  const workflow = (s: WorkflowStmtIR, scoped: boolean): void => {
+    if (s.kind === "emit") out.push({ event: s.eventName, scoped });
+    walkWorkflowStmtChildren(s, {
+      expr: (e) => walkExprStmtsDeep(e, domain(scoped)),
+      workflowStmt: (child) => workflow(child, scoped || s.kind === "with-tenant"),
+    });
+  };
+  switch (content.form) {
+    case "expr":
+      walkExprStmtsDeep(content.expr, domain(false));
+      break;
+    case "stmts":
+      for (const s of content.stmts) walkStmtsDeep(s, domain(false));
+      break;
+    case "workflow":
+      for (const s of content.stmts) workflow(s, false);
+      break;
+    // A test raises an event to drive the model; it is no part of the system.
+    case "test":
+      break;
+    default: {
+      const _exhaustive: never = content;
+      void _exhaustive;
+    }
+  }
+  return out;
+}
+
 /** Is the command `record` of `ctx`, sent with no tenant, free of tenant work?
  *  Its handler must touch shared aggregates only, raise shared events only
  *  (the operations it calls included), and send only such commands.  What the
@@ -101,21 +149,19 @@ export function sendIsTenantFree(
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (!agg || classifyTenantStance(agg, ctx.name, sys) !== "crossTenant") return false;
-    // Any operation may run: each raises shared events only.
+    // Any of its bodies may run: each raises shared events only.
     let free = true;
-    for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
-      for (const top of op.statements) {
-        walkStmtsDeep(top, (st) => {
-          if (st.kind === "emit" && !sharedEvent(st.eventName)) free = false;
-        });
-      }
-    }
+    eachContextBody(ctx, { test: "a test is no part of a send" }, (b) => {
+      if (b.aggregate === agg && !emitsOf(b).every((e) => sharedEvent(e.event))) free = false;
+    });
     return free;
   };
   let free = true;
   const need = (ok: boolean): void => {
     if (!ok) free = false;
   };
+  for (const e of emitsOf({ form: "workflow", stmts: sent.handler.statements }))
+    need(sharedEvent(e.event));
   for (const top of sent.handler.statements) {
     walkWorkflowStmtsDeep(top, (st) => {
       switch (st.kind) {
@@ -130,9 +176,6 @@ export function sendIsTenantFree(
           return;
         case "if-let":
           need(st.op === "bound" || sharedAggregate(st.aggName));
-          return;
-        case "emit":
-          need(sharedEvent(st.eventName));
           return;
         case "send":
           need(
@@ -157,6 +200,8 @@ export function sendIsTenantFree(
         case "variant-match":
         case "not-found":
         case "fail":
+        // Judged below, with those of a lambda.
+        case "emit":
           return;
         default: {
           const _exhaustive: never = st;

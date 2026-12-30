@@ -163,6 +163,10 @@ export const messages = {
     `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's tenant.`,
+  "loom.cross-tenant-event-raised#in-tenant": (p: { event: unknown; place: unknown }) =>
+    `'${p.place}' raises the shared event '${p.event}' inside a \`with currentTenant\` block, where it ` +
+    `works for one tenant, and a shared event carries no tenant.  Raise it outside the block, or mark ` +
+    `it \`is tenantOwned\` to give it that tenant.`,
   "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
     `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
