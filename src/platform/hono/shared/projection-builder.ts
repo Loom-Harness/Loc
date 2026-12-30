@@ -420,7 +420,7 @@ function emitProjectionTee(
   for (const p of projections) {
     for (const h of foldHandlers(p)) {
       const fn = `fold${eventIdent(h.event)}Into${N.type(p.name)}`;
-      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
+      const run = `await ${reacting}(on, inner, "fold ${h.event} into ${p.name}", origin, (work) => ${fn}(work, event as ${TT.Events}.${eventIdent(h.event)}))`;
       // A relayed delivery row names the one fold it is for: that fold runs
       // and its failure fails the row, which the relay retries and parks.
       const dest = (delivery.get(h.event) ?? []).find(

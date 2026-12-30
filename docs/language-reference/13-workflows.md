@@ -992,16 +992,16 @@ async function fulfillmentOnPaymentReceivedApply(work: Work<StoreCaller>, paid: 
 // `work` of its own: for the system, in the tenant the event was raised in
 export function createInProcessDispatcher(db: NodePgDatabase<typeof schema>): DomainEventDispatcher {
   const dispatcher: DomainEventDispatcher = {
-    async dispatch(event: Events.DomainEvent): Promise<void> {
+    async dispatch(event: Events.DomainEvent, origin: unknown): Promise<void> {
       switch (event.type) {
         case "PaymentReceived": {
-          await reacting(db, dispatcher, "PaymentReceived continues fulfillment", (work) => fulfillmentOnPaymentReceived(work, event));
-          await reacting(db, dispatcher, "PaymentReceived continues settlement", (work) => settlementOnPaymentReceived(work, event));
+          await reacting(db, dispatcher, "PaymentReceived continues fulfillment", origin, (work) => fulfillmentOnPaymentReceived(work, event));
+          await reacting(db, dispatcher, "PaymentReceived continues settlement", origin, (work) => settlementOnPaymentReceived(work, event));
           break;
         }
         case "OrderPlaced": {
-          await reacting(db, dispatcher, "OrderPlaced starts fulfillment", (work) => fulfillmentStartOrderPlaced(work, event));
-          await reacting(db, dispatcher, "OrderPlaced starts settlement", (work) => settlementStartOrderPlaced(work, event));
+          await reacting(db, dispatcher, "OrderPlaced starts fulfillment", origin, (work) => fulfillmentStartOrderPlaced(work, event));
+          await reacting(db, dispatcher, "OrderPlaced starts settlement", origin, (work) => settlementStartOrderPlaced(work, event));
           break;
         }
         default: break;

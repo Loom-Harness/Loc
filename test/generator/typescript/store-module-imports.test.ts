@@ -186,7 +186,7 @@ describe("the shrinking list of modules that ask the ambient frame", async () =>
   );
 
   it("is this long, and only gets shorter", () => {
-    expect(AMBIENT_READERS).toHaveLength(3);
+    expect(AMBIENT_READERS).toHaveLength(1);
   });
 
   it.each(AMBIENT_READERS.map((m) => [String(m.file), m] as const))("%s still asks it", (_, m) => {
