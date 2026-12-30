@@ -1,0 +1,52 @@
+{
+  "title": "a hand-written operation cannot give a row, or the event it raises, another tenant",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written body is under hatches/hand-written-tenant/node/.",
+  "apiCaller": {
+    "//": "The subject is a hand-written operation; the rest of the surface is other fixtures'.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/doc_shares/{id}": "getById",
+      "route:GET /api/heards/{id}": "getById",
+      "route:POST /api/heards": "create",
+      "route:GET /api/doc_shares": "autoFindAll"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here a hand-written operation is.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/docs": "sharedTenancyIdentity",
+    "getById GET /api/docs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/docs/{id}/tell": "sharedTenancyIdentity",
+    "find GET /api/docs": "sharedTenancyIdentity",
+    "create POST /api/doc_shares": "sharedTenancyIdentity",
+    "getById GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "find GET /api/doc_shares": "sharedTenancyIdentity",
+    "create POST /api/heards": "sharedTenancyIdentity",
+    "getById GET /api/heards/{id}": "sharedTenancyIdentity",
+    "find GET /api/heards": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/docs/{id}/tell": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/docs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/doc_shares": "sharedTenancyIdentity",
+    "explicitHandler GET /api/heards": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

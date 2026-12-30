@@ -1,0 +1,77 @@
+// A row stays with its tenant: a hand-written operation (under
+// `hatches/hand-written-tenant/node/`) that sets another one is refused when the row is
+// saved, so neither the row nor the event it raised reaches that tenant.  That holds for a
+// partner too, who may write the row through a share and names their own tenant.
+system HandWrittenTenant {
+  user { id: string  tenantId: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Work has handlers, multitenancy {
+      event Told { text: string }
+      aggregate Doc {
+        text: string
+        create(text: string) { text := text }
+        operation tell(to: string) extern { }
+      }
+      aggregate DocShare {
+        doc: Doc id
+        grantee: Directory.Org id
+        create(doc: Doc id, grantee: Directory.Org id) requires exists Doc for write as x where x.id == doc { doc := doc  grantee := grantee }
+      }
+      policy {
+        allow on DocShare as s where s.grantee == currentUser.tenantId
+        allow on Doc as d where exists DocShare as s where s.doc == d.id and s.tenant == d.tenant and s.grantee == currentUser.tenantId
+        allow write on Doc as d where exists DocShare as s where s.doc == d.id and s.tenant == d.tenant and s.grantee == currentUser.tenantId
+      }
+      aggregate Heard { text: string  create(text: string) { text := text } }
+      command Note { text: string }
+      commandHandler Note(cmd: Note) { let h = Heard.create(text: cmd.text) }
+      workflow hear { on(e: Told) { send Note { text: e.text } } }
+    }
+  }
+  api WorkApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource workState { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Work]
+    resources: [directoryState, workState]
+    serves: WorkApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a hand-written operation leaves a row in its tenant" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    let d = WorkApi.createDoc(text: "ours")
+    WorkApi.tellDoc(id: d.id, to: "own")
+    expect(WorkApi.listHeards().total).toBe(1)
+    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
+    expect(WorkApi.listDocs().total).toBe(1)
+    WorkApi.createDocShare(doc: d.id, grantee: "00000000-0000-4000-8000-0000000000b2")
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2" }
+    WorkApi.tellDoc(id: d.id, to: "own")
+    expect(WorkApi.tellDoc(id: d.id, to: "00000000-0000-4000-8000-0000000000b2")).toThrow(500)
+    expect(WorkApi.listHeards().total).toBe(0)
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
+    expect(WorkApi.getDocById(id: d.id).text).toBe("ours")
+    expect(WorkApi.listHeards().total).toBe(2)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Doc { plural: Docs }
+  term DocShare { plural: DocShares }
+  term Heard { plural: Heards }
+}

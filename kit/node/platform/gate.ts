@@ -103,12 +103,17 @@ const ownerOf = <Row extends object>(
     ? undefined
     : { tenant: () => row[field], takenIn: new Set([tenantOf(work)]), shared };
 
-/** Refuses a row of another tenant than the caller of `work` works in.  A caller without a
- *  tenant, such as the system in a timer's tick, is held to none. */
+/** Refuses a row of another tenant than the caller of `work` works in, and one that has
+ *  been given another tenant since it was loaded.  A caller without a tenant, such as the
+ *  system in a timer's tick, is held to the second alone. */
 function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: string): void {
+  if (owner === undefined) return;
   const here = tenantOf(work);
-  if (owner === undefined || here === null) return;
   const named = owner.tenant();
+  // The UPDATE leaves the column alone, but the row's events go where the row says it is.
+  if (passed !== "new" && owner.stored != null && named !== owner.stored)
+    throw new UngatedRow(`${what}: a row stays with its tenant, and this one was given another`);
+  if (here === null) return;
   const fresh = passed === "new" || named == null || named === "";
   // An id reads the same in either case.
   if (!fresh && String(named).toLowerCase() === here.toLowerCase()) return;
