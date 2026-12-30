@@ -112,8 +112,13 @@ const SPELLINGS: readonly Spelling[] = [
   },
   {
     code: "loom.removed-union-bar",
-    pattern: /\b(?:payload|command|query|response|error)\s+\w+\s*=[^{}=|]*(?<word>\|)/dg,
+    pattern: /\b(?:payload|command|query|response|error)\s+\w+\s*=[^{}=|]*(?<word>\|)(?!\|)/dg,
     message: () => diagMessage("loom.removed-union-bar", {}),
+  },
+  {
+    code: "loom.removed-operator-symbol",
+    pattern: /(?<word>&&|\|\||!(?!=))/dg,
+    message: (g) => diagMessage("loom.removed-operator-symbol", { symbol: g.word ?? "" }),
   },
   {
     code: "loom.removed-backfill-equals",

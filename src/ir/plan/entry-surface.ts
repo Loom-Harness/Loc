@@ -855,7 +855,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
     for (const op of mountedOperations(ctx)) {
       const agg = ctx.aggregates.find((a) => a.name === op.aggregate);
       http(op.kind, op.method, op.path, {
-        tenancy: agg && tenancyOn ? classifyTenantStance(agg, sys) : "none",
+        tenancy: agg && tenancyOn ? classifyTenantStance(agg, ctx.name, sys) : "none",
         gates: operationEntryGates(op, agg, ctx),
         owner: {
           context,
@@ -874,7 +874,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
       const repo = ctx.repositories.find((r) => r.aggregateName === agg.name);
       if (!repo?.historyFind || !mounted) continue;
       http("history", "get", `${API_BASE_PATH}/${aggregateSegment(agg.name)}/{id}/history`, {
-        tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
+        tenancy: tenancyOn ? classifyTenantStance(agg, ctx.name, sys) : "none",
         gates: ladderPredicates(findLadder(repo.historyFind)),
         owner: { context, aggregate: agg.name },
         rowScopes: aggregateRouteTargets(context, agg.name, "read"),
@@ -998,7 +998,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
             ? handler.statements.flatMap((s) => (s.kind === "requires" && s.readGateOf ? [s] : []))
             : [];
         http(action.kind, method, path, {
-          tenancy: tenancyOn ? classifyTenantStance(agg, sys) : "none",
+          tenancy: tenancyOn ? classifyTenantStance(agg, ctx.name, sys) : "none",
           gates: [...probeReadGates.map((g) => g.expr), ...operationEntryGates(ref, agg, ctx)],
           owner: {
             context: ctx.name,

@@ -3,6 +3,7 @@
 // `pages(of:)` and `home` write their pages through these.
 
 import { declaredShapeOf } from "../../../language/binding-layout.js";
+import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Api,
@@ -13,9 +14,9 @@ import {
   isProjection,
   isProperty,
   isRouteProp,
-  isSubdomain,
   type Projection,
 } from "../../../language/generated/ast.js";
+import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
 import { isMoneyTypeRef } from "../../../util/money-algebra.js";
 import { plural, snake, upperFirst } from "../../../util/naming.js";
@@ -121,9 +122,9 @@ function aggregateHasPagedFindAll(agg: Aggregate): boolean {
 
 /** Whether the subdomain's `tenancy using` block names `agg` the registry. */
 function isTenantRegistry(agg: Aggregate): boolean {
-  const subdomain = agg.$container.$container;
-  if (!isSubdomain(subdomain)) return false;
-  return subdomain.tenancies.some((t) => t.registry.$refText === agg.name);
+  return tenancyDecls(projectSystemMembers(agg)).some((t) =>
+    isBoundDecl(agg, boundDecl(t, "registry")),
+  );
 }
 
 /** `from` is the api the pages read through (`pages(of: [SalesApi])`): the list

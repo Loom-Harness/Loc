@@ -14,11 +14,11 @@
 // Every row the read returns that is not `Resolved` fails the gate at runtime
 // (409 Disallowed), so the sweep aborts on the first such row.  The author
 // almost always meant the read to select only rows the gate admits —
-// `criterion StaleResolved of Ticket = this.age > 30 && this.status ==
+// `criterion StaleResolved of Ticket = this.age > 30 and this.status ==
 // Resolved`.
 //
-// THE CHECK IS SYNTACTIC, AND ADVISORY.  Each top-level `&&` conjunct of the
-// gate must appear, structurally, among the `&&` conjuncts of the read's
+// THE CHECK IS SYNTACTIC, AND ADVISORY.  Each top-level `and` conjunct of the
+// gate must appear, structurally, among the `and` conjuncts of the read's
 // `where` (criterion body or declared retrieval predicate, as enrichment
 // materialises it).  That proves implication when it holds; when it does not,
 // the data may still happen to satisfy the gate, or the predicate may imply
@@ -44,7 +44,7 @@ import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-/** The top-level `&&` conjuncts of `e`, parentheses dropped. */
+/** The top-level `and` conjuncts of `e`, parentheses dropped. */
 function conjuncts(e: ExprIR): ExprIR[] {
   if (e.kind === "paren") return conjuncts(e.inner);
   if (e.kind === "binary" && e.op === "&&") return [...conjuncts(e.left), ...conjuncts(e.right)];

@@ -186,7 +186,7 @@ context Sales {
 ```
 ::: end
 
-The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read filter are woven in at lowering, so every generated read path — `findById`, `findManyByIds`, the paged `all` — gains the predicate and soft-deleted rows never surface:
+The capability's `isDeleted` / `deletedAt` fields and its `not this.isDeleted` read filter are woven in at lowering, so every generated read path — `findById`, `findManyByIds`, the paged `all` — gains the predicate and soft-deleted rows never surface:
 
 ::: tabs backend
 == node

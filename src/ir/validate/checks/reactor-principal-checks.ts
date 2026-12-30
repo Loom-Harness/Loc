@@ -15,7 +15,7 @@
 //      that reads `currentUser` and that no data lets the system principal
 //      pass, so the reactor 403s at runtime on every event.  The fix is a
 //      disjunct:
-//      `requires currentUser.isSystem || …`.  On the membership entry's
+//      `requires currentUser.isSystem or …`.  On the membership entry's
 //      erase-everywhere workflow it is the error
 //      `loom.tenant-membership-erase-gate`: the job would leave the person's
 //      rows in place, and nobody would hear of it.

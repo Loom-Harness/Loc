@@ -33,7 +33,7 @@ import { QUERY_PARAM, queryRecordName } from "./_handlers-shared.js";
  *   ↓ Shop gains
  *
  *   criterion DisclosuresOfOrder(row: string) of AuditEntry =
- *     targetType == "Order" && targetId == row && kind != change
+ *     targetType == "Order" and targetId == row and kind != change
  *   query ListOrderDisclosuresQuery { row: string }
  *   queryHandler ListOrderDisclosures(query: ListOrderDisclosuresQuery): AuditEntryResponse paged {
  *     let result = AuditEntry.all(DisclosuresOfOrder(query.row))
@@ -65,8 +65,8 @@ export default defineMacro({
     const match = (name: string, value: Expression) =>
       binaryExpr(nameRef(name), "==", value) as Expression;
     const body = binaryExpr(
-      binaryExpr(match("targetType", stringLit(agg.name)), "&&", match("targetId", nameRef(row))),
-      "&&",
+      binaryExpr(match("targetType", stringLit(agg.name)), "and", match("targetId", nameRef(row))),
+      "and",
       binaryExpr(nameRef("kind"), "!=", nameRef("change")),
     );
     return [

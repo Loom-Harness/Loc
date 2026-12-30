@@ -66,6 +66,7 @@ import {
   isEnumDecl,
   type Model,
 } from "./generated/ast.js";
+import type { BoundDecl } from "./tenancy-scope.js";
 import { setLibraryRegistry, tenantRegistryAt } from "./tenant-type.js";
 
 interface LibrarySpec {
@@ -164,7 +165,7 @@ interface Library {
   readonly ctx: BoundedContext;
 }
 
-/** The libraries built so far: a tenant-owned one per registry name, every other
+/** The libraries built so far: a tenant-owned one per registry, every other
  *  one once. */
 const builtLibraries = new Map<string, Library>();
 /** The library a built context belongs to. */
@@ -174,20 +175,22 @@ const libraryOf = new WeakMap<BoundedContext, Library>();
  *  bodies type against each other and nothing else.  The first use may come from
  *  inside a macro expansion; the declarations belong to no model, so they are
  *  built with no macro origin, or every later model would be traced to that call. */
-function library(spec: LibrarySpec, registry: string): Library {
-  const key = spec.tenantOwned ? `${spec.name} ${registry}` : spec.name;
+function library(spec: LibrarySpec, registry: BoundDecl | undefined): Library {
+  // A library stands in no context, so it names the registry with its own.
+  const named = registry ? `${registry.context}.${registry.name}` : "";
+  const key = spec.tenantOwned ? `${spec.name} ${named}` : spec.name;
   const known = builtLibraries.get(key);
   if (known) return known;
   const built = _withOrigin(undefined, (): Library => {
     const ctx = mkAst<BoundedContext>({
       $type: "BoundedContext",
       name: spec.name,
-      members: spec.members(registry) as BoundedContext["members"],
+      members: spec.members(named) as BoundedContext["members"],
     });
     const root = mkAst<Model>({ $type: "Model", members: [ctx] } as never);
     return { spec, ctx: wire(root).members[0] as BoundedContext };
   });
-  if (spec.tenantOwned) setLibraryRegistry(built.ctx, registry);
+  if (spec.tenantOwned && registry) setLibraryRegistry(built.ctx, registry);
   builtLibraries.set(key, built);
   libraryOf.set(built.ctx, built);
   return built;
@@ -208,7 +211,7 @@ function librariesSeenFrom(ctx: BoundedContext | undefined): readonly Library[] 
     usedLibraries.set(ctx, used);
   }
   if (used.length === 0) return [];
-  const registry = used.some((s) => s.tenantOwned) ? (tenantRegistryAt(ctx) ?? "") : "";
+  const registry = used.some((s) => s.tenantOwned) ? tenantRegistryAt(ctx) : undefined;
   return used.map((s) => library(s, registry));
 }
 

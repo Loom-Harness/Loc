@@ -29,6 +29,7 @@ import {
   type HiddenMember,
   labelOf,
   partMemberKey,
+  placedOwner,
 } from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
@@ -281,11 +282,22 @@ function selectScope(
 ): FlowScope {
   const contextOf = sourceContexts(p, host, contexts, sources);
   const self = p.query?.source ?? p.name;
+  const at = (owner: string): [FlowScope, string] => {
+    const placed = placedOwner(owner);
+    const home = placed && contexts.find((c) => c.name === placed.context);
+    const name = placed?.name ?? owner;
+    return [tagScope(home ?? contextOf(name)), name];
+  };
   return {
     unwaived: true,
-    memberLabel: (owner, member) =>
-      tagScope(contextOf(owner ?? self)).memberLabel(owner ?? self, member),
-    functionOf: (owner, name) => tagScope(contextOf(owner ?? self)).functionOf(owner ?? self, name),
+    memberLabel: (owner, member) => {
+      const [scope, name] = at(owner ?? self);
+      return scope.memberLabel(name, member);
+    },
+    functionOf: (owner, name) => {
+      const [scope, of] = at(owner ?? self);
+      return scope.functionOf(of, name);
+    },
   };
 }
 

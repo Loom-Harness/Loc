@@ -38,6 +38,10 @@ export const messages = {
     `declares ${p.registry}, and the claim moves to each deployable: \`tenant: user.${p.claim}\`.`,
   "loom.removed-union-bar": () =>
     "A union of payloads is spelled with `or`: write `payload Result = Ok or Failed`, not `Ok | Failed`.",
+  "loom.removed-operator-symbol": (p: { symbol: string }) =>
+    p.symbol === "!"
+      ? "`!` is spelled `not`: write `not order.closed`. `not` binds weaker than a comparison, so beside one it takes parentheses: `(not a) == b`."
+      : `\`${p.symbol}\` is spelled \`${p.symbol === "&&" ? "and" : "or"}\`.`,
   "loom.removed-repository": (p: { name: string }) =>
     `There is no \`repository\` declaration: an aggregate is read through its own name. Delete \`repository ${p.name} for …\` and write \`Order.get(id)\`, \`Order.all()\`, \`Order.getBy(code: c)\`.`,
   "loom.removed-valueobject": () => "`valueobject` is spelled `valueObject` (capital O).",

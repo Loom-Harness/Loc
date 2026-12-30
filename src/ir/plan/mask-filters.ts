@@ -16,7 +16,15 @@
 // (`projection-mask-reads.ts`).
 
 import { storedEventField } from "../../util/builtin-aggregates.js";
-import { hiddenMember, type Label, labelOf, NOBODY, revealsToNobody } from "../enrich/mask-flow.js";
+import {
+  bareOwner,
+  hiddenMember,
+  type Label,
+  labelOf,
+  NOBODY,
+  ownerName,
+  revealsToNobody,
+} from "../enrich/mask-flow.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -65,7 +73,7 @@ function sortedBy(agg: AggregateIR, term: SortTermIR, scope: MaskScope): [string
   const names = term.path.map((p) => p.name);
   for (const name of names.slice(0, -1)) {
     const type = scope.fieldOf(owner, name)?.type;
-    owner = scope.partOf(owner, name) ?? (type?.kind === "valueobject" ? type.name : owner);
+    owner = scope.partOf(owner, name) ?? (type?.kind === "valueobject" ? ownerName(type) : owner);
   }
   return [owner, names.at(-1) ?? ""];
 }
@@ -81,7 +89,7 @@ export function secretFilters(
   const inStoredEvent = new Set<string>();
   const columnLabel = (owner: string, member: string): Label => {
     const logs = homesOf(owner, ctx, contexts).filter((home) => {
-      const agg = home.aggregates.find((a) => a.name === owner);
+      const agg = home.aggregates.find((a) => a.name === bareOwner(owner));
       return agg !== undefined && storedEventField(agg) === member;
     });
     if (logs.length === 0) return own.memberLabel(owner, member);

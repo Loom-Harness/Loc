@@ -63,7 +63,7 @@ Legend: F = FITS, W = WORKAROUND, M = MISSING. "Status" notes are wire differenc
 | MeetingGuestsNumberIsAboveLimitRule | `precondition` on `addAttendee` | F | |
 | MeetingCannotBeChangedAfterStartRule | `when notStarted()` on the 9 operations upstream guards | F | 409. |
 | MeetingMustHaveAtLeastOneHostRule | `precondition` in `setAttendeeRole` (counts the hosts other than the one being demoted) | F | Placed where upstream checks it (`Meeting.cs:273`). See the defect under "Where Loom adds quality". |
-| MemberCannotBeAnAttendeeOfMeetingMoreThanOnceRule | `precondition` | F | Keeps upstream's `IsActiveAttendee` semantics (only `!decisionChanged`). |
+| MemberCannotBeAnAttendeeOfMeetingMoreThanOnceRule | `precondition` | F | Keeps upstream's `IsActiveAttendee` semantics (only `not decisionChanged`). |
 | MemberCannotBeMoreThanOnceOnMeetingWaitlistRule | `precondition` | F | |
 | MemberCannotBeNotAttendeeTwiceRule | `precondition` | F | |
 | MemberCannotHaveSetAttendeeRoleMoreThanOnceRule | `precondition` | F | The rule fits; the part update it guards is a workaround (below). |
@@ -175,7 +175,7 @@ What changed and why:
 - **Named policies** (`IsMe`, `IsSystem`, `IsGroupMember`, `IsGroupOrganizer`, `IsMemberOfMeetingGroup`, `IsOrganizerOfMeetingGroup`, `CommentingEnabled`, `PaysFor`, `Verifier`). Inline `exists MeetingGroupMember` expressions dropped from 13 to 6, all now inside policies. The gates read like upstream rule names.
 - **Nested-`exists` policies** removed the redundant `meetingGroup` fields from `MeetingComment` and `MeetingCommentingConfiguration`, and the check that callers pass a matching group. That check was a v1 bypass risk.
 - **`is auditable`** replaced hand-written `createDate` stamps. Created and updated timestamps and actors now come for free.
-- **`unique (group, member)` + `rejoin()` + `joinMeetingGroup` workflow** replaced the v1 `!exists` check-then-act on create, which was racy.
+- **`unique (group, member)` + `rejoin()` + `joinMeetingGroup` workflow** replaced the v1 `not exists` check-then-act on create, which was racy.
 - **`observe onCreate when …`** gives the comment/reply event split. `observe onDelete` emits `MeetingCommentUnliked` on like removal.
 - **Closed creation paths.** Creations that upstream runs only from reactions are closed to clients: `create { requires IsSystem() }`, or no declared `create`. In v1 the Administration proposal's create route was open to anyone.
 - **Payments expanded** from Payer + Subscription to the price list, two payment kinds, subscription and meeting-fee flows, five workflows, and the price-list rules. This growth accounts for the larger line count.

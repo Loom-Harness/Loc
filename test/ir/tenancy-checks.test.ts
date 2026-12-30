@@ -182,9 +182,11 @@ describe("the plan §1 worked example", () => {
   it("classifyTenantStance derives the four stances (derive-don't-stamp)", async () => {
     const ir = await buildLoomModel(WORKED_EXAMPLE);
     const sys = theSystem(ir);
-    const aggs = sys.subdomains[0]!.contexts.flatMap((c) => c.aggregates);
-    const stanceOf = (name: string) =>
-      classifyTenantStance(aggs.find((a) => a.name === name)!, sys);
+    const contexts = sys.subdomains[0]!.contexts;
+    const stanceOf = (name: string) => {
+      const home = contexts.find((c) => c.aggregates.some((a) => a.name === name))!;
+      return classifyTenantStance(home.aggregates.find((a) => a.name === name)!, home.name, sys);
+    };
     expect(stanceOf("Plan")).toBe("crossTenant");
     expect(stanceOf("Invoice")).toBe("tenantOwned");
     expect(stanceOf("Customer")).toBe("tenantOwned");

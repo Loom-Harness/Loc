@@ -22,18 +22,18 @@ d: merge-patch on POST /api/orgs/{id}/update :: the model exposes no invite rout
 d: reference on POST /api/doc_shares :: a gate is outside what the generator evaluates: currentUser.role == "admin" ; <exists>
 d: reference on POST /api/posts :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: reference on POST /api/posts/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: requires on GET /api/audit/trail :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/audit_entries/people :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/audit_entries/people/{id} :: no create operation for AuditEntry, so the gate cannot seed one
-d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
+d: requires on GET /api/me/memberships :: no claim values satisfy not (not currentUser.isSystem)
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/members/{id}/history :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
-d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
-d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/orgs/search :: no member of any role satisfies not (not currentUser.isSystem)
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not (not currentUser.isSystem)
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not (not currentUser.isSystem)
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/doc_shares :: a gate is outside what the generator evaluates: <exists> ; currentUser.role == "admin"
@@ -45,10 +45,10 @@ d: requires on POST /api/members/{id}/erase :: the model exposes no invite route
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members/{id}/rename :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: requires on POST /api/payslips/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on DELETE /api/docs/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: tenancy-floor on DELETE /api/payslips/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on DELETE /api/posts/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on DELETE /api/topics/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
@@ -79,7 +79,7 @@ d: tenancy-floor on POST /api/members/{id}/erase :: the model exposes no invite 
 d: tenancy-floor on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: tenancy-floor on POST /api/members/{id}/rename :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: tenancy-floor on POST /api/payslips :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/payslips/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/posts :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member

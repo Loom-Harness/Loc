@@ -8,22 +8,44 @@ How the rest of the pipeline sees an expression: the `ExprIR.kind` switch and **
 
 ## Precedence & associativity
 
-Standard C-family precedence, encoded as a rule cascade — lowest binds last. `Expression` itself is `Lambda | MatchExpr | TernaryExpr`, so a lambda or a `match` is a whole-expression form (an argument, a `derived` body), never a binary operand.
+Operator precedence is encoded as a rule cascade — lowest binds last. `Expression` itself is `Lambda | MatchExpr | TernaryExpr`, so a lambda or a `match` is a whole-expression form (an argument, a `derived` body), never a binary operand.
 
 ```
 Lambda / MatchExpr / TernaryExpr  x => …   match { … }   ?:   (lowest)
 CoalesceExpr  ??                        (right-associative)
-OrExpr        ||
-AndExpr       &&
+OrExpr        or
+AndExpr       and
+NotExpr       not                       (prefix)
 EqualityExpr  ==  !=
 ComparisonExpr <  <=  >  >=
 AdditiveExpr  +  -
 MultiplicativeExpr *  /  %
-UnaryExpr     !  -                      (prefix)
+UnaryExpr     -                         (prefix)
 PostfixExpr   .member  .member(...)  (...)  with { … }   (highest)
 ```
 
-`??` is its own band between the ternary and `||` (see [Null coalescing — `??`](#null-coalescing--)); `a ?? b ?? c` is `a ?? (b ?? c)`.
+`??` is its own band between the ternary and `or` (see [Null coalescing — `??`](#null-coalescing--)); `a ?? b ?? c` is `a ?? (b ?? c)`.
+
+`and`, `or` and `not` are words, so a rule reads as a sentence, and they are the only spelling: `&&`, `||` and `!` are refused with the word to write (`loom.removed-operator-symbol`). `not` binds weaker than a comparison and stronger than `and`: `not a == b` means `a != b`, and `not a and b` means `(not a) and b`. Negating one side of a comparison takes parentheses:
+
+```ddd
+aggregate Door is optimisticallyConcurrent {
+  locked: bool
+  alarm: bool
+  tries: int
+  derived calm: bool = not locked and tries < 3
+  derived fewTries: bool = not tries > 3
+  derived mismatch: bool = (not locked) == alarm
+}
+```
+
+```ts
+get calm(): boolean { return !this._locked && this._tries < 3; }
+get fewTries(): boolean { return !(this._tries > 3); }
+get mismatch(): boolean { return (!this._locked) === this._alarm; }
+```
+
+They cannot name a field, an operation or a parameter. The `or` of a union type (`Order or NotFound`) stands in a type, which an expression never follows, so the two never meet.
 
 Binary chains are flat in the AST (`head` + parallel `ops[]` / `rest[]`), not recursive — `a + b - c` is one `BinaryChain` node that lowering folds left-associatively into nested `binary` IR nodes. Parenthesise with `( … )` to override; the paren survives lowering as a `paren` node and re-emits verbatim.
 
@@ -285,7 +307,7 @@ The operators, `Money.zero` and the `Money` sum render on node. A frozen backend
 
 ## Comparison, logical & unary
 
-`< <= > >= == !=` and `&& || !` over comparable operands; prefix `!` (boolean) and `-` (negate).
+`< <= > >= == !=` and `and`, `or`, `not` over `bool` operands; prefix `-` (negate).
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
@@ -298,7 +320,7 @@ aggregate Order is optimisticallyConcurrent {
 ::: tabs backend
 == node
 ```ts
-// == / != become === / !== in TS; && passes through
+// == / != become === / !== in TS; `and` becomes &&
 get isBig(): boolean { return this._subtotal.gt(new Decimal("100.00")) && this._qty >= 5; }
 ```
 == dotnet
@@ -313,7 +335,7 @@ public boolean isBig() {
 ```
 == python
 ```python
-# && / || render as Python's and / or
+# `and` / `or` stay `and` / `or`
 @property
 def is_big(self) -> bool:
     return self._subtotal > Decimal("100.00") and self._qty >= 5
@@ -324,7 +346,7 @@ def is_big(self) -> bool:
 ```
 ::: end
 
-The leaf differences here: TS rewrites `==`→`===`, Python/Elixir spell `&&`→`and`, and non-money `==`/`>=` stay as native operators on every backend.
+The leaf differences here: TS rewrites `==`→`===`, the TypeScript, C# and Java backends spell `and`→`&&`, and non-money `==`/`>=` stay as native operators on every backend.
 
 An `X id` compares with an `X id`, and with a text literal that is a well-formed id. Any other text is `loom.compare-type-mismatch`: no id equals it, so the comparison would have one answer. Test for a missing id with `null`:
 
@@ -432,7 +454,7 @@ A **null test is the guard**. These narrow:
 |---|---|
 | `x != null ? … : …` | the then-branch |
 | `x == null ? … : …` | the else-branch (`null` may sit on either side) |
-| `x != null && …`, `x == null \|\| …` | the later operands |
+| `x != null and …`, `x == null or …` | the later operands |
 | `x ?? y` | `x` when present, else `y` |
 | `if`, `precondition`, early `return` / `fail` in a body | see [Null narrowing in a body](06-behavior-and-statements.md#null-narrowing-in-a-body) |
 
@@ -463,7 +485,7 @@ var t = Ticket.Create(requester: currentUser.CustomerId != null ? currentUser.Cu
 
 These do **not** narrow:
 
-- a negated test (`!(path == null)`);
+- a negated test (`not path == null`);
 - a `let` that copies the optional;
 - a use spelled differently from the test (`this.path != null ? path.trim() : ""`);
 - a ternary branch that calls an `operation`, or any member that is not a scalar intrinsic or a collection operation: it could change the tested field. A bare call of anything else changes nothing (a `function`, a value-object constructor, `minutes(n)`), so `limit != null ? t + minutes(limit) : null` narrows;
@@ -471,7 +493,7 @@ These do **not** narrow:
 
 ### Comparing a value that may be absent
 
-A comparison needs no guard. An equality is null-safe (both absent are equal, one absent is unequal). An ordering (`<` `<=` `>` `>=`) with an absent side is **false**, so `!(fee > money("5"))` is **true** when `fee` is absent. Write `fee == null || fee <= money("5")` when absent must mean something else. This holds for every optional number, text and instant on `node` and React. An invariant reads the same way: `invariant n <= 10` on an `int?` refuses a row without `n`, so write `n == null || n <= 10` when it may stay empty.
+A comparison needs no guard. An equality is null-safe (both absent are equal, one absent is unequal). An ordering (`<` `<=` `>` `>=`) with an absent side is **false**, so `not fee > money("5")` is **true** when `fee` is absent. Write `fee == null or fee <= money("5")` when absent must mean something else. This holds for every optional number, text and instant on `node` and React. An invariant reads the same way: `invariant n <= 10` on an `int?` refuses a row without `n`, so write `n == null or n <= 10` when it may stay empty.
 
 ```ddd
 fee: money?
@@ -491,7 +513,7 @@ return ((java.util.function.BiPredicate<java.math.BigDecimal, java.math.BigDecim
 
 ## Null coalescing — `??`
 
-`a ?? b` is `a` unless it is null, else `b`. It works wherever the ternary does, evaluates `a` once and `b` only when `a` is null, and narrows exactly as a null-test ternary does. It binds looser than `||` and tighter than `? :`, and is right-associative.
+`a ?? b` is `a` unless it is null, else `b`. It works wherever the ternary does, evaluates `a` once and `b` only when `a` is null, and narrows exactly as a null-test ternary does. It binds looser than `or` and tighter than `? :`, and is right-associative.
 
 ```ddd
 aggregate Task is optimisticallyConcurrent {

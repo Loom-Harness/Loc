@@ -170,7 +170,8 @@ export function firstUnknownColumnRef(
       // quantified row's (`s.x`) against its own aggregate.
       const outer = firstUnknownColumnRef(e.where, agg, ctx, opts);
       if (outer) return outer;
-      const quantified = ctx.aggregates.find((a) => a.name === e.aggregate);
+      const quantified =
+        e.context === undefined && ctx.aggregates.find((a) => a.name === e.aggregate);
       return quantified ? firstUnknownRowColumn(e.where, e.binding, quantified) : null;
     }
     case "action-ref":
@@ -394,7 +395,7 @@ const PREDICATE_COMPARE_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=
  *    - `<list parameter>.contains(this.<col>)` membership,
  *    - a bool-returning queryable intrinsic (`where this.path.startsWith(p)`),
  *    - an authorization / tenancy filter sentinel,
- *  combined with `&&` / `||` / `!` / parentheses.  Everything inside those
+ *  combined with `and` / `or` / `not` / parentheses.  Everything inside those
  *  leaves is still judged by `firstNonQueryableNode`. */
 export function firstNonQueryablePredicate(
   e: ExprIR,
@@ -508,7 +509,7 @@ function notAPredicate(inner: ExprIR): string {
   return (
     `${describePredicateLeaf(inner)} is not a predicate — a query filter must TEST a column ` +
     `(a comparison, a boolean column, a '.contains(...)' membership, or a combination of them ` +
-    `with '&&' / '||' / '!'), not evaluate to a value the database never sees`
+    `with 'and' / 'or' / 'not'), not evaluate to a value the database never sees`
   );
 }
 
@@ -834,7 +835,7 @@ export function firstNonQueryableNode(e: ExprIR): string | null {
         return (
           `collection op '.${e.member}' over the '${part}' part rows — a query reads the row's ` +
           `own columns, never its parts; model '${part}' as an aggregate that holds the owner's ` +
-          `id and test it with 'exists ${part} as x where x.<ownerId> == this.id && …'`
+          `id and test it with 'exists ${part} as x where x.<ownerId> == this.id and …'`
         );
       }
       return `collection op '.${e.member}'`;

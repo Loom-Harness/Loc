@@ -41,6 +41,7 @@ import type { RepoOp } from "../../util/repository-contract.js";
 import type {
   ApplyIR,
   DomainServiceOperationIR,
+  EntityDeclKind,
   ExprIR,
   FunctionIR,
   IfLetOp,
@@ -298,8 +299,34 @@ export interface SentFrom {
 export function entityNameOf(t: TypeIR | undefined): string | undefined {
   let cur = t;
   while (cur?.kind === "optional") cur = cur.inner;
-  return cur?.kind === "entity" ? cur.name : undefined;
+  return cur?.kind === "entity" ? ownerName(cur) : undefined;
 }
+
+/** How the scopes are asked for a record a type names: by its name, and with its
+ *  context where the type carries one (`Rooms.Badge`), since the asking context or a
+ *  third one may declare another of that name.  An event, a projection and a workflow
+ *  are known to a scope by the name alone. */
+export function ownerName(t: Extract<TypeIR, { kind: "entity" | "valueobject" }>): string {
+  const placed = t.kind === "valueobject" || !KNOWN_BARE.has(t.declKind);
+  return placed && t.context !== undefined ? `${t.context}.${t.name}` : t.name;
+}
+
+const KNOWN_BARE: ReadonlySet<EntityDeclKind> = new Set([
+  "event",
+  "projection",
+  "workflow",
+  "principal",
+  "synthetic",
+]);
+
+/** The context and the name of an owner that carries one. */
+export function placedOwner(owner: string): { context: string; name: string } | undefined {
+  const dot = owner.indexOf(".");
+  return dot < 0 ? undefined : { context: owner.slice(0, dot), name: owner.slice(dot + 1) };
+}
+
+/** `owner` as its own context names it. */
+export const bareOwner = (owner: string): string => placedOwner(owner)?.name ?? owner;
 
 /** Whether a value typed `t` may hold a part, which no scalar does. */
 function holdsRecord(t: TypeIR | undefined): boolean {
@@ -313,7 +340,7 @@ function holdsRecord(t: TypeIR | undefined): boolean {
 function holderNameOf(t: TypeIR | undefined): string | undefined {
   let cur = t;
   while (cur?.kind === "optional") cur = cur.inner;
-  return cur?.kind === "entity" || cur?.kind === "valueobject" ? cur.name : undefined;
+  return cur?.kind === "entity" || cur?.kind === "valueobject" ? ownerName(cur) : undefined;
 }
 
 export const withoutOrigin = (k: string, v: unknown): unknown => (k === "origin" ? undefined : v);
@@ -618,7 +645,7 @@ function contentTaken(e: ExprIR, f: Frame, outside = false): Label {
   while (t?.kind === "optional" || t?.kind === "array")
     t = t.kind === "optional" ? t.inner : t.element;
   return t?.kind === "entity" || (outside && t?.kind === "valueobject")
-    ? (f.body?.contentOf(t.name) ?? NONE)
+    ? (f.body?.contentOf(ownerName(t)) ?? NONE)
     : NONE;
 }
 
@@ -1097,7 +1124,7 @@ export function valueObjectName(t: TypeIR | undefined): string | undefined {
   let cur = t;
   while (cur?.kind === "optional" || cur?.kind === "array")
     cur = cur.kind === "optional" ? cur.inner : cur.element;
-  return cur?.kind === "valueobject" ? cur.name : undefined;
+  return cur?.kind === "valueobject" ? ownerName(cur) : undefined;
 }
 
 /** A member of `owner`, or of the body's own entity: what hides the field itself, and

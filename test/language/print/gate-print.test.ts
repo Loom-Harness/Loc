@@ -41,7 +41,7 @@ const CONDITIONS = [
   "open ? true : false",
   "match { open => true  else => false }",
   "fee == Fee { n: 1 }",
-  "!open || (fee ?? Fee { n: 1 }) == Fee { n: 2 }",
+  "not open or (fee ?? Fee { n: 1 }) == Fee { n: 2 }",
 ];
 
 interface Gate {
@@ -116,9 +116,9 @@ describe.each(Object.entries(GATES))("%s", (_name, gate) => {
   });
 
   it("prints a plain condition as it is", async () => {
-    const { model } = await parseString(gate.text("open && st != Shut"), { validate: false });
+    const { model } = await parseString(gate.text("open and st != Shut"), { validate: false });
     const slot = gate.at(model);
-    expect(slot.print()).toMatch(/(requires|when|if) open && st != Shut/);
+    expect(slot.print()).toMatch(/(requires|when|if) open and st != Shut/);
   });
 
   it("asks for the parentheses where the source leaves them out", async () => {

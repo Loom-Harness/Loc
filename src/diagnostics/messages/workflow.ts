@@ -354,7 +354,7 @@ export const messages = {
     binding: unknown;
   }) =>
     `${p.where} reads repository '${p.repoName}' where the read runs only on some paths — ` +
-    `inside a lambda, on the right of '&&' / '||' / '??', in a '?:' branch or in a 'match' arm. ` +
+    `inside a lambda, on the right of 'and' / 'or' / '??', in a '?:' branch or in a 'match' arm. ` +
     `A read inside an expression runs as a 'let' ahead of its statement, and moving this one ` +
     `there would run it where the source does not (a 'get' throws on a miss), so it is left ` +
     `unbound and every backend renders '${p.repoName}' as a bare name nothing binds. Bind the ` +

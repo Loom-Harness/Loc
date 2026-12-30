@@ -3,7 +3,7 @@
 //
 // Covers the two union surfaces (anonymous `A or B` in a type position; named
 // `payload Foo = A or B`), the postfix-binds-tighter-than-`or` precedence pin,
-// and the soft-keyword admission that keeps fields named `or` parsing.
+// and the soft-keyword admission that keeps fields named `option` parsing.
 
 import { describe, expect, it } from "vitest";
 import {
@@ -115,16 +115,13 @@ describe("unions — soft-keyword admission (P4)", () => {
     expect(parseRawOk(`context C { event E { option: int } }`)).toBe(true);
   });
 
-  it("keeps a leading field named `or` parsing", () => {
-    expect(parseRawOk(`context C { event E { or: string } }`)).toBe(true);
-  });
-
-  it("keeps a parameter named `or` parsing", () => {
+  it("refuses `or` as a name: it is an operator", () => {
+    expect(parseRawOk(`context C { event E { or: string } }`)).toBe(false);
     expect(
       parseRawOk(`context C {
         aggregate A { x: int  operation g(or: int) { x := or } }
       }`),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 
