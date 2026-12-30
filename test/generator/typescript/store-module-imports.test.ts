@@ -148,6 +148,19 @@ system Acme {
 language Domain { term Order { plural: Orders } }`;
 
 // What is left before a `with` block can stop opening the ambient frame.
+describe("an address a client may have written", () => {
+  it("is taken over by the wire form of an event alone, which every raise admits", () => {
+    const dirs = ["src/generator/typescript", "src/platform/hono"];
+    const takers = dirs
+      .flatMap((dir) => fs.readdirSync(dir, { recursive: true }).map((f) => `${dir}/${f}`))
+      .filter((f) => f.endsWith(".ts") && fs.readFileSync(f, "utf8").includes("ADMITTED_ADDRESS"));
+    expect(takers.sort()).toEqual([
+      "src/generator/typescript/event-wire.ts",
+      "src/generator/typescript/repository-wire-builder.ts",
+    ]);
+  });
+});
+
 describe("the shrinking list of modules that ask the ambient frame", async () => {
   const mikro = "node { persistence: mikroorm }";
   const apps = await Promise.all(

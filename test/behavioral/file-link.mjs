@@ -127,6 +127,23 @@ async function run(mod, source) {
         long.status === 422 && told && (await follow("ann", told.url)).status === 200,
         long,
       );
+      // Neither value was saved: the address must be the server's, for the one who asks.
+      const forged = { ...file, url: "https://elsewhere.example/login" };
+      const held = await call("ann", org, "POST", "/api/workflows/hold", { dossier, f: forged });
+      if (held.status >= 300) throw new Error(`hold in ${label}: ${JSON.stringify(held)}`);
+      for (const [what, answer] of [
+        ["sent", await call("ann", org, "POST", "/api/echo", { file: forged })],
+        ["held by a workflow", await call("ann", org, "GET", `/api/held/${dossier}`)],
+        ["of a workflow's instance", await call("ann", org, "GET", `/api/workflows/hold/instances/${dossier}`)],
+      ]) {
+        const files = filesIn(answer.body);
+        const followed = await Promise.all(files.map((f) => follow("ann", f.url)));
+        check(
+          `a file ${what} in ${label} is answered at the server's address, not the client's`,
+          files.length > 0 && followed.every((f) => f.url.startsWith("/") && f.status === 200),
+          { answer, followed },
+        );
+      }
       if (org === GLOBEX) {
         const refused = await follow("gil", read.body.attachment.url);
         check("someone who is no member of the tenant gets nothing at that address", refused.status === 403, refused);

@@ -37,7 +37,7 @@ import {
   type ServedLines,
 } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
-import { HELD_ADDRESS } from "../../../generator/typescript/repository-wire-builder.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
 import { fieldsLinkFile, linksFile, wireAsksCaller } from "../../../ir/plan/file-links.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";
@@ -435,7 +435,12 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
     const { status } = errorVariantResponse(tag, ctx.errorStatusOverrides);
     const { type, title, detail } = errorVariantResponse(tag);
     const declared = ctx.payloads.find((p) => p.name === tag && p.kind === "error")?.fields ?? [];
-    const encoded = new Map(declared.map((f) => [f.name, memberWire(f, ctx, HELD_ADDRESS, v)]));
+    const encoded = new Map(
+      declared.map((f) => [
+        f.name,
+        memberWire(f, ctx, `${T.requestWork}(__c).caller.user ?? null`, v),
+      ]),
+    );
     const members = [
       `type: ${JSON.stringify(type)}`,
       `title: ${JSON.stringify(title)}`,

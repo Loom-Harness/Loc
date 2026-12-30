@@ -7,7 +7,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { eventIdent } from "../../ir/util/view-names.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { barrel } from "./layout.js";
-import { HELD_ADDRESS, wireProjectionValue } from "./repository-wire-builder.js";
+import { ADMITTED_ADDRESS, wireProjectionValue } from "./repository-wire-builder.js";
 
 /** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
  *  a `datetime`, a `money` or a `long`, at any depth. */
@@ -60,7 +60,7 @@ function frameValue(
 ): string {
   if (t.kind === "optional") return frameValue(expr, t.inner, true, ctx);
   const rec = t.kind === "entity" ? recordFields(t.name, ctx) : [];
-  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional, HELD_ADDRESS);
+  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional, ADMITTED_ADDRESS);
   const fields = rec.map(
     (f) => `${f.name}: ${frameValue(`${expr}.${f.name}`, f.type, !!f.optional, ctx)}`,
   );

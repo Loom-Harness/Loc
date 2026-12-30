@@ -63,6 +63,26 @@ system FileLink {
         create(e: Shown) by e.dossier { file := e.file }
       }
 
+      // The state of a workflow and a query's own input go through no save, so they hold
+      // whatever address the client sent.
+      workflow Hold {
+        dossier: Dossier id
+        copy: File
+        create(dossier: Dossier id, f: File) { copy := f }
+      }
+      error Refused { why: string  file: File? }
+      command Echo { file: File }
+      commandHandler Echo(cmd: Echo): int or Refused {
+        if cmd.file != null { fail Refused { why: "echo", file: cmd.file } }
+        return 1
+      }
+      query HeldBy { dossier: Dossier id }
+      queryHandler HeldBy(q: HeldBy): int or Refused {
+        let h = Hold.instance(q.dossier)
+        if h.copy != null { fail Refused { why: "held", file: h.copy } }
+        return 1
+      }
+
       response CoverResponse { title: string  cover: File?  scan: Scan? }
       query CoverOf { dossier: Dossier id }
       queryHandler CoverOf(q: CoverOf): CoverResponse {
@@ -86,6 +106,8 @@ system FileLink {
   }
   api BooksApi has routes(of: Core) {
     route GET "/dossiers/{dossier}/cover" send Books.CoverOf
+    route POST "/echo" send Books.Echo
+    route GET "/held/{dossier}" send Books.HeldBy
   }
   storage primary { type: postgres }
   storage disk { type: localDisk }
@@ -114,6 +136,7 @@ language Domain {
   term Led { plural: Leds }
   term Shelf { plural: Shelves }
   term Covers { plural: Covers }
+  term Hold { plural: Holds }
   term Tracker { plural: Trackers }
   term Member { plural: Members }
   term MemberErasure { plural: MemberErasures }
