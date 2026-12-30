@@ -354,14 +354,17 @@ system Caught {
       commandHandler PayBoth(c: PayBoth) { let x = Purse.get(c.a)  let y = Purse.get(c.b)  x.put(1)  y.put(1) }
       command PayOne { a: Purse id  b: Purse id }
       commandHandler PayOne(c: PayOne): int extern;
+      aggregate Box has crud { bal: int  operation put(n: int) { bal := bal + n } }
+      command Overlap { box: Box id }
+      commandHandler Overlap(c: Overlap): int extern;
     }
   }
-  api A has routes(of: S) { route POST "/pay-both" send Store.PayBoth  route POST "/pay-one" send Store.PayOne }
+  api A has routes(of: S) { route POST "/pay-both" send Store.PayBoth  route POST "/pay-one" send Store.PayOne  route POST "/overlap" send Store.Overlap }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
 }
-language Domain { term Purse { plural: Purses } term Note { plural: Notes } }
+language Domain { term Purse { plural: Purses } term Note { plural: Notes } term Box { plural: Boxes } }
 `;
 
 /** Saves both and catches the failure.  Saves the first one alone: as it is, and loaded again.
@@ -381,8 +384,26 @@ export async function payOneImpl(request: PayOneRequest, ctx: PayOneCtx): Promis
 }
 `;
 
+/** Reads a row while it is saved, and changes what the read answers. */
+const OVERLAP = `
+import type { OverlapCtx, OverlapRequest, OverlapResult } from "./overlap-handler-contract";
+import { putBox } from "./box.gates";
+export async function overlapImpl(request: OverlapRequest, ctx: OverlapCtx): Promise<OverlapResult> {
+  const { boxes } = ctx.repositories;
+  const x = await putBox(ctx.work, await boxes.getById(request.box), 5);
+  const [read] = await Promise.all([boxes.getById(request.box), boxes.save(x)]);
+  await boxes.save(await putBox(ctx.work, read, 3));
+  return 1;
+}
+`;
+
+const HATCHES = { "pay-one": PAY_ONE, overlap: OVERLAP };
+const writeHatches = (dir) => {
+  for (const [name, text] of Object.entries(HATCHES)) writeFileSync(join(dir, `store/${name}-handler-impl.ts`), text);
+};
+
 export const checkCaught = (databaseUrl, persistence) =>
-  booted(databaseUrl, persistence, CAUGHT, { dir: "d", name: "save_caught", write: (dir) => writeFileSync(join(dir, "store/pay-one-handler-impl.ts"), PAY_ONE) }, async ({ url, post, check, log }) => {
+  booted(databaseUrl, persistence, CAUGHT, { dir: "d", name: "save_caught", write: writeHatches }, async ({ url, post, check, log }) => {
     const purse = async (name) => idOf(await post("/purses", { name, bal: 0 }));
     // The first one has the lower id, so it is stored before the second one fails.
     const [a, b] = [await purse("good"), await purse("bad")];
@@ -401,6 +422,16 @@ export const checkCaught = (databaseUrl, persistence) =>
       "caught: a row whose save was undone with the other one's is loaded again, and stored once with its event",
       answer.status < 300 && JSON.parse(answer.body) === 1 && stored === "bad 0 v1, good 5 v2" && n === 1,
       { answer, stored, notes: n, log: log() },
+    );
+
+    // Drizzle's by-id read of a table opens a body of its own, so it is refused instead.
+    const box = idOf(await post("/boxes", { bal: 0 }));
+    const overlap = await post("/overlap", { box });
+    const [{ bal }] = await query(url, "select bal from store.boxes");
+    check(
+      "caught: a row read while it is saved keeps the change of that save",
+      persistence === "mikroorm" ? overlap.status < 300 && bal === 8 : overlap.status === 500 && bal === 0,
+      { overlap, bal, log: log() },
     );
   });
 

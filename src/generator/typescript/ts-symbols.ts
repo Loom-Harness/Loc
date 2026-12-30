@@ -325,6 +325,7 @@ const TS_SYM = {
   admitted: tsNamed(NODE_MODULES.gate, "admitted"),
   readingAside: tsNamed(NODE_MODULES.gate, "readingAside"),
   saved: tsNamed(NODE_MODULES.gate, "saved"),
+  removed: tsNamed(NODE_MODULES.gate, "removed"),
   asLoaded: tsNamed(NODE_MODULES.gate, "asLoaded"),
   loadedTenant: tsNamed(NODE_MODULES.gate, "loadedTenant"),
   LostRow: tsNamed(NODE_MODULES.gate, "LostRow"),
