@@ -1057,7 +1057,7 @@ export interface OperationFormState extends FormStateBase {
   triggerGated?: true;
   /** The write goes out through `src/api/routes.ts`, every field in its request
    *  and none beside it (`idExpr` is empty). */
-  write?: { readonly module: string; readonly hook: string; readonly slug: string };
+  write?: { readonly module: string; readonly slug: string };
   /** The values the call gives: sent, and not asked. */
   given?: readonly { readonly name: string; readonly label: string; readonly value: string }[];
   /** Which form of its write this is on the page, from the second on. */

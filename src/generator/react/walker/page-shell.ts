@@ -32,6 +32,7 @@ import {
   externComponentUserSpecifier,
 } from "../../_frontend/extern-shim.js";
 import { renderGateExpr } from "../../_frontend/gate-expr.js";
+import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import { finalizeFrontendModule } from "../../_frontend/ts-frontend-symbols.js";
 import { spellMarkers } from "../../_imports/symbol.js";
@@ -956,7 +957,7 @@ function renderFormOpWiring(
   const { write, given } = state;
   const names = formNames(pack, write?.module ?? `../api/${lowerFirst(agg.name)}`, state, {
     requestSchema: `${op.baseName}Request`,
-    mutationHook: write?.hook ?? `use${op.baseName}`,
+    mutationHook: write ? routeWriteHookName(op.name) : `use${op.baseName}`,
   });
   const tplCtx = {
     ...names,

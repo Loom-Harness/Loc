@@ -35,7 +35,6 @@ import {
   formFieldSpec,
   operationFormSpec,
 } from "../../_frontend/form-spec.js";
-import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
@@ -568,7 +567,6 @@ function emitFormOfWrite(
     unfilled: ["id", ...unfilled],
     write: {
       module: "../api/routes",
-      hook: routeWriteHookName(api.operationId),
       slug: api.path.slice(API_BASE_PATH.length).split("/")[1] || "api",
     },
   });
@@ -604,7 +602,7 @@ interface OpFormTarget {
   /** Fields never prefilled from the record. */
   readonly unfilled?: readonly string[];
   /** A write that goes out through `src/api/routes.ts`. */
-  readonly write?: { readonly module: string; readonly hook: string; readonly slug: string };
+  readonly write?: OperationFormState["write"];
   /** The trigger disables on the op's `can_<op>` probe by itself. */
   readonly autoGate?: boolean;
 }
@@ -696,7 +694,8 @@ function pushOperationForm(
     : agg && opModelText(ctx, home, agg.name, op.name);
   const apiModule = `../api/${lowerFirst(agg?.name ?? "")}`;
   const module = write?.module ?? apiModule;
-  addImport(ctx, module, `${op.baseName}Request`, write?.hook ?? `use${op.baseName}`);
+  addImport(ctx, module, `${op.baseName}Request`);
+  if (!write) addImport(ctx, module, `use${op.baseName}`);
   // The threaded record prop is typed as the aggregate's response type
   // (`<Agg>Response`).  When the instance is a function-top param (a component
   // prop) the shell's props-interface channel already imports it, and a second
