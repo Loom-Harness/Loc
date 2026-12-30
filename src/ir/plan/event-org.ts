@@ -26,7 +26,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { homeOf } from "../util/home-of.js";
-import { classifyTenantStance, eventOrg } from "../util/tenant-stance.js";
+import { classifyTenantStance, eventOrg, isTenantData } from "../util/tenant-stance.js";
 import { aggregateAt } from "./declaration-home.js";
 
 /** True when `agg` holds tenant-less (shared) data under `sys`: no
@@ -35,8 +35,9 @@ import { aggregateAt } from "./declaration-home.js";
 export function aggregateIsOrgless(
   sys: Pick<SystemIR, "tenancy">,
   agg: Pick<AggregateIR, "name" | "capabilities">,
+  context: string,
 ): boolean {
-  return classifyTenantStance(agg, sys) === "crossTenant";
+  return classifyTenantStance(agg, context, sys) === "crossTenant";
 }
 
 /** Which of `events`, the declarations one deployable's code holds, carry no
@@ -63,7 +64,7 @@ export function sharedContexts(sys: Pick<SystemIR, "tenancy" | "subdomains">): s
     for (const ctx of sd.contexts) {
       if (ctx.aggregates.length === 0 && ctx.events.length === 0) continue;
       const aggsShared = ctx.aggregates.every((a) => {
-        const stance = classifyTenantStance(a, sys);
+        const stance = classifyTenantStance(a, ctx.name, sys);
         return stance === "crossTenant" || stance === "registry";
       });
       const eventsShared = ctx.events.every((e) => eventOrg(sys, e) === "none");
@@ -107,7 +108,7 @@ export function orglessTenantRefs(
     switch (t.kind) {
       case "id": {
         const agg = aggregateAt({ ...t, name: t.targetName }, at, all)?.agg;
-        if (agg && classifyTenantStance(agg, sys) === "tenantOwned")
+        if (agg && isTenantData(agg))
           out.push({ owner, ownerKind, field: path, target: t.targetName });
         return;
       }
@@ -136,7 +137,7 @@ export function orglessTenantRefs(
     }
   };
   for (const agg of ctx.aggregates) {
-    if (agg.isAbstract || !aggregateIsOrgless(sys, agg)) continue;
+    if (agg.isAbstract || !aggregateIsOrgless(sys, agg, ctx.name)) continue;
     for (const f of agg.fields) visit(agg.name, "aggregate", f.name, f.type, new Set());
     for (const part of agg.parts)
       for (const f of part.fields)

@@ -780,7 +780,7 @@ describe("a row whose text a rule bounds by length", () => {
     ["label.trim().length > 0", (n: number) => n > 0],
     ["label.length <= 5", (n: number) => n <= 5],
     ["label.length == 10", (n: number) => n === 10],
-    ["label.length >= 3 && label.length < 6", (n: number) => n >= 3 && n < 6],
+    ["label.length >= 3 and label.length < 6", (n: number) => n >= 3 && n < 6],
   ])("is created, and its tenant probed: %s", async (rule, kept) => {
     const set = probesOf(await loadSource(withRule(rule)));
     for (const entry of noteEntries) expect(has(set, TENANT_NOTE, entry), entry).toBeDefined();
@@ -827,7 +827,7 @@ describe("a row whose text a rule holds to a pattern", () => {
     ["^[^@]+@[^@]+\\.[^@]+$", ""],
     ["^[A-Z0-9][A-Z0-9-]{0,31}$", ""],
     ["^[A-Z]{3}$", ""],
-    ["^[a-z0-9]+(-[a-z0-9]+)*$", " && label.length <= 12"],
+    ["^[a-z0-9]+(-[a-z0-9]+)*$", " and label.length <= 12"],
     ["^(?:draft|sent)-\\d{4}$", ""],
   ])("is created, and its tenant probed: %s", async (pattern, also) => {
     const rule = `label.matches(${JSON.stringify(pattern)})${also}`;

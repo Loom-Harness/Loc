@@ -82,7 +82,7 @@ export function requestGroup(i, seed, fixed) {
   const cond = (at) =>
     weighted([
       [6, () => `${leaf(at)} ${pick([">", "<", "=="])} ${leaf(at)}`],
-      [0.6, () => `(${leaf(at)} > ${leaf(at)} ${pick(["&&", "||"])} ${leaf(at)} < ${leaf(at)})`],
+      [0.6, () => `(${leaf(at)} > ${leaf(at)} ${pick(["and", "or"])} ${leaf(at)} < ${leaf(at)})`],
       ...(at.rows.length > 0 && at.ids
         ? [[0.6, () => kind("reference", `${pick(at.rows).p}${chance(hides) ? "boss" : "near"} == ${at.ids}`)]]
         : []),

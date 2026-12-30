@@ -18,6 +18,7 @@
     { "include": "#language-constants" },
     { "include": "#property-keys" },
     { "include": "#type-names" },
+    { "include": "#word-operators" },
     { "include": "#operators" },
     { "include": "#punctuation" }
   ],
@@ -107,9 +108,13 @@
       "name": "entity.name.type.ddd",
       "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
     },
+    "word-operators": {
+      "name": "keyword.operator.logical.ddd",
+      "match": "\\b(and|or|not)\\b"
+    },
     "operators": {
       "name": "keyword.operator.ddd",
-      "match": ":=|\\+=|-=|==|!=|<=|>=|&&|\\|\\||=>|->|[-+*/%<>!?=]"
+      "match": ":=|\\+=|-=|==|!=|<=|>=|=>|->|[-+*/%<>?=]"
     },
     "punctuation": {
       "patterns": [

@@ -19,7 +19,7 @@
 //   `tenant`, the field `tenantOwned` declares, is `managed` here and not
 //     `internal`: a caller reads their rows of every tenant, so each names its own
 //   create(email, role) — the invite, whose request carries only these two
-//     (the bind writes `user`): `requires currentUser.isSystem ||
+//     (the bind writes `user`): `requires currentUser.isSystem or
 //     currentUser.permissions.contains(P)`, raises `HInvited`
 //   operation changeRole(role), revoke() — the same gate (`remove` is the
 //     repository's read name)
@@ -50,7 +50,7 @@
 //   event HUserErased — shared (no tenant)
 //   repository <Hs> for H
 //   criterion HOfUser(u) of H = user == u
-//   criterion ActiveHOfUser(u) of H = user == u && status == HStatus.active
+//   criterion ActiveHOfUser(u) of H = user == u and status == HStatus.active
 //   projection My<Registry> { tenant, name, role } and
 //   queryHandler MyMemberships(query: MyMemberships): My<Registry>[] — the caller's own active memberships in
 //     every tenant (`ignoring tenantOwned`: the tenant switcher's feed), both
@@ -77,17 +77,14 @@
 // Every member is an ordinary declaration: a same-named authored one wins
 // (override-by-name), and `unfold` ejects them as editable source.
 
-import { AstUtils } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
-  isAggregate,
-  isBoundedContext,
   isPrimitiveType,
   type Property,
   type Statement,
 } from "../../../language/generated/ast.js";
+import { isBoundDecl, isTenantData, spelledAt } from "../../../language/tenancy-scope.js";
 import { repositoryName } from "../../../util/naming.js";
 import {
   FOUNDER_MUST_BE_ADDRESS,
@@ -193,23 +190,10 @@ const fanOutPage = (): Expression =>
     { name: "limit", value: intLit(FAN_OUT_LIMIT) },
   ]);
 
-/** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
-export function isTenantData(host: Aggregate): boolean {
-  if (headerCalls(host.header).some((c) => c.name === "tenantOwned")) return true;
-  const context = host.$container;
-  return (
-    isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === "multitenancy")
-  );
-}
-
 /** The registry field a membership row names its tenant by: a derived
  *  `display`, else `name`, else the first required `string` field, the fields
  *  the registry search matches on. */
-function registryLabelField(host: Aggregate, registry: string): string {
-  const root = AstUtils.findRootNode(host);
-  const found = AstUtils.streamAst(root)
-    .filter(isAggregate)
-    .find((a) => a.name === registry);
+function registryLabelField(found: Aggregate | undefined): string {
   if (!found) return "name";
   if (found.members.some((m) => m.$type === "DerivedProp" && m.name === "display"))
     return "display";
@@ -258,11 +242,11 @@ export default defineMacro({
         diagMessage("loom.tenant-membership-no-tenancy", { name: host.name }),
         "loom.tenant-membership-no-tenancy",
       );
-    if (ctx.facts.membership !== host.name)
+    if (!isBoundDecl(host, ctx.facts.membership))
       return refuse(
         diagMessage("loom.tenant-membership-not-bound", {
           name: host.name,
-          registry: ctx.facts.tenancyRegistry,
+          registry: ctx.facts.tenancyRegistry.name,
         }),
         "loom.tenant-membership-not-bound",
       );
@@ -306,14 +290,17 @@ export default defineMacro({
     }
     const readerName = readers?.name;
     const n = names(host.name);
-    const registry = ctx.facts.tenancyRegistry;
-    const feedRow = `My${registry}`;
+    // The registry, and beside it the event that announces a founded tenant, may
+    // stand in another context.
+    const registry = spelledAt(host, ctx.facts.tenancyRegistry);
+    const registryLabel = registryLabelField(ctx.facts.registryDecl);
+    const feedRow = `My${ctx.facts.tenancyRegistry.name}`;
     const uid = ctx.facts.userIdType;
     const mask = (): Expression => (readerName ? callExpr(readerName, []) : boolLit(false));
     const manages = (): Expression =>
       binaryExpr(
         memberAccess(nameRef("currentUser"), "isSystem"),
-        "||",
+        "or",
         memberAccess(memberAccess(nameRef("currentUser"), "permissions"), "contains", {
           call: true,
           args: [nameRef(manage)],
@@ -331,15 +318,15 @@ export default defineMacro({
     const holdsFounder = (): Expression =>
       binaryExpr(
         memberAccess(nameRef("currentUser"), "isSystem"),
-        "||",
+        "or",
         binaryExpr(memberAccess(nameRef("currentUser"), "role"), "==", nameRef(founderRole!)),
       );
     /** `manage`, and, under `founderRole:`, the founder ceiling over every role
      *  in `touched` (the roles the call gives or takes away). */
     const mayTouch = (...touched: (() => Expression)[]): Expression => {
       if (!founderRole) return manages();
-      const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "&&", b));
-      return binaryExpr(manages(), "&&", paren(binaryExpr(holdsFounder(), "||", paren(free))));
+      const free = touched.map((r) => roleIsFree(r())).reduce((a, b) => binaryExpr(a, "and", b));
+      return binaryExpr(manages(), "and", paren(binaryExpr(holdsFounder(), "or", paren(free))));
     };
     // The wire refuses a role outside the catalogue and a value that is no
     // e-mail address.  Each rule is a single-field pattern, so its refusal
@@ -353,14 +340,14 @@ export default defineMacro({
       const absent = binaryExpr(nameRef("email"), "==", nullLit());
       const exempt = FOUNDER_MUST_BE_ADDRESS
         ? absent
-        : binaryExpr(absent, "||", memberAccess(nameRef("currentUser"), "isSystem"));
-      return binaryExpr(exempt, "||", matches("email", INVITE_EMAIL_SHAPE));
+        : binaryExpr(absent, "or", memberAccess(nameRef("currentUser"), "isSystem"));
+      return binaryExpr(exempt, "or", matches("email", INVITE_EMAIL_SHAPE));
     };
     const heldRole = (): Expression => memberAccess(thisRef(), "role");
     const live = (): Expression =>
       binaryExpr(
         binaryExpr(nameRef("status"), "==", status("active")),
-        "||",
+        "or",
         binaryExpr(nameRef("status"), "==", status("invited")),
       );
     const status = (member: string): Expression => memberAccess(nameRef(n.status), member);
@@ -392,7 +379,7 @@ export default defineMacro({
           preconditionStmt(
             binaryExpr(
               binaryExpr(nameRef("email"), "!=", nullLit()),
-              "&&",
+              "and",
               matches("email", NOT_BLANK_SHAPE),
             ),
             "emailMustBeGiven",
@@ -495,7 +482,7 @@ export default defineMacro({
         host.name,
         binaryExpr(
           binaryExpr(nameRef("user"), "==", nameRef("u")),
-          "&&",
+          "and",
           binaryExpr(nameRef("status"), "==", status("active")),
         ),
       ),
@@ -517,7 +504,7 @@ export default defineMacro({
               "==",
               memberAccess(nameRef("currentUser"), "id"),
             ),
-            "&&",
+            "and",
             // Bare, not `<Status>.active`: written before `ignoring`, a
             // member access takes the clause as its own.
             binaryExpr(memberAccess(nameRef("m"), "status"), "==", nameRef("active")),
@@ -527,7 +514,7 @@ export default defineMacro({
         [{ aggregate: registry, alias: "o", on: memberAccess(nameRef("m"), TENANT_FIELD) }],
         [
           { field: "tenant", expr: memberAccess(nameRef("m"), TENANT_FIELD) },
-          { field: "name", expr: memberAccess(nameRef("o"), registryLabelField(host, registry)) },
+          { field: "name", expr: memberAccess(nameRef("o"), registryLabel) },
           { field: "role", expr: memberAccess(nameRef("m"), "role") },
         ],
         signedIn(),
@@ -609,7 +596,7 @@ export default defineMacro({
       ]),
     ];
     if (founderRole) {
-      const event = `${ctx.facts.tenancyRegistry}Founded`;
+      const event = `${registry}Founded`;
       const founded = (member: string): Expression => memberAccess(nameRef("e"), member);
       const sent = (member: string): Expression => memberAccess(nameRef("cmd"), member);
       siblings.push(
@@ -636,7 +623,7 @@ export default defineMacro({
         workflowDecl(
           n.founding,
           [
-            field("founded", idRef(ctx.facts.tenancyRegistry)),
+            field("founded", idRef(registry)),
             workflowCreate(
               [param("e", namedType(event))],
               [

@@ -4353,6 +4353,10 @@ system S {
     '  ui Web { page Home { route: "/"  body: Text { "x" } }\n' +
     '    menu { section "Main" { link Home } } }\n}',
 
+  // The symbol is the point of this fixture, so keep it as written.
+  "loom.removed-operator-symbol":
+    "system S { subdomain M { context C has handlers {\n" +
+    "  aggregate Order { a: bool  b: bool  derived c: bool = a && b }\n} } }",
   // The `repository` declaration is the point of this fixture, so keep it as written.
   "loom.removed-repository":
     "system S { subdomain M { context C has handlers {\n" +
@@ -7861,6 +7865,7 @@ const BARE = "the bare name, legal while one context declares it, is ambiguous";
 /** The fixtures a namesake adds a defect to, or a candidate to the message of. */
 const NAMESAKES_ADD: Readonly<Record<string, string>> = {
   "loom.action-absent-state-write": SHADOWS,
+  "loom.ambiguous-name": BARE,
   "loom.ambiguous-ui-type": BARE,
   "loom.ambiguous-value-object": BARE,
   "loom.duplicate-context-type": SHADOWS,

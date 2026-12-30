@@ -102,12 +102,12 @@ describe("the gate of a part operation", () => {
       "(l: Line id, q: int) { let k = lines.get(l)  k.outer(q) }",
       ["Line.few: q < 5"],
     ],
-    ["over a part the row always has leads", '() { bill.move("a") }', ["Bill.move: !locked"]],
+    ["over a part the row always has leads", '() { bill.move("a") }', ["Bill.move: not locked"]],
     ["over a derived member of it leads", '() { bill.shift("a") }', ["Bill.shift: free"]],
     [
       "leads after a write it does not read",
       '() { name := "b"  bill.move("a") }',
-      ["Bill.move: !locked"],
+      ["Bill.move: not locked"],
     ],
   ])("%s", async (_, op, leads) => {
     const order = orderIn(await modelOf(`operation x${op}`));
