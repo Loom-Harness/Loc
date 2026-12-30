@@ -34,11 +34,14 @@ system S {
 }
 `;
 
+const IN_LAMBDA = "loom.statement-in-lambda";
+
+/** Every error, but the one on the lambda a case hides its `emit` in. */
 async function raised(...parts: Parameters<typeof model>): Promise<string[]> {
   const parsed = await parseString(model(...parts));
   if (parsed.errors.length) throw new Error(parsed.errors.join("\n"));
   return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))
-    .filter((d) => d.severity === "error")
+    .filter((d) => d.severity === "error" && d.code !== IN_LAMBDA)
     .map((d) => `${d.code} ${d.source}: ${d.message.split(/[,.] /)[0]}`);
 }
 
@@ -137,6 +140,18 @@ describe("loom.cross-tenant-event-raised", () => {
     expect(await send("extern { }")).toEqual([
       expect.stringMatching(/^loom\.tenantless-tenant-work Directory\/onLater: /),
     ]);
+  });
+
+  it("finds an emit into another tenant inside a lambda", async () => {
+    const into = (emit: string) =>
+      raised(`command Pass { to: Org id }
+        commandHandler Pass(c: Pass) { with currentTenant = c.to { ${emit} } }`);
+    const told = "emit Noted { at: now() }";
+    const refused = [
+      expect.stringMatching(/^loom\.cross-tenant-emit-unpartnered Directory\/.*'Pass': /),
+    ];
+    expect(await into(told)).toEqual(refused);
+    expect(await into(`let k = [1].map(n => { ${told}  return 1 })`)).toEqual(refused);
   });
 
   it("refuses a tenant's event a tenant-less listener raises in a lambda", async () => {

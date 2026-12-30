@@ -54,6 +54,7 @@ export const anchors: Readonly<Record<string, string>> = {
     "09-payloads-and-unions.md#error--httpstatus--exception-less-problemdetails",
   "loom.ignoring-clause-placement":
     "10-repositories-and-queries.md#ignoring--capability-filter-bypass",
+  "loom.statement-in-lambda": "05-expressions.md#lambdas",
   "loom.statement-receiver": "06-behavior-and-statements.md#call-statements",
   "loom.ignoring-read-after-write": "../tenancy.md#ignoring-and-the-tenant-filter",
   "loom.ignoring-create-missing-field":
