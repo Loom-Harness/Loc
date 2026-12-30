@@ -125,6 +125,7 @@ import {
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
   reactLibFormFailureTsx,
+  reactLibUnseenValueTsx,
 } from "./emit-templates.js";
 import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
 import {
@@ -326,6 +327,7 @@ function reactProject(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
+        keepsUnsent: livePack,
         drafts: livePack,
       }),
     );
@@ -683,6 +685,7 @@ function reactProject(
     livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
   );
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
+  if (livePack) out.set("src/lib/unseen-value.tsx", reactLibUnseenValueTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
   out.set(

@@ -252,7 +252,7 @@ export function unanswered(record: string, f: FormFieldSpec): string {
   return `${record}.${f.name}${carried ? "?.value" : ""} == null`;
 }
 
-/** The seed of a required field whose stored value the form cannot show: no
+/** The seed of a field whose stored value the form cannot show: no
  *  value at all, in each input of a group. */
 function unseenTs(f: FormFieldSpec): string {
   if (f.kind !== "valueObject" || f.optional) return "undefined";

@@ -11,7 +11,7 @@ import { LIVE_STATUS_PROBLEM_CODE, PROXY_OUTAGE_STATUSES } from "../_frontend/su
 import { finalizeFrontendModule } from "../_frontend/ts-frontend-symbols.js";
 import { sourceText } from "../_i18n/source-text.js";
 import { TS_RUNTIME } from "../_symbols/plan.js";
-import { EARLIER_SAVE_CHROME } from "../_walker/i18n-chrome.js";
+import { EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME } from "../_walker/i18n-chrome.js";
 import { R, tSlot } from "./react-symbols.js";
 
 // Shared `moneySchema` helper for React projects — emitted to
@@ -221,6 +221,47 @@ export function FormFailure({ error, testid, href }: { error?: { message?: strin
   );
 }
 
+/** `src/lib/unseen-value.tsx` — what a form says beside an input whose stored value
+ *  it cannot show, and the one way to empty that value from there. */
+export function reactLibUnseenValueTsx(i18n: boolean): string {
+  const text = (name: string): string => {
+    const english = JSON.stringify(UNSEEN_VALUE_CHROME[`chrome.${name}`] ?? "");
+    return i18n
+      ? `${R.t}("chrome.${name}", ${english}, { label })`
+      : `${english}.replace("{label}", label)`;
+  };
+  return finalizeFrontendModule(
+    `// Auto-generated.  Do not edit by hand.
+import { useWatch, type UseFormReturn } from "react-hook-form";
+import { inputsAt } from "./zod-resolver";
+${tSlot()}
+
+export function UnseenValue({ form, path, label, testid, kept, required }: { form: UseFormReturn<any, any, any>; path: string; label: string; testid: string; kept?: boolean; required?: boolean }) {
+  const values = useWatch({ control: form.control });
+  const untouched = inputsAt(values, path).filter(({ value }) => value === undefined || (kept && value === ""));
+  if (untouched.length === 0) return null;
+  const clear = () => {
+    for (const input of untouched) {
+      form.setValue(input.path.join("."), null, { shouldDirty: true });
+      form.clearErrors(input.path.join("."));
+    }
+  };
+  return (
+    <p className="text-sm text-muted-foreground" data-testid={testid}>
+      {kept ? ${text("unseenKept")} : ${text("unseenValue")}}
+      {required ? null : (
+        <button type="button" className="ml-1 underline" onClick={clear} data-testid={\`\${testid}-clear\`}>
+          {${text("unseenClear")}}
+        </button>
+      )}
+    </p>
+  );
+}
+`,
+    "src/lib/unseen-value.tsx",
+  );
+}
+
 /** `src/lib/zod-resolver.ts` — `@hookform/resolvers`' `zodResolver`, keeping
  *  the catalog code a form check put on its zod issue (`params.code`) on
  *  the field error it becomes.  The stock resolver keeps only zod's own issue
@@ -283,24 +324,45 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
 ${
   blanks
     ? `
-/** \`resolve\`, refusing a blank at each of \`paths\`: an input whose stored value
- *  the form could not show, or a number, whose blank is no number.  Its schema
- *  may take the blank, and sending it would overwrite what is stored. */
-export function refusingBlanks<R>(resolve: R, paths: readonly (string | false)[]): R {
-  return (async (values: any, context: any, options: any) => {
-    const result = await (resolve as any)(values, context, options);
-    const blank = paths.filter((path): path is string => {
-      if (path === false) return false;
-      const value: any = path.split(".").reduce((held: any, key) => held?.[key], values);
-      return value == null || value.length === 0 || (typeof value === "string" && value.trim() === "");
+/** The inputs \`path\` names in \`values\`: \`*\` is each row of a list, and a group
+ *  that is not there has none. */
+export function inputsAt(values: unknown, path: string): { path: string[]; value: unknown }[] {
+  let found: { path: string[]; value: any }[] = [{ path: [], value: values }];
+  for (const key of path.split("."))
+    found = found.flatMap((at) => {
+      if (at.value === null || at.value === undefined) return [];
+      if (key !== "*") return [{ path: [...at.path, key], value: at.value[key] }];
+      return (at.value as unknown[]).map((row, i) => ({ path: [...at.path, String(i)], value: row }));
     });
-    if (blank.length === 0) return result;
+  return found;
+}
+
+const blank = (value: any): boolean =>
+  value === null || value === undefined || value.length === 0 || (typeof value === "string" && value.trim() === "");
+
+/** \`resolve\`, refusing a blank at each of \`paths\`, and at each of \`untouched\`
+ *  one the user did not leave there: the form could not show what is stored, or
+ *  the input takes a number.  Sending the blank would overwrite the stored value.
+ *  A blank one of \`kept\` is left out of the request, which keeps it. */
+export function refusingBlanks<R>(
+  resolve: R,
+  paths: readonly (string | false)[],
+  untouched: readonly (string | false)[] = [],
+  kept: readonly string[] = [],
+): R {
+  return (async (held: any, context: any, options: any) => {
+    const values = { ...held };
+    for (const name of kept) if (values[name] === "") values[name] = undefined;
+    const result = await (resolve as any)(values, context, options);
+    const at = (all: readonly (string | false)[], refused: (value: unknown) => boolean) =>
+      all.flatMap((path) => (path === false ? [] : inputsAt(values, path).filter((i) => refused(i.value))));
+    const missing = [...at(paths, blank), ...at(untouched, (value) => value === undefined)];
+    if (missing.length === 0) return result;
     const errors: any = { ...result.errors };
-    for (const path of blank) {
-      const keys = path.split(".");
-      const last = keys.pop() as string;
+    for (const { path } of missing) {
+      const last = path[path.length - 1] as string;
       let node = errors;
-      for (const key of keys) node = node[key] = { ...node[key] };
+      for (const key of path.slice(0, -1)) node = node[key] = { ...node[key] };
       node[last] = { type: "required", message: ${JSON.stringify(sourceText("field.missing", "Required"))}, messageCode: "field.missing" };
     }
     return { values: {}, errors };

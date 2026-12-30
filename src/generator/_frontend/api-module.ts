@@ -115,6 +115,8 @@ export interface ApiModuleOptions {
   /** An update's rules skip a masked field the form leaves out.  A frozen target
    *  judges them against the missing value, which refuses the form. */
   rulesSkipLeftOut?: boolean;
+  /** An update's form may leave out a stored value it cannot show. */
+  keepsUnsent?: boolean;
   /** Each write goes out through a draft (`draftWriteHook`).  A frozen target
    *  sends it from the hook, on the record the hook is bound to. */
   drafts?: boolean;
@@ -249,7 +251,10 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // carries the rules that read only this operation's body.
     const base = publicOps.find((p) => p.name === op.opName)?.baseName ?? "";
     const body = op.params.filter((p) => p.location === "body");
-    const optional = new Set(op.optionalParams ?? []);
+    const optional = new Set([
+      ...(op.optionalParams ?? []),
+      ...(options.keepsUnsent ? (op.keptParams ?? []) : []),
+    ]);
     lines.push(
       ...emitObjectWithRefines(
         `${base}Request`,

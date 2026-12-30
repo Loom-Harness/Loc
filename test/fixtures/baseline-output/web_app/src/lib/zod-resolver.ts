@@ -37,24 +37,45 @@ export const zodResolver = ((schema: any, schemaOptions?: any, resolverOptions?:
   };
 }) as typeof baseZodResolver;
 
-/** `resolve`, refusing a blank at each of `paths`: an input whose stored value
- *  the form could not show, or a number, whose blank is no number.  Its schema
- *  may take the blank, and sending it would overwrite what is stored. */
-export function refusingBlanks<R>(resolve: R, paths: readonly (string | false)[]): R {
-  return (async (values: any, context: any, options: any) => {
-    const result = await (resolve as any)(values, context, options);
-    const blank = paths.filter((path): path is string => {
-      if (path === false) return false;
-      const value: any = path.split(".").reduce((held: any, key) => held?.[key], values);
-      return value == null || value.length === 0 || (typeof value === "string" && value.trim() === "");
+/** The inputs `path` names in `values`: `*` is each row of a list, and a group
+ *  that is not there has none. */
+export function inputsAt(values: unknown, path: string): { path: string[]; value: unknown }[] {
+  let found: { path: string[]; value: any }[] = [{ path: [], value: values }];
+  for (const key of path.split("."))
+    found = found.flatMap((at) => {
+      if (at.value === null || at.value === undefined) return [];
+      if (key !== "*") return [{ path: [...at.path, key], value: at.value[key] }];
+      return (at.value as unknown[]).map((row, i) => ({ path: [...at.path, String(i)], value: row }));
     });
-    if (blank.length === 0) return result;
+  return found;
+}
+
+const blank = (value: any): boolean =>
+  value === null || value === undefined || value.length === 0 || (typeof value === "string" && value.trim() === "");
+
+/** `resolve`, refusing a blank at each of `paths`, and at each of `untouched`
+ *  one the user did not leave there: the form could not show what is stored, or
+ *  the input takes a number.  Sending the blank would overwrite the stored value.
+ *  A blank one of `kept` is left out of the request, which keeps it. */
+export function refusingBlanks<R>(
+  resolve: R,
+  paths: readonly (string | false)[],
+  untouched: readonly (string | false)[] = [],
+  kept: readonly string[] = [],
+): R {
+  return (async (held: any, context: any, options: any) => {
+    const values = { ...held };
+    for (const name of kept) if (values[name] === "") values[name] = undefined;
+    const result = await (resolve as any)(values, context, options);
+    const at = (all: readonly (string | false)[], refused: (value: unknown) => boolean) =>
+      all.flatMap((path) => (path === false ? [] : inputsAt(values, path).filter((i) => refused(i.value))));
+    const missing = [...at(paths, blank), ...at(untouched, (value) => value === undefined)];
+    if (missing.length === 0) return result;
     const errors: any = { ...result.errors };
-    for (const path of blank) {
-      const keys = path.split(".");
-      const last = keys.pop() as string;
+    for (const { path } of missing) {
+      const last = path[path.length - 1] as string;
       let node = errors;
-      for (const key of keys) node = node[key] = { ...node[key] };
+      for (const key of path.slice(0, -1)) node = node[key] = { ...node[key] };
       node[last] = { type: "required", message: "Required", messageCode: "field.missing" };
     }
     return { values: {}, errors };

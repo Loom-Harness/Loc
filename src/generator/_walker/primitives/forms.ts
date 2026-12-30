@@ -585,7 +585,7 @@ function emitFormOfWrite(
       `OperationForm(${api.apiName}.${operand.name}): the write is not reachable from this UI`,
     );
   }
-  const { subjects } = sent.form;
+  const { subjects, stored } = sent.form;
   const agg = subjects[0] && ctx.aggregatesByName.get(subjects[0].aggregate);
   const record = recordOfWrite(
     ctx,
@@ -603,6 +603,7 @@ function emitFormOfWrite(
       ifMatch: sent.ifMatch === true,
       params,
       formParams: params,
+      storedParams: stored,
       gated: false,
       invariants: [],
     },
@@ -693,7 +694,8 @@ function pushOperationForm(
     {
       name: agg?.name ?? "",
       fields: t.record?.fields ?? [],
-      ...(t.seeded && agg ? { stored: agg.fields } : {}),
+      stored: op.storedParams ?? [],
+      kept: op.keptParams ?? [],
     },
     { name: op.name, formParams: t.fields },
     env,
@@ -705,12 +707,23 @@ function pushOperationForm(
     (spec.fields.some((f) => reads.has(f.name) && f.prefill.from === "record") ||
       fieldsForHelpers.some((f) => defaultUsesThis(f.default)));
   const seedRecordVar = wantsRecord ? "record" : undefined;
-  const blanks = (
-    isReferencePair(ctx) ? refusedBlanks(spec.fields.filter((f) => reads.has(f.name))) : []
-  ).map(
-    ({ path, unless }) =>
-      `${unless ? `${unanswered("record", unless)} && ` : ""}${JSON.stringify(path)}`,
-  );
+  const asked = isReferencePair(ctx) ? spec.fields.filter((f) => reads.has(f.name)) : [];
+  const refused = refusedBlanks(asked);
+  const pathsOf = (all: typeof refused): string =>
+    `[${all
+      .map(
+        ({ path, unless }) =>
+          `${unless ? `${unanswered("record", unless)} && ` : ""}${JSON.stringify(path)}`,
+      )
+      .join(", ")}]`;
+  const kept = asked.filter((f) => f.unseen === "kept").map((f) => f.name);
+  const required = new Set(asked.filter((f) => !f.optional).map((f) => f.name));
+  const untouched = refused.filter((b) => b.untouched);
+  const blanks = [
+    pathsOf(refused.filter((b) => !b.untouched)),
+    ...(untouched.length + kept.length > 0 ? [pathsOf(untouched)] : []),
+    ...(kept.length > 0 ? [JSON.stringify(kept)] : []),
+  ];
   // A page may hold several forms of one write (`setStatus(status: Approved)`
   // beside `setStatus(status: Rejected)`): each has its own dialog.
   const nth = isReferencePair(ctx)
@@ -793,7 +806,21 @@ function pushOperationForm(
     useController: prepared.useController,
     defaultValuesTs: prepared.defaultValuesTs,
     testidNamespace,
-    fieldHtmls: prepared.fieldHtmls,
+    fieldHtmls: prepared.fieldHtmls.map((html, i) => {
+      const { name } = fields[i]!;
+      const notes = [
+        ...untouched.filter((b) => b.path.split(".")[0] === name).map((b) => b.path),
+        ...kept.filter((k) => k === name),
+      ].map((path) => {
+        const note = nameFrom(ctx, "../lib/unseen-value", "UnseenValue");
+        const label = JSON.stringify(humanize(path.slice(path.lastIndexOf(".") + 1)));
+        const testid = JSON.stringify(
+          `${testidNamespace}-input-${path.replace(/\.\*/g, "").replaceAll(".", "-")}-unseen`,
+        );
+        return `<${note} form={form} path="${path}" label=${label} testid=${testid}${path === name && kept.includes(name) ? " kept" : ""}${path === name && required.has(name) ? " required" : ""} />`;
+      });
+      return [html, ...notes].join("\n");
+    }),
     fieldArrays: prepared.fieldArrays,
     onSubmitJs: null,
     // Defaults: the enclosing Modal overrides from its trigger.
@@ -807,9 +834,9 @@ function pushOperationForm(
           versioned: t.record?.fields.some((f) => f.name === "rowVersion") === true,
         }
       : {}),
-    ...(blanks.length > 0
+    ...(refused.length + kept.length > 0
       ? {
-          refusedBlanks: `[${blanks.join(", ")}]`,
+          refusedBlanks: blanks.join(", "),
           refusingBlanks: nameFrom(ctx, "../lib/zod-resolver", "refusingBlanks"),
         }
       : {}),

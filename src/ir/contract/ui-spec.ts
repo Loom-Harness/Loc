@@ -121,6 +121,7 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
   idObject: keep,
   ifMatch: keep,
   form: record<PageApiForm>("PageApiForm", {
+    stored: keep,
     subjects: list(
       record<PageApiFormSubject>("PageApiFormSubject", { param: keep, aggregate: keep }),
     ),

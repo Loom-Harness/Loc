@@ -154,5 +154,38 @@ export async function formWriteProbe(browser, origin) {
     body: { contact: { city: "Bern", phone: "2" } },
     status: 204,
   });
+
+  // The update of a record with members no read answers sends none of them, so
+  // they stay; an optional one can be emptied on purpose.
+  const slots = [{ sku: "a", qty: 1 }];
+  const locker = (await post("/lockers", { label: "l1", pin: "1", alt: "2", slots })).id;
+  const update = "lockers-op-update";
+  const openUpdate = async () => {
+    await page.goto(`${origin}/lockers/${locker}`);
+    await at(update).click();
+    await at(`${update}-form`).waitFor({ timeout: 10_000 });
+  };
+  await openUpdate();
+  await at(`${update}-input-label`).fill("l2");
+  expect("the update sent", (await submit(update)).body, { label: "l2", slots });
+  await closed(update);
+  await openUpdate();
+  await at(`${update}-input-alt-unseen-clear`).click();
+  expect("the update that empties sent", (await submit(update)).body, {
+    label: "l2",
+    alt: null,
+    slots,
+  });
+  await closed(update);
+  // A number cleared in a row is refused in its row.
+  await openUpdate();
+  posts = 0;
+  await at(`${update}-form`).locator('input[inputmode="numeric"]').first().fill("");
+  await at(`${update}-submit`).click();
+  await at(`${update}-form`)
+    .getByText("Required", { exact: true })
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the number cleared in a row is not asked for"));
+  expect("the updates sent without the number", posts, 0);
   return why;
 }

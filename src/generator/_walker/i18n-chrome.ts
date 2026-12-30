@@ -464,7 +464,8 @@ export interface FormSentenceScope {
    *  text of every one the ui's contexts can answer belongs in the catalog. */
   readonly errorTexts?: boolean;
   /** The rendering frontend sends its writes through drafts, so
-   *  {@link EARLIER_SAVE_CHROME} belongs in the catalog. */
+   *  {@link EARLIER_SAVE_CHROME} and {@link UNSEEN_VALUE_CHROME} belong in the
+   *  catalog. */
   readonly drafts?: boolean;
   /** The rendering target emits {@link FALLBACK_LABEL_CHROME} placeholders. */
   readonly fallbackLabels?: boolean;
@@ -807,6 +808,14 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
   [chromeKey("earlierOpen")]: "Open",
 };
 
+/** What a form says beside an input whose stored value it cannot show. */
+export const UNSEEN_VALUE_CHROME: Record<string, string> = {
+  [chromeKey("unseenValue")]:
+    "{label}: a value may be stored that is not shown here. Enter one, or clear it.",
+  [chromeKey("unseenKept")]: "{label}: leave this blank to keep the stored value.",
+  [chromeKey("unseenClear")]: "Clear the stored value",
+};
+
 /** What a failed read adds to the `unreachable` sentence: the button that asks
  *  again. */
 const READ_FAILURE_CHROME: Record<string, string> = {
@@ -1006,7 +1015,7 @@ export function chromeMergedWhenEnabled(
       const key = errorVariantCode(e.context, e.name);
       out[key] = modelTextDefaultOfKey(key);
     }
-  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME);
+  if (scope?.drafts) Object.assign(out, EARLIER_SAVE_CHROME, UNSEEN_VALUE_CHROME);
   if (ui && uiCalls(ui, (c) => c.name === "ProvenanceInfo")) Object.assign(out, PROVENANCE_CHROME);
   const namesFiles = (c: ExprIR & { kind: "call" }): boolean =>
     c.name === "InstanceView" || (c.name === "FileLink" && !c.argNames?.includes("label"));

@@ -16,6 +16,7 @@ import type {
 } from "../types/loom-ir.js";
 import { operationCallName, routeSlot } from "../util/api-surface.js";
 import { commandOperation } from "../util/operation-shape.js";
+import { storedParams } from "../util/same-value-type.js";
 import { walkExprDeep } from "../util/walk.js";
 import { routedWriteOf, writeAnswersNothing } from "./awaited-result.js";
 import type { E2eOperation } from "./e2e-calls.js";
@@ -32,6 +33,8 @@ export interface FormWrite {
    *  ids in its path.  The form prefills from the record they name, when the page
    *  holds it. */
   readonly subjects: readonly PageApiFormSubject[];
+  /** The fields that change a stored field of that record, by name and type. */
+  readonly stored: readonly string[];
 }
 
 /** The form write `op` names; undefined when it is no routed write. */
@@ -45,12 +48,12 @@ export function formWriteOf(
     p.type.kind === "id" ? [{ param: p.name, aggregate: p.type.targetName, in: p.source }] : [],
   );
   const own = ids.filter((p) => p.param === "id");
-  return {
-    write,
-    subjects: (own.length > 0 ? own : ids.filter((p) => p.in === "path")).map(
-      ({ param, aggregate }) => ({ param, aggregate }),
-    ),
-  };
+  const subjects = (own.length > 0 ? own : ids.filter((p) => p.in === "path")).map(
+    ({ param, aggregate }) => ({ param, aggregate }),
+  );
+  const named = new Set(subjects.map((s) => s.aggregate));
+  const fields = write.context.aggregates.flatMap((a) => (named.has(a.name) ? a.fields : []));
+  return { write, subjects, stored: storedParams(fields, write.params) };
 }
 
 /** Whether the form of `call` takes its record from the page's `:id` though the

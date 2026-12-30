@@ -77,8 +77,8 @@ export async function formRecordProbe(open, origin) {
   const kept = await read(ann);
   expect(
     "after the name alone was changed",
-    [kept.name, kept.salary, kept.level, kept.memo, kept.grade],
-    ["anna", "5000.0000", 7, "quiet", "Senior"],
+    [kept.name, kept.salary, kept.level, kept.memo, kept.grade, kept.active],
+    ["anna", "5000.0000", 7, "quiet", "Senior", true],
   );
 
   // A number that was cleared is no zero; a text the user saw and cleared is sent.
@@ -106,7 +106,12 @@ export async function formRecordProbe(open, origin) {
   await blind.input("memo").fill("x");
   await blind.input("memo").fill("");
   expect("unread values are sent", await blind.submit(), null);
-  expect("the unread values", await blind.missing(texts), ["salary", "level", "memo"]);
+  expect("the unread values", await blind.missing([...texts, "active"]), [
+    "salary",
+    "level",
+    "memo",
+    "active",
+  ]);
 
   // An empty optional field a write requires, and the arms of `onResult:`.
   const rename = dialog(page, "rename");
@@ -152,16 +157,38 @@ export async function formRecordProbe(open, origin) {
   const attach = dialog(page, "attach");
   await attach.open();
   expect("no file is sent", await attach.submit(), null);
-  const stored = page.waitForResponse((r) => r.url().includes("/files"), { timeout: 10_000 });
+  const uploaded = page.waitForResponse((r) => r.url().includes("/files"), { timeout: 10_000 });
   await attach.input("scan").setInputFiles({
     name: "scan.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("scan"),
   });
-  await stored;
+  await uploaded;
   await page.getByText("scan.txt").waitFor({ timeout: 10_000 });
   expect("the file form answers", (await attach.submit())?.status, 204);
   await attach.closed();
+
+  // The response leaves two stored fields out: the required one is asked for, and
+  // the optional one is emptied only by its own button.
+  const stored = async () => {
+    const card = await (await page.request.get(`${api}/people/${ann}/card`)).json();
+    return [card.code, card.note];
+  };
+  const annotate = dialog(page, "annotate");
+  await annotate.open();
+  expect("fields no read answers are sent", await annotate.submit(), null);
+  expect("the fields no read answers", await annotate.missing(["name", "code", "note"]), [
+    "code",
+    "note",
+  ]);
+  await annotate.input("code").fill("c-2");
+  expect("an unseen note is sent", await annotate.submit(), null);
+  expect("what is stored after two refusals", await stored(), ["c-1", "kept"]);
+  await annotate.input("note-unseen-clear").click();
+  await annotate.input("note-unseen").waitFor({ state: "detached", timeout: 10_000 });
+  expect("the cleared note answers", (await annotate.submit())?.status, 204);
+  await annotate.closed();
+  expect("what is stored after the clear", await stored(), ["c-2", null]);
 
   // The page shows bob, the form writes to ann: it opens on neither's values.
   const bob = await hire("bob");

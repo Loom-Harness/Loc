@@ -20,6 +20,15 @@ system FormWrite {
         operation move(contact: Contact) { contact := contact }
       }
 
+      // An update leaves out what it could not show, and a list's rows hold numbers.
+      valueObject Slot { sku: string  qty: int }
+      aggregate Locker has crud {
+        label: string
+        secret pin: string
+        secret alt: string?
+        slots: Slot[]
+      }
+
       aggregate Order {
         buyer: string
         note: string?
@@ -162,6 +171,7 @@ system FormWrite {
 language Domain {
   term Crate { plural: Crates }
   term Depot { plural: Depots }
+  term Locker { plural: Lockers }
   term Order { plural: Orders }
   term Product { plural: Products }
 }

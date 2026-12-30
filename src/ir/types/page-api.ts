@@ -72,6 +72,8 @@ export interface PageApiSent {
 export interface PageApiForm {
   /** The fields that name the record it changes, each with its aggregate. */
   subjects: readonly PageApiFormSubject[];
+  /** The fields that change a stored field of that record. */
+  stored: readonly string[];
 }
 
 export interface PageApiFormSubject {

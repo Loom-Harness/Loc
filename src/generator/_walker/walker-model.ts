@@ -110,6 +110,10 @@ export interface WalkerOperation {
   /** The params its form renders, with their declared defaults: a masked
    *  merge-patch key is left out. */
   readonly formParams: readonly WalkerParam[];
+  /** The params that change a stored field, and those of them a call may leave
+   *  out to keep it (`storedParams` / `keptParams` of the contract). */
+  readonly storedParams?: readonly string[];
+  readonly keptParams?: readonly string[];
   /** It has a `when` gate, probed at `GET /{id}/can_<op>`. */
   readonly gated: boolean;
   /** Its action gates when every one reads only `currentUser` and constants
@@ -522,6 +526,8 @@ function contractAggregateOf(
           gated: gated.has(o.opName),
           ...(o.clientGates ? { clientGates: o.clientGates } : {}),
           ...(o.maskedWrites ? { maskedWrites: o.maskedWrites } : {}),
+          ...(o.storedParams ? { storedParams: o.storedParams } : {}),
+          ...(o.keptParams ? { keptParams: o.keptParams } : {}),
           invariants: o.invariants ?? [],
         };
       }),
