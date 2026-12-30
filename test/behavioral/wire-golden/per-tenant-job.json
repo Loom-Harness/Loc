@@ -13,6 +13,16 @@
     },
     {
       "seq": 1,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 2,
       "method": "GET",
       "path": "/api/closings",
       "status": 200,
@@ -25,7 +35,7 @@
       }
     },
     {
-      "seq": 2,
+      "seq": 3,
       "method": "POST",
       "path": "/__test/clock",
       "status": 200,
@@ -34,45 +44,65 @@
       }
     },
     {
-      "seq": 3,
-      "method": "GET",
-      "path": "/api/closings",
-      "status": 200,
-      "body": {
-        "items": [
-          {
-            "day": "<timestamp>",
-            "id": "<volatile:key>",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
-      }
-    },
-    {
       "seq": 4,
-      "method": "GET",
-      "path": "/api/closings",
+      "method": "POST",
+      "path": "/__test/settle",
       "status": 200,
       "body": {
-        "items": [
-          {
-            "day": "<timestamp>",
-            "id": "<volatile:key>",
-            "rowVersion": 1
-          }
-        ],
-        "page": 1,
-        "pageSize": 20,
-        "total": 1,
-        "totalPages": 1
+        "parked": [],
+        "settled": true
       }
     },
     {
       "seq": 5,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/closings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/closings",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "day": "<timestamp>",
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
       "method": "PATCH",
       "path": "/api/closings",
       "status": 405,
@@ -86,7 +116,7 @@
       }
     },
     {
-      "seq": 6,
+      "seq": 9,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -100,7 +130,7 @@
       }
     },
     {
-      "seq": 7,
+      "seq": 10,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -114,7 +144,7 @@
       }
     },
     {
-      "seq": 8,
+      "seq": 11,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,

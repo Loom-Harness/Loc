@@ -35,7 +35,7 @@ nothing to write @ not built <= After `version 1`: the gateway forwards the call
 nothing to write @ 04-type-system.md#x-id--cross-aggregate-references <= Parts are contained and saved with their aggregate.
 run time @ 07-invariants-derived-functions.md#invariant--a-checked-predicate <= On a value object it is input validation (422); on an aggregate a create or an update that breaks it is refused as input (422), and an operation body that breaks it is a bug (500).
 run time @ 06-behavior-and-statements.md#a-called-operations-gates <= An operation may call another of its aggregate; the called one's checks must pass, whoever calls it.
-unenforced #3844 until 2027-03-01 @ not built <= A hand-written route or a page call that sends it is a compile error.
+loom.route-send-record loom.api-call-unknown-operation @ 06-behavior-and-statements.md#operation--a-mutating-method <= A hand-written route or a page call that sends it is a compile error.
 unenforced #3380 until 2027-03-01 @ not built <= Adding to or removing from the list inside its own loop is refused, a loop over a repository read stays in handlers, and invariants run once, at the end.
 loom.assign-through-local loom.assign-into-value-object loom.handler-unrecognised-statement @ 06-behavior-and-statements.md#assignment----- <= A write through a selection that is not a reference, a write into a value object and a write from outside the aggregate are refused.
 nothing to write @ 06-behavior-and-statements.md#operations-of-a-part <= An entity part declares operations (`entity Line { qty: int  operation setQty(q: int) { qty := q } }`).

@@ -38,6 +38,7 @@ import {
   type Workflow,
 } from "../generated/ast.js";
 import { resolvePageLink } from "../page-link.js";
+import { isServedOperation } from "../served-operation.js";
 import { envForNode } from "../type-system.js";
 import { apisInScope } from "../ui-apis.js";
 import {
@@ -221,7 +222,7 @@ function formSubmits(agg: Aggregate, op: string): boolean {
   const seen = new Set<Aggregate>();
   for (let a: Aggregate | undefined = agg; a && !seen.has(a); a = a.superType?.ref) {
     seen.add(a);
-    if (a.members.some((m) => isOperation(m) && !m.private && m.name === op)) return true;
+    if (a.members.some((m) => isOperation(m) && isServedOperation(m) && m.name === op)) return true;
   }
   return false;
 }

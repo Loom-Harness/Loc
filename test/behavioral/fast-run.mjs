@@ -26,6 +26,7 @@ export const FAST_CASES = new Set([
   "domain-services",
   "event-sourcing",
   "money-ops",
+  "per-tenant-job",
   "sales-system",
   "storefront-system",
   "test-assertions",

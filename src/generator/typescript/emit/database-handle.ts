@@ -4,7 +4,7 @@
 
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
-import { NODE_MODULES } from "../layout.js";
+import { authModule, NODE_MODULES } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
 /** The connection of `database`; undefined on a deployable with one. */
@@ -25,7 +25,7 @@ export const partnerRowsOn = (database: string | undefined, isPartner: string): 
       ? "work.run(read)"
       : `work.on(${JSON.stringify(database)}).run((own) => read(new ${T.OpenHandles}([[${JSON.stringify(database)}, own]])))`;
   return [
-    `names: (from, handle) => ${isPartner}(${readingBeside(database)}, from)`,
+    `names: (asking, from, handle) => ${isPartner}(${readingBeside(database)}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(asking), from)`,
     `reading: (work, read) => ${read}`,
   ];
 };

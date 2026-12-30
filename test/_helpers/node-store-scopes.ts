@@ -147,7 +147,11 @@ const dropsNothing = (args: readonly ts.Expression[]): boolean =>
   args.every(
     (a) =>
       ts.isObjectLiteralExpression(a) &&
-      a.properties.every((p) => ts.isPropertyAssignment(p) && p.name.getText() === "by"),
+      a.properties.every(
+        (p) =>
+          (ts.isPropertyAssignment(p) || ts.isShorthandPropertyAssignment(p)) &&
+          p.name.getText() === "by",
+      ),
   );
 
 /** The table's own row scope, as a repository reads it: a function of

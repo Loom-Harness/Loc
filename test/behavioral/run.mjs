@@ -71,6 +71,7 @@ import { runNamesakeEventChecks } from "./namesake-events.mjs";
 import { runFoldConcurrencyChecks } from "./fold-concurrency.mjs";
 import { runSaveAfterDeleteChecks } from "./save-after-delete.mjs";
 import { runSeedRefusedChecks } from "./seed-refused.mjs";
+import { hostsSeveralContexts, unbundledLoadError } from "./unbundled-load.mjs";
 import { runDeliveryChecks } from "./delivery-relay.mjs";
 import { runHangingCallChecks } from "./hanging-calls.mjs";
 import { runEventlogDestroyChecks } from "./eventlog-destroy.mjs";
@@ -444,6 +445,8 @@ function assertRunnerBounded(caseName, ms) {
 /** What the current case's normal run answered; the fast run is compared with it. */
 let normal = null;
 let fastFailed = 0;
+// 1 once an app's own modules, unbundled, did not load (unbundled-load.mjs).
+let loadFailed = 0;
 
 /** Load the typed feature corpus (`test/fixtures/corpus/manifest.ts`) via a
  *  one-shot esbuild bundle — the SAME single source of truth the generation and
@@ -544,7 +547,13 @@ async function runCase(c) {
     // A gated broker counts the backend's boot from here (the worker boots it).
     fakes.backendStarting();
     const out = await runInWorker(bundle, fakes.env);
-    normal = { results: out.results, waits: !!outboxDrain?.settle };
+    normal = {
+      results: out.results,
+      waits: !!outboxDrain?.settle,
+      loadError: hostsSeveralContexts(deplDir)
+        ? await unbundledLoadError(deplDir, join(workDir, "unbundled"))
+        : undefined,
+    };
     return { ...out, effects: await fakes.effects() };
   } finally {
     await fakes?.stop();
@@ -671,6 +680,10 @@ for (const c of corpus) {
   normal = null;
   await loop.run(c, runCase, { header: "node", compareWire: declaresE2e(c.source), extra: requirementFailures });
   assertRunnerBounded(c.name, Date.now() - t0);
+  if (normal?.loadError) {
+    process.stdout.write(`  ✗ [load] \`npm run dev\` would not start: ${normal.loadError}\n`);
+    loadFailed = 1;
+  }
   // The same model through `ddd test`'s in-process run gets the same verdicts.
   if (normal && comparesFast(c.name)) {
     const fast = await compareFastRun(c, normal);
@@ -1291,7 +1304,7 @@ if (only.length === 0 || only.includes("tenant-gate")) {
 const wireBad = await wire.finish();
 
 process.exit(
-  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed,
+  loop.finish(wireBad, reqFailing ? `, ${reqFailing} requirement(s) FAILING` : "") || deliveryFailed || fastFailed || loadFailed,
 );
 
 /** A schema module's source with the modules it re-exports (`export * from`)

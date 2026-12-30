@@ -2246,7 +2246,7 @@ Unique:
 // `component`.
 
 fragment CallableLeadModifiers:
-    (private?='private')?;
+    (private?='private' | internal?='internal')?;
 
 fragment CallableSigModifiers:
     (extern?='extern')?;

@@ -344,10 +344,12 @@ export function hasCreate(agg: AggregateIR): boolean {
  * canonical destroy should emit DELETE anywhere is unexercised by any fixture
  * and stays an elixir-local stance until decided cross-backend).
  *
+ * An `internal` destroy is for the context's own bodies, so it has no route.
+ *
  * Abstract inheritance bases are excluded at the aggregate-iteration level
  * (they have no HTTP surface at all), not here. */
 export function emitsRestDestroy(agg: AggregateIR): boolean {
-  return canonicalDestroy(agg) != null;
+  return canonicalDestroy(agg)?.visibility === "public";
 }
 
 /** Fields clients may modify in an **update** request's editable

@@ -20,7 +20,7 @@ const corpus = (name: string): string =>
 describe("the table", () => {
   // What each rule guards, and a module of every kind it admits.
   const cases: Readonly<Record<string, { line: string; admits: readonly string[] }>> = {
-    "only a serializer module": {
+    "only a serializer module (`*.wire.ts`, `record-wires.ts`) marks": {
       line: 'import { wire } from "../platform/wire";',
       admits: ["sales/order.wire.ts", "sales/record-wires.ts"],
     },
@@ -56,7 +56,7 @@ describe("the table", () => {
       line: 'import { storedAnswer } from "../platform/wire";',
       admits: ["platform/idempotency.store.ts"],
     },
-    "only a gates module": {
+    "only a gates module (`*.gates.ts`) acts": {
       line: 'import { gatedAsync } from "../platform/gate";',
       admits: ["sales/order.gates.ts"],
     },
@@ -83,7 +83,7 @@ describe("the table", () => {
     "the caller is the `work`'s": {
       line: 'import { requestContext } from "../platform/obs/als";',
       admits: [
-        "sales/order.ts",
+        "host/closed-orgs.ts",
         "platform/auth/middleware.ts",
         "platform/obs/command.ts",
         "platform/ambient-work.ts",
@@ -91,7 +91,7 @@ describe("the table", () => {
     },
     "a module takes its caller from its `work`": {
       line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
-      admits: ["sales/read-scopes.ts", "platform/ambient-work.ts"],
+      admits: ["host/reactions.ts", "platform/ambient-work.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',
@@ -120,6 +120,18 @@ describe("the table", () => {
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
       line: 'import { keep, kept } from "../platform/work";',
       admits: ["sales/order.repository.ts"],
+    },
+    "only a gates module (`*.gates.ts`) says": {
+      line: 'import { refusedTo } from "../platform/refused-params";',
+      admits: ["sales/order.gates.ts"],
+    },
+    "only a store module (`*.store.ts`, `*.repository.ts`) reads": {
+      line: 'import { payloadFor } from "../platform/masked-payload";',
+      admits: ["sales/deadLetter.repository.ts"],
+    },
+    "only a serializer module (`*.wire.ts`) records": {
+      line: 'import { viewerOf } from "../platform/masked-payload";',
+      admits: ["sales/deadLetter.wire.ts"],
     },
     "only `platform/gate.ts` runs a step": {
       line: 'import { afterwards } from "../platform/work";',
@@ -151,6 +163,32 @@ describe("the table", () => {
     expect(write("sales/bus.ts", line)).toThrow(why);
     for (const file of admits) expect(write(file, line), file).not.toThrow();
     expect(admits.length).toBeGreaterThanOrEqual(rule.only.length > 1 ? rule.only.length : 1);
+  });
+});
+
+// Each of these is handed its caller: the frame it stood in may name somebody else.
+describe("a module that is handed its caller", () => {
+  it.each([
+    "sales/order.ts",
+    "sales/schema.ts",
+    "sales/read-scopes.ts",
+    "sales/audit-stamp.ts",
+    "sales/history.store.ts",
+    "sales/order.repository.ts",
+    "sales/deadLetter.wire.ts",
+    "host/entities.ts",
+    "platform/audit/actors.store.ts",
+    "platform/partners.store.ts",
+    "platform/memberships.store.ts",
+  ])("%s does not ask the frame", (file) => {
+    for (const line of [
+      'import { requestContext } from "~/platform/obs/als";',
+      'import { requestContextStore } from "~/platform/obs/als";',
+      'import { requireCurrentUser } from "~/platform/auth/middleware";',
+      'import { currentEventOrigin } from "~/platform/auth/middleware";',
+      'import { raisedOrigin } from "~/platform/auth/middleware";',
+    ])
+      expect(write(file, line), line).toThrow(/only shrinks/);
   });
 });
 

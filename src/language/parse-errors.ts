@@ -488,6 +488,21 @@ export function sortText(offset: number, text: string): RefinedParseError | unde
   };
 }
 
+/** `internal private operation x()`: who may call an action is one word.  The
+ *  error lands on either word, so both are read off the text. */
+export function twoCallerWords(offset: number, text: string): RefinedParseError | undefined {
+  const start = /(?:\b(?:private|internal)\s+)?$/.exec(text.slice(0, offset))?.index ?? offset;
+  const words = /^(private|internal)\s+(?:private|internal)\s+(operation|create|destroy)\b/.exec(
+    text.slice(start),
+  );
+  if (!words) return undefined;
+  return {
+    offset: start,
+    length: words[1]!.length,
+    message: diagMessage("loom.parse-error#two-caller-words", { action: words[2] }),
+  };
+}
+
 /** Characters that continue an expression, or open an `if`'s body, after a
  *  `Name { … }` that was meant as a value. */
 const AFTER_BUILT_VALUE = /^\s*(?:\{|==|!=|[<>+\-*/%?]|&&|\|\|)/;

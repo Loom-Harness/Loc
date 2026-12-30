@@ -101,7 +101,7 @@ import {
 } from "../render-stmt.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsAndOperand, tsBare, tsNot } from "../ts-syntax.js";
-import { tsRuleParams } from "../wire-policy-ts.js";
+import { refusalWith, tsRuleParams } from "../wire-policy-ts.js";
 import {
   isBareCurrentUserRef,
   type PrincipalSeed,
@@ -109,6 +109,7 @@ import {
   stampReflectLines,
   suppliedStampsSlot,
 } from "./audit-stamp.js";
+import { CREATED_BY, createTakesCreator, factoryAsks } from "./created-by.js";
 import { observerMethodLines } from "./observe.js";
 import { renderToSnapshot } from "./snapshot.js";
 
@@ -216,6 +217,10 @@ interface EntityShape {
    *  private body method then take a trailing `currentUser` argument, as an
    *  operation method does. */
   createUsesUser: boolean;
+  /** What the factory reads of the one who creates the row (`factoryAsks`), and whether
+   *  it is told apart from a create body's `currentUser`. */
+  asks: ReturnType<typeof factoryAsks>;
+  takesCreator: boolean;
   /** Principal-valued `onCreate` stamps, for the factory to seed. */
   principalSeeds?: PrincipalSeed[];
   /** The `onCreate` stamps an invariant reads: the factory evaluates them
@@ -326,6 +331,7 @@ export function renderAggregate(
       }),
       tsImportSlot(NODE_MODULES.provenance),
       tsImportSlot(obsModule("als")),
+      tsImportSlot(NODE_MODULES.refusedParams),
       tsImportSlot(authModule("user-types")),
       "",
       ...partHooks(classes, partOperations),
@@ -405,6 +411,8 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
     createBodyWrites: createBodyWrites(a).length > 0,
     createBodyCalls: createBodyCallsOperation(a),
     createUsesUser: createBodyUsesCurrentUser(a),
+    asks: factoryAsks(a),
+    takesCreator: createTakesCreator(a),
     contains: a.contains,
     partWrites: partWritesOf(a),
     // A field, containment or callable called `inspect` takes the name: the synthesized
@@ -451,6 +459,8 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     createBodyWrites: false,
     createBodyCalls: false,
     createUsesUser: false,
+    asks: { user: false, actor: false },
+    takesCreator: false,
     contains: p.contains,
     partWrites: partWritesOf(root),
     copied: copiedParts(root).has(p.name),
@@ -914,7 +924,7 @@ function renderEntity(
       );
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
-    const visibility = op.visibility === "public" || op.patch ? "public" : "private";
+    const visibility = op.visibility !== "private" || op.patch ? "public" : "private";
     const usesUser = operationTakesCaller(op, e);
     // The authorization gate is the CALLER's job — the handler evaluates it
     // post-load, before this method is entered (op-gates.ts).
@@ -1185,21 +1195,23 @@ function renderEntity(
     // `errors[]` entry the wire rung carries for the rule.
     const code = domainFloorCode(inv.message);
     const params = code ? tsRuleParams(inv, renderModuleExpr, e, ctx) : undefined;
-    const exprSrc = code
-      ? `${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${params ? `, ${params}` : ""}`
-      : `${text}, "invariant"`;
+    const refusal = refusalWith(params, (given) =>
+      code
+        ? `new ${T.DomainError}(${text}, "invariant", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer(inv))}${given})`
+        : `new ${T.DomainError}(${text}, "invariant")`,
+    );
     if (!emitTrace) {
       const check = inv.guard
         ? `if (${tsAndOperand(renderModuleExpr(inv.guard), inv.guard)} && ${tsNot(renderModuleExpr(inv.expr))})`
         : `if (${tsNot(renderModuleExpr(inv.expr))})`;
-      return `    ${check} throw new ${T.DomainError}(${exprSrc});`;
+      return `    ${check} throw ${refusal};`;
     }
     const check = tracedRule(
       inv.guard ? "      " : "    ",
       renderModuleExpr(inv.expr),
       (passed) =>
         `${T.requestLog}().trace({ event: "invariant_evaluated", aggregate: "${e.name}", op: __op, expr: ${JSON.stringify(inv.source)}, passed: ${passed} });`,
-      `throw new ${T.DomainError}(${exprSrc})`,
+      `throw ${refusal}`,
     );
     return inv.guard ? `    if (${renderModuleExpr(inv.guard)}) {\n${check}\n    }` : check;
   });
@@ -1217,7 +1229,8 @@ function renderEntity(
   // A server-sourced default (`now()`, `currentUser.*`) is evaluated here too:
   // the request door fills it for a create that arrives over the wire, a
   // handler that calls the factory itself has no door.
-  let principalUsesUser = false;
+  /** What of `CREATED_BY` the values below read (`factoryAsks`). */
+  const askedFor = { user: false, actor: false };
   /** What a field holds before anything wrote it, typed to its slot. */
   const placeholderInit = (f: FieldIR): string => {
     const seed = f.optional ? "null" : serverInitSeedExpr(f.type);
@@ -1229,9 +1242,10 @@ function renderEntity(
    *  its placeholder. */
   const principalValue = (f: FieldIR, actorId: boolean, expr: string): string => {
     if (actorId) {
-      return `(${T.requestContext}()?.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
+      askedFor.actor = true;
+      return `(${CREATED_BY}.actorId ?? ${placeholderInit(f)}) as ${renderModuleType(f.type)}`;
     }
-    principalUsesUser = true;
+    askedFor.user = true;
     return `(currentUser ? ${expr} : undefined) ?? ${placeholderInit(f)}`;
   };
   const defaultValue = (f: FieldIR, expr: ExprIR): string =>
@@ -1293,7 +1307,7 @@ function renderEntity(
     }
     const conditions: string[] = [];
     if (exprUsesCurrentUser(s.value)) {
-      principalUsesUser = true;
+      askedFor.user = true;
       conditions.push("currentUser");
     }
     if (e.importable?.includes(s.field)) {
@@ -1482,6 +1496,9 @@ function renderEntity(
   // Rendered ahead of the factory: a default that reads the principal decides
   // whether the factory binds one.
   const initLines = e.fields.map((f) => `      ${f.name}: ${fieldInit(f)},`);
+  const asks = e.asks;
+  if (e.isRoot && (asks.user !== askedFor.user || asks.actor !== askedFor.actor))
+    throw new Error(`internal: what the factory of '${e.name}' asks of its caller was misjudged`);
   const createFactory =
     e.isRoot && e.hasCreate && !e.eventSourced
       ? [
@@ -1503,16 +1520,12 @@ function renderEntity(
                   `${p.name}${p.type.kind === "optional" ? "?" : ""}: ${renderModuleType(p.type)}`,
               ),
               ...importedInputType,
-            ].join("; ")} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}`,
+            ].join(
+              "; ",
+            )} }${e.createUsesUser ? `, currentUser: ${TT.User}` : ""}${e.takesCreator ? `, ${CREATED_BY}: { readonly currentUser: ${TT.User} | null; readonly actorId: string | null }` : ""}`,
             e.name,
           ),
-          // The factory takes the principal when the body reads it; otherwise
-          // the stamps read the ambient one.
-          ...(principalUsesUser && !e.createUsesUser
-            ? [
-                `    const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${TT.User} | null;`,
-              ]
-            : []),
+          ...(asks.user && !e.createUsesUser ? [`    const { currentUser } = ${CREATED_BY};`] : []),
           `    ${bindInstance ? "const inst = " : "return "}${newSelfCallee}({`,
           `      id: ${T.Ids}.new${e.name}Id(),`,
           ...initLines,
@@ -1615,8 +1628,7 @@ function renderEntity(
 
   // Lifecycle stamps (audit / softDelete capability stamps) are NOT emitted on
   // the domain entity.  Stamping happens persist-time in the drizzle `save()`
-  // (db/audit-stamp.ts), reading the principal from the ambient request
-  // context, so the aggregate stays pure (no
+  // (db/audit-stamp.ts), with the principal of the save's `work`, so the aggregate stays pure (no
   // `_stampOnCreate`/`_stampOnUpdate`) and the route handler never stamps.
   // The audit FIELDS + getters (createdAt/createdBy/updatedAt/updatedBy) are
   // still emitted.

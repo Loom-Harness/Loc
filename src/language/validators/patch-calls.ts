@@ -24,6 +24,7 @@ import {
 } from "../generated/ast.js";
 import type { AnyOperation } from "../operation-decl.js";
 import { isPatchStmt } from "../patch-stmt.js";
+import { isServedOperation } from "../served-operation.js";
 import {
   aggregateChainProperty,
   type Env,
@@ -59,7 +60,7 @@ export function checkPatch(
     !isAggregate(agg) ||
     !isOperation(op) ||
     op.name !== "update" ||
-    op.private ||
+    !isServedOperation(op) ||
     op.extern ||
     op.returnType
   ) {

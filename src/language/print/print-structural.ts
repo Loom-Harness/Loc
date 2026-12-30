@@ -1228,7 +1228,8 @@ function printUnique(node: import("../generated/ast.js").Unique): string {
 // program".  Printing the modifier keeps the refusal.
 // ---------------------------------------------------------------------------
 
-function callableLead(node: { private?: boolean }): string {
+function callableLead(node: { private?: boolean; internal?: boolean }): string {
+  if (node.internal) return "internal ";
   return node.private ? "private " : "";
 }
 

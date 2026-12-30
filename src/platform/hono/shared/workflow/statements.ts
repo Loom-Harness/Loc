@@ -22,7 +22,11 @@ import {
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
-import { tsNotFoundThrow, tsRuleParams } from "../../../../generator/typescript/wire-policy-ts.js";
+import {
+  refusalWith,
+  tsNotFoundThrow,
+  tsRuleParams,
+} from "../../../../generator/typescript/wire-policy-ts.js";
 import { type BranchAnswer, branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { crossTenantWrites } from "../../../../ir/plan/cross-tenant-writes.js";
 import { bodyRaisedFilePaths } from "../../../../ir/plan/file-columns.js";
@@ -322,7 +326,7 @@ export function honoWorkflowStmtTarget(
       // A named precondition also hands up the values it read (the wire `params`).
       const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
       return [
-        `${indent}if (!(${renderArg(st.expr)})) throw new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${params ? `, ${params}` : ""});`,
+        `${indent}if (!(${renderArg(st.expr)})) throw ${refusalWith(params, (given) => `new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${given})`)};`,
       ];
     },
     requires: (st, indent) => [

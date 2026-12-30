@@ -32,7 +32,6 @@ import { findParamBindings, pagedLocalNames } from "./paged-locals.js";
 import { renderModuleExpr, renderModuleType } from "./render-module-expr.js";
 import { aggregateRetrievals, inMemoryFieldCompare } from "./repository-document-builder.js";
 import { streamRowFilter } from "./stream-row-filter.js";
-import { T } from "./ts-symbols.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -59,8 +58,8 @@ export type RunLocals = Record<
  *  `names.all`, declaring any other local under its name in `names`.
  *  `capability` is the carrier's in-app read-filter conjunct over `x` (already
  *  narrowed by the call sites' `ignoring` clauses), or null.  A capability or
- *  criterion that names `currentUser` reads the ambient principal — the call
- *  site passes none, exactly as for the relational runner. */
+ *  criterion that names `currentUser` reads the caller of the repository's `work`,
+ *  exactly as the relational runner does. */
 export function inMemoryRunMethod(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -69,7 +68,7 @@ export function inMemoryRunMethod(
     loadLines: (names: RunLocals) => readonly string[];
     capability?: string | null;
     /** The user a predicate reads, as an expression. */
-    caller?: string;
+    caller: string;
   },
 ): string {
   const methodName = queryMethodName(ctx, retrieval.name);
@@ -94,7 +93,7 @@ export function inMemoryRunMethod(
     .join(" || ");
   return lines(
     `  async ${methodName}(${params}): Promise<${storedRowType(agg, ctx)}[]> {`,
-    bindPrincipal && `    const currentUser = ${opts.caller ?? `${T.requireCurrentUser}()`};`,
+    bindPrincipal && `    const currentUser = ${opts.caller};`,
     ...opts.loadLines(L),
     `    const ${L.result} = ${L.all}.filter((x) => ${conds.join(" && ")});`,
     compare !== "" && `    ${L.result}.sort((a, b) => ${compare});`,
@@ -118,7 +117,7 @@ export function eventLogRunMethods(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   loadArg: (bypass: ReadBypass) => string = () => "",
-  caller?: string,
+  caller: string,
 ): string[] {
   const bypasses = runBypassesByRetrieval(ctx, agg.name);
   return aggregateRetrievals(agg, ctx).map((r) => {
@@ -128,7 +127,7 @@ export function eventLogRunMethods(
     return inMemoryRunMethod(agg, ctx, r, {
       loadLines: ({ all }) => [`    const ${all} = await this._loadAll(${arg});`],
       capability,
-      ...(caller ? { caller } : {}),
+      caller,
     });
   });
 }
