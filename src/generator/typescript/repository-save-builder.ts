@@ -137,7 +137,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   );
   // Persist-time audit stamping (node-persist-time-auditing): an audited
   // aggregate's root upsert stamps createdAt/createdBy/updatedAt/updatedBy from
-  // the ambient request principal at the save choke point — `stampInsert` on
+  // the principal of its `work` at the save choke point — `stampInsert` on
   // the insert branch (all four), `stampUpdate` on the conflict branch (mutable
   // fields only, createdAt/createdBy preserved).  Domain + handler carry no
   // stamping.  A non-audited aggregate's upsert is byte-identical to before.

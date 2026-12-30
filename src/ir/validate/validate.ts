@@ -496,7 +496,7 @@ function validateLoomModelIn(
     validatePermissions(sys, diags);
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
-    perTenancy(sys, diags, validateTenancy);
+    perTenancy(sys, diags, (view, out) => validateTenancy(view, out, sys));
     perTenancy(sys, diags, validateOrglessGates);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the

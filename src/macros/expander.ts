@@ -77,13 +77,15 @@ import { projectLanguage } from "../language/language-terms.js";
 import { originOf } from "../language/macro-origin.js";
 import { REPLACED_PAGE_MACROS } from "../language/scaffold-api.js";
 import {
-  boundAggregate,
+  boundDecl,
+  boundEntry,
   type DeclaredTenancy,
   declaredTenancies,
+  isBoundDecl,
   projectMembers,
+  spelledAt,
   type TenancyDecl,
   tenancyAt,
-  tenancyEntries,
 } from "../language/tenancy-scope.js";
 import { servedByLiveTargets } from "../platform/reads-through-apis.js";
 import { CAPABILITIES_TAG, FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
@@ -514,6 +516,22 @@ function tenancyEntryCall(entry: TenancyEntry): MacroCall | undefined {
   }) as MacroCall;
 }
 
+/** The `tenancy using` entries of `agg`'s tenancy that bind it, each as a call of its
+ *  kind's macro. */
+function entriesBinding(
+  agg: Aggregate,
+  tenancies: readonly DeclaredTenancy[],
+): { entry: TenancyEntry; call: MacroCall }[] {
+  const tenancy = tenancyAt(agg, tenancies);
+  return (["membership", "partnership"] as const).flatMap((kind) => {
+    const entry = isBoundDecl(agg, boundDecl(tenancy, kind))
+      ? boundEntry(tenancy, kind)
+      : undefined;
+    const call = entry && tenancyEntryCall(entry);
+    return entry && call ? [{ entry, call }] : [];
+  });
+}
+
 /** True iff the call names a registered `late` macro (see
  * `MacroDefinition.late`) — deferred to the expander's second sweep. */
 function isLateCall(call: MacroCall): boolean {
@@ -580,9 +598,7 @@ function expandHost(
   // A `tenancy using` entry binding this aggregate applies its binding's macro
   // to it, with the entry's arguments.
   if (kind === "aggregate") {
-    for (const entry of tenancyEntries(tenancyAt(host, inv.tenancies))) {
-      const call =
-        entry.binding?.name === (host as Aggregate).name ? tenancyEntryCall(entry) : undefined;
+    for (const { entry, call } of entriesBinding(host as Aggregate, inv.tenancies)) {
       if (call && AstUtils.getDocument(entry) === doc) {
         expandOneCall(call, host, kind, doc, inv, buildRef);
       }
@@ -594,9 +610,9 @@ function expandHost(
   // (`loom.tenant-registry-authored`), and `unfold` does not print the marker,
   // since the block writes it again.
   const tenancy = tenancyAt(host, inv.tenancies);
-  if (kind === "aggregate" && tenancy && (host as Aggregate).name === tenancy.registry) {
+  if (kind === "aggregate" && isBoundDecl(host as Aggregate, boundDecl(tenancy, "registry"))) {
     writeRegistryMarker(host as Aggregate);
-    if (boundAggregate(tenancy, "membership")) {
+    if (boundDecl(tenancy, "membership")) {
       writeFounding(host as Aggregate);
       writeRegistrySearch(host as Aggregate);
     }
@@ -710,7 +726,7 @@ function writeFounding(agg: Aggregate): void {
   const check = preconditionStmt(
     binaryExpr(
       binaryExpr(nameRef(FOUNDING_OWNER), "==", nullLit()),
-      "||",
+      "or",
       memberAccess(nameRef(FOUNDING_OWNER), "matches", {
         call: true,
         args: [stringLit(FOUNDER_MUST_BE_ADDRESS ? INVITE_EMAIL_SHAPE : NOT_BLANK_SHAPE)],
@@ -1246,7 +1262,7 @@ function expandCapability(
       continue;
     // The `isDeleted` collision — the G2 seam on `softDeletable`'s filter
     // member (corpus-mutation cell M1.aggregate.isDeleted).  The spliced
-    // `filter !this.isDeleted` reads whatever member wins the name, so a
+    // `filter not this.isDeleted` reads whatever member wins the name, so a
     // non-bool user `isDeleted` makes every backend's soft-delete predicate
     // negate a string/number — refused rather than silently mis-filtered or
     // crashed at codegen (the Drizzle lowering rightly cannot lower it).  A
@@ -1376,10 +1392,10 @@ export function completeTenantField(
   tenancy: TenancyDecl | undefined,
 ): void {
   if (!isProperty(member) || member.name !== TENANT_FIELD) return;
-  if (host.name === boundAggregate(tenancy, "membership")) member.access = "managed";
-  const registry = tenancy?.registry;
+  if (isBoundDecl(host, boundDecl(tenancy, "membership"))) member.access = "managed";
+  const registry = boundDecl(tenancy, "registry");
   if (!registry) return;
-  const type = idRef(registry);
+  const type = idRef(spelledAt(host, registry));
   Object.assign(type, { $container: member, $containerProperty: "type" });
   member.type = type;
   member.unchecked = true;
@@ -1897,18 +1913,12 @@ type MacroRefVisitor = (kind: RefKinds, name: string, arg: MacroArg, macroName: 
  * diagnostic re-check and the dependency capture below so the two never drift. */
 function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
   for (const node of AstUtils.streamAllContents(model)) {
-    if (!isAggregate(node) && !isUi(node) && !isBoundedContext(node) && !isApi(node)) continue;
-    const host = node as
-      | Aggregate
-      | Ui
-      | import("../language/generated/ast.js").BoundedContext
-      | Api;
-    const entries = isAggregate(host)
-      ? host.$container
-        ? tenancyEntriesOf(model, host.name)
-        : []
-      : [];
-    for (const call of [...headerCalls(host.header), ...entries]) {
+    const calls = isTenancyBlock(node)
+      ? node.entries.flatMap((entry) => tenancyEntryCall(entry) ?? [])
+      : isAggregate(node) || isUi(node) || isBoundedContext(node) || isApi(node)
+        ? headerCalls(node.header)
+        : [];
+    for (const call of calls) {
       const macro = call.name ? lookupMacro(call.name) : undefined;
       if (!macro?.params) continue;
       for (const arg of call.args ?? []) {
@@ -1926,21 +1936,6 @@ function forEachMacroRef(model: Model, visit: MacroRefVisitor): void {
       }
     }
   }
-}
-
-/** The `tenancy using` entries of `model` binding aggregate `name`, each as a
- *  call of its kind's macro. */
-function tenancyEntriesOf(model: Model, name: string): MacroCall[] {
-  const out: MacroCall[] = [];
-  for (const node of AstUtils.streamAllContents(model)) {
-    if (!isTenancyBlock(node)) continue;
-    for (const entry of node.entries) {
-      if (entry.binding?.name !== name) continue;
-      const call = tenancyEntryCall(entry);
-      if (call) out.push(call);
-    }
-  }
-  return out;
 }
 
 /** What a document's macro ref-arguments currently depend on — the macro-side

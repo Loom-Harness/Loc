@@ -309,18 +309,20 @@ Subdomain:
 // tenancy-wide binding.  An entry binds an author's aggregate to the runtime
 // concept it plays; its arguments are the binding's own (docs/tenancy.md →
 // "The tenancy block").  It lives in the subdomain that declares the registry.
+// Where two contexts declare an aggregate of one name, the context tells which:
+// `tenancy using Directory.Org`, `membership using Directory.Member(…)`.
 //
 //   tenancy using Org {
 //     membership using Member(profileReaders: MemberProfileReader)
 //     partnership using Partner(manage: orgsLink)
 //   }
 TenancyBlock:
-    'tenancy' 'using' registry=[Aggregate:ID] ('{' entries+=TenancyEntry* '}')?;
+    'tenancy' 'using' registry=[Aggregate:ContextQualifiedName] ('{' entries+=TenancyEntry* '}')?;
 
 // `kind` is checked by the validator (`membership` / `partnership`), so the
 // two words stay ordinary identifiers everywhere else.
 TenancyEntry:
-    kind=ID 'using' binding=MacroCall;
+    kind=ID 'using' (context=ID '.')? binding=MacroCall;
 
 // The subdomain's sensitivity catalogue: the data categories a field of its
 // contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
@@ -1970,7 +1972,7 @@ SeedRow:
 // A criterion reference in any boolean-expression position (`view ...
 // where`, repository `find ... where`, an `invariant`, an operation
 // guard) is inlined at lowering time into the host expression — so
-// composition (`ActiveCustomer && InRegion("EU")`) falls out of the
+// composition (`ActiveCustomer and InRegion("EU")`) falls out of the
 // ordinary boolean operators with no extra machinery and no per-backend
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
@@ -1990,7 +1992,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) and OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -2116,8 +2118,8 @@ DomainServiceOperation:
 // A field may be NAMED by one of the words (`secret: string`, `managed secret:
 // string`).  A soft keyword immediately followed by `:` is an ID, never a
 // keyword; the LEXER enforces that (`soft-keyword-colon-guard.ts`, wired into
-// `DddTokenBuilder`).  The same guard covers the words that trail a type (`or`,
-// `paged`, `provenanced`, …), which would otherwise swallow a field named by one.
+// `DddTokenBuilder`).  The same guard covers the words that trail a type (`paged`,
+// `provenanced`, …), which would otherwise swallow a field named by one.
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The
@@ -2435,7 +2437,7 @@ SoftKeywordsNoType returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
   | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
@@ -2838,7 +2840,7 @@ LValueTail returns string:
 // membership in this rule, so a word moving between the two lists is
 // invisible to it.
 PluralSlugKeyword returns string:
-    'as' | 'requires' | 'this';
+    'as' | 'requires' | 'this' | 'and' | 'or' | 'not';
 
 LValueIdent returns string:
     NameCore | 'sort' | 'id';
@@ -2957,8 +2959,8 @@ TernaryExpr infers Expression:
     )?;
 
 // `a ?? b` — nullish coalescing: the left operand unless it is null, else the
-// right one.  Its own precedence band, binding LOOSER than `||` and TIGHTER
-// than `?:`, so `x ?? y || z` is `x ?? (y || z)` and `a ?? b ? c : d` is
+// right one.  Its own precedence band, binding LOOSER than `or` and TIGHTER
+// than `?:`, so `x ?? y or z` is `x ?? (y or z)` and `a ?? b ? c : d` is
 // `(a ?? b) ? c : d`.  It is pure SUGAR: `lowerBinaryChain` rewrites it to the
 // existing `ternary` IR (`a == null ? b : a`), right-associatively, so no
 // backend or frontend renderer learns a new node — the operator works
@@ -2970,10 +2972,14 @@ CoalesceExpr infers Expression:
     OrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=OrExpr)+)?;
 
 OrExpr infers Expression:
-    AndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=AndExpr)+)?;
+    AndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=AndExpr)+)?;
 
 AndExpr infers Expression:
-    EqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=EqualityExpr)+)?;
+    NotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=NotExpr)+)?;
+
+NotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=NotExpr
+  | EqualityExpr;
 
 EqualityExpr infers Expression:
     ComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=ComparisonExpr)+)?;
@@ -2988,7 +2994,7 @@ MultiplicativeExpr infers Expression:
     UnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=UnaryExpr)+)?;
 
 UnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=PostfixExpr
+    {infer UnaryExpr} op='-' operand=PostfixExpr
   | PostfixExpr;
 
 PostfixExpr infers Expression:
@@ -3037,10 +3043,14 @@ CondExpr infers Expression:
     CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
-    CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
+    CondAndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=CondAndExpr)+)?;
 
 CondAndExpr infers Expression:
-    CondEqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=CondEqualityExpr)+)?;
+    CondNotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=CondNotExpr)+)?;
+
+CondNotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=CondNotExpr
+  | CondEqualityExpr;
 
 CondEqualityExpr infers Expression:
     CondComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=CondComparisonExpr)+)?;
@@ -3055,7 +3065,7 @@ CondMultiplicativeExpr infers Expression:
     CondUnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=CondUnaryExpr)+)?;
 
 CondUnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=CondPostfixExpr
+    {infer UnaryExpr} op='-' operand=CondPostfixExpr
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
@@ -3078,7 +3088,7 @@ CondPrimaryExpr infers Expression:
 // `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
 // keeps its body block.  Same AST node as `ExistsExpr`.
 CondExistsExpr infers Expression:
-    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName
@@ -3185,7 +3195,7 @@ PrimaryExpr infers Expression:
     | NameRef;
 
 // Existential quantifier over an aggregate's rows —
-// `exists CategoryShare as s where s.category == c && s.grantee == currentUser.id`.
+// `exists CategoryShare as s where s.category == c and s.grantee == currentUser.id`.
 // `binding` names one row of `aggregate` inside `where`; the enclosing row is
 // still `this` (or its own binding), and params / `currentUser` stay in scope.
 // It is a QUERY predicate: it lowers to a SQL `EXISTS (SELECT 1 …)` on every
@@ -3193,13 +3203,13 @@ PrimaryExpr infers Expression:
 // (`criterion`, a find / retrieval `where`, a row `filter`); everywhere else
 // `loom.exists-outside-query` refuses it.  `where` takes a whole
 // `Expression`, so the predicate runs to the end of the enclosing expression —
-// parenthesise the quantifier to combine it (`(exists … where p) && q`).
+// parenthesise the quantifier to combine it (`(exists … where p) and q`).
 // `exists` is soft (see `SoftKeywordsExceptSort`): it starts this form only
 // when an aggregate name and `as` follow.
 // `for write` quantifies over the rows the caller may WRITE (the quantified
 // aggregate's read scope AND its write scope) instead of the rows it may read.
 ExistsExpr:
-    'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
+    'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
 
 // Permission query — `can o.ship("DHL")`: true when the operation's own gates
 // (its `requires` predicates and its `when`) would let it run on the bound

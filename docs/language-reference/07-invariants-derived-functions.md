@@ -189,7 +189,7 @@ An **unnamed** rule answers a generic message and carries no code of its own: `f
 
 #### Field limits
 
-An unnamed rule that is a **field limit** is the exception. A field limit is a single-field bound the wire validator absorbs as a native constraint: a comparison against a number literal, a `.length` bound, or `matches("…")`, on its own or `&&`-joined on one field. Each side of a limit answers its own `field.<limit>` code, with the bound in `params`. Its English is a whole sentence that does not name the field:
+An unnamed rule that is a **field limit** is the exception. A field limit is a single-field bound the wire validator absorbs as a native constraint: a comparison against a number literal, a `.length` bound, or `matches("…")`, on its own or joined with `and` on one field. Each side of a limit answers its own `field.<limit>` code, with the bound in `params`. Its English is a whole sentence that does not name the field:
 
 | Code | Declared as | `params` | English (`_chrome`) |
 |---|---|---|---|
@@ -202,7 +202,7 @@ An unnamed rule that is a **field limit** is the exception. A field limit is a s
 | `field.length` | `s.length == 4` | `{ length }` | {length, plural, one {Must be exactly # character} other {…}} |
 | `field.pattern` | `s.matches("^…$")` | none | Not in the expected format |
 
-A two-sided limit (`n >= 1 && n <= 10`, a length range) is two checks. The code names the side the value broke, so each backend's native validator can map onto it directly: pydantic `ge`/`le`, Bean Validation `@Min`/`@Max`, Ecto `validate_number`/`validate_length`, FluentValidation `GreaterThanOrEqualTo`/`MaximumLength`. The type's own limits keep their codes: `field.integer-range` for an `int` outside int32 and `field.money-range` for a money too large for its column. A named rule keeps its identity key even when it has a limit's shape. A limit inside a `when` guard, or across two fields, is not a field limit; it stays an unnamed rule. The mapping is `fieldLimitChecks` in `src/ir/util/wire-policy.ts`. The node, .NET and Python backends and every frontend's form validator read it; the Java and Elixir backends answer `field.rule`.
+A two-sided limit (`n >= 1 and n <= 10`, a length range) is two checks. The code names the side the value broke, so each backend's native validator can map onto it directly: pydantic `ge`/`le`, Bean Validation `@Min`/`@Max`, Ecto `validate_number`/`validate_length`, FluentValidation `GreaterThanOrEqualTo`/`MaximumLength`. The type's own limits keep their codes: `field.integer-range` for an `int` outside int32 and `field.money-range` for a money too large for its column. A named rule keeps its identity key even when it has a limit's shape. A limit inside a `when` guard, or across two fields, is not a field limit; it stays an unnamed rule. The mapping is `fieldLimitChecks` in `src/ir/util/wire-policy.ts`. The node, .NET and Python backends and every frontend's form validator read it; the Java and Elixir backends answer `field.rule`.
 
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {

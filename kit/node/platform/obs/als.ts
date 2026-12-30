@@ -54,15 +54,16 @@ export function requestContext(): RequestContext | undefined {
   return requestContextStore.getStore();
 }
 
-/** Whether a refusal raised here may carry a value `sees` guards: it holds for
- *  the caller, and there is one.  A block that works as somebody else answers no
- *  value at all (`withoutParams`).  It decides for the `params` of
- *  a refused rule, which depend on who is asking.  A body that answers such a value
- *  itself never gets here: a model where one would is refused by the same rule, before
- *  this code is written. */
-export function answerMayCarry<User>(sees: (user: User) => boolean): boolean {
-  const user = requestContext()?.currentUser;
-  return user != null && sees(user as User);
+/** The ids of the running frame, by which a stored row is joined to the log.  Null where
+ *  nothing opened one.  Who the row is written for is not among them: that is the caller
+ *  of the `work`. */
+export function traceIds(): { correlationId: string | null; scopeId: string | null; parentId: string | null } {
+  const frame = requestContext();
+  return {
+    correlationId: frame?.correlationId ?? null,
+    scopeId: frame?.scopeId ?? null,
+    parentId: frame?.parentId ?? null,
+  };
 }
 
 /** Run `fn` inside a fresh CHILD frame of the current request context: a new

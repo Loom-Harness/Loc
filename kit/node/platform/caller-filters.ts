@@ -3,10 +3,10 @@
 // caller to the manager that runs its query, and each filter asks that manager:
 //
 //   const em = managerFor(sqlOf<EntityManager>(db), work.caller);              // the repository
-//   cond: (_args, _type, em) => ({ tenantId: userOf(em, ambient).tenantId })    // the filter
+//   cond: (_args, _type, em) => ({ tenantId: userOf<User>(em).tenantId })    // the filter
 //
-// A reader that has no `work` yet names no caller, and its filters compare with the
-// ambient user.  A caller that is nobody stays nobody: it never becomes that user.
+// A reader that names no caller is refused by a filter that asks for one, and so is a
+// caller that is nobody.
 
 /** The parameter's name.  No filter has it: a capability's name has no space. */
 const CALLER = "caller of a work";
@@ -24,11 +24,10 @@ export function managerFor<Em extends Manager<Em>>(em: Em, caller: object): Em {
   return own;
 }
 
-/** The user a filter compares with: the one of the caller `managerFor` handed over, or
- *  the `ambient` one where nobody did. */
-export function userOf<User>(em: { getFilterParams(name: string): unknown }, ambient: () => User): User {
+/** The user a filter compares with: the one of the caller `managerFor` handed over. */
+export function userOf<User>(em: { getFilterParams(name: string): unknown }): User {
   const given = em.getFilterParams(CALLER) as { readonly user?: User } | undefined;
-  if (given === undefined) return ambient();
+  if (given === undefined) throw new Error("this read names no caller: open it with managerFor");
   if (given.user == null) throw new Error("this table answers its rows to a signed-in user only");
   return given.user;
 }

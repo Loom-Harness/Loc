@@ -587,7 +587,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.softdelete-field-collision": (p: { name: unknown; name2: unknown }) =>
     `field 'isDeleted' on aggregate '${p.name}' collides with the 'softDeletable' capability's flag, which is a 'bool' ` +
-    `(the spliced 'filter !this.isDeleted' reads it). Rename this field (e.g. '${p.name2}Deleted'), or declare it ` +
+    `(the spliced 'filter not this.isDeleted' reads it). Rename this field (e.g. '${p.name2}Deleted'), or declare it ` +
     `'isDeleted: bool' if you meant the soft-delete flag.`,
   "loom.softdelete-field-collision#timestamp": (p: { name: unknown; name2: unknown }) =>
     `field 'deletedAt' on aggregate '${p.name}' collides with the 'softDeletable' capability's timestamp, which is a ` +

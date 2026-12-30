@@ -395,6 +395,7 @@ loom.removed-implements
 loom.removed-layout
 loom.removed-macro-name
 loom.removed-menu
+loom.removed-operator-symbol
 loom.removed-repository
 loom.removed-resource-kind
 loom.removed-resource-knob

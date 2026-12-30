@@ -774,7 +774,7 @@ const readItems = await items.findBig(n);
 return c.json(readItems.length as unknown, 200);
 ```
 
-A read the statement evaluates only on some paths — inside a lambda, on the right of `&&` / `||` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
+A read the statement evaluates only on some paths — inside a lambda, on the right of `and` / `or` / `??`, in a `?:` branch or in a `match` arm — is not hoisted, because running it ahead of the statement would run it where the source does not (a `get` throws on a miss). It is rejected with `loom.workflow-inline-repository-call`:
 
 ```ddd
 // rejected — the read runs only when `job.skill` is not empty
@@ -1188,6 +1188,46 @@ end
 ::: end
 
 The tick rides the ordinary in-process dispatcher, so a reactor sees no difference between a timer tick and a domain event. A tick dispatched outside a request has no principal — a realtime relay degrades such an event to a refetch ticket ([Channels](14-apis-storage-resources-channels.md#channel--channelsource)).
+
+### One transaction per row
+
+A reaction is one transaction, whatever it loops over. So a tick's listener that works through many rows has two forms:
+
+```ddd
+// One transaction for all rows: one row that fails undoes the others, and the tick is parked.
+workflow expiry {
+  on(n: NightFell) { for o in Order.all(Open) { send ExpireOrder { id: o.id } } }
+}
+```
+
+```ddd
+// One transaction per row: the listener raises an event for each row, and that event's listener does the work.
+event OrderDue { order: Order id }
+channel DueOrders { carries: OrderDue  delivery: queue  retention: work }
+
+workflow expiry {
+  on(n: NightFell) { for o in Order.all(Open) { emit OrderDue { order: o.id } } }
+}
+workflow expireOne {
+  on(d: OrderDue) { send ExpireOrder { id: d.order } }
+}
+```
+
+On node the second form records every event in the tick's own transaction and delivers each on its own:
+
+```ts
+// sales/expiry.workflow.ts
+workflowEvents.push({ type: "OrderDue", order: o.id });
+// sales/expireOne.workflow.ts — one delivery, one transaction
+export async function expireOneOnOrderDue(work: Work<StoreCaller>, d: Events.OrderDue): Promise<void> {
+```
+
+- **Write the first** when the rows belong together: all of them change, or none.
+- **Write the second** when each row stands alone. A row that fails (a rule refuses it, or another writer got there first) is retried by itself and then parked. The others are stored. With many rows it also keeps each transaction short.
+- The channel makes a parked row a dead letter of the context, which the api lists and retries (`retrySalesDeadLetter`). The retry runs that row alone.
+- A row may have changed by the time its event is delivered, so the operation checks it again (`precondition` or `when`).
+
+For one transaction per tenant, see [A job for every tenant](../tenancy.md#a-job-for-every-tenant).
 
 ## `apply` — the `persistedAs: eventLog` fold
 

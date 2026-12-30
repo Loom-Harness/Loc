@@ -184,7 +184,7 @@ operation reassign() requires currentUser.customerId != null {
 - **(2) needs the create input to be nameable inside a stamp.** The name is either `input.<field>` or a declared create param, which depends on M-T5.32 (the declared parameter list becomes the POST contract). Build (2) after M-T5.32. Target output on node: `customer: currentUser?.customerId ?? body.customer`, keeping the existing 403 when both are absent. The other four backends do the same at their own stamp sites: the .NET SaveChanges interceptor, java `@PrePersist`, the python stamp method, and the elixir changeset.
 
 **Verification.**
-- (3): an AST and IR type case covering both the narrowed case and the not-narrowed case after `||`. Mutation-prove by dropping the narrowing arm.
+- (3): an AST and IR type case covering both the narrowed case and the not-narrowed case after `or`. Mutation-prove by dropping the narrowing arm.
 - (2): a five-backend behavioral case with three tokens. A customer token stamps its own id. An agent token with a supplied customer stores that customer. An agent token without one gets 403 or 422, not a NOT NULL 500 (the M-T3.20 class).
 
 ## M-T4.14 (#3846) — Lint: a workflow loop over a retrieval calls a `when`-gated operation whose gate the criterion does not imply — `open` · **S–M** · P3 (suggestion only)
@@ -203,9 +203,9 @@ The first already-breached ticket made the `when` gate refuse it with a 409. The
 - a workflow, `commandHandler` or `on` body contains `for x in xs { … x.op(…) … }`;
 - `xs` is bound by `let xs = Repo.all(R(args))` (the only legal `for` source, per `loom.workflow-foreach-source`);
 - `op` carries a `when` gate;
-- a conservative syntactic check cannot show that `R`'s criterion (after inlining named criteria) implies the gate. Take the gate as a conjunction of atoms; each atom must occur among the criterion's conjuncts, or be entailed by one of them through a small table (`a == V` entails `a != W` for distinct enum values V and W; `b == false` entails `!b`).
+- a conservative syntactic check cannot show that `R`'s criterion (after inlining named criteria) implies the gate. Take the gate as a conjunction of atoms; each atom must occur among the criterion's conjuncts, or be entailed by one of them through a small table (`a == V` entails `a != W` for distinct enum values V and W; `b == false` entails `not b`).
 
-Message sketch: *"`Ticket.flagBreached` is gated `when not breached and status != Closed`, but retrieval `OverdueTickets` does not guarantee `!breached`. One non-matching row refuses the call with a 409 and aborts the whole workflow. Add the conjunct to criterion `Overdue`, or wrap the call in an `if` that tests the gate condition."*
+Message sketch: *"`Ticket.flagBreached` is gated `when not breached and status != Closed`, but retrieval `OverdueTickets` does not guarantee `not breached`. One non-matching row refuses the call with a 409 and aborts the whole workflow. Add the conjunct to criterion `Overdue`, or wrap the call in an `if` that tests the gate condition."*
 
 It must walk the IR through `src/ir/util/walk.ts` (`walkWorkflowStmtsDeep`), not a hand-rolled traversal (`test/system/ir-walk-census.test.ts`). The message goes in `src/diagnostics/messages.ts`.
 

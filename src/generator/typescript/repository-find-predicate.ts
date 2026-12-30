@@ -197,17 +197,12 @@ export function hostedContextsBeside(home: string): readonly EnrichedBoundedCont
 /** The quantified aggregate of an `exists` in `ctx`, with the context that
  *  declares it: `ctx` itself, else a hosted context. */
 function quantified(
-  name: string,
+  e: Extract<ExprIR, { kind: "exists" }>,
   ctx: EnrichedBoundedContextIR,
 ): { agg: EnrichedAggregateIR; ctx: EnrichedBoundedContextIR } | undefined {
-  const own = ctx.aggregates.find((a) => a.name === name);
-  if (own) return { agg: own, ctx };
-  for (const c of hosted.values()) {
-    if (c.name === ctx.name) continue;
-    const agg = c.aggregates.find((a) => a.name === name);
-    if (agg) return { agg, ctx: c };
-  }
-  return undefined;
+  const home = e.context === undefined || e.context === ctx.name ? ctx : hosted.get(e.context);
+  const agg = home?.aggregates.find((a) => a.name === e.aggregate);
+  return home && agg ? { agg, ctx: home } : undefined;
 }
 
 /** A parameter-only leaf as a JS condition.  A null test is loose (\`== null\`),
@@ -227,18 +222,15 @@ export interface DrizzleLoweringOptions {
    *  `currentUser` parameter (the per-find `where` path threads it in). */
   principalAccessor?: string;
   /** The user the read scope of an `exists` compares with: that scope is inlined, so
-   *  the caller of the enclosing read is named here.  Defaults to the ambient user, for
-   *  code that has no `work` yet. */
+   *  the caller of the enclosing read is named here.  Defaults to the user the
+   *  predicate itself reads. */
   scopeUser?: string;
 }
 
-/** The aggregates of the hosted context that declares `name`, for an `exists`
- *  over another context's aggregate; `undefined` when no hosted context does. */
-export function hostedAggregatesWith(name: string): readonly EnrichedAggregateIR[] | undefined {
-  for (const c of hosted.values()) {
-    if (c.aggregates.some((a) => a.name === name)) return c.aggregates;
-  }
-  return undefined;
+/** The aggregates of the hosted context `name`, for an `exists` over one of them in
+ *  another context; `undefined` when no such context is hosted. */
+export function hostedAggregatesOf(name: string): readonly EnrichedAggregateIR[] | undefined {
+  return hosted.get(name)?.aggregates;
 }
 
 /** A `where` expression as a drizzle predicate; `null` for a shape it cannot lower. */
@@ -494,7 +486,7 @@ export function lowerToDrizzle(
    *  quantified aggregate's own read scope is inlined, never dropped: an
    *  `exists` sees only rows its caller could read. */
   function lowerExists(e: Extract<ExprIR, { kind: "exists" }>): string | null {
-    const found = quantified(e.aggregate, ctx);
+    const found = quantified(e, ctx);
     if (!found) return null;
     const { agg: inner, ctx: innerCtx } = found;
     const innerTable = repoTableName(inner, innerCtx);
@@ -507,7 +499,7 @@ export function lowerToDrizzle(
     const scope = drizzleScopeConjuncts(
       inner,
       innerCtx,
-      opts?.scopeUser ?? `${T.requireCurrentUser}()`,
+      opts?.scopeUser ?? opts?.principalAccessor ?? "currentUser",
     );
     const ignoring = { bypassCaps: e.ignoring };
     const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
@@ -856,8 +848,8 @@ export interface DrizzleScopeUse {
   ignoring?: FilterBypass;
   /** A write site: the `kind` scope alone, whatever restrictions a read applies. */
   write?: boolean;
-  /** Whose rows, as an expression: the caller of a repository's `work`.  Without one
-   *  the scope asks the ambient frame, for code that has no `work` yet. */
+  /** Whose rows, as an expression: the caller of a repository's `work`.  A
+   *  scope that compares with the user needs one. */
   by?: string;
 }
 
@@ -882,9 +874,11 @@ export function drizzleScopeCall(
     ...scope.restrictions.map((r) => r.predicate),
     ...scope.subtypeRestrictions.map((g) => g.restriction.predicate),
   ].some((e) => e !== undefined && exprUsesCurrentUser(e));
+  if (asksCaller && use.by === undefined)
+    throw new Error(`internal: the read scope of '${agg.name}' is opened for no caller`);
   const args = [
     ...(hasIgnoring(use.ignoring) ? [`ignoring: ${ignoringArg(use.ignoring)}`] : []),
-    ...(use.by !== undefined && asksCaller ? [`by: ${use.by}`] : []),
+    ...(asksCaller ? [`by: ${use.by}`] : []),
   ];
   return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
 }

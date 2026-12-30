@@ -184,8 +184,8 @@ system T {
 
 // ---------------------------------------------------------------------------
 // DEBT-01 — principal-referencing (tenancy) filter on the Hono/Drizzle backend.
-// `filter this.tenantId == currentUser.tenantId` renders against the ambient
-// `requireCurrentUser()` accessor (the analogue of EF Core's HasQueryFilter
+// `filter this.tenantId == currentUser.tenantId` renders against the
+// caller of the read (the analogue of EF Core's HasQueryFilter
 // reading RequestContext.Current), so it AND-s into every root read with NO
 // `currentUser` parameter threaded onto the read methods.
 // ---------------------------------------------------------------------------
@@ -228,10 +228,8 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
     expect(scopeFn(files, "accountScope")).toContain(
       "eq(schema.accounts.tenantId, whose(use).tenantId)",
     );
-    expect(files.get("api/ledger/read-scopes.ts")).toContain(
-      'import { requireCurrentUser } from "../platform/auth/middleware";',
-    );
-    // … so the repository needs no accessor, and no read method takes a currentUser param.
+    // … handed in by the repository: neither asks the frame, and no read method takes a currentUser param.
+    expect(files.get("api/ledger/read-scopes.ts")).not.toContain("requireCurrentUser");
     expect(repo).not.toContain("requireCurrentUser");
     expect(repo).toContain("async findById(id: Ids.AccountId): Promise<LoadedAccount | null>");
   });

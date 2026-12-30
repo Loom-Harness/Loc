@@ -393,9 +393,10 @@ function renderMembershipRoleLookup(
   database: string | undefined,
 ): string {
   const store = (name: string): string => ref(tsNamed(NODE_MODULES.membershipStore, name));
+  const callerOf = ref(tsNamed(authModule("callers"), "callerOf"));
   return [
     "{",
-    `    roleOf: (userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, userId, org),`,
+    `    roleOf: (asking, userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, ${callerOf}(asking), userId, org),`,
     `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");

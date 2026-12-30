@@ -419,7 +419,11 @@ function printAuthBlock(node: AuthBlock): string {
 function printTenancyBlock(node: import("../generated/ast.js").TenancyBlock): string {
   const head = `tenancy using ${node.registry.$refText}`;
   if (node.entries.length === 0) return head;
-  return block(head, () => node.entries.map((e) => `${e.kind} using ${printMacroCall(e.binding)}`));
+  return block(head, () =>
+    node.entries.map(
+      (e) => `${e.kind} using ${e.context ? `${e.context}.` : ""}${printMacroCall(e.binding)}`,
+    ),
+  );
 }
 
 function printStorage(node: Storage): string {

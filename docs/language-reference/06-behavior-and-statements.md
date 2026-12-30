@@ -461,7 +461,7 @@ Which of the two it is, and what `can` answers, is in [auth.md → An operation 
 
 ### A loop over a read that the gate does not cover
 
-A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
+A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `and` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
 
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket

@@ -5,16 +5,27 @@
 
 import { holdsLong } from "../../ir/plan/long-widening.js";
 import { echoedParams } from "../../ir/plan/mask-points.js";
-import type { BoundedContextIR, ExprIR, TypeIR } from "../../ir/types/loom-ir.js";
+import type {
+  AggregateIR,
+  BoundedContextIR,
+  ExprIR,
+  MessageIR,
+  TypeIR,
+} from "../../ir/types/loom-ir.js";
+import { walkStmtsDeep } from "../../ir/util/walk.js";
 import {
   errorVariantCode,
   type WireRejectionClass,
   wireSentence,
 } from "../../ir/util/wire-policy.js";
+import { domainFloorCode } from "../_i18n/domain-floor.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsEntry } from "./ts-syntax.js";
+
+type Owner = NonNullable<Parameters<typeof echoedParams>[1]>;
+type Rule = Parameters<typeof echoedParams>[0] & { readonly message?: MessageIR };
 
 /** A TypeScript template literal for a sentence detail, the subject given as
  *  template-literal CONTENT (`Order \${id}`):
@@ -31,13 +42,55 @@ export function tsNotFoundThrow(aggName: string, idExpr: string): string {
   return `throw new ${T.AggregateNotFoundError}(${tsSentence("not-found", `${aggName} \${${idExpr}}`)});`;
 }
 
+/** A refusal's `params`, as a TS object literal. */
+export interface RefusalParams {
+  readonly object: string;
+  /** It reads `VIEWER`: some value depends on who is asking. */
+  readonly guarded: boolean;
+}
+
+/** The local a guarded value's predicate reads. */
+const VIEWER = "__viewer";
+
+/** `new DomainError(…)`, spelled by `refusal` over its last argument, carrying `params`.
+ *  A guarded one is completed by the function that ran the act (`refusedTo`,
+ *  `gates-builder.ts`): the aggregate knows no caller. */
+export function refusalWith(
+  params: RefusalParams | undefined,
+  refusal: (params: string) => string,
+): string {
+  if (params === undefined) return refusal("");
+  if (!params.guarded) return refusal(`, ${params.object}`);
+  return `${T.guardedParams}(${refusal("")}, (${VIEWER}: ${TT.User} | null) => (${params.object}))`;
+}
+
+/** Whether a rule of `agg` answers a value some callers may not read, so that whoever
+ *  runs one of its acts says who is asking. */
+export function refusalsAskViewer(agg: AggregateIR): boolean {
+  const asks = (rule: Rule, owner: Owner): boolean =>
+    domainFloorCode(rule.message) !== undefined &&
+    echoedParams(rule, owner).some((p) => p.seenWhen !== undefined);
+  return [agg, ...agg.parts].some((owner) => {
+    const bodies = [
+      ...owner.operations.map((o) => o.statements),
+      ...("creates" in owner ? (owner.creates ?? []).map((c) => c.statements) : []),
+    ];
+    let found = owner.invariants.some((inv) => asks(inv, owner));
+    for (const s of bodies.flat())
+      walkStmtsDeep(s, (x) => {
+        if (x.kind === "precondition" && asks(x, owner)) found = true;
+      });
+    return found;
+  });
+}
+
 /** The TS object literal carrying the VALUES of the identifiers `rule` reads
  *  (`echoedParams`) — a named rule's wire `params` — or undefined when it
  *  reads none.  `render` spells one reference at the throw site.
  *
  *  `owner` is the entity whose members the rule reads: a refusal is an answer
  *  like any other, so a value behind a `mask unless` rides only when the caller
- *  satisfies its predicate (`answerMayCarry`).  The key is absent for everyone else,
+ *  satisfies its predicate (`refusalWith`).  The key is absent for everyone else,
  *  whatever the value, and when there is no caller.  A refusal that leaves a block of
  *  another tenant or of a service principal carries none (`withoutParams`). */
 export function tsRuleParams(
@@ -45,19 +98,20 @@ export function tsRuleParams(
   render: (e: ExprIR) => string,
   owner: Parameters<typeof echoedParams>[1],
   ctx: BoundedContextIR,
-): string | undefined {
+): RefusalParams | undefined {
   const refs = echoedParams(rule, owner);
   if (refs.length === 0) return undefined;
+  let guarded = false;
   const entries = refs.flatMap(({ name, ref, seenWhen }) => {
     const value = problemValue(render(ref), ref.type, ctx);
     if (value === undefined) return [];
     const entry = tsEntry(name, value);
     if (!seenWhen) return [entry];
-    const viewer = "__viewer";
-    const holds = renderModuleExpr(seenWhen, { thisName: "this", principalExpr: viewer });
-    return [`...(${T.answerMayCarry}((${viewer}: ${TT.User}) => ${holds}) ? { ${entry} } : {})`];
+    guarded = true;
+    const holds = renderModuleExpr(seenWhen, { thisName: "this", principalExpr: VIEWER });
+    return [`...(${VIEWER} !== null && (${holds}) ? { ${entry} } : {})`];
   });
-  return entries.length === 0 ? undefined : `{ ${entries.join(", ")} }`;
+  return entries.length === 0 ? undefined : { object: `{ ${entries.join(", ")} }`, guarded };
 }
 
 /** `expr`, a value a rule read, as a refusal's `params` carries it: the types

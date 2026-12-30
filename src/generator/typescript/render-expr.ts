@@ -89,6 +89,9 @@ import { tsEntry, tsTemplate } from "./ts-syntax.js";
 // use the existing `this._field` private-field path.
 // ---------------------------------------------------------------------------
 
+/** The caller an observer is handed, whose copy its rows keep. */
+export const OBSERVED_CALLER = "__by";
+
 export interface TsRenderContext {
   /** Rendered name for the implicit receiver (`this` by default). */
   thisName: string;
@@ -557,12 +560,12 @@ function renderRef(e: RefExpr, ctx: TsRenderContext): string {
       return workflowFnCamel(e.wfScope!, e.name);
     case "enum-value":
       return `${typeName(ctx, e.enumName!)}.${e.name}`;
-    // `command` and `currentUser.copy` in an observer: read off the ambient
-    // command frame and request context (`platform/obs/command.ts`).
+    // `command` and `currentUser.copy` in an observer: the running command, and the
+    // copy of the caller it is handed (`platform/obs/command.ts`).
     case "command":
       return `${importRef(tsNamed(obsModule("command"), "currentCommand"))}()`;
     case "principal-copy":
-      return `${importRef(tsNamed(obsModule("command"), "currentPrincipalCopy"))}()`;
+      return `${importRef(tsNamed(obsModule("command"), "callerCopy"))}(${OBSERVED_CALLER})`;
     case "current-user":
       // Magic identifier for the system's user-claim shape — matches
       // the parameter / local that each per-request emitter

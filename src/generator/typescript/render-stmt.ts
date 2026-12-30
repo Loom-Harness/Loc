@@ -25,6 +25,7 @@ import { tsProvSibling } from "./prov-names.js";
 import {
   datesOf,
   holdsDates,
+  OBSERVED_CALLER,
   ownValueOf,
   renderPartRef,
   renderTsExprWithMarks,
@@ -34,7 +35,7 @@ import {
 import { renderModuleExpr } from "./render-module-expr.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsBare, tsEntry, tsNot } from "./ts-syntax.js";
-import { tsRuleParams } from "./wire-policy-ts.js";
+import { refusalWith, tsRuleParams } from "./wire-policy-ts.js";
 
 // ---------------------------------------------------------------------------
 // Statement LEAF TABLE for the Hono / TypeScript backend.  The `StmtIR`
@@ -396,10 +397,12 @@ function tsStmtTarget(
     // creates it through the target's gated function, on the observed transaction.
     append: (s) => {
       const input = s.args.map((a) => `${a.name}: ${rx(a.value)}`).join(", ");
-      // An `AuditEntry` also takes what only the frame knows (`auditFrame`);
+      // An `AuditEntry` also takes what the body does not name (`auditContext`);
       // a value the observer passes itself wins.
       const audit = s.aggName === AUDIT_ENTRY_AGGREGATE;
-      const frame = audit ? `...${ref(tsNamed(obsModule("command"), "auditFrame"))}(), ` : "";
+      const frame = audit
+        ? `...${ref(tsNamed(obsModule("command"), "auditContext"))}(${OBSERVED_CALLER}), `
+        : "";
       const held = audit && auditOwner !== undefined ? `, tenant: ${auditOwner}` : "";
       return `${INDENT}${OBSERVER_APPENDED}.push({ into: ${JSON.stringify(s.aggName)}, input: { ${frame}${input} }${held} });`;
     },
@@ -588,7 +591,7 @@ function precondition(
     ? tsRuleParams({ expr }, rx, traceCtx.owner, traceCtx.domainFloorCodes!)
     : undefined;
   const thrown = code
-    ? `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${params ? `, ${params}` : ""})`
+    ? `throw ${refusalWith(params, (given) => `new ${T.DomainError}(${JSON.stringify(detail)}, "precondition", ${JSON.stringify(code)}, ${JSON.stringify(nodeRulePointer({ expr }))}${given})`)}`
     : `throw new ${T.DomainError}(${JSON.stringify(detail)}, "precondition")`;
   if (!traceCtx.emitTrace) {
     return `${INDENT}if (${tsNot(rx(expr))}) ${thrown};`;

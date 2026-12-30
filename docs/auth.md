@@ -46,12 +46,12 @@ escape — else `loom.default-deny-ungated` fires.  Covered:
   declared `all` answers exactly the type it names — `T[]` is a bare JSON array,
   so writing it to add a gate changes the response shape every client parses.
   Role separation within a tenant can also be written as a row `filter` that
-  tests the principal (`filter currentUser.role == agent || this.customer ==
+  tests the principal (`filter currentUser.role == agent or this.customer ==
   currentUser.customerId`); a filtered-out row reads 404 on the by-id route, like
   a foreign tenant's.  See [capabilities.md § Principal terms](capabilities.md#principal-terms).
   A row `filter` may also follow a relation held by another aggregate with
   `exists <Agg> as s where …` (`filter exists CategoryShare as s where s.category
-  == this.category && s.grantee == currentUser.id`), compiled into the query as a
+  == this.category and s.grantee == currentUser.id`), compiled into the query as a
   correlated `EXISTS` that carries the quantified aggregate's own read scope; see
   [the `exists` quantifier](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
   A `requires` gate of a create, public operation or destroy may test another
@@ -742,7 +742,7 @@ operation resetLine(line: Line id) { let l = lines.get(line)  l.reset() }
 
 ```ts
 // generated (Hono), order.gates.ts: ahead of `moveBill` and of `changeQty`
-if (!(!order.bill.locked)) throw new ForbiddenError("Forbidden: !locked");
+if (!(!order.bill.locked)) throw new ForbiddenError("Forbidden: not locked");
 if (!(work.caller.user.role === "clerk")) throw new ForbiddenError("Forbidden: currentUser.role == \"clerk\"");
 // order.ts, `resetLine`: the line may not be there, which answers 404 first
 const l = partOf(this._lines, "Line", line);
@@ -871,7 +871,7 @@ operation cancel(reason: string) requires currentUser.role == manager and reason
 ```ts
 // generated (Hono) — <api>/order.routes.ts, post-load and pre-call
 const aggregate = await repo.getById(Ids.OrderId(id));
-if (!(currentUser.role === "manager" && body.reason !== "")) throw new ForbiddenError("Forbidden: currentUser.role == \"manager\" && reason != \"\"");
+if (!(currentUser.role === "manager" && body.reason !== "")) throw new ForbiddenError("Forbidden: currentUser.role == \"manager\" and reason != \"\"");
 aggregate.cancel(body.reason);
 
 // <context>/order.ts — no gate, no principal parameter
@@ -949,7 +949,7 @@ type-checks on its own:
 operation close() requires currentUser.permissions.contains(permissions.ticketsClose) { … }
 ```
 
-No surrounding `== …` / `&& …` is needed to satisfy the `bool` requirement:
+No surrounding `== …` / `and …` is needed to satisfy the `bool` requirement:
 `currentUser.permissions` types as the claim's declared `string[]`, so the
 `.contains(…)` membership types as `bool`.
 
@@ -1657,7 +1657,7 @@ A value is followed through every body the operation reaches: a `private operati
 a `function` called as a statement or inside an expression, a `derived` member of the
 root, a part, a base or a value object, a lambda, and a body that calls itself.  So is
 what decided that a body runs: an arm of a ternary or a `match`, the second operand of
-`&&`, `||` and `??`, a turn of a loop, and what stands after an early `return`.  Taking a
+`and`, `or` and `??`, a turn of a loop, and what stands after an early `return`.  Taking a
 part out of its list counts as a refusal decided by the references to that part, since a
 part that is referred to stays.
 
@@ -2162,7 +2162,7 @@ if (state.kind === "anon" && !isOpen(pathname)) { return ( … Sign in … ); }
 and every frame or sub-frame around it, also where a page behind sign-in uses them
 too. A read that nothing tested is a compile error that names the public page
 (`loom.current-user-may-be-absent`). The test and the read stand in one expression:
-`currentUser != null ? … : …`, `currentUser != null && …`, or a `match` arm. A menu
+`currentUser != null ? … : …`, `currentUser != null and …`, or a `match` arm. A menu
 link and an operation's button that a gate hides are hidden from a visitor.
 
 **A closed page asks for sign-in on its own address**, in place of the page and its

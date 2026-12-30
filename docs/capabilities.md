@@ -200,7 +200,7 @@ the query as a constant:
 | Backend | `currentUser.role == agent` renders as |
 |---|---|
 | node / Drizzle | `(requireCurrentUser().role === "agent" ? sql\`true\` : sql\`false\`)` |
-| node / MikroORM | `{ [raw(requireCurrentUser().role === "agent" ? "1 = 1" : "1 = 0")]: [] }`, inside the entity's default schema filter (`cond: () => (…)`, evaluated per query) |
+| node / MikroORM | `{ [raw(filterUser(em).role === "agent" ? "1 = 1" : "1 = 0")]: [] }`, inside the entity's default schema filter (`cond: (_args, _type, em) => (…)`, evaluated per query for the caller of the repository) |
 | .NET / EF Core | `_currentUser.User.Role == "agent"` inside `HasQueryFilter` (EF binds it as a parameter) |
 | .NET / Dapper | `@currentUserRoleIsAgent`, bound to `(RequestContext.Current!.CurrentUser!.Role == "agent")` |
 | Java / JPA | `:#{@currentUserAccessor.user() != null and (@currentUserAccessor.user().role() == 'agent')} = true` (`cb.conjunction()` / `cb.disjunction()` in a Criteria `Specification`) |
@@ -243,7 +243,7 @@ backend-independent (see *What the validator gates* below).
   (EF Core 10 *named query filters*).  Names are derived from the
   reified `criterion` name (`activeOnly` → `"ActiveOnlyFilter"`) or, for
   anonymous predicates, from the single column they touch
-  (`!this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
+  (`not this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
   `"Filter<n>"`.  Naming matters: pre-EF-10 a second `HasQueryFilter`
   call **silently overwrote** the first, so an aggregate carrying two
   capability filters (e.g. `softDelete` + a tenancy `filter`) lost one at
@@ -267,8 +267,8 @@ backend-independent (see *What the validator gates* below).
 - **Hono / Drizzle** — Drizzle has no global query filter, so the
   repository builder AND-s each predicate into every root-table read
   site (`src/generator/typescript/repository-find-predicate.ts`).  A
-  **principal** predicate renders against the ambient
-  `requireCurrentUser()` accessor (the analog of EF Core's
+  **principal** predicate renders against the
+  caller of the repository's `work` (the analog of EF Core's
   DI-resolved principal); a **non-relational** aggregate filters in-app
   over the rehydrated `document`, or AND-s into the SQL read for an
   `embedded` root (whose scalars are real columns).

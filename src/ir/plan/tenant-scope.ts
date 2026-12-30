@@ -100,7 +100,7 @@ export function sendIsTenantFree(
   const sharedEvent = (name: string): boolean => isCrossTenantEvent({ event: name }, ctx, sys);
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
-    if (!agg || classifyTenantStance(agg, sys) !== "crossTenant") return false;
+    if (!agg || classifyTenantStance(agg, ctx.name, sys) !== "crossTenant") return false;
     // Any operation may run: each raises shared events only.
     let free = true;
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {

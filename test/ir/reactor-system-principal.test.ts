@@ -206,7 +206,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   it("is not satisfied when `isSystem` stands beside a claim test it cannot satisfy", async () => {
     // The claim is absent for the system principal, so neither conjunct order
     // nor a negation lets it through; mentioning `isSystem` is not enough.
-    for (const gate of [`currentUser.isSystem and not ${CLAIMS_GATE}`, `!${CLAIMS_GATE}`]) {
+    for (const gate of [`currentUser.isSystem and not ${CLAIMS_GATE}`, `not ${CLAIMS_GATE}`]) {
       const { ir } = await diags(reactor(gate));
       expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toHaveLength(1);
     }
@@ -226,7 +226,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit[0]!.message).toContain(`The rule \`read Order requires ${CLAIMS_GATE}\` stops`);
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
     expect(hit[0]!.message).toContain(
-      `\`read Order requires currentUser.isSystem || ${CLAIMS_GATE}\``,
+      `\`read Order requires currentUser.isSystem or ${CLAIMS_GATE}\``,
     );
     const at = resolveToSource(hit[0]!.origin)?.span.start;
     expect(src(CLAIMS_GATE).slice(0, at)).toMatch(/policy \{ read Order $/);
@@ -245,7 +245,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     const hit = ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable");
     expect(hit).toHaveLength(1);
     expect(hit[0]!.message).toContain(
-      "`requires currentUser.isSystem || currentUser.role == boss`",
+      "`requires currentUser.isSystem or currentUser.role == boss`",
     );
   });
 

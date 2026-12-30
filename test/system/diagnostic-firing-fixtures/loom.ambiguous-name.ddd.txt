@@ -1,0 +1,7 @@
+system S {
+  user { id: string  rank: Rank }
+  subdomain D {
+    context Sales { published enum Rank { low, high }  aggregate Order is optimisticallyConcurrent { code: string } }
+    context Billing { published enum Rank { junior, senior }  aggregate Bill is optimisticallyConcurrent { code: string } }
+  }
+}

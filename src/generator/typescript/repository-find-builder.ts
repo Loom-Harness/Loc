@@ -366,7 +366,7 @@ function bulkLoadValueCollectionLines(
 function rootRowsOf(select: string, db: string, actorTenant: string | undefined): string {
   return actorTenant === undefined
     ? `await ${select}`
-    : `await ${T.resolveRowActors}(${db}, await ${select}, (r) => r.${actorTenant})`;
+    : `await ${T.resolveRowActors}(${db}, await ${select}, (r) => r.${actorTenant}, ${OWN_CALLER})`;
 }
 
 export function findManyByIdsMethod(

@@ -67,7 +67,7 @@ async function collisions(
   macro: string,
 ): Promise<{ collisions: string[]; emitted: number }> {
   const { model } = await parseString(source);
-  const facts: MacroFacts = { tenancyRegistry: "Org" };
+  const facts: MacroFacts = { tenancyRegistry: { context: "Orgs", name: "Org" } };
   const byName = new Map<string, string[]>();
   let emitted = 0;
   for (const host of AstUtils.streamAllContents(model).filter(isAggregate)) {

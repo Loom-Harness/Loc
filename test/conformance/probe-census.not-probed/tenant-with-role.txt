@@ -10,13 +10,13 @@ d: leak-scan on GET /api/projections/my_org :: the model exposes no invite route
 d: mask on GET /api/members :: Member.name is not written by its create
 d: mask on GET /api/members/{id} :: Member.name is not written by its create
 d: merge-patch on POST /api/orgs/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
-d: requires on GET /api/me/memberships :: no claim values satisfy not !currentUser.isSystem
+d: requires on DELETE /api/orgs/{id} :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
+d: requires on GET /api/me/memberships :: no claim values satisfy not (not currentUser.isSystem)
 d: requires on GET /api/member_erasures :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on GET /api/member_erasures/{id} :: a gate is outside what the generator evaluates: user == currentUser.id
-d: requires on GET /api/orgs/search :: no member of any role satisfies not !currentUser.isSystem
-d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
-d: requires on GET /api/projections/my_org :: no member of any role satisfies not !currentUser.isSystem
+d: requires on GET /api/orgs/search :: no member of any role satisfies not (not currentUser.isSystem)
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not (not currentUser.isSystem)
+d: requires on GET /api/projections/my_org :: no member of any role satisfies not (not currentUser.isSystem)
 d: requires on GET /api/workflows/member_erase_everywhere/instances :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on GET /api/workflows/member_erase_everywhere/instances/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/file-as-clerk :: POST /api/file-as-clerk runs the gate only in a tenant the body enters, and the probe does not know one it may enter
@@ -29,10 +29,10 @@ d: requires on POST /api/members/{id}/erase :: the model exposes no invite route
 d: requires on POST /api/members/{id}/leave :: a gate is outside what the generator evaluates: user == currentUser.id
 d: requires on POST /api/members/{id}/revoke :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: requires on POST /api/notes/{id}/stamp :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: requires on POST /api/orgs/{id}/update :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: requires on POST /api/restamp-in :: the gate runs once the body has found its row, and the probe does not know which rows POST /api/restamp-in looks for
 d: tenancy-floor on DELETE /api/notes/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: tenancy-floor on DELETE /api/orgs/{id} :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")
 d: tenancy-floor on GET /api/members :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on GET /api/members/{id} :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on GET /api/notes :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
@@ -47,4 +47,4 @@ d: tenancy-floor on POST /api/members/{id}/revoke :: the model exposes no invite
 d: tenancy-floor on POST /api/notes :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/notes/{id}/stamp :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
 d: tenancy-floor on POST /api/notes/{id}/update :: the model exposes no invite route: the membership names no `founderRole:`, so a new org has no member
-d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies currentUser.tenantId == "00000000-0000-4000-8000-000000000129"
+d: tenancy-floor on POST /api/orgs/{id}/update :: no member of any role satisfies (currentUser.tenantId == "00000000-0000-4000-8000-000000000129")

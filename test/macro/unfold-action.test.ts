@@ -307,7 +307,7 @@ language Domain { term Order { plural: Orders } }
     expect(unfolded).toMatch(/has softDelete \{/);
     expect(unfolded).not.toMatch(/softDeletable/);
     expect(unfolded).toMatch(/internal isDeleted: bool/);
-    expect(unfolded).toMatch(/filter !this\.isDeleted/);
+    expect(unfolded).toMatch(/filter not this\.isDeleted/);
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
@@ -335,7 +335,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
     // The same capability with no `ignoring` reference still unfolds.
     const plain = source.replace(" ignoring softDeletable", "");
     await expect(unfold(plain, "softDeletable", "Unfold capability")).resolves.toMatch(
-      /filter !this\.isDeleted/,
+      /filter not this\.isDeleted/,
     );
   });
 

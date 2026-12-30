@@ -23,8 +23,8 @@
 // base (`find(VehicleRow)`) would otherwise serve a retired `Car`.
 //
 // A principal-referencing predicate (tenancy) is a function `cond`: it reads
-// the request principal through the ambient accessor when the QUERY runs, so a
-// query with no principal throws instead of reading unscoped (fail closed).
+// the caller handed to the manager (`managerFor`) when the QUERY runs, so a
+// query that names none throws instead of reading unscoped (fail closed).
 // -------------------------------------------------------------------------
 
 import {
@@ -45,7 +45,7 @@ import {
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { NODE_MODULES } from "../layout.js";
-import { T } from "../ts-symbols.js";
+import { TT } from "../ts-symbols.js";
 import { whereToMikroFilter } from "./mikroorm-filter.js";
 
 /** Filter names a restriction without a capability provenance takes. */
@@ -146,12 +146,10 @@ export function mikroSchemaFilters(
 /** The user a filter compares with, as an expression inside its `cond`. */
 export const FILTER_USER = "filterUser(em)";
 
-/** `filterUser`, for the entities module: the caller of the repository that asks, or the
- *  ambient user where the reader has no `work` yet. */
+/** `filterUser`, for the entities module: the caller of the repository that asks. */
 export const FILTER_USER_FN: readonly string[] = [
-  "/** Who a row filter compares with: the caller of the repository that asks, or the",
-  " *  ambient user for a reader that names none. */",
-  `const filterUser = (em: { getFilterParams(name: string): unknown }) => ${ref(tsNamed(NODE_MODULES.callerFilters, "userOf"))}(em, ${T.requireCurrentUser});`,
+  "/** Who a row filter compares with: the caller of the repository that asks. */",
+  `const filterUser = (em: { getFilterParams(name: string): unknown }) => ${ref(tsNamed(NODE_MODULES.callerFilters, "userOf"))}<${TT.User}>(em);`,
   "",
 ];
 
