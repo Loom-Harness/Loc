@@ -461,7 +461,7 @@ Which of the two it is, and what `can` answers, is in [auth.md → An operation 
 
 ### A loop over a read that the gate does not cover
 
-A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `&&` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
+A sweep that loops over a list read and calls a `when`-gated operation on each row — directly, or by sending the command whose handler runs it — aborts with 409 on the first row the gate refuses. When the read's predicate does not carry every `and` conjunct of the gate, Loom suggests adding them (`loom.loop-gate-not-implied`, on the advisory `Suggestions:` channel — the check is syntactic, so the data may still satisfy the gate):
 
 ```ddd
 operation close() when status == Resolved { status := Closed }   // on Ticket
@@ -473,7 +473,7 @@ commandHandler Sweep(cmd: Sweep) {
 }
 ```
 
-`criterion StaleResolved() of Ticket = this.age > 30 && this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
+`criterion StaleResolved() of Ticket = this.age > 30 and this.status == Resolved` carries the gate and is silent. Only a loop over a `let`-bound `Agg.all(<Criterion | Retrieval>)` is checked.
 
 ## `let` & `emit`
 
@@ -775,7 +775,7 @@ aggregate Order {
     qty: int
     shipped: bool
     invariant qtyPositive: qty > 0
-    operation change(q: int) requires currentUser.role == clerk when !shipped {
+    operation change(q: int) requires currentUser.role == clerk when not shipped {
       precondition small: q < 100
       qty := q
     }

@@ -25,7 +25,7 @@ system G {
         operation archive() requires isOpenNow() {
           open := false
         }
-        operation reopen(by: int) requires currentUser.role == agent requires by <= limit when !open {
+        operation reopen(by: int) requires currentUser.role == agent requires by <= limit when not open {
           open := true
         }
       }

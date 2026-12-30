@@ -52,7 +52,7 @@ The classifications are:
 | 17 | Delete article that has comments → 204 (comments.hurl) | `Deleting` workflow: loop-removes up to 1000 comments, then the article | WORKAROUND | The FK is `ON DELETE RESTRICT`. Loom has no cascade for a non-contained reference, and "Deleting a referenced row → 409 `Referenced`" is "coming". |
 | 18 | `GET /articles?tag=` | extern `ListArticles` | EXTERN | `this.tagList.contains(tag)` gives `loom.find-where-not-queryable … (collection op '.contains')`. |
 | 19 | `?author=` | (extern, same handler) | EXTERN | Writable natively in `native.ddd` (criterion `ByAuthor`), but one handler can't branch over optional filters (`return` must be last; an optional criterion param is refused). |
-| 20 | `?favorited=<username>` | (extern) | EXTERN | The natural criterion `exists Profile as u where u.username == name && this.favoritedBy.contains(u.id)` passes `parse` and then **crashes `generate`** (P7). |
+| 20 | `?favorited=<username>` | (extern) | EXTERN | The natural criterion `exists Profile as u where u.username == name and this.favoritedBy.contains(u.id)` passes `parse` and then **crashes `generate`** (P7). |
 | 21 | `limit`/`offset` (defaults 20/0) | `int?` + `?? 20` and `page:{offset,limit}` | WORKAROUND | `offset: int = 0` loses its default (the zod field becomes required). |
 | 22 | `articlesCount` = total matching rows (pagination.hurl:53, 64) | `xs.count` | MISSING | A non-paged handler can't count the total. `paged` gives `{items,page,pageSize,total,totalPages}`, which is the wrong envelope and page-based, not offset-based. |
 | 23 | Feed (followed authors, newest first) | `criterion MyFeed` (`exists Follow`) + `retrieval RecentFeed` | WORKAROUND | The filter and ordering fit. The author join is done in memory with `ps.first(p => …)`, which is **miscompiled** (P1). `articlesCount` is wrong (#22). |
@@ -151,7 +151,7 @@ P5. **Contradictory workflow-result message.** "Workflow 'W': 'create' declares 
 
 P6. **`transactional` both required and flagged.** A union result without `transactional` gives `loom.workflow-implicit-transaction`. With `transactional` and no mutation, the warning `loom.transactional-no-effect` fires.
 
-P7. **`parse` passes, `generate` crashes.** `QueryEmissionRefusal … loom.query-emission-invalid … where-clause for find 'findAllByFavoritedByName'` for `exists Profile as u where u.username == name && this.favoritedBy.contains(u.id)`.
+P7. **`parse` passes, `generate` crashes.** `QueryEmissionRefusal … loom.query-emission-invalid … where-clause for find 'findAllByFavoritedByName'` for `exists Profile as u where u.username == name and this.favoritedBy.contains(u.id)`.
 
 P8. **Hatch stubs don't compile.** `ddd scaffold` writes `*-handler-impl.ts` without importing the payload/response type it returns (`MultipleArticles`, `SingleUser`, `TagList`, `ArticleResponse[]`). This accounts for 4 of the 28 `tsc` errors.
 

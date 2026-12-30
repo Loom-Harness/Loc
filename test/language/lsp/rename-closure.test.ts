@@ -44,7 +44,7 @@ const MODEL = `system Shop {
         derived display: string = title
         function ready(): bool = state == Open
         operation touch() requires currentUser.role == admin { title := title }
-        operation open() { precondition !ready()  state := Status.Open  touch() }
+        operation open() { precondition not ready()  state := Status.Open  touch() }
         operation waive() { price := price with { amount: 0 } }
         operation add(qty: int) { lines += Line { qty: qty } }
       }

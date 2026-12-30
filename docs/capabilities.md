@@ -12,7 +12,7 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 capability softDeletable {
   internal isDeleted: bool
   managed deletedAt: datetime?
-  filter !this.isDeleted            // behaviour the capability provides
+  filter not this.isDeleted            // behaviour the capability provides
 }
 
 aggregate Order is softDeletable { subject: string }   // gains the field + filter
@@ -159,7 +159,7 @@ aggregate Order is optimisticallyConcurrent {
   isDeleted: bool
   subject: string
 
-  filter !this.isDeleted          // every read excludes soft-deleted rows
+  filter not this.isDeleted          // every read excludes soft-deleted rows
 }
 ```
 
@@ -170,7 +170,7 @@ replacement for the old `filter for "<name>"` string-group form:
 ```ddd
 capability softDeletable {
   isDeleted: bool
-  filter !this.isDeleted
+  filter not this.isDeleted
 }
 
 context Sales {
@@ -189,7 +189,7 @@ every ticket, customers see their own":
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   customer: Customer id
-  filter currentUser.role == agent || this.customer == currentUser.customerId
+  filter currentUser.role == agent or this.customer == currentUser.customerId
 }
 ```
 
@@ -243,7 +243,7 @@ backend-independent (see *What the validator gates* below).
   (EF Core 10 *named query filters*).  Names are derived from the
   reified `criterion` name (`activeOnly` → `"ActiveOnlyFilter"`) or, for
   anonymous predicates, from the single column they touch
-  (`!this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
+  (`not this.isDeleted` → `"IsDeletedFilter"`), falling back to a positional
   `"Filter<n>"`.  Naming matters: pre-EF-10 a second `HasQueryFilter`
   call **silently overwrote** the first, so an aggregate carrying two
   capability filters (e.g. `softDelete` + a tenancy `filter`) lost one at

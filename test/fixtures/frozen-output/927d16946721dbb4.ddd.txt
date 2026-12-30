@@ -17,7 +17,7 @@ system ScaffoldHandlersMergePatch {
         title: string
         estimate: int?
         note: string?
-        invariant estimateCannotNegative: estimate == null || estimate >= 0
+        invariant estimateCannotNegative: estimate == null or estimate >= 0
       }
     }
   }

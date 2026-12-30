@@ -46,13 +46,13 @@ describe("parsing — criterion declaration", () => {
     expect(crit.alias).toBe("o");
   });
 
-  it("admits a composed criterion declaration (`A && B`)", async () => {
+  it("admits a composed criterion declaration (`A and B`)", async () => {
     const { errors } = await parseString(`
       context Sales {
         aggregate Customer { active: bool  region: string }
         criterion ActiveCustomer of Customer = active
         criterion InRegion(region: string) of Customer = region == region
-        criterion EligibleEu of Customer = ActiveCustomer && InRegion("EU")
+        criterion EligibleEu of Customer = ActiveCustomer and InRegion("EU")
       }
     `);
     expect(errors).toEqual([]);

@@ -1025,7 +1025,7 @@ export class Elaborator {
     if (isAwaitExpr(e)) return this.synth(e.inner, scope);
     if (isUnaryExpr(e)) {
       const t = this.synth(e.operand, scope);
-      return e.op === "!" ? Ty.prim("bool") : t;
+      return e.op === "not" ? Ty.prim("bool") : t;
     }
     if (isBinaryChain(e)) return this.synthBinary(e, scope);
     if (isTernaryExpr(e)) {
@@ -2894,7 +2894,7 @@ export interface Fold {
 }
 
 const COMPARISON_OPS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">="]);
-const BOOL_OPS: ReadonlySet<string> = new Set(["&&", "||", ...COMPARISON_OPS]);
+const BOOL_OPS: ReadonlySet<string> = new Set(["and", "or", ...COMPARISON_OPS]);
 
 /** The type a bare numeric literal on the OTHER side of `op` promotes to. */
 function promotionAnchor(t: Ty, op: string): "long" | "decimal" | "money" | undefined {
@@ -3110,18 +3110,18 @@ function stringifiable(t: Ty): boolean {
 }
 
 // Expression null-narrowing (`x != null ? <x is T> : <x is T?>`,
-// `x != null && <x is T>`, `x == null || <x is T>`).
+// `x != null and <x is T>`, `x == null or <x is T>`).
 //
 // The null test sits in the same expression as the use, and every backend
-// renders a ternary and a short-circuit `&&` / `||` as such, so the use is
+// renders a ternary and a short-circuit `and` / `or` as such, so the use is
 // reached only when the test held; narrowing only tells the checker so.
 //
 // SCOPE, deliberately tight:
 //   • A null comparison that decides the use: `<path> != null` narrows a
-//     ternary's THEN branch and every later operand of the `&&` chain it is an
+//     ternary's THEN branch and every later operand of the `and` chain it is an
 //     operand of; `<path> == null` narrows the ELSE branch and every later
-//     operand of its `||` chain.  A ternary condition that is itself such a
-//     chain counts through its operands (`x != null && ok ? <x is T> : …`).
+//     operand of its `or` chain.  A ternary condition that is itself such a
+//     chain counts through its operands (`x != null and ok ? <x is T> : …`).
 //   • Only a SIMPLE PATH — a `this` / bare-name head plus plain member
 //     accesses.  `f().x` names no stable storage location, so it never narrows
 //     even when spelled identically twice.
@@ -3180,12 +3180,12 @@ function condTestsNull(cond: AstNode | undefined, key: string, op: "==" | "!="):
 }
 
 /** Does `cond` being TRUE (`want` "!=") or FALSE (`want` "==") prove `key`
- *  non-null?  The test itself, or one operand of the `&&` (resp. `||`) chain
+ *  non-null?  The test itself, or one operand of the `and` (resp. `or`) chain
  *  `cond` is — the chain is true only when every conjunct is. */
 function decidesNonNull(cond: AstNode | undefined, key: string, want: "==" | "!="): boolean {
   if (condTestsNull(cond, key, want)) return true;
   const c = unparen(cond);
-  const join = want === "!=" ? "&&" : "||";
+  const join = want === "!=" ? "and" : "or";
   if (!c || !isBinaryChain(c) || !c.ops.every((o) => o === join)) return false;
   return [c.head, ...c.rest].some((o) => decidesNonNull(o, key, want));
 }
@@ -3215,7 +3215,7 @@ function endedInCondition(
   return undefined;
 }
 
-/** In the `&&` / `||` chain `chain`, is operand `child` reached only when an
+/** In the `and` / `or` chain `chain`, is operand `child` reached only when an
  *  earlier operand proved `key` non-null, with no impure call in between? */
 function narrowedInChain(
   chain: BinaryChain,
@@ -3224,10 +3224,10 @@ function narrowedInChain(
   partNamed: PartNamed,
 ): boolean {
   const join = chain.ops[0];
-  if (join !== "&&" && join !== "||") return false;
+  if (join !== "and" && join !== "or") return false;
   const operands: AstNode[] = [chain.head, ...chain.rest];
   const k = operands.indexOf(child);
-  const want = join === "&&" ? "!=" : "==";
+  const want = join === "and" ? "!=" : "==";
   for (let j = 0; j < k; j++) {
     if (!decidesNonNull(operands[j], key, want)) continue;
     if (endedInCondition(operands[j], key, want, partNamed)) continue;

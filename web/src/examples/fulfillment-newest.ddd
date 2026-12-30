@@ -62,7 +62,7 @@ system FulfillmentSystem {
         }
 
         operation ship() {
-          precondition orderMustBePendingOrPickingToShip: status == Pending || status == Picking
+          precondition orderMustBePendingOrPickingToShip: status == Pending or status == Picking
           status := Shipped
         }
       }
@@ -76,7 +76,7 @@ system FulfillmentSystem {
       // Retrieval — a named query bundle (composed predicate + sort).
       // Pagination is supplied at the call site, not here.
       retrieval PendingByPriority(p: Priority) of Order {
-        where AwaitingPick && AtPriority(p)
+        where AwaitingPick and AtPriority(p)
         sort:  [placedAt asc]
       }
 

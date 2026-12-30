@@ -17,7 +17,7 @@ system WorkflowBlockTransaction {
         name: string
         bal: int
         operation credit(n: int) {
-          precondition n >= 0 && bal >= 0
+          precondition n >= 0 and bal >= 0
           bal := bal + n
         }
       }

@@ -81,8 +81,8 @@ export type EExpr =
   | { kind: "raw"; text: string };
 
 // BinaryExpr.op covers comparison, logical and arithmetic operators.
-export const BINARY_OPS = ["==", "!=", "<", "<=", ">", ">=", "&&", "||", "+", "-", "*", "/", "%"];
-export const UNARY_OPS = ["!", "-"];
+export const BINARY_OPS = ["==", "!=", "<", "<=", ">", ">=", "and", "or", "+", "-", "*", "/", "%"];
+export const UNARY_OPS = ["not", "-"];
 
 export function seedExpr(node: Expression): EExpr {
   switch (node.$type) {
@@ -279,7 +279,7 @@ export function emitExpr(e: EExpr): string {
     case "binary":
       return `${emitExpr(e.left)} ${e.op} ${emitExpr(e.right)}`;
     case "unary":
-      return `${e.op}${emitExpr(e.operand)}`;
+      return e.op === "not" ? `not ${emitExpr(e.operand)}` : `${e.op}${emitExpr(e.operand)}`;
     case "paren":
       return `(${emitExpr(e.inner)})`;
     case "lit":
@@ -357,7 +357,7 @@ export const NEW_EXPR_FORMS: { id: string; label: string; make: () => EExpr }[] 
   { id: "now", label: "now()", make: () => ({ kind: "now" }) },
   { id: "convert", label: "string(…) — convert", make: () => ({ kind: "convert", target: "string", inner: blankExpr() }) },
   { id: "binary", label: "a == b", make: () => ({ kind: "binary", op: "==", left: { kind: "raw", text: "a" }, right: blankExpr() }) },
-  { id: "unary", label: "!a", make: () => ({ kind: "unary", op: "!", operand: { kind: "raw", text: "a" } }) },
+  { id: "unary", label: "not a", make: () => ({ kind: "unary", op: "not", operand: { kind: "raw", text: "a" } }) },
   { id: "paren", label: "( … )", make: () => ({ kind: "paren", inner: blankExpr() }) },
   { id: "call", label: "f(…)", make: () => ({ kind: "call", callee: { kind: "raw", text: "f" }, args: [] }) },
   { id: "member", label: "a.b", make: () => ({ kind: "member", receiver: { kind: "raw", text: "a" }, member: "b", call: false, args: [] }) },

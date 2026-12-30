@@ -4,7 +4,7 @@
 // every capability predicate.  This pins that the bypass read sites a
 // node project emits — the widened single-row criterion reads — type-
 // check under strict tsc.  `softDeletable` is the built-in prelude capability
-// (adds `isDeleted`/`deletedAt` + a `!this.isDeleted` read filter).
+// (adds `isDeleted`/`deletedAt` + a `not this.isDeleted` read filter).
 context Shop {
   aggregate Order is softDeletable, optimisticallyConcurrent {
     total: int

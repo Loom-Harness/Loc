@@ -86,7 +86,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 |---|---|
 | `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
 | `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
-| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
+| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter not this.isDeleted` |
 | `tenantOwned` | `tenant` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `optimisticallyConcurrent` | `token rowVersion: int = 1` — the optimistic-concurrency marker |
@@ -157,7 +157,7 @@ const UpdateProductRequest = z.object({
 
 ## `softDelete` / `softDeletable`
 
-Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter !this.isDeleted`); the `softDelete` **macro** adds the two **operations**, and applies the capability when the aggregate, its context or its base does not have it. `is softDeletable has softDelete` writes the pair out and generates the same.
+Soft delete is split deliberately: the **state + read filter** ship as the built-in `capability softDeletable` (`isDeleted: bool`, `deletedAt: datetime?`, and `filter not this.isDeleted`); the `softDelete` **macro** adds the two **operations**, and applies the capability when the aggregate, its context or its base does not have it. `is softDeletable has softDelete` writes the pair out and generates the same.
 
 ::: tabs macro
 == written
@@ -186,7 +186,7 @@ context Sales {
 ```
 ::: end
 
-The capability's `isDeleted` / `deletedAt` fields and its `!this.isDeleted` read filter are woven in at lowering, so every generated read path — `findById`, `findManyByIds`, the paged `all` — gains the predicate and soft-deleted rows never surface:
+The capability's `isDeleted` / `deletedAt` fields and its `not this.isDeleted` read filter are woven in at lowering, so every generated read path — `findById`, `findManyByIds`, the paged `all` — gains the predicate and soft-deleted rows never surface:
 
 ::: tabs backend
 == node
@@ -348,8 +348,8 @@ context Support has handlers {
   aggregate Ticket is optimisticallyConcurrent {
     owner: string
     managed closed: bool = false
-    operation close() when !closed { closed := true }
-    operation reassign(to: string) requires to != owner when !closed { owner := to }
+    operation close() when not closed { closed := true }
+    operation reassign(to: string) requires to != owner when not closed { owner := to }
   }
 }
 ```

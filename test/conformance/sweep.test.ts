@@ -321,17 +321,17 @@ describe("what the sweep asks about gated rows", () => {
         ).replace("has crud { name: string }", `has crud { name: string  ${org} }`),
       )
     ).asks;
-  const ROW = "exists Emp as e where e.name == this.name && e.salary > 3";
+  const ROW = "exists Emp as e where e.name == this.name and e.salary > 3";
 
   it("the columns the two rows must share", async () => {
     const equal = [{ asked: "name", about: "name" }];
-    expect(await asked(`name != "" && !(${ROW})`)).toEqual([
+    expect(await asked(`name != "" and not (${ROW})`)).toEqual([
       { asked: "Emp", about: "Org", equal, sent: [] },
     ]);
   });
 
   it("the columns compared with what the caller sends", async () => {
-    const own = "exists Emp as e where p == e.name && e.salary > 3";
+    const own = "exists Emp as e where p == e.name and e.salary > 3";
     expect(await asked(own, "", "(p: string)")).toEqual([
       { asked: "Emp", about: "Org", equal: [], sent: ["name"] },
     ]);

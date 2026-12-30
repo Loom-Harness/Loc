@@ -5,7 +5,7 @@
         aggregate Order is optimisticallyConcurrent, has crud {
           sku: string
           qty: int
-          invariant qty > 0 && qty <= 9
+          invariant qty > 0 and qty <= 9
           invariant sku.length >= 3
         }
       }

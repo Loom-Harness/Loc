@@ -3,11 +3,11 @@
 // A database answers a text test over an empty column without a null guard, so
 // a criterion, a retrieval's `where` and a projection's `where` write the test
 // directly, and a row with an empty value answers `false` to it (ruling 172:
-// `!this.nick.contains(q)` matches that row).  Anywhere else the receiver has
+// `not this.nick.contains(q)` matches that row).  Anywhere else the receiver has
 // to be narrowed first (`loom.nullable-receiver`).
 //
 // Two readers: the nullable-receiver rule admits the chain, and lowering guards
-// it (`nick != null && nick.contains(q)`), which is what makes the same
+// it (`nick != null and nick.contains(q)`), which is what makes the same
 // condition answer alike in memory, in SQL and under a negation.
 
 import { type AstNode, AstUtils } from "langium";

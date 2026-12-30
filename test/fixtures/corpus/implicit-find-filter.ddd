@@ -20,7 +20,7 @@ system ImplicitFindFilter {
         region: string
       }
       criterion ByReference(reference: string) of WorkOrder = this.reference == reference
-      criterion WorkOrdersByRegionAndRef(region: string, reference: string) of WorkOrder = this.region == region && this.reference == reference
+      criterion WorkOrdersByRegionAndRef(region: string, reference: string) of WorkOrder = this.region == region and this.reference == reference
       query ListWorkOrdersByRegionAndRef { region: string  reference: string }
       queryHandler ListWorkOrdersByRegionAndRef(q: ListWorkOrdersByRegionAndRef): WorkOrder[] {
         let r = WorkOrder.all(WorkOrdersByRegionAndRef(q.region, q.reference))

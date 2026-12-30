@@ -27,7 +27,7 @@ const fixture = (platform: string) => `system S {
         tag: string
         handle: string
         invariant billingEmail.matches("^[^@]+@[^@]+\\\\.[^@]+$")
-        invariant seats >= 1 && seats <= 500
+        invariant seats >= 1 and seats <= 500
         invariant tag.length == 3
         invariant handle.trim().length > 0
         create(billingEmail: string, seats: int, tag: string, handle: string) {
@@ -113,7 +113,7 @@ describe("RS-43 — an unnamed rule answers node's sentence on every backend", (
       expect(java, `java does not send "${msg}"`).toContain(JSON.stringify(msg));
     }
     expect(java).not.toContain('"Invariant violated: count >= 1"');
-    expect(java).not.toContain('"Invariant violated: seats >= 1 && seats <= 500"');
+    expect(java).not.toContain('"Invariant violated: seats >= 1 and seats <= 500"');
   });
 
   it("elixir: an unnamed precondition denies on the errors[] rung, with node's sentence and its field-limit code", async () => {

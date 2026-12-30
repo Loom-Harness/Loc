@@ -36,7 +36,7 @@ system Desk {
       aggregate Ticket has crud {
         subject: string
         customer: Customer id
-        filter currentUser.role == agent || currentUser.tier == Gold || (currentUser.customerId != null && this.customer == currentUser.customerId)
+        filter currentUser.role == agent or currentUser.tier == Gold or (currentUser.customerId != null and this.customer == currentUser.customerId)
       }
       criterion HasSubject of Ticket = subject != ""
       retrieval Recent of Ticket { where HasSubject }
