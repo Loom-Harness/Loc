@@ -47,7 +47,7 @@ system FulfillmentSystem {
 
       aggregate Order is optimisticallyConcurrent, has crud {
         reference: string check referenceIsTooLong: reference.length <= 40
-        status: OrderStatus immutable
+        status: OrderStatus
         priority: Priority         // the imported root-level enum
         total: Price               // the imported root-level value object
         placedAt: datetime

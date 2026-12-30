@@ -238,7 +238,7 @@ classDiagram
     +isMutable() bool
     +addLine(productId, qty)
     +confirm()
-    +update(customerId, placedAt)
+    +update(customerId, status, placedAt)
   }
   class OrderLine {
     <<entity>>

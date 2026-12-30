@@ -157,9 +157,11 @@ workflow that reads the price, or do not store it on the line. `internal operati
 will replace all of this.
 
 **The fields of `has crud`.** `has crud` is for a simple record: plain fields, nothing to
-protect (a product, a category, an address book entry). It saves you the obvious create,
-update and delete. An aggregate with a life of its own (`Order.confirm()`,
-`Wallet.debit()`) is not one: leave `has crud` off and write its `create` and operations.
+protect (a product, a category, an address book entry). Its `update` writes every plain
+field, so on an aggregate with a lifecycle a client can set `status: Confirmed` or a
+`balance` without going through `confirm()` or `debit()`. **An aggregate with a lifecycle
+does not get `has crud`**: write its `create` and its operations. Then nothing but those
+operations changes a field, and no modifier is needed.
 
 ```ddd
 aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) {
@@ -167,19 +169,16 @@ aggregate Product is optimisticallyConcurrent, has crud(requires: CatalogAdmin) 
   price: money
 }
 aggregate Order is optimisticallyConcurrent {
-  customer: Customer id
+  buyer: string
   status: OrderStatus = Draft
-  create(customer: Customer id) requires customer == currentUser.id { }
-  operation confirm() requires customer == currentUser.id when status == Draft { status := Confirmed }
+  create(buyer: string) requires buyer == currentUser.id { }
+  operation confirm() requires buyer == currentUser.id when status == Draft { status := Confirmed }
 }
 ```
 
-If you still use it on an aggregate where an operation changes a field, say so on that field,
-because the generated `update` writes every plain field: `status: OrderStatus managed = Draft`
-(the server sets it on create too) or `status: OrderStatus immutable` (the client picks the
-first value only). `loom.update-gate-suggestion` finds many of these, not all: it stays silent
-for an operation with no check, and for a check that compares the field with a parameter
-(`precondition balance >= amount`).
+`loom.update-gate-suggestion` finds some of these mistakes, not all, and its advice (mark the
+field `immutable`) is not the fix: leave `has crud` off. Write `immutable` only on a field
+that never changes after creation, although the compiler still lets an operation assign one.
 
 Then **check the contract**: read the request schemas in `out/contracts/<deployable>.openapi.json`
 and look for a field the caller should not send. The full model is in

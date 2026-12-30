@@ -60,8 +60,7 @@ import { isDerivedGate } from "../../util/op-gates.js";
 //                               parameter — the same state-machine shape spelled
 //                               in the body (`precondition status == Open;
 //                               status := Resolved`), i.e. exactly what a `when`
-//                               may say.  Reading it through a `function` or
-//                               `derived` of the aggregate counts the same.
+//                               may say.
 //
 // A `precondition` over OTHER fields only, or one that compares the field with
 // an argument (`precondition stockLevel >= qty`), validates the call's inputs
@@ -91,7 +90,6 @@ import type {
   OperationIR,
   StmtIR,
 } from "../../types/loom-ir.js";
-import { walkReachedExprs } from "../../util/reached-exprs.js";
 import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -122,19 +120,14 @@ function assignedFieldNames(statements: readonly StmtIR[]): Set<string> {
 }
 
 /** True when `e` is a pure state predicate over the field `fName` — it reads
- *  that field and no operation parameter (the shape `when` itself requires).  A
- *  read inside a `function` or a `derived` of the aggregate that `e` uses counts:
- *  `precondition isMutable()` gates the field as `precondition status == Draft`
- *  does.  A function's own parameters are not the operation's; what the
- *  operation passes for them is in `e`. */
-function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): boolean {
+ *  that field and no operation parameter (the shape `when` itself requires). */
+function isStateGateOn(e: ExprIR, fName: string): boolean {
   let readsField = false;
   let readsParam = false;
-  walkReachedExprs(e, agg, (x) => {
-    if (x.kind === "ref" && x.refKind === "this-prop" && x.name === fName) readsField = true;
-  });
   walkExprDeep(e, (x) => {
-    if (x.kind === "ref" && x.refKind === "param") readsParam = true;
+    if (x.kind !== "ref") return;
+    if (x.refKind === "this-prop" && x.name === fName) readsField = true;
+    if (x.refKind === "param") readsParam = true;
   });
   return readsField && !readsParam;
 }
@@ -142,7 +135,7 @@ function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): bool
 type Gate = "requires" | "when" | "precondition";
 
 /** Which gate on `op` guards the transition of `fName`, if any — see SCOPE. */
-function gateKind(op: OperationIR, fName: string, agg: EnrichedAggregateIR): Gate | undefined {
+function gateKind(op: OperationIR, fName: string): Gate | undefined {
   if (op.statements.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
     return "requires";
   }
@@ -150,7 +143,7 @@ function gateKind(op: OperationIR, fName: string, agg: EnrichedAggregateIR): Gat
   let pre = false;
   for (const s of op.statements) {
     walkStmtsDeep(s, (x) => {
-      if (x.kind === "precondition" && isStateGateOn(x.expr, fName, agg)) pre = true;
+      if (x.kind === "precondition" && isStateGateOn(x.expr, fName)) pre = true;
     });
   }
   return pre ? "precondition" : undefined;
@@ -178,7 +171,7 @@ export function validateUpdateGateSuggestions(
           for (const op of agg.operations) {
             if (op === update || op.visibility === "private") continue;
             if (!assignedFieldNames(op.statements).has(f.name)) continue;
-            const gate = gateKind(op, f.name, agg);
+            const gate = gateKind(op, f.name);
             if (gate) {
               hit = { op, gate };
               break;

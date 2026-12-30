@@ -47,8 +47,8 @@ system StorefrontDotnet {
 
       aggregate Wallet is optimisticallyConcurrent, has crud {
         ownerId: Customer id
-        status: WalletStatus immutable
-        balance: Money immutable
+        status: WalletStatus
+        balance: Money
         openedAt: datetime
         closedAt: datetime?
 
@@ -83,7 +83,7 @@ system StorefrontDotnet {
 
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
-        status: OrderStatus immutable
+        status: OrderStatus
         placedAt: datetime
         contains lines: OrderLine[]
 

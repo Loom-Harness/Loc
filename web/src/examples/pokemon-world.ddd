@@ -32,8 +32,8 @@ system PokemonWorld {
                 species: string check speciesIsRequired: species.trim().length > 0
                 nickname: string
                 element: PokemonType
-                level: int immutable
-                experience: int immutable check experienceCannotBeNegative: experience >= 0
+                level: int
+                experience: int check experienceCannotBeNegative: experience >= 0
                 maxHp: int check maxHpMustBePositive: maxHp > 0
                 currentHp: int
                 attack: int
@@ -170,7 +170,7 @@ system PokemonWorld {
                 opponent: Trainers.Trainer id
                 challengerPokemon: Creatures.Pokemon id
                 opponentPokemon: Creatures.Pokemon id
-                status: BattleStatus immutable
+                status: BattleStatus
                 contains rounds: BattleRound[]
 
                 invariant trainerCannotBattleThemselves: challenger != opponent

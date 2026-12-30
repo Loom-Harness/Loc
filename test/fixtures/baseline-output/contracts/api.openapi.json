@@ -2133,6 +2133,9 @@
           "customerId": {
             "type": "string"
           },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          },
           "placedAt": {
             "type": "string",
             "format": "date-time"

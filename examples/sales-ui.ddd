@@ -37,7 +37,7 @@ system SalesAdminApp {
 
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
-        status: OrderStatus immutable
+        status: OrderStatus
         placedAt: datetime
         contains lines: OrderLine[]
 

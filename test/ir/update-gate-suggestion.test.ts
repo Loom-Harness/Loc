@@ -87,50 +87,6 @@ describe("loom.update-gate-suggestion", () => {
     expect(d[0]!.message).toContain("a 'precondition' on 'status'");
   });
 
-  // `helpers` declares what the precondition reads the field through.
-  const through = (helpers: string, gate: string, params = "") =>
-    suggestions(
-      sys(
-        "status: ClaimStatus",
-        `${helpers}
-  operation approve(${params}) {
-    precondition ${gate}
-    status := Approved
-  }`,
-      ),
-    );
-
-  it.each([
-    ["a function", "function isOpen(): bool = status == UnderReview", "isOpen()"],
-    [
-      "a function that calls a function",
-      `function isOpen(): bool = status == UnderReview
-       function canDecide(): bool = isOpen() && description != ""`,
-      "canDecide()",
-    ],
-    ["a derived field", "derived isOpen: bool = status == UnderReview", "isOpen"],
-    [
-      "a function with a parameter of its own",
-      "function isIn(s: ClaimStatus): bool = status == s",
-      "isIn(UnderReview)",
-    ],
-  ])("fires on a `precondition` that reads the field through %s", async (_, helpers, gate) => {
-    const d = await through(helpers, gate);
-    expect(d).toHaveLength(1);
-    expect(d[0]!.message).toContain("a 'precondition' on 'status'");
-  });
-
-  it("does NOT fire when the function reads a DIFFERENT field, or is given an ARGUMENT", async () => {
-    expect(await through('function named(): bool = description != ""', "named()")).toEqual([]);
-    expect(
-      await through(
-        "function isIn(s: ClaimStatus): bool = status == s",
-        "isIn(expected)",
-        "expected: ClaimStatus",
-      ),
-    ).toEqual([]);
-  });
-
   it("does NOT fire on a `precondition` over a DIFFERENT field only (input validation, not a transition gate)", async () => {
     const d = await suggestions(
       sys(

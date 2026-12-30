@@ -37,7 +37,7 @@ subdomain Sales {
     aggregate SalesOrder is optimisticallyConcurrent, has crud {
       reference: string
       customerId: Customer id
-      status: SalesOrderStatus immutable = Draft
+      status: SalesOrderStatus = Draft
       priority: Priority = Normal
       placedAt: datetime managed
       shipTo: Address

@@ -52,9 +52,10 @@ public sealed class Order
         AssertInvariants();
     }
 
-    public void Update(string customerId, DateTime placedAt)
+    public void Update(string customerId, OrderStatus status, DateTime placedAt)
     {
         CustomerId = customerId;
+        Status = status;
         PlacedAt = placedAt;
         AssertInvariants();
     }

@@ -323,7 +323,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "10.0000",
+          "amount": "25.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -344,7 +344,7 @@
       "body": [
         {
           "balance": {
-            "amount": "10.0000",
+            "amount": "25.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -366,7 +366,7 @@
       "body": [
         {
           "balance": {
-            "amount": "10.0000",
+            "amount": "25.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -394,7 +394,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "5.0000",
+          "amount": "20.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -421,7 +421,7 @@
       "status": 200,
       "body": {
         "balance": {
-          "amount": "5.0000",
+          "amount": "20.0000",
           "currency": "USD"
         },
         "closedAt": null,
@@ -442,7 +442,7 @@
       "body": [
         {
           "balance": {
-            "amount": "5.0000",
+            "amount": "20.0000",
             "currency": "USD"
           },
           "closedAt": null,
@@ -540,7 +540,7 @@
         ],
         "placedAt": "<timestamp>",
         "rowVersion": 4,
-        "status": "Confirmed"
+        "status": "Shipped"
       }
     },
     {
@@ -566,7 +566,7 @@
           },
           {
             "balance": {
-              "amount": "5.0000",
+              "amount": "20.0000",
               "currency": "USD"
             },
             "closedAt": null,
@@ -668,7 +668,7 @@
             ],
             "placedAt": "<timestamp>",
             "rowVersion": 4,
-            "status": "Confirmed"
+            "status": "Shipped"
           }
         ],
         "page": 1,

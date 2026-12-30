@@ -28,6 +28,7 @@ export const ConfirmOrderRequest = z.object({
 export type ConfirmOrderRequest = z.infer<typeof ConfirmOrderRequest>;
 export const UpdateOrderRequest = z.object({
   customerId: z.string(),
+  status: OrderStatusSchema,
   placedAt: z.string(),
 }).refine((data: any) => [...data.customerId.trim()].length > 0, { path: ["customerId"], message: "Not met: customer id is required", params: { code: "Orders.Order.rule.customerIdIsRequired", reads: ["customerId"], pointed: true } });
 export type UpdateOrderRequest = z.infer<typeof UpdateOrderRequest>;

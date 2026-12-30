@@ -160,6 +160,15 @@ export class OrderDetailPage {
         await field.locator(textInput).or(field.and(textInput)).first().fill(input.customerId!);
       }
     }
+    if (input.status !== undefined) {
+      {
+        const select = this.page.getByTestId("orders-op-update-input-status");
+        await select.click();
+        const listbox = this.page.locator('[role="listbox"]').filter({ has: this.page.getByRole("option", { name: input.status!, exact: true }) });
+        await listbox.waitFor({ state: "visible" });
+        await listbox.getByRole("option", { name: input.status!, exact: true }).click();
+      }
+    }
     if (input.placedAt !== undefined) {
       {
         const field = this.page.getByTestId("orders-op-update-input-placedAt");

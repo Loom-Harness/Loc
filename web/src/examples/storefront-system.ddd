@@ -85,8 +85,8 @@ system StorefrontSystem {
         // What a person picks the wallet by in the Checkout form.
         name: string check nameIsRequired: name.trim().length > 0
         ownerId: Customer id
-        status: WalletStatus immutable
-        balance: Money immutable
+        status: WalletStatus
+        balance: Money
         openedAt: datetime
         closedAt: datetime?
         derived display: string = name
@@ -123,7 +123,7 @@ system StorefrontSystem {
       // Sales-style aggregate tree: an Order contains OrderLine parts.
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: Customer id
-        status: OrderStatus immutable
+        status: OrderStatus
         placedAt: datetime
         contains lines: OrderLine[]
 
@@ -319,11 +319,11 @@ system StorefrontSystem {
       balance: { amount: money("10.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
     StorefrontApi.updateWallet(id: wallet.id, name: "Everyday", ownerId: cust.id,
+      status: Open,
+      balance: { amount: money("25.0"), currency: USD },
       openedAt: "2024-03-03T09:00:00Z")
     let readWallet = StorefrontApi.getWalletById(id: wallet.id)
-    expect(readWallet.openedAt).toBe("2024-03-03T09:00:00Z")
-    // Only topUp and debit move the balance.
-    expect(readWallet.balance.amount).toBe("10.0000")
+    expect(readWallet.balance.amount).toBe("25.0000")
     expect(readWallet.status).toBe(Open)
     // The two criterion reads over the columns the update just wrote — one
     // owner-scoped, one additionally status-scoped, so the pair discriminates.
@@ -335,7 +335,7 @@ system StorefrontSystem {
     // state transition that takes the wallet out of `openByOwner`.
     StorefrontApi.debitWallet(id: wallet.id, amount: { amount: money("5.0"), currency: USD })
     let debited = StorefrontApi.getWalletById(id: wallet.id)
-    expect(debited.balance.amount).toBe("5.0000")
+    expect(debited.balance.amount).toBe("20.0000")
     StorefrontApi.freezeWallet(id: wallet.id, reason: "audit")
     let frozen = StorefrontApi.getWalletById(id: wallet.id)
     expect(frozen.status).toBe(Frozen)
@@ -353,11 +353,11 @@ system StorefrontSystem {
     let readOrd = StorefrontApi.getOrderById(id: ord.id)
     expect(readOrd.status).toBe(Confirmed)
     expect(readOrd.lines.length).toBe(1)
-    StorefrontApi.updateOrder(id: ord.id, customerId: cust.id, placedAt: "2024-04-04T08:00:00Z")
-    let moved = StorefrontApi.getOrderById(id: ord.id)
-    expect(moved.status).toBe(Confirmed)
-    expect(moved.lines.length).toBe(1)
-    expect(moved.lineCount).toBe(1)
+    StorefrontApi.updateOrder(id: ord.id, customerId: cust.id, status: Shipped, placedAt: "2024-04-04T08:00:00Z")
+    let shipped = StorefrontApi.getOrderById(id: ord.id)
+    expect(shipped.status).toBe(Shipped)
+    expect(shipped.lines.length).toBe(1)
+    expect(shipped.lineCount).toBe(1)
 
     // ── the LIST and DELETE routes of the two remaining aggregates ────────
     //
