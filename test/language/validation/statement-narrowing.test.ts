@@ -34,19 +34,19 @@ describe("statement narrowing — admitted", () => {
   it.each([
     [
       "a call before the test in the same condition",
-      "private operation wipe(): bool { note := null  return true } operation a() { if wipe() && note != null { name := note.trim() } }",
+      "private operation wipe(): bool { note := null  return true } operation a() { if wipe() and note != null { name := note.trim() } }",
     ],
     [
       "a test repeated after the call",
-      "private operation wipe(): bool { note := null  return true } operation a() { if note != null && wipe() && note != null { name := note.trim() } }",
+      "private operation wipe(): bool { note := null  return true } operation a() { if note != null and wipe() and note != null { name := note.trim() } }",
     ],
     [
       "a parameter, which no operation changes",
-      "private operation wipe(): bool { note := null  return true } operation a(o: string?) { if o != null && wipe() { name := o.trim() } }",
+      "private operation wipe(): bool { note := null  return true } operation a(o: string?) { if o != null and wipe() { name := o.trim() } }",
     ],
     [
       "a pure call after the test",
-      'function ok(): bool = name != "" operation a() { if note != null && ok() { name := note.trim() } }',
+      'function ok(): bool = name != "" operation a() { if note != null and ok() { name := note.trim() } }',
     ],
     [
       "an `if != null` block, param",
@@ -131,23 +131,23 @@ describe("statement narrowing — refused", () => {
     ],
     [
       "an operation call after the test in an `if`",
-      "private operation wipe(): bool { note := null  return true } operation a() { if note != null && wipe() { name := note.trim() } }",
+      "private operation wipe(): bool { note := null  return true } operation a() { if note != null and wipe() { name := note.trim() } }",
     ],
     [
       "an operation call after the test in a `precondition`",
-      "private operation wipe(): bool { note := null  return true } operation a() { precondition note != null && wipe()  name := note.trim() }",
+      "private operation wipe(): bool { note := null  return true } operation a() { precondition note != null and wipe()  name := note.trim() }",
     ],
     [
       "an operation call after the test in an early return",
-      "private operation wipe(): bool { note := null  return true } operation a(): int { if note == null || !wipe() { return 1 }  name := note.trim()  return 2 }",
+      "private operation wipe(): bool { note := null  return true } operation a(): int { if note == null or not wipe() { return 1 }  name := note.trim()  return 2 }",
     ],
     [
       "an operation call after the test in a nested chain",
-      'private operation wipe(): bool { note := null  return true } operation a() { if (note != null && wipe()) && name != "" { name := note.trim() } }',
+      'private operation wipe(): bool { note := null  return true } operation a() { if (note != null and wipe()) and name != "" { name := note.trim() } }',
     ],
     [
       "an operation call after the test in a `? :`",
-      'private operation wipe(): bool { note := null  return true } operation a() { name := (note != null && wipe()) ? note.trim() : "" }',
+      'private operation wipe(): bool { note := null  return true } operation a() { name := (note != null and wipe()) ? note.trim() : "" }',
     ],
     [
       "an `if == null` guard that does not return",
@@ -191,7 +191,7 @@ describe("a null test that ended says why, and what to write", () => {
     ["a result", "if l.note != null { prune()  return l.note }", "l.note", "prune()", "note"],
     [
       "a call in the condition",
-      "if l.note != null && l.wiped() { return l.note }",
+      "if l.note != null and l.wiped() { return l.note }",
       "l.note",
       "l.wiped()",
       "note",
@@ -319,7 +319,7 @@ describe("a null test that ended says why, and what to write", () => {
 
   it.each([
     ["its holder", "if box != null { box.widen(1)  box.widen(2) }"],
-    ["a field of its holder", "if note != null && box != null { box.widen(1)  must := note }"],
+    ["a field of its holder", "if note != null and box != null { box.widen(1)  must := note }"],
   ])("in a part, one of a part inside does not change %s", async (_what, body) => {
     expect(await inLine(body)).toEqual([]);
   });

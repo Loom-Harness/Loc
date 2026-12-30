@@ -16,7 +16,7 @@ async function warnings(gate: string, members = ""): Promise<string[]> {
       open: bool?
       ${members}
       create(tool: string) requires ${gate} { tool := tool  open := true }
-      operation swap(to: string) requires !exists Loan as o where o.tool == to { tool := to }
+      operation swap(to: string) requires not exists Loan as o where o.tool == to { tool := to }
     }
   } }
 }`);
@@ -24,7 +24,7 @@ async function warnings(gate: string, members = ""): Promise<string[]> {
   return diagnostics.filter((d) => d.code === CODE).map((d) => d.message);
 }
 
-const TAKEN = "exists Loan as o where o.tool == tool && o.returned == false";
+const TAKEN = "exists Loan as o where o.tool == tool and o.returned == false";
 
 describe(CODE, () => {
   it.each([
@@ -42,13 +42,13 @@ describe(CODE, () => {
   it.each([
     ["a gate that needs the row", TAKEN],
     ["a doubly negated one", `not (not (${TAKEN}))`],
-    ["another aggregate", "!exists Seal as z where z.tool == tool"],
+    ["another aggregate", "not exists Seal as z where z.tool == tool"],
   ])("says nothing about %s", async (_name, gate) => {
     expect(await warnings(gate)).toEqual([]);
   });
 
   it("says nothing once a `unique` holds fields the gate tests", async () => {
-    const gate = "!exists Loan as o where o.tool == tool && o.open == true";
+    const gate = "not exists Loan as o where o.tool == tool and o.open == true";
     expect(await warnings(gate, "unique (tool, open)")).toEqual([]);
     expect(await warnings(gate, "unique (tool, returned)")).toHaveLength(1);
   });

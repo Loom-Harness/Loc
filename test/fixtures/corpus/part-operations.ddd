@@ -31,7 +31,7 @@ system PartOperations {
         entity RelBill {
           city: string
           locked: bool
-          operation move(to: string) requires !locked { city := to }
+          operation move(to: string) requires not locked { city := to }
           operation lock() { locked := true }
         }
         entity RelSpare { city: string  operation move(to: string) { city := to } }
@@ -45,7 +45,7 @@ system PartOperations {
           contains box: RelBox?
           invariant qtyPositive: qty > 0
 
-          operation change(q: int) requires currentUser.role == clerk when !shipped {
+          operation change(q: int) requires currentUser.role == clerk when not shipped {
             precondition small: q < 100
             qty := q
           }
@@ -141,7 +141,7 @@ system PartOperations {
         entity EmbBill {
           city: string
           locked: bool
-          operation move(to: string) requires !locked { city := to }
+          operation move(to: string) requires not locked { city := to }
           operation lock() { locked := true }
         }
         entity EmbSpare { city: string  operation move(to: string) { city := to } }
@@ -155,7 +155,7 @@ system PartOperations {
           contains box: EmbBox?
           invariant qtyPositive: qty > 0
 
-          operation change(q: int) requires currentUser.role == clerk when !shipped {
+          operation change(q: int) requires currentUser.role == clerk when not shipped {
             precondition small: q < 100
             qty := q
           }
@@ -251,7 +251,7 @@ system PartOperations {
         entity DocBill {
           city: string
           locked: bool
-          operation move(to: string) requires !locked { city := to }
+          operation move(to: string) requires not locked { city := to }
           operation lock() { locked := true }
         }
         entity DocSpare { city: string  operation move(to: string) { city := to } }
@@ -265,7 +265,7 @@ system PartOperations {
           contains box: DocBox?
           invariant qtyPositive: qty > 0
 
-          operation change(q: int) requires currentUser.role == clerk when !shipped {
+          operation change(q: int) requires currentUser.role == clerk when not shipped {
             precondition small: q < 100
             qty := q
           }

@@ -72,7 +72,7 @@ system RP {
       // two repos, depending on the backend's handle shape.
       domainService Audit {
         operation bothFree(holder: string, code: string): bool {
-          return Account.findBy(holder: holder) == null && Ledger.findBy(code: code) == null
+          return Account.findBy(holder: holder) == null and Ledger.findBy(code: code) == null
         }
       }
       query CheckHolder { holder: string }

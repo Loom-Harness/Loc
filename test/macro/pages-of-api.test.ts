@@ -151,7 +151,7 @@ describe("pages(of: [Api])", () => {
   it("gates a `when`-gated write's trigger on the api's probe, written as source", async () => {
     const gated = system(PAGES).replace(
       "operation ship(carrier: string) { }",
-      "shipped: bool = false\n        operation ship(carrier: string) when !shipped { shipped := true }",
+      "shipped: bool = false\n        operation ship(carrier: string) when not shipped { shipped := true }",
     );
     const { model } = await parseString(gated);
     const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };

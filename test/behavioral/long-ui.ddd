@@ -12,7 +12,7 @@ system LongUi {
         views: long
         extra: long?
       }
-      criterion SeenAtLeast(min: long, floor: long) of Video as v = v.views >= min && v.views >= floor
+      criterion SeenAtLeast(min: long, floor: long) of Video as v = v.views >= min and v.views >= floor
       query ListSeenAtLeast { min: long, floor: long }
       queryHandler ListSeenAtLeast(q: ListSeenAtLeast): Video paged {
         let found = Video.all(SeenAtLeast(q.min, q.floor))

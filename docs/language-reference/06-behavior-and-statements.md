@@ -775,7 +775,7 @@ aggregate Order {
     qty: int
     shipped: bool
     invariant qtyPositive: qty > 0
-    operation change(q: int) requires currentUser.role == clerk when !shipped {
+    operation change(q: int) requires currentUser.role == clerk when not shipped {
       precondition small: q < 100
       qty := q
     }

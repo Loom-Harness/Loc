@@ -154,7 +154,7 @@ describe("collection-op signatures", () => {
 
   it("accepts every op at the arity it reads", async () => {
     const src = model(`derived a: int = nums.where(x => x > 1).count
-        derived b: bool = nums.any() && nums.any(x => x > 1) && nums.all(x => x > 1) && nums.contains(1)
+        derived b: bool = nums.any() and nums.any(x => x > 1) and nums.all(x => x > 1) and nums.contains(1)
         derived c: int = nums.first() + nums.sum() + nums.sum(x => x)
         derived e: int[] = nums.map(x => x).sortBy(x => x, true).distinct().take(1).skip(0)`);
     expect(await codes(src)).toEqual([]);

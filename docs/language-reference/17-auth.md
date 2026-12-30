@@ -638,11 +638,11 @@ policy { write Org requires currentUser.role == owner }
 ```ddd
 policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
+  exists CategoryShare as s where s.category == p.category and s.tenant == p.tenant and GranteeIsMe(s)
 
 policy {
   allow read on CategoryShare as s where GranteeIsMe(s)
-  allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId && s.write
+  allow write on Category as c where exists CategoryShare as s where s.category == c.id and s.tenant == c.tenant and s.grantee == currentUser.tenantId and s.write
   allow on Product as p where SharedWithMe(p)
   allow local on Note when currentUser.role == manager
   allow own on Note when currentUser.role == clerk
@@ -682,7 +682,7 @@ Worked example and the node output: [`../tenancy.md`](../tenancy.md#the-policy--
 
 `has sharing` on a `tenantOwned` aggregate X lets its rows be shared with people of their tenant. `sharing` ([capability vs macro](../capabilities.md#relationship-to-macros)) writes `is shareable` on X and emits ordinary declarations beside X, into its context (`unfold` ejects them as editable source, and an authored declaration of the same name wins). It applies only as `aggregate X has sharing`, and every name it emits carries X, so two shareable aggregates in one context never collide:
 
-- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> && x.tenant == currentTenant` — the sharer may write the row, in its own tenant;
+- `aggregate XShare is tenantOwned` — the target (`x: X id`), the grantee (`user: <user id type>`), `write: bool`, `revoked: bool`, a `create` that emits `XShared`, and `operation revoke()` that emits `XUnshared`; both require `exists X for write as x where x.id == <x> and x.tenant == currentTenant` — the sharer may write the row, in its own tenant;
 - `policy XGranteeIsMe(s: XShare)` — the share is live, names `currentUser.id`, and sits in the operating tenant (`s.tenant == currentTenant`);
 - `policy XSharedWithMe(x: X)` — X has such a share **in X's own tenant**;
 - `policy XSharing` — a grantee reads the shares addressed to it, reads X where `XSharedWithMe`, and writes X where a share with `write` is addressed to it.
@@ -707,7 +707,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.Categor
 ```
 ::: end
 
-`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Partner, User }`, `partner: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Partner || exists P as l where l.other == partner` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenant`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again.
+`sharing(partners: P)` limits tenant grantees to partners of the sharer's tenant, where `P` is the aggregate the tenancy block's `partnership using` entry binds ([partnership](#partnership-between-tenants--partnership-using)). Its share names a grantee by kind (`granteeKind: ShareGranteeKind`, the stdlib's `enum { Partner, User }`, `partner: <Registry> id?`, `user: <user id type>?`, with two grantee invariants); a person share still counts only in the sharer's tenant. The share's `create` adds `requires granteeKind != ShareGranteeKind.Partner or exists P as l where l.other == partner` (403). `XGranteeIsMe`'s tenant arm adds `exists P as l where l.other == s.tenant`, so a tenant share counts only while the reader's tenant holds a partner row naming the sharer's tenant. After an unlink the row closes and the share row stays; a re-link opens it again.
 
 | Situation | Diagnostic |
 | --- | --- |

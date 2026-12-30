@@ -35,7 +35,7 @@ system RetrievalShop {
         sort:  [name asc]
       }
       retrieval ActiveHighScorers(min: int) of Customer {
-        where ActiveCustomer && HighScore(min)
+        where ActiveCustomer and HighScore(min)
         sort:  [score desc, name asc]
       }
 

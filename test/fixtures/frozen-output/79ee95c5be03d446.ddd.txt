@@ -20,7 +20,7 @@ system Repro {
       }
       criterion FewTags of Item = this.tags.count() < 10
       criterion NameIs(n: string) of Item = name == n
-      criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken || name == bypass
+      criterion Tok(cancellationToken: string, bypass: string) of Item = name == cancellationToken or name == bypass
       retrieval ByToken(cancellationToken: string) of Item { where NameIs(cancellationToken) }
       domainService Lookup {
         operation anyTok(a: string): bool {

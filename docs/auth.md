@@ -731,7 +731,7 @@ An [operation of a part](language-reference/06-behavior-and-statements.md#operat
 is called under the same rule, and its gate reads the part:
 
 ```ddd
-entity Bill { city: string  locked: bool  operation move(to: string) requires !locked { city := to } }
+entity Bill { city: string  locked: bool  operation move(to: string) requires not locked { city := to } }
 entity Line { qty: int  open: bool
   operation change(q: int) requires currentUser.role == clerk { qty := q }
   operation reset() requires open { qty := 1 } }
@@ -1269,8 +1269,8 @@ dereferences with `exists`) is inlined into the query predicate:
 
 ```ddd
 policy SharedWithMe(p: Product): bool =
-  exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant
-    && s.grantee == currentUser.tenantId
+  exists CategoryShare as s where s.category == p.category and s.tenant == p.tenant
+    and s.grantee == currentUser.tenantId
 
 policy {
   allow on Product as p where SharedWithMe(p)

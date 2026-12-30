@@ -12,7 +12,7 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 capability softDeletable {
   internal isDeleted: bool
   managed deletedAt: datetime?
-  filter !this.isDeleted            // behaviour the capability provides
+  filter not this.isDeleted            // behaviour the capability provides
 }
 
 aggregate Order is softDeletable { subject: string }   // gains the field + filter

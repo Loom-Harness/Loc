@@ -33,7 +33,7 @@ system Payments {
         network: CardNetwork
         expiryMonth: int
         expiryYear: int
-        invariant expiryMonth >= 1 && expiryMonth <= 12
+        invariant expiryMonth >= 1 and expiryMonth <= 12
       }
 
       aggregate BankAccount extends PaymentMethod is optimisticallyConcurrent, has crud {

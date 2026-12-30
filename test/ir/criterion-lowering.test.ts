@@ -14,8 +14,8 @@ const SRC = `
     criterion ActiveViaCriterion of Customer = ActiveCustomer
     criterion InRegionInline(r: string) of Customer = region == r
     criterion InRegionViaCriterion(r: string) of Customer = InRegion(r)
-    criterion EligibleViaCriterion(r: string) of Customer = ActiveCustomer && InRegion(r)
-    criterion EligibleInline(r: string) of Customer = active && region == r
+    criterion EligibleViaCriterion(r: string) of Customer = ActiveCustomer and InRegion(r)
+    criterion EligibleInline(r: string) of Customer = active and region == r
     criterion ActiveCustomer of Customer = active
     criterion InRegion(rgn: string) of Customer = region == rgn
   }

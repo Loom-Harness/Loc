@@ -139,7 +139,7 @@ const DECLARED = `
         operation both(k: int) requires currentUser.role == hr requires b < 7 { a := a + k }
         operation longOf(k: long) requires k != 3 { w := k }
         operation longSum(k: long) requires k + 1 < 8 { w := k }
-        operation longMaybe(k: long?) requires k == null || k != 4 { w := k ?? 0 }
+        operation longMaybe(k: long?) requires k == null or k != 4 { w := k ?? 0 }
         operation longOn(k: long) { longOf(k) }
         operation decimalOf(k: decimal) requires k != 5 { d := k }
         private operation wide(k: int) requires sumAB() < 9 { b := 0 }

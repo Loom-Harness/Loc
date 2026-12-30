@@ -36,7 +36,7 @@ system RouteReadUiSystem {
       aggregate Ticket is changeAudited, optimisticallyConcurrent, has crud {
         title: string
         managed closed: bool = false
-        operation close() when !closed {
+        operation close() when not closed {
           closed := true
         }
         operation retitle(title: string, by: string) { title := title + " (" + by + ")" }

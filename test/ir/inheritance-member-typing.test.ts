@@ -107,7 +107,7 @@ describe("a subtype's `this.<baseField>` carries the base's declared type", () =
       system Fleets {
         subdomain D {
           context Fleet {
-            criterion Probe of Sedan = !this.retired
+            criterion Probe of Sedan = not this.retired
             abstract aggregate Vehicle is optimisticallyConcurrent { retired: bool }
             abstract aggregate Car extends Vehicle is optimisticallyConcurrent { doors: int }
             aggregate Sedan extends Car is optimisticallyConcurrent { trimLevel: string }

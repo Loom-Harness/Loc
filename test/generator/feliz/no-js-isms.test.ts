@@ -83,7 +83,7 @@ system Shop {
     page Products {
       route: "/"
       state { lines: Line[]  pageNum: int = 1  sortKey: string = ""  sortDir: string = "asc"  q: string = ""  open: bool = false  count: int = 0 }
-      action toggle() { open := !open }
+      action toggle() { open := not open }
       body: Stack {
         Heading { "Products", level: 1 },
         Badge { "beta" },

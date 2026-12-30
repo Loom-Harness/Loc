@@ -113,9 +113,9 @@ language Domain { term Rule { plural: Rules } term Book { plural: Books } }
   });
 
   it("takes either way out, and leaves a gate that depends on the row to run time", async () => {
-    expect(await hits(seeded(`currentUser.isSystem || ${CLAIMS_GATE}`))).toEqual([]);
+    expect(await hits(seeded(`currentUser.isSystem or ${CLAIMS_GATE}`))).toEqual([]);
     expect(await hits(seeded(CLAIMS_GATE, "raw"))).toEqual([]);
-    const taken = 'currentUser.isSystem && !exists Rule as r where r.name == "a"';
+    const taken = 'currentUser.isSystem and not exists Rule as r where r.name == "a"';
     expect(await hits(seeded(taken))).toEqual([]);
   });
 });
@@ -161,12 +161,12 @@ language Domain { term Line { plural: Lines } term Order { plural: Orders } }
   it("refuses a read observer the same way: every read of the row would fail", async () => {
     const reads = "observe onRead { Line.create(note: served.id) }";
     expect(await hits(CLAIMS_GATE, reads)).toHaveLength(1);
-    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`, reads)).toEqual([]);
+    expect(await hits(`currentUser.isSystem or ${CLAIMS_GATE}`, reads)).toEqual([]);
   });
 
   it("takes a gate that admits the system, for some rows or for all", async () => {
-    expect(await hits(`currentUser.isSystem || ${CLAIMS_GATE}`)).toEqual([]);
-    expect(await hits(`(currentUser.isSystem && note != "x") || ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits(`currentUser.isSystem or ${CLAIMS_GATE}`)).toEqual([]);
+    expect(await hits(`(currentUser.isSystem and note != "x") or ${CLAIMS_GATE}`)).toEqual([]);
     expect(await hits('note != "x"')).toEqual([]);
   });
 });
@@ -180,7 +180,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     expect(hit[0]!.severity).toBe("error");
     expect(hit[0]!.message).toContain("closeOrder.create(e: Shipped)");
     expect(hit[0]!.message).toContain("the command 'FinishOrder'");
-    expect(hit[0]!.message).toContain(`currentUser.isSystem || ${CLAIMS_GATE}`);
+    expect(hit[0]!.message).toContain(`currentUser.isSystem or ${CLAIMS_GATE}`);
   });
 
   it("only warns about the reactor's own gate", async () => {
@@ -230,7 +230,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
     );
     const at = resolveToSource(hit[0]!.origin)?.span.start;
     expect(src(CLAIMS_GATE).slice(0, at)).toMatch(/policy \{ read Order $/);
-    const admitted = await diags(src(`currentUser.isSystem || ${CLAIMS_GATE}`));
+    const admitted = await diags(src(`currentUser.isSystem or ${CLAIMS_GATE}`));
     expect(admitted.ast).toEqual([]);
     expect(admitted.ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);
   });
@@ -250,7 +250,7 @@ describe("loom.reactor-gate-unsatisfiable (ruling D1)", () => {
   });
 
   it("is silent once the gate admits the system principal", async () => {
-    const { ast, ir } = await diags(reactor(`currentUser.isSystem || ${CLAIMS_GATE}`));
+    const { ast, ir } = await diags(reactor(`currentUser.isSystem or ${CLAIMS_GATE}`));
     expect(ast).toEqual([]);
     expect(ir.filter((d) => d.code === "loom.reactor-gate-unsatisfiable")).toEqual([]);
     expect(ir.filter((d) => d.severity === "error")).toEqual([]);
@@ -328,7 +328,7 @@ system S {
   });
 
   it("is silent once the read gate admits the system principal", async () => {
-    expect(await hits({ read: `currentUser.isSystem || ${OPEN}` })).toEqual([]);
+    expect(await hits({ read: `currentUser.isSystem or ${OPEN}` })).toEqual([]);
   });
 
   it("leaves a reference that may be empty to run time", async () => {
@@ -346,7 +346,7 @@ system S {
 
 describe("currentUser.isSystem — the language surface", () => {
   it("types as bool: assignable to a bool field, no unknown-claim diagnostic", async () => {
-    const src = reactor(`currentUser.isSystem || ${CLAIMS_GATE}`).replace(
+    const src = reactor(`currentUser.isSystem or ${CLAIMS_GATE}`).replace(
       "done := true",
       "done := currentUser.isSystem",
     );
@@ -371,7 +371,7 @@ describe("currentUser.isSystem — the language surface", () => {
 
   it("reserves `isSystem` and `causedBy` as claim names", async () => {
     for (const name of ["isSystem", "causedBy"]) {
-      const src = reactor(`currentUser.isSystem || ${CLAIMS_GATE}`).replace(
+      const src = reactor(`currentUser.isSystem or ${CLAIMS_GATE}`).replace(
         "user { id: guid  permissions: string[] }",
         `user { id: guid  permissions: string[]  ${name}: string }`,
       );

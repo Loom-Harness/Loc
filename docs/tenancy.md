@@ -864,8 +864,8 @@ null to null as a change. To ask whether a reference changed, test for null besi
 
 ```ddd
 operation assign(o: Org id?) {
-  let same = org == o || (org == null && o == null)
-  if !same { moves := moves + 1 }
+  let same = org == o or (org == null and o == null)
+  if not same { moves := moves + 1 }
   org := o
 }
 ```
@@ -1747,7 +1747,7 @@ subdomain Ops {
 ```
 
 - **A tenant grantee must be a partner.** The share's `create` requires
-  `granteeKind != ShareGranteeKind.Partner || exists Partner as l where l.other == partner`:
+  `granteeKind != ShareGranteeKind.Partner or exists Partner as l where l.other == partner`:
   the sharer's tenant holds a partner row naming the grantee, or the share is
   refused (403).
 - **A tenant share counts only while the tenants are partners.** `DocGranteeIsMe`
@@ -1901,12 +1901,12 @@ context Catalog has handlers {
 
   policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
   policy SharedWithMe(p: Product): bool =
-    exists CategoryShare as s where s.category == p.category && s.tenant == p.tenant && GranteeIsMe(s)
+    exists CategoryShare as s where s.category == p.category and s.tenant == p.tenant and GranteeIsMe(s)
 
   policy {
     allow read on CategoryShare as s where GranteeIsMe(s)
-    allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId
-    allow write on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId && s.write
+    allow on Category as c where exists CategoryShare as s where s.category == c.id and s.tenant == c.tenant and s.grantee == currentUser.tenantId
+    allow write on Category as c where exists CategoryShare as s where s.category == c.id and s.tenant == c.tenant and s.grantee == currentUser.tenantId and s.write
     allow on Product as p where SharedWithMe(p)   // products follow their category
     allow local on Note when currentUser.role == manager
     allow own on Note when currentUser.role == clerk

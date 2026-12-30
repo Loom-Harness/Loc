@@ -86,7 +86,7 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 |---|---|
 | `timestamped` | `createdAt` / `updatedAt` (`managed`) + the `onCreate` / `onUpdate` stamp rules |
 | `attributed` | `createdBy` / `updatedBy` (`managed`) + the principal stamp rules |
-| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter !this.isDeleted` |
+| `softDeletable` | `isDeleted` (`internal`) + `deletedAt?` (`managed`) + `filter not this.isDeleted` |
 | `tenantOwned` | `tenant` (`internal`) + the principal-claim stamp + the tenant read filter ([Tenancy](../tenancy.md)) |
 | `tenantRegistry` | none — marks the flat tenant registry aggregate |
 | `optimisticallyConcurrent` | `token rowVersion: int = 1` — the optimistic-concurrency marker |
@@ -348,8 +348,8 @@ context Support has handlers {
   aggregate Ticket is optimisticallyConcurrent {
     owner: string
     managed closed: bool = false
-    operation close() when !closed { closed := true }
-    operation reassign(to: string) requires to != owner when !closed { owner := to }
+    operation close() when not closed { closed := true }
+    operation reassign(to: string) requires to != owner when not closed { owner := to }
   }
 }
 ```

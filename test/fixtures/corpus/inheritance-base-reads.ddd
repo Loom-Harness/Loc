@@ -27,7 +27,7 @@
 system InheritanceBaseReads {
   capability archivable {
     archived: bool = false
-    filter !this.archived
+    filter not this.archived
   }
 
   subdomain Fleet {

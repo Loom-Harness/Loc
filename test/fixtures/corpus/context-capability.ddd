@@ -8,7 +8,7 @@ system ContextCapability {
   }
   capability hideable {
     hidden: bool = false
-    filter !this.hidden
+    filter not this.hidden
   }
   subdomain D {
     context Shop is counted, hideable has handlers {

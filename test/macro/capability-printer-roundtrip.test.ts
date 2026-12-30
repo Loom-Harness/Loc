@@ -59,7 +59,7 @@ describe("capability source surface roundtrips through structural printer", () =
         aggregate Order {
           subject: string
           isDeleted: bool
-          filter !this.isDeleted
+          filter not this.isDeleted
         }
       }
     `);
@@ -69,7 +69,7 @@ describe("capability source surface roundtrips through structural printer", () =
   it("`filter !this.isDeleted` at context level prints", async () => {
     const { printed } = await roundtripContext(`
       context Sales {
-        filter !this.isDeleted
+        filter not this.isDeleted
         aggregate Order {
           subject: string
           isDeleted: bool
@@ -112,7 +112,7 @@ describe("capability source surface roundtrips through structural printer", () =
   it("re-parsed AST has the same structural shape as the original", async () => {
     const { before, after } = await roundtripContext(`
       context Sales {
-        filter !this.isDeleted
+        filter not this.isDeleted
         stamp onCreate {
           createdAt := now()
         }

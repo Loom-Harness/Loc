@@ -21,20 +21,20 @@ system SeedGated {
     context Desk has handlers {
       aggregate Rule is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.role == agent || (currentUser.isSystem && name == "house rule") {
+        create(name: string) requires currentUser.role == agent or (currentUser.isSystem and name == "house rule") {
           name := name
         }
       }
       aggregate Badge is optimisticallyConcurrent {
         name: string
-        create(name: string) requires currentUser.isSystem || currentUser.role == agent {
+        create(name: string) requires currentUser.isSystem or currentUser.role == agent {
           name := name
         }
       }
       aggregate Contact is optimisticallyConcurrent {
         email: string
         create(email: string) {
-          precondition currentUser.isSystem || email == currentUser.email
+          precondition currentUser.isSystem or email == currentUser.email
           email := email
         }
       }

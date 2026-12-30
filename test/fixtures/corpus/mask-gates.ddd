@@ -26,7 +26,7 @@ system MaskGates {
         holder: Emp id
         create(room: string, holder: Emp id) { room := room  holder := holder }
       }
-      criterion Taken(over: int) of Desk = exists Emp as e where e.id == this.holder && e.pay > over
+      criterion Taken(over: int) of Desk = exists Emp as e where e.id == this.holder and e.pay > over
       criterion Paid(over: int) of Emp = this.pay > over
       domainService Payroll {
         operation anyOver(over: int): bool { return Emp.find(Paid(over)) != null }

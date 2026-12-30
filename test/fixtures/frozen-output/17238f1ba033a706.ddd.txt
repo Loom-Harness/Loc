@@ -16,7 +16,7 @@ system Shop {
         route: "/cart"
         state { confirming: bool = false }
         derived itemCount: int = Cart.count
-        derived flag: bool = !confirming
+        derived flag: bool = not confirming
         body: Stack { Heading { itemCount, level: 1 }, Heading { flag, level: 2 } }
       }
   }

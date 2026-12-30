@@ -438,7 +438,7 @@ async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<Cate
 }
 ```
 
-**A gate does not keep a key free.** `create(…) requires !exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `not exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
+**A gate does not keep a key free.** `create(…) requires not exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `not exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
 
 The read is not an HTTP route. In a gate the quantified aggregate may be the gated row's own (`Rack` above): the read is a separate query, so it needs no second alias. A create gate reads the create's arguments that name a create-input field.
 

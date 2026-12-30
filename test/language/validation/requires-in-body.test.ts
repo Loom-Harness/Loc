@@ -48,7 +48,7 @@ ${op}
 
 describe("loom.requires-in-body", () => {
   it("refuses a leading `requires` in an operation body and fixes it into the header", async () => {
-    const src = ORDER(`        operation reopen() when !open {
+    const src = ORDER(`        operation reopen() when not open {
           requires currentUser.isSystem
           requires owner != ""
           open := true
@@ -56,7 +56,7 @@ describe("loom.requires-in-body", () => {
     expect(await codes(src)).toEqual(["loom.requires-in-body", "loom.requires-in-body"]);
     const out = await fixed(src);
     expect(out).toContain(
-      'operation reopen() requires currentUser.isSystem requires owner != "" when !open {',
+      'operation reopen() requires currentUser.isSystem requires owner != "" when not open {',
     );
     expect(await codes(out)).toEqual([]);
   });

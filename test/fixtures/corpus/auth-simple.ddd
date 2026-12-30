@@ -17,7 +17,7 @@ system SimpleAuth {
         // a refused caller learns nothing about the row — not that it exists,
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
-        operation reopen() requires currentUser.role == agent when !open {
+        operation reopen() requires currentUser.role == agent when not open {
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the
@@ -102,7 +102,7 @@ system SimpleAuth {
     SupportApi.closeTicket(id: t.id)
     let read = SupportApi.getTicketById(id: t.id)
     expect(read.open).toBe(false)
-    // `reopen()` is gated by the same `requires` and by `when !open`: the
+    // `reopen()` is gated by the same `requires` and by `when not open`: the
     // agent may reopen the closed ticket.
     SupportApi.reopenTicket(id: t.id)
     // The probe beside the gated op: the agent passes the gate and the row is

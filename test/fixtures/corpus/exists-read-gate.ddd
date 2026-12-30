@@ -14,7 +14,7 @@ system ExistsReadGate {
 
       criterion Taken() of Desk = exists Booking as b where b.room == this.label
       criterion HeldBy(holder: string) of Desk =
-        exists Booking as b where b.room == this.label && b.holder == holder
+        exists Booking as b where b.room == this.label and b.holder == holder
       criterion Occupied() of Desk = exposed(exists Booking as b where b.room == this.label)
 
       domainService Rooms {

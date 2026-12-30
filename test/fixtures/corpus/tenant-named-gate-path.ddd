@@ -39,7 +39,7 @@ system TenantNamedGatePath {
 
       policy {
         // Admits both roles, so a refused history read below is the tenant gate's.
-        read AuditEntry requires currentUser.role == support || currentUser.role == clerk
+        read AuditEntry requires currentUser.role == support or currentUser.role == clerk
       }
     }
   }

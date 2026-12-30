@@ -13,7 +13,7 @@ const SRC = `
 system S {
   subdomain M {
     context C {
-      filter !this.isDeleted
+      filter not this.isDeleted
       aggregate Order is optimisticallyConcurrent { isDeleted: bool  total: int }
       aggregate Note is optimisticallyConcurrent { isDeleted: bool  title: string }
     }

@@ -33,7 +33,7 @@ system Market {
 
     abstract aggregate Account is optimisticallyConcurrent { owner: string }
     aggregate Savings extends Account is optimisticallyConcurrent { balance: money  rate: decimal }
-    criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor && this.rate >= minRate
+    criterion RichSavings(floor: money, minRate: decimal) of Savings = this.balance >= floor and this.rate >= minRate
     query ListRich { floor: money  minRate: decimal }
     queryHandler ListRich(q: ListRich): Savings paged { let r = Savings.all(RichSavings(q.floor, q.minRate))  return r }
   }}

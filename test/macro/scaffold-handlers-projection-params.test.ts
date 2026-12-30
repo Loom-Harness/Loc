@@ -32,7 +32,7 @@ const WITH_EXTRA = SHORTHAND.replace(
   `      enum Tier { gold, silver }
       projection ByTier(tier: Tier, note: string?, lo: money, at: datetime, who: guid) {
         from MatchResult as m
-        where m.score >= lo && m.qualifies
+        where m.score >= lo and m.qualifies
         select n = count
         n: int
       }
