@@ -35,8 +35,6 @@ export const messages = {
     `This ${p.block} has no '${p.key}:' clause.  Its clauses may come in any order, but '${p.key}:' is required.`,
   "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
     `This ${p.block} sets '${p.key}' more than once.  Keep one.`,
-  "loom.block-key-duplicate#one-of": (p: { block: unknown; key: unknown; other: unknown }) =>
-    `This ${p.block} says both '${p.other}' and '${p.key}', and only one of them can hold.  Keep one.`,
   "loom.block-comma-mixed": (p: { block: unknown }) =>
     `This '${p.block}' block puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
 
@@ -566,6 +564,4 @@ export const messages = {
   "loom.parse-error#projection-clause-order": (p: { clause: unknown; later: unknown }) =>
     `'${p.clause}' goes before '${p.later}': a projection's clauses are written in the order ` +
     "`from … as`, `where`, `ignoring`, `join`, `group by`, `select`.",
-  "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
-    `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

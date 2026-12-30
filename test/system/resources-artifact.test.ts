@@ -1,11 +1,11 @@
-// `docs/datasources.md` artifact — derived view of how dataSource
+// `docs/resources.md` artifact — derived view of how resource
 // decls route domain contexts to physical storage.  Tests assert the
 // shape of the rendered markdown for representative inputs.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
-import { renderDataSourcesMd } from "../../src/system/datasources.js";
+import { renderDataSourcesMd } from "../../src/system/resources.js";
 import { parseString } from "../_helpers/index.js";
 
 async function buildSys(src: string) {
@@ -14,7 +14,7 @@ async function buildSys(src: string) {
   return loom.systems[0];
 }
 
-describe("docs/datasources.md", () => {
+describe("docs/resources.md", () => {
   it("emits the system name as the H1", async () => {
     const sys = await buildSys(`
       system Acme {
@@ -22,7 +22,7 @@ describe("docs/datasources.md", () => {
         storage pg { type: postgres }
         resource cState { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+          platform: node, contexts: [C], resources: [cState], port: 3000, serves: none
 }
       }
     `);
@@ -38,7 +38,7 @@ describe("docs/datasources.md", () => {
         resource ordersState { for: Orders, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [Orders],
-          dataSources: [ordersState], port: 3000, serves: none
+          resources: [ordersState], port: 3000, serves: none
 }
       }
     `);
@@ -57,7 +57,7 @@ describe("docs/datasources.md", () => {
         resource s { for: CustomerOrders, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [CustomerOrders],
-          dataSources: [s], port: 3000, serves: none
+          resources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -72,7 +72,7 @@ describe("docs/datasources.md", () => {
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg, schema: "legacy_app" }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+          platform: node, contexts: [C], resources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -91,7 +91,7 @@ describe("docs/datasources.md", () => {
         resource cCache { for: C, kind: cache, use: r }
         deployable api {
           platform: node, contexts: [C],
-          dataSources: [cState, cCache], port: 3000, serves: none
+          resources: [cState, cCache], port: 3000, serves: none
 }
       }
     `);
@@ -112,7 +112,7 @@ describe("docs/datasources.md", () => {
         resource bState { for: B, kind: state, use: pg }
         deployable api {
           platform: node, contexts: [A, B],
-          dataSources: [aState, bState], port: 3000, serves: none
+          resources: [aState, bState], port: 3000, serves: none
 }
       }
     `);
@@ -129,7 +129,7 @@ describe("docs/datasources.md", () => {
         storage unused { type: redis }
         resource s { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+          platform: node, contexts: [C], resources: [s], port: 3000, serves: none
 }
       }
     `);
@@ -137,7 +137,7 @@ describe("docs/datasources.md", () => {
     expect(md).toMatch(/\| unused \| redis \| _unused_ \|/);
   });
 
-  it("calls out dataSources declared but not listed on any deployable", async () => {
+  it("calls out resources declared but not listed on any deployable", async () => {
     const sys = await buildSys(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
@@ -145,23 +145,23 @@ describe("docs/datasources.md", () => {
         resource s     { for: C, kind: state, use: pg }
         resource extra { for: C, kind: cache, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+          platform: node, contexts: [C], resources: [s], port: 3000, serves: none
 }
       }
     `);
     const md = renderDataSourcesMd(sys);
-    expect(md).toContain("## Unused dataSources");
+    expect(md).toContain("## Unused resources");
     expect(md).toContain("`extra` (for: C, kind: cache, use: pg)");
   });
 
-  it("skips frontend-only deployables (no backend, no dataSources)", async () => {
+  it("skips frontend-only deployables (no backend, no resources)", async () => {
     const sys = await buildSys(`
       system S {
         subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
         storage pg { type: postgres }
         resource s { for: C, kind: state, use: pg }
         deployable api {
-          platform: node, contexts: [C], dataSources: [s], port: 3000, serves: none
+          platform: node, contexts: [C], resources: [s], port: 3000, serves: none
 }
         deployable web { platform: web design: mantine, targets: api, port: 3001 }
       }

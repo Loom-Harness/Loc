@@ -41,7 +41,6 @@ The reference backend (node) appends one built-in `AuditEntry` per written row,
 | `targetType` / `targetId` | The aggregate and row that changed |
 | `action` / `commandId` | The command that caused the write; a handler that writes two rows records two entries with one `commandId` |
 | `before` / `after` | Snapshots of the row (`null` on a create / a delete respectively) |
-| `subjectType` / `subjectId` | Whose data was disclosed; `null` on every entry but a `disclosure` |
 | `actor` | A copy of the caller (`currentUser.copy`) |
 | `operatingTenant` / `correlationId` | The tenant the command ran in and the request's correlation id, filled from the request frame |
 | `at` | When |
@@ -119,8 +118,8 @@ test `actor` only for absence (`actor == null`); comparing it is refused
 
 ### Reads and disclosures
 
-`is readAudited` and `is disclosureAudited` record who read a row and whose
-sensitive values were shown, in the same store (kinds `read` and `disclosure`).
+`is readAudited` and `is disclosureAudited` record who read a row and which
+of its sensitive values were shown, in the same store (kinds `read` and `disclosure`).
 The entries are written before the answer goes out, in one statement, and a read
 whose entries cannot be written answers 500. A `persistence: mikroorm`
 deployable renders neither and refuses both
@@ -136,9 +135,8 @@ started is recorded in the trail of the tenant the reader works in, where that
 tenant's callers whom the `read AuditEntry` line admits see it.
 
 A read of a dead letter records the `sensitive(…)` fields its event shows the
-caller: `targetType` is `DeadLetter`, and the subject is whom the event field's
-`of <field>` names, or the letter itself for `of this`. A field the mask hid from
-the caller is left out. Under `is readAudited` reading one leaves no `read` entry,
+caller: `targetType` is `DeadLetter` and `targetId` the letter. A field the mask hid
+from the caller is left out. Under `is readAudited` reading one leaves no `read` entry,
 as with every built-in store.
 
 A list pays for each row it serves. Measured on one machine with a local

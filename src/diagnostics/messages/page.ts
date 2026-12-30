@@ -208,9 +208,9 @@ export const messages = {
     `which has a \`File\` field ('${p.fileField}'), but binds no object-store ` +
     `dataSource.  A \`File\` stores its bytes in an object store — declare a ` +
     `\`storage <s> { type: localDisk }\` (or \`s3\`), a ` +
-    // `resource` is the declaration; `dataSources:` is the deployable's clause.
+    // `resource` is the declaration; `resources:` is the deployable's clause.
     `\`resource <ds> { for: ${p.ctxName}, kind: objectStore, use: <s> }\`, and ` +
-    `add '<ds>' to '${p.name}'\`s 'dataSources:' list.`,
+    `add '<ds>' to '${p.name}'\`s 'resources:' list.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-gate-checks.ts

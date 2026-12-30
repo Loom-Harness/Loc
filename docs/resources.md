@@ -64,16 +64,13 @@ resource payApi      { for: Orders, kind: api,         use: payments }
 resource orderMail   { for: Orders, kind: mailer,      use: mailer }
 ```
 
-`resource` was previously named `dataSource`; the declaration keyword is now
-`resource` (the deployable's `dataSources:` clause keyword is retained for
-compatibility). A backend deployable lists the resources it wires under that
-clause:
+A backend deployable lists the resources it wires in its `resources:` clause:
 
 ```ddd
 deployable api {
   platform: node
   contexts: [Orders]
-  dataSources: [ordersDb, ordersFiles, orderJobs, payApi]
+  resources: [ordersDb, ordersFiles, orderJobs, payApi]
   port: 3000
   serves: none
 }
@@ -111,7 +108,7 @@ per-runtime key (`SENDGRID_API_KEY`; SES uses the AWS credential chain +
 secret in your deployment to send through a real relay.
 
 The validator rejects a `kind` on an incompatible sourceType
-(`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/datasource.ts`).
+(`loom.resource-kind-storage-mismatch`, raised in `src/language/validators/resource.ts`).
 The resource knobs are validated the same way: `ttl` / `isolationLevel` on a kind that has no use for them (`isolationLevel` belongs to `kind: state`), or a `schema:` anywhere but on the context's `kind: state` resource, is `loom.resource-knob-kind-mismatch`; `schema` / `keyPrefix` / `isolationLevel` on a storage type that cannot honour them is `loom.resource-knob-storage-mismatch`. A context names its schema on its `kind: state` resource and nowhere else, also when all its aggregates are event-sourced: the event log, workflow runs and folded projections follow it. The persistence kind (`state`)
 is modelled internally as a capability under a `database` infra-kind; that
 reframe stays inside the registry.
@@ -188,7 +185,7 @@ workflow archiveOrder {
 Each resource `use:`s a `storage` whose connection settings sit under
 `config: { … }` — `storage mailServer { type: smtp, config: { from:
 "no-reply@shop.test" } }` — and the hosting deployable lists the resources in
-`dataSources:`.
+`resources:`.
 
 ### Verb vocabulary
 
@@ -567,7 +564,7 @@ write.  Lists, `findAll`, criterion and paged reads always go to the database.
 ```ddd
 storage hotCache { type: redis }   // or `type: inMemory` (one deployable, one process)
 resource catalogCache { for: Catalog, kind: cache, use: hotCache, keyPrefix: "shop", ttl: 2m }
-deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState, catalogCache], … }
+deployable api { platform: node, contexts: [Catalog], resources: [catalogState, catalogCache], … }
 ```
 
 One plan (`src/ir/plan/cache.ts`) decides everything a backend renders, so no
@@ -719,11 +716,11 @@ system Acme {
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
 
   deployable ordersSvc {
-    platform: node   contexts: [Orders]   dataSources: [ordersState]
+    platform: node   contexts: [Orders]   resources: [ordersState]
     serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: python contexts: [Shipping] dataSources: [shippingState, orders] port: 3001
+    platform: python contexts: [Shipping] resources: [shippingState, orders] port: 3001
     serves: none
 }
 }

@@ -115,7 +115,7 @@ describe("runtime kit census", () => {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
     expect(files.get("d/platform/wire.ts")).toBe(
       readFileSync(join(root, "platform/wire.ts"), "utf8"),
@@ -191,7 +191,7 @@ describe("runtime kit census", () => {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node${persistence}  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node${persistence}  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
     const mikro = await shipped(" { persistence: mikroorm }");
     expect(mikro.get("d/platform/caller-filters.ts")).toBe(
@@ -241,13 +241,13 @@ describe("runtime kit census", () => {
     const model = (access: string) =>
       generateSystemFiles(`system S {
   subdomain M { context C has handlers {
-    valueObject Contact { city: string  phone: string ${access} }
+    valueObject Contact { city: string  ${access} phone: string }
     aggregate A has crud { contact: Contact }
   } }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
     expect((await model("secret")).get("d/platform/write-only.ts")).toBe(
       readFileSync(join(root, "platform/write-only.ts"), "utf8"),
@@ -262,7 +262,7 @@ describe("runtime kit census", () => {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`);
     expect((await model("json")).get("d/platform/json-value.ts")).toBe(
       readFileSync(join(root, "platform/json-value.ts"), "utf8"),
@@ -280,7 +280,7 @@ describe("runtime kit census", () => {
   api A has routes(of: D)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000  ${auth && "auth: required"} }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000  ${auth && "auth: required"} }
 }
 language Domain { term T { plural: Ts } }`;
     const file = "d/platform/auth/cookie-origin.ts";

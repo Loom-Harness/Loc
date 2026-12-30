@@ -12,11 +12,11 @@ system ReadAuditDeadLetter {
   subdomain Care {
     sensitivity { pii, phi }
     context Wards is readAudited, disclosureAudited has handlers {
-      valueObject Address { street: string sensitive(pii) of this  city: string }
+      valueObject Address { street: string sensitive(pii)  city: string }
       event Rung {
         patient: Patient id
-        text: string sensitive(phi) of patient mask unless currentUser.role == medic
-        relative: string? sensitive(pii) of patient mask unless currentUser.role == medic
+        text: string sensitive(phi) mask unless currentUser.role == medic
+        relative: string? sensitive(pii) mask unless currentUser.role == medic
         home: Address mask unless currentUser.role == medic
         volume: int
       }
@@ -58,7 +58,7 @@ system ReadAuditDeadLetter {
   deployable d {
     platform: __PLATFORM__
     contexts: [Wards]
-    dataSources: [wardsState]
+    resources: [wardsState]
     serves: CareApi
     port: 4000
     auth: required
@@ -90,20 +90,17 @@ system ReadAuditDeadLetter {
     let letter = CareApi.stuck().items.first()
     as { id: "ann", role: "auditor" }
     let shown = CareApi.trail()
-    // The patient's fields, and the street, which is about nobody else.
-    expect(shown.count).toBe(2)
-    expect(shown.where(e => e.targetId == letter.id).count).toBe(2)
-    expect(shown.where(e => e.targetType == "DeadLetter").count).toBe(2)
-    let ofPatient = shown.where(e => e.subjectType == "Patient")
-    expect(ofPatient.count).toBe(1)
-    expect(ofPatient.first().subjectId).toBe(ada.id)
-    expect(ofPatient.first().action).toBe("Stuck")
+    // One entry for the letter, with every tagged field it showed.
+    expect(shown.count).toBe(1)
+    expect(shown.first().targetId).toBe(letter.id)
+    expect(shown.first().targetType).toBe("DeadLetter")
+    expect(shown.first().action).toBe("Stuck")
 
     // The by-id read records the same.
     as { id: "mia", role: "medic" }
     expect(CareApi.getWardsDeadLetterById(id: letter.id).type).toBe("Rung")
     as { id: "ann", role: "auditor" }
-    expect(CareApi.trail().count).toBe(4)
+    expect(CareApi.trail().count).toBe(2)
     expect(CareApi.listWardsAuditEntries().items.where(e => e.kind == read && e.targetType == "DeadLetter").count).toBe(0)
     as { id: "mia", role: "medic" }
     CareApi.destroyPatient(id: ada.id)

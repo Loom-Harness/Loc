@@ -67,8 +67,8 @@ export function constructionSeededFields<T extends WithAccess & FieldWithDefault
 /**
  * Fields the `create` factory seeds with their LANGUAGE-DEFINED absent value
  * (`src/ir/util/server-init-seed.ts`): outside the create input, not optional,
- * and carrying no construction-seedable default — `openedAt: datetime managed`
- * is created at now, `hits: int managed` at 0, `labels: string[] managed` at
+ * and carrying no construction-seedable default — `managed openedAt: datetime`
+ * is created at now, `managed hits: int` at 0, `managed labels: string[]` at
  * `[]`.
  *
  * The seed table decides WHICH types have a value; this decides WHICH fields

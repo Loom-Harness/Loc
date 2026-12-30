@@ -113,11 +113,7 @@ import {
   validateSeedGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
-import {
-  validateDisclosures,
-  validateReadObservers,
-  validateSubjectFields,
-} from "./checks/read-observe-checks.js";
+import { validateDisclosures, validateReadObservers } from "./checks/read-observe-checks.js";
 import { validateRemoteCallArgs } from "./checks/remote-call-args-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
@@ -658,7 +654,6 @@ function validateLoomModelIn(
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, systemOfContext.get(c), diags);
     validateReadObservers(c, systemOfContext.get(c), diags);
-    validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(
       c,

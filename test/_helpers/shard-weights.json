@@ -2310,7 +2310,7 @@
  "test/system/cross-context-fk-census.test.ts": 0.2,
  "test/system/cross-context-type-pool.test.ts": 0.8,
  "test/system/datasource-isolation.test.ts": 1.9,
- "test/system/datasources-artifact.test.ts": 0.1,
+ "test/system/resources-artifact.test.ts": 0.1,
  "test/system/ddd-source-census.test.ts": 199.8,
  "test/system/decision-gates.test.ts": 0.1,
  "test/system/decision-reference-census.test.ts": 0.1,
