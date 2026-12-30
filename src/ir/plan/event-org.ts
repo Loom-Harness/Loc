@@ -26,7 +26,7 @@ import type {
   ValueObjectIR,
 } from "../types/loom-ir.js";
 import { homeOf } from "../util/home-of.js";
-import { classifyTenantStance, eventOrg, hasTenantOwned } from "../util/tenant-stance.js";
+import { classifyTenantStance, eventOrg, isTenantData } from "../util/tenant-stance.js";
 import { aggregateAt } from "./declaration-home.js";
 
 /** True when `agg` holds tenant-less (shared) data under `sys`: no
@@ -108,7 +108,7 @@ export function orglessTenantRefs(
     switch (t.kind) {
       case "id": {
         const agg = aggregateAt({ ...t, name: t.targetName }, at, all)?.agg;
-        if (agg && hasTenantOwned(agg))
+        if (agg && isTenantData(agg))
           out.push({ owner, ownerKind, field: path, target: t.targetName });
         return;
       }

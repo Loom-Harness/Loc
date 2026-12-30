@@ -1083,7 +1083,7 @@ class Generator {
   private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
     // Under membership a registry row a member can reach is its own tenant, which
     // the setup steps found.
-    const home = this.createEntry(aggregate)?.owner.context;
+    const home = this.entries.find((e) => e.owner.aggregate === aggregate)?.owner.context;
     if (this.membership && isRegistry(this.a.sys.tenancy, home, aggregate)) {
       const { body, markers } = this.founding("A");
       return { steps: [], idVar: "org:A", markers, body };

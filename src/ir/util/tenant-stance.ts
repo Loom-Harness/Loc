@@ -399,6 +399,11 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
   return (agg.capabilities ?? []).includes(TENANT_REGISTRY_CAPABILITY);
 }
 
+/** Is every row of `agg` one tenant's?  The question of a reader that asks for
+ *  nothing else of the stance, and so needs no tenancy and no context. */
+export const isTenantData = (agg: Pick<AggregateIR, "capabilities">): boolean =>
+  hasTenantOwned(agg);
+
 /** Classify an aggregate's tenancy stance under its system.
  *
  *  Under `tenancy by`, the registry is its own stance (each row is a tenant),

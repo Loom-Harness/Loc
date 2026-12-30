@@ -27,7 +27,7 @@ import type {
 } from "../types/loom-ir.js";
 import { isTphBase, tphConcretesOf } from "../util/inheritance.js";
 import { tenantField } from "../util/tenant-field.js";
-import { hasTenantOwned } from "../util/tenant-stance.js";
+import { isTenantData } from "../util/tenant-stance.js";
 import { persistedTablesOf, type TableHolder } from "./context-tables.js";
 import { keepsHistory } from "./history-tables.js";
 import { workflowInstanceRowScope } from "./route-scope.js";
@@ -59,7 +59,7 @@ function aggregateTenantClass(
   const stored = isTphBase(agg, pool) ? tphConcretesOf(agg, pool) : [];
   return together(
     (stored.length > 0 ? stored : [agg]).map((a) => {
-      if (!hasTenantOwned(a)) return "none";
+      if (!isTenantData(a)) return "none";
       // The built-in records of what happened also cover shared data.
       return tenantField(a)?.type.kind === "optional" ? "mixed" : "tenant";
     }),

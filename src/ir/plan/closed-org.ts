@@ -30,7 +30,7 @@
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { registryOf } from "../util/tenancy-registry.js";
-import { hasTenantOwned } from "../util/tenant-stance.js";
+import { isTenantData } from "../util/tenant-stance.js";
 import { entersTenant } from "./override-record.js";
 
 /** The flag of a soft-deleted row. */
@@ -140,7 +140,7 @@ export function servesClosableTenancy(
     sd.contexts.some(
       (c) =>
         hostedContextNames.includes(c.name) &&
-        (c === plan.context || c.aggregates.some((a) => hasTenantOwned(a))),
+        (c === plan.context || c.aggregates.some((a) => isTenantData(a))),
     ),
   );
 }

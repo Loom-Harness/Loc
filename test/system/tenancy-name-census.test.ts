@@ -32,6 +32,10 @@ const ALLOWED: Record<string, { n: number; why: string }> = {
   "src/conformance/probes.ts": { n: 1, why: "the name, for the messages of a probe" },
   "src/conformance/sweep-facts.ts": { n: 1, why: "the table of the membership" },
   "src/ir/enrich/enrichments.ts": { n: 2, why: "a tenancy: no two have a registry of one name" },
+  "src/ir/plan/tenant-compare.ts": {
+    n: 1,
+    why: "the name, where a refused model has no one registry",
+  },
   "src/ir/util/renamed-declarations.ts": { n: 2, why: "a node's shape, then both parts" },
   "src/ir/util/tenancy-view.ts": { n: 4, why: "a tenancy: no two have a registry of one name" },
   "src/ir/validate/checks/tenant-scope-checks.ts": { n: 1, why: "the name, for a message" },

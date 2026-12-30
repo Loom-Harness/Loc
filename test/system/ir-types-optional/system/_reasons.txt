@@ -8,4 +8,6 @@ neither, and a system may declare no block) and the membership entry's
 a founded tenant invites nobody), and a storage's instance /
 connection (absent = derived by the orchestrator), the system's
 `adapters` (absent when it declares none) and an adapter's `use:` storage
-(absent when it reaches no `restApi`).
+(absent when it reaches no `restApi`), and the tenancy registry's context
+(absent where the name means no one aggregate, which is refused) and the
+name its id type has in a deployable that tells it from another's.

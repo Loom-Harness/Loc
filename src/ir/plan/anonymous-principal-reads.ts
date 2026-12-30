@@ -35,7 +35,7 @@ import {
 } from "../util/principal-presence.js";
 import { callerStatements } from "../util/run-as.js";
 import { tenantField } from "../util/tenant-field.js";
-import { hasTenantOwned } from "../util/tenant-stance.js";
+import { isTenantData } from "../util/tenant-stance.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
 import { handlerFor } from "./command-bus.js";
 import {
@@ -83,7 +83,7 @@ class RouteReads {
    *  `loom.anonymous-route-tenant-data`'s. */
   rowFilters(name: string, ignoring?: ReadBypass): void {
     const agg = this.aggregate(name);
-    if (!agg || (this.sys.tenancy && hasTenantOwned(agg))) return;
+    if (!agg || (this.sys.tenancy && isTenantData(agg))) return;
     const scope = rowScopeRestrictions(agg, this.ctx.aggregates, { ignoring });
     const own = [...scope.restrictions, ...scope.subtypeRestrictions.map((g) => g.restriction)];
     for (const r of own) {

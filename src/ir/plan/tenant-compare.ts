@@ -51,8 +51,9 @@ const declarationKey = (context: string, name: string): string => `${context}.${
 export function tenantComparesOf(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): TenantCompares | undefined {
-  const registry = registryDecl(sys.tenancy);
-  if (!registry) return undefined;
+  if (!sys.tenancy) return undefined;
+  // Without a registry (a refused model) the claims are still compared.
+  const registry = registryDecl(sys.tenancy) ?? { context: "", name: sys.tenancy.registryName };
   const owned = new Map<string, string>();
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
     for (const agg of ctx.aggregates) {

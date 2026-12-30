@@ -242,7 +242,7 @@ export function tenancyAt<T extends TenancyDecl>(
 }
 
 /** The entries of `t`'s blocks. */
-export function tenancyEntries(t: TenancyDecl | undefined): TenancyEntry[] {
+function tenancyEntries(t: TenancyDecl | undefined): TenancyEntry[] {
   return (t?.blocks ?? []).flatMap((b) => [...b.entries]);
 }
 

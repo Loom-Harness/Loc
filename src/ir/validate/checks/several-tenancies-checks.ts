@@ -36,7 +36,7 @@ import {
   tenanciesServedBy,
   tenancyOfContext,
 } from "../../util/tenancy-view.js";
-import { eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
+import { eventOrg, isTenantData } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateFrozenSystem } from "./frozen-target-checks.js";
 
@@ -119,7 +119,7 @@ function checkSharedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
       ...ctx.aggregates.map((a) => ({
         kind: "aggregate",
         decl: a,
-        holdsTenantData: hasTenantOwned(a),
+        holdsTenantData: isTenantData(a),
       })),
       ...ctx.events.map((e) => ({
         kind: "event",

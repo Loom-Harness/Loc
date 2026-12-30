@@ -122,11 +122,13 @@ function checkTenancyBlocks(
         const bound = writtenBinding(entry);
         const kind = entry.kind as (typeof TENANCY_ENTRY_KINDS)[number];
         if (bound && t && t.candidates(kind).length === 0) {
-          accept(
-            "error",
-            diagMessage("loom.tenancy-entry-unknown-aggregate", { kind: entry.kind, name: bound }),
-            { node: entry.binding, property: "name", code: "loom.tenancy-entry-unknown-aggregate" },
-          );
+          const code = "loom.tenancy-entry-unknown-aggregate";
+          const message = diagMessage("loom.tenancy-entry-unknown-aggregate", {
+            kind: entry.kind,
+            name: bound,
+          });
+          if (entry.context) accept("error", message, { node: entry, property: "context", code });
+          else accept("error", message, { node: entry.binding, property: "name", code });
         }
       }
     }
