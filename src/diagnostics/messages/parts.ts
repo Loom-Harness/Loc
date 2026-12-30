@@ -123,6 +123,9 @@ export const messages = {
     `Cannot assign '${p.path}': '${p.field}' is 'immutable', so it is set at creation and never changes. ` +
     `If it should change, remove 'immutable'. When 'has crud' would then let any caller of 'update' set it, ` +
     `the aggregate has a lifecycle: write its 'create' and operations yourself instead of 'has crud'.`,
+  "loom.assign-to-immutable#workflow": (p: { path: unknown; field: unknown }) =>
+    `Cannot assign '${p.path}': '${p.field}' is 'immutable', so the workflow's 'create' sets it and it never changes. ` +
+    `Assign it in 'create', or remove 'immutable' if a later event should change it.`,
   "loom.assign-to-immutable#stamp": (p: { agg: unknown; field: unknown; capability: unknown }) =>
     `${p.capability ? `The stamp of the capability '${p.capability}'` : "A stamp"} cannot write '${p.agg}.${p.field}' on update: the field is 'immutable', so it is set at creation and never changes. ` +
     `Stamp it 'onCreate' only, or declare it 'managed'.`,
