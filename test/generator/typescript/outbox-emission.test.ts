@@ -34,7 +34,9 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(files.has("platform/outbox.store.ts")).toBe(true);
     // The relay's schedule is kit source, copied verbatim into the project.
     expect(files.get("platform/outbox/relay-loop.ts")).toBe(
-      fs.readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8"),
+      fs
+        .readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8")
+        .replaceAll("~/platform/", "../"),
     );
     // That a failed poll is logged and tried again is `test/kit/node-relay-loop.test.ts`'s.
   });

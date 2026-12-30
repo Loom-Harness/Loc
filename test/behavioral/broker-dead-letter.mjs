@@ -1,7 +1,8 @@
 // A listener fed by a durable broker channel, on the generated code of
 // `broker-dead-letter.ddd` with the in-memory transport standing in for the
 // broker: while it fails it is retried and parks as a dead letter the app
-// lists; once its cause is gone, `retry` applies it once.
+// lists; once its cause is gone, `retry` applies it once.  A version of the app without
+// that listener, the only one it had, parks the row it left open.
 //
 //   node broker-dead-letter.mjs     (from test/behavioral, after `npm ci`)
 //
@@ -10,7 +11,7 @@
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,13 +22,14 @@ const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
 function appSource(deplDir) {
+  const channels = join(deplDir, "host/channels.ts");
   return `
 ${MIGRATOR_IMPORT}
 import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
 import { drizzle } from "drizzle-orm/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
-import { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))};
+${existsSync(channels) ? `import { createInProcessTransport } from ${J(channels)};` : "const createInProcessTransport = () => undefined;"}
 
 export const authorization = () => bearer({ id: "ann" });
 
@@ -103,21 +105,66 @@ async function run(mod) {
   return checks;
 }
 
-/** Generate the model, bundle the entry, run the checks; returns the checks. */
+/** The app without its one listener and its broker, on a database that still holds an
+ *  open row for the listener. */
+async function runWithoutListener(mod) {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const pglite = new PGlite();
+  const checks = [];
+  let booted;
+  try {
+    await mod.migrate(pglite);
+    await pglite.query(`insert into d.__outbox (occurred_at, type, payload, message_id, kind, destination)
+      values (now() - interval '3 hours', 'Orders.OrderPlaced', '{"type":"Orders.OrderPlaced"}', gen_random_uuid(), 'listener', 'Orders/create/Fulfil.Orders.OrderPlaced')`);
+    booted = await mod.boot(pglite);
+    let list = { total: 0 };
+    for (let i = 0; i < 50 && list.total === 0; i++) {
+      await sleep(200);
+      const r = await booted.app.fetch(new Request("http://x/api/dead_letters/orders", { headers: { authorization: mod.authorization() } }));
+      list = await r.json();
+    }
+    checks.push({
+      name: "an app that lost its last listener lists what that listener was still owed",
+      ok: list.total === 1 && list.items[0].error.startsWith("no destination: ") && list.items[0].attempts === 0,
+      detail: list,
+    });
+  } catch (err) {
+    checks.push({ name: "harness: without the listener", ok: false, detail: err instanceof Error ? err.stack : String(err) });
+  } finally {
+    await booted?.stop().catch(() => undefined);
+    await pglite.close().catch(() => undefined);
+  }
+  return checks;
+}
+
+const withoutListener = (text) => {
+  const cut = (t, from) => {
+    if (!from.test(t)) throw new Error(`the model has no ${from}`);
+    return t.replace(from, "");
+  };
+  return [/      workflow Fulfil \{[\s\S]*?\n      \}\n/, /  channelSource .*\n/, /  storage bus .*\n/, /    channels: .*\n/, /  term Fulfil .*\n/].reduce(cut, text);
+};
+
+/** Generate each version of the model, bundle the entry, run its checks; returns the checks. */
 export async function runBrokerDeadLetterChecks() {
+  return [...(await checked("whole", (text) => text, run)), ...(await checked("without", withoutListener, runWithoutListener))];
+}
+
+async function checked(version, edit, body) {
   await startMockIssuer();
   const genDir = mkdtempSync(join(tmpdir(), "loom-broker-dead-letter-"));
   const workDir = join(HERE, ".work", "broker-dead-letter");
   mkdirSync(workDir, { recursive: true });
   try {
-    const src = join(HERE, "broker-dead-letter.ddd");
+    const src = join(genDir, "system.ddd");
+    writeFileSync(src, edit(readFileSync(join(HERE, "broker-dead-letter.ddd"), "utf8")));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const entry = join(workDir, "app.mts");
     writeFileSync(entry, appSource(join(genDir, "d")));
     process.env.LOG_LEVEL ??= "silent";
-    const bundle = join(workDir, `app-${Date.now()}.mjs`);
+    const bundle = join(workDir, `app-${version}-${Date.now()}.mjs`);
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
-    return await run(await import(pathToFileURL(bundle).href));
+    return await body(await import(pathToFileURL(bundle).href));
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }

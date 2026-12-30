@@ -42,8 +42,9 @@ async function run(names: string[], scope: Record<string, unknown>) {
   const code = ts.transpileModule(body, {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  return new Function(...Object.keys(scope), `${code}\nreturn { ${names.join(", ")} };`)(
-    ...Object.values(scope),
+  const given = { loggedText: (await kitDatabase()).loggedText, ...scope };
+  return new Function(...Object.keys(given), `${code}\nreturn { ${names.join(", ")} };`)(
+    ...Object.values(given),
   );
 }
 

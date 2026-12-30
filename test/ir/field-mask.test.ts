@@ -328,7 +328,7 @@ describe("field mask — provenance sink", () => {
       aggregate P has crud {
         salary: money mask unless currentUser.role == hr
         bonus: money
-        immutable cost: money provenanced ${costClause}
+        cost: money provenanced ${costClause}
         ${extra}
         operation estimate(months: int) { ${body} }
       }

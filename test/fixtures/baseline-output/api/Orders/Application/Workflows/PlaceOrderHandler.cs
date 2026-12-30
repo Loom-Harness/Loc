@@ -31,7 +31,7 @@ public sealed class PlaceOrderHandler : ICommandHandler<PlaceOrderCommand, Unit>
         try
         {
             if (!(command.Quantity > 0)) throw new DomainException("Quantity must be positive", DomainErrorKind.Precondition, "Orders.placeOrder.rule.quantityMustBePositive", "/quantity", new System.Collections.Generic.Dictionary<string, object?> { ["quantity"] = command.Quantity });
-            var order = await _sender.Send(new global::Api.Orders.Application.Orders.Commands.CreateOrderCommand(command.CustomerId, OrderStatus.Draft, DateTime.UtcNow), cancellationToken);
+            var order = await _sender.Send(new global::Api.Orders.Application.Orders.Commands.CreateOrderCommand(command.CustomerId, DateTime.UtcNow), cancellationToken);
             await _sender.Send(new global::Api.Orders.Application.Orders.Commands.AddLineOrderCommand(order, command.ProductId, command.Quantity), cancellationToken);
             await tx.CommitAsync(cancellationToken);
         }

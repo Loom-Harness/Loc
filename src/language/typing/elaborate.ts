@@ -287,6 +287,8 @@ export interface Frame {
   candidateAlias?: string;
   /** A `test e2e` body: ctx-less, bare domain names stay unresolved. */
   e2e: boolean;
+  /** Such a body against a frontend: the contexts its backend hosts. */
+  hosted?: ReadonlySet<string>;
   /** A context `test` body: it reads through the generated repository by
    *  AGGREGATE name (`Order.get(id)`, `Order.all()`). */
   contextTest?: boolean;
@@ -667,7 +669,13 @@ export class Elaborator {
       return scope.child({ textConcat: true });
     }
     if (isUi(node)) return scope.child({ ui: true, ctx: undefined });
-    if (isTestE2E(node)) return scope.child({ e2e: true, ctx: undefined, owner: undefined });
+    if (isTestE2E(node)) {
+      const against = node.deployable?.ref;
+      const hosted = new Set(
+        (against?.targets?.ref ?? against)?.contextRefs.map((c) => c.$refText),
+      );
+      return scope.child({ e2e: true, hosted, ctx: undefined, owner: undefined });
+    }
     if (isTestBlock(node)) return scope.child({ contextTest: true });
     if (isAggregate(node) || isEntityPart(node) || isValueObject(node) || isWorkflow(node)) {
       return scope.child({ owner: node, candidateAlias: undefined });
@@ -1686,9 +1694,10 @@ export class Elaborator {
    *  aggregate's create form and `getById` navigates to a detail page; both
    *  answer the record, its fields read as its JSON.  A public operation and
    *  `ui.workflows.<wf>(…)` drive a form and answer nothing. */
-  private e2eUiCall(handle: string, verb: string): Ty | undefined {
-    if (handle === UI_WORKFLOWS_HANDLE) return this.index.e2eHandle(verb).workflow && Ty.never;
-    const target = this.index.e2eHandle(handle).aggregate;
+  private e2eUiCall(handle: string, verb: string, scope: Scope): Ty | undefined {
+    if (handle === UI_WORKFLOWS_HANDLE)
+      return this.index.e2eHandle(verb, scope.frame.hosted).workflow && Ty.never;
+    const target = this.index.e2eHandle(handle, scope.frame.hosted).aggregate;
     if (!target) return undefined;
     // A create local is the record it made: a field read on it navigates to
     // that record's detail page first (`ui-e2e-render.ts`).
@@ -1712,11 +1721,13 @@ export class Elaborator {
     args: readonly { name?: string; value: Expression }[],
     scope: Scope,
   ): void {
-    const agg = this.index.e2eHandle(handle).aggregate;
+    const agg = this.index.e2eHandle(handle, scope.frame.hosted).aggregate;
     let form: Create | Operation | WorkflowCreateDecl | undefined;
     let at = 0;
     if (handle === UI_WORKFLOWS_HANDLE) {
-      form = this.index.e2eHandle(verb).workflow?.members.find(isWorkflowCreateDecl);
+      form = this.index
+        .e2eHandle(verb, scope.frame.hosted)
+        .workflow?.members.find(isWorkflowCreateDecl);
     } else if (agg && verb === "create") {
       form = restCreate(agg);
     } else if (agg) {
@@ -2054,7 +2065,7 @@ export class Elaborator {
         this.typeE2eUiArgs(handle, verb, call.args, scope);
         this.synthArgs(call.args, scope);
         return {
-          t: this.e2eUiCall(handle, verb) ?? Ty.unknown("unresolved-member"),
+          t: this.e2eUiCall(handle, verb, scope) ?? Ty.unknown("unresolved-member"),
           consumed: 2,
         };
       }

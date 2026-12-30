@@ -353,15 +353,13 @@ export const messages = {
     fName: unknown;
     opName: unknown;
     gate: unknown;
-    hasDefault: unknown;
+    onCreate: boolean;
+    hasDefault: boolean;
   }) =>
-    `'${p.name}.${p.fName}' is assigned by '${p.opName}', which is gated by ${p.gate === "when" ? `its 'when' state gate` : p.gate === "precondition" ? `a 'precondition' on '${p.fName}'` : `'requires'`}, but 'crud' also exposes the field on its generic 'update' — a caller can set it there and skip that gate. ` +
-    `Mark it 'immutable' to take it off the update input ('${p.opName}' can still assign it).` +
-    (p.gate === "requires"
-      ? ""
-      : p.hasDefault
-        ? ` 'create' still accepts it too, so a client can start an instance in any state; if every instance must start at the default, mark it 'managed' instead (off create and update, initialised from the default).`
-        : ` 'create' still accepts it too, so a client can start an instance in any state; give it a default and mark it 'managed' if the initial state must not be client-chosen.`),
+    `'${p.name}.${p.fName}' is assigned by '${p.opName}', which is gated by ${p.gate === "when" ? `its 'when' state gate` : p.gate === "precondition" ? `a 'precondition' on '${p.fName}'` : `'requires'`}, but 'crud' also takes the field on its generic ${p.onCreate ? "'update' and 'create'" : "'update'"}, so a caller can set it there and skip that gate. ` +
+    `'has crud' is for a record without a lifecycle. Remove it and write the 'create', 'update' and 'destroy' that '${p.name}' needs, without a parameter for '${p.fName}'` +
+    (p.hasDefault ? "" : `; give '${p.fName}' a default, or set it in the body of the 'create'`) +
+    `. The editor's "Unfold" action writes the starting text.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/crud-hard-delete-checks.ts

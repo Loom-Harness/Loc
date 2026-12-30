@@ -44,6 +44,16 @@ function applyEdits(
 }
 
 describe("RenameProvider — cross references", () => {
+  it("renames the name of a qualified macro argument, and not a namesake's", async () => {
+    const shop = (name: string) => `system S {
+  subdomain A { context Sales has handlers { aggregate ${name} { sku: string  unique (sku) } } }
+  subdomain B { context Zoo has handlers { aggregate Item { sku: string  unique (sku) } } }
+  api One has routes(of: A), getRoute(of: Sales.${name.replace("<|>", "")}, key: "sku")
+  api Two has routes(of: B), getRoute(of: Zoo.Item, key: "sku")
+}`;
+    expect(await renameAt(shop("<|>Item"), "Goods")).toBe(shop("Goods"));
+  });
+
   it("renames an aggregate and its X id usages", async () => {
     const result = await renameAt(
       `context Sales {

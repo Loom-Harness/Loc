@@ -65,22 +65,6 @@ import { ACCESS_REASON_HEADER, CURRENT_TENANT_HEADER } from "../../../../util/pr
 import { resourceEnvUrlVar } from "../../../../util/resource-env.js";
 import { JOIN_URL_TS } from "./join-url.js";
 
-/** The aggregate an operation answers with, looked up ACROSS the system — the
- *  callee's context belongs to another deployable, so it isn't in the caller's
- *  own `contexts`. */
-function aggregateNamed(
-  sys: SystemIR,
-  name: string,
-): { agg: AggregateIR; ctx: BoundedContextIR } | undefined {
-  for (const sd of sys.subdomains) {
-    for (const ctx of sd.contexts) {
-      const agg = ctx.aggregates.find((a) => a.name === name);
-      if (agg) return { agg, ctx };
-    }
-  }
-  return undefined;
-}
-
 /** TS parameter type for one operation parameter.  Ids and every scalar the
  *  path/query can carry are strings on the wire; a body param takes the
  *  callee's request shape, which we keep as the zod-inferred type. */
@@ -314,8 +298,8 @@ export function emitApiClientModule(
       const coll = collectionSuccess(op.responseType);
       const respAgg =
         op.responseType?.kind === "entity" ? op.responseType.name : (absentAgg ?? coll?.agg);
-      const home = respAgg ? aggregateNamed(sys, respAgg) : undefined;
-      const agg = home?.agg;
+      // The serving context's own: the callee's, which another deployable hosts.
+      const agg = ctx.aggregates.find((a) => a.name === respAgg);
       const schemaName = agg ? SCHEMA_NAMES.response(agg.name) : undefined;
       // A polymorphic base read answers tagged rows — the discriminated union
       // of each concrete's own row schema with its `type` tag — never the
@@ -331,7 +315,7 @@ export function emitApiClientModule(
       if (agg && schemaName && !emittedSchemas.has(schemaName)) {
         emittedSchemas.add(schemaName);
         if (poly) out.push(...taggedRowSchema(poly.variants, schemaName), ``);
-        else responseSchema(agg, home.ctx, schemaName, emittedSchemas, out);
+        else responseSchema(agg, ctx, schemaName, emittedSchemas, out);
       }
       // The paged envelope is emitted once per aggregate, beside its row
       // schema.  Its field list mirrors the callee's `<Agg>Paged` exactly —

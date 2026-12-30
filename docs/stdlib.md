@@ -276,7 +276,7 @@ when its context is, read in a handler through its name, and rendered on
 
 ### `DeadLetter`
 
-Seen by a context that declares a durable channel (`retention: log` or `work`); read through `DeadLetter`, answered as `DeadLetterResponse`.
+Seen by a context that declares a durable channel (`retention: log` or `work`), or that has a listener and names `DeadLetter`; read through `DeadLetter`, answered as `DeadLetterResponse`.
 
 | Field | Type | |
 |---|---|---|

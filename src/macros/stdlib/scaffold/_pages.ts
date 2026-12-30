@@ -2,6 +2,7 @@
 //
 // `pages(of:)` and `home` write their pages through these.
 
+import type { AstNode } from "langium";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
@@ -9,12 +10,15 @@ import {
   type Api,
   isAggregate,
   isArea,
+  isBoundedContext,
   isCreate,
+  isIdType,
   isPage,
   isProjection,
   isProperty,
   isRouteProp,
   type Projection,
+  type TypeRef,
 } from "../../../language/generated/ast.js";
 import { boundDecl, isBoundDecl, tenancyDecls } from "../../../language/tenancy-scope.js";
 import { exactDecimalType } from "../../../util/exact-decimal.js";
@@ -130,6 +134,21 @@ function isTenantRegistry(agg: Aggregate): boolean {
 /** `from` is the api the pages read through (`pages(of: [SalesApi])`): the list
  *  and the record are read as that api's operations, and a write whose route its
  *  author gave to a command of their own gets no form. */
+/** How a page names the aggregate `name` that `home` writes bare. */
+const outside = (name: string, home: AstNode, facts: MacroFacts | undefined): string =>
+  isBoundedContext(home) && !name.includes(".") && facts?.sharedName?.(name)
+    ? `${home.name}.${name}`
+    : name;
+
+/** The type of a workflow's key on a page: written in `ctx`, read outside it. */
+function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | undefined): TypeRef {
+  const id = isIdType(type.base) ? type.base.target.$refText : undefined;
+  const named = id && outside(id, ctx, facts);
+  return named && named !== id
+    ? idRef(named, { array: type.array, optional: type.optional })
+    : cloneTypeRef(type);
+}
+
 export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: MacroFacts): Page[] {
   const api = from.name;
   const replaced = replacedWrites(from, agg);
@@ -198,7 +217,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
     page({
       name: "Detail",
       route: `/${pluralSnake}/:id`,
-      params: [param("id", idRef(aggName))],
+      params: [param("id", idRef(outside(aggName, agg.$container, facts)))],
       // `Stack { Breadcrumbs, Heading, QueryView }` — the read view's parts
       // flattened directly into the page Stack (spliced, not nested).  The
       // per-operation modals are auto-fanned INSIDE the QueryView's `data`
@@ -298,7 +317,7 @@ export function pagesForWorkflowInstances(
     page({
       name: `${upperFirst(wfName)}InstanceDetail`,
       route: `/workflows/${slug}/instances/:id`,
-      params: key ? [param("id", cloneTypeRef(key.type))] : [],
+      params: key ? [param("id", pageKeyType(key.type, ctx, facts))] : [],
       requires: gate(),
       body: scaffoldInstanceDetails(wf, links, api),
       menu: { hidden: boolLit(true) },

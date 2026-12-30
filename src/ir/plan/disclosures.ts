@@ -52,9 +52,11 @@ import { auditRowTenant } from "./audit-snapshot.js";
 import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
+import { letterEvents } from "./letter-events.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
+import { builtWithoutOwner } from "./part-keys.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -539,7 +541,7 @@ function declared(
     const holders: readonly { readonly name: string; readonly fields: readonly FieldIR[] }[] = [
       ...ctx.aggregates,
       ...ctx.aggregates.flatMap((a) => a.parts),
-      ...ctx.events,
+      ...letterEvents(ctx),
       ...ctx.projections.map((p) => ({ name: p.name, fields: p.stateFields })),
       ...ctx.workflows.map((w) => ({ name: w.name, fields: w.stateFields ?? [] })),
       ...ctx.valueObjects,
@@ -657,7 +659,7 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     case "eventFrame":
       return [];
     case "deadLetter": {
-      const event = ctx.events.find((e) => e.name === point.event);
+      const event = letterEvents(ctx).find((e) => e.name === point.event);
       const shape = { kind: "aggregate", name: DEAD_LETTER } as const;
       return [{ context: ctx.name, shape, fields: event ? eventDisclosures(event, ctx) : [] }];
     }
@@ -684,7 +686,7 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
     ? recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx)
     : recordedFields(
         { kind: "aggregate", name: agg.name },
-        ctx.events.flatMap((e) => eventDisclosures(e, ctx)),
+        letterEvents(ctx).flatMap((e) => eventDisclosures(e, ctx)),
         ctx,
       );
 
@@ -692,8 +694,8 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
  *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
  *  records the aggregate's rows.
  *
- *  `unnamed`: the part sits inside another part, so from it alone a record cannot
- *  name the aggregate's row (`loom.disclosure-unnamed`). */
+ *  `unnamed`: some clause holds the part inside another part, so from it alone a record
+ *  cannot name the aggregate's row (`loom.disclosure-unnamed`): its owner may be that part. */
 export function recordedPart(
   part: EntityPartIR,
   agg: AggregateIR,
@@ -701,7 +703,7 @@ export function recordedPart(
 ): { readonly row: RecordedRow; readonly unnamed: boolean } | undefined {
   const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
   if (!row) return undefined;
-  return { row, unnamed: !agg.contains.some((c) => c.partName === part.name) };
+  return { row, unnamed: builtWithoutOwner(agg, part.name) };
 }
 
 /** The entities the declared result of `h` names, a hand-written one's only when

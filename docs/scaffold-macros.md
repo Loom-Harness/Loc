@@ -683,27 +683,29 @@ modifier matrix in [`language.md`](language.md)):
 
 - `managed` / `token` / `internal` are dropped from both — they're not
   client-supplied.
-- `immutable` is **kept by `create`** (settable once, at creation) but
-  **dropped from `update`**.
+- `immutable` is **kept by `create`** (set once, at creation) but
+  **dropped from `update`**; no operation may assign it either
+  (`loom.assign-to-immutable`).
 - `secret` **stays on both** — write-only fields still belong in the
   create/update input.
 - Fields contributed by another capability or macro (`createdAt` from
   `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
-`update` mass-assigns **every** field left after those rules, which is
-worth a moment's thought once the aggregate grows a guarded state-machine
-operation: a `requires`-gated `approve()` that writes `status` guards only
-`POST /{id}/approve`, while `POST /{id}/update {"status":…}` reaches the same
-column at whatever gate the *update* carries.  `immutable` on the field is the
-fix — it drops the field from the update surface while leaving the operation
-free to assign it (see [`auth.md`](auth.md) → "Guarded state transitions").
+`has crud` is for a record without a lifecycle: simple fields that any admitted
+caller may change.  `update` mass-assigns **every** field left after those rules,
+so an aggregate with a guarded transition does not fit: a `requires`-gated
+`approve()` that writes `status` guards only `POST /{id}/approve`, while
+`POST /{id}/update {"status":…}` reaches the same column at whatever gate the
+*update* carries.  Such an aggregate writes its own `create`, `update` and
+`destroy`, leaves the field out of them and gives it a default (see [`auth.md`](auth.md) → "Guarded
+state transitions"); the editor's "Unfold" action writes the starting text.
 The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
-assigns (and no operation parameter).  Loom raises the warning `loom.update-gate-suggestion` when it sees any
-of these shapes (a counted warning, never an error); `managed = <default>`
-additionally keeps the field off `create` (see [`language.md`](language.md) →
-"Field access modifiers").
+assigns (and no operation parameter), directly or through a `function` or
+`derived` of the aggregate.  Loom raises the warning
+`loom.update-gate-suggestion` when it sees any of these shapes (a counted
+warning, never an error).
 
 ### The `update` body is a merge patch
 

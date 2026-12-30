@@ -25,9 +25,8 @@ export interface ContainmentSite {
 
 /** Every clause of `agg` that contains `partName`, the root's first.
  *
- *  An aggregate stored as tables has exactly one per part: a part's rows live in one
- *  table, keyed by their direct parent, and nothing on a row tells which clause it belongs
- *  to.  `loom.containment-part-repeated-unsupported` refuses a second one. */
+ *  `partKeys` (`src/ir/plan/part-keys.ts`) says how the rows of a part with several are told
+ *  apart. */
 export function containmentsOfPart(agg: AggregateIR, partName: string): ContainmentSite[] {
   const at = (owner: string, contains: readonly ContainmentIR[], nested: boolean) =>
     contains
@@ -41,9 +40,9 @@ export function containmentsOfPart(agg: AggregateIR, partName: string): Containm
 
 /** Resolve the entity that directly contains `partName` — the aggregate root for
  *  a root-level part, or the sibling part for a nested one — together with
- *  whether that containment is single.  Asked of an aggregate stored as tables, where
- *  the one clause {@link containmentsOfPart} answers makes it unambiguous; `undefined`
- *  only when `partName` is not contained anywhere in this aggregate.
+ *  whether that containment is single: the first clause, which is the only one on a frozen
+ *  target's tables.  `undefined` only when `partName` is not contained anywhere in this
+ *  aggregate.
  *
  *  This is the single source of truth for "which table does a part's row hang
  *  off?" — the storage model FKs every part to its DIRECT parent (not the

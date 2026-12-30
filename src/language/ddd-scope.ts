@@ -408,6 +408,7 @@ const QUALIFIABLE_SLOTS = new Set([
   "Adapter.port",
   "ExistsExpr.aggregate",
   "TenancyBlock.registry",
+  "TimerSource.event",
 ]);
 
 /** A slot's scope with the two name rules of a declaration reference.  A bare

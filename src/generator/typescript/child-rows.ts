@@ -12,7 +12,6 @@
 import type {
   AssociationIR,
   BoundedContextIR,
-  ContainmentIR,
   EnrichedAggregateIR,
   EntityPartIR,
 } from "../../ir/types/loom-ir.js";
@@ -22,6 +21,7 @@ import { upperFirst } from "../../util/naming.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { joinColumnName, joinTableConstName } from "./emit.js";
+import { type PartPlace, placesBelow } from "./part-rows.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import { projectValueEntries } from "./repository-save-builder.js";
 import { childTenantEntry } from "./row-tenant.js";
@@ -30,8 +30,11 @@ import { T } from "./ts-symbols.js";
 const N = DOMAIN_NAMES.ts;
 
 /** One table below the root. */
-export type ChildTable = { readonly rows: string; readonly storedOwner?: string } & (
-  | { readonly kind: "part"; readonly part: EntityPartIR }
+export type ChildTable = {
+  readonly rows: string;
+  readonly storedOwner?: string;
+} /** The rows of one `contains` clause: a part with several has an entry for each. */ & (
+  | { readonly kind: "part"; readonly place: PartPlace }
   | { readonly kind: "values"; readonly list: ValueCollectionIR }
   | { readonly kind: "refs"; readonly assoc: AssociationIR; readonly by: string }
 );
@@ -39,8 +42,8 @@ export type ChildTable = { readonly rows: string; readonly storedOwner?: string 
 /** How an adapter reads and writes one table.  A read answers an awaited expression, a write a
  *  statement; `rows` and `ids` name a local of the generated code. */
 export interface ChildTableWrites {
-  /** The part's row over the instance `varExpr`; `parentId` where the place in the tree gives it. */
-  partRow(part: EntityPartIR, varExpr: string, parentId?: string): string;
+  /** The row of a part at `place` over the instance `varExpr`, whose owner's id is `ownerId`. */
+  partRow(place: PartPlace, varExpr: string, ownerId: string): string;
   /** The stored rows of the owner: the root's `aggregate.id`, or the ids `owners` lists. */
   stored(table: ChildTable, owners: string | undefined): string;
   /** Deletes by the key the ids are of: a part's or a target's id, a list's owner. */
@@ -76,25 +79,23 @@ function childTables(
   type Entry = ReturnType<typeof childTables>[number];
   /** `over` spells a list of rows made for each instance of the enclosing part. */
   const partTables = (
-    containment: ContainmentIR,
+    place: PartPlace,
     owner: { expr: string; stored?: string },
     over: (rows: string, flat: boolean) => string,
   ): Entry[] => {
-    const part = agg.parts.find((p) => p.name === containment.partName);
-    if (!part) return [];
+    const { part, containment } = place;
     const at = `__${N.stem(part.name)}__${instances++}`;
     const held = `${owner.expr}.${N.prop(containment.name)}`;
     const items = containment.collection ? held : `(${held} ? [${held}] : [])`;
-    const parentId = owner.stored === undefined ? undefined : `${owner.expr}.id as string`;
-    const name = N.stem(part.name);
+    const name = `${N.stem(part.name)}${place.suffix}`;
     const stored = storedRows(name);
     const inEach = (rows: string, flat: boolean): string =>
       over(`${items}.${flat ? "flatMap" : "map"}((${at}) => ${rows})`, true);
     return [
       {
-        table: { kind: "part", part, rows: rowsOf(name), storedOwner: owner.stored },
+        table: { kind: "part", place, rows: rowsOf(name), storedOwner: owner.stored },
         name,
-        rowsExpr: inEach(`(${partRow(part, at, parentId)})`, false),
+        rowsExpr: inEach(`(${partRow(place, at, `${owner.expr}.id as string`)})`, false),
       },
       ...valueCollectionsFor(part).map((list): Entry => {
         const rows = listRows(
@@ -102,17 +103,22 @@ function childTables(
           { list, items: `${at}.${N.prop(list.fieldName)}`, owner: `${at}.id` },
           ctx,
         );
+        const listName = `${list.tableConst}${place.suffix}`;
         return {
-          table: { kind: "values", list, rows: rowsOf(list.tableConst), storedOwner: stored },
-          name: list.tableConst,
+          table: { kind: "values", list, rows: rowsOf(listName), storedOwner: stored },
+          name: listName,
           rowsExpr: inEach(rows, true),
         };
       }),
-      ...part.contains.flatMap((nested) => partTables(nested, { expr: at, stored }, inEach)),
+      ...placesBelow(agg, ctx, place).flatMap((nested) =>
+        partTables(nested, { expr: at, stored }, inEach),
+      ),
     ];
   };
   return [
-    ...agg.contains.flatMap((c) => partTables(c, { expr: "aggregate" }, (rows) => rows)),
+    ...placesBelow(agg, ctx).flatMap((place) =>
+      partTables(place, { expr: "aggregate" }, (rows) => rows),
+    ),
     ...associationsOf(agg).map((assoc): Entry => {
       const name = joinTableConstName(assoc);
       const by = joinColumnName(assoc.targetFk);
@@ -188,8 +194,8 @@ export function childTableWrites(
       ...batched(`[...${changed}, ...${added}]`, (batch) => adapter.write(table, batch)),
       ...(synced
         ? [
-            `${indent}for (const r of ${added}) ${synced(table.part, "r", "insert")}`,
-            `${indent}for (const r of ${changed}) ${synced(table.part, "r", "update")}`,
+            `${indent}for (const r of ${added}) ${synced(table.place.part, "r", "insert")}`,
+            `${indent}for (const r of ${changed}) ${synced(table.place.part, "r", "update")}`,
           ]
         : []),
     ];

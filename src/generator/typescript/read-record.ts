@@ -33,6 +33,7 @@ import {
   recordedStream,
   type StateShape,
 } from "../../ir/plan/disclosures.js";
+import { letterEvents } from "../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import {
   hasReadObservers,
@@ -175,7 +176,7 @@ function servedLetterLines(
   payload: string,
   root: string,
 ): string[] {
-  const masks = eventPayloadMasks(ctx);
+  const masks = eventPayloadMasks({ events: letterEvents(ctx) });
   const maskOf = (f: DisclosedField): ExprIR | undefined =>
     masks.find((m) => m.event === f.event)?.fields.find((x) => x.name === f.members[0])?.pred;
   const tenant = auditRowTenant(agg);

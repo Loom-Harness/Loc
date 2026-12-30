@@ -73,7 +73,7 @@
         "parked": [
           {
             "destination": "Halls/create/Tagger.Halls.Tagged",
-            "error": "Failed query: insert into \"halls\".\"tags\" (\"id\", \"code\") values ($1, $2): duplicate key value violates unique constraint \"tags_code_uq\" [23505]",
+            "error": "duplicate key value violates unique constraint \"tags_code_uq\" [23505]",
             "type": "Halls.Tagged"
           }
         ],
@@ -135,7 +135,7 @@
         "parked": [
           {
             "destination": "Halls/create/Tagger.Halls.Tagged",
-            "error": "Failed query: insert into \"halls\".\"tags\" (\"id\", \"code\") values ($1, $2): duplicate key value violates unique constraint \"tags_code_uq\" [23505]",
+            "error": "duplicate key value violates unique constraint \"tags_code_uq\" [23505]",
             "type": "Halls.Tagged"
           }
         ],

@@ -6,11 +6,20 @@ system Acme {
 
       event OrderConfirmed { order: Order id, at: datetime }
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      aggregate Order is optimisticallyConcurrent {
         customerId: string check customerIdIsRequired: customerId.trim().length > 0
-        status: OrderStatus
+        status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
+
+        // Only `confirm` moves the status, so an order writes its own create and
+        // update, which leave it out, instead of `has crud`.
+        create(customerId: string, placedAt: datetime) {
+          customerId := customerId
+          placedAt := placedAt
+        }
+        operation update(customerId: string, placedAt: datetime) { patch(customerId, placedAt) }
+        destroy {}
 
         derived total: Money =
           Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
@@ -77,7 +86,7 @@ system Acme {
 
   test e2e "create and confirm an order" against api {
     let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
-    let ord  = SalesApi.createOrder(customerId: "c-1", status: Draft, placedAt: "2024-01-01T00:00:00Z")
+    let ord  = SalesApi.createOrder(customerId: "c-1", placedAt: "2024-01-01T00:00:00Z")
     SalesApi.addLine(id: ord.id, productId: prod.id, qty: 3, price: { amount: money("5.0"), currency: USD })
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)

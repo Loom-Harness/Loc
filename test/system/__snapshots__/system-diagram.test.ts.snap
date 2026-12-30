@@ -236,9 +236,9 @@ classDiagram
     +int rowVersion
     +string /inspect
     +isMutable() bool
+    +update(customerId, placedAt)
     +addLine(productId, qty)
     +confirm()
-    +update(customerId, status, placedAt)
   }
   class OrderLine {
     <<entity>>

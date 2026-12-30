@@ -256,7 +256,8 @@ export function collectReposForWorkflow(wf: {
   return reposNeeded([wf.statements.filter((s) => s.kind !== "history-let")], wf.savesAtExit);
 }
 
-/** The context declaring `wf`, of the hosted ones `ctx` pools. */
+/** The context declaring `wf`, of the hosted ones `ctx` pools.  Another context may
+ *  declare a workflow of that name, at another place in the source. */
 export function homeOf(
   wf: WorkflowIR,
   ctx: BoundedContextIR,
@@ -264,6 +265,6 @@ export function homeOf(
 ): BoundedContextIR {
   const declaring = (sys?.subdomains ?? [])
     .flatMap((sd) => sd.contexts)
-    .find((c) => c.workflows.some((w) => w.name === wf.name));
+    .find((c) => c.workflows.some((w) => w.name === wf.name && w.origin === wf.origin));
   return declaring ?? ctx;
 }
