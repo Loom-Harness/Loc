@@ -54,6 +54,7 @@ export function emitObservabilityFiles(
   for (const name of ["log", "als", "database", "request-id", "metrics", "tracing"]) {
     out.set(obsFile(name), kitFile("node", obsFile(name)));
   }
+  out.set(obsFile("database-text"), kitFile("node", obsFile("database-text")));
   const queryError = obsFile("query-error");
   out.set(queryError, usingMikro ? MIKRO_QUERY_ERROR : kitFile("node", queryError));
   const driverValues = obsFile("driver-values");
@@ -65,9 +66,11 @@ export function emitObservabilityFiles(
 const MIKRO_QUERY_ERROR = [
   "// Auto-generated.",
   "// MikroORM adds Postgres's detail to a failed query's message, and the detail",
-  "// quotes the values of the row.  It is left out of the error, so a log line and",
-  "// a stored error name the constraint and no value.",
+  "// quotes the values of the row.  It is left out of the error, and so is a value the",
+  "// message itself quotes, so a log line and a stored error name the constraint and no",
+  "// value.",
   'import { PostgreSqlPlatform } from "@mikro-orm/postgresql";',
+  'import { standsFor, withoutValue } from "./database-text";',
   "",
   "type Convert = (this: unknown, exception: Error) => Error;",
   "const converter = Object.getPrototypeOf(new PostgreSqlPlatform().getExceptionConverter()) as {",
@@ -77,8 +80,11 @@ const MIKRO_QUERY_ERROR = [
   "converter.convertException = function (exception) {",
   "  const failed = exception as { detail?: unknown; code?: unknown };",
   "  delete failed.detail;",
+  "  withoutValue(exception);",
   '  if (typeof failed.code === "string") exception.message += ` [${failed.code}]`;',
-  "  return convert.call(this, exception);",
+  "  const converted = convert.call(this, exception);",
+  "  standsFor(converted, exception);",
+  "  return converted;",
   "};",
   "",
 ].join("\n");

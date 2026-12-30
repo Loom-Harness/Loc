@@ -8,9 +8,12 @@ system ForeignDeadLetter {
       aggregate Order {
         create() { }
         operation place() { emit OrderPlaced { order: id, note: "n", margin: exposed(7) } }
+        operation tag() { emit OrderTagged { order: id, desk: exposed(id), pin: exposed(id), slip: id } }
       }
       published event OrderPlaced { order: Order id  note: string  margin: int mask unless currentUser.id == "bob" }
-      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      // Three values not every reader of a letter may see, each stored by a listener.
+      published event OrderTagged { order: Order id  desk: Order id mask unless currentUser.id == "bob"  secret pin: Order id  internal slip: Order id }
+      channel Lifecycle { carries: [OrderPlaced, OrderTagged]  delivery: queue  retention: work }
       policy {
         read DeadLetter requires currentUser.id == "ann"
         write DeadLetter requires currentUser.id == "ann"
@@ -33,6 +36,18 @@ system ForeignDeadLetter {
       }
       command NoteInvoice { order: Orders.Order id }
       commandHandler NoteInvoice(cmd: NoteInvoice) { let i = Invoice.create(order: cmd.order) }
+      aggregate Desk { v: Orders.Order id unchecked mask unless currentUser.id == "bob"  create(v: Orders.Order id) { this.v := v } }
+      aggregate Pin { secret v: Orders.Order id unchecked  create(v: Orders.Order id) { this.v := v } }
+      aggregate Slip { v: Orders.Order id unchecked  create(v: Orders.Order id) { this.v := v } }
+      command KeepDesk { v: Orders.Order id }
+      command KeepPin { v: Orders.Order id }
+      command KeepSlip { v: Orders.Order id }
+      commandHandler KeepDesk(cmd: KeepDesk) { let r = Desk.create(v: cmd.v) }
+      commandHandler KeepPin(cmd: KeepPin) { let r = Pin.create(v: cmd.v) }
+      commandHandler KeepSlip(cmd: KeepSlip) { let r = Slip.create(v: cmd.v) }
+      workflow TagDesk { o: Orders.Order id  create(e: Orders.OrderTagged) by e.order { send KeepDesk { v: exposed(e.desk) } } }
+      workflow TagPin { o: Orders.Order id  create(e: Orders.OrderTagged) by e.order { send KeepPin { v: exposed(e.pin) } } }
+      workflow TagSlip { o: Orders.Order id  create(e: Orders.OrderTagged) by e.order { send KeepSlip { v: e.slip } } }
       criterion Opened of Gate = this.open
       workflow Bill {
         orderId: Orders.Order id
@@ -77,4 +92,7 @@ language Domain {
   term Gate { plural: Gates }
   term Invoice { plural: Invoices }
   term Bill { plural: Bills }
+  term Desk { plural: Desks }
+  term Pin { plural: Pins }
+  term Slip { plural: Slips }
 }

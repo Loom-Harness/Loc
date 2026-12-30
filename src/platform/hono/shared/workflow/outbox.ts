@@ -9,6 +9,7 @@ import { authModule, NODE_FILES, NODE_MODULES } from "../../../../generator/type
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
+import { fieldRedactedInInspect } from "../../../../ir/enrich/mask-members.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
@@ -22,10 +23,17 @@ import {
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
-import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
+import type {
+  BoundedContextIR,
+  ExprIR,
+  FieldIR,
+  SystemIR,
+  TypeIR,
+} from "../../../../ir/types/loom-ir.js";
 import { storedEventNames } from "../../../../ir/util/event-key.js";
 import { eventAsKey, eventIdent } from "../../../../ir/util/view-names.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
+import { reachesHiddenValueObjectField } from "../../../../ir/util/wire-access.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -67,11 +75,28 @@ function storedEventChecks(): string[] {
     `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
     `function holding(type: string, payload: Record<string, unknown>, needed: readonly string[]): Record<string, unknown> {`,
     `  const lacks = needed.find((f) => payload[f] === undefined || payload[f] === null);`,
-    `  if (lacks !== undefined) throw new Error(\`the stored \${type} has no '\${lacks}': it was written in an older shape\`);`,
+    `  if (lacks !== undefined) throw new UnreadableEvent(\`the stored \${type} has no '\${lacks}': it was written in an older shape\`);`,
     `  return payload;`,
     `}`,
     "",
   ];
+}
+
+/** Whether a log line may hold any value of `event`: none of its fields, nor one inside
+ *  them, is redacted where nobody asks who reads (`fieldRedactedInInspect`). */
+function loggable(event: string, contexts: readonly BoundedContextIR[]): boolean {
+  const redacted = (f: unknown): boolean => fieldRedactedInInspect(f as FieldIR);
+  const valueObjects = contexts.flatMap((c) => c.valueObjects);
+  const records = contexts.flatMap((c) => c.payloads);
+  return contexts
+    .flatMap((c) => c.events)
+    .filter((e) => e.name === event)
+    .every((e) =>
+      e.fields.every(
+        (f) =>
+          !redacted(f) && !reachesHiddenValueObjectField(f.type, valueObjects, records, redacted),
+      ),
+    );
 }
 
 /** The deployment's own numbers, read from the environment: a missing, non-numeric or
@@ -199,24 +224,32 @@ export function renderOutbox(args: {
           `    case ${JSON.stringify(keptAs(t))}: return ${reviveEventTs(t, keptAs(t), "payload", contexts)} as unknown as Record<string, unknown>;`,
       ),
     `    default:`,
-    `      throw new Error(\`the stored event \${type} is no longer declared\`);`,
+    `      throw new UnreadableEvent(\`the stored event \${type} is no longer declared\`);`,
     `  }`,
     `}`,
     "",
     `/** The stored event does not decode, and never will. */`,
-    `class UnreadableEvent extends Error {}`,
+    `class UnreadableEvent extends Error {`,
+    `  override readonly name = "UnreadableEvent";`,
+    `}`,
     "",
     `/** \`reviveRelayed\`, or an \`UnreadableEvent\`. */`,
     `function decoded(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
     `  try {`,
     `    return reviveRelayed(type, payload);`,
     `  } catch (err) {`,
-    `    throw new UnreadableEvent(err instanceof Error ? err.message : String(err), { cause: err });`,
+    `    if (err instanceof UnreadableEvent) throw err;`,
+    `    throw new UnreadableEvent(\`the stored \${type} has a value that does not read as its field's type\`, { cause: err });`,
     `  }`,
     `}`,
     "",
   );
   out.push(
+    `/** The stored events with no field whose value a log line must not hold.  The log has a`,
+    ` *  failure of theirs in its own words; of the others it has what the dead letter says. */`,
+    `const LOGGED_IN_FULL: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(
+      revived.filter((t) => loggable(t, contexts)).map(keptAs),
+    )});`,
     `const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
@@ -450,7 +483,7 @@ function emitReceived(
           `  try {`,
           `    event = ${ref(tsNamed(NODE_MODULES.channels, "eventOffChannel"))}(address, envelope);`,
           `  } catch (err) {`,
-          `    throw new UnreadableEvent(err instanceof Error ? err.message : String(err), { cause: err });`,
+          `    throw new UnreadableEvent(\`the \${envelope.type} that came off \${address} does not read\`, { cause: err });`,
           `  }`,
           `  if (event === null) return;`,
           `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
@@ -630,21 +663,23 @@ function emitRelay(
     `    },`,
     `    failed(message, err) {`,
     `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,
-    `      const error = ${T.failureText}(err);`,
+    `      const logged = LOGGED_IN_FULL.has(message.type);`,
+    `      const error = ${T.letterText}(err, message.payload, logged);`,
+    `      const said = logged ? ${T.failureText}(err) : error;`,
     // The event reached its broker and no queue took it: the message waits.
     `      if (err instanceof Error && err.name === "UnroutedEventError") {`,
     `        ${OUTBOX_RELAY_ERROR_LOG}`,
-    `        return { attempts: message.attempts, error, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
+    `        return { attempts: message.attempts, error, said, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
     `      }`,
     `      const attempts = message.attempts + 1;`,
     `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent${tenantBound === undefined ? "" : ' || (err as { refusedState?: string } | null)?.refusedState === "closed"'};`,
     `      const retryAt = forGood || attempts >= maxAttempts ? null : new Date(Date.now() + ${T.retryDelayMs}(attempts, opts.retryMs));`,
     ...(tenantBound === undefined
-      ? [`      return { attempts, error, retryAt };`]
+      ? [`      return { attempts, error, said, retryAt };`]
       : [
           `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
           `      const refusedTenant = refused?.refusedTenant;`,
-          `      if (refusedTenant === undefined) return { attempts, error, retryAt };`,
+          `      if (refusedTenant === undefined) return { attempts, error, said, retryAt };`,
           // A tenant-less delivery that is one closed tenant's alone parks as that
           // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
           // with no registry row, or a listener that does more than work in one tenant:
@@ -655,12 +690,12 @@ function emitRelay(
                 `      const own = bound !== undefined && refusedTenant === String(message.payload[bound]) && refused?.refusedState === "closed";`,
               ]
             : []),
-          `      const named = message.tenant === null ? \`\${error} (tenant \${JSON.stringify(refusedTenant)})\` : error;`,
-          `      return { attempts, error: named, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
+          `      const named = message.tenant === null && logged ? \`\${error} (tenant \${JSON.stringify(refusedTenant)})\` : error;`,
+          `      return { attempts, error: named, said, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
         ]),
     `    },`,
-    `    parked(message, { attempts, error${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
-    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error });`,
+    `    parked(message, { attempts, said${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
+    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error: said });`,
     ...(tenantBound === undefined
       ? []
       : [

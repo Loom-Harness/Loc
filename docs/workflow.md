@@ -1087,7 +1087,7 @@ recorded in `__outbox` in the command's own transaction, and the relay
 delivers it at-least-once: it retries a failing reactor (on node [for
 about half an hour](channels.md#retries-on-node), and one its own rule refuses not
 at all), then logs `event_dead_lettered` and keeps the row. On node the stored and
-logged error of a failed query names the constraint and no value of the row
+logged error of a failed query names the column type or constraint and no value of the row
 <!-- gate: `test/fixtures/corpus/dead-letter-error.ddd` -->. The relay, broker
 consumers, and the node timer scheduler deliberately use the **raising**
 dispatcher, because their retry and redelivery depend on the throw. On .NET

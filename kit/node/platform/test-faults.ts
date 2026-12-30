@@ -12,6 +12,11 @@ export function clearSendFaults(): void {
   failing.clear();
 }
 
+/** A send the test made fail. */
+class FailedByTest extends Error {
+  override readonly name = "FailedByTest";
+}
+
 export function checkSend(record: string): void {
-  if (failing.has(record)) throw new Error(`send ${record} failed by the test (fail send)`);
+  if (failing.has(record)) throw new FailedByTest(`send ${record} failed by the test (fail send)`);
 }

@@ -21,7 +21,7 @@
 //   dedupe        a redelivered row applies once             → the inbox claim
 //   failing fold  a fold that failed leaves its event owed    → the propagated failure
 //   unsayable     a failure whose text a row cannot hold
-//                 parks like any other                       → failureText
+//                 parks like any other                       → letterText
 //   unrouted      an event its broker has no queue for waits,
 //                 spending no attempt; later rows of its key
 //                 wait too, everything else goes out         → UnroutedEventError
@@ -216,7 +216,7 @@ export async function run() {
     await until("unsayable parked", async () => (await said()).length === 1, 10000);
     const [why] = await said();
     check("unsayable: a failure whose text a row cannot hold spends its attempts and parks",
-      why?.attempts === 3 && why.last_error.startsWith("a  byte") && why.last_error.length === 2000, why && { ...why, last_error: why.last_error.slice(0, 20) });
+      why?.attempts === 3 && why.last_error === "Error; the log has its text", why);
 
     // unrouted: the fold's rows find no queue; the workflow's of the same events do.
     stopRelays();

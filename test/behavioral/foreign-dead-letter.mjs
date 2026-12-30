@@ -11,6 +11,8 @@
 //   retry     it applies once
 //   foreign id  an envelope whose id is no uuid runs its listener once, sent twice; two
 //             senders may use one id
+//   error     a letter names the field of a value its listener could not store, not the
+//             value: a masked, a secret and an internal one, each to who may list letters
 //   version   an event this version does not carry waits, unspent, and after an hour is a
 //             letter that shows its type alone; the next version applies one that waits,
 //             and one that is retried, once, and drops the letter of an event nobody hears
@@ -112,7 +114,7 @@ async function run(mod, next) {
       }
       return value;
     };
-    const publish = (id, order, source = "/foreigndeadletter/Orders", type = "Orders.OrderPlaced") =>
+    const publish = (id, order, source = "/foreigndeadletter/Orders", type = "Orders.OrderPlaced", data = { order, note: "n", margin: 7 }) =>
       booted.broker.publish(ADDRESS, {
         specversion: "1.0",
         id,
@@ -121,7 +123,7 @@ async function run(mod, next) {
         time: new Date().toISOString(),
         datacontenttype: "application/json",
         channel: ADDRESS,
-        data: { order, note: "n", margin: 7 },
+        data,
       });
     const letters = (who) => call("GET", "/api/dead_letters/billing", undefined, who);
     const invoicesOf = async (order) =>
@@ -171,6 +173,21 @@ async function run(mod, next) {
     check("foreign id: an envelope whose id is no uuid runs its listener once, sent twice", (await invoicesOf(second)) === 1, await invoicesOf(second));
     check("foreign id: the same id from another sender is another event", (await invoicesOf(third)) === 1, await invoicesOf(third));
 
+    const bad = { desk: "masked-value", pin: "secret-value", slip: "internal-value" };
+    await publish(randomUUID(), randomUUID(), undefined, "Orders.OrderTagged", { order: randomUUID(), ...bad });
+    const tagged = await until(async () => {
+      const { items } = await letters();
+      return items.length === 3 ? items : undefined;
+    }, 30_000);
+    const reasons = Object.fromEntries((tagged ?? []).map((l) => [l.destination.split(/[/.]/)[2], l.error]));
+    check(
+      "error: a letter names the field, not the value the database refused",
+      Object.values(bad).every((v) => !J(tagged ?? v).includes(v)) &&
+        Object.entries({ TagDesk: "desk", TagPin: "pin", TagSlip: "slip" }).every(([listener, field]) => reasons[listener]?.endsWith(`[22P02] (about the value of '${field}')`)),
+      tagged,
+    );
+    await booted.q("delete from billing.__outbox where dead_at is not null");
+
     const [cancelled, late] = [randomUUID(), randomUUID()];
     const unknown = async () =>
       booted.q("select type, attempts, dispatched_at, dead_at, payload from billing.__outbox where kind = 'received' order by position");
@@ -195,7 +212,7 @@ async function run(mod, next) {
     await until(async () => (await unknown()).length === 3);
 
     await booted.stop();
-    booted = await next.boot(booted);
+    booted = await (await next()).boot(booted);
     await until(async () => (await invoicesOf(late)) > 0);
     check("version: the next version applies one that waited", (await invoicesOf(late)) === 1, await unknown());
     const letter = (await letters()).items.find((l) => l.type === "Orders.OrderCancelled");
@@ -222,7 +239,7 @@ async function run(mod, next) {
 function nextVersion(text) {
   const edits = [
     ["published event OrderPlaced", "published event OrderCancelled { order: Order id }\n      published event OrderNoted { order: Order id }\n      published event OrderPlaced"],
-    ["carries: OrderPlaced", "carries: [OrderPlaced, OrderCancelled, OrderNoted]"],
+    ["carries: [OrderPlaced", "carries: [OrderPlaced, OrderCancelled, OrderNoted"],
     ["create(e: Orders.OrderPlaced) by e.order {", "create cancelled(c: Orders.OrderCancelled) by c.order { send NoteInvoice { order: c.order } }\n        create(e: Orders.OrderPlaced) by e.order {"],
   ];
   return edits.reduce((t, [from, to]) => {
@@ -245,18 +262,20 @@ async function bundled(name, text, mikroorm) {
   await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
   // The migrations are read from it at boot.
   const drop = () => rmSync(genDir, { recursive: true, force: true });
-  return { mod: await import(pathToFileURL(bundle).href), drop };
+  // Loaded only when it runs: each app sets the shared driver up for itself.
+  return { load: () => import(pathToFileURL(bundle).href), drop };
 }
 
 /** Run the checks on the app of the model and its next version; returns the checks. */
 async function runChecks(mikroorm) {
   await startMockIssuer();
   process.env.LOG_LEVEL ??= "silent";
+  process.env.OUTBOX_MAX_ATTEMPTS ??= "2";
   const text = readFileSync(join(HERE, "foreign-dead-letter.ddd"), "utf8");
   const app = await bundled("foreign-dead-letter", text, mikroorm);
   const next = await bundled("foreign-dead-letter-next", nextVersion(text), mikroorm);
   try {
-    return await run(app.mod, next.mod);
+    return await run(await app.load(), next.load);
   } finally {
     app.drop();
     next.drop();

@@ -464,7 +464,29 @@ and `/ready` stays green. Alarm on the gauge the app serves on `/metrics`:
 
 A delivery that is still being retried is not counted, so an outage shows up
 here only once its attempts are spent. Every failed try stores its reason in
-`last_error`.
+`last_error`, which is the `error` of the letter.
+
+**What a letter's `error` says.** It names fields, never a value, because who may list
+letters may not be allowed to see every value. It holds a rule of the model as you wrote
+it, a failed call by its name, and a database error by its statement and constraint. Of any
+other failure it holds the kind. Where the withheld text quotes a value of the event, the
+letter names its field:
+
+```ddd
+event OrderPlaced { order: Order id  secret iban: string }
+workflow Pay {
+  orderId: Order id
+  create(e: OrderPlaced) by e.order { payments.start(e.iban) }
+}
+```
+
+```json
+{ "destination": "Orders/create/Pay.Orders.OrderPlaced",
+  "error": "payments.start failed (about the value of 'iban')" }
+```
+
+The `event_dead_lettered` log line has the failure in its own words, except for an event
+with a `secret`, `sensitive` or `mask unless` field: there it says what the letter says.
 
 ### Outbox retention and dead letters
 

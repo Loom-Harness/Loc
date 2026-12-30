@@ -1948,8 +1948,10 @@ export function generateTypeScriptForContexts(
         together: consumerDestinations(delivery),
       }),
     );
-    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+    // The relay's schedule and what a letter says ship as kit source
+    // (`kit/node/platform/outbox`).
+    for (const name of ["relay-loop", "letter-text"])
+      out.set(outboxFile(name), kitFile("node", outboxFile(name)));
   }
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
