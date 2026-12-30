@@ -1,5 +1,5 @@
-// The built-in `DeadLetter` aggregate on node with `persistence: mikroorm`,
-// checked on the generated server against a real Postgres.
+// The built-in `DeadLetter` aggregate on node, checked on the generated server against a
+// real Postgres, with `persistence: mikroorm` or `drizzle`.
 //
 // The model is `dead-letters.ddd`, the drizzle checks' own (dead-letters.mjs).
 // `Fulfil` fails while the order's gate is shut, so the relay parks its row;
@@ -15,13 +15,15 @@
 //   tenant      another tenant and a caller of no tenant list none and get 404,
 //               and a row of no tenant is nobody's      → the tenant floor
 //   retry       the row leaves the list with a fresh budget and is delivered
+//   race        of six retries at the same time one is accepted
 //   discard     the row is gone and its listener never ran
 //
-//   node dead-letters-mikroorm.mjs      (from test/behavioral, DATABASE_URL set)
+//   node dead-letters-mikroorm.mjs [drizzle]     (from test/behavioral, DATABASE_URL set)
 //
 // `run-mikroorm.mjs` runs it after the corpus.
 
 import { startMockIssuer } from "./oidc-mock.mjs";
+import pg from "pg";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bearer } from "../support/bearer.mjs";
@@ -35,8 +37,8 @@ const MODEL = join(dirname(fileURLToPath(import.meta.url)), "dead-letters.ddd");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claims = (tenantId, permissions) => bearer({ id: `u-${tenantId}`, tenantId, permissions });
 
-export const runMikroDeadLetterChecks = (databaseUrl, port) =>
-  runOnMikroApp({ model: MODEL, databaseUrl, port }, async ({ check, q, send, ok }) => {
+export const runMikroDeadLetterChecks = (databaseUrl, port, persistence = "mikroorm") =>
+  runOnMikroApp({ model: MODEL, databaseUrl, port, persistence }, async ({ check, q, send, ok }) => {
     const until = async (pred, ms = 60_000) => {
       const end = Date.now() + ms;
       while (!(await pred())) {
@@ -61,7 +63,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Elsewhere.OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
     await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
 
     const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 5, null, now()) returning id");
@@ -72,7 +74,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       list.status === 200 && letter?.id === first.id && letter.type === "Orders.OrderPlaced" && letter.destination === "Orders/create/Fulfil.Orders.OrderPlaced" &&
         letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
-    check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
+    check("scope: another context's parked row and a delivered row are not listed", list.body?.total === 1, list);
     const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);
     check("masks: the payload's masked field reaches only a caller its predicate admits",
       letter?.payload?.note === null && byId.status === 200 && byId.body.payload?.note === "confidential", { letter, byId });
@@ -99,6 +101,23 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
         (await ok(clerk, "GET", `/api/gates/${first.gate}`)).passed === 1 && (await ok(reader, "GET", "/api/dead_letters/orders")).total === 0,
       { retried, row });
 
+    // Six callers load the letter, and each of them waits at the write of its retry until
+    // the row is free.
+    const raced = await park();
+    const lock = new pg.Client({ connectionString: databaseUrl });
+    await lock.connect();
+    await lock.query("begin");
+    await lock.query("select 1 from d.__outbox where id = $1 for update", [raced.id]);
+    const racing = Array.from({ length: 6 }, () => send(operator, "POST", `/api/dead_letters/orders/${raced.id}/retry`, {}));
+    await until(async () => (await q("select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'update%__outbox%'"))[0].n === 6);
+    await lock.query("commit");
+    await lock.end();
+    const answers = (await Promise.all(racing)).map((r) => r.status).sort();
+    check("race: of several retries of one letter at the same time one is accepted, and the others find none",
+      JSON.stringify(answers) === JSON.stringify([204, 404, 404, 404, 404, 404]), answers);
+    await until(async () => (await ok(reader, "GET", "/api/dead_letters/orders")).total === 1);
+    await send(operator, "POST", `/api/dead_letters/orders/${raced.id}/discard`, {});
+
     const second = await park();
     const discarded = await send(operator, "POST", `/api/dead_letters/orders/${second.id}/discard`, {});
     check("discard: the row is gone and its listener never ran",
@@ -110,5 +129,5 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await startMockIssuer();
   const url = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
-  process.exit(reportChecks(await runMikroDeadLetterChecks(url, 8125)) ? 0 : 1);
+  process.exit(reportChecks(await runMikroDeadLetterChecks(url, Number(process.env.PORT ?? 8125), process.argv[2])) ? 0 : 1);
 }

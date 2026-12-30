@@ -1,0 +1,38 @@
+// What a dead letter and the log say when hand-written code fails over a value that not
+// everybody may see (letter-texts.mjs).
+system LetterTexts {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Money {
+    context Billing has handlers {
+      aggregate Src {
+        create() { }
+        operation tag(pin: string) { emit Tagged { src: id, pin: pin } }
+        operation mark(pin: string) { emit Marked { src: id, pin: pin } }
+      }
+      event Tagged { src: Src id  secret pin: string }
+      event Marked { src: Src id  pin: string }
+      channel Bus { carries: [Tagged, Marked]  delivery: queue  retention: work }
+      policy { read DeadLetter requires currentUser.id == "ann" }
+      port Pay { effect start(v: string) }
+      command Go { v: string }
+      commandHandler Go(cmd: Go) extern;
+      workflow Runs { s: Src id  create(e: Tagged) by e.src { send Go { v: exposed(e.pin) } } }
+      workflow Open { s: Src id  create(e: Marked) by e.src { send Go { v: e.pin } } }
+      workflow Pays { s: Src id  create(e: Tagged) by e.src { Pay.start(exposed(e.pin)) } }
+    }
+  }
+  adapter Till() for Billing.Pay
+  api MoneyApi has routes(of: Money)
+  storage pg { type: postgres }
+  resource billingState { for: Billing, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Billing]
+    resources: [billingState]
+    adapters: [Till]
+    serves: MoneyApi
+    port: 4001
+    auth: required
+  }
+}

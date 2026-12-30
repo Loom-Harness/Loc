@@ -4,7 +4,7 @@
 import ts from "typescript";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateSystemFiles } from "../_helpers/index.js";
-import { databaseAway, kitDatabase } from "../_helpers/kit-database.js";
+import { databaseAway, envelopeIn, kitDatabase } from "../_helpers/kit-database.js";
 
 const SOURCE = `
 system Acme {
@@ -85,8 +85,17 @@ async function transportOver(Kafka: unknown) {
     "logLevel",
     "baseLogger",
     "awaitDatabase",
+    "loggedText",
+    "envelopeIn",
     `${code}\nreturn createKafkaTransport;`,
-  )(Kafka, { NOTHING: 0 }, { info: () => {}, warn: () => {} }, (await kitDatabase()).awaitDatabase);
+  )(
+    Kafka,
+    { NOTHING: 0 },
+    { info: () => {}, warn: () => {} },
+    (await kitDatabase()).awaitDatabase,
+    (await kitDatabase()).loggedText,
+    envelopeIn,
+  );
   return create("kafka://broker:9092");
 }
 

@@ -104,6 +104,7 @@ import { validateProjectionForeignSources } from "./checks/projection-foreign-so
 import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
 import { validatePublicPages } from "./checks/public-page-checks.js";
 import {
+  validateLettersListed,
   validatePolicyReadGates,
   validateProjectionGates,
   validateQueryableWheres,
@@ -577,6 +578,7 @@ function validateLoomModelIn(
     validateQueryableWheres(c, diags);
     validateFilterBypassSupport(c, contexts, diags);
     validatePolicyReadGates(c, diags, systemOfContext.get(c));
+    validateLettersListed(c, diags, systemOfContext.get(c));
     validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);

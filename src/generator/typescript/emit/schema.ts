@@ -101,7 +101,7 @@ import {
   historyTableConst,
   renderHistoryLookup,
 } from "./history-tables.js";
-import { type StoredEventHolder, storedEventReader } from "./stored-event.js";
+import { type LetterHolder, storedEventReader } from "./stored-event.js";
 /** Per-aggregate dataSource lookup the orchestrator passes in.  Lets
  *  the schema emitter ask "what schema does THIS
  *  aggregate's storage binding say?" without coupling to the
@@ -645,8 +645,8 @@ function emitBuiltinTable(
     `  id: ${drizzleIdColumn("id")}.primaryKey(),`,
     ...tenant,
     ...descriptor.fields.map((f) =>
-      f.hiddenKeys
-        ? `  ${f.name}: ${storedEventJson(f.hiddenKeys, ctx, f.column)}${f.optional ? "" : ".notNull()"},`
+      f.storedEvent
+        ? `  ${f.name}: ${storedEventJson(ctx, f.column)}${f.optional ? "" : ".notNull()"},`
         : `  ${f.name}: ${column(kinds[f.type as keyof typeof kinds], f.column, !f.optional)},`,
     ),
     `});`,
@@ -655,8 +655,8 @@ function emitBuiltinTable(
 
 /** A read-only `jsonb` column holding a stored event's wire, as a caller reads
  *  it (`storedEventReader`). */
-function storedEventJson(keys: readonly string[], holder: StoredEventHolder, col: string): string {
-  return `${T.customType}<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(keys, holder)} })(${JSON.stringify(col)})`;
+function storedEventJson(holder: LetterHolder, col: string): string {
+  return `${T.customType}<{ data: unknown; driverData: unknown }>({ dataType: () => "jsonb", fromDriver: ${storedEventReader(holder)} })(${JSON.stringify(col)})`;
 }
 
 /** A delivery column of the outbox as a drizzle column builder — on PGlite

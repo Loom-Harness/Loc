@@ -67,6 +67,7 @@ import {
 } from "./saved-version.js";
 import { allOf, drizzleStoredRow, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
+import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -569,8 +570,9 @@ export function projectionObject(
 
 /** A built-in's `save`: it writes no fields.  It applies the runtime effect the
  *  operation asked for (`BuiltinOperation.effect`) to the one row it loaded,
- *  inside the built-in's write scope — so a row that stopped being this
- *  aggregate's (a dead letter another caller already retried) is left alone. */
+ *  inside the built-in's write scope.  A row that stopped being this aggregate's since
+ *  it was loaded (a dead letter another caller retried meanwhile) is left alone, and the
+ *  caller hears that it is not there, as one who asks a moment later does. */
 function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): string {
   const b = builtinDescriptor(agg.name);
   const own = `${T.schema}.${repoTableName(agg, ctx)}`;
@@ -581,10 +583,10 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;
     const stmt =
       op.effect.kind === "delete"
-        ? `      await tx.delete(${runtime}).where(where);`
-        : `      await tx.update(${runtime}).set({ ${Object.entries(op.effect.set)
+        ? `      done = await tx.delete(${runtime}).where(where).returning({ id: ${runtime}.id });`
+        : `      done = await tx.update(${runtime}).set({ ${Object.entries(op.effect.set)
             .map(([col, v]) => `${camelizeSnake(col)}: ${v === null ? "null" : String(v)}`)
-            .join(", ")} }).where(where);`;
+            .join(", ")} }).where(where).returning({ id: ${runtime}.id });`;
     return [head, stmt, "    }"].join("\n");
   });
   return lines(
@@ -593,7 +595,9 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
     `    const where = ${where};`,
     `    await this.#work.run(async (handle) => {`,
     `      const tx = ${T.sqlOf}<${DB}>(handle);`,
+    `      let done: unknown[] | undefined;`,
     arms.join("").replace(/^/gm, "  "),
+    `      if (done?.length === 0) ${tsNotFoundThrow(agg.name, "aggregate.id")}`,
     `    });`,
     `    ${renderHonoStoreLogCall("repositorySave", `aggregate: "${agg.name}", id: aggregate.id as string`)}`,
     `  }`,

@@ -1,8 +1,7 @@
 // A projection fold fed by the broker consumer, on the generated code against
-// PGlite, booted through the generated `bootApp` with a loopback transport.  A
-// deployable with an outbox queues the event and its relay retries the fold.
-// One without (`consumed-fold-foreign.ddd`) runs the fold in the consumer, and a
-// failure fails the delivery, so the broker retries and parks it.
+// PGlite, booted through the generated `bootApp` with a loopback transport.  The
+// deployable queues the event and its relay retries the fold, whether it hosts the
+// event (`consumed-fold.ddd`) or another one does (`consumed-fold-foreign.ddd`).
 //
 //   node consumed-fold.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -106,6 +105,8 @@ import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(deplDir, "host/schema.ts"))};
 import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
 
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 export async function run() {
   const pglite = new PGlite();
   const checks = [];
@@ -137,13 +138,17 @@ export async function run() {
       channel: address,
       data: { order: "00000000-0000-4000-8000-0000000000f1" },
     };
-    const failed = await handler(envelope).then(() => false, () => true);
-    checks.push({ name: "without an outbox a failing fold fails the delivery", ok: failed });
+    const taken = await handler(envelope).then(() => true, () => false);
+    checks.push({ name: "another app's event is acknowledged once it is queued, whatever its fold does", ok: taken });
+    await sleep(1500);
     await pglite.exec(\`alter table "\${schemaName}".board_away rename to "\${table}"\`);
+    const board = async () => (await pglite.query(\`select * from "\${schemaName}"."\${table}"\`)).rows;
+    for (let i = 0; i < 1500 && (await board()).length === 0; i++) await sleep(20);
     await handler(envelope);
     await handler(envelope);
-    const rows = (await pglite.query(\`select * from "\${schemaName}"."\${table}"\`)).rows;
-    checks.push({ name: "and the redelivery folds it, once", ok: rows.length === 1 && rows[0].placed === 1, detail: rows });
+    await sleep(2000);
+    const rows = await board();
+    checks.push({ name: "the relay applies it once its cause is gone, redeliveries included", ok: rows.length === 1 && rows[0].placed === 1, detail: rows });
   } finally {
     await booted?.stop();
     await pglite.close();

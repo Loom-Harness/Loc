@@ -2,6 +2,8 @@
 // workflow send of a record asks here first.  Only the test hook, served under
 // the test reset's opt-in, ever adds a record, so a production process never
 // fails a send through it.
+import { state } from "~/platform/obs/stated";
+
 const failing = new Set<string>();
 
 export function failSends(records: readonly string[]): void {
@@ -13,5 +15,5 @@ export function clearSendFaults(): void {
 }
 
 export function checkSend(record: string): void {
-  if (failing.has(record)) throw new Error(`send ${record} failed by the test (fail send)`);
+  if (failing.has(record)) throw state(new Error(`send ${record} failed by the test (fail send)`));
 }

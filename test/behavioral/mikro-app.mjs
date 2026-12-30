@@ -17,8 +17,9 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
  *  it and hand `body` the ways in: SQL, HTTP, the server's log so far, the app's
  *  npm scripts, and a way to start another version of the app on the same database;
  *  returns the checks `body` made.  The schemas of
- *  the database are dropped first. */
-export async function runOnMikroApp({ model, databaseUrl, port, persistence = "mikroorm" }, body) {
+ *  the database are dropped first.  `hatches(out)` writes the hand-written files the
+ *  model needs before it is generated. */
+export async function runOnMikroApp({ model, databaseUrl, port, persistence = "mikroorm", hatches }, body) {
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   const genDir = mkdtempSync(join(tmpdir(), "loom-mikro-app-"));
@@ -33,6 +34,7 @@ export async function runOnMikroApp({ model, databaseUrl, port, persistence = "m
     const src = join(dir, "system.ddd");
     mkdirSync(dir, { recursive: true });
     writeFileSync(src, withAuthBlock(forced));
+    hatches?.(join(dir, "out"));
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(dir, "out")], { stdio: "pipe" });
     const deplDir = join(dir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });

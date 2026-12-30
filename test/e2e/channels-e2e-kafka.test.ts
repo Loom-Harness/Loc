@@ -41,6 +41,7 @@ import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
+import { rollingDeployWitness } from "./support/rolling-deploy.js";
 
 /** Where the consuming node deployable keeps its system tables (its own schema). */
 const CONSUMER_TABLES = systemTablesOf({ name: "shipApi", platform: "node" });
@@ -93,6 +94,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
+          precondition p.at < now() + days(1)
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
@@ -114,6 +116,7 @@ system Acme {
 
 const SALES_PORT = await freePort();
 const REPLICA_PORTS = await Promise.all([freePort(), freePort()]);
+const NEXT_PORT = await freePort();
 const PG_PORT = await freePort();
 const KAFKA_PORT = await freePort();
 const ORDERS = 6;
@@ -367,6 +370,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),
+    outbox: CONSUMER_TABLES.ref("outbox"),
     broker: "kafka",
     container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
     address: ADDRESS,
@@ -377,14 +381,20 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
   it("parks a poisoned record on <address>.dlq instead of stalling the partition", async () => {
     if (!dlqProbe) return; // kafka override: no container to drive the console tools in
     sh(
-      `docker exec loom-channels-kf-kafka sh -c 'echo "not-json{{" | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}'`,
+      `docker exec loom-channels-kf-kafka sh -c 'printf "%s\\n" "not-json{{" null 7 "[]" true | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}'`,
     );
+    // Three consumer groups read the topic, and each parks its own copy: the listeners of
+    // shipApi, and salesApi's own group and its browsers', since the channel is a broadcast.
+    const POISONED = ["not-json{{", "null", "7", "[]", "true"].flatMap((v) => [v, v, v]).sort();
+    let parked: string[] = [];
     await waitFor(
       async () => {
         const out = sh(
           `docker exec loom-channels-kf-kafka sh -c '/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}.dlq --from-beginning --timeout-ms 5000 2>/dev/null || true'`,
         );
-        return out.includes("not-json{{");
+        // No more: a record that blocks its partition is parked over and over.
+        parked = out.split("\n").filter(Boolean).sort();
+        return parked.length >= POISONED.length;
       },
       // 90s, not 30s: each poll shells a console-consumer JVM into the
       // container with --timeout-ms 5000, so a 30s budget bought only ~3
@@ -396,6 +406,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       90_000,
       "poisoned record parked on the dlq topic",
     );
+    expect(parked).toEqual(POISONED);
     // The parking was announced on the consumer side.  Polled: piped stdout
     // can flush a beat after the broker shows the parked record.
     await waitFor(
@@ -407,6 +418,22 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       "channel_dead_lettered announced by a replica",
     );
   }, 90_000);
+
+  rollingDeployWitness({
+    broker: "kafka",
+    container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
+    address: ADDRESS,
+    fixture: FIXTURE,
+    source: (fixture) => asRoot(withPlurals(fixture)),
+    dir: () => dir,
+    boot: async (app) => {
+      boot(app, NEXT_PORT, "ship_api");
+      await waitFor(ready(NEXT_PORT), 120_000, "the new version of shipApi /ready");
+    },
+    consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: () => "loom-channels-kf-pg",
+    outbox: CONSUMER_TABLES.ref("outbox"),
+  });
 });
 
 // Ruling D3 (eval item 13): a NEW consumer group on a kafka WORK QUEUE starts

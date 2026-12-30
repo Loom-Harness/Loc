@@ -63,12 +63,12 @@ function heardByWorkflow(wf: WorkflowIR): HeardEvent[] {
   ];
 }
 
-const reacted = (ctx: BoundedContextIR): HeardEvent[] =>
+const reacted = (ctx: Pick<BoundedContextIR, "workflows">): HeardEvent[] =>
   (ctx.workflows ?? []).flatMap(heardByWorkflow);
 
 /** Every event a listener of `ctx` hears, as it names it: reactors, event-started
  *  `create`s and projection folds. */
-export const heardIn = (ctx: BoundedContextIR): HeardEvent[] => [
+export const heardIn = (ctx: Pick<BoundedContextIR, "workflows" | "projections">): HeardEvent[] => [
   ...reacted(ctx),
   ...(ctx.projections ?? []).flatMap((p) => p.handlers),
 ];

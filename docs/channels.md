@@ -178,25 +178,31 @@ The plan also decides:
 - **Consumer.** A deployable runs a broker consumer when it wires a binding and
   a hosted reactor, event-triggered `create` or projection fold consumes an
   event that binding carries.
-- **Outbox tier.** A deployable runs outbox capture and the relay when it
-  hosts a durable event (a durable channel carries it, or on node a hosted
-  listener consumes it and not only `ephemeral` channels carry it) and either consumes events in-process (a reactor,
+- **Outbox tier.** A deployable captures its durable events (a durable channel carries
+  them, or on node a hosted listener consumes them and not only `ephemeral` channels
+  carry them) and runs the relay when it either consumes events in-process (a reactor,
   event-triggered `create` or projection fold in any hosted context) or a wired
-  binding carries one of its durable events. Capture and relay always come
-  together, and the tier captures every hosted durable event. With no
-  in-process consumer the tier is the producer-only shape: every drained row
-  goes to the broker.
+  binding carries one of its durable events. It then captures every hosted durable
+  event. With no in-process consumer the tier is the producer-only shape: every drained
+  row goes to the broker. On node the relay runs wherever the app has the outbox table:
+  also for an app whose only durable events come off a broker, and for one that lost its
+  last listener, whose open rows it parks.
 - **A broker event is retried like a local one.** On node, an event that arrives on
   a `retention: log | work` channel is not handed to its listeners by the broker
   consumer. The consumer writes one outbox row per local listener, under the
   envelope id, and the relay delivers each: retried with backoff, parked as a dead
-  letter the app lists and can retry. It needs the deployable's outbox tier. An
-  event on `ephemeral` channels only stays at most once.
+  letter the app lists and can retry. So every listener has one retry policy on
+  every broker; the broker's own dead-letter queue holds only messages the app could not
+  take at all. An event on `ephemeral` channels only stays at most once.
 
 ```ts
 // host/channels.ts
-if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(event);
+if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);
 ```
+
+  The envelope's `id` may be any text. One that is no uuid is kept as the uuid that the
+  envelope's `source` and `id` always give, so a second delivery is recognised, and two
+  senders may each use `1`. An envelope without an id is a new event every time.
 
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,
   every in-process consumer of an event no broker carries and not only
@@ -391,8 +397,56 @@ workflow Fulfil {
 }
 ```
 
-A row for a listener or a channel that this app does not have is retried and then
-parks (`no destination: …`): during a deploy a newer version beside it may have it.
+A relay takes only the rows whose event and destination its version of the app has:
+
+```ts
+// platform/outbox.store.ts, in the pick
+where d.dispatched_at is null and d.dead_at is null
+  and (d.type, d.destination) in (('Orders.OrderPlaced', 'Billing/create/Bill.Orders.OrderPlaced'))
+```
+
+Another row waits and spends no attempt: during a deploy another version beside this one
+may have its listener or channel. One hour after the row was written, one that nobody
+has delivered parks with `no destination: this app has no '…' for …`. So a listener you
+remove leaves its open deliveries among the dead letters. A `retry` of one that no
+version delivers parks it again at the next poll.
+
+An event on a broker waits the same way. Beside a new version that has added an event to
+a durable channel, the old one still takes messages off the shared queue:
+
+```ddd
+channel Lifecycle { carries: [OrderPlaced, OrderCancelled]  delivery: queue  retention: work }  // OrderCancelled is new
+workflow Undo {
+  orderId: Orders.Order id
+  create(e: Orders.OrderCancelled) by e.order { send NoteRefund { order: e.order } }
+}
+```
+
+```ts
+// host/channels.ts of the old version: OrderCancelled is not a type it carries
+await keep(b.address, envelope);   // a row of the outbox, to `Billing/received/shop.Orders.Lifecycle`
+```
+
+The new version makes one row per listener of it, as if it had just come off the broker, but
+after the events that other replicas have delivered meanwhile. If no version takes it
+within the hour, it is a dead letter of the context that listens on the channel, and says
+`this version of the app does not know Orders.OrderCancelled on the channel it came from; deploy the
+newer version, or discard the letter`. A `retry` delivers it once the new version runs. The log warns
+once per event type, when the first one comes and when the first one parks, not per event. A version that carries the event and has no listener for it drops
+such rows and letters, within five minutes, so they do not pile up. Until it is
+deployed, each one is a letter, and [no clean-up deletes a letter](#outbox-retention-and-dead-letters); deploy a service with the others even if a new event is
+nothing to it. An event the old version does carry and no listener of it hears is gone
+when the old version takes it, as before the deploy: a new listener of an old event
+hears all of them only once the old version has stopped.
+
+An `ephemeral` channel keeps nothing: there the old version drops what it does not know. A
+service that listens only to `ephemeral` channels has no outbox; what it does not know
+off a durable one goes to the broker's dead-letter queue.
+
+The age of the row decides, not what holds it up. If two versions run side by side for
+over an hour, the older one may park a row the newer one is still retrying, or holds back
+behind an earlier row of its key. It is then listed, and a `retry` delivers it once the
+older version is gone.
 
 A broker that is away spends no attempt. Its channel rests, 1 second at first and
 30 at most, and the other destinations go on.
@@ -411,7 +465,35 @@ and `/ready` stays green. Alarm on the gauge the app serves on `/metrics`:
 
 A delivery that is still being retried is not counted, so an outage shows up
 here only once its attempts are spent. Every failed try stores its reason in
-`last_error`.
+`last_error`, which is the `error` of the letter.
+
+**What a letter's `error` says.** It names fields, never a value, because who may list
+letters may not be allowed to see every value. It holds only text from closed lists: a rule
+of the model, a failed call of the model by its name, and what the app's own database layer
+says, with the constraint and the SQLSTATE. Of any other failure it holds the kind. The text
+of an error that your own code throws is never shown, in a class of the app such as
+`DomainError` or `ForbiddenError` either, and neither is a `name` or `code` you gave it. Where the
+withheld text quotes a value of the event, the letter names its field:
+
+```ddd
+event OrderPlaced { order: Order id  secret iban: string }
+workflow Pay {
+  orderId: Order id
+  create(e: OrderPlaced) by e.order { payments.start(e.iban) }
+}
+```
+
+```json
+{ "destination": "Orders/create/Pay.Orders.OrderPlaced",
+  "error": "payments.start failed (about the value of 'iban')" }
+```
+
+**What the log says.** The `event_dead_lettered` line has the failure in its own words, and in
+`at` the places in the code that it passed. For an event with a `secret`, `sensitive` or `mask
+unless` field it says what the letter says, and `at` still finds the line of the fault. While
+the listeners of such an event run, no log line of the app holds the text of a failure: a
+`port_call_failed` names the port and the operation and says `withheld: the event has a
+protected field`. What your own code logs is yours.
 
 ### Outbox retention and dead letters
 
@@ -470,7 +552,8 @@ the poll and the claim are the per-event ones, and node's own numbers are those
   one statement. Dead rows have no `dispatched_at`, so retention never touches
   them.
 
-On `platform: node` a context's parked rows are its dead letters: the built-in
+On `platform: node` a context's dead letters are the parked deliveries of its own events
+and those its own listeners were owed, whichever context declares the event: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
 listed and read by id when the context is served, and acted on through its
 operations.  Both are refused (403) until a `policy` line opens them: `read
@@ -480,6 +563,40 @@ fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
 the outbox at each scrape and summed over every tenant.
+
+A context that declares a durable channel has the aggregate always. One that only listens
+has it once a `policy` line names it; without the line no route lists its letters, and they
+show only in the `event_dead_lettered` log line and the gauge above, and, in a system with a `user`, `ddd parse` warns
+(`loom.listener-letters-unlisted`). The line, here for an event of another service:
+
+```ddd
+context Billing has handlers {
+  policy {
+    read  DeadLetter requires currentUser.role == admin
+    write DeadLetter requires currentUser.role == admin
+  }
+  workflow Bill {
+    orderId: Orders.Order id
+    create(e: Orders.OrderPlaced) by e.order { send NoteInvoice { order: e.order } }
+  }
+}
+```
+
+```ts
+// billing/read-scopes.ts
+and(isNotNull(schema.deadLettersOfBilling.deadAt),
+  or(like(schema.deadLettersOfBilling.type, "Billing.%"),
+     like(schema.deadLettersOfBilling.destination, "Billing/%")))
+```
+
+A delivery of `Orders.OrderPlaced` to `Bill` is a letter of `Billing`, and of `Orders` too
+where one app hosts both. Such a line in a context whose listeners hear `ephemeral`
+events only is refused (`loom.policy-unknown-aggregate`): nothing there can park.
+
+`payload` shows the event's `type` and the fields this version of the app declares, each
+under its access and its mask. A field or an event that this version does not declare is
+left out, because nothing here says who may see it; `type`, `destination` and `error` are
+always there.
 
 The context is always in the address, so several contexts of one deployable can
 declare durable channels, each behind its own `policy` lines. A context `Orders`
@@ -592,8 +709,9 @@ listener's gates, tenant filters and stamps are the consuming deployable's own,
 evaluated against that principal, so an envelope reaches no tenant but its own.
 Only a deployable holding the channel's broker credential can publish it, and a
 node consumer runs an event only off a channel that `carries` its type: an
-envelope of another type is discarded and logged as `channel_consume_failed`, on
-every broker.
+envelope of another type runs nothing and is logged as `channel_consume_failed`, on
+every broker. Off a durable channel it is kept for [a version that carries
+it](#retries-on-node), and then shows as a dead letter with its type alone.
 `causedby` is audit and logs only and never authorizes. `sentfrom` is the tenant the event was sent from: the event's own tenant for a delivery within one, another tenant for a delivery between two, where no `causedby` crosses. A node consumer that finds a `tenantid` with no `sentfrom` does not guess it: it takes no `causedby` from that envelope and logs `envelope_sender_unknown`. The frozen backends send no `sentfrom`, so what they publish is treated that way. What a listener raises in turn goes out with no `sentfrom` either, so the next consumer does not take it for its own tenant's. The line is logged once for each source in a process; `domain_faults_total{kind="envelope_sender_unknown"}` counts every such envelope.
 
 **Upgrading a RabbitMQ broker that keeps its data.** A queue keeps the dead-letter

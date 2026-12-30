@@ -90,16 +90,6 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
         "#8638 — RS-15: a frozen backend answers 422 when an operation body breaks an invariant",
     }),
   ),
-  // Drizzle's error of a failed query names the statement, MikroORM's does not.
-  // Both name the constraint, which the fixture asserts.
-  {
-    backends: ["mikroorm"],
-    cases: ["dead-letter-error"],
-    request: "POST /__test/settle",
-    path: "$.parked[*].error",
-    kinds: ["value"],
-    reason: "#6867 — the two adapters word a failed query differently in a dead letter's error",
-  },
   // java's workflow route answers a send's still-referenced delete with the
   // generic subject ("This resource …"): the integrity advice that catches it
   // knows no aggregate.  Status, `title`, `type` and `code` agree; node names
