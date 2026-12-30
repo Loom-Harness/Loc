@@ -47,7 +47,8 @@ const LAMBDA = "let k = [1].map(n => { emit Swept { at: now() }  return 1 })";
 
 const refused = (place: string) =>
   `loom.cross-tenant-event-raised Directory/${place}: '${place}' raises the shared event 'Swept'`;
-const inBlock = (place: string) => `${refused(place)} inside a \`with currentTenant\` block`;
+const inBlock = (place: string) =>
+  `${refused(place)} inside a \`with currentTenant = … { }\` block`;
 
 describe("loom.cross-tenant-event-raised", () => {
   it("admits the listener of another shared event, and a shared aggregate", async () => {

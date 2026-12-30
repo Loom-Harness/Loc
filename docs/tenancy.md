@@ -1997,9 +1997,9 @@ applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
 **shared** (tenant-less): it carries no tenant, and is raised only by its timer, a
 shared aggregate (an operation, or an observer of it), or a reaction to another
-shared event, a timer's tick included. Every other body the model writes is refused, and so is an `emit` inside a
-`with currentTenant` block, which works for one tenant
-(`loom.cross-tenant-event-raised`). A timer fires with no tenant, so its tick is
+shared event, a timer's tick included. Every other body the model writes is refused, and so is
+an `emit` inside a `with currentTenant` block, which works for one tenant
+(`loom.cross-tenant-event-raised`). The code of an `extern` handler is outside this check. A timer fires with no tenant, so its tick is
 always shared (`loom.timer-event-tenant`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever tenant it operates in. The event must be `published` and carry
