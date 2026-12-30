@@ -126,6 +126,9 @@ export const messages = {
     `ui e2e: 'ui.${p.slug}.${p.verb}(…)' drives no page object — the Playwright harness ` +
     `addresses the New-page create flow, the Detail-page read, and a public operation's ` +
     `detail-page action. Addressable: ${p.known}.`,
+  "loom.e2e-unrouted-verb#internal": (p: { slug: unknown; verb: unknown; internal: unknown }) =>
+    `ui e2e: 'ui.${p.slug}.${p.verb}(…)' names '${p.internal}', an internal operation: workflows, ` +
+    `listeners and handlers call it, and no page offers it. Test it through the call that runs it.`,
   "loom.e2e-call-arity#row": (p: { slug: unknown; verb: unknown }) =>
     `e2e: 'ui.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: 'ui.${p.slug}.${p.verb}(id, …)'.`,
   // ----------------------------------------------------------------------

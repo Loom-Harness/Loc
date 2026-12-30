@@ -170,6 +170,33 @@ describe("an internal operation", () => {
     }
   });
 
+  it("says that a page form and a ui test name an internal one", async () => {
+    const page = (body: string) =>
+      shop({
+        operation: "",
+        page: `page X(id: Receipt id) { route: "/x/:id" body: ${body} }`,
+      }).replace(
+        "aggregate Order",
+        `aggregate Receipt is optimisticallyConcurrent {
+        code: string  derived display: string = code  ${both} }
+    aggregate Order`,
+      );
+    const uiTest = (call: string) =>
+      shop({ page: "", test: `test e2e "t" against web { ui.${call} }` });
+    const cases: [src: string, code: string, named: string][] = [
+      [page("CreateForm { of: Receipt }"), "loom.create-form-no-create", "Receipt.create"],
+      [page("DestroyForm { of: Receipt }"), "loom.destroy-form-of-unresolved", "Receipt.destroy"],
+      [uiTest('order.markPaid("x")'), "loom.e2e-unrouted-verb", "Order.markPaid"],
+    ];
+    for (const [src, code, named] of cases) {
+      const found = await errors(src);
+      const mine = found.filter((e) => e.code === code);
+      expect(mine, JSON.stringify(found)).toHaveLength(1);
+      expect(mine[0]!.message).toContain(`'${named}'`);
+      expect(mine[0]!.message).toContain("an internal operation");
+    }
+  });
+
   it("writes no page control, route or contract entry for an internal create or destroy", async () => {
     const src = shop({ operation: "", page: "" }).replace(
       "aggregate Order",

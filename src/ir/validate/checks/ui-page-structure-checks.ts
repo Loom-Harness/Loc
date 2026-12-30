@@ -24,6 +24,7 @@ import {
 } from "../../../util/walker-primitive-names.js";
 import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
+import { internalActionOf } from "../../plan/internal-command.js";
 import type {
   ActionIR,
   AggregateIR,
@@ -499,12 +500,15 @@ export function checkDestroyFormOf(
         return;
       }
       if (!emitsRestDestroy(agg)) {
+        const internal = internalActionOf(agg, "destroy");
         push(`no-destroy:${agg.name}`, {
           severity: "error",
           code: "loom.destroy-form-of-unresolved",
-          message: diagMessage("loom.destroy-form-of-unresolved#no-canonical-destroy", {
-            name: agg.name,
-          }),
+          message: internal
+            ? diagMessage("loom.destroy-form-of-unresolved#internal", { name: agg.name, internal })
+            : diagMessage("loom.destroy-form-of-unresolved#no-canonical-destroy", {
+                name: agg.name,
+              }),
           source: where,
           origin: host.origin,
         });
@@ -543,14 +547,26 @@ export function checkCreateFormOf(
       if (agg === undefined || flagged.has(agg.name)) return;
       if (emitsRestCreate(agg) && createRequestRecord(payloads, agg)) return;
       flagged.add(agg.name);
-      diags.push({
-        severity: "error",
+      const missing = {
+        severity: "error" as const,
         code: "loom.create-form-no-create",
+        source: where,
+        origin: host.origin,
+      };
+      const internal = internalActionOf(agg, "create");
+      if (internal) {
+        const message = diagMessage("loom.create-form-no-create#internal", {
+          name: agg.name,
+          internal,
+        });
+        diags.push({ ...missing, message });
+        return;
+      }
+      diags.push({
+        ...missing,
         message: emitsRestCreate(agg)
           ? diagMessage("loom.create-form-no-create#record", { name: agg.name })
           : diagMessage("loom.create-form-no-create", { name: agg.name }),
-        source: where,
-        origin: host.origin,
       });
     });
   }

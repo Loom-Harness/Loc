@@ -21,6 +21,13 @@ const internalOf = (agg: Actions): { op: OperationIR; spelled: string }[] =>
     .filter((op) => op.visibility === "internal")
     .map((op) => ({ op, spelled: `${agg.name}.${op.name}` }));
 
+/** The internal operation, create or destroy `agg` itself calls `name`
+ *  (`create` and `destroy` for the unnamed ones), spelled `<Aggregate>.<name>`:
+ *  why a page or a ui test that names it finds nothing. */
+export function internalActionOf(agg: Actions, name: string): string | undefined {
+  return internalOf(agg).find(({ op }) => op.name === name)?.spelled;
+}
+
 /** `<Aggregate>.<operation>` of the internal operation, create or destroy whose
  *  scaffolded command `record` is, or undefined for a command an api may
  *  serve. */
