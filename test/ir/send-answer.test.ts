@@ -12,9 +12,9 @@ system Clinic {
   subdomain Care { context Visits has handlers {
     aggregate Visit has crud {
       ward: string
-      hidden: string internal
+      internal hidden: string
       contains notes: Remark[]
-      entity Remark { text: string  draft: string internal }
+      entity Remark { text: string  internal draft: string }
       derived loud: string = ward + "!"
       function describe(): string = ward
     }
@@ -39,7 +39,7 @@ system Clinic {
   api A has routes(of: Care)
   storage pg { type: postgres }
   resource st { for: Visits, kind: state, use: pg }
-  deployable d { platform: node contexts: [Visits] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: node contexts: [Visits] resources: [st] serves: A port: 3000 }
 }
 `;
 

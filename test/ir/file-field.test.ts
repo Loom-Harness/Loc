@@ -36,7 +36,7 @@ system Uploads {
   deployable api {
     platform: node
     contexts: [Docs]
-    dataSources: [docsState${opts.objectStore ? ", docsFiles" : ""}]
+    resources: [docsState${opts.objectStore ? ", docsFiles" : ""}]
     serves: DocsApi
     port: 4200
   }

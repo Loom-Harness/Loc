@@ -35,7 +35,7 @@ ${ids.map((i) => `    context C${i} has handlers { aggregate Order${i} has crud 
   }
   storage pg { type: postgres }
 ${ids.map((i) => `  resource state${i} { for: C${i}, kind: state, use: pg }`).join("\n")}
-${ids.map((i) => `  deployable Api${i} { platform: node  contexts: [C${i}]  dataSources: [state${i}]  port: ${3000 + i}  serves: none }`).join("\n")}
+${ids.map((i) => `  deployable Api${i} { platform: node  contexts: [C${i}]  resources: [state${i}]  port: ${3000 + i}  serves: none }`).join("\n")}
 }
 testCase TC-1 verifies US-1 { title: "known total" }
 `;

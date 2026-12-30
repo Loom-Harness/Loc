@@ -61,7 +61,7 @@ system ExternWriteRules {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Post]
-    dataSources: [directoryState, postState]
+    resources: [directoryState, postState]
     serves: PostApi
     port: 4000
     auth: required

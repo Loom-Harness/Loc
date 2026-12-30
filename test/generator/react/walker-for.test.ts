@@ -110,7 +110,7 @@ describe("For directly inside a QueryView data lambda", () => {
       }
       storage st { type: postgres }
       resource rs { for: C, kind: state, use: st }
-      deployable api { platform: node, contexts: [C], dataSources: [rs], serves: A, port: 8080 }
+      deployable api { platform: node, contexts: [C], resources: [rs], serves: A, port: 8080 }
       deployable web { platform: web design: shadcn, targets: api, ui: Web { A: api }, port: 3001 }
     }
   `;

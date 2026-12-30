@@ -34,7 +34,7 @@ system Sys {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState, mail]
+    resources: [salesState, mail]
     serves: A
     port: 4000
   }

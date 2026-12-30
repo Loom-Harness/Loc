@@ -60,7 +60,7 @@ system PerTenantJob {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Ledger, Night]
-    dataSources: [directoryState, ledgerState]
+    resources: [directoryState, ledgerState]
     serves: BooksApi
     port: 4000
     auth: required

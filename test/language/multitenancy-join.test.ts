@@ -30,7 +30,7 @@ system Billing {
     platform: node
     contexts: [Directory, Invoicing]
     serves: MoneyApi
-    dataSources: [dirState, invState]
+    resources: [dirState, invState]
     port: 4000
     auth: required
     tenant: user.orgId

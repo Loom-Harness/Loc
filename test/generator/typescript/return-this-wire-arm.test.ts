@@ -24,7 +24,7 @@ system R {
   }
   storage primary { type: postgres }
   resource state { for: C, kind: state, use: primary }
-  deployable d { platform: node  contexts: [C]  dataSources: [state]  port: 4000   serves: none
+  deployable d { platform: node  contexts: [C]  resources: [state]  port: 4000   serves: none
 }
 }`;
 

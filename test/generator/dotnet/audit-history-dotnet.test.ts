@@ -44,7 +44,7 @@ const MASKED = `system S {
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: dotnet  contexts: [C]  dataSources: [st]  serves: A  port: 8080  auth: required }
+  deployable api { platform: dotnet  contexts: [C]  resources: [st]  serves: A  port: 8080  auth: required }
 }`;
 
 async function emit(src: string): Promise<Map<string, string>> {

@@ -51,7 +51,7 @@ const baseOrderSystem = (body: string) =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     api MApi has routes(of: M)
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }
@@ -108,7 +108,7 @@ describe("CreateForm { <Api>.create<Aggregate> } auto-dispatch", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
@@ -146,7 +146,7 @@ language Domain { term Order { plural: Orders } }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
@@ -189,7 +189,7 @@ language Domain { term Customer { plural: Customers } term Order { plural: Order
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
@@ -299,7 +299,7 @@ describe("CreateForm renders the create-input contract, not raw fields", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, auth: required, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, auth: required, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
@@ -346,7 +346,7 @@ language Domain { term Order { plural: Orders } }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }
@@ -391,7 +391,7 @@ describe("CreateForm { <Api>.create<Aggregate> } — scalar array", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         api MApi has routes(of: M)
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
         deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
       }

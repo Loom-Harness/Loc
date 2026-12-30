@@ -53,7 +53,7 @@ system X {
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
   resource st2 { for: Sales, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [Ops, Sales], dataSources: [st, st2], serves: XApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Ops, Sales], resources: [st, st2], serves: XApi, port: 4000 }
 }`;
 
 // The same service reading its OWN context's repository — the shape that works,

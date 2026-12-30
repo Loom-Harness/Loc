@@ -11,7 +11,7 @@ system Docs {
   ui App {
     page Home { route: "/" body: Heading { "App", level: 1 } }
   }
-  deployable api { platform: node contexts: [Files] dataSources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
+  deployable api { platform: node contexts: [Files] resources: [filesState, fileBlobs] serves: DocsApi port: 3000 }
   deployable app { platform: flutter targets: api ui: App port: 3006 }
 }
 

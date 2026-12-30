@@ -36,7 +36,7 @@ system StreamCreateCaller {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesLog]
+    resources: [directoryState, salesLog]
     serves: ShopApi
     port: 4000
     auth: required

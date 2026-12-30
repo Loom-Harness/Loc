@@ -1,10 +1,9 @@
 // Property-modifier editing for the visual builder's field inspector.
 //
 // The `Property` rule fixes ONE order for the clauses that carry expression
-// content — `TypeRef (flags)* ('=' default)? ('check' (name ':')? …)?
-// ('mask' 'unless' …)?` — and the flag group MUST precede the default (an
-// access keyword doubles as an identifier, so `x: int = 1 secret` is a parse
-// error).  Each mutator therefore splices at the anchor its own clause must
+// content — `access? name ':' TypeRef (flags)* ('=' default)?
+// ('check' (name ':')? …)? ('mask' 'unless' …)?` — and the flag group MUST
+// precede the default.  Each mutator therefore splices at the anchor its own clause must
 // follow, falling back to the previous anchor when that clause is absent; these
 // suites pin that the anchors compose in any application order and that nothing
 // outside the spliced span moves.
@@ -42,7 +41,7 @@ const SRC = `system Shop {
       customerId: Customer id
       // how much, in the order's currency
       total: decimal = 0
-      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin
+      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin
       status: string   // draft | placed | shipped
       qty: int check qtyPositive: qty > 0
       note: string
@@ -139,15 +138,13 @@ describe("field modifiers — default", () => {
     expect(modsOf(out as string, "total").default).toBeNull();
   });
 
-  it("lands after the flag group, never after it (the `x: int = 1 secret` parse error)", () => {
+  it("lands after the flag group, never after it", () => {
     const out = setFieldDefault(SRC, "aggregate", "Order", fieldIndex("ssn"), '"redacted"');
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      [
-        '      ssn: string sensitive(pii) of this secret = "redacted" mask unless currentUser.isAdmin',
-      ],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ['      secret ssn: string sensitive(pii) = "redacted" mask unless currentUser.isAdmin'],
     );
   });
 
@@ -287,8 +284,8 @@ describe("field modifiers — mask unless", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isOwner"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isOwner"],
     );
   });
 
@@ -297,23 +294,23 @@ describe("field modifiers — mask unless", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) of this secret"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii)"],
     );
     expect(modsOf(out as string, "ssn")).toMatchObject({ maskUnless: null, access: "secret" });
   });
 });
 
 describe("field modifiers — access", () => {
-  it("adds an access keyword after the type", () => {
+  it("adds an access keyword in front of the name", () => {
     const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("note"), "internal");
-    expectHunk(SRC, out, ["      note: string"], ["      note: string internal"]);
+    expectHunk(SRC, out, ["      note: string"], ["      internal note: string"]);
     expectCommentsIntact(out);
   });
 
-  it("adds the keyword BEFORE an existing default", () => {
+  it("leaves an existing default where it is", () => {
     const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("total"), "managed");
-    expectHunk(SRC, out, ["      total: decimal = 0"], ["      total: decimal managed = 0"]);
+    expectHunk(SRC, out, ["      total: decimal = 0"], ["      managed total: decimal = 0"]);
     expect(modsOf(out as string, "total")).toMatchObject({ access: "managed", default: "0" });
   });
 
@@ -322,8 +319,8 @@ describe("field modifiers — access", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) of this token mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      token ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
     );
   });
 
@@ -332,8 +329,8 @@ describe("field modifiers — access", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii) of this mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
     );
     expect(modsOf(out as string, "ssn").access).toBeNull();
   });
@@ -349,16 +346,7 @@ describe("field modifiers — access", () => {
 describe("field modifiers — sensitive", () => {
   it("adds a tag clause to a bare field", () => {
     const out = setFieldSensitivity(SRC, "aggregate", "Order", fieldIndex("note"), ["pii"]);
-    // `Order` names a customer, so whose data the note is stays the author's to say:
-    // the validator asks for it (`loom.sensitive-subject-missing`).
     expectHunk(SRC, out, ["      note: string"], ["      note: string sensitive(pii)"]);
-  });
-
-  it("says `of this` itself only where the row names no other", () => {
-    const alone = SRC.replace("customerId: Customer id", "customer: string");
-    const out = setFieldSensitivity(alone, "aggregate", "Order", fieldIndex("note"), ["pii"]);
-    expectHunk(alone, out, ["      note: string"], ["      note: string sensitive(pii) of this"]);
-    expectCommentsIntact(out);
   });
 
   it("replaces the tag list in place, multi-tag", () => {
@@ -366,8 +354,8 @@ describe("field modifiers — sensitive", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string sensitive(pii, phi) of this secret mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii, phi) mask unless currentUser.isAdmin"],
     );
     expect(modsOf(out as string, "ssn").sensitivity).toEqual(["pii", "phi"]);
   });
@@ -377,8 +365,8 @@ describe("field modifiers — sensitive", () => {
     expectHunk(
       SRC,
       out,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
-      ["      ssn: string secret mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
+      ["      secret ssn: string mask unless currentUser.isAdmin"],
     );
     expect(setFieldSensitivity(out as string, "aggregate", "Order", fieldIndex("ssn"), [" "])).toBe(
       out,
@@ -407,8 +395,8 @@ describe("field modifiers — sensitive", () => {
     expectHunk(
       withAccess,
       out,
-      ["      note: string secret"],
-      ["      note: string secret sensitive(pii)"],
+      ["      secret note: string"],
+      ["      secret note: string sensitive(pii)"],
     );
     expect(modsOf(out as string, "note")).toMatchObject({ access: "secret", sensitivity: ["pii"] });
   });
@@ -450,7 +438,7 @@ describe("field modifiers — composition", () => {
     });
   });
 
-  it("the flag modifiers slot in ahead of an already-written default", () => {
+  it("the word goes in front and the tag ahead of an already-written default", () => {
     let src: string | null = SRC;
     src = setFieldDefault(src as string, "aggregate", "Order", fieldIndex("note"), '"n/a"');
     src = setFieldAccess(src as string, "aggregate", "Order", fieldIndex("note"), "immutable");
@@ -459,7 +447,7 @@ describe("field modifiers — composition", () => {
       SRC,
       src,
       ["      note: string"],
-      ['      note: string immutable sensitive(pii) = "n/a"'],
+      ['      immutable note: string sensitive(pii) = "n/a"'],
     );
     expectCommentsIntact(src);
   });
@@ -472,7 +460,7 @@ describe("field modifiers — composition", () => {
     expectHunk(
       SRC,
       src,
-      ["      ssn: string sensitive(pii) of this secret mask unless currentUser.isAdmin"],
+      ["      secret ssn: string sensitive(pii) mask unless currentUser.isAdmin"],
       ["      ssn: string"],
     );
     expectCommentsIntact(src);
@@ -524,7 +512,7 @@ describe("field modifiers — events share the Property rule", () => {
       EVT,
       src,
       ["    event OrderPlaced { at: datetime, by: string }"],
-      ['    event OrderPlaced { at: datetime, by: string sensitive(pii) of this = "system" }'],
+      ['    event OrderPlaced { at: datetime, by: string sensitive(pii) = "system" }'],
     );
   });
 });

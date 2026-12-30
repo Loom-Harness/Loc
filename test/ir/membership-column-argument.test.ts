@@ -65,7 +65,7 @@ system Shop {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

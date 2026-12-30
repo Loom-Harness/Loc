@@ -48,7 +48,7 @@ system VanillaAudited {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [orderState]
+    resources: [orderState]
     serves: OrdersApi
     port: 4000
   }

@@ -79,7 +79,7 @@ system Nav {
   api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: ${HOST[framework]}${designClauseFor(framework)} targets: api ui: App port: 3007 }
 }`);
 
@@ -112,7 +112,7 @@ system Nav {
   api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable api { platform: elixir design: coreComponents contexts: [Ops] dataSources: [st] serves: OpsApi ui: App port: 4400 }
+  deployable api { platform: elixir design: coreComponents contexts: [Ops] resources: [st] serves: OpsApi ui: App port: 4400 }
 }`);
 
 const HOME_FILE =
@@ -213,7 +213,7 @@ system NavShadow {
   api OpsApi has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Ops, kind: state, use: primary }
-  deployable api { platform: node contexts: [Ops] dataSources: [st] serves: OpsApi port: 4400 }
+  deployable api { platform: node contexts: [Ops] resources: [st] serves: OpsApi port: 4400 }
   deployable app { platform: web design: mantine targets: api ui: App port: 3007 }
 }`);
   const home = [...files].find(([p]) => /pages\/home\.tsx$/.test(p))?.[1] ?? "";

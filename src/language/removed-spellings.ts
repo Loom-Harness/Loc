@@ -183,6 +183,11 @@ const SPELLINGS: readonly Spelling[] = [
     message: (g) => diagMessage("loom.removed-extern-last", { name: g.name }),
   },
   {
+    code: "loom.removed-sensitive-of",
+    pattern: /\bsensitive\s*\([^()]*\)\s*(?<word>of)\s+\w+/dg,
+    message: () => diagMessage("loom.removed-sensitive-of", {}),
+  },
+  {
     code: "loom.removed-route-arrow",
     pattern: /\broute\s+[A-Z]+\s*(?<word>->)\s*(?<ctx>\w+)\s*\.\s*(?<handler>\w+)/dg,
     message: (g) => diagMessage("loom.removed-route-arrow", { ctx: g.ctx, handler: g.handler }),

@@ -17,7 +17,7 @@ const model = (members: string, extra = "") => `system Shop {
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
   ${extra}
-  deployable d { platform: node contexts: [Work] dataSources: [state${extra ? ", files" : ""}] serves: WorkApi port: 4000 }
+  deployable d { platform: node contexts: [Work] resources: [state${extra ? ", files" : ""}] serves: WorkApi port: 4000 }
 }
 language Domain { term Entry { plural: Entries } }`;
 

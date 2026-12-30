@@ -61,7 +61,7 @@ describe("top-level subdomain composition", () => {
           deployable api {
             platform: node
             contexts: [Sales, People]
-            dataSources: [salesState, peopleState]
+            resources: [salesState, peopleState]
             port: 3000
             auth: required
             serves: none
@@ -150,7 +150,7 @@ describe("top-level subdomain composition", () => {
         deployable api {
           platform: node
           contexts: [Sales]
-          dataSources: [salesState]
+          resources: [salesState]
           port: 3000
         serves: SalesApi
         }

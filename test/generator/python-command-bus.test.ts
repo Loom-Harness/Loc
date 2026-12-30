@@ -27,7 +27,7 @@ ${handlers}
   deployable d {
     platform: python
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     port: 4000
   serves: none
   }

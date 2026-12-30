@@ -50,7 +50,7 @@ system Helpdesk {
     platform: python
     contexts: [Tickets]
     serves: SupportApi
-    dataSources: [ticketState]
+    resources: [ticketState]
     port: 8000
     auth: required
   }

@@ -18,7 +18,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [C], resources: [st], serves: Api, port: 3000 }
 }
 
 language Domain {

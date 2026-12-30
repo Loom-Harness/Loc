@@ -37,7 +37,7 @@ const model = (context: string, members = "") => `system S {
   api WorkApi has routes(of: Core)
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
-  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
 }`;
 
 async function found(
@@ -316,7 +316,7 @@ describe("a masked column of a projection's row", () => {
       subdomain Core { context Work has handlers { ${context} ${handler} } }
       api WorkApi has routes(of: Core)
       storage pg { type: postgres }  resource state { for: Work, kind: state, use: pg }
-      deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 auth: required }
+      deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 auth: required }
     }`;
     const { model: ast, errors } = await parseString(source);
     expect(errors).toEqual([]);

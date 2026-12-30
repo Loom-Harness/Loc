@@ -17,6 +17,6 @@ system S {
       
       body: QueryView { of: SalesApi.listOrder(), data: rows => DataGrid { Column { "c", o => o.code }, rows: rows, selection: selectedIds } } }
   }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, port: 3001, ui: WebApp { SalesApi: api } }
 }

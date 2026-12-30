@@ -112,7 +112,7 @@ system AuditHistoryGuarded {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: OpsApi
     port: 4000
     auth: required

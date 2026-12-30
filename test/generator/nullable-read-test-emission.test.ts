@@ -36,7 +36,7 @@ system NS {
     }
   }
   api A has routes(of: D)
-  deployable nodeApi { platform: node   contexts: [Shop] dataSources: [shopState] serves: A port: 4000 }
+  deployable nodeApi { platform: node   contexts: [Shop] resources: [shopState] serves: A port: 4000 }
   storage loomDb { type: postgres }
   resource shopState { for: Shop, kind: state, use: loomDb }
 }

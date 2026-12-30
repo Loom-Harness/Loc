@@ -171,7 +171,7 @@ export function hostSource(source: string, layout = ""): string {
     "  deployable hostApi {",
     "    platform: node",
     `    contexts: [${names.join(", ")}]`,
-    `    dataSources: [${sources.join(", ")}]`,
+    `    resources: [${sources.join(", ")}]`,
     "    port: 8080",
     ", serves: none }",
     "",

@@ -27,7 +27,7 @@ const SYS = ({ create, header, platform }: Shape) => `
       context Sales has handlers {
         aggregate Note is ${header ?? "timestamped, attributed, optimisticallyConcurrent has crud"} {
           text: string
-          secretly: string managed = "x"
+          managed secretly: string = "x"
         }
         command Import { text: string, at: datetime, by: string }
         commandHandler ImportHandler(cmd: Import): Note id {
@@ -39,7 +39,7 @@ const SYS = ({ create, header, platform }: Shape) => `
     api SalesApi has routes(of: Sales) { route POST "/import" send Sales.Import }
     storage pg { type: postgres }
     resource shopState { for: Sales, kind: state, use: pg }
-    deployable d { platform: ${platform ?? "node"}, contexts: [Sales], dataSources: [shopState], serves: SalesApi, port: 4000, auth: required }
+    deployable d { platform: ${platform ?? "node"}, contexts: [Sales], resources: [shopState], serves: SalesApi, port: 4000, auth: required }
   }
   language Domain { term Note { plural: Notes } }
 `;

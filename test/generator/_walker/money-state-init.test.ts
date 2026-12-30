@@ -61,7 +61,7 @@ system S {
       }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: W, port: 3001 }
 }
 `);

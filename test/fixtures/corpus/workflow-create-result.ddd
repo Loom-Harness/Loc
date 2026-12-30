@@ -75,7 +75,7 @@ system WorkflowCreateResult {
   deployable d {
     platform: __PLATFORM__
     contexts: [Banking]
-    dataSources: [bankState]
+    resources: [bankState]
     serves: BankApi
     port: 4000
   }

@@ -20,7 +20,7 @@ system ResourceCallFails {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [orderFiles]
+    resources: [orderFiles]
     serves: OrdersApi
     port: 4000
   }

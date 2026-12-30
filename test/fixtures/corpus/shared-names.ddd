@@ -12,7 +12,7 @@ system SharedNames {
 
   subdomain Past {
     context Archive has handlers {
-      published valueObject Grade { rank: int  code: string secret }
+      published valueObject Grade { rank: int  secret code: string }
       published enum Room { attic, cellar }
       published valueObject Slot { shelf: string  grade: Grade }
       aggregate Order is optimisticallyConcurrent has crud { box: string }
@@ -163,7 +163,7 @@ system SharedNames {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing, Sales]
-    dataSources: [billing, sales, billingLog, salesLog]
+    resources: [billing, sales, billingLog, salesLog]
     serves: TradeApi
     port: 3000
     auth: required

@@ -38,7 +38,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Shop], resources: [st], serves: A, port: 8080 }
 }`;
 }
 
@@ -96,7 +96,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 8080 }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: A, port: 8080 }
 }`);
     const domain = files.get("d/shop/order.ts");
     expect(domain).toBeDefined();

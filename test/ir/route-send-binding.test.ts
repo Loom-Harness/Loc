@@ -16,7 +16,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 8080 }
+  deployable d { platform: ${platform} contexts: [C] resources: [st] serves: A port: 8080 }
 }`;
 
 const HOOK = `

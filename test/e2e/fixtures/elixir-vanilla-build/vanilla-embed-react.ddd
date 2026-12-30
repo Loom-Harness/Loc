@@ -41,7 +41,7 @@ system PhoenixEmbedReact {
   deployable phoenixApp {
     platform: elixir
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     ui: Storefront { CatalogApi: phoenixApp }
     port: 4000

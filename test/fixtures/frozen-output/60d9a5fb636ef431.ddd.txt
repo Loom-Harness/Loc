@@ -48,7 +48,7 @@ system ScaffoldHandlersOrE {
   deployable d {
     platform: java
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: ShopApi
     port: 4000
   }

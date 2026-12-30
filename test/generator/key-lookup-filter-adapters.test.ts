@@ -40,7 +40,7 @@ system FieldOps {
   api OpsApi has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Ops, kind: state, use: pg }
-  deployable app { platform: ${platformSource(platform)}, contexts: [Ops], dataSources: [st], serves: OpsApi, port: 4000 }
+  deployable app { platform: ${platformSource(platform)}, contexts: [Ops], resources: [st], serves: OpsApi, port: 4000 }
 }
 `;
 

@@ -59,7 +59,7 @@ system S { roles { hr }  user { id: string  role: string }
 
   it("is refused for a member read off a waived record, `internal` or masked", async () => {
     const home = (access: string) =>
-      `home: Home ${access} mask unless currentUser.role == hr\n        ${BAND}`;
+      `${access} home: Home mask unless currentUser.role == hr\n        ${BAND}`;
     const body = "band := exposed(home).rank";
     expect((await found(home(""), body)).sort()).toEqual(["lineage", OPEN]);
     expect((await found(home("internal"), body)).sort()).toEqual([
@@ -71,7 +71,7 @@ system S { roles { hr }  user { id: string  role: string }
 
   it.each([
     ["the field is not provenanced", "band: int = 0", "band := exposed(pay * 2)"],
-    ["no read serves the field", "band: int provenanced internal = 0", "band := exposed(pay * 2)"],
+    ["no read serves the field", "internal band: int provenanced = 0", "band := exposed(pay * 2)"],
     [
       "the lineage names only a value already accepted",
       BAND,
@@ -104,7 +104,7 @@ system S { roles { hr }  user { id: string  role: string }
   });
 
   it("does not hide an `internal` input that shares the waiver", async () => {
-    const fields = `risk: int internal = 0\n        ${BAND}`;
+    const fields = `internal risk: int = 0\n        ${BAND}`;
     const loom = await found(fields, "band := exposed(pay + risk)");
     expect(loom.sort()).toEqual(["lineage", OPEN, "loom.mask-flow"]);
   });
@@ -114,9 +114,9 @@ describe("a list the lineage records whole", () => {
   const LINES = `${BAND}
         contains lines: Line[]
         entity Line { no: int  contains tags: Tag[] }
-        entity Tag { n: int HIDDEN }`;
-  const parts = (hidden: string) => LINES.replace("HIDDEN", hidden);
-  const masked = parts("mask unless currentUser.role == hr");
+        entity Tag { WORD n: int TAIL }`;
+  const parts = (word: string, tail: string) => LINES.replace("WORD", word).replace("TAIL", tail);
+  const masked = parts("", "mask unless currentUser.role == hr");
 
   it.each([
     ["a sum", "band := lines.sum(l => l.no)"],
@@ -127,7 +127,7 @@ describe("a list the lineage records whole", () => {
   });
 
   it("is refused for an `internal` field inside", async () => {
-    expect(await found(parts("internal = 0"), "band := lines.sum(l => l.no)")).toEqual([
+    expect(await found(parts("internal", "= 0"), "band := lines.sum(l => l.no)")).toEqual([
       "loom.mask-flow",
     ]);
   });
@@ -140,6 +140,6 @@ describe("a list the lineage records whole", () => {
   });
 
   it("is accepted when nothing in it is hidden", async () => {
-    expect(await found(parts(""), "band := lines.sum(l => l.no)")).toEqual([]);
+    expect(await found(parts("", ""), "band := lines.sum(l => l.no)")).toEqual([]);
   });
 });

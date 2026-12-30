@@ -43,7 +43,7 @@ system MaskShape {
   deployable d {
     platform: node
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 4000
     auth: required

@@ -29,7 +29,7 @@ system VoParamEnum {
   deployable d {
     platform: __PLATFORM__
     contexts: [Policies]
-    dataSources: [policiesState]
+    resources: [policiesState]
     serves: PoliciesApi
     port: 4000
   }

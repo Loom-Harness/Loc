@@ -24,7 +24,7 @@ system S {
   api Api has routes(of: D) { httpStatus Low -> 409 }
   storage pg { type: postgres }
   resource st { for: Bank, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [Bank] dataSources: [st] serves: Api port: 4000 }
+  deployable d { platform: ${platform} contexts: [Bank] resources: [st] serves: Api port: 4000 }
 }`;
 
 const OWN = "create(ref: Account id) { let a = Account.get(ref) }";

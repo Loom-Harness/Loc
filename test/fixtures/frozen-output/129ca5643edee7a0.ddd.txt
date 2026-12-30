@@ -16,7 +16,7 @@ system TwoReads {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [s]
+    resources: [s]
     serves: ShopApi
     ui: Web
     port: 4000

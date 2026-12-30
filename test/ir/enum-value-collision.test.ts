@@ -34,7 +34,7 @@ ${members}
   api BillingApi has routes(of: BillingDomain)
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: node contexts: [Billing] dataSources: [st] serves: BillingApi port: 3000 }
+  deployable d { platform: node contexts: [Billing] resources: [st] serves: BillingApi port: 3000 }
 }
 `;
 

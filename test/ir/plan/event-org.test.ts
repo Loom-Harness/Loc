@@ -46,7 +46,7 @@ system S {
   deployable api {
     platform: node
     contexts: [Billing, Catalog, Directory]
-    dataSources: [b, c, o]
+    resources: [b, c, o]
     serves: Api
     port: 3000
     auth: required

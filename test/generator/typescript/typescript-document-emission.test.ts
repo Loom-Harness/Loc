@@ -145,7 +145,7 @@ describe("Hono/Drizzle document — optional single containment is null-safe", (
       deployable shop {
         platform: node
         contexts: [Shop]
-        dataSources: [shopState]
+        resources: [shopState]
         serves: [ShopApi]
       }
     }

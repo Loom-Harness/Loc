@@ -20,7 +20,7 @@ system Shop {
   storage primary { type: postgres }
   resource a { for: Accounts, kind: state, use: primary }
   resource s { for: Sales, kind: state, use: primary }
-  deployable api { platform: ${platform} contexts: [Accounts, Sales] dataSources: [a, s] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
+  deployable api { platform: ${platform} contexts: [Accounts, Sales] resources: [a, s] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
   test e2e "reads as another tenant" against api {
     as ${claims}
     expect(CoreApi.listOrders().total).toBe(0)

@@ -20,7 +20,7 @@ const model = (context: string, system = "", sources = "", routes = "", stores =
   user { id: guid  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
-    published event Rung { note: Note id  text: string  tone: string secret  volume: int internal }
+    published event Rung { note: Note id  text: string  secret tone: string  internal volume: int }
     aggregate Note has crud { text: string
       operation ring(tone: string) { emit Rung { note: id, text: text, tone: tone, volume: 1 } } }
     ${context}
@@ -29,7 +29,7 @@ const model = (context: string, system = "", sources = "", routes = "", stores =
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
   ${system}
-  deployable d { platform: node contexts: [Work] dataSources: [state${stores}] ${sources} serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state${stores}] ${sources} serves: WorkApi port: 4000 auth: required }
 }`;
 
 async function load(...parts: Parameters<typeof model>) {
@@ -43,30 +43,30 @@ const refused = async (context: string, system?: string, sources?: string) =>
     d.severity === "error" ? [`${d.code} ${d.source}`] : [],
   );
 
-const WATCH = `workflow Watch { noteId: Note id  weight: int internal  seen: int
+const WATCH = `workflow Watch { noteId: Note id  internal weight: int  seen: int
   create(r: Rung) by r.note { weight := r.volume  seen := 0 } }`;
 
 describe("a field no read answers", () => {
   it.each([
     [
       "a projection's key",
-      "projection P key: note { note: Note id internal  n: int  on(r: Rung) { n := 1 } }",
+      "projection P key: note { internal note: Note id  n: int  on(r: Rung) { n := 1 } }",
       "loom.mask-row-field Work/projection/P.note",
     ],
     [
       "a workflow's key",
-      "workflow W { noteId: Note id secret  n: int  create(r: Rung) by r.note { n := 1 } }",
+      "workflow W { secret noteId: Note id  n: int  create(r: Rung) by r.note { n := 1 } }",
       "loom.mask-row-field Work/W.noteId",
     ],
     [
       "a column computed for the read",
-      "projection P { t: string internal  from Note as n  select t = n.text }",
+      "projection P { internal t: string  from Note as n  select t = n.text }",
       "loom.mask-row-field Work/projection/P.t",
     ],
-    ["a record's field", "response Slip { t: string secret }", "loom.mask-row-field Work/Slip.t"],
+    ["a record's field", "response Slip { secret t: string }", "loom.mask-row-field Work/Slip.t"],
     [
       "a `secret` state field answered off an instance",
-      `workflow Watch { noteId: Note id  heard: string secret
+      `workflow Watch { noteId: Note id  secret heard: string
         create(r: Rung) by r.note { heard := r.tone } }
       query Q { note: Note id }
       queryHandler Q(q: Q): string { let w = Watch.instance(q.note)  return w.heard }`,
@@ -80,7 +80,7 @@ describe("a field no read answers", () => {
 
   // `has handlers` declares the record itself, so the author's own stands alone here.
   it("cannot be named by the record an instance is answered as", async () => {
-    const context = `workflow Watch { noteId: Note id  heard: string secret  loud: int internal
+    const context = `workflow Watch { noteId: Note id  secret heard: string  internal loud: int
         create(r: Rung) by r.note { heard := r.tone  loud := 1 } }
       response NoteResponse { text: string }
       response WatchInstance { noteId: Note id  heard: string  loud: int }
@@ -121,7 +121,7 @@ describe("a field no read answers", () => {
     ],
     [
       "a projection",
-      `projection P key: note { note: Note id  tone: string secret  on(r: Rung) { tone := r.tone } }
+      `projection P key: note { note: Note id  secret tone: string  on(r: Rung) { tone := r.tone } }
       response NoteResponse { text: string }
       response LineResponse { size: int }
       response Tone { tone: string }
@@ -135,8 +135,8 @@ describe("a field no read answers", () => {
         .replace("Work has handlers", "Work")
         .replace(
           "aggregate Note has crud { text: string",
-          `aggregate Note { text: string  pin: string secret
-            contains lines: Line[]  entity Line { size: int  maker: string secret }`,
+          `aggregate Note { text: string  secret pin: string
+            contains lines: Line[]  entity Line { size: int  secret maker: string }`,
         )
         .replace(/api WorkApi.*/, 'api WorkApi { route GET "/q/{note}" send Work.Q }'),
     );
@@ -149,7 +149,7 @@ describe("a field no read answers", () => {
     ["the workflow's own state", WATCH],
     [
       "a folded column",
-      "projection P key: note { note: Note id  n: int internal  on(r: Rung) { n := r.volume } }",
+      "projection P key: note { note: Note id  internal n: int  on(r: Rung) { n := r.volume } }",
     ],
     [
       "an `internal` state field, read off an instance",
@@ -170,7 +170,7 @@ describe("a field no read answers", () => {
   it("is in nothing an entry serves of the three", async () => {
     const loom = await load(`${WATCH}
       channel Bells { carries: Rung  delivery: broadcast  retention: ephemeral }
-      projection P key: note { note: Note id  n: int internal  t: string secret
+      projection P key: note { note: Note id  internal n: int  secret t: string
         on(r: Rung) { n := r.volume  t := r.tone } }`);
     const sys = theSystem(loom);
     const contexts = sys.subdomains[0]!.contexts;
@@ -214,7 +214,7 @@ describe("a field no read answers", () => {
 
   it("is in nothing an entry serves of a stored event", async () => {
     const loom = await load(
-      `event Sealed { box: Box id, label: string, code: string secret, weight: int internal }
+      `event Sealed { box: Box id, label: string, secret code: string, internal weight: int }
       event Opened { box: Box id }
       aggregate Box persistedAs: eventLog {
         label: string

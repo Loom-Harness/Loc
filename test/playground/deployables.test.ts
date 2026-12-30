@@ -35,9 +35,9 @@ const SHOP = `system Shop {
   api PricingApi has routes(of: Pricing)
   api CatalogApi has routes(of: Catalog)
   ui WebApp has pages(of: [SalesApi]), home { }
-  deployable api { platform: dotnet, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
-  deployable catalogApi { platform: dotnet, contexts: [Prices], dataSources: [pricesState], serves: PricingApi, port: 8081 }
-  deployable catalogWeb { platform: node, contexts: [Products], dataSources: [productsState], serves: CatalogApi, port: 3000 }
+  deployable api { platform: dotnet, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
+  deployable catalogApi { platform: dotnet, contexts: [Prices], resources: [pricesState], serves: PricingApi, port: 8081 }
+  deployable catalogWeb { platform: node, contexts: [Products], resources: [productsState], serves: CatalogApi, port: 3000 }
   deployable webApp { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 }`;
 
@@ -120,10 +120,10 @@ describe("analyzeDeployables lists every frontend", () => {
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
   api CoreApi has routes(of: Core)
-  deployable writer { platform: node, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
+  deployable writer { platform: node, contexts: [Sales], resources: [st], port: 3000, serves: CoreApi
 }
   api BackApi has routes(of: Back)
-  deployable reader { platform: node, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
+  deployable reader { platform: node, contexts: [Stock], resources: [bt], port: 3002, serves: BackApi
 }
   deployable shopWeb { platform: web design: vuetify, targets: reader, ui: ShopApp, port: 3003 }
   deployable adminWeb { platform: web design: shadcn, targets: writer, ui: WebApp { CoreApi: writer }, port: 3001 }
@@ -189,10 +189,10 @@ describe("analyzeDeployables names every toolchain the browser does not run", ()
   resource st { for: Sales, kind: state, use: primary }
   resource bt { for: Stock, kind: state, use: primary }
   api CoreApi has routes(of: Core)
-  deployable jvApi { platform: java, contexts: [Sales], dataSources: [st], port: 3000, serves: CoreApi
+  deployable jvApi { platform: java, contexts: [Sales], resources: [st], port: 3000, serves: CoreApi
 }
   api BackApi has routes(of: Back)
-  deployable pyApi { platform: python, contexts: [Stock], dataSources: [bt], port: 3002, serves: BackApi
+  deployable pyApi { platform: python, contexts: [Stock], resources: [bt], port: 3002, serves: BackApi
 }
   deployable fzWeb { platform: feliz design: corporate, targets: jvApi, ui: WebApp, port: 3001 }
   deployable flWeb { platform: flutter, targets: pyApi, ui: BackApp, port: 3003 }

@@ -38,7 +38,7 @@ const SOURCE = (touchBody: string): string => `system S {
   deployable d {
     platform: node
     contexts: [Notes]
-    dataSources: [st]
+    resources: [st]
     serves: NotesApi
     port: 4000
   }

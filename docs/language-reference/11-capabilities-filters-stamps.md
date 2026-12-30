@@ -16,8 +16,8 @@ system Shop {
 
   capability tenantScoped {
     tenantId: string
-    createdAt: datetime managed
-    touchedAt: datetime managed
+    managed createdAt: datetime
+    managed touchedAt: datetime
     filter this.tenantId == currentUser.tenantId   // every read scoped to the caller's tenant
     stamp onCreate { createdAt := now()  touchedAt := now() }   // stamped at persist time
     stamp onUpdate { touchedAt := now() }
@@ -184,7 +184,7 @@ An invariant that reads a field a `stamp onCreate` fills, itself or through a `d
 ```ddd
 aggregate Ticket has crud {
   title: string
-  desk: string managed
+  managed desk: string
   stamp onCreate { desk := currentUser.desk }
   invariant deskIsKnown: desk == "north" || desk == "south"
 }
@@ -203,7 +203,7 @@ A stamp belongs to its host: one declared on an aggregate (directly or through a
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   priority: Priority
-  dueAt: datetime managed
+  managed dueAt: datetime
   function slaHours(): int = match { priority == Urgent => 4, else => 72 }
   stamp onCreate { dueAt := now() + hours(slaHours()) }
 }
@@ -247,7 +247,7 @@ It is admissible on an aggregate, on a context (every aggregate of the context) 
 
 ```ddd
 capability optimisticallyConcurrent {
-  rowVersion: int token = 1
+  token rowVersion: int = 1
   stamp onUpdate { rowVersion := rowVersion + 1 }
   precondition onUpdate persisted.rowVersion == rowVersion else ConcurrencyConflict
   precondition onDelete persisted.rowVersion == rowVersion else ConcurrencyConflict
@@ -380,19 +380,19 @@ Validation:
 
 ### `observe onRead` / `onDisclose` — what an answer serves
 
-Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per data subject. Both run after every filter, gate, row rule and mask, so they see only what leaves.
+Two join points stand at the response instead of the save. `onRead` fires for each row an answer serves; `onDisclose` for the `sensitive(…)` fields of that row whose mask let them through, once per row. Both run after every filter, gate, row rule and mask, so they see only what leaves.
 
 Node renders them. The other backends refuse one (`loom.target-frozen-unsupported`), and so does a node deployable on `persistence: mikroorm` (`loom.observe-persistence-unsupported`), so no read is served unrecorded.
 
 ```ddd
 context Wards is disclosureAudited has handlers {
   policy { read AuditEntry requires currentUser.role == auditor }
-  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) of this mask unless currentUser.role == medic }
+  aggregate Patient is optimisticallyConcurrent, has crud { name: string sensitive(pii) mask unless currentUser.role == medic }
   aggregate Doctor is optimisticallyConcurrent, has crud { name: string }
   aggregate Visit is readAudited, optimisticallyConcurrent has crud {
     patient: Patient id
     doctor: Doctor id
-    notes: string sensitive(phi) of patient mask unless currentUser.role == medic
+    notes: string sensitive(phi) mask unless currentUser.role == medic
   }
 }
 ```
@@ -406,8 +406,7 @@ observe onRead {
 }
 observe onDisclose {
   AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id, action: command.name,
-    commandId: command.id, fields: served.fields, subjectType: served.subjectType,
-    subjectId: served.subjectId, actor: currentUser.copy, at: now())
+    commandId: command.id, fields: served.fields, actor: currentUser.copy, at: now())
 }
 ```
 
@@ -426,7 +425,7 @@ export function visitWire(visit: Visit, currentUser: User | null, served: Served
     id: visit.id as string,
     fields: ["id", "patient", "doctor", ...(currentUser !== null && (currentUser.role === "medic") ? ["notes"] : [])],
     disclosed: [
-      ...(currentUser !== null && (currentUser.role === "medic") ? [disclosed("notes", ["phi"], ["Patient", visit.patient as string])] : []),
+      ...(currentUser !== null && (currentUser.role === "medic") ? [disclosed("notes", ["phi"])] : []),
     ],
   });
   return answered;
@@ -436,9 +435,9 @@ export function visitWire(visit: Visit, currentUser: User | null, served: Served
 **When.** All the entries of one answer are one `INSERT`, committed before the response: there is no answer without its entry. A command that answers a row writes the entry in its own transaction, whoever wrote its body: a hand-written (`extern`) command and a workflow's `create` too. When an observer fails the read answers 500, whatever the observer raised, and a command rolls back. A repeated request (`idempotency-key`) gets the stored answer and no second entry.
 
 - `onRead` fires for every served row, tagged fields or not.
-- `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the person. A masked field is in neither entry's `fields`.
+- `onDisclose` fires only for a field that **passed its mask**. An empty value counts: that there is nothing is a fact about the row. A masked field is in neither entry's `fields`.
 - A row the answer holds twice is recorded once. A body that only computes on a row it loaded answers none, so it records none.
-- A row's history shows values as recorded, so each value it shows of a tagged field is disclosed, about whomever each version of the row names.
+- A row's history shows values as recorded, so each value it shows of a tagged field is disclosed.
 
 **Who.** `currentUser.copy` is the person who asked, also where a block runs as a service principal for them (`with currentUser = Janitor`). A read with nobody behind it (a reaction, a fold, the relay) records nothing. Under a tenancy an entry belongs to the tenant of the row it is about.
 
@@ -451,40 +450,41 @@ export function visitWire(visit: Visit, currentUser: User | null, served: Served
 | `served.shape` | the aggregate, projection or workflow the row belongs to |
 | `served.id` | the row's id, or its key |
 | `served.fields` | the names of the fields served; in `onDisclose`, of the disclosed ones |
-| `served.subjectType`, `served.subjectId` | whose data was disclosed, in `onDisclose` only |
 
 `command`, `currentUser`, `currentUser.copy` and `now()` read as in any observer. `onDisclose(phi, …)` fires only for fields carrying one of the listed tags.
 
 **Reach.** One declared on a context, or brought by a capability the context takes, reaches every shape the context serves: aggregates, projections and workflow instances. One on an aggregate reaches that aggregate's rows wherever they are served, a projection that joins it in another context included, and an abstract base hands its own to every concrete. The same observer reached both ways runs once. The built-in stores fire none, so reading the trail adds nothing to it. A row that sums up many (`group by`, `count()`) is no row of the shape and fires no `onRead`.
 
-**Whose data.** A disclosure names a person, not only a row. Each tagged field says whose data it is, `of <reference>` or `of this` ([`sensitive(...)`](03-domain-modeling.md#sensitive)): `Visit.notes` above could be about the patient or the doctor, so it says `of patient`.
+**The person.** An entry names the row, the fields and the reader, not whose data it is: "who saw this patient's data?" is answered through the patient's rows. After a row is deleted or moved to another person, the entry alone no longer says whose data was read. A model that needs the person in the record writes an `observe onDisclose` that stores it.
 
 Validation, besides the body rules above:
 
 - one member lists join points of a save or of a response, not both → `loom.observe-mixed-join-points`;
 - a tag list stands after `onDisclose` alone → `loom.observe-tags-misplaced`, and names declared tags → `loom.sensitive-tag-unknown`;
-- the body reads no `this`, field or `persisted`, and no subject outside `onDisclose` → `loom.observe-read-body`;
-- `of <field>` names an `X id` field of the same row → `loom.disclosure-subject-field`;
-- it leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row, its tenant or the person, nor in a workflow's instance whose `<W>Instance` record leaves out its key → `loom.disclosure-unnamed`.
+- the body reads no `this`, field or `persisted` → `loom.observe-read-body`;
+- a tagged field leaves in a row that can be named, so neither in a grouped projection nor as a value of its own in a handler's answer, `exposed(…)` or not, nor in a contained part answered without its aggregate when the part cannot name the row or its tenant, nor in a workflow's instance whose `<W>Instance` record leaves out its key → `loom.disclosure-unnamed`.
 
 A read of a dead letter discloses the tagged fields its event shows the caller; the letter itself is a row of the runtime, so it leaves no `read` entry.
 
-A part answered by itself, refused: `text` is about the visit's patient, and a `Finding` alone does not hold that reference.
+A part answered by itself is recorded as its aggregate's row, which it names. A part inside another part cannot, so it is refused by itself:
 
 ```ddd
 aggregate Visit is readAudited has crud {
-  patient: Patient id
-  entity Finding { text: string sensitive(phi) of patient mask unless currentUser.role == medic }
+  entity Finding {
+    text: string sensitive(phi) mask unless currentUser.role == medic
+    contains images: Image[]
+  }
+  entity Image { url: string }
   contains findings: Finding[]
 }
-query Findings { visit: Visit id }
-queryHandler Findings(q: Findings): FindingResponse[] {   // loom.disclosure-unnamed
+query Images { visit: Visit id }
+queryHandler Images(q: Images): ImageResponse[] {   // loom.disclosure-unnamed
   let v = Visit.get(q.visit)
-  return v.findings
+  return v.findings.first().images
 }
 ```
 
-Answer the `Visit`, or put the reference on the part (`about: Patient id`, `sensitive(phi) of about`). Every served row of a recorded aggregate is recorded. A part inside another part cannot name its aggregate, so on such an aggregate it is refused by itself whether or not it holds a `sensitive(…)` field: the read would go unrecorded. So is a row of a query-time projection that a hand-written handler builds, which does not say which source row it shows, and a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
+Answer the `Visit`. It is refused whether or not the part holds a `sensitive(…)` field: the read would go unrecorded. So is a row of a query-time projection that a hand-written handler builds, which does not say which source row it shows, and a part read `ignoring tenantOwned`, which cannot name the tenant whose trail the entry belongs in. Answer the aggregate.
 
 ## `appendOnly` — rows written once
 
@@ -634,7 +634,7 @@ Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — u
 | **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter !this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenant: <Registry> id unchecked` (`internal`) — the only field tenancy adds to a row, stored as `tenant_id` | `stamp onCreate { tenant := currentTenant }`, `filter this.tenant == currentTenant`; without a tenancy it is `loom.tenant-owned-without-tenancy` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
-| **`optimisticallyConcurrent`** | `rowVersion: int token = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
+| **`optimisticallyConcurrent`** | `token rowVersion: int = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
 
 Nothing retries a lost version race or a refused serializable commit inside a request: the client gets the error and decides. The language has no lock construct; concurrency control is the row-version check.
 

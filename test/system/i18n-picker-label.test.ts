@@ -20,7 +20,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   ui W { page New { route: "/new" title: "New" body: Stack { Text { "New order" }, CreateForm { A.createOrder } } } }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   ${designs
     .map(
       (d, i) =>

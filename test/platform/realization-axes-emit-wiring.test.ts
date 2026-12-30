@@ -41,7 +41,7 @@ system Sys {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 3000
   serves: none
   }

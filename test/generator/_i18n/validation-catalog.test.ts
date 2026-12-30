@@ -26,7 +26,7 @@ const wrap = (body: string) => `
     api CatApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Cat, kind: state, use: db }
-    deployable api { platform: node contexts: [Cat] dataSources: [st] serves: CatApi port: 8080 }
+    deployable api { platform: node contexts: [Cat] resources: [st] serves: CatApi port: 8080 }
   }
 `;
 

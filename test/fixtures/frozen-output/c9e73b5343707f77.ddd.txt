@@ -60,7 +60,7 @@ system WfPrimSys {
   deployable d {
     platform: java
     contexts: [Wallet]
-    dataSources: [walletState]
+    resources: [walletState]
     serves: WalletApi
     port: 4000
   }

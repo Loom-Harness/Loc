@@ -80,7 +80,7 @@ system FoldConcurrency {
   deployable d {
     platform: node
     contexts: [Shop]
-    dataSources: [state]
+    resources: [state]
     serves: ShopApi
     port: 4000
   }

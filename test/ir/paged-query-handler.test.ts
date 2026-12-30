@@ -34,7 +34,7 @@ system S {
   api A has routes(of: Sales) { route GET "/orders/projections/in_region" send Orders.ListInRegion }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  resources: [s]  serves: A  port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -121,7 +121,7 @@ system S {
   api A has routes(of: Sales) { route GET "/orders/via-retrieval" send Orders.ListViaRetrieval }
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg${layout} }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Orders]  resources: [s]  serves: A  port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `;

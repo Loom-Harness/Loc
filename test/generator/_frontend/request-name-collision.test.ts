@@ -69,7 +69,7 @@ ${FRONTENDS.map(
 `,
 ).join(
   "",
-)}  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Pub, port: 3000 }
+)}  deployable api { platform: node, contexts: [C], resources: [st], serves: Pub, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: W, port: 3001 }
   deployable webv { platform: web design: vuetify, targets: api, ui: WV, port: 3002 }
   deployable webs { platform: web design: shadcnSvelte, targets: api, ui: WS, port: 3003 }

@@ -36,7 +36,7 @@ system Bare {
   api BillingApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: Billing, kind: state, use: primary }
-  deployable d { platform: node  contexts: [Billing]  dataSources: [state]  serves: BillingApi  port: 4000 }
+  deployable d { platform: node  contexts: [Billing]  resources: [state]  serves: BillingApi  port: 4000 }
 }
 language Domain {
   term Bill { plural: Bills }

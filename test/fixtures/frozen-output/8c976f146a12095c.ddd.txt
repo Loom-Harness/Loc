@@ -20,7 +20,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource ordersState { for: Ordering, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [Ordering], dataSources: [ordersState], port: 8080, serves: none }
+  deployable api { platform: dotnet, contexts: [Ordering], resources: [ordersState], port: 8080, serves: none }
 }
 
 language Domain {

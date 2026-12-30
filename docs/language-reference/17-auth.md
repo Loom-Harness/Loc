@@ -39,7 +39,7 @@ system Helpdesk {
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
-        ssn: string sensitive(pii) of this internal
+        internal ssn: string sensitive(pii)
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -73,7 +73,7 @@ system Helpdesk {
   resource supportState { for: Support, kind: state, use: primary }
   api SupportApi has routes(of: Support)
 
-  deployable apiNode { platform: node contexts: [Support] dataSources: [supportState] serves: SupportApi port: 3000 auth: required tenant: user.tenantId }
+  deployable apiNode { platform: node contexts: [Support] resources: [supportState] serves: SupportApi port: 3000 auth: required tenant: user.tenantId }
   // … one deployable per backend in the real fixture
 }
 ```
@@ -266,7 +266,7 @@ A deployable signs its callers in with an identity provider, or it serves every 
 // inside `system Desk { … }`
 user { id: string  role: string  permissions: string[] }
 auth { provider: keycloak }
-deployable api { platform: node  contexts: [Tickets]  dataSources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
+deployable api { platform: node  contexts: [Tickets]  resources: [ticketState]  serves: DeskApi  port: 3000  auth: required }
 ```
 
 ```ts
@@ -728,7 +728,7 @@ if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.Categor
 
 With the entry, the registry's context also gets `published event <Registry>Founded { tenant, owner }`, and the registry's `create` takes an input-only `owner` e-mail, which the event carries (`sensitive(pii)` where the catalogue declares `pii`) and the row does not store. The founding listener below invites it.
 
-Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii) of this` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `invitedAt: datetime? managed = now()`, `status: HStatus managed = invited`, and:
+Into H: `user` (optional until the row is bound), `role`, `name` (`""` until bound), `email` (both `sensitive(pii)` and `mask unless P()`, or `mask unless false` with no `profileReaders`: nobody reads them), `managed invitedAt: datetime? = now()`, `managed status: HStatus = invited`, and:
 
 - `create(email, role)` — the invite. Gated by `currentUser.isSystem || currentUser.permissions.contains(M)`; its request carries only `email` and `role` (the bind writes `user` and `name`), it refuses (422, naming the field) a missing or blank value, or one without the shape of an e-mail address (the founding write, run as the system principal, takes the registry's `owner` as written), and, where the system has a `roles { }` catalogue, a role outside it, answers 409 when the tenant already holds an active row for the address or a pending one that has not expired (compared case-insensitively; expired, revoked, left and erased rows do not block; the answer says which, and that an open invite is revoked first), writes a row with no user and raises `HInvited { member, email, role }`, the hook an author sends mail from.
 - `operation changeRole(role)` and `operation revoke()` (status `revoked`) — the same gate, on an invited or active row; `changeRole` also refuses a role outside the catalogue (422 on `role`). `remove` is the aggregate's delete verb (`H.remove(h)`), so the operation is `revoke`.
@@ -871,7 +871,7 @@ system Shop {
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
   deployable api {
-    platform: node  contexts: [People]  dataSources: [state]  port: 3000
+    platform: node  contexts: [People]  resources: [state]  port: 3000
     auth: required  tenant: user.tenantId  serves: ShopApi
   }
 }
@@ -1332,7 +1332,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …) of <subject>` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. The clause also says whose data the field is, `of <reference>` or `of this` ([domain modeling](03-domain-modeling.md#sensitive)); leaving it out is `loom.sensitive-subject-missing`. A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. It does not say whose data the field is ([domain modeling](03-domain-modeling.md#sensitive)). A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 
@@ -1350,7 +1350,7 @@ subdomain Support {
   context Desk has handlers {
     aggregate Ticket is optimisticallyConcurrent {
       subject: string
-      ssn: string sensitive(pii) of this internal
+      internal ssn: string sensitive(pii)
     }
   }
 }

@@ -63,8 +63,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -95,8 +93,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -192,8 +188,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -224,8 +218,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -255,8 +247,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -328,8 +318,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -360,8 +348,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -432,8 +418,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Referral"
           }
@@ -546,8 +530,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -578,8 +560,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -619,8 +599,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -651,8 +629,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -787,35 +763,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "VisitCard"
-          },
-          {
-            "action": "Cards",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "medic"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
-              "name"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "VisitCard"
           },
@@ -841,15 +788,13 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 3,
+        "total": 2,
         "totalPages": 1
       }
     },
@@ -882,8 +827,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           }
@@ -923,8 +866,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           }
@@ -993,8 +934,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           }
@@ -1078,8 +1017,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           },
@@ -1105,8 +1042,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Patient"
           }
@@ -1202,8 +1137,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -1281,8 +1214,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -1308,8 +1239,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "VisitNotes"
           },
@@ -1335,8 +1264,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -1363,8 +1290,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -1549,8 +1474,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Admissions"
           }
@@ -1616,8 +1539,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Admissions"
           },
@@ -1643,8 +1564,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Admissions"
           }
@@ -1684,8 +1603,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Admissions"
           },
@@ -1711,8 +1628,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Admissions"
           }
@@ -1799,8 +1714,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -1828,8 +1741,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
@@ -1950,8 +1861,6 @@
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -1979,8 +1888,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -2001,40 +1908,12 @@
             "commandId": "<volatile:key>",
             "correlationId": "<volatile:key>",
             "fields": [
-              "notes"
-            ],
-            "id": "<volatile:key>",
-            "kind": "disclosure",
-            "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
-            "targetId": "<volatile:key>",
-            "targetType": "Visit"
-          },
-          {
-            "action": "GetVisitHistory",
-            "actor": {
-              "causedBy": null,
-              "homeTenant": null,
-              "id": "<volatile:key>",
-              "isSystem": false,
-              "operatingTenant": null,
-              "permissions": null,
-              "role": "auditor"
-            },
-            "after": null,
-            "at": "<timestamp>",
-            "before": null,
-            "commandId": "<volatile:key>",
-            "correlationId": "<volatile:key>",
-            "fields": [
+              "notes",
               "text"
             ],
             "id": "<volatile:key>",
             "kind": "disclosure",
             "operatingTenant": null,
-            "subjectId": "<volatile:key>",
-            "subjectType": "Patient",
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           },
@@ -2063,15 +1942,13 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Visit"
           }
         ],
         "page": 1,
         "pageSize": 20,
-        "total": 5,
+        "total": 4,
         "totalPages": 1
       }
     },

@@ -49,7 +49,7 @@ const MACRO = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -92,7 +92,7 @@ const EXPLICIT = `
     }
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -264,7 +264,7 @@ const A32 = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } }
@@ -400,7 +400,7 @@ describe("handlers + routes — crud aggregates and repository-less aggregates",
     ${opts.apiFirst ? "" : api}
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: node, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } term Item { plural: Items } }

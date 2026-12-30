@@ -38,7 +38,7 @@ system PyNest {
   deployable api {
     platform: python
     contexts: [Logistics]
-    dataSources: [logisticsState]
+    resources: [logisticsState]
     serves: LogisticsApi
     port: 8000
   }

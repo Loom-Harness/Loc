@@ -62,7 +62,7 @@ const SYSTEM = (frontend: string, design: string, body: string) =>
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }
@@ -584,7 +584,7 @@ describe("pack-chrome i18n — select placeholder", () => {
       }
       storage primary { type: postgres }
       resource st { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
       deployable web { platform: web targets: api ui: Web design: shadcn port: 3100 }
     }
   `);
@@ -687,7 +687,7 @@ const PAGED_TABLE = (frontend: string, design: string, extra = "") =>
     deployable api {
       platform: node
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: SalesApi
       port: 3000
     }
@@ -785,7 +785,7 @@ describe("pack-chrome i18n — per-column control ARIA", () => {
       deployable api {
         platform: node
         contexts: [Sales]
-        dataSources: [salesState]
+        resources: [salesState]
         serves: SalesApi
         port: 3000
       }

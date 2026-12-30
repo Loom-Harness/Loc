@@ -20,7 +20,7 @@ system DocumentUpdateStamp {
   deployable d {
     platform: __PLATFORM__
     contexts: [Cms]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

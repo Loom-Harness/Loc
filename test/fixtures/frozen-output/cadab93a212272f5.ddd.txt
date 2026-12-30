@@ -30,7 +30,7 @@ system VoCrossContext {
     platform: elixir
     design: coreComponents
     contexts: [Directory, Billing]
-    dataSources: [directoryState, billingState]
+    resources: [directoryState, billingState]
     serves: CommerceApi
     port: 4000
   }

@@ -20,7 +20,7 @@ system Blog {
     platform: elixir
     design: coreComponents
     contexts: [Content]
-    dataSources: [contentState]
+    resources: [contentState]
     serves: ContentApi
     port: 4000
   }

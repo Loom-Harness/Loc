@@ -7,13 +7,13 @@
 // swept up three idioms that already work on every backend, measured on `main`
 // before the narrowing:
 //
-//   placedAt: datetime managed     node `new Date()`, python `datetime.now()`
-//   loginCount: int managed        node `0`, python `0`, java/dotnet primitive 0
-//   adminNotes: string internal    node `""`, python `""`
+//   managed placedAt: datetime     node `new Date()`, python `datetime.now()`
+//   managed loginCount: int        node `0`, python `0`, java/dotnet primitive 0
+//   internal adminNotes: string    node `""`, python `""`
 //
 // and it refused them alongside the one shape that genuinely has no value:
 //
-//   total: money managed           node `total: null` into a non-nullable Decimal
+//   managed total: money           node `total: null` into a non-nullable Decimal
 //
 // So the acceptance half below is not padding — it is the half that says the
 // gate did not become a ban on `managed`.
@@ -44,7 +44,7 @@ system Acct {
   api A has routes(of: S)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }`;
 
 async function refusedFields(field: string): Promise<string[]> {
@@ -84,11 +84,11 @@ describe("the server-init seed table", () => {
 describe("loom.unconstructible-server-field", () => {
   describe("REFUSED — the type has no absent value", () => {
     it.each([
-      ["a managed money", "total: money managed"],
-      ["an internal money", "total: money internal"],
-      ["a managed value object", "price: Cost managed"],
-      ["a managed enum", "tier: Tier managed"],
-      ["a managed guid", "token: guid managed"],
+      ["a managed money", "managed total: money"],
+      ["an internal money", "internal total: money"],
+      ["a managed value object", "managed price: Cost"],
+      ["a managed enum", "managed tier: Tier"],
+      ["a managed guid", "managed token: guid"],
     ] as const)("%s", async (_label, field) => {
       expect(await refusedFields(field)).toHaveLength(1);
     });
@@ -96,14 +96,14 @@ describe("loom.unconstructible-server-field", () => {
 
   describe("ACCEPTED — the type has one, or the model supplies one", () => {
     it.each([
-      ["a managed datetime (the placement-stamp idiom)", "placedAt: datetime managed"],
-      ["a managed int counter", "loginCount: int managed"],
-      ["an internal string", "adminNotes: string internal"],
-      ["a managed decimal", "score: decimal managed"],
-      ["a managed bool", "flagged: bool managed"],
-      ["a managed collection", "tags: string[] managed"],
-      ["a managed money WITH a default", 'total: money managed = money("0.00")'],
-      ["an optional managed money", "total: money? managed"],
+      ["a managed datetime (the placement-stamp idiom)", "managed placedAt: datetime"],
+      ["a managed int counter", "managed loginCount: int"],
+      ["an internal string", "internal adminNotes: string"],
+      ["a managed decimal", "managed score: decimal"],
+      ["a managed bool", "managed flagged: bool"],
+      ["a managed collection", "managed tags: string[]"],
+      ["a managed money WITH a default", 'managed total: money = money("0.00")'],
+      ["an optional managed money", "managed total: money?"],
     ] as const)("%s", async (_label, field) => {
       expect(await refusedFields(field)).toEqual([]);
     });
@@ -111,7 +111,7 @@ describe("loom.unconstructible-server-field", () => {
     it("a managed money written by a stamp onCreate", async () => {
       expect(
         await refusedFields(
-          'total: money managed\n        stamp onCreate { total := money("0.00") }',
+          'managed total: money\n        stamp onCreate { total := money("0.00") }',
         ),
       ).toEqual([]);
     });

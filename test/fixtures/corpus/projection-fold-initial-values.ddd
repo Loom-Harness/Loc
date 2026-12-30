@@ -48,7 +48,7 @@ system FoldInitialValuesSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Reading]
-    dataSources: [readingState]
+    resources: [readingState]
     serves: ReadingApi
     port: 4000
   }

@@ -1,0 +1,21 @@
+# Acme — resource routing
+
+Derived view of how `resource` declarations route domain contexts to physical storage.
+Authoritative source is the `.ddd` model; the validators (`src/ir/validate/validate.ts` +
+`src/language/validators/resource.ts`) enforce the rules — this is the at-a-glance picture.
+
+## Per deployable
+
+### api — `platform: dotnet`
+
+| Context | Kind | Resource | Storage | Storage type | Schema |
+| --- | --- | --- | --- | --- | --- |
+| Customers | state | customersState | primarySql | postgres | customers _(default)_ |
+| Orders | state | ordersState | primarySql | postgres | orders _(default)_ |
+| Products | state | productsState | primarySql | postgres | products _(default)_ |
+
+## Per storage
+
+| Storage | Type | Used by |
+| --- | --- | --- |
+| primarySql | postgres | api → Products (state); api → Orders (state); api → Customers (state) |

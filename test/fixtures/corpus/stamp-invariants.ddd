@@ -16,9 +16,9 @@ system StampInvariants {
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
         hours: int
-        desk: string managed
-        openedAt: datetime managed
-        dueAt: datetime managed
+        managed desk: string
+        managed openedAt: datetime
+        managed dueAt: datetime
         function allowed(): int = hours * 2
         derived runsOut: datetime = dueAt
         stamp onCreate {
@@ -38,7 +38,7 @@ system StampInvariants {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: DeskApi
     port: 4000
     auth: required

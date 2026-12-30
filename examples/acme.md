@@ -181,7 +181,7 @@ resource customersState { for: Customers, kind: state, use: primarySql }
 deployable api {
     platform: dotnet
     contexts: [Products, Orders, Customers]
-    dataSources: [productsState, ordersState, customersState]
+    resources: [productsState, ordersState, customersState]
     serves: [CatalogApi, SalesApi, CustomerMgmtApi]
     port: 8080
 }
@@ -189,7 +189,7 @@ deployable api {
 deployable catalogWeb {
     platform: node
     contexts: [Products, Customers]
-    dataSources: [productsState, customersState]
+    resources: [productsState, customersState]
     serves: [CatalogApi, CustomerMgmtApi]
     port: 3000
 }
@@ -197,7 +197,7 @@ deployable catalogWeb {
 deployable catalogApi {
     platform: dotnet
     contexts: [Products, Customers]
-    dataSources: [productsState, customersState]
+    resources: [productsState, customersState]
     serves: [CatalogApi, CustomerMgmtApi]
     port: 8081
 }

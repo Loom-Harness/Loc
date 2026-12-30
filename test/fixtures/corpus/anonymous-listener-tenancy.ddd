@@ -57,7 +57,7 @@ system AnonymousListenerTenancy {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Bookings]
-    dataSources: [directoryState, bookingState]
+    resources: [directoryState, bookingState]
     serves: DeskApi
     port: 4000
     auth: required

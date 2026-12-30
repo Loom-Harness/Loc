@@ -46,7 +46,7 @@ system Sales {
     platform: elixir
     design: coreComponents
     contexts: [Orders]
-    dataSources: [ordersLog]
+    resources: [ordersLog]
     serves: SalesApi
     port: 4000
   }

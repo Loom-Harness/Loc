@@ -72,7 +72,7 @@ system PolicyReadBeforeWrite {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Direct, Scaffolded]
-    dataSources: [directoryState, directState, handledState]
+    resources: [directoryState, directState, handledState]
     serves: [DirectApi, HandledApi]
     port: 4000
     auth: required

@@ -81,7 +81,7 @@ system Ticker {
   storage pg { type: postgres }
   resource clockState { for: Clock, kind: state, use: pg }
   api A has routes(of: Ops)
-  deployable d { platform: ${platformSource(platform)}, contexts: [Clock], dataSources: [clockState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Clock], resources: [clockState], serves: A, port: 4000 }
   timerSource sweep { for: SweepTick, every: 2s }
 }
 `;

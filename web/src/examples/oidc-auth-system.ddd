@@ -51,7 +51,7 @@ system Desk {
     context Notes has handlers, multitenancy {
       aggregate Note is optimisticallyConcurrent has crud {
         body: string check noteBodyIsRequired: body.trim().length > 0
-        open: bool immutable
+        immutable open: bool
 
         operation close() requires currentUser.permissions.contains(permissions.closeNotes) {
           open := false
@@ -72,7 +72,7 @@ system Desk {
     platform: node
     contexts: [Directory, Notes]
     serves: DeskApi
-    dataSources: [directoryState, noteState]
+    resources: [directoryState, noteState]
     port: 3000
     auth: required
     tenant: user.tenantId

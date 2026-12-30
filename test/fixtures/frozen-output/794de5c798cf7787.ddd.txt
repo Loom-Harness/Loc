@@ -40,7 +40,7 @@ system PD {
     platform: elixir
     design: coreComponents
     contexts: [Main, Registry]
-    dataSources: [mainState, registryState]
+    resources: [mainState, registryState]
     serves: MainApi
     port: 4000
     auth: required

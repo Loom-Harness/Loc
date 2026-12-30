@@ -16,6 +16,6 @@ system S {
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
   resource b { for: B, kind: state, use: pg }
-  deployable da { platform: node, contexts: [A], dataSources: [a], port: 3000, auth: required, tenant: user.tenantId, serves: none }
-  deployable db { platform: node, contexts: [B], dataSources: [b], port: 3001, auth: required, tenant: user.tenantId, serves: none }
+  deployable da { platform: node, contexts: [A], resources: [a], port: 3000, auth: required, tenant: user.tenantId, serves: none }
+  deployable db { platform: node, contexts: [B], resources: [b], port: 3001, auth: required, tenant: user.tenantId, serves: none }
 }

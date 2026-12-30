@@ -40,7 +40,7 @@ const SRC = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+    deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000   serves: none
 }
   }
 `;
@@ -123,7 +123,7 @@ const PROJ_SRC = `
     }}
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: node  contexts: [C]  dataSources: [cState]  port: 3000   serves: none
+    deployable api { platform: node  contexts: [C]  resources: [cState]  port: 3000   serves: none
 }
   }
 `;

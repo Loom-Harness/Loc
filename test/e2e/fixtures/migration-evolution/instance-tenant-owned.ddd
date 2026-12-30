@@ -24,7 +24,7 @@ system Instances {
   deployable d {
     platform: node
     contexts: [Orgs, Work]
-    dataSources: [orgState, workState, workLog]
+    resources: [orgState, workState, workLog]
     serves: none
     port: 4000
     auth: required

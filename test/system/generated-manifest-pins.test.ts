@@ -173,7 +173,7 @@ system PackPins {
   ui Admin has pages(of: [SalesApi]), home { }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable app { platform: elixir  design: ${design}  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  ui: Admin { SalesApi: app }  port: 4000 }
+  deployable app { platform: elixir  design: ${design}  contexts: [Sales]  resources: [salesState]  serves: SalesApi  ui: Admin { SalesApi: app }  port: 4000 }
 }`
     : `
 system PackPins {
@@ -186,7 +186,7 @@ system PackPins {
   ui WebApp {
     page Home { route: "/"  body: Heading { "Hi", level: 1 } }
   }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [salesState]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [salesState]  serves: SalesApi  port: 3000 }
   deployable web { platform: ${platform}  design: ${design}  targets: api  ui: WebApp  port: 3001 }
 }`;
 

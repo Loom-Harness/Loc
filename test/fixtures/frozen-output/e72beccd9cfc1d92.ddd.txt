@@ -34,7 +34,7 @@ system Bank {
     platform: elixir
     design: coreComponents
     contexts: [Ledger]
-    dataSources: [st, ev]
+    resources: [st, ev]
     serves: LedgerApi
     port: 4000
   }

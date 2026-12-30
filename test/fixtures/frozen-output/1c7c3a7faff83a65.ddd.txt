@@ -38,7 +38,7 @@ system S {
   api BillingApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Billing, kind: state, use: db }
-  deployable api { platform: python contexts: [Billing] dataSources: [st] serves: BillingApi port: 8080 }
+  deployable api { platform: python contexts: [Billing] resources: [st] serves: BillingApi port: 8080 }
 }
 
 language Domain {

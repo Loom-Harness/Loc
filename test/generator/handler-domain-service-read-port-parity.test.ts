@@ -99,7 +99,7 @@ system RP {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 
 language Domain { term Account { plural: Accounts } term Ledger { plural: Ledgers } }

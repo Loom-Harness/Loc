@@ -142,7 +142,7 @@ system MatchEnumValue {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desk]
-    dataSources: [deskState]
+    resources: [deskState]
     serves: SupportApi
     port: 4000
   }

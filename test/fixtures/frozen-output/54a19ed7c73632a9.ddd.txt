@@ -44,7 +44,7 @@ system ErrorCodes {
   deployable d {
     platform: python
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

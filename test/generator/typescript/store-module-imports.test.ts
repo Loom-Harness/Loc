@@ -141,7 +141,7 @@ system Acme {
   resource state { for: Orders, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   deployable salesApi {
-    platform: node  contexts: [Orders]  dataSources: [state]  channels: [lifecycleBus]
+    platform: node  contexts: [Orders]  resources: [state]  channels: [lifecycleBus]
     port: 3000  auth: required  serves: none
   }
 }

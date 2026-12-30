@@ -36,16 +36,16 @@ type Backend = "node" | "dotnet" | "python" | "java" | "elixir";
  *  traced over its own generation of the same model. */
 const DEPLOYABLE: Record<Backend, string> = {
   // …and a React app on it, whose pages a macro writes.
-  node: `deployable honoApi { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
+  node: `deployable honoApi { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }
   ui SalesUi has pages(of: [SalesApi]), home { }
   deployable web { platform: web design: shadcn targets: honoApi ui: SalesUi { SalesApi: honoApi } port: 3001 }`,
   dotnet:
-    "deployable dotnetApi { platform: dotnet contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }",
+    "deployable dotnetApi { platform: dotnet contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }",
   python:
-    "deployable pythonApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }",
-  java: "deployable javaApi { platform: java contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8081 }",
+    "deployable pythonApi { platform: python contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8000 }",
+  java: "deployable javaApi { platform: java contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8081 }",
   elixir:
-    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] port: 4000 serves: SalesApi }",
+    "deployable phoenixApi { platform: elixir design: coreComponents contexts: [Orders] resources: [ordersState] port: 4000 serves: SalesApi }",
 };
 
 const sourceOn = (platform: Backend): string => asRoot(`${HEAD}\n  ${DEPLOYABLE[platform]}\n}\n`);

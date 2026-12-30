@@ -53,7 +53,7 @@ system TenantLinksSharing {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orgs, Directory]
-    dataSources: [orgsState, directoryState]
+    resources: [orgsState, directoryState]
     serves: OpsApi
     port: 4000
     auth: required

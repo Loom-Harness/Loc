@@ -30,7 +30,7 @@ system Shop {
       }
     }
   }
-  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable api1 { platform: node contexts: [C] resources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App { A: api1 } port: 3006 }
 }
 `;

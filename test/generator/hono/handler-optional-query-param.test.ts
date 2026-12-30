@@ -25,7 +25,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
+  deployable api { platform: node, contexts: [Shop], resources: [st], serves: A, port: 3000 }
 }
 `;
 

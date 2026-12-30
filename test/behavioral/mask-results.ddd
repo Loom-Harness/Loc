@@ -40,7 +40,7 @@ system MaskResults {
   deployable api {
     platform: node
     contexts: [Catalog]
-    dataSources: [state]
+    resources: [state]
     serves: CatalogApi
     port: 3000
     auth: required

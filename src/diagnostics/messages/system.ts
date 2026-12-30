@@ -1,4 +1,4 @@
-// The `system` family of the diagnostic-message catalog: system topology: platforms, deployables, apis, subdomains, resources, datasources and config.
+// The `system` family of the diagnostic-message catalog: system topology: platforms, deployables, apis, subdomains, resources and config.
 //
 // A code lives in the family that owns its first segment (`loom.<segment>-…`),
 // listed in `segments` below; `../messages.ts` merges every family into
@@ -21,7 +21,6 @@ export const segments = [
   "contract",
   "resource",
   "queue",
-  "datasource",
   "storage",
   "capability",
   "cache",
@@ -172,7 +171,7 @@ export const messages = {
     resource: unknown;
     cachedBy: unknown;
   }) =>
-    `deployable '${p.deployable}' hosts context '${p.context}' on the database cache resource '${p.resource}' is filled from, but does not list '${p.resource}': its writes would evict nothing, so '${p.cachedBy}' would serve the old answer until the ttl expires.  Add '${p.resource}' to its \`dataSources\` (it then evicts on every write).`,
+    `deployable '${p.deployable}' hosts context '${p.context}' on the database cache resource '${p.resource}' is filled from, but does not list '${p.resource}': its writes would evict nothing, so '${p.cachedBy}' would serve the old answer until the ttl expires.  Add '${p.resource}' to its \`resources\` (it then evicts on every write).`,
   "loom.cache-in-memory-shared": (p: { resource: unknown; deployables: unknown }) =>
     `cache resource '${p.resource}' uses an \`inMemory\` storage and is listed by '${p.deployables}': each process keeps its own map, so a write in one evicts nothing in the others.  Use a \`redis\` storage for a cache more than one deployable lists.`,
   "loom.api-call-principal-unsupported#reactor": (p: {
@@ -196,8 +195,8 @@ export const messages = {
     `'auth: required', but '${p.name}' authenticates no one, so it has no caller credential ` +
     `to forward and every call would answer 401.  Add 'auth: required' to '${p.name}', or drop ` +
     `it on '${p.server}'.  A service credential for such callers is not supported yet.`,
-  // src/language/validators/datasource.ts
-  // --- the M-T9.56 drain of `datasource.ts` -------------------------------
+  // src/language/validators/resource.ts
+  // --- the M-T9.56 drain of `resource.ts` -------------------------------
   // Three codes for nine sites, because there are three RULES: the kind must
   // suit the storage, a knob must suit the kind, and a knob must suit the
   // storage.  The `#slug`s name which knob, so a reader still gets the exact
@@ -279,31 +278,31 @@ export const messages = {
     available: unknown;
   }) =>
     `Platform '${p.raw}' on deployable '${p.name}' — no version '${p.version}' of backend '${p.family}'. Available: ${p.available}.`,
-  "loom.datasource-context-unlisted": (p: { name: unknown; dsName: unknown; ctxName: unknown }) =>
+  "loom.resource-context-unlisted": (p: { name: unknown; dsName: unknown; ctxName: unknown }) =>
     `Deployable '${p.name}' lists resource '${p.dsName}' whose 'for: ${p.ctxName}' is not in 'contexts:'. Add ${p.ctxName} to 'contexts:' or remove the resource.`,
-  "loom.datasource-duplicate": (p: {
+  "loom.resource-duplicate": (p: {
     name: unknown;
     ctxName: unknown;
     kind: unknown;
     prior: unknown;
     dsName: unknown;
   }) =>
-    `Deployable '${p.name}' has two dataSources for (${p.ctxName}, kind: ${p.kind}): '${p.prior}' and '${p.dsName}'. Pick exactly one per (context, kind).`,
-  "loom.datasource-multiple-storages": (p: {
+    `Deployable '${p.name}' lists two resources for (${p.ctxName}, kind: ${p.kind}): '${p.prior}' and '${p.dsName}'. Pick exactly one per (context, kind).`,
+  "loom.resource-multiple-storages": (p: {
     name: unknown;
     type: unknown;
     storages: unknown;
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} to ${p.storages} — two '${p.type}' storages. A deployable has one '${p.type}' connection, so the second storage would be ignored. Bind every state, snapshot and eventLog resource of '${p.name}' to one '${p.type}' storage, or move the contexts that need another one to their own deployable.`,
-  "loom.datasource-multiple-storages#context": (p: {
+  "loom.resource-multiple-storages#context": (p: {
     name: unknown;
     context: unknown;
     storages: unknown;
     resources: unknown;
   }) =>
     `Deployable '${p.name}' binds ${p.resources} of context '${p.context}' to ${p.storages}.  A context lives in one database: its state, snapshot and eventLog tables are in its one migration chain.  Bind every database resource of '${p.context}' to one storage.`,
-  "loom.datasource-several-databases-unsupported": (p: {
+  "loom.resource-several-databases-unsupported": (p: {
     owner: unknown;
     record: unknown;
     database: unknown;
@@ -379,7 +378,7 @@ export const messages = {
     `Deployable '${p.name}' lists channelSource '${p.csName}', but it neither hosts the ` +
     `context of channel '${p.channelName}' nor listens to any event it carries (${p.carries}), ` +
     `and no ui it serves listens to that channel. Remove it from \`channels:\`.`,
-  "loom.datasource-binding-missing": (p: {
+  "loom.resource-binding-missing": (p: {
     name: unknown;
     ctxName: unknown;
     aggName: unknown;
@@ -390,18 +389,12 @@ export const messages = {
   }) =>
     `Deployable '${p.name}' hosts aggregate '${p.ctxName}.${p.aggName}' ` +
     `(persistedAs: ${p.persistedAs}, ` +
-    `needs dataSource kind: ${p.kind}) but lists no matching dataSource. ` +
+    `needs a resource of kind: ${p.kind}) but lists none. ` +
     `Declare ` +
-    // The DECLARATION keyword is `resource`; `dataSource` is only the name of
-    // the deployable's `dataSources:` clause.  This read `dataSource`, so a
-    // reader who pasted the suggested line verbatim got a parse error
-    // ("Expecting token of type '}' but found `dataSource`") — the one thing a
-    // fix-it message must never do.  Its sibling `loom.datasource-unused` has
-    // always said "resource".
     `\`resource ${p.ctxName2}${p.kind2} ` +
     `{ for: ${p.ctxName}, kind: ${p.kind}, use: <storage> }\` ` +
-    `and add it to '${p.name}'\`s 'dataSources:' list.`,
-  "loom.datasource-unused": (p: {
+    `and add it to '${p.name}'\`s 'resources:' list.`,
+  "loom.resource-unused": (p: {
     name: unknown;
     dsName: unknown;
     kind: unknown;
@@ -508,8 +501,8 @@ export const messages = {
     `ahead of the read (a workflow's \`on(…)\` reactor has no caller to check). Move the read into a handler.`,
   "loom.resource-op-unlisted": (p: { name: unknown; source: unknown; resource: unknown }) =>
     `'${p.source}' uses resource '${p.resource}', which deployable '${p.name}' hosts it without: ` +
-    `'${p.resource}' is not in its 'dataSources:' list, so '${p.name}' has no connection to it.  ` +
-    `Add '${p.resource}' to the 'dataSources:' of '${p.name}'.`,
+    `'${p.resource}' is not in its 'resources:' list, so '${p.name}' has no connection to it.  ` +
+    `Add '${p.resource}' to the 'resources:' of '${p.name}'.`,
   "loom.resource-op-outside-workflow": (p: {
     location: unknown;
     resourceName: unknown;

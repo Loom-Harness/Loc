@@ -38,7 +38,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
+  deployable api { platform: dotnet, contexts: [Shop], resources: [st], serves: A, port: 8081, auth: required }
 }
 
 language Domain { term Order { plural: Orders } }
@@ -73,7 +73,7 @@ system TS {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account is optimisticallyConcurrent {
-        tenantId: string internal
+        internal tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
@@ -82,7 +82,7 @@ system TS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Ledger, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
+  deployable api { platform: dotnet, contexts: [Ledger], resources: [st], serves: A, port: 8081, auth: required }
 }
 
 language Domain { term Account { plural: Accounts } }
@@ -128,7 +128,7 @@ system PS {
   storage primary { type: postgres }
   resource so { for: Orgs, kind: state, use: primary }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api { platform: dotnet, contexts: [Orgs, Shop], dataSources: [so, st], auth: required, tenant: user.tenantId, port: 8081, serves: none
+  deployable api { platform: dotnet, contexts: [Orgs, Shop], resources: [so, st], auth: required, tenant: user.tenantId, port: 8081, serves: none
 }
 }
 

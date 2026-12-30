@@ -44,14 +44,14 @@ const READER = "policy MemberProfileReader(): bool = currentUser.email != null";
 const HAND = `
       ${READER}
       enum MemberStatus { invited active left revoked erased }
-      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii) of member  role: string }
+      published event MemberInvited is tenantOwned { member: Member id  email: string sensitive(pii)  role: string }
       aggregate Member is tenantOwned {
         user: string?
         role: string
-        name: string sensitive(pii) of this = "" mask unless MemberProfileReader()
-        email: string? sensitive(pii) of this mask unless MemberProfileReader()
-        invitedAt: datetime? managed = now()
-        status: MemberStatus managed = MemberStatus.invited
+        name: string sensitive(pii) = "" mask unless MemberProfileReader()
+        email: string? sensitive(pii) mask unless MemberProfileReader()
+        managed invitedAt: datetime? = now()
+        managed status: MemberStatus = MemberStatus.invited
         stamp onCreate { invitedAt := now() }
         create(email: string?, role: string) requires currentUser.isSystem || currentUser.permissions.contains(membersManage) {
           precondition emailMustBeGiven: email != null && email.matches("\\\\S")
@@ -163,7 +163,7 @@ describe("`membership using` — the `tenantMembership` macro", () => {
     // `tenant` is on the wire; by hand it stays `internal`.
     hand.set(
       "Aggregate Member",
-      hand.get("Aggregate Member")!.replace("unchecked internal", "unchecked managed"),
+      hand.get("Aggregate Member")!.replace("internal tenant", "managed tenant"),
     );
     // The tenancy block, not this macro, writes the founding (`OrgFounded` and
     // the registry create's `owner`) and the registry's search once a
@@ -354,7 +354,7 @@ system Mem {
   api MemApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
-  deployable d { platform: node  contexts: [People]  dataSources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [People]  resources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
 }`;
 
 describe("`membership using` under denyByDefault", () => {

@@ -84,7 +84,7 @@ describe("React `toast()` effect", () => {
           }
           page P { route: "/p" body: Stack { Heading { "x", level: 1 } } }
         }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cState], serves: DemoApi, port: 3000 }
         deployable web { platform: web design: mantine, targets: api, ui: Web, port: 3001 }
       }
     `),

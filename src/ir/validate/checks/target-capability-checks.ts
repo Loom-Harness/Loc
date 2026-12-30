@@ -185,7 +185,7 @@ function payloadSuccessArm(t: TypeIR | undefined, aggName: string): string | und
   )?.name;
 }
 
-/** The `resource` bindings of a context that `d` lists in `dataSources:` and
+/** The `resource` bindings of a context that `d` lists in `resources:` and
  *  whose kind and storage type satisfy `pick`, as uses: a backend is refused
  *  only for what it wires.  `what` names the resource and the thing it binds. */
 function resourceUses(

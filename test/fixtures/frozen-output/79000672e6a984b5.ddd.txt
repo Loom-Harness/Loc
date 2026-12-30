@@ -58,7 +58,7 @@ system PrefixFilter {
   deployable d {
     platform: python
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }

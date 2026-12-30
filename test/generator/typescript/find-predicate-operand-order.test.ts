@@ -43,7 +43,7 @@ const system = (body: string, persistence: string) => `
     deployable api {
       platform: node { persistence: ${persistence} }
       contexts: [C]
-      dataSources: [s1]
+      resources: [s1]
       serves: A
       port: 3000
       auth: required

@@ -17,7 +17,7 @@ system SC {
   deployable scApi {
     platform: java
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

@@ -38,7 +38,7 @@ system ScaffoldHandlersConcurrency {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Notes]
-    dataSources: [notesState]
+    resources: [notesState]
     serves: NotesApi
     port: 4000
   }

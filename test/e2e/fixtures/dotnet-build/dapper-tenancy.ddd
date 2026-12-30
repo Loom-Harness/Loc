@@ -49,7 +49,7 @@ system DapperTenant {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 8080
     auth: required

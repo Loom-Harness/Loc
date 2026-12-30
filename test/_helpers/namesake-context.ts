@@ -111,7 +111,7 @@ export function withHostedNamesakes(source: string, at: NamesakesAt): string | u
     at,
   )
     .replace(/\bcontexts:\s*(\[[^\]]*\]|\w+)/, listed("contexts", "Zaa"))
-    .replace(/\bdataSources:\s*(\[[^\]]*\]|\w+)/, listed("dataSources", "zaaState, zaaLog"));
+    .replace(/\bresources:\s*(\[[^\]]*\]|\w+)/, listed("resources", "zaaState, zaaLog"));
   const first = /^ *deployable\s+\w+\s*\{/m.exec(blank(hosted));
   if (!first) return undefined;
   const resources = `  resource zaaState { for: Zaa, kind: state, use: ${storage} }\n  resource zaaLog { for: Zaa, kind: eventLog, use: ${storage} }\n`;

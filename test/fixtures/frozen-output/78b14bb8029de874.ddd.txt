@@ -25,7 +25,7 @@ system Shop {
   deployable shopApi {
     platform: java
     contexts: [Rules]
-    dataSources: [rulesState]
+    resources: [rulesState]
     serves: RulesApi
     port: 8081
   }

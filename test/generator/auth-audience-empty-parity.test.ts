@@ -36,7 +36,7 @@ const SRC = (platform: string, audience: string) => `system S {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     port: 4000
     auth: required
   serves: none

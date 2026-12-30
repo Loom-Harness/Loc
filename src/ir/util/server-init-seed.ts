@@ -10,14 +10,14 @@
 // created.
 //
 // MEASURED, not assumed.  On `main`, the same model
-// (`loginCount: int managed`, `adminNotes: string internal`,
-// `total: money managed`) emitted:
+// (`managed loginCount: int`, `internal adminNotes: string`,
+// `managed total: money`) emitted:
 //
 //   | field                      | node          | python          | java / dotnet    |
 //   |----------------------------|---------------|-----------------|------------------|
-//   | `loginCount: int managed`  | `0`           | `0`             | unassigned → 0   |
-//   | `adminNotes: string internal` | `""`       | `""`            | unassigned → NULL|
-//   | `total: money managed`     | `null` into a non-nullable `Decimal`       |     |
+//   | `managed loginCount: int`  | `0`           | `0`             | unassigned → 0   |
+//   | `internal adminNotes: string` | `""`       | `""`            | unassigned → NULL|
+//   | `managed total: money`     | `null` into a non-nullable `Decimal`       |     |
 //
 // Two different failures hide in that table.  The `money` row is the real
 // unconstructible one — there is no zero for a `Decimal`, so `null` goes into a
@@ -49,7 +49,7 @@ export type ServerInitSeed = "now" | "zero" | "false" | "empty-string" | "empty-
 export function serverInitSeed(t: TypeIR): ServerInitSeed | null {
   const base = t.kind === "optional" ? t.inner : t;
   // An absent collection is the empty collection — every backend already lands
-  // `[]` there, and `party: Pokemon id[] managed` built up by later operations
+  // `[]` there, and `managed party: Pokemon id[]` built up by later operations
   // is ordinary modelling.
   if (base.kind === "array") return "empty-collection";
   if (base.kind !== "primitive") return null;

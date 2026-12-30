@@ -66,7 +66,7 @@ const ROW_MODAL_SYSTEM = bindUiApis(`
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     deployable api {
-      platform: node, contexts: [Sales], dataSources: [salesState],
+      platform: node, contexts: [Sales], resources: [salesState],
       serves: SalesApi, port: 4400
     }
     deployable web { platform: web design: shadcn, targets: api, ui: Web }
@@ -135,7 +135,7 @@ describe("the sibling shape that MUST keep working — a single-record data bind
       storage primary { type: postgres }
       resource salesState { for: Sales, kind: state, use: primary }
       deployable api {
-        platform: node, contexts: [Sales], dataSources: [salesState],
+        platform: node, contexts: [Sales], resources: [salesState],
         serves: SalesApi, port: 4401
       }
       deployable web { platform: web design: shadcn, targets: api, ui: Web { SalesApi: api } }

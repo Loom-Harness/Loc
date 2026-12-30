@@ -90,7 +90,7 @@ system Gw {
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
   api CatalogApi has routes(of: Catalog)
-  deployable admin { platform: node contexts: [Catalog] serves: CatalogApi dataSources: [catalogState] port: 3000 }
+  deployable admin { platform: node contexts: [Catalog] serves: CatalogApi resources: [catalogState] port: 3000 }
   deployable back { platform: web design: shadcn targets: admin ui: Back { CatalogApi: admin } port: 3001 }
   deployable shop { platform: web design: vuetify targets: admin ui: Shop port: 3002 }
   deployable kiosk { platform: web design: shadcnSvelte targets: admin ui: Kiosk port: 3003 }

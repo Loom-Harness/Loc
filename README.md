@@ -162,7 +162,7 @@ system Acme {
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
   api SalesApi has routes(of: Sales)
   api CatalogApi has routes(of: Catalog)
-  deployable api { platform: node, contexts: [Orders, Products], dataSources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
+  deployable api { platform: node, contexts: [Orders, Products], resources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
   ui WebApp has pages(of: [SalesApi, CatalogApi]), home { }
 

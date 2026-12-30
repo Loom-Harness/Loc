@@ -53,7 +53,7 @@ const denySystem = (platform: string) => `
     deployable d {
       platform: ${platformSource(platform)}
       contexts: [C]
-      dataSources: [shapesState, shapesLog]
+      resources: [shapesState, shapesLog]
       serves: ShapesApi
       port: 4000
       auth: required tenant: user.tenantId

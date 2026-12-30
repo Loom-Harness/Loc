@@ -33,7 +33,7 @@ system S {
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], resources: [st], serves: DeskApi, port: 3000 }
 }
 language Domain { term Ticket { plural: Tickets } term Survey { plural: Surveys } term Poll { plural: Polls } }
 `;
@@ -98,7 +98,7 @@ system S {
   api DeskApi has routes(of: Core)
   storage primary { type: postgres }
   resource st { for: Desk, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], dataSources: [st], serves: DeskApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Desk], resources: [st], serves: DeskApi, port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
 `;

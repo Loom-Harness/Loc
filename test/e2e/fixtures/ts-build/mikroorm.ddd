@@ -57,7 +57,7 @@ system MikroNode {
   deployable api {
     platform: node { persistence: mikroorm }
     contexts: [Orders]
-    dataSources: [ordersState, ordersFiles]
+    resources: [ordersState, ordersFiles]
     serves: OrdersApi
     port: 8080
   }

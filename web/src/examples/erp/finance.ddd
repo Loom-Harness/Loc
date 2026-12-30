@@ -52,7 +52,7 @@ subdomain Finance {
       invoiceRef: string check invoiceIsRequired: invoiceRef.trim().length > 0
       amount: money check paymentAmountMustBePositive: amount > 0
       method: PaymentMethod
-      receivedAt: datetime managed
+      managed receivedAt: datetime
       derived display: string = invoiceRef
     }
 

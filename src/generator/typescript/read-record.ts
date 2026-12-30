@@ -14,8 +14,7 @@
 // (`recordedAnswer`), and one that does not fails `tsc`.  What the observers
 // write is one function per context, `<context>/read-recorder.ts`.
 //
-// What an answer can disclose, and whose data it is, is the plan's
-// (`src/ir/plan/disclosures.ts`).  Whether a field was disclosed is its mask's
+// What an answer can disclose is the plan's (`src/ir/plan/disclosures.ts`).  Whether a field was disclosed is its mask's
 // answer, asked as the serializer asks it (`maskPasses`), never the value's: an
 // empty field that passed its mask tells the reader there is nothing.
 
@@ -23,7 +22,6 @@ import { auditRowTenant } from "../../ir/plan/audit-snapshot.js";
 import { isChangeAudited } from "../../ir/plan/change-audit.js";
 import {
   concretes,
-  type DataSubject,
   type DisclosedField,
   type GatheredRecord,
   type GatheredRow,
@@ -49,7 +47,6 @@ import type {
   EntityPartIR,
   EventIR,
   ExprIR,
-  FieldIR,
   ReadObserverIR,
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
@@ -64,7 +61,7 @@ import { walkStmtsDeep } from "../../ir/util/walk.js";
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { lines } from "../../util/code-builder.js";
-import { nestedKey, upperFirst } from "../../util/naming.js";
+import { upperFirst } from "../../util/naming.js";
 import { ref } from "../_imports/symbol.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
@@ -104,9 +101,6 @@ export function servedPartLines(
   if (!found) return [];
   const tenant = auditRowTenant(agg);
   const root = `${at}.parentId as string`;
-  const self = `[${JSON.stringify(agg.name)}, ${root}]`;
-  const of = (f: DisclosedField): string =>
-    subjectOf(f, self, inObject(at), (m) => optionalIn(part, m));
   return addRow(ctx, {
     shape: JSON.stringify(agg.name),
     id: root,
@@ -114,7 +108,7 @@ export function servedPartLines(
       unlessHidden(name, plan, JSON.stringify(name)),
     ),
     disclosed: found.row.fields.flatMap((f) =>
-      f.members.map((m) => unlessHidden(m, plan, disclosedItem(f, of(f)))),
+      f.members.map((m) => unlessHidden(m, plan, disclosedItem(f))),
     ),
     // The part carries no tenant: its entry takes the reader's, whose row it is
     // (`loom.disclosure-unnamed#part-tenant` refuses a read across tenants).
@@ -180,8 +174,6 @@ function servedLetterLines(
   payload: string,
   root: string,
 ): string[] {
-  const id = `${root}.id as string`;
-  const self = `[${JSON.stringify(agg.name)}, ${id}]`;
   const masks = eventPayloadMasks(ctx);
   const maskOf = (f: DisclosedField): ExprIR | undefined =>
     masks.find((m) => m.event === f.event)?.fields.find((x) => x.name === f.members[0])?.pred;
@@ -197,25 +189,14 @@ function servedLetterLines(
       : []),
     ...addRow(ctx, {
       shape: JSON.stringify(agg.name),
-      id,
+      id: `${root}.id as string`,
       fields: responseWireFor(ctx.payloads, agg).map((f) => JSON.stringify(f.name)),
       disclosed: row.fields.map((f) => {
         const mask = maskOf(f);
         const shown = mask ? ` && (event.${f.members[0]} != null || (${maskPasses(mask)}))` : "";
         return where(
           `event.type === ${JSON.stringify(eventKey(ctx.name, f.event!))}${shown}`,
-          disclosedItem(
-            f,
-            subjectOf(
-              f,
-              self,
-              (m) =>
-                m.through === undefined
-                  ? `event.${m.field}`
-                  : `(event.${m.through} as Record<string, unknown> | null)?.${m.field}`,
-              () => true,
-            ),
-          ),
+          disclosedItem(f),
         );
       }),
       tenant: tenant?.kind === "column" ? `${root}.${N.prop(tenant.field)}` : undefined,
@@ -246,41 +227,8 @@ function addRow(ctx: BoundedContextIR, r: RowParts): string[] {
   ];
 }
 
-const disclosedItem = (f: DisclosedField, of: string): string =>
-  `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)}, ${of})`;
-
-type SubjectMember = Extract<DataSubject, { kind: "field" }>;
-
-/** Where a row held as an object keeps the reference `m`. */
-const inObject =
-  (row: string) =>
-  (m: SubjectMember): string =>
-    m.through === undefined
-      ? `${row}.${N.prop(m.field)}`
-      : `${row}.${N.prop(m.through)}?.${N.prop(m.field)}`;
-
-/** Whether `holder` can hold nothing at `m`. */
-const optionalIn = (
-  holder: { readonly fields: readonly FieldIR[] },
-  { field, through }: SubjectMember,
-): boolean =>
-  through !== undefined || holder.fields.find((x) => x.name === field)?.optional === true;
-
-/** Whom `f` is about, `["Patient", id]`: the row its reference names, else
- *  `self`, the row that holds it.  A reference that names nobody leaves `self`. */
-function subjectOf(
-  f: DisclosedField,
-  self: string,
-  at: (m: SubjectMember) => string,
-  canBeEmpty: (m: SubjectMember) => boolean,
-): string {
-  if (f.subject?.kind !== "field") return self;
-  const id = at(f.subject);
-  const named = `[${JSON.stringify(f.subject.type)}, ${id} as string]`;
-  return canBeEmpty(f.subject) || f.subject.through !== undefined
-    ? `${id} == null ? ${self} : ${named}`
-    : named;
-}
+const disclosedItem = (f: DisclosedField): string =>
+  `${kit("disclosed")}(${JSON.stringify(f.field)}, ${JSON.stringify(f.tags)})`;
 
 /** The list element `item`, present where the mask on `name` lets the caller
  *  read it. */
@@ -299,9 +247,8 @@ const where = (test: string | undefined, item: string): string =>
 
 /** The statements naming the row to the answer that holds one entry of its
  *  history, the changes read off the kept version pair `row`.  A field counts
- *  where the entry shows a change of it.  The trail is shown as recorded, so no
- *  mask is asked, and whom a value is about is what each version says: the row
- *  may have moved to another person since.  Read in the entry's serializer, over
+ *  where the entry shows a change of it, one inside a contained part where either
+ *  version holds a part.  The trail is shown as recorded, so no mask is asked.  Read in the entry's serializer, over
  *  its `row`, its `changes` and the row as it is, `current`. */
 export function servedHistoryLines(agg: AggregateIR, ctx: BoundedContextIR): string[] {
   const found = recordsRow(agg, ctx) ? recordedRow(agg, ctx) : undefined;
@@ -338,8 +285,7 @@ export function servedHistoryLines(agg: AggregateIR, ctx: BoundedContextIR): str
 
 /** How the serializer of a stored event reads it. */
 export interface EventAccess {
-  /** The parameters holding the event and the row whose stream it is. */
-  readonly event: string;
+  /** The parameter holding the row whose stream it is. */
   readonly row: string;
   readonly passes: (field: string) => string | undefined;
 }
@@ -355,9 +301,6 @@ export function servedEventLines(
   const row = recordedStream(agg, ctx);
   if (!row) return [];
   const id = `${at.row}.id as string`;
-  const self = `[${JSON.stringify(agg.name)}, ${id}]`;
-  const of = (f: DisclosedField): string =>
-    subjectOf(f, self, inObject(at.event), (m) => optionalIn(event, m));
   const tenant = auditRowTenant(agg);
   return addRow(ctx, {
     shape: JSON.stringify(agg.name),
@@ -365,7 +308,7 @@ export function servedEventLines(
     fields: fields.map((f) => where(at.passes(f), JSON.stringify(f))),
     disclosed: row.fields
       .filter((f) => f.event === event.name)
-      .map((f) => where(at.passes(f.members[0]!), disclosedItem(f, of(f)))),
+      .map((f) => where(at.passes(f.members[0]!), disclosedItem(f))),
     tenant: tenant && (tenant.kind === "self" ? id : `${at.row}.${N.prop(tenant.field)}`),
   });
 }
@@ -390,10 +333,6 @@ export interface StateRowAccess {
   readonly fields: readonly string[];
   /** What lets the caller read `field`, or undefined when everyone may. */
   readonly passes: (field: string) => string | undefined;
-  /** Whether the stored `field` can be empty. */
-  readonly nullable: (field: string) => boolean;
-  /** The row is in domain form: a value object is one member, not its columns. */
-  readonly inDomain?: true;
 }
 
 /** The statement that names one row of `shape`. */
@@ -404,20 +343,12 @@ export function servedStateLines(
 ): string[] {
   const row = recordedState(shape, ctx);
   if (!row) return [];
-  const self = `[${JSON.stringify(shape.name)}, ${at.row}.${at.key}]`;
-  // A stored value object is its leaf columns.
-  const column = (m: SubjectMember): string =>
-    at.inDomain
-      ? inObject(at.row)(m)
-      : `${at.row}.${m.through === undefined ? m.field : nestedKey(m.through, m.field)}`;
-  const of = (f: DisclosedField): string =>
-    subjectOf(f, self, column, (m) => at.nullable(m.through ?? m.field));
   return addRow(ctx, {
     shape: JSON.stringify(shape.name),
     id: `${at.row}.${at.key}`,
     fields: at.fields.map((f) => where(at.passes(f), JSON.stringify(f))),
     disclosed: row.fields.flatMap((f) =>
-      f.members.map((m) => where(at.passes(m), disclosedItem(f, of(f)))),
+      f.members.map((m) => where(at.passes(m), disclosedItem(f))),
     ),
     tenant: at.tenant,
   });
@@ -443,10 +374,7 @@ function disclosure(
     rest: readonly string[],
   ): string => {
     const [step, ...more] = rest;
-    if (step === undefined) {
-      const of = subject(f, row, holder, agg, root, kept);
-      return unlessHidden(leaf, masks, disclosedItem(f, of));
-    }
+    if (step === undefined) return unlessHidden(leaf, masks, disclosedItem(f));
     const c = holder.contains.find((x) => x.name === step);
     const part = agg.parts.find((p) => p.name === c?.partName);
     if (!c || !part) throw new Error(`internal: '${agg.name}' serves no part at '${member}'`);
@@ -457,28 +385,6 @@ function disclosure(
     return `...${kept ? `(${at} ?? [])` : at}.flatMap((${each}) => [${spell(each, part, below, more)}])`;
   };
   return spell(root, agg, plan, steps);
-}
-
-/** `["Patient", id]`: the row the value is about.  A reference that names nobody
- *  leaves the row that holds the value. */
-function subject(
-  f: DisclosedField,
-  row: string,
-  holder: AggregateIR | EntityPartIR,
-  agg: AggregateIR,
-  root: string,
-  kept: boolean,
-): string {
-  const self = `[${JSON.stringify(agg.name)}, ${root}.id as string]`;
-  // `of <field>` on a part can name a reference of the aggregate.
-  const own = (m: SubjectMember): boolean =>
-    holder.fields.some((x) => x.name === (m.through ?? m.field));
-  return subjectOf(
-    f,
-    self,
-    (m) => inObject(own(m) ? row : root)(m),
-    (m) => kept || optionalIn(own(m) ? holder : agg, m),
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -516,10 +422,7 @@ export function servedGatheredLines(
       f.members.map((m) => {
         const sees = at(s.alias).sees(m);
         const tests = [...present, ...(sees ? [sees] : [])];
-        return where(
-          tests.length > 0 ? tests.join(" && ") : undefined,
-          disclosedItem(f, gatheredSubject(f, s, at(s.alias).row, shape(s), id(s))),
-        );
+        return where(tests.length > 0 ? tests.join(" && ") : undefined, disclosedItem(f));
       }),
     );
   const own = !record.row
@@ -576,16 +479,6 @@ export function concreteName(base: AggregateIR, ctx: BoundedContextIR, row: stri
       `${row} instanceof ${ref(tsNamed(aggregateModule(c.name), c.name))} ? ${JSON.stringify(c.name)} : ${rest}`,
     JSON.stringify(last.name),
   );
-}
-
-function gatheredSubject(
-  f: DisclosedField,
-  s: GatheredRow,
-  row: string,
-  shape: string,
-  id: string,
-): string {
-  return subjectOf(f, `[${shape}, ${id}]`, inObject(row), (m) => s.nullable(m.through ?? m.field));
 }
 
 /** The statement that names `row`, a row of `source` served with `fields` as one
@@ -737,13 +630,18 @@ function observerLines(
     { thisName: "this", typeName: domainTypeRef },
     owner,
   ).replace(/^ {4}/gm, "  ");
-  const guarded = observer.guard
-    ? [`  if (${guardOf(observer.guard)}) {`, stmts.replace(/^/gm, "  "), "  }"]
-    : [stmts];
+  // A row whose tagged fields all stayed hidden, or carry other tags, discloses nothing.
+  const tests = [
+    ...(event === "read" ? [] : ["served.fields.length > 0"]),
+    ...(observer.guard ? [guardOf(observer.guard)] : []),
+  ];
+  const test = tests.length > 1 ? tests.map((t) => `(${t})`).join(" && ") : tests[0];
+  const guarded =
+    test === undefined ? [stmts] : [`  if (${test}) {`, stmts.replace(/^/gm, "  "), "  }"];
   const head =
     event === "read"
       ? "{\n  const served = row;"
-      : `for (const group of ${kit("bySubject")}(row${observer.tags ? `, ${JSON.stringify(observer.tags)}` : ""})) {\n  const served = { shape: row.shape, id: row.id, ...group };`;
+      : `{\n  const served = { shape: row.shape, id: row.id, fields: ${kit("disclosedFields")}(row${observer.tags ? `, ${JSON.stringify(observer.tags)}` : ""}) };`;
   const only =
     shapes === "every"
       ? except.length > 0

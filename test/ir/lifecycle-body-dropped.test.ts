@@ -35,7 +35,7 @@ ${agg}
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000  serves: none }
+  deployable d { platform: node contexts: [Orders] resources: [st] auth: required port: 3000  serves: none }
 }
 `;
 
@@ -58,7 +58,7 @@ ${agg}
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] auth: required port: 3000  serves: none }
+  deployable d { platform: node contexts: [Orders] resources: [st] auth: required port: 3000  serves: none }
 }
 `;
 

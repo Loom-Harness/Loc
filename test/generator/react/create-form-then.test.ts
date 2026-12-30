@@ -24,7 +24,7 @@ system Shop {
   ui Web has pages(of: [CoreApi]), home { ${framework} }
   storage primary { type: postgres }
   resource st { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node contexts: [Accounts] dataSources: [st] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
+  deployable api { platform: node contexts: [Accounts] resources: [st] serves: CoreApi auth: required tenant: user.tenantId port: 3000 }
   deployable web { platform: web design: ${design} targets: api ui: Web port: 3001 auth: ui }
 }
 language Domain { term Organization { plural: Organizations } term Plan { plural: Plans } }
@@ -73,7 +73,7 @@ system L {
     body: Modal { CreateForm { Api.createTag, then: hide }, title: "New tag", open: adding } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: Api port: 4000 }
   deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
 }
 language Domain { term Tag { plural: Tags } }

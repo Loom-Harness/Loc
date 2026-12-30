@@ -27,7 +27,7 @@ const SRC = (extra = "") => `
     api BankApi has routes(of: Ops)
     storage pg { type: postgres }
     resource log { for: Ledger, kind: eventLog, use: pg }
-    deployable d { platform: node, contexts: [Ledger], dataSources: [log], serves: BankApi, port: 5001 }
+    deployable d { platform: node, contexts: [Ledger], resources: [log], serves: BankApi, port: 5001 }
   }
 `;
 

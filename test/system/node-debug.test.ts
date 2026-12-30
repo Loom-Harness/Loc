@@ -65,9 +65,9 @@ system NodeDebugDemo {
   api FinanceApi has routes(of: Finance)
   api LogisticsApi has routes(of: Logistics)
 
-  deployable honoApi   { platform: node   contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 3000 }
-  deployable honoApi2  { platform: node   contexts: [Billing] dataSources: [billingState] serves: FinanceApi port: 3002 }
-  deployable dotnetApi { platform: dotnet contexts: [Shipping] dataSources: [shippingState] serves: LogisticsApi port: 8080 }
+  deployable honoApi   { platform: node   contexts: [Orders] resources: [ordersState] serves: SalesApi port: 3000 }
+  deployable honoApi2  { platform: node   contexts: [Billing] resources: [billingState] serves: FinanceApi port: 3002 }
+  deployable dotnetApi { platform: dotnet contexts: [Shipping] resources: [shippingState] serves: LogisticsApi port: 8080 }
 }
 `;
 
@@ -193,7 +193,7 @@ system PythonOnlyDemo {
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
   api SalesApi has routes(of: Sales)
-  deployable pyApi { platform: python contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8000 }
+  deployable pyApi { platform: python contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8000 }
 }
 `;
     const files = await generateSystemFiles(PYTHON_ONLY, { sourcemap: true });

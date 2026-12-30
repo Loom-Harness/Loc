@@ -89,7 +89,7 @@ system DapperOutbox {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState, fulfillmentLog]
+    resources: [fulfillmentState, fulfillmentLog]
     serves: FulfillmentApi
     port: 8080
   }

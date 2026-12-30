@@ -10,12 +10,12 @@ system NodeFieldDefaults {
     context Support has handlers {
       aggregate Ticket has crud {
         title: string
-        openedAt: datetime? managed = now()
-        dueAt: datetime? managed = now() + days(7)
-        dueOn: datetime managed = now() + days(7)
-        weight: int? managed = 1 + 2
-        by: string? managed = currentUser.role
-        owner: string managed = currentUser.role
+        managed openedAt: datetime? = now()
+        managed dueAt: datetime? = now() + days(7)
+        managed dueOn: datetime = now() + days(7)
+        managed weight: int? = 1 + 2
+        managed by: string? = currentUser.role
+        managed owner: string = currentUser.role
         seenAt: datetime? = now()
         desk: string = currentUser.role
 
@@ -57,7 +57,7 @@ system NodeFieldDefaults {
   deployable d {
     platform: node
     contexts: [Support]
-    dataSources: [supportState]
+    resources: [supportState]
     serves: DeskApi
     port: 4000
     auth: required

@@ -26,7 +26,7 @@ const HONO = (field: string, extra = "") => `
     api SalesApi has routes(of: Sales)
     storage db { type: postgres }
     resource st { for: Sales, kind: state, use: db }
-    deployable api { platform: node contexts: [Sales] dataSources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
+    deployable api { platform: node contexts: [Sales] resources: [st] serves: SalesApi port: 3000${extra ? " auth: required" : ""} }
   }
 `;
 

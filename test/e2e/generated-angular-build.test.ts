@@ -79,7 +79,7 @@ const MINIMAL: Case = {
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
       api SalesApi has routes(of: Sales)
-      deployable api { platform: node, contexts: [Orders], serves: SalesApi, dataSources: [ordersState], port: 3000 }
+      deployable api { platform: node, contexts: [Orders], serves: SalesApi, resources: [ordersState], port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -189,7 +189,7 @@ const SCAFFOLD: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -303,7 +303,7 @@ const SHOWCASE: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -390,7 +390,7 @@ const STORE: Case = {
       deployable api {
         platform: node
         contexts: [Sales]
-        dataSources: [salesState]
+        resources: [salesState]
         serves: SalesApi
         port: 3000
       }
@@ -426,7 +426,7 @@ const FILE: Case = {
       storage uploads { type: localDisk }
       resource docsState { for: Docs, kind: state, use: primary }
       resource docsFiles { for: Docs, kind: objectStore, use: uploads }
-      deployable api { platform: node, contexts: [Docs], dataSources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
+      deployable api { platform: node, contexts: [Docs], resources: [docsState, docsFiles], serves: DocsApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -488,7 +488,7 @@ const GRID: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -539,7 +539,7 @@ const HISTORY: Case = {
       }
       storage primary { type: postgres }
       resource ordersState { for: Orders, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -620,7 +620,7 @@ const OPTIONAL: Case = {
       storage blobs { type: localDisk }
       resource trackingState { for: Tracking, kind: state, use: primary }
       resource trackingFiles { for: Tracking, kind: objectStore, use: blobs }
-      deployable api { platform: node, contexts: [Tracking], dataSources: [trackingState, trackingFiles], serves: TrackingApi, port: 3000 }
+      deployable api { platform: node, contexts: [Tracking], resources: [trackingState, trackingFiles], serves: TrackingApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -678,7 +678,7 @@ const NESTED_VO: Case = {
       }
       storage primary { type: postgres }
       resource placesState { for: Places, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Places], dataSources: [placesState], serves: PlacesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Places], resources: [placesState], serves: PlacesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -733,7 +733,7 @@ const NESTED_ARRAY: Case = {
       }
       storage primary { type: postgres }
       resource placesState { for: Places, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Places], dataSources: [placesState], serves: PlacesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Places], resources: [placesState], serves: PlacesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,
@@ -769,7 +769,7 @@ const I18N_TEXT: Case = {
       }
       storage primary { type: postgres }
       resource st { for: Sales, kind: state, use: primary }
-      deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
+      deployable api { platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 3000 }
       deployable web { platform: web design: angularMaterial, targets: api, ui: WebApp, port: 3004 }
     }
   `,

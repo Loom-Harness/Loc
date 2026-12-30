@@ -52,7 +52,7 @@ ${channel}
   deployable backend {
     platform: ${platformSource(platform)}
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 8080
   }
@@ -159,7 +159,7 @@ system TenantShop {
   deployable backend {
     platform: dotnet
     contexts: [Fulfillment, Accounts]
-    dataSources: [coreSt, acctSt]
+    resources: [coreSt, acctSt]
     serves: FulfillmentApi
     port: 8080
     auth: required

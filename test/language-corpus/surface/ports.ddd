@@ -27,11 +27,11 @@ system PortsSurface {
   storage pg { type: postgres }
   storage stripeApi { type: restApi, config: { baseUrl: "https://api.stripe.example" } }
   resource billingState { for: Billing, kind: state, use: pg }
-  adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+  adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway { use: stripeApi }
   deployable api {
     platform: node
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     adapters: [StripeGateway]
     serves: BillingApi
     port: 4000

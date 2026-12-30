@@ -36,7 +36,7 @@ system A11y {
   api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api1 { platform: node contexts: [Shop] dataSources: [st] serves: A port: 8081 }
+  deployable api1 { platform: node contexts: [Shop] resources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: MobileApp port: 3006 }
 }
 `);

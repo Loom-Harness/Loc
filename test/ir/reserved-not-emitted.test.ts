@@ -35,7 +35,7 @@ system Reaping {
   deployable d {
     platform: node
     contexts: [Sweeps]
-    dataSources: [st]
+    resources: [st]
     serves: Api
     port: 4000
   }

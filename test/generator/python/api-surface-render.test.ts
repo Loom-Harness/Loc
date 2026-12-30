@@ -47,7 +47,7 @@ system P {
   deployable d {
     platform: python
     contexts: [Orders]
-    dataSources: [st]
+    resources: [st]
     port: 3000
     auth: required
     serves: DApi

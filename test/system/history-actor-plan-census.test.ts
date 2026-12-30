@@ -65,7 +65,7 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   api A has routes(of: M)
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required tenant: user.tenantId }
 }
 `;
 

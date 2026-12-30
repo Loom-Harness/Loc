@@ -33,7 +33,7 @@ system FileSys {
   deployable api {
     platform: java
     contexts: [Docs]
-    dataSources: [docState, docFiles]
+    resources: [docState, docFiles]
     serves: DocsApi
     port: 8080
   }
@@ -58,7 +58,7 @@ describe("java File upload (slice 2c)", () => {
     const plain = SRC.replace("        blob: File\n", "")
       .replace("  storage disk { type: localDisk }\n", "")
       .replace("  resource docFiles { for: Docs, kind: objectStore, use: disk }\n", "")
-      .replace("dataSources: [docState, docFiles]", "dataSources: [docState]");
+      .replace("resources: [docState, docFiles]", "resources: [docState]");
     const files = await build(plain);
     expect([...files.keys()].some((p) => p.endsWith("FileRef.java"))).toBe(false);
     expect([...files.keys()].some((p) => p.endsWith("FilesController.java"))).toBe(false);

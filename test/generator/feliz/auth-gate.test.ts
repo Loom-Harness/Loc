@@ -28,7 +28,7 @@ system Storefront {
   ui WebApp {
 ${uiPages}
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 auth: required }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `);
@@ -132,7 +132,7 @@ system Storefront {
       body: Heading { "Bulk", level: 1 }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 auth: required }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 auth: required }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 auth: ui }
 }
 `);

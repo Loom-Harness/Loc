@@ -56,7 +56,7 @@ system RU {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

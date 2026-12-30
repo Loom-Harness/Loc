@@ -49,7 +49,7 @@ system FieldOps {
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
   api OpsApi has routes(of: Ops)
-  deployable api { platform: ${platformSource(platform)}, contexts: [Work], dataSources: [r], serves: OpsApi, auth: required, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Work], resources: [r], serves: OpsApi, auth: required, port: 3000 }
 }
 `;
 

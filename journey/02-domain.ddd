@@ -18,11 +18,11 @@ system Todo {
 
       aggregate Task is optimisticallyConcurrent, has crud {
         title: string
-        status: Status immutable   // moved only by the guarded transitions below
+        immutable status: Status   // moved only by the guarded transitions below
         priority: Priority
         due: datetime?
         notes: string?
-        createdAt: datetime managed
+        managed createdAt: datetime
         completedAt: datetime?
 
         invariant title.length > 0
@@ -87,7 +87,7 @@ system Todo {
   deployable api {
     platform: node
     contexts: [Tasks]
-    dataSources: [appState]
+    resources: [appState]
     port: 3000
     serves: CoreApi
   }

@@ -123,9 +123,9 @@ system Acme {
   channelSource handoffBus { for: Handoff, use: busRabbit }
   channelSource archiveBus { for: Archive, use: busKafka }
   api SalesApi has routes(of: Sales)
-  deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
+  deployable salesApi { platform: ${platformSource(PLATFORM)} contexts: [Orders] serves: SalesApi resources: [ordersState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3000 }
   api FulfilmentApi has routes(of: Fulfilment)
-  deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
+  deployable shipApi  { platform: ${platformSource(PLATFORM)} contexts: [Shipping] serves: FulfilmentApi resources: [shippingState] channels: [lifecycleBus, handoffBus, archiveBus] port: 3001 }
 }
 `;
 

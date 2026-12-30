@@ -67,10 +67,6 @@ export interface FieldIR extends Sourced, Defaulted {
    * redacted synthesized `inspect`; the wire is redacted by `mask unless`
    * (D-SENSITIVE-INSPECT-ONLY). */
   sensitivity?: SensitivityTags;
-  /** `sensitive(…) of <field>`: the `X id` field of the same row that names
-   *  whose data the value is; absent for `of this`, the row itself.  Read
-   *  through `dataSubject` (`src/ir/plan/disclosures.ts`). */
-  subjectField?: string;
   /** Resolved access role.  Populated by `enrichLoomModel`; lowering
    * leaves this undefined when the source declared no modifier so
    * enrichment can apply its precedence (declared > default).

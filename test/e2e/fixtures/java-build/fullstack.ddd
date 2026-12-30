@@ -15,7 +15,7 @@ system FS {
     platform: java
     design: shadcn
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Admin { A: fsApp }
     port: 8081

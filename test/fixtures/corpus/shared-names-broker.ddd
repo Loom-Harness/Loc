@@ -60,7 +60,7 @@ system SharedNamesBroker {
   deployable d {
     platform: __PLATFORM__
     contexts: [Billing, Sales, Ledger]
-    dataSources: [billing, sales, ledger]
+    resources: [billing, sales, ledger]
     channels: [bills, deals]
     serves: TradeApi
     port: 3000

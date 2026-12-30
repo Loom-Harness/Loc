@@ -34,7 +34,7 @@ const SYS = (apiBody: string) => `
     api SalesApi has routes(of: Sales) ${apiBody}
     storage pg { type: postgres }
     resource shopState { for: Shop, kind: state, use: pg }
-    deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: SalesApi }
+    deployable api { platform: node, contexts: [Shop], resources: [shopState], port: 4000, serves: SalesApi }
   }
 `;
 
@@ -124,7 +124,7 @@ describe("structural-conflict status — reserved-name guard (validator)", () =>
         api SalesApi has routes(of: Sales)
         storage pg { type: postgres }
         resource shopState { for: Shop, kind: state, use: pg }
-        deployable api { platform: node, contexts: [Shop], dataSources: [shopState], port: 4000, serves: SalesApi }
+        deployable api { platform: node, contexts: [Shop], resources: [shopState], port: 4000, serves: SalesApi }
       }
     `;
     const { model } = await parseString(src, { validate: false });

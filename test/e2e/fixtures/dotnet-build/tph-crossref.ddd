@@ -70,7 +70,7 @@ system TphRef {
   deployable api {
     platform: dotnet
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 8080
   }

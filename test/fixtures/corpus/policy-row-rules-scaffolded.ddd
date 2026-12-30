@@ -78,7 +78,7 @@ system PolicyRowRulesScaffolded {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Catalog]
-    dataSources: [directoryState, catalogState]
+    resources: [directoryState, catalogState]
     serves: CatalogApi
     port: 4000
     auth: required

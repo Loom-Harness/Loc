@@ -27,7 +27,7 @@ system Tj {
   deployable d {
     platform: dotnet
     contexts: [Parties]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 4000
   }

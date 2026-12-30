@@ -150,14 +150,14 @@ system Budget {${DOMAIN}
       }
     }
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: SalesApi port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: SalesApi port: 3000 }
   deployable web { platform: web design: "${pack}" targets: api ui: Web port: 3001 }
 }`;
 
 const BOOT_PORT = 8080;
 const backendSystem = (platform: string): string => `
 system Budget {${DOMAIN}
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [st] serves: SalesApi port: ${BOOT_PORT} }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] resources: [st] serves: SalesApi port: ${BOOT_PORT} }
 }`;
 
 // --- cells -------------------------------------------------------------------

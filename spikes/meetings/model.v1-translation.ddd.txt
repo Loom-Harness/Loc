@@ -105,7 +105,7 @@ system MyMeetings {
         email: string
         firstName: string
         lastName: string
-        createDate: datetime managed
+        managed createDate: datetime
         derived name: string = firstName + " " + lastName
         derived display: string = login
         stamp onCreate { createDate := now() }
@@ -119,9 +119,9 @@ system MyMeetings {
         name: string
         description: string
         location: GroupLocation
-        proposalDate: datetime managed
-        proposalMember: Member id immutable
-        status: ProposalStatus managed = InVerification
+        managed proposalDate: datetime
+        immutable proposalMember: Member id
+        managed status: ProposalStatus = InVerification
         derived display: string = name
         // A stamp from currentUser would be applied at INSERT, after the create
         // body has already emitted the event (which would carry null), so the
@@ -147,13 +147,13 @@ system MyMeetings {
       // a part collection, and a part cannot be mutated in place, so the
       // membership is its own aggregate, MeetingGroupMember, below.
       aggregate MeetingGroup is optimisticallyConcurrent {
-        proposal: MeetingGroupProposal id immutable
+        immutable proposal: MeetingGroupProposal id
         name: string
         description: string
         location: GroupLocation
-        creator: Member id immutable
-        createDate: datetime managed
-        paymentDateTo: datetime? managed
+        immutable creator: Member id
+        managed createDate: datetime
+        managed paymentDateTo: datetime?
         derived display: string = name
         stamp onCreate { createDate := now() }
         // No `create` declared: only the AcceptProposal reactor constructs one.
@@ -173,12 +173,12 @@ system MyMeetings {
       }
 
       aggregate MeetingGroupMember is optimisticallyConcurrent {
-        group: MeetingGroup id immutable
-        member: Member id immutable
-        role: GroupMemberRole managed = Member
-        joinedDate: datetime managed
-        isActive: bool managed = true
-        leaveDate: datetime? managed
+        immutable group: MeetingGroup id
+        immutable member: Member id
+        managed role: GroupMemberRole = Member
+        managed joinedDate: datetime
+        managed isActive: bool = true
+        managed leaveDate: datetime?
         stamp onCreate { joinedDate := now() }
 
         // JoinToGroup: the caller joins as a plain member.
@@ -202,7 +202,7 @@ system MyMeetings {
 
       // -------------------------------------------------------------- Meeting
       aggregate Meeting is optimisticallyConcurrent {
-        meetingGroup: MeetingGroup id immutable
+        immutable meetingGroup: MeetingGroup id
         title: string
         term: MeetingTerm
         description: string
@@ -210,13 +210,13 @@ system MyMeetings {
         limits: MeetingLimits
         rsvpTerm: Term
         eventFee: Money?
-        creator: Member id immutable
-        createDate: datetime managed
-        changeMember: Member id? managed
-        changeDate: datetime? managed
-        cancelDate: datetime? managed
-        cancelMember: Member id? managed
-        isCanceled: bool managed = false
+        immutable creator: Member id
+        managed createDate: datetime
+        managed changeMember: Member id?
+        managed changeDate: datetime?
+        managed cancelDate: datetime?
+        managed cancelMember: Member id?
+        managed isCanceled: bool = false
         contains attendees: MeetingAttendee[]
         contains notAttendees: MeetingNotAttendee[]
         contains waitlist: MeetingWaitlistMember[]
@@ -454,9 +454,9 @@ system MyMeetings {
 
       // ------------------------------------------- MeetingCommentingConfiguration
       aggregate MeetingCommentingConfiguration is optimisticallyConcurrent {
-        meeting: Meeting id immutable
-        meetingGroup: MeetingGroup id immutable
-        isCommentingEnabled: bool managed = true
+        immutable meeting: Meeting id
+        immutable meetingGroup: MeetingGroup id
+        managed isCommentingEnabled: bool = true
         unique (meeting)
         // Created by the createMeeting workflow (upstream: MeetingCreated handler).
         operation enableCommenting() requires exists MeetingGroupMember as gm where gm.group == this.meetingGroup && gm.member == currentUser.memberId && gm.isActive && gm.role == Organizer {
@@ -477,15 +477,15 @@ system MyMeetings {
 
       // ------------------------------------------------------- MeetingComment
       aggregate MeetingComment is optimisticallyConcurrent {
-        meeting: Meeting id immutable
-        meetingGroup: MeetingGroup id immutable
-        author: Member id immutable
-        inReplyTo: MeetingComment id? immutable
+        immutable meeting: Meeting id
+        immutable meetingGroup: MeetingGroup id
+        immutable author: Member id
+        immutable inReplyTo: MeetingComment id?
         comment: string
-        createDate: datetime managed
-        editDate: datetime? managed
-        isRemoved: bool managed = false
-        removedByReason: string managed = ""
+        managed createDate: datetime
+        managed editDate: datetime?
+        managed isRemoved: bool = false
+        managed removedByReason: string = ""
         derived display: string = comment
         stamp onCreate { createDate := now() }
 
@@ -520,9 +520,9 @@ system MyMeetings {
 
       // ----------------------------------------------- MeetingMemberCommentLike
       aggregate MeetingMemberCommentLike is optimisticallyConcurrent {
-        comment: MeetingComment id immutable
-        meetingGroup: MeetingGroup id immutable
-        member: Member id immutable
+        immutable comment: MeetingComment id
+        immutable meetingGroup: MeetingGroup id
+        immutable member: Member id
         // CommentCannotBeLikedByTheSameMemberMoreThanOnceRule — native set-level rule (409).
         unique (comment, member)
         create(comment: MeetingComment id, meetingGroup: MeetingGroup id, member: Member id) requires member == currentUser.memberId requires exists MeetingComment as c where c.id == comment && c.meetingGroup == meetingGroup requires exists MeetingGroupMember as gm where gm.group == meetingGroup && gm.member == currentUser.memberId && gm.isActive {
@@ -536,7 +536,7 @@ system MyMeetings {
       // ------------------------------------------------- MemberSubscription
       // Meetings' local copy of Payments' subscription expiry.
       aggregate MemberSubscription is optimisticallyConcurrent {
-        member: Member id immutable
+        immutable member: Member id
         expirationDate: datetime
         // Upstream keys the row by the member id; Loom ids are always generated.
         unique (member)
@@ -633,18 +633,18 @@ system MyMeetings {
       event MeetingGroupProposalVerificationRequested { proposal: Meetings.MeetingGroupProposal id }
 
       aggregate AdminMeetingGroupProposal is optimisticallyConcurrent {
-        proposal: Meetings.MeetingGroupProposal id immutable
+        immutable proposal: Meetings.MeetingGroupProposal id
         name: string
         description: string
         city: string
         countryCode: string
         proposalMember: Meetings.Member id
         proposalDate: datetime
-        status: AdminProposalStatus managed = ToVerify
-        decisionCode: DecisionCode managed = NoDecision
-        decisionDate: datetime? managed
-        decisionUser: string? managed
-        rejectReason: string? managed
+        managed status: AdminProposalStatus = ToVerify
+        managed decisionCode: DecisionCode = NoDecision
+        managed decisionDate: datetime?
+        managed decisionUser: string?
+        managed rejectReason: string?
         unique (proposal)
 
         create(proposal: Meetings.MeetingGroupProposal id, name: string, description: string, city: string,
@@ -696,7 +696,7 @@ system MyMeetings {
       // the user's Guid with Meetings' Member.  Loom ids are generated per
       // aggregate, so the link to the member is an explicit field.
       aggregate Payer is optimisticallyConcurrent {
-        member: Meetings.Member id immutable
+        immutable member: Meetings.Member id
         derived display: string = `payer of {member}`
         unique (member)
         create(member: Meetings.Member id) requires currentUser.isSystem { }
@@ -779,7 +779,7 @@ system MyMeetings {
   deployable api {
     platform: node
     contexts: [Meetings, Administration, Payments]
-    dataSources: [meetingsState, adminState, paymentsLog, paymentsState]
+    resources: [meetingsState, adminState, paymentsLog, paymentsState]
     serves: [MeetingsApi, AdministrationApi, PaymentsApi]
     port: 3000
     auth: required

@@ -12,7 +12,7 @@ system LeakLineage {
       aggregate Emp is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         salary: int mask unless currentUser.role == hr
-        cost: int provenanced managed = 0
+        managed cost: int provenanced = 0
         operation estimate(months: int) { cost := salary + months }
       }
     }
@@ -25,7 +25,7 @@ system LeakLineage {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [state]
+    resources: [state]
     serves: WorkApi
     port: 4000
     auth: required

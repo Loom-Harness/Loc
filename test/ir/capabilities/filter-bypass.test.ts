@@ -104,7 +104,7 @@ const deployable = (platform: string) => `
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 8081 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 8081 }
 `;
 
 // elixir on the vanilla foundation (Slice-2-supported); contrast with the

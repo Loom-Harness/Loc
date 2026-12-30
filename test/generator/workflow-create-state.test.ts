@@ -49,7 +49,7 @@ system Acme {
   deployable api {
     ${deployable}
     contexts: [Fulfil]
-    dataSources: [fState]
+    resources: [fState]
     serves: FulfilApi
     port: 8080
   }
@@ -108,7 +108,7 @@ system Acme {
   deployable api {
     platform: python
     contexts: [Fulfil]
-    dataSources: [fState]
+    resources: [fState]
     serves: FulfilApi
     port: 8080
   }
@@ -179,7 +179,7 @@ system Shop {
   deployable d {
     ${deployable}
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 8080
   }

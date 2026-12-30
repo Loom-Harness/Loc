@@ -24,7 +24,7 @@ system Vault {
   resource state { for: Work, kind: state, use: pg${o.shape ? `, shape: { Doc: ${o.shape} }` : ""} }
   resource log { for: Work, kind: eventLog, use: pg }
   resource files { for: Work, kind: objectStore, use: uploads }
-  deployable api { platform: ${platformSource(o.platform ?? "node")}, contexts: [Work], dataSources: [state, log, files], port: 3000, serves: none }
+  deployable api { platform: ${platformSource(o.platform ?? "node")}, contexts: [Work], resources: [state, log, files], port: 3000, serves: none }
 }
 language Domain { term Doc { plural: Docs }  term Page { plural: Pages }  term Led { plural: Leds } }
 `;

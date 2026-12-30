@@ -52,7 +52,7 @@ system MC {
   storage pg { type: postgres }
   resource alphaLog { for: Alpha, kind: eventLog, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }
-  deployable api { platform: dotnet contexts: [Alpha, Beta] serves: A dataSources: [alphaLog, betaLog] port: 8080 }
+  deployable api { platform: dotnet contexts: [Alpha, Beta] serves: A resources: [alphaLog, betaLog] port: 8080 }
 }`;
 
 describe("multi-context event-log naming (.NET, two event-sourced contexts)", () => {
