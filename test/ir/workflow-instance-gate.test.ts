@@ -46,7 +46,7 @@ system Shop {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 8080
     auth: required

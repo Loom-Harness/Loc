@@ -27,7 +27,7 @@ testCase TC-2 verifies AC-1 { covers: [ Sales.Orders.Order ] }
 `;
 
 const ONE_BACKEND =
-  "deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }";
+  "deployable Api { platform: node  contexts: [Orders]  resources: [ordersState]  serves: none }";
 
 describe("scaffoldTestStubs", () => {
   it("stubs only the test case with no executable test, against the only backend", async () => {
@@ -63,7 +63,7 @@ describe("scaffoldTestStubs", () => {
 
   it("asks for an explicit deployable when the model has more than one backend", async () => {
     const source = MODEL(
-      `${ONE_BACKEND}\n  deployable Api2 { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }`,
+      `${ONE_BACKEND}\n  deployable Api2 { platform: node  contexts: [Orders]  resources: [ordersState]  serves: none }`,
     );
     const result = await scaffoldTestStubs(source);
     expect(result).toMatchObject({ ok: false, source, stubs: [] });

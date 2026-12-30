@@ -42,17 +42,17 @@ const SRC = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           status: string
-          slug: string immutable
-          at: datetime managed
-          ver: int token
-          note: string internal
-          apiKey: string secret
+          immutable slug: string
+          managed at: datetime
+          token ver: int
+          internal note: string
+          secret apiKey: string
           derived label: string = code
           contains lines: Line[]
           entity Line {
             sku: string
             qty: int
-            cost: int internal
+            internal cost: int
           }
           // The declared params ARE the create input: listing the access-matrix
           // survivors (editable, immutable, secret) is what puts them on the
@@ -66,7 +66,7 @@ const SRC = `
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain { term Order { plural: Orders } term Line { plural: Lines } }
@@ -222,7 +222,7 @@ describe("handlers handlers CONSUME the contract records (byte-identical generat
       }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }
-      deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+      deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
     }
   
 language Domain { term Order { plural: Orders } }
@@ -263,7 +263,7 @@ language Domain { term Order { plural: Orders } }
       }
       storage pg { type: postgres }
       resource st { for: Ordering, kind: state, use: pg }
-      deployable api { platform: dotnet, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+      deployable api { platform: dotnet, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
     }
   
 language Domain { term Order { plural: Orders } }

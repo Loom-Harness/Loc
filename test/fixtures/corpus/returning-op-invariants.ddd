@@ -28,7 +28,7 @@ system ReturningOpInvariants {
   deployable d {
     platform: __PLATFORM__
     contexts: [Counters]
-    dataSources: [countersState]
+    resources: [countersState]
     serves: StockApi
     port: 4000
   }

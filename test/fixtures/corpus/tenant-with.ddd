@@ -252,7 +252,7 @@ system TenantWith {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Pricing, Billing]
-    dataSources: [directoryState, pricingState, billingState]
+    resources: [directoryState, pricingState, billingState]
     serves: CoreApi
     port: 4000
     auth: required

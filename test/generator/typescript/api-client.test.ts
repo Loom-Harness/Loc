@@ -42,10 +42,10 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
   deployable ordersSvc {
-    platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 3000
+    platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 3000
   }
   deployable shippingSvc {
-    platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 3001
+    platform: node contexts: [Shipping] resources: [shippingState, orders] serves: ShippingApi port: 3001
   }
 }
 `;

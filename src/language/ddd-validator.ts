@@ -56,6 +56,7 @@ import {
   checkCallStatements,
   checkCanExprs,
   checkChannels,
+  checkClaimTypeNames,
   checkComponent,
   checkComponentPropTypes,
   checkConstructionFields,
@@ -72,10 +73,12 @@ import {
   checkEnumMatches,
   checkEventStreamNames,
   checkEventStreamUnionPositions,
+  checkExistsNames,
   checkExpectMatcher,
   checkFactoryCreateFields,
   checkFactoryCreateFieldTypes,
   checkFailStatements,
+  checkFieldAccessLines,
   checkFileUploadBinding,
   checkForeignInternal,
   checkForeignNames,
@@ -130,7 +133,6 @@ import {
   checkSavePreconditions,
   checkSeeds,
   checkSelfType,
-  checkSensitivitySubjects,
   checkSlotMemberAccess,
   checkSlotTypePosition,
   checkStampFields,
@@ -320,6 +322,8 @@ export class DddValidator {
     // An aggregate factory call `Agg.create(…)`, in any body: the retired
     // record form, and an argument list that maps onto no create-input record.
     guard("create-args", model, () => checkCreateArgs(model, accept));
+    // A field's access word stands on the field's own line.
+    guard("field-access-line", model, () => checkFieldAccessLines(model, accept));
     // Match expressions: warn on a missing `else` arm.
     // Type-checking arm conditions is best-effort here (the lowering's
     // type system is the source of truth); structural checks run
@@ -353,7 +357,6 @@ export class DddValidator {
     // A save-time precondition is a predicate on every aggregate it reaches.
     guard("save-preconditions", model, () => checkSavePreconditions(model, accept));
     guard("observe-join-points", model, () => checkObserveJoinPoints(model, accept));
-    guard("sensitivity-subjects", model, () => checkSensitivitySubjects(model, accept));
     // Store-action calls (`Cart.add(42)`) in page/component/store action bodies —
     // never walked by the aggregate statement checker, so arity + arg types went
     // unchecked. Resolve `<store>.<action>` and check both invocation forms.
@@ -576,6 +579,8 @@ export class DddValidator {
     // siblings assume.  Needs `services` for cross-file / workspace names.
     guard("unknown-name-refs", model, () => checkUnknownNameRefs(model, accept, this.services));
     // Row 510: a declaration of another context is named `Context.Name`.
+    guard("claim-type-names", model, () => checkClaimTypeNames(model, accept));
+    guard("exists-names", model, () => checkExistsNames(model, accept));
     guard("foreign-names", model, () => checkForeignNames(model, accept));
     guard("ui-foreign-types", model, () => checkUiForeignTypes(model, accept));
     // `published`: what a context opens to the others, and what it requires.
@@ -827,7 +832,7 @@ export class DddValidator {
     //     Level) match the declared kind.
     //   - storage-shaped knobs (schema, keyPrefix)
     //     match the resolved storage's type.
-    // See `src/language/validators/datasource.ts`.
+    // See `src/language/validators/resource.ts`.
     const dataSources = composed.filter((sm) => sm.$type === "Resource") as Resource[];
     const dataSourceNamesSeen = new Map<string, Resource>();
     for (const ds of dataSources) {

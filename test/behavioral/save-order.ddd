@@ -69,7 +69,7 @@ system SaveOrder {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]
-    dataSources: [state, files]
+    resources: [state, files]
     serves: BankApi
     port: 4000
   }

@@ -748,7 +748,7 @@ through `execute/1` — so its expression is limited to what
 | enum value | its stored text |
 | a sibling scalar field (primitive / enum / `X id`) | the quoted column |
 | `( … )`, unary `-` / `!` | the same, `!` as `NOT` |
-| `+ - * / %`, comparisons, `&&` / `\|\|` | SQL operators. String `+` is `\|\|`, `int / int` is cast to `numeric`, and `== null` / `!= null` is `IS [NOT] NULL` |
+| `+ - * / %`, comparisons, `and` / `or` | SQL operators. String `+` is `\|\|`, `int / int` is cast to `numeric`, and `== null` / `!= null` is `IS [NOT] NULL` |
 | `c ? a : b`, `a ?? b` | `CASE WHEN … THEN … ELSE … END` |
 | `datetime ± days/hours/minutes(n)` | `make_interval(…)` arithmetic |
 
@@ -1573,9 +1573,9 @@ a later release.
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable writer { platform: node   contexts: [Catalog] dataSources: [catalogState] port: 3000   serves: none
+deployable writer { platform: node   contexts: [Catalog] resources: [catalogState] port: 3000   serves: none
 }
-deployable reader { platform: python contexts: [Orders]  dataSources: [ordersState]  port: 3002   serves: none
+deployable reader { platform: python contexts: [Orders]  resources: [ordersState]  port: 3002   serves: none
 }
 ```
 

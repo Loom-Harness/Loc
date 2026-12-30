@@ -71,7 +71,7 @@ system ProjectionTphSource {
   deployable d {
     platform: python
     contexts: [Claims]
-    dataSources: [claimsState]
+    resources: [claimsState]
     serves: ClaimsApi
     port: 4000
   }

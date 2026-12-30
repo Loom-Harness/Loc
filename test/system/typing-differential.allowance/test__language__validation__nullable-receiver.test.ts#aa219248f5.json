@@ -1,0 +1,3 @@
+{
+  "test/language/validation/nullable-receiver.test.ts#aa219248f5 :: ir-differs": {"n": 2, "why": "a `null` literal: lowering stamps it `string`, the typing pass types it as the absent value"}
+}

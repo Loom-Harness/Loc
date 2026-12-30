@@ -50,7 +50,7 @@ system TimerEachTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Work]
-    dataSources: [directoryState, workState]
+    resources: [directoryState, workState]
     serves: CoreApi
     port: 4000
     auth: required

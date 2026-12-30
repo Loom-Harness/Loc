@@ -26,7 +26,7 @@ system L {
     platform: elixir
     design: coreComponents
     contexts: [Accounts]
-    dataSources: [acctlog]
+    resources: [acctlog]
     serves: A
     port: 4000
   }

@@ -17,7 +17,7 @@ system Shop {
   resource state { for: Ordering, kind: state, use: primary }
   ui Web { page P(id: string) { route: "/p/:id"
     body: QueryView { of: SalesApi.getOrderById(id: id), ${arms} data: o => Text { o.code } } } }
-  deployable api { platform: node contexts: [Ordering] dataSources: [state] serves: SalesApi port: 3000 }
+  deployable api { platform: node contexts: [Ordering] resources: [state] serves: SalesApi port: 3000 }
   deployable web { ${web} targets: api ui: Web port: 3001 }
 }
 language Domain { term Order { plural: Orders } }`);

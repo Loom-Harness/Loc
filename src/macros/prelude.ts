@@ -180,7 +180,7 @@ function buildShareable(): Capability {
   return capability(SHAREABLE_CAPABILITY, [] as CapabilityMember[]);
 }
 
-/** `capability optimisticallyConcurrent { rowVersion: int token = 1 }` — the
+/** `capability optimisticallyConcurrent { token rowVersion: int = 1 }` — the
  * optimistic-concurrency marker (optimistic-concurrency.md).  ONE synthetic
  * field: `rowVersion: int` with `token` access (echoed by the client on update
  * as a precondition, dropped from create/update editable bodies, present on
@@ -287,12 +287,6 @@ function servedObserver(event: "onRead" | "onDisclose", kind: string): Capabilit
           { name: "action", value: command("name") },
           { name: "commandId", value: command("id") },
           { name: "fields", value: served("fields") },
-          ...(event === "onDisclose"
-            ? [
-                { name: "subjectType", value: served("subjectType") },
-                { name: "subjectId", value: served("subjectId") },
-              ]
-            : []),
           { name: "actor", value: memberAccess(nameRef("currentUser"), PRINCIPAL_COPY_MEMBER) },
           { name: "at", value: nowExpr() },
         ],
@@ -302,13 +296,12 @@ function servedObserver(event: "onRead" | "onDisclose", kind: string): Capabilit
 }
 
 /** `capability disclosureAudited` — every `sensitive(…)` value an answer serves
- * in clear appends one `AuditEntry` (kind `disclosure`) per row and data
- * subject, before the answer is sent.
+ * in clear appends one `AuditEntry` (kind `disclosure`) per row, before the
+ * answer is sent.
  *
  *   observe onDisclose {
  *     AuditEntry.create(kind: disclosure, targetType: served.shape, targetId: served.id,
  *       action: command.name, commandId: command.id, fields: served.fields,
- *       subjectType: served.subjectType, subjectId: served.subjectId,
  *       actor: currentUser.copy, at: now())
  *   } */
 function buildDisclosureAudited(): Capability {
@@ -317,7 +310,7 @@ function buildDisclosureAudited(): Capability {
 
 /** `capability readAudited` — every row an answer serves appends one
  * `AuditEntry` (kind `read`), and what `disclosureAudited` records besides: a
- * `read` entry says who saw the row, a `disclosure` one whose data was shown. */
+ * `read` entry says who saw the row, a `disclosure` one which tagged fields. */
 function buildReadAudited(): Capability {
   return capability("readAudited", [
     servedObserver("onRead", "read"),

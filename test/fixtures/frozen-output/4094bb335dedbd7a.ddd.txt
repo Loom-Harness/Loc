@@ -35,7 +35,7 @@ system ValueObjectEquality {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [People]
-    dataSources: [peopleState]
+    resources: [peopleState]
     serves: PeopleApi
     port: 4000
   }

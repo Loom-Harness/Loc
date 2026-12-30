@@ -58,7 +58,7 @@ system PrefixFilter {
   deployable d {
     platform: java
     contexts: [Docs]
-    dataSources: [docsState]
+    resources: [docsState]
     serves: DocsApi
     port: 4000
   }

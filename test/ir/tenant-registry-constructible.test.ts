@@ -42,7 +42,7 @@ ${extra}
   storage primary { type: postgres }
   resource a { for: Invoicing, kind: state, use: primary }
   resource b { for: Accounts, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Invoicing, Accounts], dataSources: [a, b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Invoicing, Accounts], resources: [a, b], auth: required, tenant: user.tenantId, port: 3000, serves: none }
 }
 `;
 

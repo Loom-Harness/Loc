@@ -48,7 +48,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg${layout} }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: ShopApi, auth: required, port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: ShopApi, auth: required, port: 4000 }
 }
 `;
 }
@@ -107,7 +107,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: node, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }`;
     const errs = await honoFilterErrors(noAuth);
     expect(errs.length).toBe(1);
@@ -291,7 +291,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg }
-  deployable api { platform: python, contexts: [Shop], dataSources: [shopState], serves: ShopApi, port: 4000 }
+  deployable api { platform: python, contexts: [Shop], resources: [shopState], serves: ShopApi, port: 4000 }
 }`;
     const errs = await honoFilterErrors(noAuth);
     expect(errs.length).toBe(1);

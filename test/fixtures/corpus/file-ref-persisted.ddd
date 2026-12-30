@@ -28,7 +28,7 @@ system FileRefs {
   deployable d {
     platform: __PLATFORM__
     contexts: [Attachments]
-    dataSources: [docsState, docsFiles]
+    resources: [docsState, docsFiles]
     serves: DocsApi
     port: 4000
   }

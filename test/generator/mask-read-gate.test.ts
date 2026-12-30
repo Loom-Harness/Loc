@@ -32,7 +32,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 3000 auth: required }
 }`;
 
 const GATE = "mask unless — the read filters Driver on a masked field";

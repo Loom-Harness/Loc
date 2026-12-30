@@ -61,7 +61,9 @@ describe("tenancy using — accepted", () => {
     expect(member.fields.map((f) => f.name)).toEqual(
       expect.arrayContaining(["user", "role", "name", "email", "invitedAt", "status"]),
     );
-    expect(theSystem(viaEntry).tenancy?.bindings).toEqual({ membership: "Member" });
+    expect(theSystem(viaEntry).tenancy?.bindings).toEqual({
+      membership: { context: "People", name: "Member" },
+    });
   });
 
   it("the role lookup reads the entry: its aggregate and its invite lifetime", async () => {

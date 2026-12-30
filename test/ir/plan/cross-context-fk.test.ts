@@ -28,7 +28,7 @@ system R {
   storage pg { type: postgres }
   resource cs { for: Catalog, kind: state, use: pg }
   resource os { for: Ordering, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Catalog, Ordering], dataSources: [cs, os], serves: CoreApi, port: 3000 }
+  deployable d { platform: node, contexts: [Catalog, Ordering], resources: [cs, os], serves: CoreApi, port: 3000 }
 }
 `;
 
@@ -87,7 +87,7 @@ describe("cross-context foreign keys", () => {
             "resource os {",
             "resource cl { for: Catalog, kind: eventLog, use: pg }\n  resource os {",
           )
-          .replace("dataSources: [cs, os]", "dataSources: [cs, cl, os]"),
+          .replace("resources: [cs, os]", "resources: [cs, cl, os]"),
       ),
     );
     const sys = loom.systems[0]!;

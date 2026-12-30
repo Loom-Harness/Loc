@@ -43,7 +43,7 @@ system CoalesceRewrite {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Notes]
-    dataSources: [notesState]
+    resources: [notesState]
     serves: NotesApi
     port: 4000
   }

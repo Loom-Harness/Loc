@@ -27,7 +27,7 @@ const SRC = `
     }
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] serves: SalesApi port: 3000 }
     deployable web { platform: web targets: api ui: Web port: 3100 design: "shadcnVue@v1" }
   }
 `;

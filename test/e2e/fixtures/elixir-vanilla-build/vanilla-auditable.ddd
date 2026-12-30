@@ -30,7 +30,7 @@ system VanillaAudit {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [shopSt]
+    resources: [shopSt]
     serves: A
     port: 4000
     auth: required

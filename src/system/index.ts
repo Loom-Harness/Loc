@@ -91,7 +91,6 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { migrationsForDeployable, refuseUnorderedChains } from "./chain-order.js";
-import { renderDataSourcesMd } from "./datasources.js";
 import {
   contextForEmission,
   systemForEmission,
@@ -124,6 +123,7 @@ import { migrationIntents, pendingMigrations, removedContextHosts } from "./migr
 import { buildMigrations, deltaPending, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
+import { renderDataSourcesMd } from "./resources.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
 import { renderSourceMap } from "./sourcemap.js";
@@ -567,7 +567,7 @@ function emitSystem(
   out.set(ARTIFACT_PATHS.c4Model, renderC4Model(sys));
   // DataSource routing — derived markdown view of how `dataSource`
   // declarations route domain contexts to physical storage.  Pairs
-  // with the dataSource validators.  See `datasources.ts`.
+  // with the resource validators.  See `resources.ts`.
   out.set(ARTIFACT_PATHS.dataSources, renderDataSourcesMd(sys));
   // AsyncAPI view of `channel` declarations (channels.md).
   // Realises the BC-model's "events as channels" placeholder.
@@ -2275,7 +2275,7 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
       case "id":
         return ZERO_GUID;
       case "enum":
-        return enumFirstMember(sys, t.name) ?? synthetic;
+        return enumFirstMember(sys, t) ?? synthetic;
       case "primitive":
         switch (t.name) {
           case "guid":
@@ -2305,10 +2305,15 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
  *  every backend's verifier decodes. */
 const DEMO_CLAIM_INSTANT = "2026-01-01T00:00:00Z";
 
-/** The first declared member of the enum `name`, searched across the system. */
-function enumFirstMember(sys: DeclaredSystemIR, name: string): string | undefined {
+/** The first declared member of an enum a claim names: of the context it says, or of
+ *  the root, which every context holds. */
+function enumFirstMember(
+  sys: DeclaredSystemIR,
+  { name, context }: Extract<TypeIR, { kind: "enum" }>,
+): string | undefined {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
+      if (context !== undefined && ctx.name !== context) continue;
       const e = ctx.enums.find((x) => x.name === name);
       if (e) return e.values[0];
     }

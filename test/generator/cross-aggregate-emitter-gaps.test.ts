@@ -69,7 +69,7 @@ const SIBLING = (platform: string) => `system Ports {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Docking]
-    dataSources: [dState]
+    resources: [dState]
     serves: DockingApi
     port: 4000
   }
@@ -104,7 +104,7 @@ describe("A — a unit-test body may name a second aggregate", () => {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [sState]
+    resources: [sState]
     serves: SoloApi
     port: 4000
   }

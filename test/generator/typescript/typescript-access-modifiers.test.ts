@@ -15,11 +15,11 @@ const FIXTURE = `
 context Accounts {
   aggregate Account {
     handle: string
-    slug: string immutable
-    passwordHash: string secret
-    loginCount: int managed
-    version: int token
-    adminNotes: string internal
+    immutable slug: string
+    secret passwordHash: string
+    managed loginCount: int
+    token version: int
+    internal adminNotes: string
     create(handle: string, passwordHash: string, slug: string) { handle := handle }
   }
 }
@@ -66,9 +66,9 @@ describe("TS/Hono generator — field access modifiers", () => {
       context Orders {
         aggregate Order {
           reference: string
-          placedAt: datetime managed
-          loginCount: int managed
-          closedAt: datetime? managed
+          managed placedAt: datetime
+          managed loginCount: int
+          managed closedAt: datetime?
           create(reference: string) { reference := reference }
         }
       }

@@ -24,7 +24,7 @@ const UI_SYSTEM = `
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }
@@ -51,7 +51,7 @@ const BACKEND_ONLY = `
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }

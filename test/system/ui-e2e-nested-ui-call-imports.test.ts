@@ -24,7 +24,7 @@ system Shop {
   resource ordersState { for: Orders, kind: state, use: pg }
   ui WebApp has pages(of: [SalesApi]), home {
   }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
   test e2e "nested ui call" against web {
 ${body}

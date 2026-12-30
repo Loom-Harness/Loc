@@ -43,7 +43,7 @@ const SRC = `
     api A has routes(of: S)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg }
-    deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+    deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000 }
   }
   testCase TC-1 verifies REQ-1 { title: "negative price" }
   testCase TC-2 verifies REQ-2 { title: "read back" }

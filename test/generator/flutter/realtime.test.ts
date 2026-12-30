@@ -45,7 +45,7 @@ system RtFlutterShop {
     platform: ${platformSource(backend)}
     contexts: [Fulfillment]
     serves: FulfillmentApi
-    dataSources: [st]
+    resources: [st]
     port: 3000
   }
   deployable webApp {

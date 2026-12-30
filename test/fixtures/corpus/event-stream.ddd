@@ -61,7 +61,7 @@ system EventStream {
   deployable d {
     platform: __PLATFORM__
     contexts: [Banking]
-    dataSources: [bankingLog]
+    resources: [bankingLog]
     serves: BankingApi
     port: 4000
     auth: required

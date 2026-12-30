@@ -20,7 +20,7 @@ system Acme {
   storage bus { type: kafka }
   resource state { for: Orders, kind: state, use: primary }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable api { platform: node contexts: [Orders] dataSources: [state] channels: [lifecycleBus] port: 3000 serves: none }
+  deployable api { platform: node contexts: [Orders] resources: [state] channels: [lifecycleBus] port: 3000 serves: none }
 }
 `;
 

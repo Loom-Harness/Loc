@@ -57,7 +57,7 @@ system DocReadOrder {
   deployable d {
     platform: __PLATFORM__
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

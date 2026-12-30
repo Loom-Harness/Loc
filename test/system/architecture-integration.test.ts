@@ -75,7 +75,7 @@ system Acme {
   deployable salesApi {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 3000
   }
@@ -86,7 +86,7 @@ system Acme {
   deployable mktgApi {
     platform: node
     contexts: [Campaigns]
-    dataSources: [campaignsState, campaignsCache]
+    resources: [campaignsState, campaignsCache]
     serves: MarketingApi
     port: 3001
   }

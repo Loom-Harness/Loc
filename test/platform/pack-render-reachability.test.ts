@@ -499,7 +499,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node contexts: [Ordering] dataSources: [ordState, ordFiles] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Ordering] resources: [ordState, ordFiles] serves: ShopApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp port: 3005 design: ${design} }
 }
 `);

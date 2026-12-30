@@ -51,7 +51,7 @@ const PRELUDE = `
 `;
 
 const TAIL = `
-  deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 8080 }
+  deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 8080 }
   deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
 `;
 
@@ -235,7 +235,7 @@ describe("loom.ui-page-slot-collision", () => {
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
         ui App has pages(of: [ShopApi]), home { }
-        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: ShopApi, port: 3000 }
+        deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: ShopApi, port: 3000 }
         deployable web { platform: web design: shadcn, targets: api, ui: App { ShopApi: api }, port: 3001 }
       }
     `,

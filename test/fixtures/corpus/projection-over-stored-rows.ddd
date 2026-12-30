@@ -66,7 +66,7 @@ system StoredRows {
   deployable d {
     platform: __PLATFORM__
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

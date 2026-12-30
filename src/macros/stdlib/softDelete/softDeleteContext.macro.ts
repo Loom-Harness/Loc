@@ -13,7 +13,7 @@ import { applyCapability, defineMacro } from "../../api/index.js";
  *     aggregate Customer { name: string }
  *   }
  *
- *   ↓ every aggregate gains isDeleted/deletedAt + `filter !this.isDeleted`
+ *   ↓ every aggregate gains isDeleted/deletedAt + `filter not this.isDeleted`
  *     (capability) and softDelete()/restore() (ops macro).
  *
  * The context-scoped typed `implements` is spliced during this macro's

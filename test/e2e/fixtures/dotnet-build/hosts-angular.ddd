@@ -27,7 +27,7 @@ system HostsAngular {
   deployable app {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     ui: WebApp
     port: 8080

@@ -53,7 +53,7 @@ const FIXTURE = "web/src/examples/expression-showcase.ddd";
  *     its `contextNames` from that target, so the page emitter sees the
  *     backend's aggregates / value objects / repositories.
  *   - `"self"` — a SELF-HOSTING backend that also renders the ui (Phoenix
- *     LiveView).  It owns its contexts directly (`contexts:` / `dataSources:`)
+ *     LiveView).  It owns its contexts directly (`contexts:` / `resources:`)
  *     and `targets:` is a validator ERROR on it.
  *
  *  Getting this wrong is not cosmetic — see `retargetFixture`. */
@@ -335,7 +335,7 @@ const KNOWN_VERBATIM_INTRINSICS: ReadonlySet<string> = new Set([
 const SPA_DEPLOYABLES = `  deployable api {
     platform: node
     contexts: [Products]
-    dataSources: [productsState]
+    resources: [productsState]
     serves: CatalogApi
     port: 3000
   }
@@ -353,7 +353,7 @@ const SPA_DEPLOYABLES = `  deployable api {
 const SELF_HOSTED_DEPLOYABLE = (platform: string): string => `  deployable web_app {
     platform: ${platformSource(platform)}
     contexts: [Products]
-    dataSources: [productsState]
+    resources: [productsState]
     serves: CatalogApi
     ui: Showcase
     port: 3001
@@ -561,7 +561,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
       deployable api {
         platform: ${platformSource(frontend === "phoenixLiveView" ? "elixir" : "node")}
         contexts: [C]
-        dataSources: [st]
+        resources: [st]
         port: 3000
         ${frontend === "phoenixLiveView" ? "ui: W" : ""}
       serves: none
@@ -635,7 +635,7 @@ describe("frontend render degradation — the emitted page must not give up", ()
         page Home { route: "/" body: Stack { RecentOrders(title: "Recent") } }
       }
       deployable api {
-        platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000
+        platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 3000
       }
       deployable web { platform: web design: shadcn targets: api ui: W port: 3001 }
     }`);
@@ -780,7 +780,7 @@ system S {
   }
   storage primary { type: postgres }
   resource salesState { for: Sales, kind: state, use: primary }
-  deployable api { platform: node contexts: [Sales] serves: SalesApi dataSources: [salesState] port: 3000 }
+  deployable api { platform: node contexts: [Sales] serves: SalesApi resources: [salesState] port: 3000 }
   deployable web { platform: ${platform}${designClauseFor(framework)} targets: api ui: WebApp port: 3005 }
 }`);
 

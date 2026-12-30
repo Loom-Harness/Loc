@@ -58,7 +58,7 @@ system NamedStarts {
   api ShopApi has routes(of: Shop) { httpStatus TooMany -> 409 }
   storage primary { type: postgres }
   resource stockState { for: Stock, kind: state, use: primary }
-  deployable d { platform: node contexts: [Stock] dataSources: [stockState] serves: ShopApi port: 4000 }
+  deployable d { platform: node contexts: [Stock] resources: [stockState] serves: ShopApi port: 4000 }
 }
 
 language Domain {

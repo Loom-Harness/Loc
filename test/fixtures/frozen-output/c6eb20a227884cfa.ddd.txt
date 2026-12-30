@@ -48,7 +48,7 @@ system Parties {
   deployable d {
     platform: java
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 4000
   }

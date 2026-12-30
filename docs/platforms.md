@@ -61,7 +61,7 @@ backend's routes: the same paths, methods, operationIds, request and response
 schemas and declared statuses, so its `/openapi.json` is the `node` backend's
 for the same model.  It answers them from an in-memory store of wire rows,
 seeded at start with generated rows, and simulates no rule, permission,
-tenancy check or workflow.  A `dataSources:` list on it is accepted and binds
+tenancy check or workflow.  A `resources:` list on it is accepted and binds
 nothing.
 
 A frontend's framework is the `ui`'s own `framework:` clause, never the

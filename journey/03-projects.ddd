@@ -19,8 +19,8 @@ system Todo {
       aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         description: string?
-        archived: bool immutable
-        createdAt: datetime managed
+        immutable archived: bool
+        managed createdAt: datetime
 
         invariant name.length > 0
         derived display: string = name
@@ -41,11 +41,11 @@ system Todo {
       aggregate Task is optimisticallyConcurrent, has crud {
         project: Project id
         title: string
-        status: Status immutable
+        immutable status: Status
         priority: Priority
         due: datetime?
         notes: string?
-        createdAt: datetime managed
+        managed createdAt: datetime
         completedAt: datetime?
 
         invariant title.length > 0
@@ -127,7 +127,7 @@ system Todo {
   deployable api {
     platform: node
     contexts: [Work]
-    dataSources: [appState]
+    resources: [appState]
     port: 3000
     serves: CoreApi
   }

@@ -19,7 +19,7 @@ const MODEL = `system M {
   }
   storage pg { type: postgres }
   resource s { for: Sales, kind: state, use: pg }
-  deployable shop { platform: node contexts: [Sales] dataSources: [s] serves: none port: 3001 }
+  deployable shop { platform: node contexts: [Sales] resources: [s] serves: none port: 3001 }
 }`;
 
 it("a nested foreign type keeps its own columns and values", async () => {

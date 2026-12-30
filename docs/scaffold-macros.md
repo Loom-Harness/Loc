@@ -805,7 +805,7 @@ aggregate Order is optimisticallyConcurrent, has crud {
 ### `crud` delete under `softDeletable` — `loom.crud-hard-delete`
 
 `softDeletable` is a pure mixin: it adds `isDeleted`/`deletedAt` and the
-`!this.isDeleted` read filter, and **no operation**. It does not change what
+`not this.isDeleted` read filter, and **no operation**. It does not change what
 `crud`'s `destroy` does, so on a `is softDeletable has crud` aggregate
 `DELETE /{id}` is still a **hard delete** on every backend: the row is gone,
 not flagged. This is deliberate. A capability never rewrites another macro's
@@ -924,7 +924,7 @@ capability when the aggregate, its context or its base does not have it.
 
 | Macro / capability | Target | What it adds |
 |---|---|---|
-| `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `!this.isDeleted` read filter. **No operations.** |
+| `softDeletable` (builtin **capability**) | aggregate | `isDeleted: bool`, `deletedAt: datetime?`, and the `not this.isDeleted` read filter. **No operations.** |
 | `softDelete` (**macro**) | aggregate | The `softDelete()` and `restore()` mutations, and `is softDeletable` when it is missing. |
 | `softDelete` (**macro**) | context | Applies `is softDeletable` to the context and `has softDelete` to every aggregate in it. |
 
@@ -944,7 +944,7 @@ context Sales {
 
 ```ddd
 context Sales {
-  // filter !this.isDeleted  — carried by the builtin capability
+  // filter not this.isDeleted  — carried by the builtin capability
 
   aggregate Order is softDeletable, optimisticallyConcurrent {
     subject: string

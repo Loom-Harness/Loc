@@ -18,7 +18,7 @@ system RequestDedupe {
   deployable api {
     platform: node
     contexts: [Counters]
-    dataSources: [state]
+    resources: [state]
     serves: CountersApi
     port: 3000
     auth: required

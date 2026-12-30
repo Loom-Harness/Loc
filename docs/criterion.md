@@ -54,8 +54,8 @@ A criterion or retrieval may take the built-in audit store as its candidate: in 
 ## Optional filters
 
 A part of a query condition that reads only parameters (`kind == null`, a `bool`
-parameter) is decided for each call, to true or false, and combines with `&&`,
-`||` and `!` as usual. That makes a filter optional:
+parameter) is decided for each call, to true or false, and combines with `and`,
+`or` and `not` as usual. That makes a filter optional:
 
 ```ddd
 criterion ItemBy(kind: string?, tag: string?) of Item =
@@ -139,7 +139,7 @@ just another boolean expression:
 criterion EligibleEuCustomer of Customer = ActiveCustomer and InRegion("EU")
 ```
 
-There is no separate composition machinery: `&&` / `||` / `!` over
+There is no separate composition machinery: `and` / `or` / `not` over
 criterion references *are* the composition.
 
 ## Use sites
@@ -211,7 +211,7 @@ produce — reification is a code-organisation choice, not a behavioural
 one, so cross-backend conformance/wire parity is unchanged. The rule for
 *when* a criterion reifies is simply **"if it has a name."** A `where`
 that is exactly one named criterion reifies; a *composed* one
-(`Active && InRegion(r)`) or an anonymous boolean expression (most
+(`Active and InRegion(r)`) or an anonymous boolean expression (most
 invariants, preconditions, capability filters) has nothing to reify and
 stays inline. See
 [`docs/old/proposals/reified-criteria.md`](https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/reified-criteria.md) for

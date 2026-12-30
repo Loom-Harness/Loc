@@ -35,7 +35,7 @@ system RuleParamsScalar {
   deployable d {
     platform: __PLATFORM__
     contexts: [Reservations]
-    dataSources: [reservationsState]
+    resources: [reservationsState]
     serves: DeskApi
     port: 4000
   }

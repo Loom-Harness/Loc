@@ -20,7 +20,7 @@ const deployable = `
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: CApi
     ui: Web { CApi: phoenixApp }
     port: 4000

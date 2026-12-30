@@ -33,7 +33,7 @@ const system = (framework: string, pack: string, body: string): string =>
       framework: ${framework}
       page Home { route: "/" body: ${body} }
     }
-    deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+    deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${framework === "feliz" || framework === "flutter" ? framework : "web"} ${pack ? `design: "${pack}"` : designClauseFor(framework === "feliz" || framework === "flutter" ? framework : "web")} targets: api
       ui: WebApp port: 3005

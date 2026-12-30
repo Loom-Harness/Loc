@@ -8,6 +8,6 @@ system S {
   storage pg { type: postgres }
   resource s1 { for: Orders, kind: state, use: pg }
   resource orders { for: Shipping, kind: api, use: OrdersApi }
-  deployable a { platform: node contexts: [Orders] dataSources: [s1] serves: OrdersApi port: 3000 }
-  deployable b { platform: node contexts: [Shipping] dataSources: [orders] port: 3001 serves: none }
+  deployable a { platform: node contexts: [Orders] resources: [s1] serves: OrdersApi port: 3000 }
+  deployable b { platform: node contexts: [Shipping] resources: [orders] port: 3001 serves: none }
 }

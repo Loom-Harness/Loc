@@ -118,7 +118,7 @@ describe("`unique (…) ignoring tenantOwned` on a frozen target", () => {
       api Api has routes(of: S)
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: ${platform}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required, tenant: user.tenantId }
+      deployable d { platform: ${platform}, contexts: [C], resources: [st], serves: Api, port: 3000, auth: required, tenant: user.tenantId }
     }`;
   const frozen = async (platform: string) => {
     const { model } = await parseString(sys(platform), { validate: false });

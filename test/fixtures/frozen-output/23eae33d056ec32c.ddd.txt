@@ -18,7 +18,7 @@ system R {
   ui W {
     page Home { route: "/" body: Heading { "W", level: 1 } }
   }
-  deployable api { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A port: 3000 auth: required ui: W }
+  deployable api { platform: elixir design: coreComponents contexts: [C] resources: [st] serves: A port: 3000 auth: required ui: W }
 }
 
 language Domain {

@@ -55,7 +55,7 @@ system S {
       }
     }
   }
-  deployable back { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable back { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: web design: mantine, targets: back, ui: W, port: 3001 }
 }`);
 

@@ -39,6 +39,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { boundAggregateOf } from "../util/tenancy-registry.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 import { declaredEvent } from "../util/view-names.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
@@ -52,7 +53,7 @@ export type DomainEmit = Extract<StmtIR, { kind: "emit" }>;
 export function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
   const host = sys.tenancy?.bindings?.partnership;
   if (!host) return new Set();
-  const n = partnershipNames(host);
+  const n = partnershipNames(host.name);
   return new Set([n.linked, n.unlinked]);
 }
 
@@ -122,22 +123,13 @@ export interface PartnerLinkPlan {
  *  `partnership using P` (there, no two tenants are partners and every cross-tenant
  *  emit is refused). */
 export function partnerLink(sys: SystemIR): PartnerLinkPlan | undefined {
-  const host = sys.tenancy?.bindings?.partnership;
-  if (!host) return undefined;
-  for (const sd of sys.subdomains) {
-    for (const context of sd.contexts) {
-      const aggregate = context.aggregates.find((a) => a.name === host);
-      if (aggregate) {
-        return {
-          aggregate,
-          context,
-          field: partnershipNames(host).field,
-          tenantField: tenantFieldName(aggregate),
-        };
-      }
-    }
-  }
-  return undefined;
+  const bound = boundAggregateOf(sys, sys.tenancy?.bindings?.partnership);
+  if (!bound) return undefined;
+  return {
+    ...bound,
+    field: partnershipNames(bound.aggregate.name).field,
+    tenantField: tenantFieldName(bound.aggregate),
+  };
 }
 
 /** The partnership rows a deployable can read: the binding, when the deployable

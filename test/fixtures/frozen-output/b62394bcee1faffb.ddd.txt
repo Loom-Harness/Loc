@@ -45,7 +45,7 @@ system Grouping {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: ShopApi
     port: 4000
   }

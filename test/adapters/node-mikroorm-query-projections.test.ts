@@ -92,7 +92,7 @@ system M {
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }
@@ -140,7 +140,7 @@ ${filtered ? '        where f.stage == "Open"' : ""}
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }
@@ -353,7 +353,7 @@ system M {
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }
@@ -417,7 +417,7 @@ system M2 {
   deployable d {
     platform: node { persistence: mikroorm }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 8080
   }

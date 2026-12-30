@@ -50,7 +50,7 @@ const esSystem = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [Accounts]
-      dataSources: [accountsLog]
+      resources: [accountsLog]
       serves: LedgerApi
       port: 3001
     }
@@ -75,7 +75,7 @@ const relationalSystem = `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 3001
     }

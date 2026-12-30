@@ -79,7 +79,7 @@ describe("api binding validator", () => {
           ui WebApp { page X { route: "/x" ${page} } }
           storage pg { type: postgres }
           resource st { for: Orders, kind: state, use: pg }
-          deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: [SalesApi, OtherApi] }
+          deployable api { platform: node, contexts: [Orders], resources: [st], port: 3000, serves: [SalesApi, OtherApi] }
           deployable web { platform: web design: shadcn, targets: api, ${ui}, port: 3001 }
         }
       `;

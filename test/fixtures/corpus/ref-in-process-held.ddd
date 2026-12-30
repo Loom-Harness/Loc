@@ -45,7 +45,7 @@ system RefInProcessHeld {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Prod, Sales]
-    dataSources: [directoryState, prodState, salesState]
+    resources: [directoryState, prodState, salesState]
     serves: ShopApi
     port: 4000
     auth: required

@@ -66,7 +66,7 @@ system RtShop {
     platform: node
     contexts: [Fulfillment]
     serves: FulfillmentApi
-    dataSources: [st]
+    resources: [st]
     port: 3000
   }
   deployable webApp { platform: ${platform}${designClauseFor(platform)}  targets: backend  ui: WebApp  port: 3001 }

@@ -51,7 +51,7 @@ system TenantSourcePath {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, People]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: PeopleApi
     port: 4000
     auth: required

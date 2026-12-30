@@ -42,7 +42,7 @@ system S {
   deployable api {
     platform: java
     contexts: [C]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8080
   }
@@ -65,7 +65,7 @@ system S {
   deployable api {
     platform: python
     contexts: [C]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 8000
   }

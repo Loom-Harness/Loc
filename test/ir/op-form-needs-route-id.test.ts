@@ -41,7 +41,7 @@ system Demo {
   }
   storage primarySql { type: postgres }
   resource shopState { for: Shop, kind: state, use: primarySql }
-  deployable api { platform: node contexts: [Shop] dataSources: [shopState] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Shop] resources: [shopState] serves: ShopApi port: 3000 }
   deployable web { platform: web design: mantine targets: api ui: Web port: 3001 }
 }`);
 

@@ -93,7 +93,7 @@ system RequestTransaction {
   resource directoryState { for: Directory, kind: state, use: primary }
   resource state { for: Ledger, kind: state, use: primary, shape: { Emb: embedded, Doc: document } }
   deployable d {
-    platform: __PLATFORM__ contexts: [Directory, Ledger] dataSources: [directoryState, state] serves: BankApi port: 4000
+    platform: __PLATFORM__ contexts: [Directory, Ledger] resources: [directoryState, state] serves: BankApi port: 4000
     auth: required tenant: user.tenantId
   }
 }
@@ -265,7 +265,7 @@ system RequestCalls {
   resource catalogFiles { for: Catalog, kind: objectStore, use: disk }
   resource deskState { for: Desk, kind: state, use: primary }
   deployable d {
-    platform: __PLATFORM__ contexts: [Catalog, Desk] dataSources: [catalogState, catalogFiles, deskState] serves: ShopApi port: 4000
+    platform: __PLATFORM__ contexts: [Catalog, Desk] resources: [catalogState, catalogFiles, deskState] serves: ShopApi port: 4000
     auth: required
   }
 }

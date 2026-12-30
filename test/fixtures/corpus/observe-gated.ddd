@@ -27,7 +27,7 @@ system ObserveGated {
       aggregate Line is appendOnly, attributed, optimisticallyConcurrent {
         note: string
         qty: int
-        byRole: string managed
+        managed byRole: string
         stamp onCreate { byRole := currentUser.role }
         invariant qty >= 0
         create(note: string, qty: int) requires (currentUser.isSystem and qty <= 1000) or (currentUser.role == agent and qty < 100) {
@@ -58,7 +58,7 @@ system ObserveGated {
   deployable d {
     platform: __PLATFORM__
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
     auth: required

@@ -10,7 +10,7 @@ system S {
         archived: bool = false
         filter not this.archived
       }
-      // (2) an && operand, beside a comparison that is already a predicate.
+      // (2) an `and` operand, beside a comparison that is already a predicate.
       aggregate Conjoined extends ThingBase is optimisticallyConcurrent, has crud {
         live: bool = false
         rank: int = 0
@@ -32,7 +32,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, inheritanceUsing: { ThingBase: sharedTable } }
-  deployable d { platform: python, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: python, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 
 language Domain {

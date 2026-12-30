@@ -43,7 +43,7 @@ system ImplicitFindFilter {
   deployable d {
     platform: __PLATFORM__
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: WorkApi
     port: 4000
   }

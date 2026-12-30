@@ -53,7 +53,7 @@ system ListenerOnly {
   deployable desk {
     platform: node
     contexts: [Directory, Notes]
-    dataSources: [directoryState, notesState]
+    resources: [directoryState, notesState]
     channels: [filed]
     serves: DeskApi
     port: 4000
@@ -63,7 +63,7 @@ system ListenerOnly {
   deployable keeper {
     platform: node
     contexts: [Archive]
-    dataSources: [archiveState]
+    resources: [archiveState]
     channels: [filed]
     serves: none
     port: 4001

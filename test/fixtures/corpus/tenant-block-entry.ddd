@@ -92,7 +92,7 @@ system TenantBlockEntry {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory]
-    dataSources: [state]
+    resources: [state]
     serves: CoreApi
     port: 4000
     auth: required

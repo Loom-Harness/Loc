@@ -65,7 +65,7 @@ ${opts.unitBody}
   storage primary { type: postgres }
   resource cState { for: C, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [C], dataSources: [cState], serves: TicketApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [cState], serves: TicketApi, port: 3000 }
 ${
   opts.e2eTest
     ? `

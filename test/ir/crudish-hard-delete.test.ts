@@ -33,7 +33,7 @@ const sys = (header: string, body = "") => `
     api LedgerApi has routes(of: Banking)
     storage pg { type: postgres }
     resource st { for: Ledger, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Ledger]  dataSources: [st]  serves: LedgerApi  port: 3000 }
+    deployable api { platform: node  contexts: [Ledger]  resources: [st]  serves: LedgerApi  port: 3000 }
   }
 `;
 

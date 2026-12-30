@@ -23,7 +23,7 @@ const sys = (members: string, extra = "") => `system T {
     }
   } }
   storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none }
 }`;
 
 async function codes(src: string): Promise<{ code: string; message: string }[]> {
@@ -110,7 +110,7 @@ describe("the shapes with no honest emission are refused", () => {
 
   it("a param naming a server-owned field", async () => {
     const ds = await codes(
-      sys(`who: string\n      tier: int managed = 7\n      create(who: string, tier: int) { }`),
+      sys(`who: string\n      managed tier: int = 7\n      create(who: string, tier: int) { }`),
     );
     expect(ds.map((d) => d.code)).toEqual(["loom.create-param-not-a-field"]);
     expect(ds[0]!.message).toContain("`managed` field");
@@ -123,9 +123,9 @@ describe("the shapes with no honest emission are refused", () => {
   });
 
   it("a sensitivity tag is not a type difference", async () => {
-    expect(
-      await codes(sys(`who: string sensitive(pii) of this\n      create(who: string) { }`)),
-    ).toEqual([]);
+    expect(await codes(sys(`who: string sensitive(pii)\n      create(who: string) { }`))).toEqual(
+      [],
+    );
   });
 
   it("a left-out required field", async () => {
@@ -268,7 +268,7 @@ describe("a request value the create body replaces", () => {
     ["through a function", `let t = twice()  total := 5`],
   ])("a managed field read %s before the body sets it is refused", async (_how, body) => {
     const src = sys(`who: string
-      total: int managed
+      managed total: int
       function twice(): int = total * 2
       create(title: string) { let t0 = title  ${body.startsWith("who") ? "" : 'who := "w"'}  ${body} }`);
     expect((await codes(src)).map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
@@ -276,14 +276,14 @@ describe("a request value the create body replaces", () => {
 
   it("a managed field the body never sets starts at its type's value", async () => {
     const src = sys(`who: string
-      total: int managed
+      managed total: int
       create(title: string) { let t = title  who := \`n={total}\` }`);
     expect(await codes(src)).toEqual([]);
   });
 
   it("a field a stamp writes at the save is not the body's to set", async () => {
     const src = sys(`who: string
-      at: string managed
+      managed at: string
       stamp onCreate { at := "s" }
       create(who: string) { if who == "a" { at := "b" } }`);
     const ds = await codes(src);
@@ -323,7 +323,7 @@ describe("a create parameter for an `unchecked` reference", () => {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   resource s { for: D, kind: state, use: p }
-  deployable api { platform: node, contexts: [C, D], dataSources: [r, s], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [C, D], resources: [r, s], port: 3000, serves: none }
 }`;
 
   it.each([

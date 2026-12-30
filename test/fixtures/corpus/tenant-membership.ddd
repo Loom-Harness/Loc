@@ -127,7 +127,7 @@ system Mem {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, People]
-    dataSources: [directoryState, state, peopleCache]
+    resources: [directoryState, state, peopleCache]
     serves: MemApi
     port: 4000
     auth: required

@@ -86,7 +86,7 @@ system Billing {
   storage db { type: postgres }
   resource billingState { for: Billing, kind: state, use: db }
   api BillingApi has routes(of: Billing)
-  deployable billing { platform: node, contexts: [Billing], dataSources: [billingState], serves: BillingApi }
+  deployable billing { platform: node, contexts: [Billing], resources: [billingState], serves: BillingApi }
 }
 
 language Domain {

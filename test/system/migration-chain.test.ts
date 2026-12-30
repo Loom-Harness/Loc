@@ -388,7 +388,7 @@ describe("generate system with a chain", () => {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000 }
 }`;
   const V1 = withPlurals(model("label: string"));
   const V2 = withPlurals(model("label: string  note: string?"));
@@ -442,7 +442,7 @@ ${
 }  api WareApi has routes(of: Ware)
 ${withCore ? "  api CoreApi has routes(of: Core)\n" : ""}  storage pg { type: postgres }
   resource wst { for: Wx, kind: state, use: pg }
-${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  dataSources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
+${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deployable api { platform: node  contexts: [${withCore ? "Wx, Cx" : "Wx"}]  resources: [${withCore ? "wst, cst" : "wst"}]  serves: [${withCore ? "WareApi, CoreApi" : "WareApi"}]  port: 3000 }
 }`);
 
     it("is refused by the destructive gate, not silently dropped from the chain", async () => {
@@ -503,7 +503,7 @@ ${withCore ? "  resource cst { for: Cx, kind: state, use: pg }\n" : ""}  deploya
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000 }
 }`;
 
   it("records the runtime tables in the deployable's chain, the context's in its own", async () => {

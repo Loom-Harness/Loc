@@ -67,7 +67,7 @@ describe("HEEx form — `X id` field renders as <.input type='select'>", () => {
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
         deployable phoenixApp {
-          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState], serves: DemoApi,
+          platform: elixir design: coreComponents, contexts: [C], resources: [cState], serves: DemoApi,
           ui: DemoUi, port: 4000
         }
       }

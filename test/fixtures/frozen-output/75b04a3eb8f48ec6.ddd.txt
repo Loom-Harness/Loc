@@ -27,7 +27,7 @@ system PR {
   deployable pricingApi {
     platform: java
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }

@@ -154,7 +154,7 @@ system IfBranches {
   deployable d {
     platform: dotnet
     contexts: [Orders, Ledger]
-    dataSources: [orderState, ledgerLog]
+    resources: [orderState, ledgerLog]
     serves: ShopApi
     port: 4000
   }

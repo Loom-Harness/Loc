@@ -42,7 +42,7 @@ system VoDateInvariant {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Stays]
-    dataSources: [staysState]
+    resources: [staysState]
     serves: LodgingApi
     port: 4000
   }

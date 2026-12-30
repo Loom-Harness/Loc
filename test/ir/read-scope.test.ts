@@ -44,7 +44,7 @@ system Fleets {
   }
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable } }
-  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000 auth: required tenant: user.tenantId   serves: none
+  deployable api { platform: node contexts: [Fleet] resources: [st] port: 3000 auth: required tenant: user.tenantId   serves: none
 }
 }`;
 
@@ -219,7 +219,7 @@ system Poly {
   }
   storage primary { type: postgres }
   resource st { for: Fleet, kind: state, use: primary, inheritanceUsing: { Vehicle: sharedTable, Party: ownTable } }
-  deployable api { platform: node contexts: [Fleet] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [Fleet] resources: [st] port: 3000   serves: none
 }
 }`;
 

@@ -28,7 +28,7 @@ const nodeSystem = (cap: string) => `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 3001
     }
@@ -52,7 +52,7 @@ const elixirSystem = (cap: string) => `
     deployable api {
       platform: elixir
       design: coreComponents
-      contexts: [Ordering] dataSources: [orderingState]
+      contexts: [Ordering] resources: [orderingState]
     serves: none
     }
   }

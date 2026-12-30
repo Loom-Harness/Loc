@@ -68,7 +68,7 @@ ${
   deployable d {
     platform: node { persistence: ${persistence} }
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: A
     port: 4000
   }

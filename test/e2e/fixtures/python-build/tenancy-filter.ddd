@@ -40,7 +40,7 @@ system PythonTenancy {
   deployable api {
     platform: python
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 8081
     auth: required

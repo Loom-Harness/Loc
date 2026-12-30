@@ -52,8 +52,8 @@ function sys(gate: string, frontend: string): string {
   const webFramework = frontend === "phoenixLiveView" || selfHosted ? "" : `framework: ${frontend}`;
   const uiDeployable =
     frontend === "phoenixLiveView"
-      ? `deployable app { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: Api ui: WebApp port: 3001 auth: required }`
-      : `deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required }
+      ? `deployable app { platform: elixir design: coreComponents contexts: [C] resources: [st] serves: Api ui: WebApp port: 3001 auth: required }`
+      : `deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 auth: required }
   deployable app { platform: ${selfHosted ? frontend : "web"}${designClauseFor(frontend)} targets: api ui: WebApp { Api: api } port: 3001 auth: ui }`;
   return bindUiApis(`
 system P {

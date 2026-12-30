@@ -26,7 +26,7 @@ const SRC = `
     deployable api {
       platform: node
       contexts: [Accounts]
-      dataSources: [accountsState]
+      resources: [accountsState]
       serves: PlatformApi
       port: 3001
       auth: required

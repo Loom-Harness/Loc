@@ -80,7 +80,7 @@ system EsTenancy {
     platform: elixir
     design: coreComponents
     contexts: [Main, Registry]
-    dataSources: [mainLog, registryState]
+    resources: [mainLog, registryState]
     serves: MainApi
     port: 4000
     auth: required

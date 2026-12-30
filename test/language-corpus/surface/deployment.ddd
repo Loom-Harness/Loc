@@ -58,26 +58,26 @@ system Fleet {
   deployable fleetNode {
     platform: node { persistence: drizzle }
     contexts: [Garage]
-    dataSources: [garageState, garageCache]
+    resources: [garageState, garageCache]
     serves: none
   }
   deployable fleetJava {
     platform: java { persistence: jpa }
     contexts: [Depot]
-    dataSources: [depotState]
+    resources: [depotState]
     serves: none
   }
   deployable fleetPython {
     platform: python
     contexts: [Yard]
-    dataSources: [yardState]
+    resources: [yardState]
     serves: none
   }
   deployable fleetDock {
     platform: node
     port: 3010
     contexts: [Dock]
-    dataSources: [dockState]
+    resources: [dockState]
     serves: none
   }
   deployable signpost {

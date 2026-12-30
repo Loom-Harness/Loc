@@ -14,9 +14,11 @@ import type {
   ExprIR,
   FromContext,
   SystemIR,
+  TenancyIR,
   TypeIR,
 } from "../types/loom-ir.js";
 import { loweredEvent } from "../types/lowered.js";
+import { isIdOf, isRegistry, registryDecl, registryOf } from "./tenancy-registry.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "./tenant-capability.js";
 import { tenantField } from "./tenant-field.js";
 
@@ -43,9 +45,11 @@ export const TENANCY_SELF_SCOPE_ORIGIN = "tenancy";
 /** Is a claim of `claimType` the id of `registry`?  The claim a tenancy reads names a
  *  registry row, so it is declared `<Registry> id`; phase ⑦ refuses any other type
  *  (`loom.tenancy-claim-type-mismatch`), and enrichment derives no filter from it. */
-export function claimNamesRegistry(claimType: TypeIR | undefined, registry: string): boolean {
-  const t = claimType?.kind === "optional" ? claimType.inner : claimType;
-  return t?.kind === "id" && t.targetName === registry;
+export function claimNamesRegistry(
+  claimType: TypeIR | undefined,
+  tenancy: TenancyIR | undefined,
+): boolean {
+  return isIdOf(claimType, registryDecl(tenancy), undefined);
 }
 
 /** Build the derived registry self-scope predicate `this.id ==
@@ -157,10 +161,18 @@ export function buildRegistryMemberRead(
   /** The membership's context, where it is not the registry's. */
   from: FromContext,
 ): ExprIR | undefined {
+  // A type the membership names in its own context carries that context here.
+  const seen = (t: TypeIR): TypeIR => {
+    if (t.kind === "optional") return { ...t, inner: seen(t.inner) };
+    return (t.kind === "id" || t.kind === "enum") && t.context === undefined
+      ? { ...t, ...from }
+      : t;
+  };
   const field = (name: string): TypeIR | undefined => {
     const f = member.fields.find((x) => x.name === name);
     if (!f) return undefined;
-    return f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+    const type = seen(f.type);
+    return f.optional && type.kind !== "optional" ? { kind: "optional", inner: type } : type;
   };
   const userT = field("user");
   const tenantName = tenantField(member)?.name;
@@ -288,22 +300,10 @@ export function guidFromStringTenancyClaim(
 ): string | undefined {
   const claimField = sys.tenancy?.claimField;
   if (!claimField) return undefined;
-  const registry = findAggregate(sys, sys.tenancy!.registryName);
-  if (!registry) return undefined;
+  if (!registryOf(sys)) return undefined;
   const declared = sys.user?.fields.find((f) => f.name === claimField)?.type;
   const claimType = declared?.kind === "optional" ? declared.inner : declared;
   return claimType?.kind === "primitive" && claimType.name === "string" ? claimField : undefined;
-}
-
-function findAggregate(sys: Pick<SystemIR, "subdomains">, name: string): AggregateIR | undefined {
-  for (const mod of sys.subdomains) {
-    for (const ctx of mod.contexts) {
-      for (const agg of ctx.aggregates) {
-        if (agg.name === name) return agg;
-      }
-    }
-  }
-  return undefined;
 }
 
 /** The `User` accessor name that yields {@link guidFromStringTenancyClaim}'s
@@ -407,6 +407,11 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
   return (agg.capabilities ?? []).includes(TENANT_REGISTRY_CAPABILITY);
 }
 
+/** Is every row of `agg` one tenant's?  The question of a reader that asks for
+ *  nothing else of the stance, and so needs no tenancy and no context. */
+export const isTenantData = (agg: Pick<AggregateIR, "capabilities">): boolean =>
+  hasTenantOwned(agg);
+
 /** Classify an aggregate's tenancy stance under its system.
  *
  *  Under `tenancy by`, the registry is its own stance (each row is a tenant),
@@ -416,10 +421,12 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
  *  aggregate is `unscoped`. */
 export function classifyTenantStance(
   agg: Pick<AggregateIR, "name" | "capabilities">,
+  /** The context that declares `agg`. */
+  context: string,
   sys: Pick<SystemIR, "tenancy">,
 ): TenantStance {
   if (!sys.tenancy) return hasTenantOwned(agg) ? "tenantOwned" : "unscoped";
-  if (agg.name === sys.tenancy.registryName) return "registry";
+  if (isRegistry(sys.tenancy, context, agg.name)) return "registry";
   if (hasTenantOwned(agg)) return "tenantOwned";
   return "crossTenant";
 }

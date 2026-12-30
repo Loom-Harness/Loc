@@ -22,7 +22,7 @@ const src = (platform: string) => `
   api DApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [cState] serves: DApi }
   }
 `;
 

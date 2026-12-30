@@ -31,7 +31,7 @@ import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../t
 import { registryContextName } from "../../util/current-tenant.js";
 import { eventKey, eventsByKey } from "../../util/event-key.js";
 import { fieldMask } from "../../util/mask-of.js";
-import { classifyTenantStance, eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
+import { eventOrg, hasTenantOwned, isTenantData } from "../../util/tenant-stance.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -229,7 +229,7 @@ function checkCrossTenantRaises(
     });
   };
   for (const agg of ctx.aggregates) {
-    if (classifyTenantStance(agg, sys) !== "tenantOwned") continue;
+    if (!isTenantData(agg)) continue;
     for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
       for (const top of op.statements) {
         walkStmtsDeep(top, (s: StmtIR) => {

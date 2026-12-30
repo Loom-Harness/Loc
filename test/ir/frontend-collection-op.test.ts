@@ -60,7 +60,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: ${webPlatform}${designClauseFor(framework)}  targets: api  ui: Web  port: 3001 }
 }`);
 
@@ -344,7 +344,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`;
     const { model, errors } = await parseString(src);
@@ -371,7 +371,7 @@ system Demo {
   api A has routes(of: S)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
 }`;
     const { model, errors } = await parseString(src);
     if (errors.length) throw new Error(`unexpected parse/validation errors:\n${errors.join("\n")}`);
@@ -436,7 +436,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: feliz design: corporate  targets: api  ui: Web  port: 3001 }
 }`);
     const { model, errors } = await parseString(src);
@@ -601,7 +601,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 3000 }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
   deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
 }`);
 

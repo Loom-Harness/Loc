@@ -33,10 +33,10 @@ system CreateBodyStamps {
 
       aggregate Proposal is optimisticallyConcurrent {
         title: string
-        slug: string managed
-        requestedBy: Directory.Member id unchecked managed
-        decision: Decision managed = Decision { code: Pending }
-        labels: string[] managed = ["new"]
+        managed slug: string
+        managed requestedBy: Directory.Member id unchecked
+        managed decision: Decision = Decision { code: Pending }
+        managed labels: string[] = ["new"]
         stamp onCreate {
           slug := "s-" + title
           requestedBy := currentUser.memberId
@@ -64,7 +64,7 @@ system CreateBodyStamps {
   deployable d {
     platform: __PLATFORM__
     contexts: [Meetings]
-    dataSources: [clubState]
+    resources: [clubState]
     serves: ClubApi
     port: 4000
     auth: required

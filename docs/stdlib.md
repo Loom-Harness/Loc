@@ -309,8 +309,6 @@ Seen by a context that names `AuditEntry`; read through `AuditEntry`, answered a
 | `before` | `json?` | the row before the change; absent on a create and on a read |
 | `after` | `json?` | the row after the change; absent on a destroy and on a read |
 | `fields` | `json?` | the names of the fields the change touched, or the read served, as a JSON list |
-| `subjectType` | `string?` | the aggregate of the row whose data was disclosed; on a disclosure only |
-| `subjectId` | `string?` | the row whose data was disclosed; on a disclosure only |
 | `actor` | `json?` | the principal as recorded at command time |
 | `operatingTenant` | `string?` | the tenant the actor operated in |
 | `correlationId` | `string?` | the request the line was written in, as the logs name it |

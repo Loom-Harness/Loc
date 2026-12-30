@@ -215,7 +215,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Probes, kind: state, use: pg }
-  deployable api { platform: dotnet${persistence} contexts: [Probes] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: dotnet${persistence} contexts: [Probes] resources: [st] port: 3000  serves: none }
 }
 
 language Domain { term Probe { plural: Probes } }

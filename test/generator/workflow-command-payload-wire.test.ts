@@ -68,7 +68,7 @@ const system = (platform: string) => `
     deployable d {
       platform: ${platformSource(platform)}
       contexts: [Claims]
-      dataSources: [claimsState]
+      resources: [claimsState]
       serves: ClaimsApi
       port: 4000
     }
@@ -180,7 +180,7 @@ const voFieldSystem = (platform: string) => `
     api A has routes(of: S)
     storage pg { type: postgres }
     resource st { for: S, kind: state, use: pg }
-    deployable d { platform: ${platformSource(platform)} contexts: [S] dataSources: [st] serves: A port: 4000 }
+    deployable d { platform: ${platformSource(platform)} contexts: [S] resources: [st] serves: A port: 4000 }
   }
 `;
 

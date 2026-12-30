@@ -44,7 +44,7 @@ system MC {
   storage pg { type: postgres }
   resource alphaState { for: Alpha, kind: state, use: pg }
   resource betaLog { for: Beta, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm } contexts: [Alpha, Beta] serves: A dataSources: [alphaState, betaLog] port: 3000 }
+  deployable api { platform: node { persistence: mikroorm } contexts: [Alpha, Beta] serves: A resources: [alphaState, betaLog] port: 3000 }
 }`;
 
 describe("multi-context event-log naming (node/mikroorm, merged contexts)", () => {

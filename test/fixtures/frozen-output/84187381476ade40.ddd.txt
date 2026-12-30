@@ -20,7 +20,7 @@
     storage primary { type: postgres }
     resource salesState { for: Sales, kind: state, use: primary }
     api MApi has routes(of: M)
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] port: 3000  serves: MApi }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] port: 3000  serves: MApi }
     deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3005 }
   }
 

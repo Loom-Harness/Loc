@@ -36,7 +36,7 @@ system Storefront {
       }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [catState] serves: ShopApi port: 3000 ${auth ? "auth: required" : ""} }
+  deployable api { platform: node contexts: [Cat] resources: [catState] serves: ShopApi port: 3000 ${auth ? "auth: required" : ""} }
   deployable web { platform: feliz design: corporate targets: api ui: WebApp { ShopApi: api } port: 3005 ${auth ? "auth: ui" : ""} }
 }
 `;
@@ -62,7 +62,7 @@ system S {
       body: QueryView { of: A.Product.byId(id), single: true,
         loading: Text { "x" }, error: Text { "x" }, empty: Text { "x" },
         data: p => Action { p.bump } } } }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: feliz design: corporate targets: api ui: W { A: api } port: 3005 }
 }`;
     await expect(generateSystemFiles(src)).rejects.toThrow(/loom\.action-op-has-params/);

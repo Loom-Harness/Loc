@@ -80,7 +80,7 @@ function model(pos: Position, s: string): string {
   ui W { ${page} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 }
   deployable w { platform: web targets: d ui: W design: shadcn port: 3000 } }`);
 }
 

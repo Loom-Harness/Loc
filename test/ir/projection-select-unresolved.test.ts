@@ -242,7 +242,7 @@ describe("loom.ui-projection-read-unsupported — the FLAVOUR half (every target
     }
   }
 
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3002 }
 }`);
 
@@ -316,7 +316,7 @@ describe("loom.ui-projection-read-unsupported — the FRAMEWORK half", () => {
     }
   }
 
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: ${isWeb(framework) ? "web" : framework}${designClauseFor(framework)} targets: api ui: WebApp port: 3002 }
 }`);
 

@@ -73,7 +73,7 @@ system AcronymNames {
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
   }

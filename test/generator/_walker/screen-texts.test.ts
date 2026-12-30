@@ -20,7 +20,7 @@ async function textsOf(uiBody: string, design = "shadcn") {
     storage primary { type: postgres }
     resource st { for: C, kind: state, use: primary }
     ui Web { ${uiBody} }
-    deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+    deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
     deployable web { platform: web design: ${design} targets: api ui: Web { A: api } port: 3001 }
   }`;
   const { model } = await parseString(source, { validate: false });
@@ -85,7 +85,7 @@ it("a toast of an `on` handler is catalogued under the key the app asks for", as
       on C.Accepted(e) { toast("accepted")  toast("Took " + e.title) }
       on Tally.updated(k) { toast("counted") }
     }
-    deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+    deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
     deployable web { platform: web design: shadcn targets: api ui: Web port: 3001 }
   }`);
   const texts = (json: string) =>

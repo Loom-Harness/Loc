@@ -44,7 +44,7 @@ const model = (opts: {
     page Home { route: "/" body: Stack { ${opts.switcher}${opts.second ? `, ${opts.second}` : ""} } }
   }
   deployable d {
-    platform: node, contexts: [People], dataSources: [state], serves: ${opts.serves ?? "PeopleApi"}, port: 4000
+    platform: node, contexts: [People], resources: [state], serves: ${opts.serves ?? "PeopleApi"}, port: 4000
     auth: required
     tenant: ${opts.tenant ?? "user.tenantId"}
   }

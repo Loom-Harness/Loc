@@ -104,7 +104,7 @@ describe("an operation's with block", () => {
       `api A { route POST "/ping" send Directory.Ping }
   storage pg { type: postgres }
   resource st { for: Directory, kind: state, use: pg }
-  deployable d { platform: node { persistence: mikroorm }, contexts: [Directory], dataSources: [st], serves: A, port: 3000, auth: required, tenant: user.tenantId }`,
+  deployable d { platform: node { persistence: mikroorm }, contexts: [Directory], resources: [st], serves: A, port: 3000, auth: required, tenant: user.tenantId }`,
     );
     const found = await codes(src);
     expect(found.map((d) => d.message).join("\n")).toContain("persistence: mikroorm");
@@ -117,7 +117,7 @@ describe("an operation's with block", () => {
       `api A { route POST "/ping" send Directory.Ping }
   storage pg { type: postgres }
   resource st { for: Directory, kind: state, use: pg }
-  deployable d { platform: dotnet, contexts: [Directory], dataSources: [st], serves: A, port: 3000, auth: required, tenant: user.tenantId }`,
+  deployable d { platform: dotnet, contexts: [Directory], resources: [st], serves: A, port: 3000, auth: required, tenant: user.tenantId }`,
     );
     const frozen = (await validate(src)).diagnostics.filter(
       (d) => d.code === "loom.target-frozen-unsupported",

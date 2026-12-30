@@ -70,7 +70,7 @@ system PublicPagesUi {
   deployable api {
     platform: node
     contexts: [Board]
-    dataSources: [boardState]
+    resources: [boardState]
     serves: BoardApi
     port: 3000
     auth: required

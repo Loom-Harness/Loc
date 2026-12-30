@@ -24,7 +24,7 @@ const sys = (body: string, aggExtras = ""): string =>
     }
     storage pg { type: postgres }
     resource s { for: C, kind: state, use: pg }
-    deployable api { platform: node, contexts: [C], dataSources: [s], serves: A, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [s], serves: A, port: 3000 }
     deployable web { platform: web design: shadcn
       targets: api
       ui: WebApp
@@ -95,7 +95,7 @@ describe("DestroyForm — canonical destroy confirmation", () => {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: none
+        deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: none
 }
         deployable web { platform: web design: shadcn
           targets: api

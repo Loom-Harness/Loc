@@ -120,11 +120,7 @@ import {
   validateSeedGates,
   validateTimerTenantReads,
 } from "./checks/reactor-principal-checks.js";
-import {
-  validateDisclosures,
-  validateReadObservers,
-  validateSubjectFields,
-} from "./checks/read-observe-checks.js";
+import { validateDisclosures, validateReadObservers } from "./checks/read-observe-checks.js";
 import { validateRemoteCallArgs } from "./checks/remote-call-args-checks.js";
 import { validateMemberRepositoryAccess } from "./checks/repo-access-checks.js";
 import { validateReservedFieldNames } from "./checks/reserved-field-name-checks.js";
@@ -500,7 +496,7 @@ function validateLoomModelIn(
     validatePermissions(sys, diags);
     // Tenancy (tenancy.md): registry existence, the explicit-
     // stance lint, marker-without-declaration, conflicting markers.
-    perTenancy(sys, diags, validateTenancy);
+    perTenancy(sys, diags, (view, out) => validateTenancy(view, out, sys));
     perTenancy(sys, diags, validateOrglessGates);
     // Timer sources (scheduling.md, M-T4.1): cadence well-formedness, the
     // infra-emitted tick-event shape, single-fire state requirement, and the
@@ -690,7 +686,6 @@ function validateLoomModelIn(
     validateAppendOnlyWrites(c, diags);
     validateObservers(c, systemOfContext.get(c), diags);
     validateReadObservers(c, systemOfContext.get(c), diags);
-    validateSubjectFields(c, diags);
     validatePersistedCollectionPositions(c, diags, systemOfContext.get(c));
     validateInheritanceStorage(
       c,

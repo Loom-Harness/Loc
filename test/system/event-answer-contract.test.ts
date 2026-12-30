@@ -14,7 +14,7 @@ system A { subdomain S { context C has handlers {
 } }
 api Api has routes(of: S) { route GET "/q" send C.Q }
 storage pg { type: postgres } resource st { for: C, kind: state, use: pg }
-deployable d { platform: node contexts: [C] dataSources: [st] serves: Api port: 4000 } }`;
+deployable d { platform: node contexts: [C] resources: [st] serves: Api port: 4000 } }`;
 
 async function contract(handler: string) {
   const files = await generateSystemFiles(system(handler));

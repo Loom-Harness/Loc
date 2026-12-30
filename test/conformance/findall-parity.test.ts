@@ -52,7 +52,7 @@ system S {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: OrdersApi
     ${ui ? "ui: A" : ""}
     port: 4000

@@ -208,9 +208,9 @@ export const messages = {
     `which has a \`File\` field ('${p.fileField}'), but binds no object-store ` +
     `dataSource.  A \`File\` stores its bytes in an object store — declare a ` +
     `\`storage <s> { type: localDisk }\` (or \`s3\`), a ` +
-    // `resource` is the declaration; `dataSources:` is the deployable's clause.
+    // `resource` is the declaration; `resources:` is the deployable's clause.
     `\`resource <ds> { for: ${p.ctxName}, kind: objectStore, use: <s> }\`, and ` +
-    `add '<ds>' to '${p.name}'\`s 'dataSources:' list.`,
+    `add '<ds>' to '${p.name}'\`s 'resources:' list.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/ui-gate-checks.ts
@@ -439,6 +439,9 @@ export const messages = {
     `one: \`aggregate ${p.name} has crud { … }\`, or an explicit \`destroy { }\` member on ` +
     `\`${p.name}\`.  (\`of:\` names the aggregate TYPE, never a record instance or a lambda ` +
     `binding — the record comes from the page's \`:id\` route param.)`,
+  "loom.destroy-form-of-unresolved#internal": (p: { name: unknown; internal: unknown }) =>
+    `\`DestroyForm { of: ${p.name} }\` submits the destroy, but '${p.internal}' is an internal operation: ` +
+    `workflows, listeners and handlers call it, and no api serves it. Drop the form, or drop \`internal\`.`,
   "loom.datagrid-paged-read": (p: { read: unknown }) =>
     `\`${p.read}\` answers one page of rows and its route takes no \`page\` and \`pageSize\` query ` +
     `parameters, so this page could never load the rest: it would sort, filter, count or list the ` +

@@ -40,7 +40,7 @@ const SOURCE = (platform: string) => `
     }
     storage primary { type: postgres }
     resource st { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] port: 3000  serves: none }
+    deployable api { platform: ${platformSource(platform)} contexts: [C] resources: [st] port: 3000  serves: none }
   }
 `;
 
@@ -78,7 +78,7 @@ describe("F-039 — a null test in a criterion", () => {
         }
         storage primary { type: postgres }
         resource st { for: C, kind: state, use: primary }
-        deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+        deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
       }
     `),

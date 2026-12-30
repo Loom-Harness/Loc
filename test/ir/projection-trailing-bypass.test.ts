@@ -43,7 +43,7 @@ system S {
   deployable d {
     platform: node
     contexts: [C, A]
-    dataSources: [cState, aState]
+    resources: [cState, aState]
     serves: Api
     port: 3000
     auth: required tenant: user.tenantId
@@ -55,8 +55,8 @@ const PREDICATES: ReadonlyArray<readonly [string, string]> = [
   ["an enum value", "o.status == OrderStatus.Confirmed"],
   ["a member path", "o.code == o.box.label"],
   ["a trailing call", "o.code == o.box.label.trim()"],
-  ["the right side of `&&`", `o.code == "x" && o.box.open`],
-  ["the operand of `!`", "!o.box.open"],
+  ["the right side of `&&`", `o.code == "x" and o.box.open`],
+  ["the operand of `!`", "not o.box.open"],
 ];
 
 /** Placement errors raised for `slot`. */

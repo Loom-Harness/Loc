@@ -39,7 +39,7 @@ system VanillaLocales {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     ui: OrdersAdmin
     port: 4000

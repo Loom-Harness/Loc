@@ -39,7 +39,7 @@ system PublicPages {
     platform: node
     contexts: [Board]
     serves: BoardApi
-    dataSources: [boardState]
+    resources: [boardState]
     port: 8080
     auth: required
   }

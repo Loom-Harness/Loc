@@ -45,7 +45,7 @@ system SaveOutboxSys {
   deployable d {
     platform: node
     contexts: [Shopping]
-    dataSources: [shoppingState]
+    resources: [shoppingState]
     channels: [lifecycleBus]
     serves: ShoppingApi
     port: 4000

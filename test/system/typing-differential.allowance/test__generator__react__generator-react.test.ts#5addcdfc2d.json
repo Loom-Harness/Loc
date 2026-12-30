@@ -1,0 +1,4 @@
+{
+  "test/generator/react/generator-react.test.ts#5addcdfc2d :: nobody-knows": {"n": 1, "why": "the `{}` passed to `ui.workflows.doesNotExist`, a workflow the test names to be refused, so nothing types its argument", "issue": "#8074"},
+  "test/generator/react/generator-react.test.ts#5addcdfc2d :: unknown{no-rule}": {"n": 1, "why": "the `{}` passed to `ui.workflows.doesNotExist`, a workflow the test names to be refused, so nothing types its argument", "issue": "#8074"}
+}

@@ -29,7 +29,7 @@ const system = (framework: string, pack: string): string =>
         body: Text { \`Hello {name}\` }
       }
     }
-    deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+    deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: web design: "${pack}" targets: api
       ui: WebApp port: 3005

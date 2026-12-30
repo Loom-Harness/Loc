@@ -23,7 +23,7 @@ system S {
   ui Web { framework: ${frontend} page Home { route: "/" body: Text { "Squads" } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: ${platformSource(backend)} contexts: [C] dataSources: [st] serves: Api port: 3000 }
+  deployable api { platform: ${platformSource(backend)} contexts: [C] resources: [st] serves: Api port: 3000 }
   deployable web { platform: web${designClauseFor(frontend)} targets: api ui: Web port: 3001 }
 }`);
 

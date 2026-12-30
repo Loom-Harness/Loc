@@ -21,7 +21,7 @@ system S {
   api A has routes(of: D) { ${route} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }
 `);
 

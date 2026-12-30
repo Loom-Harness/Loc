@@ -37,7 +37,7 @@ system OpPersistFieldInvariant {
   deployable d {
     platform: python
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: StockApi
     port: 4000
   }

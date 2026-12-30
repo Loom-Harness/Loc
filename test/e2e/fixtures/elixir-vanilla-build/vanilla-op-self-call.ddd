@@ -49,7 +49,7 @@ system Catalog {
     platform: elixir
     design: coreComponents
     contexts: [Items]
-    dataSources: [itemState]
+    resources: [itemState]
     serves: CatalogApi
     port: 4000
   }

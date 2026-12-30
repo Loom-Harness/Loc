@@ -28,7 +28,7 @@ system F029 {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [cState]
+    resources: [cState]
     serves: CApi
     port: 4000
   }

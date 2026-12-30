@@ -12,8 +12,8 @@ system S {
   storage pg { type: postgres }
   resource st { for: Seats, kind: state, use: pg }
   resource sh { for: Shelves, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Seats], dataSources: [st], serves: SeatApi, port: 3000 }
-  deployable other { platform: node, contexts: [Shelves], dataSources: [sh], serves: ShelfApi, port: 3002 }
+  deployable api { platform: node, contexts: [Seats], resources: [st], serves: SeatApi, port: 3000 }
+  deployable other { platform: node, contexts: [Shelves], resources: [sh], serves: ShelfApi, port: 3002 }
   ui WebApp {
     page Now {
       route: "/now"

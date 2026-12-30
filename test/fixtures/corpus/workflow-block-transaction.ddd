@@ -102,7 +102,7 @@ system WorkflowBlockTransaction {
   deployable d {
     platform: __PLATFORM__
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: BankApi
     port: 4000
   }

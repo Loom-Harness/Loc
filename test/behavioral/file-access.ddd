@@ -106,7 +106,7 @@ system FileAccess {
   deployable api {
     platform: node
     contexts: [Work]
-    dataSources: [state, log, files]
+    resources: [state, log, files]
     serves: WorkApi
     port: 3000
     auth: required

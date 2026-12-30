@@ -574,7 +574,7 @@ aggregate Order is optimisticallyConcurrent {
 // system level:
 //   storage blobs { type: localDisk }
 //   resource ordersFiles { for: Orders, kind: objectStore, use: blobs }
-//   deployable api { … dataSources: [ordersState, ordersFiles] }
+//   deployable api { … resources: [ordersState, ordersFiles] }
 ```
 
 ::: tabs backend
@@ -867,7 +867,7 @@ field :notes, :string                 # migration: add :notes, :text, null: true
 ```
 ::: end
 
-**Nullable receivers.** Reading any member of a `T?` value — a field, `.length`, an intrinsic or a collection op — is rejected until the value is narrowed (`loom.nullable-receiver`). Every backend emits a bare dereference (`this._note.length` on a `string | null`) that the generated project's own compiler refuses or that crashes at runtime. A null test narrows the path it tests (including a `this.` path) in the part of the expression it decides: a ternary's branch, and the later operands of an `&&` (`!= null`) or `||` (`== null`) chain:
+**Nullable receivers.** Reading any member of a `T?` value — a field, `.length`, an intrinsic or a collection op — is rejected until the value is narrowed (`loom.nullable-receiver`). Every backend emits a bare dereference (`this._note.length` on a `string | null`) that the generated project's own compiler refuses or that crashes at runtime. A null test narrows the path it tests (including a `this.` path) in the part of the expression it decides: a ternary's branch, and the later operands of an `and` (`!= null`) or `or` (`== null`) chain:
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {

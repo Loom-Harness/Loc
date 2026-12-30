@@ -79,7 +79,7 @@ system EphemeralListenersSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: ShopApi
     port: 4000
     auth: required

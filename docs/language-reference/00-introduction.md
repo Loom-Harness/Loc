@@ -194,7 +194,7 @@ The validator runs after parsing. Each diagnostic has a stable `loom.*` code who
 | `loom.criterion-*`, `loom.retrieval-*`, `loom.find-*`, `loom.findall-*` | criteria, retrievals, the queryable subset | [10](10-repositories-and-queries.md) |
 | `loom.union-*`, `loom.payload-*`, `loom.generic-*`, `loom.match-*` | unions, payload records, `paged`, `match` | [9](09-payloads-and-unions.md), [5](05-expressions.md#ternary--match) |
 | `loom.channel*`, `loom.reactor-*`, `loom.relay-*`, `loom.timer-*` | channels, reactors, timers | [14](14-apis-storage-resources-channels.md#channel--channelsource), [13](13-workflows.md) |
-| `loom.resource-*`, `loom.datasource-*`, `loom.file-*`, `loom.config-*`, `loom.index-suggestion` | resources, storage, `File` fields, index advice | [14](14-apis-storage-resources-channels.md) |
+| `loom.resource-*`, `loom.resource-*`, `loom.file-*`, `loom.config-*`, `loom.index-suggestion` | resources, storage, `File` fields, index advice | [14](14-apis-storage-resources-channels.md) |
 | `loom.seed-*` | seed rows | [23](23-domain-services-and-seeds.md) |
 | `loom.macro-*`, `loom.unknown-macro`, `loom.scaffold-*`, `loom.softdelete-*`, `loom.capability-*`, `loom.stamp-*`, `loom.filter-*`, `loom.ignoring-clause-placement` | macros, capabilities, filters, stamps, `ignoring` | [11](11-capabilities-filters-stamps.md), [22](22-macros.md) |
 | `loom.abstract-*`, `loom.extends-*`, `loom.tph-*`, `loom.polymorphic-*` | inheritance and table layout | [8](08-inheritance-and-polymorphism.md) |

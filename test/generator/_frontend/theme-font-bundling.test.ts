@@ -50,7 +50,7 @@ ${tokens.join("\n")}
   resource st { for: C, kind: state, use: primary }
   deployable api {
     platform: ${liveView ? `elixir design: ${c.pack} ui: WebApp` : "node"}
-    contexts: [C] dataSources: [st] serves: ItemApi port: 3000
+    contexts: [C] resources: [st] serves: ItemApi port: 3000
   }
   ${liveView ? "" : `deployable webApp { platform: web design: ${c.pack} targets: api ui: WebApp port: 3001 }`}
 }

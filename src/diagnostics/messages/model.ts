@@ -45,6 +45,9 @@ export const messages = {
   "loom.create-form-no-create": (p: { name: unknown }) =>
     `\`CreateForm { of: ${p.name} }\` submits a create, and \`${p.name}\` serves none — give it ` +
     `one: \`aggregate ${p.name} has crud { … }\`, or a \`create(…) { … }\` member.`,
+  "loom.create-form-no-create#internal": (p: { name: unknown; internal: unknown }) =>
+    `\`CreateForm { of: ${p.name} }\` submits a create, but '${p.internal}' is an internal operation: ` +
+    `workflows, listeners and handlers call it, and no api serves it. Drop the form, or drop \`internal\`.`,
   "loom.create-form-no-create#record": (p: { name: unknown }) =>
     `\`CreateForm { of: ${p.name} }\` shows the fields of the request that creates a \`${p.name}\`, and its context declares no \`command Create${p.name}\`. ` +
     `Declare the record, or write \`has handlers\` on the context.`,
@@ -586,7 +589,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.softdelete-field-collision": (p: { name: unknown; name2: unknown }) =>
     `field 'isDeleted' on aggregate '${p.name}' collides with the 'softDeletable' capability's flag, which is a 'bool' ` +
-    `(the spliced 'filter !this.isDeleted' reads it). Rename this field (e.g. '${p.name2}Deleted'), or declare it ` +
+    `(the spliced 'filter not this.isDeleted' reads it). Rename this field (e.g. '${p.name2}Deleted'), or declare it ` +
     `'isDeleted: bool' if you meant the soft-delete flag.`,
   "loom.softdelete-field-collision#timestamp": (p: { name: unknown; name2: unknown }) =>
     `field 'deletedAt' on aggregate '${p.name}' collides with the 'softDeletable' capability's timestamp, which is a ` +

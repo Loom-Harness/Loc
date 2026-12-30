@@ -44,7 +44,7 @@ const system = (platform: string, bare: boolean, gate: string) => `system Shop {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg${bare ? ", shape: { Order: document }" : ""} }
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 auth: required }
 }`;
 
 async function fileEndingWith(

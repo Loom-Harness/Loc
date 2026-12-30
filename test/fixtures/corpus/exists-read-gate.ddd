@@ -42,7 +42,7 @@ system ExistsReadGate {
   deployable d {
     platform: __PLATFORM__
     contexts: [Halls]
-    dataSources: [hallsState]
+    resources: [hallsState]
     serves: HallsApi
     port: 4000
     auth: required

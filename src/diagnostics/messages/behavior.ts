@@ -87,6 +87,8 @@ export const messages = {
   // is refused is a property of what the site IS, not of the modifier.  The
   // legality itself is declared data (`CALLABLE_SITES`,
   // `src/language/callable-sites.ts`); this is only its wording.
+  "loom.callable-modifier-not-allowed-here#internal": (p: { label: unknown }) =>
+    `'internal' stands in front of an aggregate operation, create or destroy only, not ${p.label}.`,
   "loom.callable-modifier-not-allowed-here#lifecycle": (p: { feature: unknown; label: unknown }) =>
     `'${p.feature}' is not allowed on ${p.label}. A lifecycle action has no LOADED instance to gate: the framework allocates (create) or removes (destroy) around the body, so a 'when' canCommand predicate has nothing to evaluate. A lifecycle action carries a header 'requires' gate. Drop the modifier, or move the rule to the operation that owns the state.`,
   "loom.callable-modifier-not-allowed-here#part-operation": (p: {
@@ -279,7 +281,7 @@ export const messages = {
   }) =>
     `${p.where} calls '${p.op}' on every '${p.loopVar}' in '${p.source}', but the read's predicate does not ` +
     `include the operation's gate '${p.gate}' — every row that fails it aborts the loop with 409 Disallowed. ` +
-    `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… && ${p.gate}\`).`,
+    `Add the gate's conjuncts to the criterion or retrieval the read runs (\`… and ${p.gate}\`).`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/toplevel-function.ts

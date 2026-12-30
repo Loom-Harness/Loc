@@ -18,6 +18,6 @@ system S {
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   resource sr { for: R, kind: state, use: pg }
-  deployable d { platform: node contexts: [C, R] dataSources: [st, sr] serves: A port: 4000 auth: required tenant: user.tenantId }
+  deployable d { platform: node contexts: [C, R] resources: [st, sr] serves: A port: 4000 auth: required tenant: user.tenantId }
 }
 language Domain { term Order { plural: Orders } term Org { plural: Orgs } }

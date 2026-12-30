@@ -30,7 +30,7 @@ ${ops}
   api TA has routes(of: P)
   storage primary { type: postgres }
   resource st { for: T, kind: state, use: primary }
-  deployable api { platform: node contexts: [T] dataSources: [st] serves: TA port: 4000 }
+  deployable api { platform: node contexts: [T] resources: [st] serves: TA port: 4000 }
 }
 `);
 
@@ -105,7 +105,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], serves: OrderApi, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [r], serves: OrderApi, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: Web { OrderApi: api }, port: 3001 }
 }
 `;

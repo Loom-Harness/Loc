@@ -36,7 +36,7 @@ describe("a size is written by position or by name", () => {
     } }
       storage pg { type: postgres }
       resource st { for: C, kind: state, use: pg }
-      deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+      deployable d { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
     }
 language Domain { term Rate { plural: Rates } }`;
     const loom = await buildLoomModel(source);
@@ -135,7 +135,7 @@ describe("a literal keeps its digits", () => {
       } }
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg }
-        deployable d { platform: node, contexts: [C], dataSources: [st], port: 3000, serves: none }
+        deployable d { platform: node, contexts: [C], resources: [st], port: 3000, serves: none }
       }
 language Domain { term Rate { plural: Rates } }`,
     );

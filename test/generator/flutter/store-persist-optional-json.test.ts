@@ -56,7 +56,7 @@ ${urlFields}
       body: Stack { Heading { "H", level: 1 }, Text { Prefs.plain }, Text { Filters.q } }
     }
   }
-  deployable api1 { platform: node contexts: [C] dataSources: [st] serves: A port: 8081 }
+  deployable api1 { platform: node contexts: [C] resources: [st] serves: A port: 8081 }
   deployable app { platform: flutter targets: api1 ui: App port: 3006 }
 }`);
 }

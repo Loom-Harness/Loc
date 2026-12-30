@@ -1,0 +1,3 @@
+{
+  "test/generator/typescript/workflow-read-port-derivation.test.ts#91d5fadcb2 :: ir-differs": {"n": 4, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

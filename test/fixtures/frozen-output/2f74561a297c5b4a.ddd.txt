@@ -98,7 +98,7 @@ system MessagedRules {
   deployable d {
     platform: java
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
   }

@@ -6,7 +6,7 @@
 // NAMED one of the trailing-modifier keywords was swallowed —
 //
 //     title: string
-//     secret: string     // → `title: string secret`, then "Expecting '}'
+//     secret: string     // → `secret title: string`, then "Expecting '}'
 //                        //   but found ':'" reported on the WRONG line
 //
 // — even though `ddd.langium` deliberately admits all five `FieldAccess`
@@ -94,9 +94,9 @@ describe("soft keyword before `:` is an identifier, not a trailing modifier (F4)
   it("the access modifier still attaches where it is meant to", async () => {
     const { err, properties } = await props(`context C {
       aggregate Doc {
-        password: string secret
-        legacyId: string immutable
-        version: int token
+        secret password: string
+        immutable legacyId: string
+        token version: int
       }
     }`);
     expect(err).toBe("");
@@ -110,9 +110,9 @@ describe("soft keyword before `:` is an identifier, not a trailing modifier (F4)
   it("a modifier still parses in free order with `provenanced` / `sensitive`", async () => {
     const { err, properties } = await props(`context C {
       aggregate Doc {
-        a: string provenanced secret
-        b: string secret provenanced
-        c: string sensitive(pii) of this secret
+        secret a: string provenanced
+        secret b: string provenanced
+        secret c: string sensitive(pii)
       }
     }`);
     expect(err).toBe("");
@@ -125,7 +125,7 @@ describe("soft keyword before `:` is an identifier, not a trailing modifier (F4)
 
   it("a modifier at end-of-body, followed by `}`, still parses", async () => {
     const { err, properties } = await props(`context C {
-      aggregate Doc { password: string secret }
+      aggregate Doc { secret password: string }
     }`);
     expect(err).toBe("");
     expect(properties.map((p) => p.access)).toEqual(["secret"]);

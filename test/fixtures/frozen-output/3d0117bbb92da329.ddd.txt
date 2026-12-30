@@ -8,6 +8,6 @@
     deployable app {
       platform: elixir
       design: coreComponents
-      contexts: [C] dataSources: [cState] serves: Api ui: Web port: 4000
+      contexts: [C] resources: [cState] serves: Api ui: Web port: 4000
     }
   }

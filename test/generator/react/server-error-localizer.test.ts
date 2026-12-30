@@ -37,7 +37,7 @@ const SYSTEM = (pageBody: string, scaffold = " has pages(of: [SalesApi]), home")
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       serves: SalesApi
       port: 3000
     }

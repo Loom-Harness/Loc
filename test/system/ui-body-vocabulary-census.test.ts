@@ -83,7 +83,7 @@ const PROBES: readonly Probe[] = [
     host: {
       page:
         's := s.trim().toUpper().toLower().substring(0, 1).replace("a", "b")  ' +
-        'b := s.startsWith("a") && s.endsWith("b") && s.contains("c")  n := s.split(",").count',
+        'b := s.startsWith("a") and s.endsWith("b") and s.contains("c")  n := s.split(",").count',
     },
     expect: { renders: true },
   },
@@ -305,8 +305,8 @@ function source(fw: Frontend, indices: readonly number[]): string {
   const members = indices.map((i) => probeMembers(PROBES[i]!, i)).join("\n");
   const deployables =
     fw === "phoenixLiveView"
-      ? "deployable web { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web { A: web } port: 4000 }"
-      : `deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+      ? "deployable web { platform: elixir design: coreComponents contexts: [C] resources: [st] serves: A ui: Web { A: web } port: 4000 }"
+      : `deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: ${fw === "feliz" || fw === "flutter" ? fw : "web"}${designClauseFor(fw)} targets: api ui: Web { A: api } port: 3001 }`;
   return bindUiApis(`
 system Census {

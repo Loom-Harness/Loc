@@ -54,7 +54,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: db }
-  deployable honoApi   { platform: node   contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
+  deployable honoApi   { platform: node   contexts: [Catalog] resources: [catalogState] serves: ShopApi port: 3000 }
 }
 `;
 

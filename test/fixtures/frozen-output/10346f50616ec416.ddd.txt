@@ -16,7 +16,7 @@ system Shop {
       body: Modal { Text { "one" }, Text { "two" }, open: archiveOpen }
     }
   }
-  deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+  deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
   deployable app { platform: flutter targets: api ui: WebApp port: 3006 }
 }
 

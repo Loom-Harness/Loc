@@ -45,7 +45,7 @@ function source(framework: Framework, from: string, fnFrom = "./helpers/fmt"): s
       }
       storage loomDb { type: postgres }
       resource cState { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SApi, port: 3000 }
+      deployable api { platform: node, contexts: [C], resources: [cState], serves: SApi, port: 3000 }
       deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: WebApp, port: 3001 }
     }
   `);

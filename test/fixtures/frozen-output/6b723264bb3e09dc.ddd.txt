@@ -18,7 +18,7 @@ system P {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

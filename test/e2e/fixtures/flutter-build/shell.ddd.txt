@@ -28,7 +28,7 @@ system Quartet {
   storage pg { type: postgres }
   resource ordersState { for: Orders, kind: state, use: pg }
   deployable api {
-    platform: node contexts: [Orders] dataSources: [ordersState] serves: ShopApi port: 3000 auth: required
+    platform: node contexts: [Orders] resources: [ordersState] serves: ShopApi port: 3000 auth: required
   }
   ui MobileApp {
     framework: flutter

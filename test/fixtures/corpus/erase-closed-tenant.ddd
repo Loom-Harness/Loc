@@ -68,7 +68,7 @@ system EraseClosedTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, People]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: CoreApi
     port: 4000
     auth: required

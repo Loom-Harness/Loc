@@ -309,18 +309,20 @@ Subdomain:
 // tenancy-wide binding.  An entry binds an author's aggregate to the runtime
 // concept it plays; its arguments are the binding's own (docs/tenancy.md →
 // "The tenancy block").  It lives in the subdomain that declares the registry.
+// Where two contexts declare an aggregate of one name, the context tells which:
+// `tenancy using Directory.Org`, `membership using Directory.Member(…)`.
 //
 //   tenancy using Org {
 //     membership using Member(profileReaders: MemberProfileReader)
 //     partnership using Partner(manage: orgsLink)
 //   }
 TenancyBlock:
-    'tenancy' 'using' registry=[Aggregate:ID] ('{' entries+=TenancyEntry* '}')?;
+    'tenancy' 'using' registry=[Aggregate:ContextQualifiedName] ('{' entries+=TenancyEntry* '}')?;
 
 // `kind` is checked by the validator (`membership` / `partnership`), so the
 // two words stay ordinary identifiers everywhere else.
 TenancyEntry:
-    kind=ID 'using' binding=MacroCall;
+    kind=ID 'using' (context=ID '.')? binding=MacroCall;
 
 // The subdomain's sensitivity catalogue: the data categories a field of its
 // contexts may be tagged with (`sensitive(pii)`).  A tag no catalogue
@@ -394,18 +396,18 @@ Deployable:
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
             ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
-            // The deployable's dataSource ↔ context bindings.  Each ref points
-            // at a system-level `dataSource { for: …, kind: …, use: … }`
-            // declaration. Validator enforces (a) every listed dataSource's
+            // The deployable's resource ↔ context bindings.  Each ref points
+            // at a system-level `resource { for: …, kind: …, use: … }`
+            // declaration. Validator enforces (a) every listed resource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
-            // (c) every aggregate's required kind has a matching dataSource for
+            // (c) every aggregate's required kind has a matching resource for
             // its hosting context.
-          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
+          | ('resources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
           | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
-            // `dataSources:` (channels.md §"Surface — transport binding",
+            // `resources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
@@ -433,7 +435,7 @@ Deployable:
             // form was removed — set `framework:` on the `ui` declaration.)
           | (uiSugar=UiSugarBinding | uiCompose=UiComposeBinding)
             // `hosts:` is the host↔ui relation. Bracketed multi form mirrors
-            // `contexts:`/`dataSources:`; the bare single form takes one ref.
+            // `contexts:`/`resources:`; the bare single form takes one ref.
             // (The bracketed form avoids the unbracketed-comma swallow where
             // `hosts: A, design` would read `design` as another ref.)
           | ('hosts' ':' (
@@ -761,8 +763,8 @@ HttpMethod returns string:
 // ---- storage declaration (system-level) ------------------------
 //
 // First-class declaration of a storage instance — a typed slot the deployable
-// composition picks up via the `dataSources:` clause (a deployable lists the
-// system-level `dataSource { for:, kind:, use: }` bindings it hosts).
+// composition picks up via the `resources:` clause (a deployable lists the
+// system-level `resource { for:, kind:, use: }` bindings it hosts).
 // Reusable across deployables (one Postgres serves the api server + worker
 // service).
 //
@@ -788,14 +790,14 @@ Storage:
 // (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
 // client and base URL.  Always hand-written, so it carries no `extern`.
 //
-//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+//   adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway { use: stripeApi }
 Adapter:
     'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
     'for' port=[PortDecl:ContextQualifiedName]
     ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
 
 AdapterParam:
-    name=LooseName ':' type=TypeRef (secret?='secret')?;
+    (secret?='secret')? name=LooseName ':' type=TypeRef;
 
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
@@ -1970,7 +1972,7 @@ SeedRow:
 // A criterion reference in any boolean-expression position (`view ...
 // where`, repository `find ... where`, an `invariant`, an operation
 // guard) is inlined at lowering time into the host expression — so
-// composition (`ActiveCustomer && InRegion("EU")`) falls out of the
+// composition (`ActiveCustomer and InRegion("EU")`) falls out of the
 // ordinary boolean operators with no extra machinery and no per-backend
 // query-engine change.  The lowered predicate flows through the same
 // where→SQL path the inline filter does today.
@@ -1990,7 +1992,7 @@ Criterion:
 //
 //   retrieval AllActive of Customer = ActiveCustomer
 //   retrieval HighValueInRegion(region: string) of Order {
-//     where InRegion(region) && OrderTotalAtLeast(1000)
+//     where InRegion(region) and OrderTotalAtLeast(1000)
 //     sort:  [total desc, createdAt asc]
 //     loads: [this.lines[].product]
 //   }
@@ -2109,17 +2111,15 @@ DomainServiceOperation:
 // (same soft-keyword treatment as `money`) so this addition does not
 // break user code that already uses `secret` etc. as a field name.
 //
-// That parser-side admission is NOT sufficient on its own, because these are
-// TRAILING keywords: `Property` is `name ':' type (modifier)*` and the grammar
-// is newline-insensitive, so `title: string` followed by a property NAMED
-// `secret` parsed as `title: string secret` and reported the syntax error on
-// the wrong line (pairwise finding F4).  Chevrotain cannot decide that
-// repetition-exit at any lookahead — the "exit" continuation inside `Property`
-// is all-optional — and Langium has no syntactic predicate, so the rule
-// "a guarded soft keyword immediately followed by `:` is an ID, never a
-// keyword" is enforced in the LEXER by `soft-keyword-colon-guard.ts` (wired
-// into `DddTokenBuilder`).  The same guard covers the other trailing clauses
-// with the same shape: the `TypeRef` union/carrier words (`or` / `paged`).
+// The word stands in FRONT of the field (`internal note: string`), as `private`
+// does on an operation, so a reader sees first who may see or change it.  A
+// field takes at most one.
+//
+// A field may be NAMED by one of the words (`secret: string`, `managed secret:
+// string`).  A soft keyword immediately followed by `:` is an ID, never a
+// keyword; the LEXER enforces that (`soft-keyword-colon-guard.ts`, wired into
+// `DddTokenBuilder`).  The same guard covers the words that trail a type (`paged`,
+// `provenanced`, …), which would otherwise swallow a field named by one.
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The
@@ -2132,10 +2132,10 @@ FieldAccess returns string:
 // names so pre-existing files that named a field `money` / `secret` /
 // etc. keep parsing.  Hard-keyword positions for `money` remain
 // `PrimitiveType` and `PrimitiveConversion`; for the access modifiers they remain
-// the `FieldAccess` slot below.  See `LooseName` and `Name`
+// the `FieldAccess` slot before the name.  See `LooseName` and `Name`
 // for the same admission in parameter / expression positions.
 Property:
-    name=Name PropertyTail;
+    (access=FieldAccess)? name=Name PropertyTail;
 
 // A `command` / `query` record names the row it acts on by a field called
 // `id` (the one name a request carries for its target).  The other record
@@ -2143,38 +2143,23 @@ Property:
 // implicit identity, and `loom.record-id-field` refuses it on a `payload`,
 // `response` or `error` record.
 RecordField infers Property:
-    name=LooseName PropertyTail;
+    (access=FieldAccess)? name=LooseName PropertyTail;
 
 
 fragment PropertyTail:
     ':' type=TypeRef
-    // `provenanced` / `sensitive(...)` / the access modifier are pure
-    // flag-like keywords carrying no expression content, so they parse in
-    // ANY order relative to each other — e.g. `sensitive(pii) provenanced`
-    // and `provenanced sensitive(pii)` both parse.  Marking an *existing*
-    // sensitive/access field `provenanced` by appending the keyword used to
-    // be a parse error; it no longer is.  (A true Langium unordered group —
-    // `&` — can't express this: it rejects optional-cardinality elements
-    // ["Optional elements in Unordered groups are currently not
-    // supported"], and every element here is individually optional. A
-    // repeating alternation is the standard workaround: each iteration picks
-    // whichever of the three is next, distinguishable by its leading token,
-    // so order falls out for free. Repeating the same modifier twice is a
-    // nonsensical (last-write-wins) input the grammar doesn't need to
-    // forbid.)
+    // `provenanced` / `unchecked` / `sensitive(…)` say how the value is handled
+    // and stand behind the type, in any order.  A repeating alternation, since a
+    // Langium unordered group (`&`) takes no optional elements.
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
     ( provenanced?='provenanced'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
-      | access=FieldAccess
     )*
-    // Default value — `field: T = <expr>`.  Stays AFTER the flag group above
-    // (not folded into the unordered set) rather than being freely
-    // reorderable too: `Expression` can end in a bare identifier, and the
-    // access-modifier names double as valid identifiers (Name) —
-    // e.g. `secret` — so an unconsumed access/provenanced keyword after an
-    // in-progress default risks the expression greedily swallowing it.
+    // Default value — `field: T = <expr>`.  Stays AFTER the flag group above:
+    // an `Expression` can end in a bare identifier and the flags double as names,
+    // so a flag behind a default could be read as part of it.
     // Enables synthesising a create when no explicit one is declared; for
     // now it lowers onto the FieldIR and downstream phases may consume it.
     ('=' default=Expression)?
@@ -2196,12 +2181,9 @@ fragment PropertyTail:
 // identifiers, opaque to the compiler — `pii`, `phi`, `cred` are
 // conventional choices but any identifier is accepted.  Multiple tags
 // (`sensitive(pii, audited)`) declare the value carries every listed
-// classification simultaneously.  The clause says whose data the value is:
-// `of <field>` names the `X id` field of the same row that points at the person
-// it is about, `of this` the row itself.  Leaving it out parses, so the error
-// can say what to write (`loom.sensitive-subject-missing`).
+// classification simultaneously.
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' (subject=Name | subject='this'))?;
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')';
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
@@ -2266,7 +2248,7 @@ Unique:
 // `component`.
 
 fragment CallableLeadModifiers:
-    (private?='private')?;
+    (private?='private' | internal?='internal')?;
 
 fragment CallableSigModifiers:
     (extern?='extern')?;
@@ -2445,7 +2427,7 @@ SoftKeywordsNoType returns string:
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron'
-      | 'dataSources'  | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
@@ -2455,12 +2437,12 @@ SoftKeywordsNoType returns string:
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
  | 'managed' | 'mask' | 'migration' | 'mock'
   | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
-      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'or' | 'origins' | 'own'  | 'paged' | 'parent'
+      | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
-       | 'requirement' | 'resource' | 'response' | 'retention'
+       | 'requirement' | 'resource' | 'resources' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'    
@@ -2858,7 +2840,7 @@ LValueTail returns string:
 // membership in this rule, so a word moving between the two lists is
 // invisible to it.
 PluralSlugKeyword returns string:
-    'as' | 'requires' | 'this';
+    'as' | 'requires' | 'this' | 'and' | 'or' | 'not';
 
 LValueIdent returns string:
     NameCore | 'sort' | 'id';
@@ -2977,8 +2959,8 @@ TernaryExpr infers Expression:
     )?;
 
 // `a ?? b` — nullish coalescing: the left operand unless it is null, else the
-// right one.  Its own precedence band, binding LOOSER than `||` and TIGHTER
-// than `?:`, so `x ?? y || z` is `x ?? (y || z)` and `a ?? b ? c : d` is
+// right one.  Its own precedence band, binding LOOSER than `or` and TIGHTER
+// than `?:`, so `x ?? y or z` is `x ?? (y or z)` and `a ?? b ? c : d` is
 // `(a ?? b) ? c : d`.  It is pure SUGAR: `lowerBinaryChain` rewrites it to the
 // existing `ternary` IR (`a == null ? b : a`), right-associatively, so no
 // backend or frontend renderer learns a new node — the operator works
@@ -2990,10 +2972,14 @@ CoalesceExpr infers Expression:
     OrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=OrExpr)+)?;
 
 OrExpr infers Expression:
-    AndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=AndExpr)+)?;
+    AndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=AndExpr)+)?;
 
 AndExpr infers Expression:
-    EqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=EqualityExpr)+)?;
+    NotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=NotExpr)+)?;
+
+NotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=NotExpr
+  | EqualityExpr;
 
 EqualityExpr infers Expression:
     ComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=ComparisonExpr)+)?;
@@ -3008,7 +2994,7 @@ MultiplicativeExpr infers Expression:
     UnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=UnaryExpr)+)?;
 
 UnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=PostfixExpr
+    {infer UnaryExpr} op='-' operand=PostfixExpr
   | PostfixExpr;
 
 PostfixExpr infers Expression:
@@ -3057,10 +3043,14 @@ CondExpr infers Expression:
     CondOrExpr ({infer BinaryChain.head=current} (ops+='??' rest+=CondOrExpr)+)?;
 
 CondOrExpr infers Expression:
-    CondAndExpr ({infer BinaryChain.head=current} (ops+='||' rest+=CondAndExpr)+)?;
+    CondAndExpr ({infer BinaryChain.head=current} (ops+='or' rest+=CondAndExpr)+)?;
 
 CondAndExpr infers Expression:
-    CondEqualityExpr ({infer BinaryChain.head=current} (ops+='&&' rest+=CondEqualityExpr)+)?;
+    CondNotExpr ({infer BinaryChain.head=current} (ops+='and' rest+=CondNotExpr)+)?;
+
+CondNotExpr infers Expression:
+    {infer UnaryExpr} op='not' operand=CondNotExpr
+  | CondEqualityExpr;
 
 CondEqualityExpr infers Expression:
     CondComparisonExpr ({infer BinaryChain.head=current} (ops+=('=='|'!=') rest+=CondComparisonExpr)+)?;
@@ -3075,7 +3065,7 @@ CondMultiplicativeExpr infers Expression:
     CondUnaryExpr ({infer BinaryChain.head=current} (ops+=('*'|'/'|'%') rest+=CondUnaryExpr)+)?;
 
 CondUnaryExpr infers Expression:
-    {infer UnaryExpr} op=('!'|'-') operand=CondPostfixExpr
+    {infer UnaryExpr} op='-' operand=CondPostfixExpr
   | CondPostfixExpr;
 
 CondPostfixExpr infers Expression:
@@ -3098,7 +3088,7 @@ CondPrimaryExpr infers Expression:
 // `CondExpr`, so a header gate `requires exists X as x where x.a == b { … }`
 // keeps its body block.  Same AST node as `ExistsExpr`.
 CondExistsExpr infers Expression:
-    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
+    {infer ExistsExpr} 'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=CondExpr;
 
 PostfixSuffix:
       {infer MemberSuffix} '.' member=MemberName
@@ -3205,7 +3195,7 @@ PrimaryExpr infers Expression:
     | NameRef;
 
 // Existential quantifier over an aggregate's rows —
-// `exists CategoryShare as s where s.category == c && s.grantee == currentUser.id`.
+// `exists CategoryShare as s where s.category == c and s.grantee == currentUser.id`.
 // `binding` names one row of `aggregate` inside `where`; the enclosing row is
 // still `this` (or its own binding), and params / `currentUser` stay in scope.
 // It is a QUERY predicate: it lowers to a SQL `EXISTS (SELECT 1 …)` on every
@@ -3213,13 +3203,13 @@ PrimaryExpr infers Expression:
 // (`criterion`, a find / retrieval `where`, a row `filter`); everywhere else
 // `loom.exists-outside-query` refuses it.  `where` takes a whole
 // `Expression`, so the predicate runs to the end of the enclosing expression —
-// parenthesise the quantifier to combine it (`(exists … where p) && q`).
+// parenthesise the quantifier to combine it (`(exists … where p) and q`).
 // `exists` is soft (see `SoftKeywordsExceptSort`): it starts this form only
 // when an aggregate name and `as` follow.
 // `for write` quantifies over the rows the caller may WRITE (the quantified
 // aggregate's read scope AND its write scope) instead of the rows it may read.
 ExistsExpr:
-    'exists' aggregate=[Aggregate:ID] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
+    'exists' aggregate=[Aggregate:ContextQualifiedName] (forWrite?='for' 'write')? 'as' binding=ID 'where' where=Expression;
 
 // Permission query — `can o.ship("DHL")`: true when the operation's own gates
 // (its `requires` predicates and its `when`) would let it run on the bound

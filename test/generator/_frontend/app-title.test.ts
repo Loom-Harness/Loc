@@ -39,7 +39,7 @@ const spa = (framework: string): string => {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: DemoApi, port: 3000 }
     deployable webApp { platform: ${selfHosted ? framework : "web"}${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
   }
 `);
@@ -86,7 +86,7 @@ describe("a page's own static title still wins", () => {
     }
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [C], dataSources: [cState], serves: DemoApi, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [cState], serves: DemoApi, port: 3000 }
     deployable webApp { platform: web design: shadcn, targets: api, ui: Web, port: 3001 }
   }
 `),

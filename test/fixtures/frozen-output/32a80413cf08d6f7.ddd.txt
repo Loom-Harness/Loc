@@ -15,7 +15,7 @@ system Billing {
   deployable d {
     platform: python
     contexts: [Invoicing]
-    dataSources: [invoicingState]
+    resources: [invoicingState]
     serves: InvoicingApi
     port: 4000
   }

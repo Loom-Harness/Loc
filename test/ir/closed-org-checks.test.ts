@@ -37,7 +37,7 @@ system S {
   resource b1 { for: Bill, kind: state, use: pg }
   resource s1 { for: Shared, kind: state, use: pg }
   deployable main {
-    platform: ${o.platform ?? "node"}  contexts: [Dir, Bill, Shared]  dataSources: [d1, b1, s1]
+    platform: ${o.platform ?? "node"}  contexts: [Dir, Bill, Shared]  resources: [d1, b1, s1]
     serves: none  port: 3000  auth: required  tenant: user.tenantId
   }
   ${o.second ?? ""}
@@ -49,7 +49,7 @@ language Domain {
 }`;
 
 const beside = (contexts: string, resources: string): string => `deployable other {
-    platform: node  contexts: [${contexts}]  dataSources: [${resources}]
+    platform: node  contexts: [${contexts}]  resources: [${resources}]
     serves: none  port: 3001  auth: required  tenant: user.tenantId
   }`;
 
@@ -78,7 +78,7 @@ describe("a softDeletable registry can be closed only where its rows can be read
   it("reads the closed state off the members, not the capability's name", async () => {
     const byHand = source({ registry: "", second: beside("Bill", "b1") }).replace(
       "{ name: string }\n      policy",
-      "{ name: string  isDeleted: bool internal  filter not this.isDeleted }\n      policy",
+      "{ name: string  internal isDeleted: bool  filter not this.isDeleted }\n      policy",
     );
     expect((await firing(REMOTE, byHand)).map((d) => d.source)).toEqual(["S/other"]);
   });

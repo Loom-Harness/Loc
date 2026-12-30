@@ -218,7 +218,7 @@ Exact diagnostic text where there was one.
 - **P6.** `loom.reactor-gate-unsatisfiable` is a warning although it states every event "will be refused with 403". It is a certain failure, so it should be an error.
 - **P7.** A workflow `requires` that is weaker than the `write` policy of an aggregate it mutates gets no diagnostic. `commitBacklogItemToSprint` requires `scrumTeamMember`, but `s.commit()` hits `write Sprint requires … scrumProductOwner`, so team members get 403 at runtime (found in generated `host/workflows.ts`; the redesign aligns the Sprint gate by hand).
 - **P8.** Multi-file: subdomains declared at root level in an imported file break `on(e: Ctx.Event)` ("Could not resolve reference to EventDecl named 'Identity.UserAssignedToRole'"). A second `system` block is refused. Result: one 1.6k-line file.
-- **P9.** `language.md` says `&&` chains and `precondition` narrow nulls, then lists them as not narrowing. In practice:
+- **P9.** `language.md` says `and` chains and `precondition` narrow nulls, then lists them as not narrowing. In practice:
   - `precondition sprint != null` does not narrow.
   - An `if x != null { …; x := null }` block does not narrow, because the assignment kills it.
   - `.where(i => i.p != null)` does not narrow the element type.

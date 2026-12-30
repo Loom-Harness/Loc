@@ -80,7 +80,7 @@ system Shelf {
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg, shape: { Doc: document, Emb: embedded } }
   resource ev { for: Ledger, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] dataSources: [st, ev] serves: ShelfApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Store, Ledger] resources: [st, ev] serves: ShelfApi port: 4000 }
 }
 
 language Domain { term Doc { plural: Docs } term Emb { plural: Embs } term Line { plural: Lines } term Entry { plural: Entries } }

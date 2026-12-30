@@ -34,7 +34,7 @@ const NO_DISPLAY_SOURCE = `
     deployable api {
       platform: node
       contexts: [Orders]
-      dataSources: [ordersState]
+      resources: [ordersState]
       serves: SalesApi
       port: 8080
     }

@@ -60,7 +60,7 @@ system Crew {
   deployable d {
     platform: java
     contexts: [Dispatch]
-    dataSources: [dispatchState]
+    resources: [dispatchState]
     serves: DispatchApi
     port: 4000
   }

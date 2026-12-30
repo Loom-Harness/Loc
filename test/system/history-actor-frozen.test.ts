@@ -37,7 +37,7 @@ system Mem {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     serves: MemApi
     port: 4000
     auth: required tenant: user.tenantId

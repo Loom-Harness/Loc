@@ -18,7 +18,7 @@ system S {
   storage blob { type: s3  config: { bucket: "docs" } }
   resource st { for: Work, kind: state, use: pg }
   ${store ? "resource files { for: Work, kind: objectStore, use: blob }" : ""}
-  deployable api { platform: node contexts: [Work] dataSources: [st${store ? ", files" : ""}] serves: A port: 3000 }
+  deployable api { platform: node contexts: [Work] resources: [st${store ? ", files" : ""}] serves: A port: 3000 }
 }
 language Domain { term Doc { plural: Docs } term Att { plural: Atts } }
 `;

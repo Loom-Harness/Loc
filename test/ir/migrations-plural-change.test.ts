@@ -24,7 +24,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], port: 3000, serves: none }
+  deployable api { platform: node, contexts: [Orders], resources: [st], port: 3000, serves: none }
 }
 ${terms ? `language Shop { ${terms} }` : ""}
 ${migration}`;

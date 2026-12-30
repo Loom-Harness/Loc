@@ -39,7 +39,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: node contexts: [Orders] serves: SalesApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Orders] serves: SalesApi resources: [st] port: 8080 }
   ui WebApp has pages(of: [SalesApi]), home {
     area Ops {
       page Dashboard { route: "/ops/dashboard" body: Heading { "Ops" } }

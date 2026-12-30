@@ -255,7 +255,7 @@ describe("the default is load-bearing end to end", () => {
           body: Stack { ${body} }
         }
       }
-      deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+      deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
       deployable web { platform: ${framework}${designClauseFor(framework)} targets: api ui: WebApp port: 3000 }
     }
   `);

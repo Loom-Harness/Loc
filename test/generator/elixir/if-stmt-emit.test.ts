@@ -60,7 +60,7 @@ ${extra}
     platform: elixir
     design: coreComponents
     contexts: [Tracker]
-    dataSources: [trackerState]
+    resources: [trackerState]
     serves: TrackerApi
     port: 4000
   }
@@ -230,7 +230,7 @@ system Grading {
     platform: elixir
     design: coreComponents
     contexts: [Tracker]
-    dataSources: [trackerState]
+    resources: [trackerState]
     serves: TrackerApi
     port: 4000
   }

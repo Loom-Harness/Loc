@@ -47,7 +47,7 @@ system SeveralDatabases {
   deployable shop {
     platform: __PLATFORM__
     contexts: [Sales, Billing]
-    dataSources: [salesState, billingState]
+    resources: [salesState, billingState]
     serves: ShopApi
     port: 4000
   }

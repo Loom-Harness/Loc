@@ -31,7 +31,7 @@ const SRC = `
     resource salesState { for: Sales, kind: state, use: loomDb }
     deployable api {
       platform: node
-      contexts: [Sales] dataSources: [salesState]
+      contexts: [Sales] resources: [salesState]
       serves: SalesApi
       port: 3000
     }
@@ -114,7 +114,7 @@ const COMPONENT_SRC = `
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
       design: shadcn
@@ -171,7 +171,7 @@ const BARE_OPFORM_SRC = `
     }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
-    deployable api { platform: node contexts: [Sales] dataSources: [salesState] serves: SalesApi port: 3000 }
+    deployable api { platform: node contexts: [Sales] resources: [salesState] serves: SalesApi port: 3000 }
     deployable web {
       platform: web
       design: shadcn

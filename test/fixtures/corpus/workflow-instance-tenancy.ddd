@@ -108,7 +108,7 @@ system WorkflowInstanceTenancy {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Plans, Sales]
-    dataSources: [directoryState, plansState, salesState, salesLog]
+    resources: [directoryState, plansState, salesState, salesLog]
     serves: [CoreApi, PricingApi]
     port: 4000
     auth: required

@@ -37,7 +37,7 @@ const SRC = `
     deployable api {
       platform: node
       contexts: [Sales]
-      dataSources: [salesState]
+      resources: [salesState]
       port: 3000
     serves: none
     }

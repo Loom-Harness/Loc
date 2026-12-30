@@ -79,7 +79,7 @@ system Shop {
       }
     }
   }
-  deployable api { platform: node, contexts: [Sales], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, ui: Web, port: 3001 }
 }
 `);

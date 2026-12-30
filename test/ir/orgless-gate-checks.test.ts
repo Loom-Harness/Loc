@@ -32,7 +32,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
 
 async function fired(src: string): Promise<string[]> {
@@ -153,7 +153,7 @@ system S {
   api Api has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 auth: required tenant: user.tenantId }
 }`;
 
 const MEMBERSHIP = `policy Readers(): bool = currentUser.email != null
