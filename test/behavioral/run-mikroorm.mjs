@@ -49,10 +49,13 @@ import { reportRequestTransaction } from "./request-transaction.mjs";
 import { reportSaveOrder } from "./save-order.mjs";
 import { reportPartBatches } from "./part-batches.mjs";
 import { optInTestReset, stopServer, waitForPort, waitForPortFree } from "./proc.mjs";
+import { runRelayLaneChecks } from "./relay-lanes.mjs";
+import { runRelayReplicaChecks } from "./relay-replicas.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
 import { runNamesakeRowChecks } from "./namesake-rows.mjs";
+import { runDeliveryChecksOnMikroorm } from "./delivery-relay.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
@@ -67,6 +70,10 @@ import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
+
+// A delivery that waits for its next try would outlast the checks: at the default of 12
+// tries it parks after half an hour, at 5 after 15 seconds.
+process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
 
 /** In-process mock OIDC issuer, started when a case signs callers in. */
 let oidc = null;
@@ -562,6 +569,24 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("namesake-rows"))) {
   }
 }
 
+// The relay's order, unique delivery and rollback (delivery-relay.mjs), then the same with
+// three replicas and one of them killed (relay-replicas.mjs), and with a listener that hangs
+// (relay-lanes.mjs), which need the real Postgres this leg has, on both adapters.
+let relayBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("delivery-relay"))) {
+  process.stdout.write("\n▶ delivery-relay  [mikroorm]\n");
+  relayBad = !reportChecks(await runDeliveryChecksOnMikroorm({ databaseUrl: DATABASE_URL }));
+}
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-replicas"))) {
+  process.stdout.write("\n▶ relay-replicas  [mikroorm and drizzle]\n");
+  relayBad = !reportChecks(await runRelayReplicaChecks(DATABASE_URL)) || relayBad;
+}
+
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-lanes"))) {
+  process.stdout.write("\n▶ relay-lanes  [drizzle and mikroorm]\n");
+  relayBad = !reportChecks(await runRelayLaneChecks(DATABASE_URL)) || relayBad;
+}
+
 // Whose an effect key is (effect-key-owners.mjs): one `Idempotency-Key` from two
 // callers and at two workflows, which a `test e2e` block cannot send.
 let effectKeysBad = false;
@@ -681,7 +706,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

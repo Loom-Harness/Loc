@@ -1,7 +1,7 @@
 // A context naming the tenancy it joins: `has multitenancy(<Registry>)`, bare or
 // qualified by the registry's subdomain.
 system TenancyJoin {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     tenancy using Org

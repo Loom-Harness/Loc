@@ -55,7 +55,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
   it("a durable broadcast channel composes outbox → tee → in-process (relay included)", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(files.get("host/app.ts") ?? "").toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(realtimeTee(self)) }))),",
     );
     // The relay's inner dispatcher rides through the tee too, so relayed
     // (durable) events also reach connected SSE subscribers.
@@ -64,7 +64,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
+      "const stopOutboxRelay = startOutboxRelay(db, (work) => realtimeTee(createInProcessDispatcher(work, { raise: raisedOn(work) })));",
     );
   });
 
@@ -82,7 +82,7 @@ describe("realtime SSE wire — Hono (delivery: broadcast)", () => {
 const TENANT_REALTIME_SYSTEM = `
 system TenantRealtime {
   roles { doctor }
-  user { id: guid  tenantId: string }
+  user { id: guid  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Organization

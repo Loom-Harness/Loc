@@ -90,30 +90,6 @@ export const WIRE_WAIVERS: readonly WireWaiver[] = [
         "#8638 — RS-15: a frozen backend answers 422 when an operation body breaks an invariant",
     }),
   ),
-  // MikroORM's outbox holds one row per event, not one per listener, so a parked
-  // row names no destination.  Everything else of the dead letter agrees.
-  ...(
-    [
-      [
-        "$.parked[*].destination",
-        ["hidden-dead-letter", "dead-letters-two-contexts", "dead-letter-error", "shared-names"],
-      ],
-      [
-        "$.items[*].destination",
-        ["hidden-dead-letter", "dead-letters-two-contexts", "shared-names"],
-      ],
-      ["$.destination", ["dead-letters-two-contexts", "shared-names"]],
-    ] as const
-  ).map(
-    ([path, cases]): WireWaiver => ({
-      backends: ["mikroorm"],
-      cases,
-      path,
-      kinds: ["type-mismatch"],
-      reason:
-        "#6867 — the MikroORM outbox keeps one row per event, so a parked row has no destination",
-    }),
-  ),
   // Drizzle's error of a failed query names the statement, MikroORM's does not.
   // Both name the constraint, which the fixture asserts.
   {

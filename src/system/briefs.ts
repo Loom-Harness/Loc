@@ -257,11 +257,6 @@ function whoMayCall(sys: SystemIR, e: Entry, r: EntryRules): string[] {
   }
   if (sys.tenancy && e.tenancy !== "none") {
     out.push(`- Tenancy (${code(e.tenancy)}): ${STANCE[e.tenancy] ?? e.tenancy}`);
-    if (r.floor?.selfScope === "guid-from-string") {
-      out.push(
-        `- The tenant claim ${code(sys.tenancy.claimField)} is a string compared with the registry's id: a claim that is not a well-formed id matches no row (an empty read, never a 500).`,
-      );
-    }
   }
   if (r.tenantContext) {
     out.push(

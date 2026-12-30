@@ -95,7 +95,7 @@ export async function run() {
     const counted = (on) => {
       const query = on.query.bind(on);
       on.query = (text, ...rest) => {
-        if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"::text')) memberReads++;
+        if (typeof text === "string" && text.includes('FROM "people"."members" WHERE "tenant_id"')) memberReads++;
         return query(text, ...rest);
       };
       return on;

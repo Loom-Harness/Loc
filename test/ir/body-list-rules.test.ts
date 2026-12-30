@@ -6,7 +6,7 @@ import { validate } from "../_helpers/versioned.js";
 
 const model = (members: string) => `
 system S {
-  user { id: string  tenantId: string  permissions: string[] }
+  user { id: string  tenantId: Org id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org

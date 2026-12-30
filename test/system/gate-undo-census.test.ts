@@ -36,7 +36,7 @@ import {
 
 const SOURCE = `system Undo {
   roles { agent lead }
-  user { id: string  tenantId: string  role: string  permissions: string[] }
+  user { id: string  tenantId: Org id  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Desk {
     permissions { unmask }
@@ -499,8 +499,8 @@ const ROWS: readonly Row[] = [
       },
       {
         file: FOLDS,
-        from: "import type { Work }",
-        to: 'import { systemScope } from "../platform/store";\nimport type { Work }',
+        from: "import { reacting }",
+        to: 'import { systemScope } from "../platform/store";\nimport { reacting }',
       },
     ],
     refusedBy: ["tsc", "generator"],

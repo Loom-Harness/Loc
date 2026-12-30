@@ -42,7 +42,6 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/ir/util/renamed-declarations.ts": 2,
   "src/ir/validate/checks/e2e-call-checks.ts": 2,
   "src/ir/validate/checks/hosted-shared-record-checks.ts": 1,
-  "src/ir/validate/checks/projection-checks.ts": 1,
   "src/ir/validate/checks/several-tenancies-checks.ts": 1,
   "src/ir/validate/checks/tenancy-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
@@ -95,6 +94,8 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/platform/hono/shared/emit.ts": 1,
   "src/platform/hono/shared/workflow-send-builder.ts": 1,
   "src/platform/hono/shared/workflow/outbox.ts": 1,
+  // One context's view, or the names a frozen backend reads bare.
+  "src/system/frozen-tenant-view.ts": 1,
 };
 
 /** The file's text with line and block comments blanked. */

@@ -3,7 +3,7 @@
 // serializer masks: it must stay clean.
 system LeakMaskedCopy {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

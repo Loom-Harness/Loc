@@ -43,7 +43,7 @@ describe("a table other contexts reference goes", () => {
     ["its whole context", model(undefined, agg("Ord", "n: int"))],
   ])("drops the key before the table when %s is removed", async (_what, v2) => {
     const sql = await statementsOf([V1, v2]);
-    expect(at(sql, "DROP CONSTRAINT", '"b"."ord"', "'cust'")).toBeLessThan(
+    expect(at(sql, "DROP CONSTRAINT", '"b"."ord"', "'cust_id'")).toBeLessThan(
       at(sql, 'DROP TABLE "a"."cust"'),
     );
   });

@@ -79,20 +79,17 @@ describe("the workflow instances' store", () => {
     bare = await billing(BARE);
   });
 
-  it.each([
-    false,
-    true,
-  ])("tells a row from before tenants where rows carry one (mikro: %s)", (mikro) => {
+  it.each([false, true])("has the same members where rows carry a tenant (mikro: %s)", (mikro) => {
     const on = "(work: Work<StoreCaller>)";
     expect(openers(owned, mikro)).toEqual({
       [`openTabInstances${on}`]: ["all", "page", "get"],
-      [`openTabRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openTabRun${on}`]: ["load", "save"],
       [`openJournalInstances${on}`]: ["all", "page", "get"],
-      [`openJournalRun${on}`]: ["load", "predatesTenants", "append"],
+      [`openJournalRun${on}`]: ["load", "append"],
       [`openNoticeInstances${on}`]: ["all", "page", "get"],
-      [`openNoticeRun${on}`]: ["load", "predatesTenants", "save"],
+      [`openNoticeRun${on}`]: ["load", "save"],
       [`openDigestInstances${on}`]: ["all", "page", "get"],
-      [`openDigestRun${on}`]: ["load", "predatesTenants", "append"],
+      [`openDigestRun${on}`]: ["load", "append"],
     });
   });
 
@@ -117,10 +114,13 @@ describe("the outbox's store", () => {
     const store = (usingMikro: boolean, pinned: boolean): string => {
       const out = new TsOutputMap("outbox store", nodeModuleResolver(enrichedContexts(loom)));
       const tables = systemTablesOf(deployable);
-      out.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables, pinned }));
+      out.set(
+        NODE_FILES.outboxStore,
+        renderOutboxStore({ usingMikro, tables, pinned, together: new Map(), stored: [] }),
+      );
       return out.assertFinal().get(NODE_FILES.outboxStore)!;
     };
-    const asks = [store(false, true), store(false, false), store(true, true)];
-    expect(asks.map((text) => /isolation/i.test(text))).toEqual([true, false, false]);
+    const asks = [false, true].flatMap((mikro) => [store(mikro, true), store(mikro, false)]);
+    expect(asks.map((text) => /isolation/i.test(text))).toEqual([true, false, true, false]);
   });
 });

@@ -14,7 +14,7 @@
 // works in its own empty tenant (`uma`).
 system TenantBlockEntry {
   roles { admin  clerk }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

@@ -99,6 +99,10 @@ import { runCronTickChecks } from "./cron-tick.mjs";
 import { closeFastHost, compareFastRun, comparesFast, FAST_CASES, runFastRunChecks } from "./fast-run.mjs";
 import { checkDealer, coverageProblems, parseShard, partition, shardOf } from "./shard.mjs";
 
+// A delivery that waits for its next try would outlast the checks: at the default of 12
+// tries it parks after half an hour, at 5 after 15 seconds.
+process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
+
 // The generated reset seam is opt-in and token-gated (H-30, src/util/test-reset.ts);
 // this leg relied on it being on by default, so it now opts in explicitly.
 optInTestReset();
@@ -163,6 +167,8 @@ function bootOptions(options) {
 
 /** Synthesise the per-case boot+run entry (bundled by esbuild). */
 function entrySource({ deplDir, e2eFile, unitFiles, traceFile, serviceSlugs, caller, authzLadder, seedFile, fileProbes, channelBoot, outboxDrain, inProcessInfra }) {
+  const decimalSetup = join(deplDir, "platform/lib/decimal-setup.ts");
+  const unitSetup = existsSync(decimalSetup) ? `import ${JSON.stringify(decimalSetup)};` : "";
   // The databases of a deployable that keeps state in several (empty for one).
   const dbNames = databasesOfDeployable(deplDir);
   const extraDbs = dbNames.slice(1).map((name, i) => ({ name, pg: `__pg${i + 1}`, db: `__db${i + 1}` }));
@@ -326,7 +332,9 @@ export async function run() {
   }
   const req = createRequire(import.meta.url);
   for (const uf of UNIT_FILES) {
-    const built = await esbuildBuild({ entryPoints: [uf], bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
+    // The project's vitest config loads the decimal setup before every suite.
+    const contents = ${J(unitSetup)} + "import " + JSON.stringify(uf) + ";";
+    const built = await esbuildBuild({ stdin: { contents, resolveDir: ${J(deplDir)}, loader: "ts" }, bundle: true, format: "cjs", platform: "node", packages: "external", alias: { vitest: SHIM }, write: false, logLevel: "silent" });
     const harness = createHarness();
     globalThis.__loomUnit = harness;
     const mod = { exports: {} };
@@ -494,7 +502,7 @@ async function runCase(c) {
     // entrySource): the transports exist only there.
     const channelsPath = join(deplDir, "host", "channels.ts");
     const bootPath = join(deplDir, "host/boot.ts");
-    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|databaseHandle\(name\)), \(handle\)/.test(readFileSync(bootPath, "utf8"));
+    const relayBoot = existsSync(bootPath) && /\bstartOutboxRelay\((?:db|\(name\) => databaseHandle\(name as never\)), \(work\)/.test(readFileSync(bootPath, "utf8"));
     const channelBoot =
       (existsSync(channelsPath) &&
         /export function createChannelTransports\b/.test(readFileSync(channelsPath, "utf8")) &&
@@ -843,7 +851,7 @@ if (runsCheck("park-stamp")) {
 }
 
 // The built-in DeadLetter aggregate's runtime checks (dead-letters.mjs): a
-// park needs five failed attempts on the relay's backoff, which outlasts a
+// park needs the relay between two requests, which outlasts a
 // `test e2e` block's per-request settle.
 if (runsCheck("dead-letters")) {
   process.stdout.write("\n▶ dead-letters\n");

@@ -11,7 +11,7 @@ import { workflowText } from "../../_helpers/node-layout.js";
 
 const SRC = `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     tenancy using Org
@@ -48,7 +48,7 @@ system S {
         }
       }
       criterion OrgWithId(i: Org id) of Org = this.id == i
-      policy { write Org requires currentUser.isSystem || currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.isSystem || currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
       seed default { Org { name: "Root" } }
     }
   }

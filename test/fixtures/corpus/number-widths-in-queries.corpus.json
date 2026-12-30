@@ -1,0 +1,20 @@
+{
+  "title": "a number compared with a column of another number type: in a criterion, a gate's `exists` and a subquery",
+  "doc": "language",
+  "backends": [
+    "node"
+  ],
+  "authzGate": {
+    "//": "Each gate asks for a row whose number matches the request's, so row data decides it, not the caller; the e2e body sees both answers.",
+    "operation POST /api/checks/{id}/match_int": "rowDataGate",
+    "operation POST /api/checks/{id}/match_long": "rowDataGate",
+    "operation POST /api/checks/{id}/match_decimal": "rowDataGate"
+  },
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "note": "The frozen backends refuse a `long` field with `loom.target-frozen-unsupported`."
+}

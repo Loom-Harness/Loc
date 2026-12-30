@@ -541,12 +541,12 @@ export const messages = {
     `Two '${p.type}' values have no order, so '${p.op}' cannot compare them. Compare with '==' or '!=', or compare a field of theirs.`,
   "loom.compare-type-mismatch": (p: { op: unknown; lt: unknown; rt: unknown }) =>
     `Operator '${p.op}' cannot compare '${p.lt}' with '${p.rt}'. ` +
-    `Operands must be the same type, both numeric (int / long / decimal), both money, ` +
+    `Operands must be the same type, both numeric (int / long / decimal), both exact (money / decimal(p, s)), ` +
     `or one a null literal against an optional.`,
-  // The same failure, when the reason is that a same-named declaration won a
-  // bare enum case.  Without this the author reads "cannot compare 'Status'
-  // with 'bool'" about a line that says `status == Open` and has no way to
-  // see that `Open` stopped meaning the case.
+  "loom.compare-type-mismatch#id-text": (p: { id: unknown; text: unknown }) =>
+    `'${p.id}' cannot be compared with the text "${p.text}", which is not an id. Write an id ("00000000-0000-4000-8000-000000000001"), or test for a value with '!= null' and for none with '== null'.`,
+  // The same failure where a same-named declaration won over a bare enum case: the
+  // author's line says `status == Open`, so the message names what `Open` resolved to.
   "loom.compare-type-mismatch#enum-case-shadowed": (p: {
     op: unknown;
     lt: unknown;

@@ -195,6 +195,9 @@ const SORTED = [
   /** Two enums, value objects, ids or events of one name in one deployable
    *  (`src/ir/plan/shared-names.ts`). */
   "name:shared@deployable",
+  /** `money * money`, `rate / money`: a product or quotient of two exact decimals,
+   *  whose digits outrun a frozen backend's working precision. */
+  "op:exactProduct@body",
   /** A page that shows without sign-in, `requires true` on a ui with `auth: ui`
    *  (`src/ir/plan/public-pages.ts`). */
   "page:public@ui",
@@ -384,6 +387,9 @@ const SORTED = [
   /** A `bytes(max: N)` field on a request record: the request door reads it
    *  as a raw body or a base64 JSON string and refuses one over its maximum. */
   "type:bytes@record",
+  /** A `decimal(p, s)` with a size of its own (`src/util/exact-decimal.ts`): its
+   *  column, its wire form and its check against the declared digits. */
+  "type:exactDecimal@model",
   /** A `long` that crosses the wire (`longUsesOf`, `src/ir/plan/long-surface.ts`):
    *  a decimal string over the int64 range.  A frozen target holds and writes a
    *  JSON number, which is a different contract. */

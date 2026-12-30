@@ -1,0 +1,896 @@
+{
+  "case": "decimal-stored-shapes",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/sheets/{id}/scale",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/scale",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/sheets/{id}/raise",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/raise",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/sheets/{id}/total",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/sheets/{id}/total",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/total",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/sheets/{id}/count",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/sheets/{id}/count",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/count",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/sheets/{id}/measure",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/measure",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/sheets/{id}/extend",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/extend",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/sheets/{id}/cut",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/sheets/{id}/cut",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "i": 2000000000,
+        "id": "<volatile:key>",
+        "l": "9000000000000000",
+        "m": "1.0000",
+        "p": 500,
+        "pieces": [],
+        "rowVersion": 3,
+        "size": null,
+        "sizes": []
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/sheets/{id}/scale",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/sheets/{id}/extend",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/sheets/{id}/cut",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/sheets/{id}/measure",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 16,
+      "method": "GET",
+      "path": "/api/sheets/{id}",
+      "status": 200,
+      "body": {
+        "i": 2000000000,
+        "id": "<volatile:key>",
+        "l": "9000000000000000",
+        "m": "1.0000",
+        "p": 0.05,
+        "pieces": [
+          {
+            "id": "<volatile:key>",
+            "q": 0.02
+          }
+        ],
+        "rowVersion": 7,
+        "size": {
+          "price": "1.0000",
+          "width": 0.02
+        },
+        "sizes": [
+          0.02
+        ]
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/api/sheets",
+      "status": 200,
+      "body": [
+        {
+          "i": 2000000000,
+          "id": "<volatile:key>",
+          "l": "9000000000000000",
+          "m": "1.0000",
+          "p": 0.05,
+          "pieces": [
+            {
+              "id": "<volatile:key>",
+              "q": 0.02
+            }
+          ],
+          "rowVersion": 7,
+          "size": {
+            "price": "1.0000",
+            "width": 0.02
+          },
+          "sizes": [
+            0.02
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/crates/{id}/cut",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/crates/{id}/cut",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/crates/{id}/cut",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/crates/{id}",
+      "status": 200,
+      "body": {
+        "boards": [
+          {
+            "id": "<volatile:key>",
+            "q": 750
+          }
+        ],
+        "id": "<volatile:key>",
+        "p": 500,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/crates",
+      "status": 200,
+      "body": [
+        {
+          "boards": [
+            {
+              "id": "<volatile:key>",
+              "q": 750
+            }
+          ],
+          "id": "<volatile:key>",
+          "p": 500,
+          "rowVersion": 2
+        }
+      ]
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/reels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/reels/{id}/scale",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/reels/{id}/scale",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/reels/{id}/scale",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/reels/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "m": "0.0000",
+        "p": 750,
+        "turns": []
+      }
+    },
+    {
+      "seq": 28,
+      "method": "GET",
+      "path": "/api/reels",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "m": "0.0000",
+          "p": 750,
+          "turns": []
+        }
+      ]
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/reels/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "occurredAt": "<timestamp>",
+            "p": 500,
+            "reel": "<uuid>",
+            "type": "Wound",
+            "version": 1
+          },
+          {
+            "occurredAt": "<timestamp>",
+            "p": 750,
+            "reel": "<uuid>",
+            "type": "Scaled",
+            "version": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/tallies",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/tallies/{id}/tell",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/tallies/{id}/tell",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/tallies/{id}/tell",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/projections/heard/{id}",
+      "status": 200,
+      "body": {
+        "share": 166.65,
+        "tally": "<uuid>"
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/projections/heard",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "share": 166.65,
+            "tally": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/tallies/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "p": 500,
+        "rowVersion": 2
+      }
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/tallies",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "p": 500,
+            "rowVersion": 2
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/reels",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/reels/{id}/add",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/reels/{id}/add",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/reels/{id}/add",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/reels/{id}/pay",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "POST",
+      "path": "/api/reels/{id}/pay",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/reels/{id}/pay",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/reels/{id}/turn",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/reels/{id}/turn",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/reels/{id}/turn",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/reels/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "m": "999999999999999.0000",
+        "p": 950,
+        "turns": [
+          {
+            "id": "<volatile:key>",
+            "q": 800
+          }
+        ]
+      }
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/reels/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "occurredAt": "<timestamp>",
+            "p": 900,
+            "reel": "<uuid>",
+            "type": "Wound",
+            "version": 1
+          },
+          {
+            "occurredAt": "<timestamp>",
+            "reel": "<uuid>",
+            "type": "Added",
+            "version": 2,
+            "x": 50
+          },
+          {
+            "occurredAt": "<timestamp>",
+            "reel": "<uuid>",
+            "type": "Paid",
+            "version": 3,
+            "x": "999999999999999.0000"
+          },
+          {
+            "occurredAt": "<timestamp>",
+            "reel": "<uuid>",
+            "type": "Turned",
+            "version": 4,
+            "x": 400
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 4,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/crates",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/workflows/till",
+      "status": 422,
+      "body": {
+        "code": "problem.arithmetic-overflow",
+        "detail": "Value out of range",
+        "instance": "/api/workflows/till",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/workflows/till",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 52,
+      "method": "GET",
+      "path": "/api/workflows/till/instances/{id}",
+      "status": 200,
+      "body": {
+        "crate": "<uuid>",
+        "sum": 800
+      }
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/workflows/till/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "crate": "<uuid>",
+            "sum": 800
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/__test/settle",
+      "status": 200,
+      "body": {
+        "parked": [],
+        "settled": true
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "GET",
+      "path": "/api/entries/{id}",
+      "status": 200,
+      "body": {
+        "amount": 9999999999999.99,
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 57,
+      "method": "GET",
+      "path": "/api/entries",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "amount": 9999999999999.99,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 58,
+      "method": "GET",
+      "path": "/api/entries-over?limit=1e-7",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/projections/entry_sum",
+      "status": 200,
+      "body": {
+        "amount": 9999999999999.99
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/entries",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/projections/entry_sum_wide",
+      "status": 200,
+      "body": {
+        "amount": "19999999999999.98"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/projections/entry_sum",
+      "status": 500,
+      "body": {
+        "code": "problem.internal",
+        "detail": "internal",
+        "instance": "/api/projections/entry_sum",
+        "params": {
+          "requestId": "<volatile:key>"
+        },
+        "status": 500,
+        "title": "Internal Server Error",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "PATCH",
+      "path": "/api/sheets",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/sheets",
+        "instance": "/api/sheets",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/sheets",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/sheets",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/projections/heard/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Heard {id} not found",
+        "instance": "/api/projections/heard/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/workflows/till/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Till {id} not found",
+        "instance": "/api/workflows/till/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/sheets/{id}/total",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "by is required",
+            "pointer": "/by"
+          }
+        ],
+        "instance": "/api/sheets/{id}/total",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

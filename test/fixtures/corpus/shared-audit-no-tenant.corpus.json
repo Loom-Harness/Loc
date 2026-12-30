@@ -1,0 +1,43 @@
+{
+  "title": "a change to shared data by a caller with no tenant leaves an audit entry no tenant reads",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "The entry's tenant is the caller's; without one the column is NULL.  The frozen backends refuse a handler that reads the built-in `AuditEntry` (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "//": "The node observer renders on the drizzle save only; the mikroorm adapter refuses the fixture at generate time with loom.observe-persistence-unsupported (registered under #7261).",
+        "issue": "#7261",
+        "expect": "error",
+        "match": "loom\\.observe-persistence-unsupported",
+        "reason": "an `observe` member renders on the drizzle save only; `persistence: mikroorm` refuses it honestly at generate time"
+      }
+    }
+  },
+  "authzGate": {
+    "getById GET /api/orgs/{id}": "tenancyProvenByFixture",
+    "find GET /api/orgs": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs/{id}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orgs": "tenancyProvenByFixture",
+    "history GET /api/rates/{id}/history": "trailGate",
+    "explicitHandler GET /api/audit_entries/pricing/{id}": "trailGate",
+    "explicitHandler GET /api/audit_entries/pricing": "trailGate",
+    "explicitHandler GET /api/trail": "trailGate",
+    "explicitHandler GET /api/rates/{id}/history": "trailGate"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

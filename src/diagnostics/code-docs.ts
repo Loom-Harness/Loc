@@ -25,6 +25,7 @@ import { anchors as backends } from "./code-docs/backends.js";
 import { anchors as behavior } from "./code-docs/behavior.js";
 import { anchors as bytes } from "./code-docs/bytes.js";
 import { anchors as core } from "./code-docs/core.js";
+import { anchors as decimal } from "./code-docs/decimal.js";
 import { anchors as e2e } from "./code-docs/e2e.js";
 import { anchors as eventing } from "./code-docs/eventing.js";
 import { anchors as frame } from "./code-docs/frame.js";
@@ -87,6 +88,7 @@ export const CODE_DOCS_FAMILIES = {
   match,
   types,
   bytes,
+  decimal,
   port,
   handwritten,
   hosted,
@@ -144,6 +146,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...match,
   ...types,
   ...bytes,
+  ...decimal,
   ...port,
   ...handwritten,
   ...hosted,

@@ -86,14 +86,14 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   shareable: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, shareable(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } aggregate NoteShare is tenantOwned, optimisticallyConcurrent { note: Note id  revoked: bool = false  operation revoke() { revoked := true } } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: Org id  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, shareable(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } aggregate NoteShare is tenantOwned, optimisticallyConcurrent { note: Note id  revoked: bool = false  operation revoke() { revoked := true } } policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" } } } }`,
       "zzzNotAParam",
     ),
   },
   tenantRegistry: {
     resolves: "loom.tenant-registry-authored",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: Org id  role: string } subdomain M { tenancy using Org context C { aggregate Org is tenantRegistry(zzzNotAParam: 1), optimisticallyConcurrent has crud { name: string } aggregate Note is tenantOwned, optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" } } } }`,
       "zzzNotAParam",
     ),
   },
@@ -121,7 +121,7 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   partnership: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: string  tenantId: string } subdomain D { tenancy using Org { partnership using T(manage: m, zzzNotAParam: 1) } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } permissions { m } }  }`,
+      `system S { user { id: string  tenantId: Org id } subdomain D { tenancy using Org { partnership using T(manage: m, zzzNotAParam: 1) } context C has handlers { aggregate Org is optimisticallyConcurrent { name: string } aggregate T is tenantOwned, optimisticallyConcurrent { name: string } } permissions { m } }  }`,
       "zzzNotAParam",
     ),
   },
@@ -191,7 +191,7 @@ export const ARG_ROWS: Readonly<Record<string, ArgRow>> = {
   tenantOwned: {
     resolves: "loom.macro-arg-unknown",
     fixture: fx(
-      `system S { user { id: guid  tenantId: string  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent, has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "root" } } } }`,
+      `system S { user { id: guid  tenantId: Org id  role: string } subdomain M { tenancy using Org context C { aggregate Org is optimisticallyConcurrent, has crud { name: string } aggregate Note is tenantOwned(zzzNotAParam: 1), optimisticallyConcurrent has crud { text: string } policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" } } } }`,
       "zzzNotAParam",
     ),
   },

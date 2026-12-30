@@ -94,6 +94,10 @@ const ALLOWLIST = new Set<string>([
   "WithExpr",
   "WithChanges",
   "WithField",
+  // The size of a `decimal(p, s)` is rendered by node and React only; the frozen
+  // backends this fixture is also generated for refuse it.  Booted by
+  // `test/fixtures/corpus/exact-decimal.ddd`.
+  "DecimalSize",
   // The initial fill of a folded projection, and showcase.ddd holds no folded
   // projection.  Covered by `test/language-corpus/surface/migration.ddd`,
   // `test/system/migration-projection-fill.test.ts` and the migration-evolution

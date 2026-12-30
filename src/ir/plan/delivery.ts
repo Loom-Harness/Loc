@@ -26,6 +26,7 @@
 // `test/system/delivery-plan-census.test.ts` refuses a re-derived copy.
 
 import { runtimeTableStore } from "../../util/builtin-aggregates.js";
+import { TENANT_COLUMN } from "../../util/tenant-names.js";
 import type {
   BoundedContextIR,
   EventSubscriptionIR,
@@ -210,6 +211,45 @@ export function deliveryRows(
   return rows;
 }
 
+/** The destinations of each consumer that hears several events, by each of them: a
+ *  projection's folds, or a workflow's handlers.  They work on the same row or instance,
+ *  so the messages of one key are ordered across all of them (`deliveryPickSql`): a
+ *  `create` that waits for its next try holds back the `on` that needs its instance. */
+export function consumerDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const byConsumer = new Map<string, Set<string>>();
+  for (const { destination, subscription: sub } of [...rows.values()].flat()) {
+    if (sub === undefined) continue;
+    const context = destination.slice(0, destination.indexOf("/"));
+    const consumer = JSON.stringify([context, sub.projection ?? null, sub.workflow ?? null]);
+    byConsumer.set(consumer, (byConsumer.get(consumer) ?? new Set()).add(destination));
+  }
+  return new Map(
+    [...byConsumer.values()]
+      .filter((all) => all.size > 1)
+      .flatMap((all) => [...all].map((one) => [one, [...all].sort()] as const)),
+  );
+}
+
+/** The destinations a process delivers to one at a time, each with those that wait
+ *  meanwhile; it may deliver a few to any other at once, since the pick orders a keyed
+ *  listener's.  A channel's rows carry no key, and its broker keeps the order they are
+ *  published in.  The folds of one projection go one after another, whichever event they
+ *  are for: two of one row would only wait for each other, and a projection without a key
+ *  has nothing else that orders them. */
+export function oneAtATimeDestinations(
+  rows: ReadonlyMap<string, readonly DeliveryRow[]>,
+): ReadonlyMap<string, readonly string[]> {
+  const together = consumerDestinations(rows);
+  return new Map(
+    [...rows.values()]
+      .flat()
+      .filter((r) => r.kind === "channel" || r.subscription?.projection !== undefined)
+      .map((r) => [r.destination, together.get(r.destination) ?? [r.destination]]),
+  );
+}
+
 /** One listener row per local subscription to `event`: what a raise writes for a
  *  locally delivered event, and what the consumer writes for one it takes off a
  *  durable broker channel (`plan.queuedFromBroker`). */
@@ -264,7 +304,8 @@ export const DELIVERY_COLUMNS: readonly DeliveryColumn[] = [
   { name: "kind", type: "text", nullable: true },
   { name: "destination", type: "text", nullable: true },
   { name: "order_key", type: "text", nullable: true },
-  { name: "tenant", type: "text", nullable: true },
+  /** The tenant that raised it; null for an event no tenant owns. */
+  { name: TENANT_COLUMN, type: "uuid", nullable: true },
   /** The short principal copy of the raiser. */
   { name: "origin", type: "json", nullable: true },
   { name: "correlation_id", type: "text", nullable: true },
@@ -283,22 +324,41 @@ export const DELIVERY_KEY_INDEX = {
   predicate: "dispatched_at IS NULL",
 } as const;
 
-/** The claim a relay runs inside the transaction that then delivers the row:
+/** The claim a relay runs inside the transaction that then delivers the row, to a
+ *  destination that is not in `$1`, a JSON list of names:
  *  the oldest deliverable row (undelivered, not parked, due), skipping a row
  *  another relay holds, and skipping a keyed row while an older undelivered
- *  row of the same destination and key exists — a parked row included, so a
- *  parked row holds back later rows of its key for that destination only.
- *  `limit` is the backend's placeholder or literal. */
-export function deliveryPickSql(limit: string, tables: SystemTables): string {
+ *  row of the same consumer and key exists — a parked row included, so a
+ *  parked row holds back later rows of its key for that consumer only.
+ *  `together` is `consumerDestinations`.  A row under one of the other names of
+ *  `stored` waits until `renameStoredSql` or `parkAmbiguousSql` has settled it: a
+ *  running earlier version of the app may write one at any time, and under that name
+ *  it does not decode. */
+export function deliveryPickSql(
+  tables: SystemTables,
+  together: ReadonlyMap<string, readonly string[]> = new Map(),
+  stored: readonly StoredName[] = [],
+): string {
   const t = tables.ref("outbox");
+  const text = sqlText;
+  const consumers = [...new Map([...together.values()].map((all) => [all[0], all])).values()]
+    .map((all) => all.map(text).join(", "))
+    .sort();
+  // Plain arrays, which keep the probe on the key index: a pick reads every waiting row.
+  const ofConsumer =
+    consumers.length === 0
+      ? "p.destination = d.destination"
+      : `p.destination = any(case ${consumers.map((all) => `when d.destination in (${all}) then array[${all}]`).join(" ")} else array[d.destination] end)`;
   return [
     `select * from ${t} d`,
     `where d.dispatched_at is null and d.dead_at is null and d.destination is not null`,
+    `and d.destination not in (select jsonb_array_elements_text($1::jsonb))`,
     `and (d.next_attempt_at is null or d.next_attempt_at <= now())`,
+    ...stored.map((n) => `and not (${storedNameSql(n, "d.")})`),
     `and (d.order_key is null or not exists (`,
-    `select 1 from ${t} p where p.destination = d.destination and p.order_key = d.order_key`,
+    `select 1 from ${t} p where ${ofConsumer} and p.order_key = d.order_key`,
     `and p.dispatched_at is null and p.position < d.position))`,
-    `order by d.position limit ${limit} for update of d skip locked`,
+    `order by d.position limit 1 for update of d skip locked`,
   ].join(" ");
 }
 
@@ -306,11 +366,11 @@ export function deliveryPickSql(limit: string, tables: SystemTables): string {
  *  transaction of its own (a listener whose workflow pins an isolation
  *  level).  The pick's ordering guard keeps later rows of the key held back
  *  while this one is undelivered, so the re-claim needs none; a row another
- *  relay holds, or that was delivered or parked since the pick, yields
- *  nothing. */
+ *  relay holds, or that was delivered, parked or put off since the pick, yields
+ *  nothing: between the two, another lane may have tried it. */
 export function deliveryClaimByIdSql(tables: SystemTables): string {
   const t = tables.ref("outbox");
-  return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null for update skip locked`;
+  return `select * from ${t} d where d.id = $1 and d.dispatched_at is null and d.dead_at is null and (d.next_attempt_at is null or d.next_attempt_at <= now()) for update skip locked`;
 }
 
 /** The rows written before the delivery columns existed: no destination, so
@@ -323,11 +383,12 @@ export function parkUndestinedSql(tables: SystemTables): string {
 /** A name an undelivered row may hold for an event other than the one the
  *  deployable gives it now.  An event is stored as `Placed` while it is the only
  *  one of its name and as `Sales.Placed` beside another, and rows outlive the
- *  change either way.  The one event of `to` is what the row is; where several
- *  are, nothing says which, and it is parked. */
+ *  author's change either way.  The one event of `to` is what the row is; where
+ *  several are, nothing says which, and it is parked. */
 export interface StoredName {
   readonly event: string;
-  /** The rows of this destination alone; absent for every row. */
+  /** The rows of this destination alone, for a name without its context; absent for
+   *  every row. */
   readonly destination?: string;
   readonly to: readonly string[];
 }
@@ -336,7 +397,7 @@ export interface StoredName {
  *  is one event whatever the row's destination; a bare one is what its
  *  destination hears. */
 export function storedNames(
-  rows: Iterable<{ readonly event: string; readonly destination?: string }>,
+  rows: Iterable<Pick<DeliveryRow, "event" | "destination">>,
   contexts: readonly BoundedContextIR[],
 ): StoredName[] {
   const homes = eventContexts(contexts);
@@ -345,28 +406,13 @@ export function storedNames(
     const bare = declaredEvent(event);
     const home = homes.get(event);
     if (home === undefined) throw new Error(`no context declares the stored event '${event}'`);
-    const was: Omit<StoredName, "to"> =
-      bare === event
-        ? { event: qualifiedEvent(home, event) }
-        : { event: bare, ...(destination === undefined ? {} : { destination }) };
+    const was =
+      bare === event ? { event: qualifiedEvent(home, event) } : { event: bare, destination };
     const key = JSON.stringify(was);
     out.set(key, { ...was, to: [...new Set([...(out.get(key)?.to ?? []), event])] });
   }
   return [...out.values()];
 }
-
-/** The same of all a deployable stores: a row per destination (`delivery`), or per
- *  event of `durable` on MikroORM. */
-export const deployableStoredNames = (
-  delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
-  durable: ReadonlySet<string>,
-  usingMikro: boolean,
-  contexts: readonly BoundedContextIR[],
-): StoredName[] =>
-  storedNames(
-    usingMikro ? [...durable].map((event) => ({ event })) : [...delivery.values()].flat(),
-    contexts,
-  );
 
 /** The context of every event `hosted` declare or reach, by the name it has. */
 function eventContexts(hosted: readonly BoundedContextIR[]): ReadonlyMap<string, string> {
@@ -380,6 +426,19 @@ function eventContexts(hosted: readonly BoundedContextIR[]): ReadonlyMap<string,
 
 const sqlText = (s: string): string => `'${s.replaceAll("'", "''")}'`;
 
+/** The predicate that finds the rows of `n`, whose columns `d` qualifies. */
+export const storedNameSql = (n: StoredName, d = ""): string =>
+  [
+    `${d}type = ${sqlText(n.event)}`,
+    ...(n.destination === undefined ? [] : [`${d}destination = ${sqlText(n.destination)}`]),
+  ].join(" and ");
+
+/** The undelivered rows of `names`, locked.  One that another process is delivering,
+ *  by an earlier version of the app, is left for a later pass: waiting for it would
+ *  hold up every other delivery. */
+const unheld = (names: readonly StoredName[], tables: SystemTables, also = ""): string =>
+  `select id from ${tables.ref("outbox")} where (${names.map((n) => `(${storedNameSql(n)})`).join(" or ")}) and dispatched_at is null${also} for update skip locked`;
+
 /** Gives every undelivered row that is one event the name it has now, before a
  *  pick; a parked row too, so a list or a retry finds it.  Undefined where no row
  *  can hold another name. */
@@ -389,45 +448,30 @@ export function renameStoredSql(
 ): string | undefined {
   const one = names.filter((n) => n.to.length === 1);
   if (one.length === 0) return undefined;
-  const byDestination = one.some((n) => n.destination !== undefined);
-  const listed = one.map((n) => {
-    const destination = n.destination === undefined ? "null" : sqlText(n.destination);
-    return `(${[sqlText(n.event), sqlText(n.to[0]!), ...(byDestination ? [`${destination}::text`] : [])].join(", ")})`;
-  });
-  return [
-    `update ${tables.ref("outbox")} d set type = m.event, payload = jsonb_set(d.payload, '{type}', to_jsonb(m.event))`,
-    `from (values ${listed.join(", ")}) m(was, event${byDestination ? ", destination" : ""})`,
-    "where d.type = m.was and d.dispatched_at is null",
-    ...(byDestination ? ["and (m.destination is null or d.destination = m.destination)"] : []),
-  ].join(" ");
+  const now = `case ${one.map((n) => `when ${storedNameSql(n, "d.")} then ${sqlText(n.to[0]!)}`).join(" ")} end`;
+  return `update ${tables.ref("outbox")} d set type = ${now}, payload = jsonb_set(d.payload, '{type}', to_jsonb((${now})::text)) where d.id in (${unheld(one, tables)})`;
 }
 
-/** Parks the undelivered rows of each name that is two events' now, before a pick,
- *  and answers them, for the log. */
-export const parkAmbiguousSql = (names: readonly StoredName[], tables: SystemTables): string[] =>
-  ambiguousNames(names).map(
-    (n) =>
-      `update ${tables.ref("outbox")} set dead_at = now(), last_error = ${sqlText(ambiguousReason(n))} where ${rowsOf(n)} and dispatched_at is null and dead_at is null returning id::text as id, type, destination, attempts, last_error as error`,
-  );
+/** Parks the undelivered rows of the names that are two events' now, and answers
+ *  them, for the log.  Undefined where no name is. */
+export function parkAmbiguousSql(
+  names: readonly StoredName[],
+  tables: SystemTables,
+): string | undefined {
+  const several = ambiguousNames(names);
+  if (several.length === 0) return undefined;
+  const reason = `case ${several.map((n) => `when ${storedNameSql(n, "d.")} then ${sqlText(ambiguousReason(n))}`).join(" ")} end`;
+  return `update ${tables.ref("outbox")} d set dead_at = now(), last_error = ${reason} where d.id in (${unheld(several, tables, " and dead_at is null")}) returning d.id::text as id, d.type, d.destination, d.attempts, d.last_error as error`;
+}
 
 const ambiguousReason = (n: StoredName): string =>
   `'${n.event}' is one of ${n.to.join(", ")}: the row does not say which`;
-
-const rowsOf = (n: StoredName): string =>
-  [
-    `type = ${sqlText(n.event)}`,
-    ...(n.destination === undefined ? [] : [`destination = ${sqlText(n.destination)}`]),
-  ].join(" and ");
 
 /** The rows a relay parks because their name is two events' now.  No context lists
  *  one as its dead letter, whoever's tenant it has: which context's gate and masks
  *  apply is just what nobody knows.  The operator does. */
 export const ambiguousNames = (names: readonly StoredName[]): StoredName[] =>
   names.filter((n) => n.to.length > 1);
-
-/** The predicate that finds the parked rows of `n`. */
-export const ambiguousParkedSql = (n: StoredName): string =>
-  [rowsOf(n), ...(n.destination === undefined ? ["destination is null"] : [])].join(" and ");
 
 /** The parked rows of each listener, for the parked-count metric.  Across
  *  tenants: the metric carries no tenant. */

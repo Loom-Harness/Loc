@@ -125,14 +125,14 @@
         "items": [
           {
             "category": "<uuid>",
-            "grantee": "globex",
+            "grantee": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
             "write": false
           },
           {
             "category": "<uuid>",
-            "grantee": "initech",
+            "grantee": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
             "write": true
@@ -153,7 +153,7 @@
         "items": [
           {
             "category": "<uuid>",
-            "grantee": "globex",
+            "grantee": "<uuid>",
             "id": "<volatile:key>",
             "rowVersion": 1,
             "write": false
@@ -172,7 +172,7 @@
       "status": 200,
       "body": {
         "category": "<uuid>",
-        "grantee": "globex",
+        "grantee": "<uuid>",
         "id": "<volatile:key>",
         "rowVersion": 1,
         "write": false
@@ -384,7 +384,7 @@
       "status": 200,
       "body": {
         "category": "<uuid>",
-        "grantee": "globex",
+        "grantee": "<uuid>",
         "id": "<volatile:key>",
         "rowVersion": 2,
         "write": false

@@ -93,16 +93,16 @@ const SHAPES: Record<string, RelayShape> = {
   node: {
     poll: "where d.dispatched_at is null and d.dead_at is null",
     stalePoll: "lt(schema.outbox.attempts",
-    purge: "db.delete(schema.outbox).where(lt(schema.outbox.dispatchedAt, cutoff))",
-    dead: "deadAt: dead ? new Date() : null",
-    deadLog: 'event: "event_dead_lettered", id: row.id',
+    purge: ".delete(outbox).where(lt(outbox.dispatchedAt, cutoff))",
+    dead: "deadAt: failure.retryAt === null ? new Date() : null",
+    deadLog: 'event: "event_dead_lettered", id: message.id',
   },
   mikroorm: {
-    poll: "{ dispatchedAt: null, deadAt: null, type:",
+    poll: "where d.dispatched_at is null and d.dead_at is null",
     stalePoll: "attempts: { $lt",
-    purge: "em.nativeDelete(LoomOutboxRow, { dispatchedAt: { $lt: cutoff } })",
-    dead: "deadAt: dead ? new Date() : null",
-    deadLog: 'event: "event_dead_lettered", id: row.id',
+    purge: ".nativeDelete(LoomOutboxRow, { dispatchedAt: { $lt: cutoff } })",
+    dead: "deadAt: failure.retryAt === null ? new Date() : null",
+    deadLog: 'event: "event_dead_lettered", id: message.id',
   },
   python: {
     poll: ".where(LoomOutboxRow.dead_at.is_(None))",
@@ -213,7 +213,9 @@ describe("outbox relay retention + dead letters", () => {
       platformSource("node"),
     );
     const files = await generateSystemFiles(src);
-    const workflows = [...files.entries()].filter(([p]) => p.endsWith("host/workflows.ts"));
+    const workflows = [...files.entries()].filter(([p]) =>
+      /host\/(?:workflows|outbox)\.ts$|outbox\.store\.ts$/.test(p),
+    );
     expect(workflows.length).toBeGreaterThan(0);
     for (const [path, content] of workflows) {
       if (/(?<!\.)\brandomUUID\(/.test(content)) {

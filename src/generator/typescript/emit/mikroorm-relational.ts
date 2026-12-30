@@ -14,6 +14,7 @@ import { hasSavePreconditions } from "../../../ir/plan/index.js";
 import type { MembershipRolePlan } from "../../../ir/plan/membership-role.js";
 import { queryMethodName } from "../../../ir/plan/query-method.js";
 import { codePointSortFields } from "../../../ir/plan/sort-order.js";
+import { rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
 import type {
   ContainmentIR,
@@ -39,6 +40,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
+import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { type ChildTable, type ChildTableWrites, childTableWrites } from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
@@ -65,6 +67,7 @@ import {
   projectionObject,
   provColumnEntries,
 } from "../repository-save-builder.js";
+import { childTenantProjection, mikroChildTenant } from "../row-tenant.js";
 import { expectedParam } from "../save-precondition-repo.js";
 import {
   applySavedVersion,
@@ -288,6 +291,7 @@ function mikroHydrateEntity(
  *  directly — VOs flattened to plain objects, ids/money to strings). */
 
 function partProjection(
+  agg: EnrichedAggregateIR,
   part: EntityPartIR,
   varExpr: string,
   ctx: EnrichedBoundedContextIR,
@@ -295,6 +299,7 @@ function partProjection(
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
+    ...childTenantProjection(agg),
     { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type) ? [] : projectFieldEntries(f, varExpr, ctx, true),
@@ -451,7 +456,10 @@ function containRowDeclLines(agg: EnrichedAggregateIR, rowVar: string, indent: s
 }
 
 /** The statements of the tables below the root on MikroORM (`child-rows.ts`). */
-function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
+function mikroChildWrites(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+): ChildTableWrites {
   const rowOf = (table: ChildTable): string =>
     table.kind === "part"
       ? partRow(table.part.name)
@@ -463,11 +471,11 @@ function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
   const ownerColumn = (table: ChildTable): string =>
     table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId";
   return {
-    partRow: (part, varExpr, parentId) => partProjection(part, varExpr, ctx, parentId),
+    partRow: (part, varExpr, parentId) => partProjection(agg, part, varExpr, ctx, parentId),
     stored: (table, owners) => {
       const owner = owners ? `{ $in: ${owners} }` : "aggregate.id as string";
       const order = table.kind === "values" ? `, { orderBy: { ordinal: "asc" } }` : "";
-      return `await em.find(${rowOf(table)}, { ${ownerColumn(table)}: ${owner} }${order})`;
+      return `await em.find(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${ownerColumn(table)}: ${owner} }${order})`;
     },
     remove: (table, ids) => {
       const where =
@@ -476,10 +484,10 @@ function mikroChildWrites(ctx: EnrichedBoundedContextIR): ChildTableWrites {
           : table.kind === "part"
             ? "id"
             : "parentId";
-      return `await em.nativeDelete(${rowOf(table)}, { ${where}: { $in: ${ids} } });`;
+      return `await em.nativeDelete(${rowOf(table)}, { ${mikroChildTenant(agg, "save")}${where}: { $in: ${ids} } });`;
     },
     write: (table, rows) =>
-      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows});`,
+      `await em.${table.kind === "part" ? "upsertMany" : "insertMany"}(${rowOf(table)}, ${rows}${table.kind === "part" && rowTenantField(agg) ? `, { onConflictFields: ["${RUNTIME_ROW_TENANT}", "id"] }` : ""});`,
   };
 }
 
@@ -515,13 +523,15 @@ function containCascade(
     if (!part) return [];
     const prow = partRow(part.name);
     if (part.contains.length === 0) {
-      return [`${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`];
+      return [
+        `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
+      ];
     }
     const idsVar = `__${N.stem(part.name)}Ids__${numbers.next++}`;
     return [
-      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { parentId: ${parentIdValue} })).map((r) => r.id);`,
+      `${indent}const ${idsVar} = (await ${emVar}.find(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} })).map((r) => r.id);`,
       ...containCascade(agg, part.contains, emVar, `{ $in: ${idsVar} }`, indent, numbers),
-      `${indent}await ${emVar}.nativeDelete(${prow}, { parentId: ${parentIdValue} });`,
+      `${indent}await ${emVar}.nativeDelete(${prow}, { ${mikroChildTenant(agg, "delete")}parentId: ${parentIdValue} });`,
     ];
   });
 }
@@ -942,7 +952,7 @@ export function renderMikroRepository(
   const deleteCleanup = (): string[] => [
     ...(agg.associations ?? []).map(
       (a) =>
-        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${joinColumnName(a.ownerFk)}: id as string });`,
+        `    await em.nativeDelete(${rowRef(joinRowClassOf(a))}, { ${mikroChildTenant(agg, "delete")}${joinColumnName(a.ownerFk)}: id as string });`,
     ),
     ...(hasContains ? containCascadeDeleteLines(agg, "em", "id as string", "    ") : []),
   ];
@@ -1012,7 +1022,7 @@ export function renderMikroRepository(
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
-      ...childTableWrites(agg, ctx, mikroChildWrites(ctx), "    "),
+      ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
     ]),
     versioned && applySavedVersion("    "),
     `    ${T.requestLog}().debug({ event: "repository_save", aggregate: "${agg.name}", id: aggregate.id as string });`,

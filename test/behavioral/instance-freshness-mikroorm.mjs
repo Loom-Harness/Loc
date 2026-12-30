@@ -18,7 +18,7 @@ const MODEL = join(dirname(fileURLToPath(import.meta.url)), "..", "fixtures", "c
 
 export const runMikroInstanceFreshnessChecks = (databaseUrl, port) =>
   runOnMikroApp({ model: MODEL, databaseUrl, port }, async ({ check, q, ok }) => {
-    const alice = bearer({ id: "alice", tenantId: "acme", role: "clerk", permissions: [] });
+    const alice = bearer({ id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] });
     const quote = (await ok(alice, "POST", "/api/quotes", { code: "a-1" })).id;
     const plan = (await ok(alice, "POST", "/api/plans", { code: "basic" })).id;
     const seats = async () => (await q("select seats from sales.reservations where plan_id = $1", [plan])).map((r) => r.seats);

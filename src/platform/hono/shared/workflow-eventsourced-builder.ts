@@ -16,6 +16,7 @@ import {
   streamTypeOf,
 } from "../../../generator/typescript/repository-eventsourced-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import {
   eventSourcedWorkflows,
   foldedEventNames,
@@ -198,14 +199,16 @@ export function emitWorkflowFoldHelpers(
   const mikro = opts.usingMikro === true;
   const eventRow = ref(tsNamed(barrel("entities"), eventRowClassOf(owner)));
   const dbT = mikro ? TT.EntityManager : `${TT.NodePgDatabase}<typeof ${TS.schema}>`;
-  // The instance rows' scope: the column each stored event carries the
-  // starting tenant in, and each instance read filters on.
-  const rowScope = workflowInstanceRowScope(wf);
+  // The column each stored event carries the starting tenant in, and each instance
+  // read filters on.  The log names it, for a tenant-owned aggregate's stream too.
+  const instances = workflowInstanceRowScope(wf);
+  const rowScope = instances && eventLogTenantMetadata(ctx)[0];
+  const tenantless = instances?.tenantlessReadable === true;
   // The log is keyed by (stream type, stream id, version), so two tenants' streams
-  // of one correlation key differ in the stream id.  A stream written before
-  // the column existed keeps the bare key and no tenant.
+  // of one correlation key differ in the stream id.  An instance no tenant started
+  // has null in the column and an empty name in the stream id.
   const separator = JSON.stringify("\u001f");
-  const streamId = rowScope ? `tenant + ${separator} + key` : "key";
+  const streamId = rowScope ? `(tenant ?? "") + ${separator} + key` : "key";
   const out: string[] = [];
 
   // State type — every saga state field (the correlation key + folded state).
@@ -254,7 +257,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`  db: ${dbT},`);
   out.push(`  key: string,`);
   // A scoped stream is one (tenant, key) pair's.
-  if (rowScope) out.push(`  tenant: string,`);
+  if (rowScope) out.push(`  tenant: string | null,`);
   out.push(`): Promise<${TT.Events}.DomainEvent[]> {`);
   if (mikro) {
     out.push(`  const rows = await db.find(`);
@@ -268,7 +271,9 @@ export function emitWorkflowFoldHelpers(
     out.push(`  const rows = await db`);
     out.push(`    .select()`);
     out.push(`    .from(${table})`);
-    const scoped = rowScope ? `, ${TS.eq}(${table}.${rowScope.field}, tenant)` : "";
+    const scoped = rowScope
+      ? `, tenant === null ? ${TS.isNull}(${table}.${rowScope.field}) : ${TS.eq}(${table}.${rowScope.field}, tenant)`
+      : "";
     out.push(
       `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.eq}(${table}.streamId, ${streamId})${scoped}))`,
     );
@@ -276,30 +281,6 @@ export function emitWorkflowFoldHelpers(
   }
   out.push(`  return rows.map((r) => ${rowToEvent}({ type: r.type, data: r.data }));`);
   out.push(`}`);
-
-  // A stream written before the column existed keeps its bare key and no tenant.
-  // No load reads it; a reaction that finds nothing asks whether one is there.
-  const reacts =
-    (wf.subscriptions?.length ?? 0) > 0 ||
-    (wf.creates ?? []).some((c) => c.triggerKind === "event");
-  if (rowScope && reacts) {
-    out.push(`async function hasUnscoped${T}Stream(db: ${dbT}, key: string): Promise<boolean> {`);
-    if (mikro) {
-      out.push(
-        `  return (await db.count(${eventRow}, { streamType: "${streamType}", streamId: key, ${rowScope.field}: null })) > 0;`,
-      );
-    } else {
-      out.push(`  const rows = await db`);
-      out.push(`    .select({ version: ${table}.version })`);
-      out.push(`    .from(${table})`);
-      out.push(
-        `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.eq}(${table}.streamId, key), ${TS.isNull}(${table}.${rowScope.field})))`,
-      );
-      out.push(`    .limit(1);`);
-      out.push(`  return rows.length > 0;`);
-    }
-    out.push(`}`);
-  }
 
   // loadAll<T> — read every stream, group by correlation key, fold each.  The
   // instance-LIST read body (workflow-instance-visibility.md) mirrors the
@@ -312,7 +293,7 @@ export function emitWorkflowFoldHelpers(
     out.push(`  const rows = await db.find(`);
     out.push(`    ${eventRow},`);
     out.push(
-      `    { streamType: "${streamType}"${rowScope ? `, ${rowScope.field}: { $in: tenants }` : ""} },`,
+      `    { streamType: "${streamType}"${rowScope ? (tenantless ? `, $or: [{ ${rowScope.field}: { $in: tenants } }, { ${rowScope.field}: null }]` : `, ${rowScope.field}: { $in: tenants }`) : ""} },`,
     );
     out.push(`    { orderBy: { streamId: "asc", version: "asc" } },`);
     out.push(`  );`);
@@ -322,13 +303,16 @@ export function emitWorkflowFoldHelpers(
     out.push(`    .from(${table})`);
     out.push(
       rowScope
-        ? `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${TS.inArray}(${table}.${rowScope.field}, tenants)))`
+        ? `    .where(${TS.and}(${TS.eq}(${table}.streamType, "${streamType}"), ${tenantless ? `${TS.or}(${TS.inArray}(${table}.${rowScope.field}, tenants), ${TS.isNull}(${table}.${rowScope.field}))` : `${TS.inArray}(${table}.${rowScope.field}, tenants)`}))`
         : `    .where(${TS.eq}(${table}.streamType, "${streamType}"))`,
     );
     out.push(`    .orderBy(${table}.streamId, ${table}.version);`);
   }
   out.push(`  const byStream = new Map<string, ${TT.Events}.DomainEvent[]>();`);
   out.push(`  for (const r of rows) {`);
+  // A stream id without a tenant part was not written for an instance of a tenancy:
+  // whose it is is unknown, so nobody reads it.
+  if (tenantless) out.push(`    if (!r.streamId.includes(${separator})) continue;`);
   out.push(`    const list = byStream.get(r.streamId) ?? [];`);
   out.push(`    list.push(${rowToEvent}({ type: r.type, data: r.data }));`);
   out.push(`    byStream.set(r.streamId, list);`);
@@ -342,7 +326,7 @@ export function emitWorkflowFoldHelpers(
   out.push(`  db: ${dbT},`);
   out.push(`  key: string,`);
   out.push(`  events: ${TT.Events}.DomainEvent[],`);
-  if (rowScope) out.push(`  tenant: string,`);
+  if (rowScope) out.push(`  tenant: string | null,`);
   out.push(`): Promise<void> {`);
   out.push(`  if (events.length === 0) return;`);
   if (mikro) {
@@ -437,7 +421,6 @@ export function esHelperNames(wf: WorkflowIR): {
   loadAll: string;
   append: string;
   foldedSet: string;
-  hasUnscoped: string;
 } {
   const T = DOMAIN_NAMES.ts.type(wf.name);
   return {
@@ -445,7 +428,6 @@ export function esHelperNames(wf: WorkflowIR): {
     load: `load${T}Events`,
     loadAll: `loadAll${T}`,
     append: `append${T}Events`,
-    hasUnscoped: `hasUnscoped${T}Stream`,
     foldedSet: `${T}_FOLDED_EVENTS`,
   };
 }

@@ -6,8 +6,9 @@ import { emitPythonMigrations } from "../../src/generator/python/emit/migrations
 import { emitTypescriptMigrations } from "../../src/generator/typescript/emit/migrations.js";
 import { systemTablesOf } from "../../src/ir/plan/system-tables.js";
 import type { MigrationsIR, SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
-import { type MigrationWarning, schemaFromModule } from "../../src/system/migrations-builder.js";
+import type { MigrationWarning } from "../../src/system/migrations-builder.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { schemaFromModule } from "../_helpers/live-schema.js";
 import { chainStore, contextDeltas } from "../_helpers/migration-chains.js";
 import { theSystem } from "../_helpers/system-view.js";
 

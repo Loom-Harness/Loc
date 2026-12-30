@@ -15,12 +15,11 @@ import { dotnetPaths } from "../_helpers/dotnet-layout.js";
 import { honoProjectDirs, unboundSymbols } from "../_helpers/emitted-binding.js";
 import { generateSystemFiles } from "../_helpers/index.js";
 import { javaFile } from "../_helpers/java-layout.js";
-import { workflowText } from "../_helpers/node-layout.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
 
 const fixture = (platform: string, auth = true): string => `
 system Acme {
-  user { id: guid  tenantId: string  permissions: string[] }
+  user { id: guid  tenantId: Organization id  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Sales {
     tenancy using Organization
@@ -90,7 +89,7 @@ system Acme {
  *  tenant-owned aggregates and no principal gate either. */
 const authless = (platform: string): string =>
   fixture(platform, false)
-    .replace("  user { id: guid  tenantId: string  permissions: string[] }\n", "")
+    .replace("  user { id: guid  tenantId: Organization id  permissions: string[] }\n", "")
     .replace("  auth { provider: keycloak  enforcement: opt }\n", "")
     .replace("    tenancy using Organization\n", "")
     .replaceAll("is tenantOwned has crud", "has crud")
@@ -118,9 +117,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
     it("platform/auth/middleware.ts: origin snapshot, origin → system principal, and the delivery frame", async () => {
       const mw = get(await gen("node"), "ship_api/platform/auth/middleware.ts");
       expect(mw).toContain("export function currentEventOrigin(): EventOrigin | null {");
-      expect(mw).toContain(
-        '    tenant: user.operatingTenant === "" ? null : user.operatingTenant,',
-      );
+      expect(mw).toContain("    tenant: user.operatingTenant ?? null,");
       expect(mw).toContain(
         "    causedBy: user.isSystem ? (user.causedBy ?? null) : String(user.id),",
       );
@@ -128,17 +125,17 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
         "export function systemPrincipalFor(origin: EventOrigin | null): User {",
       );
       expect(mw).toContain(
-        '    tenantId: (origin?.tenant ?? "") as unknown as UserClaims["tenantId"],',
+        '    tenantId: (origin?.tenant ?? null) as unknown as UserClaims["tenantId"],',
       );
       expect(mw).toContain("export function runAsEventOrigin<T>(");
       expect(mw).toContain("      currentUser: systemPrincipalFor(origin ?? null),");
     });
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {
-      const wf = get(await gen("node"), "sales_api/host/workflows.ts");
+      const wf = get(await gen("node"), "sales_api/host/outbox.ts");
       expect(wf).toContain("const origin = currentEventOrigin();");
       expect(wf).toContain("const payload = { ...event, __origin: origin };");
-      expect(wf).toContain("const { __origin: origin, ...payload } = row.payload");
+      expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
       expect(wf).toContain(
         'import {\n  currentEventOrigin,\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
@@ -166,7 +163,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(workflowText(files, "sales_api")).not.toMatch(/\borigin\b\s*[=,)]/);
+      expect(get(files, "sales_api/host/outbox.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
         "        await dispatcher.dispatch(event);",

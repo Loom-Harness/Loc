@@ -20,8 +20,10 @@ import {
   isStoreFile,
   NODE_FILES,
   NODE_MODULES,
+  obsFile,
+  obsModule,
 } from "./layout.js";
-import { ON_THE_BRIDGE, UNCONVERTED } from "./store-imports.js";
+import { AMBIENT_READERS, ON_THE_BRIDGE } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -43,6 +45,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.hostBoot,
   NODE_FILES.idempotency,
   NODE_FILES.inboxPurge,
+  NODE_FILES.outbox,
   NODE_FILES.purgeAudit,
   NODE_FILES.purgeTenant,
   NODE_FILES.rateLimit,
@@ -109,12 +112,8 @@ const KINDS = {
   auth: (path) => path.startsWith(authFile("x").slice(0, -"x.ts".length)),
   /** The host app: its probes, metrics and test hooks answer for no context. */
   hostApp: (path) => path === NODE_FILES.hostApp,
-  /** `<context>/history.store.ts`: what happened to the context's rows. */
-  historyStore: (path) => base(path) === "history.store.ts",
   /** `<context>/read-recorder.ts`: writes what the read observers leave. */
   readRecorder: (path) => base(path) === "read-recorder.ts",
-  /** Runs a request, or a delivered event, as one unit of work. */
-  settles: (path) => path === NODE_FILES.hostApp || path === NODE_FILES.workflows,
   /** Starts work: a request, a tick, a delivered event. */
   entry: (path) => ENTRIES.has(path),
   /** Runs a body or a fold for a delivered event. */
@@ -129,10 +128,12 @@ const KINDS = {
    *  opens its `work` over the bridge for them: it can make no other caller, so no test is
    *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
-  /** Still waits for its store. */
-  unconverted: (path) => UNCONVERTED.some((u) => u.file.test(path)),
   /** Still opens its repositories for the ambient caller. */
   onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
+  /** Still asks the ambient frame who the caller is. */
+  ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
+  /** The log's frame: ids, the logger and the running command. */
+  obs: (path) => path.startsWith(obsFile("x").slice(0, -"x.ts".length)),
 } as const satisfies Record<string, (path: string) => boolean>;
 
 type ModuleKind = keyof typeof KINDS;
@@ -256,7 +257,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: callersModule,
-    names: ["requestCaller", "reactionTo", "holdWork"],
+    names: ["requestCaller", "callerOf", "reactionTo", "holdWork"],
     only: ["entry"],
     why: "only a module that starts work names its caller",
   },
@@ -266,6 +267,19 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["inTenant", "asPrincipal"],
     only: ["onTheBridge"],
     why: "only a body with a `with` block runs for another caller",
+  },
+  {
+    // Who the caller is stands on the `work`.  The frame may name somebody else.
+    from: (module) => `~/${module}` === obsModule("als"),
+    names: ["requestContext"],
+    only: ["ambientReader", "auth", "obs", "bridge"],
+    why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
+  },
+  {
+    from: (module) => `~/${module}` === authModule("middleware"),
+    names: ["requireCurrentUser", "currentEventOrigin"],
+    only: ["ambientReader", "bridge"],
+    why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
@@ -327,26 +341,12 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only the by-id cache (`platform/cache/by-id-cache.ts`) waits for a row's write to settle",
   },
   {
-    // Its write survives a rollback, the one way around all-or-nothing.
-    from: kit("settledWrites"),
-    names: ["afterSettled"],
-    only: ["historyStore"],
-    why: "only a context's history store (`history.store.ts`) queues a write that survives a rollback",
-  },
-  {
-    // Whoever opened the unit would decide when such writes are made.
-    from: kit("settledWrites"),
-    names: ["settling", "settledWrites"],
-    only: ["settles"],
-    why: "only the host app and the event relay (`host/workflows.ts`) run a unit of work",
-  },
-  {
     // The tables themselves, and the barrels that join each context's.  A type
     // import types the database handle in modules that only pass it on.
     from: (module) => /(^|\/)(schema|entities)$/.test(module),
     names: "*",
     typesFree: true,
-    only: ["store", "tables", "wiring", "test", "unconverted"],
+    only: ["store", "tables", "wiring", "test"],
     handedOnBy: ["tables"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) names a table",
   },

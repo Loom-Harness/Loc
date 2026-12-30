@@ -58,7 +58,8 @@ async function renderedStores(src, usingMikro) {
   const sys = enrichLoomModel(lowerModel(doc.parseResult.value)).systems[0];
   const contexts = sys.subdomains.flatMap((s) => s.contexts);
   const files = new TsOutputMap("outbox store", nodeModuleResolver(contexts));
-  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true }));
+  // The app's own listeners name no isolation level; the checks give one its own.
+  files.set(NODE_FILES.outboxStore, renderOutboxStore({ usingMikro, tables: systemTablesOf(sys.deployables[0]), pinned: true, together: new Map(), stored: [] }));
   if (!usingMikro) {
     files.set(NODE_FILES.sendResultStore, renderSendResultStore(systemTablesOf(sys.deployables[0])));
     files.set(NODE_FILES.sendOnce, renderSendOnce());
@@ -107,12 +108,17 @@ import Decimal from "decimal.js";
 import { principalScope, reactionScope, systemScope } from ${J(join(dir, "platform/store.ts"))};
 import { withWork } from ${J(join(dir, "platform/work.ts"))};
 import * as Stores from ${J(join(dir, "host/workflows.store.ts"))};
-import { openOutbox } from ${J(join(dir, "platform/outbox.store.ts"))};
+import { openOutbox, recordOutbox } from ${J(join(dir, "platform/outbox.store.ts"))};
 import { openInbox } from ${J(join(dir, "platform/inbox.store.ts"))};
 
 const BILL = "b0000000-0000-4000-8000-000000000001";
 const RULE = "c0000000-0000-4000-8000-000000000001";
 const MIKRO = ${usingMikro};
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
+const INITECH = "00000000-0000-4000-8000-0000000000c1";
+const LOST = "00000000-0000-4000-8000-0000000000d1";
+const KEPT = "00000000-0000-4000-8000-0000000000e1";
 
 const quiet = { record: async (raised) => raised, deliver: async () => {}, failed: () => {}, unwritten: () => {} };
 // Each opener takes a handle and its caller here; every member then runs on a work of its own.
@@ -134,120 +140,124 @@ export async function run() {
 
     // --- state rows
     const start = async (tenant, total) => tx((h) => W.openTabRun(h, reaction(tenant)).save({ billId: BILL, total: new Decimal(total), rate: 0.5 }));
-    await start("acme", "10.5");
-    await start("globex", "70");
+    await start(ACME, "10.5");
+    await start(GLOBEX, "70");
     const rows = await q("select tenant_id, total::text as total from billing.tabs order by tenant_id");
     check("instances: two tenants using one key hold two rows, each its own tenant's",
-      same(rows.map((r) => [r.tenant_id, Number(r.total)]), [["acme", 10.5], ["globex", 70]]), rows);
-    const mine = W.openTabInstances(db, caller("acme"));
+      same(rows.map((r) => [r.tenant_id, Number(r.total)]), [[ACME, 10.5], [GLOBEX, 70]]), rows);
+    const mine = W.openTabInstances(db, caller(ACME));
     const listed = await mine.all();
     const read = await mine.get(BILL);
     check("instances: a caller lists and reads its own tenant's row only",
       listed.length === 1 && Number(listed[0].total) === 10.5 && Number(read?.total) === 10.5, { listed, read });
     check("instances: the tenant does not leave the store",
-      !JSON.stringify([listed, read, await W.openTabRun(db, reaction("acme")).load(BILL)]).includes("acme"), { listed, read });
-    const none = W.openTabInstances(db, caller("initech"));
+      !JSON.stringify([listed, read, await W.openTabRun(db, reaction(ACME)).load(BILL)]).includes(ACME), { listed, read });
+    const none = W.openTabInstances(db, caller(INITECH));
     check("instances: another tenant lists none and reads none",
       (await none.all()).length === 0 && (await none.get(BILL)) === undefined);
 
-    const state = await W.openTabRun(db, reaction("acme")).load(BILL);
+    const state = await W.openTabRun(db, reaction(ACME)).load(BILL);
     check("state: money is a Decimal, a decimal a number, an unset field null",
       state.total instanceof Decimal && state.total.eq("10.5") && state.rate === 0.5 && state.note === null, state);
     await tx(async (h) => {
-      const run = W.openTabRun(h, reaction("acme"));
+      const run = W.openTabRun(h, reaction(ACME));
       const s = await run.load(BILL);
       s.total = s.total.plus("0.25");
       s.note = "paid";
       await run.save(s);
     });
-    const again = await W.openTabRun(db, reaction("acme")).load(BILL);
-    const other = await W.openTabRun(db, reaction("globex")).load(BILL);
+    const again = await W.openTabRun(db, reaction(ACME)).load(BILL);
+    const other = await W.openTabRun(db, reaction(GLOBEX)).load(BILL);
     check("state: a run updates its own tenant's row", again.total.eq("10.75") && again.note === "paid" && other.total.eq("70") && other.note === null, { again, other });
-    await q("update billing.tabs set note = 'elsewhere' where tenant_id = 'acme'");
-    const fresher = await tx((h) => W.openTabRun(h, reaction("acme")).load(BILL));
+    await q("update billing.tabs set note = 'elsewhere' where tenant_id = '" + ACME + "'");
+    const fresher = await tx((h) => W.openTabRun(h, reaction(ACME)).load(BILL));
     check("state: a run reads what another process stored since its last read", fresher.note === "elsewhere", fresher);
-    await undo((h) => W.openTabRun(h, reaction("acme")).save({ ...again, total: new Decimal(1) }));
-    check("state: a run that rolls back leaves the row as it was", (await W.openTabRun(db, reaction("acme")).load(BILL)).total.eq("10.75"));
+    await undo((h) => W.openTabRun(h, reaction(ACME)).save({ ...again, total: new Decimal(1) }));
+    check("state: a run that rolls back leaves the row as it was", (await W.openTabRun(db, reaction(ACME)).load(BILL)).total.eq("10.75"));
 
-    // --- instances no tenant started, and those from before instances had one
+    // --- instances no tenant started, and those whose tenant is unknown
     await W.openNoticeRun(db, reaction(null)).save({ ruleId: RULE });
+    await W.openNoticeRun(db, reaction(null)).save({ ruleId: RULE });
+    const unowned = await q("select tenant_id from billing.notices");
+    check("tenant-less: stored with no tenant, one row per key", same(unowned, [{ tenant_id: null }]), unowned);
+    const twice = await q("insert into billing.notices (tenant_id, rule_id) values (null, '" + RULE + "')").then(() => "stored", (e) => String(e.cause?.message ?? e.message));
+    check("tenant-less: the database refuses a second row of its key", /unique|duplicate/.test(twice), twice);
     await W.openTabRun(db, reaction(null)).save({ billId: RULE, total: new Decimal(3), rate: 1 });
     await W.openDigestRun(db, reaction(null)).append(RULE, [{ type: "Listed", ruleId: RULE }]);
     check("tenant-less: read by any tenant through a gate on token permissions",
-      (await W.openNoticeInstances(db, caller("globex")).all()).length === 1 &&
-        (await W.openNoticeInstances(db, caller("globex")).get(RULE)) !== undefined &&
-        (await W.openDigestInstances(db, caller("globex")).all())[0]?.listed === 1 &&
-        (await W.openDigestInstances(db, caller("globex")).get(RULE))?.listed === 1);
+      (await W.openNoticeInstances(db, caller(GLOBEX)).all()).length === 1 &&
+        (await W.openNoticeInstances(db, caller(GLOBEX)).get(RULE)) !== undefined &&
+        (await W.openDigestInstances(db, caller(GLOBEX)).all())[0]?.listed === 1 &&
+        (await W.openDigestInstances(db, caller(GLOBEX)).get(RULE))?.listed === 1);
     check("tenant-less: read by nobody without such a gate, a caller with no tenant included",
-      (await W.openTabInstances(db, caller("globex")).get(RULE)) === undefined &&
-        (await W.openTabInstances(db, caller("")).all()).length === 0 &&
+      (await W.openTabInstances(db, caller(GLOBEX)).get(RULE)) === undefined &&
         (await W.openTabInstances(db, caller(null)).all()).length === 0);
-    await W.openDigestRun(db, reaction("acme")).append(RULE, [{ type: "Listed", ruleId: RULE }, { type: "Listed", ruleId: RULE }]);
+    await W.openDigestRun(db, reaction(ACME)).append(RULE, [{ type: "Listed", ruleId: RULE }, { type: "Listed", ruleId: RULE }]);
     check("tenant-less: a caller's own instance is read before a tenant-less one of its key",
-      (await W.openDigestInstances(db, caller("acme")).get(RULE))?.listed === 2);
+      (await W.openDigestInstances(db, caller(ACME)).get(RULE))?.listed === 2);
 
-    await q("insert into billing.notices (tenant_id, rule_id) values ('?', 'c0000000-0000-4000-8000-000000000002')");
-    await q("insert into billing.tabs (tenant_id, bill_id, total, rate) values ('?', 'c0000000-0000-4000-8000-000000000002', 1, 1)");
-    await q("insert into billing.billing_events (stream_type, stream_id, version, type, data) values ('Digest', 'c0000000-0000-4000-8000-000000000002', 1, 'Listed', '{}')");
+    // A stream whose id has no tenant part: nothing says whose it is.
     const OLD = "c0000000-0000-4000-8000-000000000002";
-    const notices = W.openNoticeRun(db, reaction(null));
-    const digests = W.openDigestRun(db, reaction(null));
-    check("unknown tenant: neither read nor resumed, and a run can tell",
-      (await W.openNoticeInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await W.openDigestInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await W.openTabInstances(db, caller("?")).get(OLD)) === undefined &&
-        (await notices.load(OLD)) === undefined && !(await digests.load(OLD)).started &&
-        (await notices.predatesTenants(OLD)) && (await digests.predatesTenants(OLD)) &&
-        !(await notices.predatesTenants(RULE)) && !(await digests.predatesTenants(RULE)));
+    await q("insert into billing.billing_events (stream_type, stream_id, version, type, data) values ('Digest', '" + OLD + "', 1, 'Listed', '{}')");
+    const gated = W.openDigestInstances(db, caller(GLOBEX));
+    check("unknown tenant: a stream is neither listed, read nor resumed",
+      (await gated.all()).length === 1 && (await gated.get(OLD)) === undefined &&
+        !(await W.openDigestRun(db, reaction(null)).load(OLD)).started, await gated.all());
 
     // --- streams
-    const fresh = await W.openJournalRun(db, reaction("acme")).load(BILL);
+    const fresh = await W.openJournalRun(db, reaction(ACME)).load(BILL);
     check("stream: a run with no events has not started", !fresh.started && fresh.state.total.isZero(), fresh);
-    await tx((h) => W.openJournalRun(h, reaction("acme")).append(BILL, [entered("1.5"), { type: "Published", rule: RULE }, entered("2")]));
-    await tx((h) => W.openJournalRun(h, reaction("acme")).append(BILL, [entered("4")]));
-    await tx((h) => W.openJournalRun(h, reaction("globex")).append(BILL, [entered("100")]));
-    const versions = await q("select version, type from billing.billing_events where stream_type = 'Journal' and tenant_id = 'acme' order by version");
+    await tx((h) => W.openJournalRun(h, reaction(ACME)).append(BILL, [entered("1.5"), { type: "Published", rule: RULE }, entered("2")]));
+    await tx((h) => W.openJournalRun(h, reaction(ACME)).append(BILL, [entered("4")]));
+    await tx((h) => W.openJournalRun(h, reaction(GLOBEX)).append(BILL, [entered("100")]));
+    const versions = await q("select version, type from billing.billing_events where stream_type = 'Journal' and tenant_id = '" + ACME + "' order by version");
     check("stream: only what the workflow folds is appended, without gaps",
       same(versions.map((v) => [v.version, v.type]), [[1, "Entered"], [2, "Entered"], [3, "Entered"]]), versions);
-    const journals = W.openJournalInstances(db, caller("acme"));
+    const journals = W.openJournalInstances(db, caller(ACME));
     const folded = await journals.all();
     check("stream: a tenant's instances fold its own streams",
       folded.length === 1 && folded[0].billId === BILL && folded[0].total.eq("7.5") && (await journals.get(BILL)).total.eq("7.5") &&
-        (await W.openJournalInstances(db, caller("initech")).get(BILL)) === undefined, folded);
-    await undo((h) => W.openJournalRun(h, reaction("acme")).append(BILL, [entered("9")]));
+        (await W.openJournalInstances(db, caller(INITECH)).get(BILL)) === undefined, folded);
+    await undo((h) => W.openJournalRun(h, reaction(ACME)).append(BILL, [entered("9")]));
     check("stream: an append that rolls back is gone", (await journals.get(BILL)).total.eq("7.5"));
 
     // --- the outbox
     let seq = 0;
-    const message = (label, destination = "one", orderKey = null) => MIKRO
-      ? { type: "Charged", payload: { label } }
-      : { type: "Charged", payload: { label }, messageId: "d0000000-0000-4000-8000-" + String(++seq).padStart(12, "0"), kind: "listener", destination, orderKey };
-    const box = openOutbox(db, systemScope("a check"));
+    const message = (label, destination = "one", orderKey = null) =>
+      ({ type: "Charged", payload: { label }, messageId: "d0000000-0000-4000-8000-" + String(++seq).padStart(12, "0"), kind: "listener", destination, orderKey });
+    const box = Object.fromEntries(["prune", "deliver", "parkUndestined", "parkedCounts"].map((member) =>
+      [member, (...args) => withWork(db, systemScope("a check"), quiet, (work) => openOutbox(work)[member](...args))]));
     const stored = async (label) => (await q("select id, attempts, dispatched_at, dead_at from d.__outbox where payload->>'label' = '" + label + "'"))[0];
     // One relay pass: the labels it sent, and what became of them.
-    const pass = async (send = async () => {}, { dead = false, down = false, limit = 10, isolation } = {}) => {
+    const pass = async (send = async () => {}, { dead = false, down = false, limit = 10, isolation, busy = [] } = {}) => {
       const sent = [], parked = [];
-      await box.deliver(limit, {
-        send: async (m, h) => { sent.push(m.payload.label); await send(m, h); },
+      let held = true;
+      const relay = {
+        picked: () => { held = true; },
+        send: async (m, work) => { sent.push(m.payload.label); await send(m, work); },
         failed: (m, err) => (down ? undefined : { attempts: m.attempts + 1, error: String(err.message), retryAt: dead ? null : new Date() }),
         parked: (m, f) => { parked.push([m.payload.label, f.attempts]); },
         isolation: () => isolation,
-      });
+      };
+      for (let taken = 0; held && taken < limit; taken++) {
+        held = false;
+        await box.deliver(busy, relay);
+      }
       return { sent, parked };
     };
     const fail = async () => { throw new Error("no"); };
 
-    await undo((h) => openOutbox(h, systemScope("a check")).record([message("undone")]));
+    await undo((h) => recordOutbox(h, [message("undone")]));
     check("outbox: rows go with the transaction that raised them", (await stored("undone")) === undefined);
-    await tx((h) => openOutbox(h, systemScope("a check")).record([message("a"), message("b")]));
-    await box.record([]);
+    await tx((h) => recordOutbox(h, [message("a"), message("b")]));
+    await recordOutbox(db, []);
     const first = await pass(undefined, { limit: 1 });
     const second = await pass();
     const third = await pass();
     check("outbox: a pass takes at most its limit, and a delivered message once",
       same([first.sent, second.sent, third.sent], [["a"], ["b"], []]) && (await stored("a")).dispatched_at !== null, { first, second, third });
 
-    await box.record([message("f")]);
+    await recordOutbox(db, [message("f")]);
     const failed = await pass(fail, { limit: 1 });
     const spent = await stored("f");
     check("outbox: a failed send spends an attempt and stays due",
@@ -264,35 +274,65 @@ export async function run() {
     check("outbox: a prune drops what was delivered before the cutoff, never a parked message",
       (await stored("a")) === undefined && (await stored("b")) !== undefined && (await stored("f")) !== undefined);
 
+    const effect = (work, total) => Stores.openTabRun(work.as(reaction(INITECH))).save({ billId: BILL, total: new Decimal(total), rate: 1 });
+    const effected = async () => (await W.openTabRun(db, reaction(INITECH)).load(BILL))?.total?.toString();
+    await recordOutbox(db, [message("e")]);
+    await pass(async (m, work) => { await effect(work, 1); throw new Error("no"); }, { limit: 1 });
+    check("per key: a failed listener's effects go back", (await effected()) === undefined);
+    await pass((m, work) => effect(work, 2));
+    check("per key: a listener writes over the transaction that settles its message", (await effected()) === "2" && (await stored("e")).dispatched_at !== null);
+
+    await recordOutbox(db, [message("k1", "one", "k"), message("k2", "one", "k"), message("k1'", "two", "k"), message("j1", "one", "j")]);
+    const held = await pass(async (m) => { if (m.payload.label === "k1") throw new Error("no"); }, { dead: true });
+    check("per key: a parked message holds back its key for its listener only", same(held.sent, ["k1", "k1'", "j1"]) && same(held.parked, [["k1", 1]]), held);
+    await recordOutbox(db, [message("b1", "one"), message("b2", "two")]);
+    const others = await pass(undefined, { busy: ["one"] });
+    check("lanes: a message to a busy destination stays, and the others go", same(others.sent, ["b2"]) && (await stored("b1")).attempts === 0, others);
+    await pass();
+    const counts = await box.parkedCounts();
+    check("per key: the parked messages are counted by listener", same(counts, [{ listener: "one", count: 2 }]), counts);
+
+    // What a listener raises goes to its own delivery before the message is settled.
+    const heard = [];
+    const follows = (fails) => ({
+      ...quiet,
+      deliver: async () => { heard.push("follow"); if (fails) throw new Error("no"); },
+      failed: (_, err) => { throw err; },
+    });
+    const raising = (tenant, fails) => (_, work) => work.enter(reaction(tenant), follows(fails), async (work) => {
+      await work.transaction(async (work) => {
+        await Stores.openTabRun(work).save({ billId: BILL, total: new Decimal(1), rate: 1 });
+        await work.raise([{ event: { type: "Followed" }, origin: null }]);
+        heard.push("body");
+      });
+    });
+    const wrote = async (tenant) => (await W.openTabRun(db, reaction(tenant)).load(BILL)) !== undefined;
+    await recordOutbox(db, [message("r1"), message("r2")]);
+    const lostFollow = await pass(raising(LOST, true), { limit: 1 });
+    const spentFollow = await stored("r1");
+    await pass(raising(KEPT, false));
+    check("per key: what a listener raised is delivered with it, and fails it",
+      same(heard.slice(0, 2), ["body", "follow"]) && same(lostFollow.sent, ["r1"]) && !(await wrote(LOST)) && spentFollow.attempts === 1 && spentFollow.dispatched_at === null &&
+        (await wrote(KEPT)) && (await stored("r1")).dispatched_at !== null, { heard, lostFollow, spentFollow });
+
+    await recordOutbox(db, [message("s", "pinned")]);
+    const levels = [];
+    const pinned = await pass(async (m, work) => { const answer = await work.run((h) => h.execute("show transaction_isolation")); levels.push((answer.rows ?? answer)[0].transaction_isolation); }, { isolation: "serializable" });
+    check("per key: a pinned listener runs at its level, once", same(levels, ["serializable"]) && same(pinned.sent, ["s"]) && (await stored("s")).dispatched_at !== null, { levels, pinned });
+
+    await q("insert into d.__outbox (type, payload) values ('Charged', '{\\"label\\": \\"lost\\"}')");
+    const lost = (await pass()).sent;
+    await box.parkUndestined();
+    check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
+
+    await recordOutbox(db, [message("m1"), message("m2")]);
+    const halt = await pass(async (m) => { if (m.payload.label === "m2") throw new Error("no"); }, { down: true }).then(() => "resolved", (e) => e.message);
+    check("outbox: what a halted pass delivered stays delivered",
+      halt === "no" && (await stored("m1")).dispatched_at !== null && (await stored("m2")).dispatched_at === null && (await stored("m2")).attempts === 0, halt);
     if (MIKRO) {
-      await box.record([message("m1"), message("m2")]);
-      const halt = await pass(async (m) => { if (m.payload.label === "m2") throw new Error("no"); }, { down: true }).then(() => "resolved", (e) => e.message);
-      check("outbox: what a halted pass delivered stays delivered",
-        halt === "no" && (await stored("m1")).dispatched_at !== null && (await stored("m2")).dispatched_at === null && (await stored("m2")).attempts === 0, halt);
+      // PGlite has one connection.
       const [slow, beside] = [pass(async () => { await new Promise((r) => setTimeout(r, 300)); }), new Promise((r) => setTimeout(r, 100)).then(() => pass())];
       check("outbox: two relays never take one message", same([(await slow).sent, (await beside).sent], [["m2"], []]));
-    } else {
-      const effect = (h, total) => W.openTabRun(h, reaction("effect")).save({ billId: BILL, total: new Decimal(total), rate: 1 });
-      const effected = async () => (await W.openTabRun(db, reaction("effect")).load(BILL))?.total?.toString();
-      await box.record([message("e")]);
-      await pass(async (m, h) => { await effect(h, 1); throw new Error("no"); }, { limit: 1 });
-      check("per key: a failed listener's effects go back", (await effected()) === undefined);
-      await pass((m, h) => effect(h, 2));
-      check("per key: a listener writes over the transaction that settles its message", (await effected()) === "2" && (await stored("e")).dispatched_at !== null);
-
-      await box.record([message("k1", "one", "k"), message("k2", "one", "k"), message("k1'", "two", "k"), message("j1", "one", "j")]);
-      const held = await pass(async (m) => { if (m.payload.label === "k1") throw new Error("no"); }, { dead: true });
-      check("per key: a parked message holds back its key for its listener only", same(held.sent, ["k1", "k1'", "j1"]) && same(held.parked, [["k1", 1]]), held);
-
-      await box.record([message("s", "pinned")]);
-      const levels = [];
-      const pinned = await pass(async (m, h) => { levels.push((await h.execute("show transaction_isolation")).rows[0].transaction_isolation); }, { isolation: "serializable" });
-      check("per key: a pinned listener runs at its level, once", same(levels, ["serializable"]) && same(pinned.sent, ["s"]) && (await stored("s")).dispatched_at !== null, { levels, pinned });
-
-      await q("insert into d.__outbox (type, payload) values ('Charged', '{\\"label\\": \\"lost\\"}')");
-      const lost = (await pass()).sent;
-      await box.parkUndestined();
-      check("per key: a row that names no destination is parked, not sent", lost.length === 0 && (await stored("lost")).dead_at !== null, lost);
     }
 
     // --- the inbox

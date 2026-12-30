@@ -16,7 +16,7 @@ system Todo {
   user {
     id: string
     role: string
-    tenantId: string
+    tenantId: Organization id
     permissions: string[]
   }
   auth { provider: keycloak  enforcement: opt }

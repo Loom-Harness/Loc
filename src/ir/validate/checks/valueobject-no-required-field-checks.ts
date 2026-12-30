@@ -18,7 +18,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   isFlattenedValueObject,
-  requiredLeaves,
+  requiresSomeLeaf,
   type ValueObjectScope,
 } from "../../plan/value-object-columns.js";
 import type { EnrichedDeclaredSystemIR, FieldIR } from "../../types/loom-ir.js";
@@ -34,7 +34,7 @@ export function validateValueObjectNoRequiredField(
         for (const f of fields) {
           if (!(f.optional || f.type.kind === "optional")) continue;
           if (!isFlattenedValueObject(f.type, ctx as ValueObjectScope)) continue;
-          if (requiredLeaves(f.name, f.type, ctx as ValueObjectScope).length > 0) continue;
+          if (requiresSomeLeaf(f.type, ctx as ValueObjectScope)) continue;
           const vo = f.type.kind === "optional" ? f.type.inner : f.type;
           diags.push({
             severity: "warning",

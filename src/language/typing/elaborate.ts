@@ -19,6 +19,7 @@ import { AUDIT_ENTRY_TYPE } from "../../util/audit-names.js";
 import { CURRENCY } from "../../util/builtin-type-names.js";
 import { collectionOp, isCollectionOp, PART_GET } from "../../util/collection-ops.js";
 import { EVENT_STREAM_META_FIELDS, eventStreamUnionName } from "../../util/event-stream.js";
+import { exactDecimalType } from "../../util/exact-decimal.js";
 import { FILE_REF_MEMBERS } from "../../util/file-ref.js";
 import { isIntrinsicMatcher } from "../../util/intrinsic-matchers.js";
 import { intrinsicFor, intrinsicReturnType, isIntrinsicName } from "../../util/intrinsics.js";
@@ -109,6 +110,7 @@ import type {
   WorkflowCreateDecl,
 } from "../generated/ast.js";
 import {
+  type CommandHandler,
   isActionDecl,
   isActionType,
   isAggregate,
@@ -147,6 +149,7 @@ import {
   isLambda,
   isLetStmt,
   isListLit,
+  isLValue,
   isMatchExpr,
   isMatchStmt,
   isMemberSuffix,
@@ -207,9 +210,11 @@ import { originOf } from "../macro-origin.js";
 import { resolvePageLink } from "../page-link.js";
 import { sendAnswer } from "../send-result.js";
 import { stdFunction } from "../stdlib.js";
+import { tenantIdTargetAt } from "../tenant-type.js";
 import { headsApiMember } from "../ui-apis.js";
 import type { DeclIndex } from "./decl-index.js";
 import { AUDIT_ENTRY, AUDIT_FIELD_CHANGE, provenanceLineage } from "./e2e-wire.js";
+import { patchedFields, recordPassed } from "./patched-fields.js";
 import { primitiveFieldType } from "./primitive-fields.js";
 import { astProjectionReadShape, shorthandSource } from "./projection-shape.js";
 import { qualifiedOutOfScopePolicyCall } from "./qualified-policy.js";
@@ -403,7 +408,12 @@ export class Elaborator {
    *  typing per host: each is elaborated again with that aggregate as `this`. */
   readonly perHost = new WeakMap<AstNode, Map<Aggregate, Elaborator>>();
 
-  constructor(readonly index: DeclIndex) {}
+  constructor(
+    readonly index: DeclIndex,
+    /** Type a command handler as if its request carried every field (see
+     *  `unsentFields`, which asks what a handler patches). */
+    private readonly everySent = false,
+  ) {}
 
   run(): void {
     for (const m of this.index.models) this.visit(m, new Scope(undefined, ROOT_FRAME));
@@ -736,6 +746,7 @@ export class Elaborator {
     ) {
       const s = scope.child();
       this.bindParams(s, node.params);
+      if (isCommandHandler(node) && !this.everySent) this.bindPatchedCommands(s, node, scope);
       return s;
     }
     if (isOnDecl(node) || isApply(node) || isProjectionOn(node)) {
@@ -825,6 +836,31 @@ export class Elaborator {
     for (const p of params ?? []) s.bind(p.name, this.resolveType(p.type, s), p, "param");
   }
 
+  /** Rebind each command `handler` applies as a merge patch, its unsent fields
+   *  optional.  Which row a call patches is itself a typing question, and the
+   *  answer changes the fields' types: a second elaborator reads the body with
+   *  every field sent. */
+  private bindPatchedCommands(s: Scope, handler: CommandHandler, outer: Scope): void {
+    const calls = AstUtils.streamAllContents(handler)
+      .filter(isLValue)
+      .filter((lv) => recordPassed(lv) !== undefined)
+      .toArray();
+    if (calls.length === 0) return;
+    const plain = new Elaborator(this.index, true);
+    plain.visit(handler, outer);
+    for (const p of handler.params) {
+      const ty = this.resolveType(p.type, s);
+      if (ty.kind !== "record" || ty.shape.of !== "payload") continue;
+      const unsent = new Set<string>();
+      for (const lv of calls) {
+        if (recordPassed(lv) !== p.name) continue;
+        const row = plain.lvalueChains.get(lv)?.at(-1);
+        for (const f of patchedFields(row, String(lv.tail.at(-1)), ty.shape.ref)) unsent.add(f);
+      }
+      if (unsent.size > 0) s.bind(p.name, this.payloadRecord(ty.shape.ref, unsent), p, "param");
+    }
+  }
+
   // ---- types ------------------------------------------------------------
 
   /** The type of a sent record's answer, resolved in the record's context. */
@@ -864,7 +900,9 @@ export class Elaborator {
     // `AuditEntry` is the built-in record a history read answers: it types as
     // that record, so `return Orders.history(id)` checks against `AuditEntry[]`.
     if (isPrimitiveType(base))
-      return base.name === AUDIT_ENTRY_TYPE ? AUDIT_ENTRY : Ty.prim(base.name as PrimitiveName);
+      return base.name === AUDIT_ENTRY_TYPE
+        ? AUDIT_ENTRY
+        : { kind: "primitive", ...exactDecimalType<PrimitiveName>(base) };
     if (isSlotType(base)) return { kind: "slot" };
     if (isActionType(base))
       return base.arg
@@ -915,14 +953,18 @@ export class Elaborator {
 
   /** A payload-family record type.  Its field types are read lazily: two
    *  records may name each other. */
-  private payloadRecord(decl: PayloadDecl): Ty {
+  private payloadRecord(decl: PayloadDecl, unsent?: ReadonlySet<string>): Ty {
     return Ty.record({
       of: "payload",
       ref: decl,
       fields: () =>
         Object.fromEntries(
-          decl.fields.map((f) => [f.name, this.resolveType(f.type, undefined)] as const),
+          decl.fields.map((f) => {
+            const type = this.resolveType(f.type, undefined);
+            return [f.name, unsent?.has(f.name) ? Ty.opt(type) : type] as const;
+          }),
         ),
+      ...(unsent ? { unsent } : {}),
     });
   }
 
@@ -1121,7 +1163,7 @@ export class Elaborator {
         };
     }
     if (name === "currentUser") return Ty.record({ of: "principal", ref: user });
-    if (name === CURRENT_TENANT_ACCESSOR) return Ty.prim("string");
+    if (name === CURRENT_TENANT_ACCESSOR) return tenantTy(node);
     // A bare role / permission of the catalogues is its wire string.
     if (catalogueEntry(name, node) || (!isPermissionPosition(node) && this.index.hasRole(name)))
       return Ty.prim("string");
@@ -2520,14 +2562,18 @@ export class Elaborator {
       case "event":
       case "payload": {
         const f = shape.ref.fields.find((x) => x.name === name);
-        if (f) return this.propertyType(f, scope);
+        if (f) {
+          const type = this.propertyType(f, scope);
+          const left = shape.of === "payload" && shape.unsent?.has(name);
+          return left ? Ty.opt(type) : type;
+        }
         return (
           (shape.of === "payload" && !ms.call && this.eventStreamMember(shape.ref, name, scope)) ||
           Ty.unknown("unresolved-member")
         );
       }
       case "principal": {
-        if (name === PRINCIPAL_OPERATING_TENANT) return Ty.prim("string");
+        if (name === PRINCIPAL_OPERATING_TENANT) return tenantTy(ms);
         // `currentUser.isSystem` — the built-in system-principal flag (ruling D1).
         if (name === PRINCIPAL_IS_SYSTEM) return Ty.prim("bool");
         // `currentUser.copy` in an `observe` body: the copy of the caller.
@@ -2946,6 +2992,15 @@ function joinEnums(a: Ty & { kind: "enum" }, b: Ty & { kind: "enum" }): Ty | und
   };
 }
 
+/** The operating tenant's type at `node`: the id of its tenancy's registry.  A model
+ *  without a tenancy has no operating tenant (`loom.tenant-owned-without-tenancy`,
+ *  `loom.tenant-context-surface` refuse the read), and `string` keeps the read from
+ *  a second report. */
+function tenantTy(node: AstNode): Ty {
+  const registry = tenantIdTargetAt(node);
+  return registry ? { kind: "id", target: registry.ref, name: registry.name } : Ty.prim("string");
+}
+
 function declOf(t: Ty): unknown {
   switch (t.kind) {
     case "record":
@@ -2992,7 +3047,7 @@ export function arithmetic(a: Ty, b: Ty, op: string): Ty {
   const bn = b.kind === "primitive" ? b.name : undefined;
   if (an === "money" || bn === "money") {
     if (an === "money" && bn === "money")
-      return op === "+" || op === "-" ? Ty.prim("money") : Ty.unknown("ill-typed-operands");
+      return op === "%" ? Ty.unknown("ill-typed-operands") : Ty.prim("money");
     const other = an === "money" ? bn : an;
     if (other !== "int" && other !== "long" && other !== "decimal")
       return Ty.unknown("ill-typed-operands");

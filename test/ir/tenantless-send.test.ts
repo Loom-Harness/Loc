@@ -10,7 +10,7 @@ import { buildLoomModelUnchecked } from "../_helpers/ir.js";
 const model = (handler: string, extra = "") => `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   subdomain M {
     tenancy using Org
     context C has handlers {

@@ -161,7 +161,7 @@ export type UnionMoneyKey =
       redacts?: true;
     };
 
-const isMoneyType = (t: TypeIR): boolean => scalarCodecOf(t)?.wire.form === "fixed-scale-decimal";
+const isMoneyType = (t: TypeIR): boolean => scalarCodecOf(t)?.memory.holds === "exact-decimal";
 const isInstantType = (t: TypeIR): boolean => scalarCodecOf(t)?.wire.form === "instant";
 
 /** The encode position for a field named `key` of type `t`, or undefined when

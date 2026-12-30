@@ -83,6 +83,8 @@ export function validateServerInitialisedFields(
 ): void {
   for (const agg of ctx.aggregates as EnrichedAggregateIR[]) {
     if (agg.isAbstract) continue;
+    // Loom writes the rows of a built-in aggregate.
+    if (agg.builtin) continue;
     if (agg.persistedAs === "eventLog") continue;
     if (!isConstructible(agg)) continue;
     const suppliable = new Set(forCreateInput(agg.fields).map((f) => f.name));

@@ -15,6 +15,7 @@ import {
   param,
   primType,
   requiresStmt,
+  sizeArgs,
   writableUpdateFields,
 } from "../api/index.js";
 
@@ -178,7 +179,7 @@ function cloneType(t: TypeRef): TypeRef {
     // `primType`'s name union omits `json` (a valid primitive); the
     // factory passes the name straight to `mkPrimitiveType`, so the cast
     // is sound at runtime.
-    return primType(b.name as Parameters<typeof primType>[0], opts);
+    return primType(b.name as Parameters<typeof primType>[0], { ...opts, size: sizeArgs(b) });
   }
   if (b.$type === "IdType") {
     return carryTarget(idRef(b.target.$refText, opts), b);

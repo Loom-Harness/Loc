@@ -4,4 +4,6 @@
 [id].typeName
 [id].unchecked
 [primitive].max
+[primitive].precision
+[primitive].scale
 [valueobject].declaredAs

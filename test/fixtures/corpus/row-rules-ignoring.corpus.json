@@ -76,6 +76,8 @@
     "operation POST /api/orders/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "operation POST /api/refunds/{id}/file": "sharedTenancyIdentity",
-    "operation POST /api/refunds/{id}/update": "sharedTenancyIdentity"
+    "operation POST /api/refunds/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/of/{tenant}": "tenancyProvenByFixture",
+    "explicitHandler GET /api/orders/of/{tenant}/or/{text}": "tenancyProvenByFixture"
   }
 }

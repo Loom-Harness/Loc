@@ -17,6 +17,7 @@ import type { EmittedArtifact, StyleAdapter } from "../../src/generator/_adapter
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../src/ir/util/column-name.js";
 import dotnetPlatform from "../../src/platform/dotnet.js";
 import elixirPlatform from "../../src/platform/elixir.js";
 import honoPlatform from "../../src/platform/hono/v5/index.js";
@@ -93,13 +94,15 @@ describe.each([
 ] as const)("style threading — %s", (platform, surface, category, routing, sentinelPath) => {
   it("routes per-aggregate emission through the THREADED style", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);
-    const files = surface.emitProject({
-      contexts,
-      deployable,
-      sys,
-      migrations: [],
-      styleAdapter: sentinelStyle(category, routing),
-    });
+    const files = withColumnNaming("reference-id", () =>
+      surface.emitProject({
+        contexts,
+        deployable,
+        sys,
+        migrations: [],
+        styleAdapter: sentinelStyle(category, routing),
+      }),
+    );
     // The injected style's output reached the file map — proving
     // emitProject → generator → EmitCtx → dispatch.
     expect(files.get(sentinelPath)).toBe(SENTINEL_BODY);
@@ -107,7 +110,9 @@ describe.each([
 
   it("falls back to the sibling default when no adapter is threaded", async () => {
     const { contexts, deployable, sys } = await emitInputs(platform);
-    const files = surface.emitProject({ contexts, deployable, sys, migrations: [] });
+    const files = withColumnNaming("reference-id", () =>
+      surface.emitProject({ contexts, deployable, sys, migrations: [] }),
+    );
     // No sentinel; the backend's own CQRS/layered emission runs.
     expect(files.has(sentinelPath)).toBe(false);
     expect(files.size).toBeGreaterThan(0);

@@ -16,13 +16,22 @@ import {
   projectionTableName,
 } from "../../../ir/enrich/storage-names.js";
 import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
-import { DELIVERY_COLUMNS } from "../../../ir/plan/delivery.js";
+import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import {
+  elementColumns,
+  type ListPlace,
+  lineageColumn,
+  type StoredColumn,
+  storedColumns,
+} from "../../../ir/plan/stored-columns.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
+import { eventLogTenantClass, rowTenantField } from "../../../ir/plan/tenant-tables.js";
 import { uniqueKeyFields } from "../../../ir/plan/unique-key.js";
-import { absenceProbe, voLeaves } from "../../../ir/plan/value-object-columns.js";
+import { absenceProbe } from "../../../ir/plan/value-object-columns.js";
 import type {
+  AggregateIR,
   AssociationIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
@@ -32,7 +41,12 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
-import { columnNamed, columnOf, ownerKeyColumn } from "../../../ir/util/column-name.js";
+import {
+  columnNamed,
+  columnOf,
+  ownerKeyColumn,
+  valueColumn,
+} from "../../../ir/util/column-name.js";
 import { directParentName } from "../../../ir/util/containment-parent.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -56,7 +70,7 @@ import {
 import { lines } from "../../../util/code-builder.js";
 import { nestedKey, upperFirst, workflowStateTableName } from "../../../util/naming.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
-import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
+import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
@@ -151,12 +165,6 @@ interface MikroColumn {
   jsonArray?: boolean;
 }
 
-function unwrapOptional(t: TypeIR): { type: TypeIR; nullable: boolean } {
-  return t.kind === "optional" ? { type: t.inner, nullable: true } : { type: t, nullable: false };
-}
-
-/** MikroORM type + Row TS type for a primitive — the `Codec` fact's column,
- *  spelled by `mikroScalar`. */
 /** An enum's values as a TypeScript literal union; `string` when no enum of
  *  that name is in scope. */
 function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
@@ -164,104 +172,80 @@ function enumUnion(name: string, ctx: EnrichedBoundedContextIR): string {
   return values?.map((v) => JSON.stringify(v)).join(" | ") ?? "string";
 }
 
-function primTypes(name: string): MikroScalar {
-  return name === "duration"
-    ? { mikro: "string", ts: "string" }
-    : mikroScalar(name as CodecPrimitive);
+/** MikroORM type + Row TS type for a primitive — the `Codec` fact's column,
+ *  spelled by `mikroScalar`. */
+function primTypes(t: Extract<TypeIR, { kind: "primitive" }>): MikroScalar {
+  return t.name === "duration" ? { mikro: "string", ts: "string" } : mikroScalar(t);
 }
 
-/** Expand a single field into its column(s). VO fields flatten into one column
- *  per sub-field (`total_amount`, `total_currency`); everything else is a
- *  single column. Throws on a kind the validator should have gated.
- *
- *  Property names are the FIELD names (and `fieldSub` for VO sub-fields), NOT
- *  snaked — they must match what the reused `hydrateRootExpr` / `projectionObject`
- *  reference (which use the field name / `nestedKey(field, sub)`).  MikroORM's default
- *  underscore naming strategy still maps `customerId` → the `customer_id` column. */
-
-function fieldColumns(f: FieldIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
-  const { type, nullable } = unwrapOptional(f.type);
-  return columnsForType(f.name, type, nullable, ctx);
+/** The `fieldName` of a property stored in `column`: `undefined` where MikroORM
+ *  derives the same name.  Its `UnderscoreNamingStrategy` breaks a word only
+ *  between a lower-case letter and a capital, so `line2Text` would be
+ *  `line2text`, and `isURLSafe` `is_urlsafe`. */
+function givenColumn(prop: string, column: string): string | undefined {
+  const derived = prop.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
+  return derived === column ? undefined : column;
 }
 
-function columnsForType(
-  prop: string,
-  type: TypeIR,
-  nullable: boolean,
+/** The Row columns of a field, one per stored column (`storedColumns`).  A
+ *  property is named by the column's `prop`, which the shared hydrate and save
+ *  builders read, not by the column itself. */
+function fieldColumns(
+  f: FieldIR,
   ctx: EnrichedBoundedContextIR,
-  voSubfield = false,
+  lists: ListPlace = "tables",
 ): MikroColumn[] {
+  return storedColumns(f, ctx, lists).map((c) => mikroColumn(c, ctx));
+}
+
+function mikroColumn(c: StoredColumn, ctx: EnrichedBoundedContextIR): MikroColumn {
+  const { type } = c;
+  const fieldName = givenColumn(c.prop, c.column);
+  const base = { prop: c.prop, nullable: c.nullable, primary: false, fieldName };
+  // The lists a row keeps itself (`ListPlace`): ids as one json array, value
+  // objects as a `jsonb[]` of documents.
+  if (isRefCollectionType(type))
+    return { ...base, mikroType: "json", tsType: "string[]", columnType: "jsonb" };
+  if (isValueCollectionType(type))
+    return { ...base, mikroType: "json", tsType: docFieldType(type, ctx), jsonArray: true };
   switch (type.kind) {
     case "primitive": {
-      const { mikro, ts, columnType } = primTypes(type.name);
-      return [{ prop, mikroType: mikro, tsType: ts, nullable, primary: false, columnType }];
+      const { mikro, ts, columnType } = primTypes(type);
+      return { ...base, mikroType: mikro, tsType: ts, columnType };
     }
     case "enum": {
       // A value object's enum leaf hydrates straight into its constructor (the
       // shared hydrate casts only a root enum column), so its row property
       // carries the enum's literal union rather than `string`.
-      const tsType = voSubfield ? enumUnion(type.name, ctx) : "string";
-      return [{ prop, mikroType: "string", tsType, nullable, primary: false }];
+      const tsType = c.path.length > 0 ? enumUnion(type.name, ctx) : "string";
+      return { ...base, mikroType: "string", tsType };
     }
     case "id":
-      return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
-    case "valueobject": {
-      const vo = findValueObjectInScope(ctx, type.name);
-      if (!vo) return [{ prop, mikroType: "string", tsType: "string", nullable, primary: false }];
-      return vo.fields.flatMap((sub) => {
-        const { type: st, nullable: sn } = unwrapOptional(sub.type);
-        return columnsForType(nestedKey(prop, sub.name), st, nullable || sn, ctx, true);
-      });
-    }
+      return { ...base, mikroType: "string", tsType: "string", fieldName: c.column };
     case "array": {
-      // A root SCALAR collection (`tags: string[]`, `kinds: Status[]`) — the
-      // one shape mikroorm was genuinely behind drizzle on (M-T6.23,
-      // `#scalar-array`, drained here).  `X id[]` (pivot table) and `<VO>[]`
-      // (inline jsonb) are filtered out before `columnsOf` ever calls
-      // `fieldColumns` (see the ref-/value-collection filters there and in
-      // `tphSharedColumns`), so only a PRIMITIVE / ENUM element reaches this
-      // arm; anything else still falls through to the throw below.
-      //
-      // Mirrors drizzle's own native array column (`emit/schema.ts`,
-      // `case "array"`): the ELEMENT's own scalar mikro type plus MikroORM's
-      // `array: true` flag.  `MetadataDiscovery` wraps that in an
-      // element-typed `ArrayType` (so a `money[]`/`decimal[]` element still
-      // round-trips through the SAME string conversion its scalar twin uses
-      // — `projectFieldEntries` / `arrayElementHydrate`, shared with drizzle)
-      // and, on Postgres (native array support), resolves the column to
-      // `<element column type>[]` rather than the cross-platform
-      // comma-joined fallback a bare `type: "array"` gets on a non-native
-      // driver.
-      if (type.element.kind === "primitive" || type.element.kind === "enum") {
-        const elem =
-          type.element.kind === "enum"
-            ? // The shared hydrate hands a list column back uncast, as drizzle's
-              // enum array needs none, so the row carries the literal union.
-              {
-                mikro: "string",
-                ts: `(${enumUnion(type.element.name, ctx)})`,
-                columnType: undefined as string | undefined,
-              }
-            : primTypes(type.element.name);
-        return [
-          {
-            prop,
-            mikroType: elem.mikro,
-            tsType: `${elem.ts}[]`,
-            nullable,
-            primary: false,
-            columnType: elem.columnType ? `${elem.columnType}[]` : undefined,
-            array: true,
-          },
-        ];
+      // A list of scalars or enum values is a native array column, as drizzle's
+      // `.array()`: the ELEMENT's own scalar type plus `array: true`, so a
+      // `money[]` element takes the same string conversion as its scalar twin.
+      const { element } = type;
+      if (element.kind === "enum") {
+        // The shared hydrate hands a list column back uncast, as drizzle's enum
+        // array needs none, so the row carries the literal union.
+        const tsType = `(${enumUnion(element.name, ctx)})[]`;
+        return { ...base, mikroType: "string", tsType, array: true };
       }
-      throw new Error(`mikroorm: unsupported field kind 'array' on '${prop}' (validator gap)`);
+      if (element.kind === "primitive") {
+        const { mikro, ts, columnType } = primTypes(element);
+        return {
+          ...base,
+          mikroType: mikro,
+          tsType: `${ts}[]`,
+          columnType: columnType ? `${columnType}[]` : undefined,
+          array: true,
+        };
+      }
     }
-    default:
-      throw new Error(
-        `mikroorm: unsupported field kind '${type.kind}' on '${prop}' (validator gap)`,
-      );
   }
+  throw new Error(`mikroorm: a '${type.kind}' on '${c.prop}' is no column (validator gap)`);
 }
 
 /** Co-located provenance sidecar columns (provenance.md): a `<field>_provenance`
@@ -271,16 +255,20 @@ function columnsForType(
  *  drizzle `$type<ProvLineage>()` column. */
 
 function provColumnsOf(fields: readonly FieldIR[]): MikroColumn[] {
-  return fields
-    .filter((f) => f.provenanced)
-    .map((f) => ({
-      prop: tsProvSibling(f.name),
+  return fields.flatMap((f) => {
+    const lineage = lineageColumn(f);
+    if (!lineage) return [];
+    const prop = tsProvSibling(f.name);
+    return {
+      prop,
       mikroType: "json",
       tsType: `import("${NODE_MODULES.provenance}").ProvLineage`,
-      nullable: true,
+      nullable: lineage.nullable,
       primary: false,
       columnType: "jsonb",
-    }));
+      fieldName: givenColumn(prop, lineage.column),
+    };
+  });
 }
 
 /** A value-object collection field (`charges: Money[]`) is its `(parent_fk,
@@ -310,7 +298,7 @@ function valueCollectionSql(f: FieldIR, owner: string, ctx: EnrichedBoundedConte
   const inner = f.type.kind === "optional" ? f.type.inner : f.type;
   const vc = valueCollectionsFor({ name: owner, fields: [f] })[0]!;
   const el = (inner as Extract<TypeIR, { kind: "array" }>).element;
-  return `(SELECT COALESCE(jsonb_agg(${elementJsonSql(el, "", ctx)} ORDER BY __c.ordinal), '[]'::jsonb) FROM "${vc.childTable}" __c WHERE __c."${vc.parentFk}" = \${cols.id})`;
+  return `(SELECT COALESCE(jsonb_agg(${elementJsonSql(el, "", ctx, leafColumnsOf(el, ctx))} ORDER BY __c.ordinal), '[]'::jsonb) FROM "${vc.childTable}" __c WHERE __c."${vc.parentFk}" = \${cols.id})`;
 }
 
 /** A value-object collection a TPH base declares.  Each concrete keeps its own
@@ -332,23 +320,37 @@ function tphBaseValueCollectionColumn(
   };
 }
 
-/** One child row (`__c`) as the document-shape json of value-object type `t`;
- *  `prefix` is the field chain its leaf columns are named under. */
-function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR): string {
+/** The columns of a list's child table by the key of their value. */
+function leafColumnsOf(
+  element: TypeIR,
+  ctx: EnrichedBoundedContextIR,
+): ReadonlyMap<string, string> {
+  if (element.kind !== "valueobject") return new Map();
+  return new Map(elementColumns(element.name, ctx).map((c) => [c.prop, c.column]));
+}
+
+/** One child row (`__c`) as the document-shape json of value-object type `t`,
+ *  whose leaves are in `columns`; `prefix` is the field chain down to `t`. */
+function elementJsonSql(
+  t: TypeIR,
+  prefix: string,
+  ctx: EnrichedBoundedContextIR,
+  columns: ReadonlyMap<string, string>,
+): string {
   const vo = t.kind === "valueobject" ? findValueObjectInScope(ctx, t.name) : undefined;
   if (!vo) return "NULL";
   const pairs = vo.fields.map((vf) => {
     const name = prefix ? nestedKey(prefix, vf.name) : vf.name;
     const inner = vf.type.kind === "optional" ? vf.type.inner : vf.type;
     if (inner.kind === "valueobject" && findValueObjectInScope(ctx, inner.name)) {
-      const nested = elementJsonSql(inner, name, ctx);
+      const nested = elementJsonSql(inner, name, ctx, columns);
       if (!(vf.optional || vf.type.kind === "optional")) return `'${vf.name}', ${nested}`;
       const absent = absenceProbe(name, inner, ctx)
         .map((l) => `__c."${l.column}" IS NULL`)
         .join(" AND ");
       return `'${vf.name}', CASE WHEN ${absent} THEN NULL ELSE ${nested} END`;
     }
-    const col = `__c."${columnOf({ name, type: vf.type })}"`;
+    const col = `__c."${columns.get(name)}"`;
     const money = inner.kind === "primitive" && inner.name === "money";
     return `'${vf.name}', ${money ? `${col}::text` : col}`;
   });
@@ -361,12 +363,13 @@ function elementJsonSql(t: TypeIR, prefix: string, ctx: EnrichedBoundedContextIR
 function renderValueCollectionRowEntities(
   owner: { name: string; fields: readonly FieldIR[] },
   ctx: EnrichedBoundedContextIR,
+  tenant: readonly MikroColumn[],
 ): { block: string; schemaName: string }[] {
   return valueCollectionsFor(owner).map((vc) => {
     const cls = valueCollectionRowClassOf(vc);
     const schemaName = `${cls}Schema`;
-    const leaves = voLeaves("", { kind: "valueobject", name: vc.voName }, ctx);
     const cols: MikroColumn[] = [
+      ...tenant,
       {
         prop: "parentId",
         mikroType: "string",
@@ -376,16 +379,9 @@ function renderValueCollectionRowEntities(
         fieldName: vc.parentFk,
       },
       { prop: "ordinal", mikroType: "integer", tsType: "number", nullable: false, primary: true },
-      ...leaves.flatMap((l) =>
-        fieldColumns(
-          {
-            name: l.prop,
-            type: l.nullable ? { kind: "optional", inner: l.type } : l.type,
-            optional: l.nullable,
-          },
-          ctx,
-        ),
-      ),
+      // The row is written, and read only by the owner's formula: no value object
+      // is hydrated from it, so its enums need no literal type.
+      ...elementColumns(vc.voName, ctx).map((c) => mikroColumn({ ...c, path: [] }, ctx)),
     ];
     return {
       schemaName,
@@ -413,7 +409,14 @@ export function valueCollectionRowClassOf(vc: { tableConst: string }): string {
   return `${upperFirst(vc.tableConst)}Row`;
 }
 
-function columnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
+/** The Row columns of an aggregate's root, `X id[]` lists left out.  `listOf` is
+ *  where a list of value objects is read from: its child table, unless the row
+ *  holds it. */
+function columnsOf(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  listOf = (f: FieldIR): MikroColumn[] => [valueCollectionColumn(f, agg.name, ctx)],
+): MikroColumn[] {
   const id: MikroColumn = {
     prop: "id",
     mikroType: "string",
@@ -421,17 +424,10 @@ function columnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): Mik
     nullable: false,
     primary: true,
   };
-  // `Id[]` reference collections persist as pivot tables (join-Row entities),
-  // not columns on the aggregate row — skip them here.  Value-object collections
-  // (`<VO>[]`) fold onto one inline jsonb column each (see valueCollectionColumn).
-  const scalarFields = agg.fields.filter(
-    (f) => !isRefCollectionType(f.type) && !isValueCollectionType(f.type),
-  );
-  const valueCollFields = agg.fields.filter((f) => isValueCollectionType(f.type));
   return [
     id,
-    ...scalarFields.flatMap((f) => fieldColumns(f, ctx)),
-    ...valueCollFields.map((f) => valueCollectionColumn(f, agg.name, ctx)),
+    ...agg.fields.flatMap((f) => fieldColumns(f, ctx)),
+    ...agg.fields.filter((f) => isValueCollectionType(f.type)).flatMap(listOf),
     ...provColumnsOf(agg.fields),
   ];
 }
@@ -498,9 +494,22 @@ function tphConcreteColumns(
   return cols;
 }
 
+/** A key column of a pivot row. */
+const keyColumn = (prop: string, column: string): MikroColumn => ({
+  prop,
+  mikroType: "string",
+  tsType: "string",
+  nullable: false,
+  primary: true,
+  fieldName: givenColumn(prop, column),
+});
+
 /** Render one pivot Row entity class + EntitySchema for an association. */
 
-function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName: string } {
+function renderJoinRowEntity(
+  assoc: AssociationIR,
+  tenant: readonly MikroColumn[],
+): { block: string; schemaName: string } {
   const cls = joinRowClassOf(assoc);
   const schemaName = `${cls}Schema`;
   const ownerProp = joinColumnName(assoc.ownerFk);
@@ -509,6 +518,7 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
     schemaName,
     block: lines(
       `export class ${cls} {`,
+      ...tenant.map(classFieldLine),
       `  ${ownerProp}!: string;`,
       `  ${targetProp}!: string;`,
       `}`,
@@ -517,11 +527,11 @@ function renderJoinRowEntity(assoc: AssociationIR): { block: string; schemaName:
       `  class: ${cls},`,
       `  tableName: "${assoc.joinTable}",`,
       `  properties: {`,
-      // Composite PK over (owner, target) — the whole row IS the set membership
-      // (no payload); the default underscore naming maps `${ownerProp}` → the
-      // `${assoc.ownerFk}` column, matching the drizzle join table.
-      `    ${ownerProp}: { type: "string", primary: true },`,
-      `    ${targetProp}: { type: "string", primary: true },`,
+      ...tenant.map(mikroPropertyLine),
+      // Composite PK over (owner, target): the whole row IS the set membership
+      // (no payload).
+      mikroPropertyLine(keyColumn(ownerProp, assoc.ownerFk)),
+      mikroPropertyLine(keyColumn(targetProp, assoc.targetFk)),
       `  },`,
       `});`,
       "",
@@ -550,7 +560,7 @@ function mikroPropertyLine(c: MikroColumn): string {
   }
   if (c.jsonArray) {
     const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: ${mikroCoreType("Platform")}): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
-    return `    ${c.prop}: { type: new (class extends ${mikroCore("Type")}<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""} },`;
+    return `    ${c.prop}: { type: new (class extends ${mikroCore("Type")}<${c.tsType} | null, string | null> { override getColumnType(): string { return "jsonb[]"; } ${write} })()${c.nullable ? ", nullable: true" : ""}${c.fieldName ? `, fieldName: "${c.fieldName}"` : ""} },`;
   }
   if (c.readAs !== undefined) {
     const column = `override getColumnType(): string { return "${c.mikroType}"; }`;
@@ -630,11 +640,13 @@ function renderPartRowEntity(
   ctx: EnrichedBoundedContextIR,
   /** The entity whose row the part's FK references (`directParentName`). */
   parentName: string,
+  tenant: readonly MikroColumn[],
 ): { block: string; schemaName: string } {
   const cls = partRowClassOf(part.name);
   const schemaName = `${cls}Schema`;
   const cols: MikroColumn[] = [
     { prop: "id", mikroType: "string", tsType: "string", nullable: false, primary: true },
+    ...tenant,
     {
       prop: "parentId",
       mikroType: "string",
@@ -678,9 +690,12 @@ function renderPartRowEntity(
  *  version)` — one opaque jsonb blob + a concurrency counter.  Mirrors the
  *  drizzle `emitDocumentTable`; no per-field / containment / pivot columns. */
 
-function documentColumnsOf(): MikroColumn[] {
+function documentColumnsOf(agg: EnrichedAggregateIR): MikroColumn[] {
+  const tenant = tenantField(agg);
   return [
     { prop: "id", mikroType: "string", tsType: "string", nullable: false, primary: true },
+    // The row's tenant stands beside the document, where SQL compares it.
+    ...(tenant ? [{ ...TENANT(tenant.name), fieldName: columnOf(tenant) }] : []),
     {
       prop: "data",
       mikroType: "json",
@@ -706,27 +721,13 @@ function documentColumnsOf(): MikroColumn[] {
  *  `<Part>Doc`).  Mirrors the drizzle `emitEmbeddedTable`. */
 
 function embeddedColumnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
-  // A value-object collection has no child table under this shape: its elements
-  // are one `jsonb[]` column on the root.
-  const cols = columnsOf(agg, ctx).map((c): MikroColumn => {
-    if (c.formula === undefined) return c;
-    const optional = agg.fields.some((f) => f.name === c.prop && f.optional);
-    return { ...c, formula: undefined, jsonArray: true, nullable: optional };
-  });
-  // `Id[]` reference collections fold onto the root as a jsonb id-string array
-  // (the embedded analogue of the relational pivot table) — `columnsOf` skips
-  // them, so add them here, keeping the field's declared nullability.
-  for (const f of agg.fields) {
-    if (!isRefCollectionType(f.type)) continue;
-    cols.push({
-      prop: f.name,
-      mikroType: "json",
-      tsType: "string[]",
-      nullable: f.optional ?? false,
-      primary: false,
-      columnType: "jsonb",
-    });
-  }
+  // The shape has no join and no child tables, so a list is a column of the root.
+  const cols = [
+    ...columnsOf(agg, ctx, (f) => fieldColumns(f, ctx, "row")),
+    ...agg.fields
+      .filter((f) => isRefCollectionType(f.type))
+      .flatMap((f) => fieldColumns(f, ctx, "row")),
+  ];
   for (const c of agg.contains) {
     cols.push({
       prop: c.name,
@@ -735,6 +736,7 @@ function embeddedColumnsOf(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
       nullable: c.optional ?? false,
       primary: false,
       columnType: "jsonb",
+      fieldName: givenColumn(c.name, valueColumn(c.name)),
     });
   }
   return cols;
@@ -793,6 +795,16 @@ const TEXT = (prop: string, opts: { primary?: boolean; nullable?: boolean } = {}
   nullable: opts.nullable ?? false,
   primary: opts.primary ?? false,
 });
+
+/** A `tenant_id` column the runtime writes: the registry's id. */
+const TENANT = (
+  prop: string,
+  opts: { primary?: boolean; nullable?: boolean } = {},
+): MikroColumn => ({ ...TEXT(prop, opts), mikroType: "uuid" });
+
+/** The tenant column of the rows below `agg`'s root (`rowTenantField`). */
+const childTenantColumns = (agg: AggregateIR): readonly MikroColumn[] =>
+  rowTenantField(agg) ? [TENANT(RUNTIME_ROW_TENANT)] : [];
 
 const TIMESTAMPTZ = (prop: string, opts: { nullable?: boolean } = {}): MikroColumn => ({
   prop,
@@ -860,19 +872,24 @@ function timerClaimRowEntity(tables: SystemTables): { block: string; schemaName:
   );
 }
 
+/** A nullable delivery column (`DELIVERY_COLUMNS`) as a Row property. */
+function deliveryColumn({ name, type }: DeliveryColumn): MikroColumn {
+  const prop = camelizeSnake(name);
+  if (name === TENANT_COLUMN) return TENANT(prop, { nullable: true });
+  if (type === "json") return JSONB(prop, true);
+  return (type === "datetime" ? TIMESTAMPTZ : TEXT)(prop, { nullable: true });
+}
+
 /** Transactional outbox Row (`_outbox`) — the MikroORM edition of the
  *  drizzle `outbox` pgTable (docs/channels.md).  The table
  *  comes from the shared migration chain; the mapping differs from drizzle's
  *  on two properties, because the capture site writes them:
  *    - `id` is a TEXT pk the capture site fills with `randomUUID()`, not a
  *      `uuid DEFAULT gen_random_uuid()` — every other id in the mikro model is
- *      an application-generated text id, and a DB-side default would have to be
- *      threaded as `defaultRaw` purely to be immediately overwritten.
+ *      an application-generated text id.
  *    - `occurredAt` / `attempts` are written by the capture site too, so they
- *      need no DDL default (the drizzle table has `defaultNow()` / `default(0)`
- *      because its INSERT omits them).
- *  `dispatchedAt` and `deadAt` both NULL mark the pending rows the relay drains,
- *  exactly as on drizzle. */
+ *      need no DDL default.
+ *  `position` is left out: the database counts it, and the pick alone reads it. */
 
 function outboxRowEntity(tables: SystemTables): { block: string; schemaName: string } {
   return renderRecordRowEntity(
@@ -886,7 +903,7 @@ function outboxRowEntity(tables: SystemTables): { block: string; schemaName: str
       TIMESTAMPTZ("dispatchedAt", { nullable: true }),
       INT("attempts"),
       TIMESTAMPTZ("deadAt", { nullable: true }),
-      TEXT("lastError", { nullable: true }),
+      ...DELIVERY_COLUMNS.filter((c) => c.nullable).map(deliveryColumn),
     ],
     tables.schema,
   );
@@ -915,7 +932,10 @@ function builtinRowEntity(
     json: "json",
   };
   const fields = descriptor.fields.map((f): MikroColumn => {
-    const scalar = mikroScalar(scalars[f.type as keyof typeof scalars]);
+    const scalar = mikroScalar({
+      kind: "primitive",
+      name: scalars[f.type as keyof typeof scalars],
+    });
     return {
       prop: f.name,
       mikroType: f.hiddenKeys ? "jsonb" : scalar.mikro,
@@ -931,11 +951,7 @@ function builtinRowEntity(
     .flatMap((op) => (op.effect.kind === "update" ? Object.keys(op.effect.set) : []))
     .filter((column) => !mapped.has(column))
     .map((column): MikroColumn => {
-      const { type } = DELIVERY_COLUMNS.find((c) => c.name === column)!;
-      const prop = camelizeSnake(column);
-      return type === "datetime"
-        ? TIMESTAMPTZ(prop, { nullable: true })
-        : TEXT(prop, { nullable: true });
+      return deliveryColumn(DELIVERY_COLUMNS.find((c) => c.name === column)!);
     });
   return renderRecordRowEntity(
     heldRowClassOf(agg, holder),
@@ -943,7 +959,7 @@ function builtinRowEntity(
     [
       TEXT("id", { primary: true }),
       ...(tenantField(agg)
-        ? [{ ...TEXT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
+        ? [{ ...TENANT(tenantFieldName(agg)), fieldName: store.tenantColumn }]
         : []),
       ...fields,
       ...effectColumns,
@@ -1005,7 +1021,7 @@ function provenanceRecordEntity(pgSchema: string | undefined): {
       TEXT("scopeId", { nullable: true }),
       TEXT("actorId", { nullable: true }),
       TEXT("parentId", { nullable: true }),
-      TEXT(RUNTIME_ROW_TENANT, { nullable: true }),
+      TENANT(RUNTIME_ROW_TENANT, { nullable: true }),
     ],
     pgSchema,
   );
@@ -1021,33 +1037,27 @@ export const mikroWorkflowRowClass = (wf: WorkflowIR): string => `${upperFirst(w
  *  string PK (an id column), every other declared saga state field maps through
  *  the shared `fieldColumns` — mirroring the drizzle `emitWorkflowStateTable`. */
 
-/** A state row's (workflow / projection) columns for one non-key field.  A
- *  reference collection is one jsonb id-string array column — the shared
- *  migration's `JSONB` (a state row has no pivot table); everything else
- *  maps through the shared `fieldColumns`. */
-function stateFieldColumns(f: FieldIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
-  if (!isRefCollectionType(f.type)) return fieldColumns(f, ctx);
-  return [
-    {
-      prop: f.name,
-      mikroType: "json",
-      tsType: "string[]",
-      nullable: f.optional ?? false,
-      primary: false,
-      columnType: "jsonb",
-    },
-  ];
-}
-
 function workflowStateColumns(wf: WorkflowIR, ctx: EnrichedBoundedContextIR): MikroColumn[] {
   const corr = wf.correlationField;
   const cols: MikroColumn[] = (wf.stateFields ?? []).flatMap((f) =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
-      : stateFieldColumns(f, ctx),
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
+      : fieldColumns(f, ctx, "state"),
   );
-  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).
-  if (wf.instanceTenancy) cols.unshift({ ...TEXT(RUNTIME_ROW_TENANT), primary: true });
+  // The instance's tenant, which leads its key (`workflowInstanceRowScope`).  The ORM
+  // wants a primary key and the table has none, since an instance may have no tenant:
+  // the store writes the row by both columns itself.
+  if (wf.instanceTenancy)
+    cols.unshift(TENANT(RUNTIME_ROW_TENANT, { nullable: true, primary: true }));
   return cols;
 }
 
@@ -1068,14 +1078,23 @@ function projectionStateColumns(proj: ProjectionIR, ctx: EnrichedBoundedContextI
   const corr = proj.correlationField;
   const cols = proj.stateFields.flatMap((f): MikroColumn[] =>
     f.name === corr
-      ? [{ prop: f.name, mikroType: "string", tsType: "string", nullable: false, primary: true }]
-      : stateFieldColumns(f, ctx).map((c) => ({ ...c, nullable: true })),
+      ? [
+          {
+            prop: f.name,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: true,
+            fieldName: columnOf(f),
+          },
+        ]
+      : fieldColumns(f, ctx, "state").map((c) => ({ ...c, nullable: true })),
   );
   // A tenant-scoped fold (`fold-tenancy.ts`): the row carries the tenant
   // columns and is keyed by `(tenantId, <key>)` — a composite primary key.
   const tenancy = foldTenancyFor(proj);
   if (tenancy) {
-    for (const m of tenancy.metadata) cols.push(TEXT(m.field, { primary: true }));
+    for (const m of tenancy.metadata) cols.push(TENANT(m.field, { primary: true }));
   }
   return cols;
 }
@@ -1189,6 +1208,7 @@ export function renderMikroEntities(
           part,
           ctx,
           directParentName(agg, part.name, owner),
+          childTenantColumns(agg),
         );
         schemaNames.push(partSchema);
         blocks.push(block);
@@ -1196,7 +1216,11 @@ export function renderMikroEntities(
       // …and its value-object collections, inherited ones included, keep their
       // child tables, FK'd to the shared base row like the parts.
       for (const owned of [agg, ...(agg.parts ?? [])]) {
-        for (const { block, schemaName: s } of renderValueCollectionRowEntities(owned, ctx)) {
+        for (const { block, schemaName: s } of renderValueCollectionRowEntities(
+          owned,
+          ctx,
+          childTenantColumns(agg),
+        )) {
           schemaNames.push(s);
           blocks.push(block);
         }
@@ -1218,7 +1242,7 @@ export function renderMikroEntities(
     const cols = tph
       ? tphRootColumns(agg, ctx, discriminated)
       : document
-        ? documentColumnsOf()
+        ? documentColumnsOf(agg)
         : embedded
           ? embeddedColumnsOf(agg, ctx)
           : columnsOf(agg, ctx);
@@ -1314,7 +1338,10 @@ export function renderMikroEntities(
     // jsonb column, see `embeddedColumnsOf`) they ride inline — no pivot table.
     if (!document && !embedded)
       for (const assoc of agg.associations ?? []) {
-        const { block, schemaName: joinSchema } = renderJoinRowEntity(assoc);
+        const { block, schemaName: joinSchema } = renderJoinRowEntity(
+          assoc,
+          childTenantColumns(agg),
+        );
         schemaNames.push(joinSchema);
         blocks.push(block);
       }
@@ -1328,6 +1355,7 @@ export function renderMikroEntities(
           part,
           ctx,
           directParentName(agg, part.name, agg.name),
+          childTenantColumns(agg),
         );
         schemaNames.push(partSchema);
         blocks.push(block);
@@ -1335,7 +1363,11 @@ export function renderMikroEntities(
       // Value-object collections: one child table each, on the root and on
       // every part.
       for (const owned of [agg, ...(agg.parts ?? [])]) {
-        for (const { block, schemaName: s } of renderValueCollectionRowEntities(owned, ctx)) {
+        for (const { block, schemaName: s } of renderValueCollectionRowEntities(
+          owned,
+          ctx,
+          childTenantColumns(agg),
+        )) {
           schemaNames.push(s);
           blocks.push(block);
         }
@@ -1345,11 +1377,16 @@ export function renderMikroEntities(
   for (const owner of eventLogOwners) {
     const cls = eventRowClassOf(owner);
     const schemaName = `${cls}Schema`;
-    // An `eventSourced` workflow's stream carries its instance's tenant
-    // (`workflowInstanceRowScope`).
-    const tenant = (ctx.workflows ?? []).some(
-      (wf) => wf.eventSourced && wf.instanceTenancy && streamOwner(wf.name) === owner,
+    // The tenant of a stream that has one.  A project's contexts are merged here, so
+    // the class is asked for this log's own streams.
+    const tenancy = eventLogTenantClass(
+      {
+        aggregates: aggs.filter((a) => streamOwner(a.name) === owner),
+        workflows: (ctx.workflows ?? []).filter((w) => streamOwner(w.name) === owner),
+      },
+      { tenancy: undefined },
     );
+    const tenant = tenancy === "none" ? undefined : eventLogTenantMetadata(ctx)[0]!;
     schemaNames.push(schemaName);
     blocks.push(
       lines(
@@ -1371,7 +1408,9 @@ export function renderMikroEntities(
         "  type!: string;",
         "  data!: unknown;",
         "  occurredAt!: Date;",
-        ...(tenant ? eventLogTenantMetadata(ctx).map((m) => `  ${m.field}?: string | null;`) : []),
+        ...(tenant
+          ? [`  ${tenant.field}${tenancy === "tenant" ? "!: string" : "?: string | null"};`]
+          : []),
         "}",
         "",
         `export const ${schemaName} = new ${mikroCore("EntitySchema")}<${cls}>({`,
@@ -1392,9 +1431,9 @@ export function renderMikroEntities(
         '    data: { type: "json", columnType: "jsonb" },',
         '    occurredAt: { type: "Date", columnType: "timestamptz" },',
         ...(tenant
-          ? eventLogTenantMetadata(ctx).map(
-              (m) => `    ${m.field}: { type: "string", nullable: true },`,
-            )
+          ? [
+              `    ${tenant.field}: { type: "uuid"${tenancy === "tenant" ? "" : ", nullable: true"} },`,
+            ]
           : []),
         "  },",
         "});",

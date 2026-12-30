@@ -21,9 +21,10 @@ import {
 } from "../../../ir/plan/cross-org-emit.js";
 import {
   ambiguousNames,
+  consumerDestinations,
   deliveryRows,
-  deployableStoredNames,
   listenerRows,
+  storedNames,
 } from "../../../ir/plan/delivery.js";
 import { keepsIdempotencyStore } from "../../../ir/plan/effect-key.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -69,7 +70,9 @@ import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import type { FieldRejectionReason } from "../../../ir/util/wire-policy.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
+import { MAX_PRECISION, MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
 import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
@@ -89,7 +92,6 @@ import type { EmitCtx, StyleAdapter } from "../../../generator/_adapters/index.j
 import { ref, spellMarkers } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
-import { numericEncode } from "../../../generator/_numeric/target.js";
 import { BOOT_DB_RETRY } from "../../../generator/_obs/boot-db-retry.js";
 import { renderHonoBaseLogCall } from "../../../generator/_obs/render-hono.js";
 import { searchPathSchemas } from "../../../generator/_persistence/search-path.js";
@@ -105,11 +107,7 @@ import {
   buildMikroBaseReaderFile,
   buildTpcBaseReaderFile,
 } from "../../../generator/typescript/base-reader-builder.js";
-import {
-  TS_MONEY_GRAMMAR,
-  tsMoneyColumnLabel,
-  tsMoneyIntegerDigits,
-} from "../../../generator/typescript/codec-spelling.js";
+import { TS_MONEY_GRAMMAR } from "../../../generator/typescript/codec-spelling.js";
 import { addTsExtensionsForNodeDebug } from "../../../generator/typescript/debug-imports.js";
 import {
   renderAuditHistoryModule,
@@ -195,7 +193,8 @@ import {
   renderIntegers,
   renderStoredNumbers,
   storedNumberFunctions,
-  TS_NUMERIC,
+  tsDigits,
+  tsExact,
 } from "../../../generator/typescript/numeric-codec.js";
 import { renderReadRecorder } from "../../../generator/typescript/read-record.js";
 import {
@@ -403,6 +402,7 @@ import {
   renderPurgeTenantJob,
 } from "./ops-jobs-builder.js";
 import { renderEveryTenant, renderOrgsStore } from "./orgs-store-builder.js";
+import { renderOutboxStore } from "./outbox-store-builder.js";
 import { renderPartnersStore } from "./partners-store-builder.js";
 import { buildProjectionsFile } from "./projection-builder.js";
 import { buildQueryProjectionsFile } from "./projection-query-routes-builder.js";
@@ -416,6 +416,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
+import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
   type SentRecord,
@@ -821,14 +822,21 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 ${valueObjectInvariants || domainFloorCodes ? domainFloorProblemTs(valueObjectInvariants, domainFloorCodes) : ""}
+const UUID = ${UUID_WIRE_REGEX_LITERAL};
+
+/** An id that comes from outside, in the lower case every stored id has, so that two
+ *  spellings of one id are one text; null for a text that is none. */
+export const readUuid = (text: string): string | null => (UUID.test(text) ? text.toLowerCase() : null);
+
 /** An id on the wire: 32 hex digits in the dashed uuid layout, checked here so
- *  that a malformed id never reaches the database driver.
+ *  that a malformed id never reaches the database driver, and read as \`readUuid\` does.
  *
  *  Unlike \`z.string().uuid()\` it accepts any version and variant digits, as
  *  Postgres does: an unknown but well-formed id answers 404, not 422. */
 export const UuidString = z
   .string()
-  .regex(${UUID_WIRE_REGEX_LITERAL}, ${JSON.stringify(fieldFixedMessage("malformed-id"))})
+  .regex(UUID, ${JSON.stringify(fieldFixedMessage("malformed-id"))})
+  .toLowerCase()
   .openapi({ format: "uuid" });
 
 /** An RFC 7807 problem body.  \`code\` is the catalog key a client localizes the
@@ -1523,7 +1531,7 @@ export function generateTypeScriptForContexts(
   out.set(NODE_FILES.probeWires, kitFile("node", NODE_FILES.probeWires));
   if (emitProvenance) out.set(NODE_FILES.provenance, PROVENANCE_TS);
   // Per-aggregate dataSource lookup — feeds `pgSchema(...)` /
-  // `<schema>.table(...)` / `tablePrefix` routing in `renderSchema`.
+  // `<schema>.table(...)` routing in `renderSchema`.
   // Returns `undefined` for systems without a matching binding, which
   // falls back to the existing plain `pgTable(...)` shape.
   const resolveDataSource = (agg: import("../../../ir/types/loom-ir.js").AggregateIR) => {
@@ -1613,8 +1621,6 @@ export function generateTypeScriptForContexts(
         0,
     ) ||
     (!!system && keepsIdempotencyStore(system.deployable, system.sys));
-  /** A request or a delivery may leave a write that survives its rollback. */
-  const settles = contexts.some(recordsOverrides);
   /** The name of the context declaring the item `name` of a kind. */
   const owningContextOf = (
     items: (c: (typeof contexts)[number]) => readonly { name: string }[],
@@ -1622,17 +1628,15 @@ export function generateTypeScriptForContexts(
   ): string | undefined => contexts.find((c) => items(c).some((i) => i.name === name))?.name;
   // The rows each durable event's commit writes (`deliveryRows`), by event —
   // the outbox capture, the relay and each listener's destination guard read
-  // this one table.  Drizzle only: the mikroorm relay delivers per event.
+  // this one table.
   const delivery = new Map(
-    usingMikro
-      ? []
-      : [...chPlan.outboxEvents].map(
-          (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
-        ),
+    [...chPlan.outboxEvents].map(
+      (ev) => [ev, deliveryRows(chPlan, contexts, system.sys, ev)] as const,
+    ),
   );
   // Plus the listener rows the broker consumer writes: the listeners' guards
   // and the outbox module read the one table.
-  for (const ev of usingMikro ? [] : chPlan.queuedFromBroker) {
+  for (const ev of chPlan.queuedFromBroker) {
     delivery.set(ev, [
       ...(delivery.get(ev) ?? []),
       ...listenerRows(chPlan, contexts, system.sys, ev),
@@ -1641,6 +1645,7 @@ export function generateTypeScriptForContexts(
   // Some hosted event is durable (a hosted channel carries it, or a listener
   // consumes it): the deployable maps the outbox table.
   const durableEvents = chPlan.hostedDurable.size > 0;
+  const stored = storedNames([...delivery.values()].flat(), contexts);
   const mikroShapeOf = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -1824,7 +1829,6 @@ export function generateTypeScriptForContexts(
     // no-sourcemap run pays no per-statement bookkeeping cost.
     const workflowFiles = buildWorkflowsFile(
       merged,
-      systemTables,
       sourcemap !== undefined,
       resolveStreamContext,
       usingMikro,
@@ -1838,8 +1842,6 @@ export function generateTypeScriptForContexts(
       workflowStarts,
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
-      settles,
-      chPlan.queuedFromBroker,
     );
     out.set(NODE_FILES.workflows, workflowFiles.host);
     for (const bodies of workflowFiles.bodies) {
@@ -1873,10 +1875,6 @@ export function generateTypeScriptForContexts(
         NODE_FILES.workflowWires,
         `// Auto-generated.  Do not edit by hand.\n${wires.join("\n\n")}\n`,
       );
-    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
-    if (workflowFiles.host.includes("export function startOutboxRelay(")) {
-      out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
-    }
   }
   // A store module, and the vocabulary it is opened with once per project.
   const writeStore = (path: string, text: string): void => {
@@ -1912,6 +1910,31 @@ export function generateTypeScriptForContexts(
       })),
   });
   if (workflowStore) writeStore(NODE_FILES.workflowStore, workflowStore);
+  if (chPlan.hasOutbox) {
+    out.set(
+      NODE_FILES.outbox,
+      renderOutbox({
+        durable: chPlan.hostedDurable,
+        carriesOrigin: authRequired,
+        delivery,
+        contexts: [merged],
+        sys: system.sys,
+        queued: chPlan.queuedFromBroker,
+      }),
+    );
+    writeStore(
+      NODE_FILES.outboxStore,
+      renderOutboxStore({
+        usingMikro,
+        tables: systemTables,
+        pinned: relayIsolations(delivery, [merged], system.sys).size > 0,
+        together: consumerDestinations(delivery),
+        stored,
+      }),
+    );
+    // The relay's schedule ships as kit source (`kit/node/platform/outbox`).
+    out.set(outboxFile("relay-loop"), kitFile("node", outboxFile("relay-loop")));
+  }
   if (merged.projections.some(isMaterializedProjection)) {
     const noticed = new Set(readModelNotices(merged, system.sys).map((p) => p.name));
     writeStore(
@@ -2138,7 +2161,6 @@ export function generateTypeScriptForContexts(
         : {}),
       ...(membershipSeats ? { testMembers: true } : {}),
       byIdCache: byIdCacheModule !== null,
-      settledWrites: settles,
       authRequired,
       cookieSession: authRequired,
       ...(authRequired && tenantSourceOf(system.sys, system.deployable)?.kind === "path"
@@ -2286,6 +2308,7 @@ export function generateTypeScriptForContexts(
         asked: askedRegistry,
         admission,
         listsTenants,
+        database: admission && registryDatabase,
       }),
     );
   }
@@ -2885,13 +2908,10 @@ export function generateTypeScriptForContexts(
       c,
       usingMikro,
       actorHosts,
-      registry !== undefined && recordsOverrides(c)
-        ? { registry, database: databaseOfContext(c.name) }
-        : undefined,
+      recordsOverrides(c) ? registry : undefined,
     );
     if (text !== undefined) writeStore(contextFiles(c.name).historyStore, text);
   }
-  if (settles) out.set(NODE_FILES.settledWrites, kitFile("node", NODE_FILES.settledWrites));
   const recordsReads = contexts.some(hasReadObservers);
   if (recordsReads) out.set(NODE_FILES.recordingReads, kitFile("node", NODE_FILES.recordingReads));
   // The command frame and caller copy an observer or an `override` entry reads
@@ -2942,11 +2962,8 @@ export function generateTypeScriptForContexts(
     const histories = passHistories(chainPasses(system.sys, system.migrations ?? []));
     const all = databasesOf(system.sys, system.deployable);
     const aged = agedTables(histories);
-    // MikroORM keeps one outbox row per event and no tenant on it.
-    const untenanted = !usingMikro && system.sys.tenancy !== undefined && durableEvents;
-    const ambiguous = ambiguousNames(
-      deployableStoredNames(delivery, chPlan.hostedDurable, usingMikro, contexts),
-    );
+    const untenanted = system.sys.tenancy !== undefined && durableEvents;
+    const ambiguous = ambiguousNames(stored);
     const parked =
       untenanted || ambiguous.length > 0
         ? { table: systemTables.ref("outbox"), untenanted, ambiguous }
@@ -3182,7 +3199,7 @@ export function generateTypeScriptForContexts(
         orglessEventNames(system.sys, merged.events),
         chPlan?.outboxEvents,
         chPlan.streamedFromBroker,
-        usingMikro ? undefined : chPlan.queuedFromBroker,
+        chPlan.queuedFromBroker,
         merged,
         rabbitConsumerQueues(system.sys),
       ),
@@ -3239,7 +3256,14 @@ export function generateTypeScriptForContexts(
       authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
     out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
   }
-  const importsMoneySchema = [...out.values()].some((c) => c.includes("import { moneySchema }"));
+  const wireSchemas = new Set(
+    [...out.values()].flatMap((c) => [
+      ...(/import \{([^}]*)\} from "[^"]*\/schemas"/.exec(c)?.[1]?.match(/\w+/g) ?? []),
+    ]),
+  );
+  const importsMoneySchema = ["moneySchema", "exactDecimal", "exactNumber", "exactMember"].some(
+    (n) => wireSchemas.has(n),
+  );
   const projectImportsDecimalJs =
     projectUsesMoney ||
     importsMoneySchema ||
@@ -3272,7 +3296,14 @@ export function generateTypeScriptForContexts(
   // the project uses money so non-money projects' tsc surface stays
   // identical.
   if (projectUsesMoney || importsMoneySchema) {
-    out.set(NODE_FILES.libSchemas, LIB_SCHEMAS_MONEY_TS);
+    out.set(
+      NODE_FILES.libSchemas,
+      renderLibSchemas({
+        text: wireSchemas.has("exactDecimal"),
+        number: wireSchemas.has("exactNumber") || wireSchemas.has("exactMember"),
+        member: wireSchemas.has("exactMember"),
+      }),
+    );
   }
   out.set("tsconfig.json", projectTsconfigJson(!!sourcemap));
   out.set("tsup.config.ts", renderTsupConfig(jobEntries(jobs).map((j) => j.file)));
@@ -3303,7 +3334,7 @@ export function generateTypeScriptForContexts(
     // reactor or fold consumes (in any hosted context), or a wired binding
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
-    queuesConsumed: !usingMikro && chPlan.queuedFromBroker.size > 0,
+    queuesConsumed: chPlan.queuedFromBroker.size > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
     sendResultPurge,
@@ -3605,58 +3636,86 @@ export default defineConfig({
 
 // Shared primitive-schema helpers — emitted to `lib/schemas.ts` when
 // the project uses money.  Single canonical wire-shape for the
-// money primitive: parses a decimal-formatted string, surfaces parse
-// failures as typed Zod issues (so bad input becomes a typed 400, not
-// an uncaught throw → 500), and exposes the parsed `Decimal`
-// instance to route handlers.  Routes reference `moneySchema` rather
-// than redeclaring the chain at every field site.
-export const LIB_SCHEMAS_MONEY_TS = `// Auto-generated.  Do not edit by hand.
-import Decimal from "decimal.js";
-import { z } from "@hono/zod-openapi";
-
-/**
- * Wire schema for the \`money\` primitive.
- *
- * Inbound JSON: a decimal-formatted string (\`"123.4500"\`).  Parses
- * to a \`decimal.js\` Decimal instance.  Format violations and parse
- * failures both surface as typed Zod issues — invalid input becomes
- * a 400 with the field name attached, not an uncaught throw.
- */
-export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) => {
-  if (!${TS_MONEY_GRAMMAR}.test(s)) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-grammar")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-grammar"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-  // RANGE, not format: the grammar above already passed, and what is left is a
-  // magnitude question the COLUMN answers.  Without this a 40-digit price is a
-  // well-formed decimal string every parser accepts, so it reached
-  // ${tsMoneyColumnLabel()} and the DATABASE refused it
-  // — a 500 for a client fault.  Counted on the digits
-  // rather than computed, so a value too large to hold is never constructed.
-  if (s.replace(/^-/, "").split(".")[0]!.replace(/^0+(?=\\d)/, "").length > ${tsMoneyIntegerDigits()}) {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-range")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-range"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-  try {
-    return ${numericEncode(TS_NUMERIC, "money", "find-param", "s")};
-  } catch {
-    ctx.addIssue({
-      code: z.ZodIssueCode.custom,
-      message: \`${fieldValuePrefix("money-grammar")}: \${JSON.stringify(s)}\`,
-      params: { ${TS_RUNTIME.issueCode}: ${JSON.stringify(fieldCode("money-grammar"))}, ${TS_RUNTIME.issueValues}: { value: s } },
-    });
-    return z.NEVER;
-  }
-});
-`;
+// The exact decimals of a request: `money` and `decimal(p, s)`.  A value that is
+// none, or that the column could only hold by dropping digits, is a typed zod
+// issue on its field, never a rounded value or a driver error.
+export function renderLibSchemas(used: {
+  readonly text: boolean;
+  readonly number: boolean;
+  readonly member: boolean;
+}): string {
+  const issue = (reason: FieldRejectionReason, values: string): string =>
+    `refuse(\`${fieldValuePrefix(reason)}\`, ${JSON.stringify(fieldCode(reason))}, ${values})`;
+  return lines(
+    "// Auto-generated.  Do not edit by hand.",
+    'import Decimal from "decimal.js";',
+    'import { z } from "@hono/zod-openapi";',
+    "",
+    "/** The text of an exact decimal, refused when it is none or has more digits than",
+    " *  `precision` and `scale` hold.  Counted on the digits, so a value too large to",
+    " *  hold is never constructed; trailing zeros are no digits. */",
+    "function readExact(s: string, precision: number, scale: number, money: boolean, ctx: any): Decimal {",
+    "  const refuse = (message: string, code: string, values: object): never => {",
+    "    ctx.addIssue({",
+    "      code: z.ZodIssueCode.custom,",
+    "      message: `${message}: ${JSON.stringify(s)}`,",
+    `      params: { ${TS_RUNTIME.issueCode}: code, ${TS_RUNTIME.issueValues}: { value: s, ...values } },`,
+    "    });",
+    "    return z.NEVER;",
+    "  };",
+    `  if (!${TS_MONEY_GRAMMAR}.test(s)) return ${issue("money-grammar", "{}")};`,
+    '  const [whole = "", fraction = ""] = s.replace(/^-/, "").split(".");',
+    '  if (whole.replace(/^0+/, "").length > precision - scale)',
+    `    return money ? ${issue("money-range", "{}")} : ${issue("decimal-range", "{}")};`,
+    `  if (fraction.replace(/0+$/, "").length > scale) return ${issue("decimal-scale", "{ scale }")};`,
+    `  return ${tsExact(MONEY_SIZE, "find-param", "s")};`,
+    "}",
+    "",
+    (used.text || used.number) && [
+      "const sized = (precision: number, scale: number): string =>",
+      `  \`${sizeDescription({ precision: "${precision}", scale: "${scale}" })}\`;`,
+      "",
+    ],
+    used.text && [
+      "/** The digits of a number written with an exponent (`1e-7`), as a body reads one; any",
+      " *  other text is left to the grammar.  One too large for a number stays as written. */",
+      "function withoutExponent(s: string): string {",
+      "  const n = /^-?\\d+(\\.\\d+)?[eE][+-]?\\d+$/.test(s) ? Number(s) : Number.NaN;",
+      `  return Number.isFinite(n) ? ${tsDigits("n")} : s;`,
+      "}",
+      "",
+      "/** An exact decimal sent as text: `decimal(precision, scale)`.  A query parameter",
+      " *  of a size that a JSON number carries is published as a number, and reads the text",
+      " *  of any. */",
+      'export const exactDecimal = (precision: number, scale: number, published?: "number") =>',
+      "  z",
+      "    .string()",
+      '    .openapi({ ...(published ? { type: published } : { format: "decimal" }), description: sized(precision, scale) })',
+      "    .transform((s: string, ctx: any) => readExact(published ? withoutExponent(s) : s, precision, scale, false, ctx));",
+      "",
+    ],
+    used.number && [
+      "/** An exact decimal small enough for a JSON number. */",
+      "export const exactNumber = (precision: number, scale: number) =>",
+      "  z",
+      "    .number()",
+      "    .openapi({ description: sized(precision, scale) })",
+      `    .transform((n: number, ctx: any) => readExact(${tsDigits("n")}, precision, scale, false, ctx));`,
+      "",
+    ],
+    used.member && [
+      "/** `exactNumber` in a schema a response shares: the server answers a number there. */",
+      "export const exactMember = (precision: number, scale: number) =>",
+      "  exactNumber(precision, scale) as unknown as z.ZodType<Decimal & { toJSON(): number }, number>;",
+      "",
+    ],
+    '/** Wire schema of `money`: the text of a `decimal(19, 4)` (`"123.4500"`). */',
+    'export const moneySchema = z.string().openapi({ format: "decimal" }).transform((s: string, ctx: any) =>',
+    `  readExact(s, ${MONEY_SIZE.precision}, ${MONEY_SIZE.scale}, true, ctx),`,
+    ");",
+    "",
+  );
+}
 
 /** `debugImports` — (Node debug wiring, `--sourcemap`
  *  only): once `addTsExtensionsForNodeDebug` suffixes relative imports with
@@ -3701,13 +3760,12 @@ export function projectTsconfigJson(debugImports: boolean): string {
   );
 }
 
-/** Significant digits `Decimal` computes with.  decimal.js defaults to 20, which
- *  rounds a product/quotient that .NET (`decimal`, 28-29 digits) and Python
- *  (`decimal` context, 28) keep exact; 28 is the floor all backends agree on. */
-const DECIMAL_PRECISION = 28;
+/** Significant digits `Decimal` computes with: a product of two of the largest exact
+ *  decimals is exact, and a value rounds once, where it is stored or sent. */
+const DECIMAL_PRECISION = 2 * MAX_PRECISION;
 const DECIMAL_SETUP_TS = `// Auto-generated.  Do not edit by hand.
-// decimal.js computes with 20 significant digits by default; the other
-// backends keep 28, so configure the shared Decimal constructor to match.
+// decimal.js computes with 20 significant digits by default; a product of two
+// exact decimals needs up to ${DECIMAL_PRECISION}.
 import Decimal from "decimal.js";
 
 Decimal.set({ precision: ${DECIMAL_PRECISION} });
@@ -4024,10 +4082,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const authCall = !userShape
     ? ""
     : `\n// Validates the provider's tokens against its JWKS and maps claims onto the\n// typed User.  The provider comes from the environment.\n${T.registerOidcVerifier}();\n${T.baseLogger}.info({ event: "auth_oidc_verifier_registered" });\n`;
-  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked while the ambient
-  // frame holds the caller's home principal.
+  // The tenant gate's reads (`src/ir/plan/org-admission.ts`), asked for the caller's home
+  // principal: no request has a `work` yet.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
+  const registryConnections = cfg.databases
+    ? `(name) => ${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(name as never, handle)`
+    : readingBeside(undefined);
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
     ? ""
@@ -4036,7 +4097,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        `  canRead: (org, handle) => ${orgsStore("orgReadable")}(${readingBeside(cfg.registryDatabase)}, org),`,
+        `  canRead: (user, org, handle) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,
@@ -4082,17 +4143,14 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // when there are reactors to isolate, else the shared instance.
   const requestEventsVar = withInProcess ? "requestEvents" : "inProcessEvents";
   // The shared instance is declared only where something reads it: the
-  // request path without a twin, the broker consumers, the timers, or the
-  // mikroorm relay (the drizzle relay builds its own chain per handle).
+  // request path without a twin, the broker consumers, or the timers (the relay
+  // builds its own chain over each delivery's transaction).
   // A consumed message whose fold failed is retried and parked, so the broker
   // consumer's instance lets the failure through (the request path isolates it).
   const consumerTwin = hasChannelConsumers && projectionTeeEmitted;
   const consumerEventsVar = consumerTwin ? "consumedEvents" : "inProcessEvents";
   const readsInProcessEvents =
-    !withInProcess ||
-    (hasChannelConsumers && !consumerTwin) ||
-    hasTimers ||
-    (outboxRelay && usingMikro);
+    !withInProcess || (hasChannelConsumers && !consumerTwin) || hasTimers;
   // A reactor's own events leave it as a command's do: published to their
   // channel, captured in the outbox, streamed and folded.
   const raises =
@@ -4104,9 +4162,9 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   };
   const raisedChain = (): string => {
     const local = hasRealtime
-      ? `${T.realtimeTee}(${folding("self", "handle")})`
-      : folding("self", "handle");
-    const captured = outboxRelay ? `${T.createOutboxDispatcher}(handle, ${local})` : local;
+      ? `${T.realtimeTee}(${folding("self", "on")})`
+      : folding("self", "on");
+    const captured = outboxRelay ? `${T.createOutboxDispatcher}(${local})` : local;
     return hasChannels ? `${T.channelPublishTee}(channelTransports, ${captured})` : captured;
   };
   const sharedExpr = (options = ""): string => {
@@ -4123,7 +4181,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // in the outbox, a broker-bound one published.
   const timerChain = (): string => {
     const captured = outboxRelay
-      ? `${T.createOutboxDispatcher}(db, inProcessEvents)`
+      ? `${T.createOutboxDispatcher}(inProcessEvents)`
       : "inProcessEvents";
     return timerTicksOverBroker
       ? `${T.channelPublishTee}(channelTransports, ${captured})`
@@ -4131,7 +4189,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   };
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
-const raisedOn = (handle: typeof db) => (self: ${TT.DomainEventDispatcher}) =>
+const raisedOn = (${folding("self", "on") === "self" ? "_on" : "on"}: ${TT.ReactsOn}) => (self: ${TT.DomainEventDispatcher}) =>
   ${raisedChain()};
 `
     : "";
@@ -4194,12 +4252,10 @@ ${
       }const app = ${
         hasChannels
           ? `createApp(db, ${T.channelPublishTee}(channelTransports, ${
-              outboxRelay
-                ? `${T.createOutboxDispatcher}(db, ${requestEventsVar})`
-                : requestEventsVar
+              outboxRelay ? `${T.createOutboxDispatcher}(${requestEventsVar})` : requestEventsVar
             }))`
           : outboxRelay
-            ? `createApp(db, ${T.createOutboxDispatcher}(db, ${requestEventsVar}))`
+            ? `createApp(db, ${T.createOutboxDispatcher}(${requestEventsVar}))`
             : "createApp(db)"
       };
 ${
@@ -4211,7 +4267,7 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.workflows, "queueConsumedDelivery"))}(db, event, id)`
+          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id)`
           : ""
       });\n`
     : ""
@@ -4222,35 +4278,19 @@ ${
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-          usingMikro
-            ? guarded(
-                `${T.channelPublishTee}(channelTransports, inProcessEvents, { fromRelay: true })`,
-              )
-            : `(handle) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("handle")}, { fromRelay: true })`, "handle")}`
-        });
+const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")});
 `
       : cfg.databases
         ? `// One relay per database, each draining that database's outbox.  A
 // relayed event reaches a context of another database on that context's own
-// connection (\`onDatabase\`).
+// connection.
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${
-    usingMikro
-      ? // The mikroorm relay dispatches after its pass commits, on the
-        // database's own connection.
-        `${T.startOutboxRelay}(${T.databaseHandle}(name), ${guarded(inProcessChain(`${T.databaseHandle}(name)`))})`
-      : `${T.startOutboxRelay}(${T.databaseHandle}(name), (handle) => ${guarded(inProcessChain(`${T.ownedBy}(name, handle)`), "handle")})`
-  },
+  ${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name }),
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
-        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, ${
-            usingMikro
-              ? "inProcessEvents"
-              : `(handle) => ${guarded(inProcessChain("handle"), "handle")}`
-          });\n`
+        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(inProcessChain("work"), "work")});\n`
     : ""
 }${
   hasTimers

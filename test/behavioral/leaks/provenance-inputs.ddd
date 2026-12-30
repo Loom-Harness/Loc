@@ -1,7 +1,7 @@
 // A provenanced field computed from a masked one: the lineage lists its inputs (#6416).
 system LeakLineage {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

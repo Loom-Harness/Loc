@@ -11,6 +11,8 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
+import { TENANT_FIELD } from "../../util/tenant-names.js";
 import { declaredLayoutOf, declaredShapeOf } from "../binding-layout.js";
 import { isInferredContainment } from "../containment.js";
 import type { Aggregate, IdType, Model } from "../generated/ast.js";
@@ -40,6 +42,17 @@ function layoutSite(agg: Aggregate): { node: AstNode; property: "aggregate" | "n
     return { node: entry, property: "aggregate" };
   }
   return { node: agg, property: "name" };
+}
+
+const appliesTenantOwned = (agg: Aggregate): boolean =>
+  ((agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? []).includes("tenantOwned");
+
+/** The aggregates `agg` extends, nearest first; a cycle (`loom.extends-cycle`) ends it. */
+function basesOf(agg: Aggregate): Aggregate[] {
+  const bases: Aggregate[] = [];
+  for (let b = agg.superType?.ref; b && b !== agg && !bases.includes(b); b = b.superType?.ref)
+    bases.push(b);
+  return bases;
 }
 
 export function checkInheritance(model: Model, accept: ValidationAcceptor): void {
@@ -76,6 +89,17 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
           { node: agg, property: "superType", code: "loom.extends-cross-context" },
         );
       }
+    }
+
+    // A subtype of tenant data inherits its base's `tenant`; one of its own would
+    // stand in for it.  A subtype that applies `tenantOwned` itself is the
+    // expander's (`loom.tenant-field-collision` there).
+    const own = agg.members.find((m) => "name" in m && m.name === TENANT_FIELD);
+    if (own && !appliesTenantOwned(agg) && basesOf(agg).some(appliesTenantOwned)) {
+      accept("error", diagMessage("loom.tenant-field-collision", { name: agg.name }), {
+        node: own,
+        code: "loom.tenant-field-collision",
+      });
     }
 
     // Rule 3 — abstract aggregates declare no lifecycle actions in v1.

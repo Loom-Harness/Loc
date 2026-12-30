@@ -17,7 +17,7 @@ import { platformSource } from "../fixtures/corpus/backends.js";
 // are emitted.
 const system = (platform: string) => `
   system Shop {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org
@@ -82,7 +82,7 @@ describe("policy deny — node (Hono/Drizzle)", () => {
 describe("policy deny write — drizzle non-relational shapes (embedded / document / event-sourced)", () => {
   const shapesSystem = `
     system Shop {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org
@@ -200,7 +200,7 @@ describe("policy deny — node (Hono/MikroORM)", () => {
 describe("policy deny write — MikroORM blob shapes (document / event-sourced)", () => {
   const blobSystem = `
     system Shop {
-      user { id: guid  tenantId: string }
+      user { id: guid  tenantId: Org id }
       auth { provider: keycloak  enforcement: opt }
       subdomain S {
         tenancy using Org

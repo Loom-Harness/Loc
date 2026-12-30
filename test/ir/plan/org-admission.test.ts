@@ -19,7 +19,7 @@ interface Shape {
 const model = (o: Shape): string => `
 system S {
   roles { admin grants [manage] }
-  user { id: string  tenantId: string  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core {
     permissions { manage }
@@ -28,7 +28,7 @@ system S {
     context People has handlers {
       aggregate Org { name: string }
       aggregate Note is tenantOwned has crud { text: string }
-      ${o.rung ? 'policy { allow on Org when currentUser.tenantId == "root" }' : ""}
+      ${o.rung ? 'policy { allow on Org when currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }' : ""}
       ${o.member ? "policy Readers(): bool = currentUser.email != null\n      aggregate Member is tenantOwned { }" : ""}
     }
     context Other has handlers { aggregate Task is tenantOwned has crud { text: string } }

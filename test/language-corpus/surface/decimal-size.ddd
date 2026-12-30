@@ -1,0 +1,10 @@
+// Surface fixture: `decimal(p, s)`, its size written by position and by name.
+context Rates {
+  aggregate Rate {
+    fx: decimal(28, 10)
+    share: decimal(precision: 5, scale: 2) = 0.25
+    price: money
+    derived cost: money = price * fx
+    create(fx: decimal(28, 10), price: money) { }
+  }
+}

@@ -17,6 +17,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 
+// A delivery that waits for its next try would outlast the checks: at the default of 12
+// tries it parks after half an hour, at 5 after 15 seconds.
+process.env.OUTBOX_MAX_ATTEMPTS ??= "5";
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
@@ -69,7 +73,7 @@ export async function run() {
     };
     const statuses = async () =>
       (await q("select tenant_id, status from people.members where \\"user\\" = 'fay' order by tenant_id")).map((r) => r.status);
-    const dead = () => q("select tenant, type from d.__outbox where dead_at is not null");
+    const dead = () => q("select tenant_id as tenant, type from d.__outbox where dead_at is not null");
 
     await call(as("admin", ${J(TENANT("c3"))}), "POST", "/orgs/${TENANT("c3")}/soft_delete");
     await call(as("fay", ${J(TENANT("a1"))}), "POST", "/member_erasures", { user: "fay" });

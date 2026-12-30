@@ -31,7 +31,7 @@ system S {
   deployable d { platform: ${platformSource(opts.platform ?? "node")} contexts: [C] dataSources: [st] serves: A port: 4000 }
 }`;
 
-const TENANT = `user { id: string  tenantId: string }
+const TENANT = `user { id: string  tenantId: Organization id }
   subdomain Reg { tenancy using Organization context R { aggregate Organization has crud { name: string } } }`;
 
 describe("built-in AuditEntry", () => {
@@ -87,7 +87,7 @@ describe("built-in AuditEntry", () => {
       (c) => c.name === "C",
     )!;
     const agg = ctx.aggregates.find((a) => a.name === "AuditEntry");
-    expect(agg?.fields.map((f) => f.name)).toContain("tenantId");
+    expect(agg?.fields.map((f) => f.name)).toContain("tenant");
     expect(agg?.capabilities).toEqual(expect.arrayContaining(["appendOnly", "tenantOwned"]));
   });
 

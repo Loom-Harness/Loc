@@ -46,7 +46,7 @@ export function boot(pglite) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const claimsOf = (id, role) =>
-  bearer({ id, tenantId: "none", role });
+  bearer({ id, tenantId: "00000000-0000-4000-8000-00000000014b", role });
 
 /** `method path` of `tenant` as `who`, the way the deployable takes the tenant's name. */
 function requester(app, source) {

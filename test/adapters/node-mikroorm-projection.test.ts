@@ -61,7 +61,9 @@ describe("MikroORM folded-projection read model", () => {
     expect(entities).toContain("new EntitySchema<OrderBoardRow>({");
     expect(entities).toContain('tableName: "order_boards",');
     // correlation field is the string PK; non-key columns nullable (partial fold).
-    expect(entities).toContain('orderRef: { type: "string", primary: true },');
+    expect(entities).toContain(
+      'orderRef: { type: "string", primary: true, fieldName: "order_ref_id" },',
+    );
     expect(entities).toContain('status: { type: "string", nullable: true },');
     expect(entities).toContain('at: { type: "datetime", nullable: true },');
     // registered in the entities array so `schema.update()` materialises the table.

@@ -210,7 +210,7 @@ const SHIPPED: Record<string, string[] | null> = {
   "TypeIR.id": ["context", "targetName", "unchecked"],
   "TypeIR.none": [],
   "TypeIR.optional": ["inner"],
-  "TypeIR.primitive": ["max", "name"],
+  "TypeIR.primitive": ["max", "name", "precision", "scale"],
   "TypeIR.slot": [],
   "TypeIR.union": ["variants"],
   "TypeIR.valueobject": ["context", "declaredAs", "name"],

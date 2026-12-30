@@ -238,7 +238,7 @@ describe("exists quantifier", () => {
     const mayWrite = "exists Card for write as c where c.id == card";
     const c = await codes(`
       system S {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         auth { provider: keycloak }
         subdomain D {
           tenancy using Org
@@ -252,13 +252,13 @@ describe("exists quantifier", () => {
           context B has multitenancy {
             aggregate CardShare {
               card: Card id
-              grantee: string
-              create(card: Card id, grantee: string) requires ${mayWrite} { }
+              grantee: Org id
+              create(card: Card id, grantee: Org id) requires ${mayWrite} { }
             }
             aggregate Card { label: string }
             policy {
               allow write on Card as k where exists CardShare as s
-                where s.card == k.id && s.tenantId == k.tenantId && s.grantee == currentUser.tenantId
+                where s.card == k.id && s.tenant == k.tenant && s.grantee == currentUser.tenantId
             }
           }
         }

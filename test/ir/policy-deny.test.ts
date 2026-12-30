@@ -22,7 +22,7 @@ import { parseString } from "../_helpers/parse.js";
 
 const hierarchy = (opts: { policy: string; extra?: string }): string => `
   system Shop {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Org id }
     auth { provider: keycloak  enforcement: opt }
     subdomain S {
       tenancy using Org

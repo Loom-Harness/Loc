@@ -38,18 +38,25 @@ import { deployableView, refuseTenancyRead } from "../ir/util/tenancy-view.js";
 import { mountedUis } from "../ir/validate/checks/ui-framework-checks.js";
 import { frozenUiTarget } from "../platform/frozen-ui.js";
 import { factsFor } from "../platform/metadata.js";
+import { frozenTenantContext, frozenTenantView } from "./frozen-tenant-view.js";
 
 const isFrozen = (d: Pick<DeployableIR, "platform">): boolean =>
   factsFor(d.platform)?.frozen === true;
 
+/** The system as `d`'s tenancy sees it, with the tenant as `d` stores it. */
+export function tenancyViewFor(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = deployableView(sys, d);
+  return isFrozen(d) ? frozenTenantView(view) : view;
+}
+
 const rendersFrozen = (sys: EnrichedSystemIR, d: DeployableIR): boolean =>
   isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
 
-/** `sys` as `d`'s tenancy sees it, each declaration by the name `d`'s code and
+/** `sys` as `tenancyViewFor` gives it, each declaration by the name `d`'s code and
  *  wire contract give it (`src/ir/plan/shared-names.ts`).  A frozen target holds
  *  no two of a name: `loom.target-frozen-unsupported` refuses the model. */
 export function namedView(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
-  const view = deployableView(sys, d);
+  const view = tenancyViewFor(sys, d);
   return rendersFrozen(view, d) ? view : withSharedNames(view, d);
 }
 
@@ -83,7 +90,7 @@ export function systemForSchema(sys: EnrichedDeclaredSystemIR): EnrichedDeclared
     subdomains: s.subdomains.map((sub) => ({
       ...sub,
       contexts: sub.contexts.map((c) =>
-        onlyFrozenHosted(sys, c.name) ? withChangeAuditAsAudited(c) : c,
+        onlyFrozenHosted(sys, c.name) ? frozenTenantContext(withChangeAuditAsAudited(c), sys) : c,
       ),
     })),
   });

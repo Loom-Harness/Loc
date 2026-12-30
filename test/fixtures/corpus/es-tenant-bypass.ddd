@@ -5,7 +5,7 @@
 // folded aggregates and the tenancy lives in the load.  The deployable
 // platform is substituted per leg.
 system EsTenantBypass {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Organization id }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Sales {
@@ -65,14 +65,14 @@ system EsTenantBypass {
   }
 
   test e2e "a bypassing retrieval reads every tenant's streams" against d {
-    as { id: "alice", tenantId: "acme" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     let a = OrdersApi.createOrder(code: "DUP")
-    as { id: "bob", tenantId: "globex" }
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2" }
     let b = OrdersApi.createOrder(code: "DUP")
 
     expect(OrdersApi.myOrders(c: "DUP").length).toBe(1)
     expect(OrdersApi.allTenantsOrders(c: "DUP").length).toBe(2)
-    as { id: "alice", tenantId: "acme" }
+    as { id: "alice", tenantId: "00000000-0000-4000-8000-0000000000a1" }
     expect(OrdersApi.myOrders(c: "DUP").length).toBe(1)
     expect(OrdersApi.allTenantsOrders(c: "DUP").length).toBe(2)
     expect(OrdersApi.firstOfAnyTenant(c: "DUP").code).toBe("DUP")

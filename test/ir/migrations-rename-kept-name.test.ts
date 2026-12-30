@@ -124,11 +124,11 @@ describe("a declared rename whose old name the model declares again", () => {
       model("x: Customer id?", "", customer),
       model("x: Customer id?  y: Customer id?", X_TO_Y, customer),
     ]);
-    expect(spell(steps)).toEqual(["x->y", "+x"]);
-    expect(steps.find((s) => s.op === "addColumn")).toHaveProperty("fk.column", "x");
-    expect(steps.find((s) => s.op === "dropForeignKey")).toHaveProperty("column", "x");
+    expect(spell(steps)).toEqual(["x_id->y_id", "+x_id"]);
+    expect(steps.find((s) => s.op === "addColumn")).toHaveProperty("fk.column", "x_id");
+    expect(steps.find((s) => s.op === "dropForeignKey")).toHaveProperty("column", "x_id");
     const added = steps.filter((s) => s.op === "addForeignKey");
-    expect(added.map((s) => s.fk.column)).toEqual(["y"]);
+    expect(added.map((s) => s.fk.column)).toEqual(["y_id"]);
   });
 
   it("vacates a name before another column takes it", async () => {

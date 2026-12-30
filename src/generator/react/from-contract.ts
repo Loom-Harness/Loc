@@ -65,11 +65,12 @@ import { uiUsesLocaleSwitcher } from "../_frontend/locale-switcher-use.js";
 import { LONG_MODULE_TS } from "../_frontend/long-module.js";
 import { navPageNameFallbacks } from "../_frontend/menu-emitter.js";
 import { MONEY_TEXT_SOURCE } from "../_frontend/money-format.js";
+import { withExactSchemas } from "../_frontend/money-schema.js";
 import { buildPageModuleIndex } from "../_frontend/page-identity.js";
 import { pageNamesOfContract } from "../_frontend/page-names.js";
 import { emitPageObjectsForUi } from "../_frontend/page-objects-emit.js";
 import { buildProjectionsApiModule } from "../_frontend/projections-module.js";
-import { renderRealtimeClient, toastsTranslate } from "../_frontend/realtime.js";
+import { renderRealtimeClient } from "../_frontend/realtime.js";
 import { REFUSAL_TOAST_PATH } from "../_frontend/refusal-toast.js";
 import {
   buildRoutesApiModule,
@@ -126,7 +127,7 @@ import {
 } from "./frames-emitter.js";
 import { renderLocaleSwitcherModule } from "./locale-switcher.js";
 import { deriveSidebarFromUi } from "./menu-emitter.js";
-import { MONEY_DRAFT_MODULE_TSX } from "./money-draft.js";
+import { EXACT_DRAFT_MODULE_TSX, MONEY_DRAFT_MODULE_TSX, TYPED_AMOUNT_TS } from "./money-draft.js";
 import {
   REACT_ORG_SWITCH_PATH,
   REACT_TENANT_LIB_PATH,
@@ -347,11 +348,8 @@ function reactProject(
   // byte-identical to pre-i18n.  User-visible text is escaped at RUNTIME by
   // React (a `t()` return in a JSX text node), not at compile time — safe, and
   // the reason the emitted default keeps its raw source form.
-  // A toast alone turns it on under a live pack; a frozen pack keeps its output.
   const i18nEnabled =
-    collectUiMessages(ui).length > 0 ||
-    uiUsesLocaleSwitcher(ui, contractUi.components) ||
-    (livePack && toastsTranslate(ui));
+    collectUiMessages(ui).length > 0 || uiUsesLocaleSwitcher(ui, contractUi.components);
   // Whether the app ships two or more locales (the source plus at least one
   // translated catalog) — the condition for the shell header's switcher.  Set
   // where the translated catalogs are emitted, below.
@@ -429,9 +427,6 @@ function reactProject(
   for (const [path, content] of pages) out.set(path, content);
   if ([...pages.values()].some((c) => c.includes("lib/route-params"))) {
     out.set("src/lib/route-params.tsx", routeParamsModule(i18nEnabled));
-  }
-  if ([...pages.values()].some((c) => c.includes("lib/money-draft"))) {
-    out.set("src/lib/money-draft.tsx", MONEY_DRAFT_MODULE_TSX);
   }
   const pageObjects = emitPageObjectsForUi(ui, emitCtx, {
     walkerTarget: tsxTarget,
@@ -932,7 +927,18 @@ function reactProject(
   // The form text-parse rule every form's request schema parses through.
   out.set("src/lib/form-text.ts", formTextModuleTs("zod", "number", livePack));
   if (usesMoney || usesProvenance) {
-    let schemas = usesMoney ? REACT_LIB_SCHEMAS_MONEY_TS : "";
+    const sized = [...out.values()].some((c) =>
+      /\b(exact(Text|TextOpt|Value)|sentDecimal)\(/.test(c),
+    );
+    if (sized) out.set("src/lib/typed-amount.ts", TYPED_AMOUNT_TS);
+    if ([...pages.values()].some((c) => c.includes("lib/money-draft"))) {
+      out.set("src/lib/money-draft.tsx", sized ? EXACT_DRAFT_MODULE_TSX : MONEY_DRAFT_MODULE_TSX);
+    }
+    let schemas = usesMoney
+      ? sized
+        ? withExactSchemas(REACT_LIB_SCHEMAS_MONEY_TS)
+        : REACT_LIB_SCHEMAS_MONEY_TS
+      : "";
     if (usesProvenance) {
       schemas = usesMoney ? `${schemas}\n${PROV_LINEAGE_SCHEMA_BLOCK}` : LIB_SCHEMAS_PROV_TS;
     }

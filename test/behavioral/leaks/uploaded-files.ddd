@@ -3,7 +3,7 @@
 // only its creator reaches, and such a file named in the caller's own row.
 system LeakUploadedFiles {
   roles { hr staff }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

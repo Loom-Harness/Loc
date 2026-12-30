@@ -16,8 +16,8 @@
 //   user (optional until bound), role, name, email, invitedAt,
 //   status (`HStatus`: invited | active | left | revoked | erased; default
 //   invited)
-//   derived tenant: string = tenantId — the row's tenant on the wire (`tenantId`
-//     itself is internal), so the feed below can name each tenant
+//   `tenant`, the field `tenantOwned` declares, is `managed` here and not
+//     `internal`: a caller reads their rows of every tenant, so each names its own
 //   create(email, role) — the invite, whose request carries only these two
 //     (the bind writes `user`): `requires currentUser.isSystem ||
 //     currentUser.permissions.contains(P)`, raises `HInvited`
@@ -116,7 +116,6 @@ import {
   create,
   criterionDecl,
   defineMacro,
-  derivedProp,
   emitStmt,
   enumDecl,
   eventDecl,
@@ -382,7 +381,6 @@ export default defineMacro({
         access: "managed",
         default: nowExpr(),
       }),
-      derivedProp("tenant", primType("string"), nameRef(TENANT_FIELD)),
       field("status", namedType(n.status), { access: "managed", default: status("invited") }),
       // The invite's time, which the expiry and the revocation rule read.  A
       // stamp, because the create factory has no clock for a field default.
@@ -483,7 +481,7 @@ export default defineMacro({
       ]),
       eventDecl(n.erased, [field("erasure", idRef(n.erasure)), field("user", userType(uid))]),
       // Shared: it is raised in no tenant, so a closed one does not drop it.
-      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", primType("string"))]),
+      eventDecl(n.eraseDue, [field("user", userType(uid)), field("tenant", idRef(registry))]),
       repositoryDecl(n.repository, host.name),
       criterionDecl(
         n.criterion,
@@ -638,7 +636,7 @@ export default defineMacro({
         workflowDecl(
           n.founding,
           [
-            field("tenant", idRef(ctx.facts.tenancyRegistry)),
+            field("founded", idRef(ctx.facts.tenancyRegistry)),
             workflowCreate(
               [param("e", namedType(event))],
               [

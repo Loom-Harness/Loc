@@ -12,13 +12,10 @@
 //               passes its predicate          → eventPayloadMasks
 //   scope       a parked row of an event the context does not declare, and a
 //               pending row, are not dead letters        → the row filter
-//   tenant      another tenant lists none and gets 404   → the tenant floor
+//   tenant      another tenant and a caller of no tenant list none and get 404,
+//               and a row of no tenant is nobody's      → the tenant floor
 //   retry       the row leaves the list with a fresh budget and is delivered
 //   discard     the row is gone and its listener never ran
-//
-// The MikroORM relay delivers per event and records neither the destination,
-// the tenant nor the error of a row (#6867), so the checks write those three
-// columns onto the parked row themselves.
 //
 //   node dead-letters-mikroorm.mjs      (from test/behavioral, DATABASE_URL set)
 //
@@ -29,6 +26,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { bearer } from "../support/bearer.mjs";
 import { reportChecks, runOnMikroApp } from "./mikro-app.mjs";
+
+const ACME = "00000000-0000-4000-8000-0000000000a1";
+const GLOBEX = "00000000-0000-4000-8000-0000000000b1";
 
 const MODEL = join(dirname(fileURLToPath(import.meta.url)), "dead-letters.ddd");
 
@@ -44,10 +44,11 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
         await sleep(100);
       }
     };
-    const clerk = claims("acme", ["ops.shop"]);
-    const reader = claims("acme", ["ops.opsRead"]);
-    const operator = claims("acme", ["ops.opsRead", "ops.opsRetry"]);
-    const stranger = claims("globex", ["ops.opsRead", "ops.opsRetry"]);
+    const clerk = claims(ACME, ["ops.shop"]);
+    const reader = claims(ACME, ["ops.opsRead"]);
+    const operator = claims(ACME, ["ops.opsRead", "ops.opsRetry"]);
+    const stranger = claims(GLOBEX, ["ops.opsRead", "ops.opsRetry"]);
+    const homeless = bearer({ id: "u-none", permissions: ["ops.opsRead", "ops.opsRetry"] });
 
     /** Place an order at a shut gate and wait until its row parks. */
     const park = async () => {
@@ -57,18 +58,19 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       const row = () => q("select id from d.__outbox where dead_at is not null and payload->>'order' = $1", [order]);
       await until(async () => (await row()).length === 1);
       const [{ id }] = await row();
-      await q("update d.__outbox set tenant = 'acme', destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, 'acme', now())");
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, 'acme', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
+
+    const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'OrderPlaced', '{}', 5, null, now()) returning id");
 
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter, its payload without the row's origin",
-      list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Fulfil" &&
-        letter.attempts === 5 && letter.error === "the gate is shut" && letter.payload?.order === first.order &&
+      list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+        letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
     check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
     const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);
@@ -80,6 +82,12 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
     const other = await send(stranger, "GET", "/api/dead_letters/orders");
     const otherRetry = await send(stranger, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
     check("tenant: another tenant lists none and cannot retry", other.status === 200 && other.body.total === 0 && otherRetry.status === 404, { other, otherRetry });
+
+    const none = await send(homeless, "GET", "/api/dead_letters/orders");
+    const noneRetry = await send(homeless, "POST", `/api/dead_letters/orders/${first.id}/retry`, {});
+    const looseRetry = await send(homeless, "POST", `/api/dead_letters/orders/${loose}/retry`, {});
+    check("tenant: a caller of no tenant lists none and cannot retry, a row of no tenant included",
+      none.status === 200 && none.body.total === 0 && noneRetry.status === 404 && looseRetry.status === 404, { none, noneRetry, looseRetry });
 
     await ok(clerk, "POST", `/api/gates/${first.gate}/update`, { open: true });
     await q("update d.__outbox set next_attempt_at = now() + interval '1 day' where id = $1", [first.id]);

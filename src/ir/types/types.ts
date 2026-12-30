@@ -166,6 +166,11 @@ export type TypeIR =
       /** `bytes` only: the declared maximum size in bytes (`bytes(max: N)`).
        *  Absent on a `bytes` the validator refuses for having none. */
       max?: number;
+      /** `money` only — the one exact decimal: the size of a `decimal(p, s)`.
+       *  Absent for `money` itself, `decimal(19, 4)`; `sizeOf`
+       *  (`src/ir/util/codec.ts`) answers for both. */
+      precision?: number;
+      scale?: number;
     }
   | ({
       kind: "id";

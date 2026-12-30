@@ -47,13 +47,13 @@ export function historyActorStatements(
   const members = m
     ? `SELECT ${q(m.aggregate, m.userField)}::text AS member, ${q(m.aggregate, m.roleField)} AS role, "name" AS name, ${q(m.aggregate, m.statusField)}::text AS status ` +
       `FROM ${tableSql(sys, m.context, m.aggregate)} ` +
-      `WHERE ${q(m.aggregate, tenantFieldName(m.aggregate))}::text = ? AND ${q(m.aggregate, m.userField)}::text IN (?) AND ${q(m.aggregate, m.statusField)}::text IN (${statuses})`
+      `WHERE ${q(m.aggregate, tenantFieldName(m.aggregate))} = ? AND ${q(m.aggregate, m.userField)}::text IN (?) AND ${q(m.aggregate, m.statusField)}::text IN (${statuses})`
     : undefined;
   const ar = hosts.accessRecord;
   const access = ar
     ? `SELECT ${q(ar.aggregate, A.actor)}::text AS actor, ${q(ar.aggregate, A.reason)} AS reason, ${q(ar.aggregate, A.firstSeen)} AS first_seen ` +
       `FROM ${tableSql(sys, ar.context, ar.aggregate)} ` +
-      `WHERE ${q(ar.aggregate, tenantFieldName(ar.aggregate))}::text = ? AND ${q(ar.aggregate, A.actor)}::text IN (?) ORDER BY ${q(ar.aggregate, A.firstSeen)}`
+      `WHERE ${q(ar.aggregate, tenantFieldName(ar.aggregate))} = ? AND ${q(ar.aggregate, A.actor)}::text IN (?) ORDER BY ${q(ar.aggregate, A.firstSeen)}`
     : undefined;
   return { members, access };
 }

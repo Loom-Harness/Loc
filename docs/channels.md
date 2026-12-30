@@ -162,10 +162,8 @@ An inline listener runs as the system principal, in the tenant the event was
 raised in (between two tenants: the delivered-into tenant, with no user), as a
 relayed one does. A relayed listener runs at the isolation its workflow
 declares, and the relay revives the drained payload to the event's declared
-field types before the listener sees it. Two known differences keep the inline
-at-most-once delivery for every event no durable channel carries: the other
-four backends, and a node deployable on `persistence: mikroorm`, whose relay
-delivers one row per event rather than one per listener.
+field types before the listener sees it. The other four backends keep the inline
+at-most-once delivery for every event no durable channel carries.
 
 The plan also decides:
 
@@ -294,7 +292,7 @@ dispatcher.
 
 ### Delivery rows on node
 
-On node with its default persistence (drizzle), a durable event's commit
+On node, with either persistence adapter, a durable event's commit
 writes one `__outbox` row per destination, not one per event. The rows are the plan fact `deliveryRows`
 (`src/ir/plan/delivery.ts`): one per in-process listener (a projection fold,
 a workflow `on`, an event-started `create`) of an event no durable broker
@@ -319,33 +317,105 @@ additive `migrate add`:
 | `message_id` | the message every row of one raise shares; the inbox claim key |
 | `kind`, `destination` | `listener` and the listener's consumer key, or `channel` and the broker address |
 | `order_key` | the listener's key; null for a keyless listener and a channel row |
-| `tenant`, `origin` | the event's tenant and its origin (the copy of the principal that raised it, with no user after a delivery between tenants), on a deployable with auth |
+| `tenant_id`, `origin` | the event's tenant and its origin (the copy of the principal that raised it, with no user after a delivery between tenants), on a deployable with auth |
 | `correlation_id`, `causation_id`, `reply_to_run` | written by the command outbox and the run driver |
 | `next_attempt_at`, `last_error` | the row's backoff and its last failure |
 
 The relay takes one row per transaction with the plan's pick
-(`deliveryPickSql`): the oldest due row that no other relay holds
+(`deliveryPickSql`): the oldest due row that no other delivery holds
 (`FOR UPDATE SKIP LOCKED`), skipping a keyed row while an older undelivered row
-of the same destination and key exists, a parked one included. It delivers the
+of the same consumer and key exists, a parked one included. The consumer is the
+projection or the workflow, across all the events it listens to
+(`consumerDestinations`): an `on` waits while the `create` that starts its
+instance is tried again. It delivers the
 row inside a savepoint to the one listener or channel it names, and marks it
 done (`dispatched_at`) in the same transaction, so the listener's effects, its
 inbox claim and the done mark commit together. A failure rolls the savepoint
 back, increments `attempts`, sets `last_error` and backs the row off
-(`next_attempt_at`, 500 ms × 2^attempts, capped at 30 s); on the 5th failure the
-row parks (`dead_at`). A parked row holds back the later rows of its key for
-its listener only: other keys, and the other listeners of the same event, keep
+(`next_attempt_at`, see [Retries on node](#retries-on-node)); when its attempts
+are spent the row parks (`dead_at`). A parked row holds back the later rows of its key for
+its projection or workflow only: other keys, and the other listeners, keep
 flowing. A row written before the delivery columns existed has no destination
 and parks at once, so it shows as a dead letter. The browser frame of a relayed
 event streams once, after its first row's listener succeeded.
 
-The other four backends, and node with `persistence: mikroorm`, write one row
-per event and deliver it to every local listener, as below.
+The other four backends write one row per event and deliver it to every local
+listener, as below.
+
+#### Lanes on node
+
+One process delivers up to 8 rows at once, each in a lane and a transaction of its own,
+and at most 2 of them to one destination. A listener that waits for a slow or
+hanging service holds its own 2 lanes; the other destinations go on. Order
+does not change: a later row of a key is not picked while an older one is on
+its way. A channel's rows go out one at a time, because a broker keeps the order it is
+published in, and so do the folds of one projection, which would wait for one
+row. The folds of a projection without a key keep their order this way too, as
+long as none fails and one replica runs.
+
+Each lane holds a database connection for as long as its delivery runs, so a
+process has at most two lanes fewer than its pool has connections, and always
+one. The pool is `DATABASE_POOL_MAX`, 10 by default, and on `persistence:
+mikroorm` the `pool` of `mikro-orm.config.ts`. With 3 connections or fewer there is one lane, and a hanging listener holds up the
+others again. Slow calls to four or more different destinations at once can also
+fill all 8 lanes.
+
+```ts
+// host/outbox.ts
+/** The channels and folds: their messages go out one at a time. */
+const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new Map([["Ledger/fold/Trail.Posted", ["Ledger/fold/Trail.Posted"]]]);
+```
+
+#### Retries on node
+
+A failed delivery is tried 12 times. The wait after the first failure is 1
+second and doubles, up to 15 minutes, which makes about half an hour in all:
+longer than a mail server or another service takes to restart.
+`OUTBOX_MAX_ATTEMPTS` sets another number for a deployment (`1` never retries;
+a missing, non-numeric or non-positive value is 12).
+
+Three kinds of failure park the row at its first try, because the next one would
+fail as well, and the row would hold back its key meanwhile:
+
+- the listener's own rule refuses it: a `precondition` or an `invariant` does
+  not hold;
+- the stored event does not decode: it was written in an older shape, or its
+  type is no longer declared;
+- it enters a tenant that is closed. A tenant with no registry row is retried.
+
+```ddd
+workflow Fulfil {
+  create(e: OrderPlaced) by e.order {
+    precondition e.customerId != "blocked"   // refused: parks at once
+    mail.send(e.email, "Thanks", e.code)     // fails: tried for half an hour
+  }
+}
+```
+
+A broker that is away spends no attempt. Its channel rests, 1 second at first and
+30 at most, and the other destinations go on.
+
+**Alarm on parked rows.** Nothing delivers a parked row until somebody retries it,
+and `/ready` stays green. Alarm on the gauge the app serves on `/metrics`:
+
+```yaml
+# Prometheus
+- alert: DeliveriesParked
+  expr: sum by (listener) (outbox_parked_deliveries) > 0
+  for: 5m
+  annotations:
+    summary: "{{ $labels.listener }} has parked deliveries: fix the cause, then retry them"
+```
+
+A delivery that is still being retried is not counted, so an outage shows up
+here only once its attempts are spent. Every failed try stores its reason in
+`last_error`.
 
 ### Outbox retention and dead letters
 
 Every backend's relay keeps the outage, dead-letter and retention rules below;
-the poll and the claim are the per-event ones (node on drizzle picks one
-delivery row at a time, above):
+the poll and the claim are the per-event ones, and node's own numbers are those
+[above](#retries-on-node):
 <!-- tracked: #6018 — a booted relay leg per backend asserting batch, claim and outage behaviour; `test/system/channel-delivery-policy-census.test.ts` holds the shared numbers and `test/system/outbox-retention-dead-letter.test.ts` the poll, dead-letter and retention -->
 
 - **Confirm.** On `platform: node` a RabbitMQ publish is done once the broker
@@ -356,8 +426,8 @@ delivery row at a time, above):
   without them, a `platform: node` publisher declares the missing queues of a
   `retention: work` channel itself before it publishes. If its user may not, an
   event that no queue takes stays in the outbox and is tried again every five
-  seconds, spending no attempt. Later events of its key wait with it (on
-  `persistence: mikroorm`, every later event of its type); the others go out. With the generated rights, load the new definitions into the broker
+  seconds, spending no attempt. Later events of its key wait with it; the
+  others go out. With the generated rights, load the new definitions into the broker
   before you deploy a new consumer: until its queue exists, it misses the events
   that another consumer's queue takes.
 - **A broker that is down at start.** On `platform: node` an app starts without
@@ -373,7 +443,8 @@ delivery row at a time, above):
   over one outbox (replicas of a deployable, or two deployables sharing a
   database) never publish the same row. Reactors the relay runs in-process
   use their own connection, never the claim's.
-- **Broker outage.** A publish the broker cannot take halts the pass without
+- **Broker outage.** On `platform: node` only the channel's own destination
+  rests. On the others a publish the broker cannot take halts the pass without
   spending the row's attempt; the rows already published commit. After a
   failed pass (broker or database unreachable) the next one waits
   500 ms × 2^n, capped at 30 s, and a clean pass resets it. An outage of any
@@ -386,7 +457,7 @@ delivery row at a time, above):
   ones past that. Each failed try logs `channel_consume_failed`. A message whose
   delivery loses its open connection five times counts as failed.
 - **Dead letters.** A failed delivery increments `attempts`. On the 5th
-  failure the relay sets `dead_at = now()`. The row then leaves the poll and is
+  failure (on `platform: node` see [above](#retries-on-node)) the relay sets `dead_at = now()`. The row then leaves the poll and is
   never retried or purged. Each row going dead logs one `event_dead_lettered`
   warning (`id`, `type`, `attempts`, `error`).
 - **Retention.** Every 5 minutes the relay deletes dispatched rows whose

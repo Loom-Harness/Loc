@@ -46,7 +46,7 @@ const HOME_TENANT_SPELLERS: Record<string, string> = {
 const MODEL = `
 system S {
   roles { admin }
-  user { id: string  tenantId: string  role: string  permissions: string[]  nickname: string? }
+  user { id: string  tenantId: Org id  role: string  permissions: string[]  nickname: string? }
   auth { provider: keycloak  enforcement: opt }
   subdomain M {
     tenancy using Org

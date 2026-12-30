@@ -2,8 +2,7 @@
 // decision 4 — https://github.com/Loom-Harness/Loc/blob/cadbe3ba12fb833565704cb9d628c8f41b2090a8/docs/old/proposals/multi-tenancy-design-note.md): under
 // `tenancy using <Registry>` with `tenant: user.<claim>`, enrichment appends
 // `this.id == currentUser.<claim>` to the registry's `contextFilters`
-// (origin `TENANCY_SELF_SCOPE_ORIGIN`) — the `tenantId ≡ <Registry>.id`
-// identity, DERIVED from the declaration, never written by the author.
+// (origin `TENANCY_SELF_SCOPE_ORIGIN`), DERIVED from the declaration, never written by the author.
 
 import { describe, expect, it } from "vitest";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
@@ -14,12 +13,11 @@ import {
   guidFromStringSelfScope,
   guidFromStringTenancyClaim,
   TENANCY_SELF_SCOPE_ORIGIN,
-  tenancyClaimBinding,
 } from "../../src/ir/util/tenant-stance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
+import { viewForEmission } from "../../src/system/deployable-view.js";
 import { buildLoomModel, reEnrich } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
-import { theSystem } from "../_helpers/system-view.js";
 
 /** The own-tenant comparison of a registry slot: on a live host the slot is
  *  `<own> || <system read>` (#7368 Q14), on a frozen one the comparison alone. */
@@ -40,7 +38,7 @@ function findAgg(ir: LoomModel, name: string): AggregateIR {
 
 const TENANCY_SRC = `
   system Billder {
-    user { id: guid  tenantId: string }
+    user { id: guid  tenantId: Organization id }
     auth { provider: keycloak  enforcement: opt }
     subdomain Billing {
       tenancy using Organization
@@ -79,9 +77,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         kind: "member",
         receiver: { kind: "ref", name: "currentUser", refKind: "current-user" },
         member: "tenantId",
-        // Typed TRUTHFULLY as the claim's declared type — the guid binding
-        // happens per backend at the accessor site (option C).
-        memberType: { kind: "primitive", name: "string" },
+        memberType: { kind: "id", targetName: "Organization" },
       },
       resultType: { kind: "primitive", name: "bool" },
     });
@@ -99,7 +95,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   it("derives nothing without a tenancy (same-named aggregate)", async () => {
     const ir = await buildLoomModel(`
       system Plain {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Core {
           context Accounts {
             aggregate Organization is optimisticallyConcurrent { name: string }
@@ -113,7 +109,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   it("keeps a hand-written registry filter and appends the derived one after it", async () => {
     const ir = await buildLoomModel(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         auth { provider: keycloak  enforcement: opt }
         subdomain Billing {
           tenancy using Organization
@@ -146,23 +142,24 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   });
 
   it("derives nothing on a claim-type mismatch (the validator owns the rejection)", async () => {
-    const { model } = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: int"), {
-      validate: false,
-    });
+    const { model } = await parseString(
+      TENANCY_SRC.replace("tenantId: Organization id", "tenantId: string"),
+      {
+        validate: false,
+      },
+    );
     const ir = enrichLoomModel(lowerModel(model));
     expect(loweredAggregate(findAgg(ir, "Organization")).contextFilters).toEqual([]);
     const diags = validateLoomModel(ir);
     expect(diags.some((d) => d.code === "loom.tenancy-claim-type-mismatch")).toBe(true);
   });
 
-  it("binds a guid claim same-typed (guid registry id + `tenantId: guid`)", async () => {
-    const ir = await buildLoomModel(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"));
-    const org = findAgg(ir, "Organization");
-    expect(loweredAggregate(org).contextFilters).toHaveLength(1);
-    const pred = ownOf(loweredAggregate(org).contextFilters![0]!);
-    expect(pred).toMatchObject({
-      kind: "binary",
-      right: { member: "tenantId", memberType: { kind: "primitive", name: "guid" } },
+  it("reads an optional claim of the registry's id", async () => {
+    const ir = await buildLoomModel(
+      TENANCY_SRC.replace("tenantId: Organization id", "tenantId: Organization id?"),
+    );
+    expect(ownOf(loweredAggregate(findAgg(ir, "Organization")).contextFilters![0]!)).toMatchObject({
+      right: { memberType: { kind: "optional", inner: { targetName: "Organization" } } },
     });
   });
 
@@ -176,7 +173,7 @@ describe("registry self-scope filter (enrichment derivation)", () => {
         kind: "binary",
         op: "&&",
         left: { left: { member: "isSystem" } },
-        right: { left: { member: "tenantId" }, right: { kind: "literal", value: "" } },
+        right: { left: { member: "tenantId" }, right: { kind: "literal", lit: "null" } },
       },
     });
     const frozen = loweredAggregate(
@@ -189,83 +186,56 @@ describe("registry self-scope filter (enrichment derivation)", () => {
   });
 });
 
-describe("tenancyClaimBinding", () => {
-  it("classifies the claim type against the registry's guid id", () => {
-    expect(tenancyClaimBinding({ kind: "primitive", name: "guid" })).toBe("same");
-    expect(tenancyClaimBinding({ kind: "primitive", name: "string" })).toBe("guid-from-string");
-    expect(tenancyClaimBinding({ kind: "primitive", name: "int" })).toBe("mismatch");
-    expect(tenancyClaimBinding({ kind: "enum", name: "Org" })).toBe("mismatch");
-    expect(tenancyClaimBinding(undefined)).toBe("mismatch");
-  });
-});
+// A frozen backend holds the claim as text, so its comparison with the registry's
+// id is the one that can fail to parse.  Each of them renders parse-to-null where
+// these two predicates say so; missing one binds the bare text, and a claim that is
+// no id answers 500.
+describe("the frozen view of the self-scope", () => {
+  const registryOf = async (platform: string) => {
+    const declared = (await buildLoomModel(TENANCY_SRC.replace("platform: node", platform)))
+      .systems[0]!;
+    const sys = viewForEmission(declared, declared.deployables[0]!);
+    const aggs = sys.subdomains.flatMap((m) => m.contexts).flatMap((c) => c.aggregates);
+    const of = (name: string) =>
+      loweredAggregate(aggs.find((a) => a.name === name)!).contextFilters!.map(ownOf);
+    return { sys, of };
+  };
 
-// The `"guid-from-string"` binding is the one shape whose principal side can
-// FAIL TO PARSE, so every backend gates its parse-to-null rendering on these
-// two predicates (M-T3.7(c)).  A false negative here silently restores the
-// bare bind — i.e. the 500 — on all four ported backends at once.
-describe("guidFromStringSelfScope", () => {
-  it("matches the derived self-scope under a guid registry id + string claim", async () => {
-    const { model } = await parseString(TENANCY_SRC, { validate: false });
-    const reg = findAgg(enrichLoomModel(lowerModel(model)), "Organization");
-    const pred = ownOf(
-      (loweredAggregate(reg).contextFilters ?? [])[
-        loweredAggregate(reg).contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
-      ]!,
-    );
-    expect(guidFromStringSelfScope(pred)).toEqual({ claim: "tenantId", idOnLeft: true });
-  });
-
-  it("does NOT match a same-typed claim — that side cannot fail to parse", async () => {
-    const { model } = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"), {
-      validate: false,
-    });
-    const reg = findAgg(enrichLoomModel(lowerModel(model)), "Organization");
-    const pred = (loweredAggregate(reg).contextFilters ?? [])[
-      loweredAggregate(reg).contextFilterOrigins.indexOf(TENANCY_SELF_SCOPE_ORIGIN)
-    ]!;
-    expect(guidFromStringSelfScope(pred)).toBeUndefined();
-  });
-
-  it("does NOT match the flat tenant floor (a string column, not the guid id)", async () => {
-    const { model } = await parseString(TENANCY_SRC, { validate: false });
-    const invoice = findAgg(enrichLoomModel(lowerModel(model)), "Invoice");
-    for (const p of loweredAggregate(invoice).contextFilters ?? []) {
-      expect(guidFromStringSelfScope(p)).toBeUndefined();
-    }
-  });
-});
-
-describe("guidFromStringTenancyClaim", () => {
-  it("names the claim needing the coercion accessor, and only under that binding", async () => {
-    const guidId = await parseString(TENANCY_SRC, { validate: false });
-    const sys = theSystem(enrichLoomModel(lowerModel(guidId.model)));
+  it("parses a text claim on a frozen backend", async () => {
+    const { sys, of } = await registryOf("platform: dotnet");
+    expect(of("Organization").map(guidFromStringSelfScope)).toEqual([
+      { claim: "tenantId", idOnLeft: true },
+    ]);
     expect(guidFromStringTenancyClaim(sys)).toBe("tenantId");
+    // The floor compares two texts.
+    expect(of("Invoice").map(guidFromStringSelfScope)).toEqual([undefined]);
+  });
 
-    const sameTyped = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: guid"), {
-      validate: false,
-    });
-    expect(
-      guidFromStringTenancyClaim(theSystem(enrichLoomModel(lowerModel(sameTyped.model)))),
-    ).toBeUndefined();
+  it("parses nothing on node, where the claim is the registry's id", async () => {
+    const { sys, of } = await registryOf("platform: node");
+    expect(of("Organization").map(guidFromStringSelfScope)).toEqual([undefined]);
+    expect(guidFromStringTenancyClaim(sys)).toBeUndefined();
   });
 });
 
 describe("loom.tenancy-claim-type-mismatch", () => {
-  it("errors with the suggested fix when the claim can't bind against the registry id", async () => {
-    const { model } = await parseString(TENANCY_SRC.replace("tenantId: string", "tenantId: int"), {
-      validate: false,
-    });
+  it("errors with the suggested fix when the claim is not the registry's id", async () => {
+    const { model } = await parseString(
+      TENANCY_SRC.replace("tenantId: Organization id", "tenantId: string"),
+      {
+        validate: false,
+      },
+    );
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
       (d) => d.code === "loom.tenancy-claim-type-mismatch",
     );
     expect(diags).toHaveLength(1);
     expect(diags[0]!.severity).toBe("error");
-    expect(diags[0]!.message).toContain("'int'");
-    expect(diags[0]!.message).toContain("guid id");
-    expect(diags[0]!.message).toContain("tenantId: string");
+    expect(diags[0]!.message).toContain("typed 'string'");
+    expect(diags[0]!.message).toContain("'tenantId: Organization id'");
   });
 
-  it("does not fire for the supported guid-id + string-claim binding", async () => {
+  it("does not fire for a claim of the registry's id", async () => {
     const { model } = await parseString(TENANCY_SRC, { validate: false });
     const diags = validateLoomModel(enrichLoomModel(lowerModel(model)));
     expect(diags.filter((d) => d.code === "loom.tenancy-claim-type-mismatch")).toHaveLength(0);
@@ -277,7 +247,7 @@ describe("registry filter trips the principal-filter auth gate", () => {
     const { model } = await parseString(
       `
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Accounts has handlers {

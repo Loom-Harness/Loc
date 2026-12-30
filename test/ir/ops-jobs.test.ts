@@ -57,13 +57,13 @@ const names = (tables: readonly { table: { name: string } }[]): string[] =>
 
 const model = (body: string, terms: string): string => `
 system S {
-  user { id: string  tenantId: string }
+  user { id: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   subdomain D {
     tenancy using Org
     context C has handlers {
       aggregate Org is softDeletable has crud(updateOnly: true) { name: string }
-      policy { write Org requires currentUser.tenantId == "root" }
+      policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-0000000000a1" }
       ${body}
     }
   }
@@ -83,14 +83,14 @@ describe("the tenant purge", () => {
       await buildLoomModel(
         model(
           `aggregate Invoice is tenantOwned has crud { number: string }
-           aggregate Listing has crud { tenantId: string }
+           aggregate Listing has crud { tenant: Org id  filter this.tenant == currentTenant }
            aggregate AuditRecord has crud { note: string }`,
           "term Invoice { plural: Invoices } term Listing { plural: Listings } term AuditRecord { plural: AuditRecords }",
         ),
       ),
     );
     expect(p!.columns.get("listings")).toContain("tenant_id");
-    expect(names(p!.purged)).toEqual(["invoices"]);
+    expect(names(p!.purged)).toEqual(["__idempotency_key", "invoices"]);
     expect(names(p!.kept)).toEqual(expect.arrayContaining(["listings", "orgs", "audit_records"]));
     // An author's own `AuditRecord` is not the audit trail.
     expect(p!.aged).not.toContain("audit_records");

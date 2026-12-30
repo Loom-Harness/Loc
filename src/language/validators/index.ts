@@ -129,6 +129,7 @@ export { checkTraceability } from "./traceability.js";
 export {
   checkAuditEntryPositions,
   checkBytesTypes,
+  checkDecimalSizes,
   checkEventStreamUnionPositions,
   checkTransportTypePositions,
 } from "./type-positions.js";

@@ -11,18 +11,6 @@
     "vanilla"
   ],
   "note": "`membership using` emits one event per membership's tenant, so one tenant that cannot be entered does not stop the erasure in the others.",
-  "behavioural": {
-    "xfail": {
-      "mikroorm": {
-        "issue": "#6867",
-        "expect": "fail",
-        "tests": {
-          "a closed tenant parks its own erasure and the others are erased": "expected 0 to be greater than 0"
-        },
-        "reason": "the MikroORM outbox keeps no delivery rows: its dead letter has no tenant and the erasure's delivery does not park"
-      }
-    }
-  },
   "apiCaller": {
     "//": "The fixture drives the erasure across a closed tenant; the rest of the membership and registry surface is driven by `tenant-membership`.",
     "uncalled": {

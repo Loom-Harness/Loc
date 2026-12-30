@@ -5,7 +5,7 @@
 // Every shape a row is stored in has its handlers, because each has a store of its own
 // that reads the row back.
 system RowReadTwice {
-  user { id: string  tenantId: string  role: string }
+  user { id: string  tenantId: Org id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {

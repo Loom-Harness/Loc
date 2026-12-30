@@ -27,6 +27,7 @@ import {
   DEAD_LETTER_REPOSITORY,
   DEAD_LETTER_RESPONSE,
 } from "./builtin-type-names.js";
+import { TENANT_COLUMN } from "./tenant-names.js";
 
 /** A field's type: a scalar, as the `.ddd` type keyword, or `enum` — a
  *  built-in enum named by the field's `enumName`. */
@@ -132,7 +133,7 @@ export const DEAD_LETTER_AGGREGATE: BuiltinAggregate = {
     table: "outbox",
     presentWhen: "deadAt",
     eventField: "type",
-    tenantColumn: "tenant",
+    tenantColumn: TENANT_COLUMN,
   },
   perContext: true,
   capabilities: [],

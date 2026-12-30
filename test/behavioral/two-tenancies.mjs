@@ -70,9 +70,9 @@ export async function run() {
     { const db = pg.${a}; ${applyMigrationsStmt(join(genDir, a), "db")} }
     booted.${a} = await ${a}Boot(drizzle(pg.${a}, { schema: ${a}Schema }), opts);`).join("\n    ")}
 
-    const who = { nora: NORTH, sam: SOUTH, lena: DELTA };
+    const who = { nora: { clinic: NORTH }, sam: { clinic: SOUTH }, lena: { lab: DELTA } };
     const send = async (app, user, method, path, body, headers = {}) => {
-      const claims = { id: user, email: user + "@example.com", emailVerified: true, permissions: [], tenantId: who[user] };
+      const claims = { id: user, email: user + "@example.com", emailVerified: true, permissions: [], ...who[user] };
       const r = await booted[app].app.fetch(new Request("http://x" + path, {
         method,
         headers: { "content-type": "application/json", authorization: bearer(claims), ...headers },

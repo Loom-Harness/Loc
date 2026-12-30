@@ -1,0 +1,61 @@
+// Child-tenant gate — `child-tenant-base.ddd` under a tenancy: the owners declare their tenant, and each part,
+// value list and join takes its owner's.
+system Children {
+  user { id: string  org: Org id }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Work has handlers {
+      aggregate Org { name: string }
+      aggregate Tag { name: string }
+      valueObject Mark { label: string  weight: int }
+      aggregate Doc is tenantOwned {
+        title: string
+        marks: Mark[]
+        tags: Tag id[]
+        contains lines: Line[]
+        entity Line {
+          text: string
+          contains subs: Sub[]
+        }
+        entity Sub { word: string }
+      }
+      aggregate Case is tenantOwned {
+        org: Org id
+        contains acts: Act[]
+        entity Act { text: string }
+      }
+      aggregate Memo is tenantOwned {
+        text: string
+        contains notes: Note[]
+        entity Note { text: string }
+      }
+    }
+  }
+  storage pg { type: postgres }
+  resource workState { for: Work, kind: state, use: pg }
+  deployable d {
+    platform: node
+    contexts: [Work]
+    dataSources: [workState]
+    serves: none
+    port: 4000
+    auth: required
+    tenant: user.org
+  }
+}
+
+language Domain {
+  term Org { plural: Orgs }
+  term Tag { plural: Tags }
+  term Doc { plural: Docs }
+  term Case { plural: Cases }
+  term Memo { plural: Memos }
+}
+
+// `Doc` gives one tenant to every row, `Case` reads it from the row.
+migration "own" {
+  Doc.tenant := "00000000-0000-4000-8000-0000000000a1"
+  Case.tenant := org
+  Memo.tenant := "00000000-0000-4000-8000-0000000000b2"
+}

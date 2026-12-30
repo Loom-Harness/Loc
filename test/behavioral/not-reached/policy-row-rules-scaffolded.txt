@@ -1,2 +1,3 @@
 d DELETE /api/ledgers/{id} (no row)
+d DELETE /api/orgs/{id} (wrong state)
 d POST /api/ledgers/{id}/update (no row)

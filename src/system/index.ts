@@ -45,6 +45,7 @@ import type {
 import { sourceLocaleOf } from "../ir/types/loom-ir.js";
 import type { MigrationsIR } from "../ir/types/migrations-ir.js";
 import { apiResourceBindings } from "../ir/util/api-resource-binding.js";
+import { columnNamingOf, withColumnNaming } from "../ir/util/column-name.js";
 import { databasesOf, systemDatabases } from "../ir/util/databases.js";
 import {
   bundlesDevKeycloak,
@@ -466,20 +467,22 @@ function emitSystem(
       : mountedSurfaceView(d, dSys, hosted);
     const ownedMigrations = migrationsForDeployable(d, migrations, sys);
     options.collectDeployableMigrations?.set(d.name, ownedMigrations);
-    emitDeployable(dSys, d, contexts, out, {
-      emitTrace: options.emitTrace,
-      migrations: ownedMigrations,
-      topLevelComponents: loom.components,
-      // A client resolves the contract's entries by name, so one bound to a ui
-      // gets the contract as the contexts it reads see it.
-      frontendContract: d.uiName
-        ? contractFor(view, isFrozenUi(sys, d), new Set(d.contextNames))
-        : frontendContractOf(view, isFrozenUi(sys, d)),
-      sourcemap: options.sourcemap,
-      sourceTexts: options.sourceTexts,
-      translations: options.translations,
-      liveTranslations: withRuleTranslations(sys, options.translations),
-    });
+    withColumnNaming(columnNamingOf(d), () =>
+      emitDeployable(dSys, d, contexts, out, {
+        emitTrace: options.emitTrace,
+        migrations: ownedMigrations,
+        topLevelComponents: loom.components,
+        // A client resolves the contract's entries by name, so one bound to a ui
+        // gets the contract as the contexts it reads see it.
+        frontendContract: d.uiName
+          ? contractFor(view, isFrozenUi(sys, d), new Set(d.contextNames))
+          : frontendContractOf(view, isFrozenUi(sys, d)),
+        sourcemap: options.sourcemap,
+        sourceTexts: options.sourceTexts,
+        translations: options.translations,
+        liveTranslations: withRuleTranslations(sys, options.translations),
+      }),
+    );
   }
   // A gateway's nginx routes to the system's other services, so its project
   // is composed here rather than by a platform emitter.

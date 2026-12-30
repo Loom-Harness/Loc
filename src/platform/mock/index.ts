@@ -18,7 +18,7 @@ import { mergeContexts } from "../../ir/util/merge-contexts.js";
 import { aggregateRouteTypes } from "../../ir/util/wire-policy.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { LIB_SCHEMAS_MONEY_TS, problemDetailsTs } from "../hono/shared/emit.js";
+import { problemDetailsTs, renderLibSchemas } from "../hono/shared/emit.js";
 import { buildMockRoutesFile } from "./aggregate-routes.js";
 import {
   DOCKERIGNORE,
@@ -140,7 +140,8 @@ export function generateMockProject(args: {
   const imported = (module: string): boolean =>
     [...out.values()].some((text) => text.includes(`from "${module}"`));
   const money = imported("../lib/schemas");
-  if (money) out.set("lib/schemas.ts", LIB_SCHEMAS_MONEY_TS);
+  if (money)
+    out.set("lib/schemas.ts", renderLibSchemas({ text: true, number: true, member: true }));
   if (imported("../platform/json-value"))
     out.set(NODE_FILES.jsonValue, kitFile("node", NODE_FILES.jsonValue));
   const decimal = money || imported("decimal.js");

@@ -78,10 +78,10 @@ describe("entryRules on the exit fixture", () => {
     });
   });
 
-  it("gives the registry its self-scope, parsed from the string claim", async () => {
+  it("gives the registry its self-scope", async () => {
     const m = await load("tenancy-gated");
     const floor = m.rules(m.at("get", "/api/organizations/{id}")).floor;
-    expect(floor).toMatchObject({ stance: "registry", selfScope: "guid-from-string" });
+    expect(floor).toMatchObject({ stance: "registry" });
     expect(floor!.predicate).toBeDefined();
     expect(m.rules(m.at("get", "/api/invoices/{id}")).floor).toMatchObject({
       stance: "tenantOwned",

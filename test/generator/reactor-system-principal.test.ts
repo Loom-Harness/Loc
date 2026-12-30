@@ -66,9 +66,9 @@ async function file(platform: string, suffix: string): Promise<string> {
 describe("reactor binds the system principal (ruling D1)", () => {
   it("node: runs in the event's frame and every emitted symbol is bound", async () => {
     const files = await generateSystemFiles(system("node", GATE));
-    const wf = files.get("api/host/workflows.ts") ?? "";
+    const relay = files.get("api/host/outbox.ts") ?? "";
     // The reaction runs in its event's frame, whose caller is the system principal.
-    expect(wf).toContain("await runAsEventOrigin(origin, () =>");
+    expect(relay).toContain("await runAsEventOrigin(origin, () =>");
     expect(files.get("api/ord/order.gates.ts") ?? "").toContain(
       "(work.caller.user.isSystem === true) ||",
     );
@@ -90,7 +90,7 @@ describe("reactor binds the system principal (ruling D1)", () => {
     expect(await file("java", "FinishOrderHandler.java")).toContain("currentUser.isSystem() ||");
   });
 
-  it("node: a NON-optional id claim is the empty id, cast — no unbound `Ids`", async () => {
+  it("node: a NON-optional id claim is missing, cast — no unbound `Ids`", async () => {
     // middleware.ts imports no `Ids`, so an `Ids.CustomerId(...)` there is TS2304.
     const files = await generateSystemFiles(`
 system S {
@@ -108,7 +108,7 @@ system S {
 }`);
     const mw = files.get("api/platform/auth/middleware.ts") ?? "";
     const sp = mw.slice(mw.indexOf("export function systemPrincipal"));
-    expect(sp).toContain('    customerId: "" as UserClaims["customerId"],');
+    expect(sp).toContain('    customerId: null as unknown as UserClaims["customerId"],');
     expect(sp).not.toContain("Ids.");
     for (const dir of honoProjectDirs(files)) expect(unboundSymbols(files, dir)).toEqual([]);
   });

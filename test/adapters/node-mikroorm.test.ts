@@ -1589,7 +1589,7 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     const entities = files.get("api/host/entities.ts")!;
     expect(entities).toContain("export class OrderFulfillmentRow {");
     expect(entities).toContain('tableName: "order_fulfillments"');
-    expect(entities).toContain('orderId: { type: "string", primary: true }');
+    expect(entities).toContain('orderId: { type: "string", primary: true, fieldName: "order_id" }');
     expect(entities).toContain('attempts: { type: "integer" }');
   });
 
@@ -1600,7 +1600,6 @@ language Domain { term Order { plural: Orders } term Shipment { plural: Shipment
     expect(wf).not.toContain("drizzle-orm");
     expect(wf).not.toContain("NodePgDatabase");
     expect(wf).not.toMatch(/\bschema\./);
-    expect(wf).toContain('import type { EntityManager } from "@mikro-orm/postgresql";');
     // The instances' store runs on the EntityManager + Row entity.
     const store = files.get("api/host/workflows.store.ts")!;
     expect(store).not.toContain("drizzle-orm");

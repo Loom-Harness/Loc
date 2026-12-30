@@ -39,7 +39,7 @@ const READERS = [
   "src/generator/typescript/emit/mikroorm-entities.ts",
 ];
 
-const WALKS_LEAVES = /\bvoLeaves\b|\bVoLeaf\b|\w+LeafPaths\b/;
+const WALKS_LEAVES = /\bvoLeaves\b|\bVoLeaf\b|\b(?:stored|element)Columns\b|\w+LeafPaths\b/;
 const PICKS_BY_OPTIONALITY =
   /\b(?:filter|find)\(\s*\(?(\w+)\)?\s*=>\s*!\s*\1\.(?:nullable|optional)\b/g;
 

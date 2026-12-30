@@ -20,6 +20,7 @@ import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
 import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
+import { foldedSizeCheck } from "../folded-size.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
 import { synthProjectionFinds } from "../projection-finds.js";
@@ -37,6 +38,7 @@ import {
 import { streamTypeOf } from "../repository-eventsourced-builder.js";
 import { repositoryHeader } from "../repository-header.js";
 import { implementedPorts } from "../repository-port-builder.js";
+import { mikroInTenant, tenantOfDelete } from "../stored-row.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "../stream-row-filter.js";
 import { T, TT } from "../ts-symbols.js";
 import { eventRowClassOf } from "./mikroorm-entities.js";
@@ -167,6 +169,7 @@ export function renderMikroEventSourcedRepository(
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
   const streamMasked = readsStream && eventStreamMasked(streamEvents);
+  const folded = foldedSizeCheck(agg, ctx);
   const body = lines(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
     ...mikroWorkMembers(database),
@@ -204,6 +207,7 @@ export function renderMikroEventSourcedRepository(
     ...attach,
     PENDING_EVENTS,
     "    if (pendingEvents.length > 0) {",
+    ...folded.call.map((l) => `      ${l}`),
     "      const streamId = aggregate.id as string;",
     // Expected-version append (M-T6.98) — continue from the version THIS
     // handle was folded to (the drizzle store's twin, see
@@ -246,8 +250,8 @@ export function renderMikroEventSourcedRepository(
     "",
     ...(destroys
       ? [
-          `  async #delete(id: ${TT.Ids}.${agg.name}Id): Promise<void> {`,
-          `    const stream = { streamType: "${streamType}", streamId: id as string };`,
+          `  async #delete(id: ${TT.Ids}.${agg.name}Id${tenantOfDelete(agg, ctx).param}): Promise<void> {`,
+          `    const stream = { streamType: "${streamType}", ${["streamId: id as string", ...mikroInTenant(agg, ctx, "delete")].join(", ")} };`,
           "    await this.#work.join((work) =>",
           "      this.#query(async (em) => {",
           // Two statements: the delete reads afresh, so it also removes what an
@@ -271,12 +275,13 @@ export function renderMikroEventSourcedRepository(
     `    return [...byStream.entries()].map(([id, evs]) => ${markLoaded(agg, ctx, `${domainClass(agg)}._fromEvents(${T.Ids}.${agg.name}Id(id), evs)`)});`,
     "  }",
     "",
-    removeMethod(agg, ctx, { stream: true }),
+    removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
     ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
     "}",
     "",
+    ...folded.functions,
     `function eventToData(ev: ${TT.Events}.DomainEvent): Record<string, unknown> {`,
     "  switch (ev.type) {",
     ...eventToDataArms,

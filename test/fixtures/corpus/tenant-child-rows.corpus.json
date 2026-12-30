@@ -1,0 +1,56 @@
+{
+  "title": "the rows below a tenant's row carry its tenant: a part, a part of a part, a value list on each and a reference list",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The registry only names the tenants; its reads are proved by the registry's own fixtures.",
+    "uncalled": {
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/orgs/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The refused caller is in the e2e itself: another tenant, or none, lists nothing and reads 404.",
+    "create POST /api/orders": "sharedTenancyIdentity",
+    "create POST /api/trucks": "sharedTenancyIdentity",
+    "destroy DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orders/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/trucks": "sharedTenancyIdentity",
+    "explicitHandler GET /api/trucks/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/pack": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/recall": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/remark": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/send": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orders/{id}/unpack": "sharedTenancyIdentity",
+    "find GET /api/orders": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "find GET /api/trucks": "sharedTenancyIdentity",
+    "getById GET /api/orders/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "getById GET /api/trucks/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/pack": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/recall": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/remark": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/send": "sharedTenancyIdentity",
+    "operation POST /api/orders/{id}/unpack": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the two seed rows (`Org`): the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

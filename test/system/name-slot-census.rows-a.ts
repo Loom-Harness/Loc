@@ -136,6 +136,13 @@ export const ROWS_A: Record<string, SlotRow> = {
     resolves: "loom.config-key-unknown",
     fixture: fx(deployed().replace("use: pg", `use: pg config: { ghost: "x" }`), "ghost"),
   },
+  "DecimalSize.name": {
+    resolves: "loom.decimal-size",
+    fixture: fx(
+      `system S { subdomain D { context C { aggregate T { rate: decimal(zzz: 5, scale: 2) } } } }`,
+      "decimal(zzz: 5, scale: 2)",
+    ),
+  },
   "Deployable.origins": {
     free: "an origin a redirect may name (`https://host[:port]`); an opaque wire string, nothing declared (checked by loom.deployable-origin)",
   },

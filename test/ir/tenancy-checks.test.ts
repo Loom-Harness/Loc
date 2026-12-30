@@ -21,7 +21,7 @@ import { theSystem } from "../_helpers/system-view.js";
 const TENANCY_CODES = new Set([
   "loom.tenant-owned-without-tenancy",
   "loom.tenancy-registry-marked",
-  "loom.tenant-owned-claim-type",
+  "loom.tenancy-claim-type-mismatch",
   "loom.tenancy-registry-duplicate",
 ]);
 
@@ -40,7 +40,7 @@ describe("registry existence is the linker's job (1b.1) — no IR code fires", (
     // stays total via the `$refText` fallback and no themed code fires.
     const diags = await tenancyDiags(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Invoicing {
@@ -76,7 +76,7 @@ describe("shared data needs no marker", () => {
     // side without repeating the marker.
     const diags = await tenancyDiags(`
       system Fleets {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Org id }
         subdomain D {
           tenancy using Org
           context Fleet {
@@ -118,7 +118,7 @@ describe("loom.tenancy-registry-marked", () => {
   it("errors when a `has multitenancy` context holds the registry", async () => {
     const diags = await tenancyDiags(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Accounts has multitenancy {
@@ -135,7 +135,7 @@ describe("loom.tenancy-registry-marked", () => {
   it("errors when the registry is marked with tenantOwned", async () => {
     const diags = await tenancyDiags(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Billing {
           tenancy using Organization
           context Accounts {
@@ -158,7 +158,7 @@ describe("the plan §1 worked example", () => {
   // Invoice/Customer with tenantOwned — zero tenancy diagnostics.
   const WORKED_EXAMPLE = `
     system Billder {
-      user { id: guid  email: string  tenantId: string }
+      user { id: guid  email: string  tenantId: Organization id }
       subdomain Billing {
         tenancy using Organization
         context Catalog {
@@ -192,8 +192,10 @@ describe("the plan §1 worked example", () => {
   });
 });
 
-describe("loom.tenant-owned-claim-type (1b-tail)", () => {
-  const sys = (claimType: string, agg: string) => `
+describe("the tenant claim is the registry's id", () => {
+  const codes = async (claimType: string, agg: string) =>
+    (
+      await tenancyDiags(`
     system Billder {
       user { id: guid  tenantId: ${claimType} }
       auth { provider: keycloak  enforcement: opt }
@@ -206,27 +208,22 @@ describe("loom.tenant-owned-claim-type (1b-tail)", () => {
       }
       deployable api { platform: node contexts: [Invoicing] port: 3000 auth: required tenant: user.tenantId serves: none }
     }
-  `;
+  `)
+    ).map((d) => d.code);
+  const OWNED = "aggregate Invoice is tenantOwned { number: string }";
 
-  it("errors when a tenantOwned aggregate exists under a non-string claim", async () => {
-    const diags = await tenancyDiags(
-      sys("guid", `aggregate Invoice is tenantOwned { number: string }`),
-    );
-    const hit = diags.find((d) => d.code === "loom.tenant-owned-claim-type");
-    expect(hit?.severity).toBe("error");
-    expect(hit?.message).toContain("tenantId: string");
+  it.each(["string", "guid", "Invoice id"])("refuses a claim typed `%s`", async (type) => {
+    expect(await codes(type, OWNED)).toEqual(["loom.tenancy-claim-type-mismatch"]);
   });
 
-  it("does not fire for a registry-only system with a guid claim (same-typed self-scope)", async () => {
-    const diags = await tenancyDiags(sys("guid", `aggregate Plan { code: string }`));
-    expect(diags.filter((d) => d.code === "loom.tenant-owned-claim-type")).toEqual([]);
+  it("refuses it on a system whose only tenant row is the registry", async () => {
+    expect(await codes("guid", "aggregate Plan { code: string }")).toEqual([
+      "loom.tenancy-claim-type-mismatch",
+    ]);
   });
 
-  it("does not fire for a string claim with tenantOwned aggregates", async () => {
-    const diags = await tenancyDiags(
-      sys("string", `aggregate Invoice is tenantOwned { number: string }`),
-    );
-    expect(diags.filter((d) => d.code === "loom.tenant-owned-claim-type")).toEqual([]);
+  it.each(["Organization id", "Organization id?"])("accepts `%s`", async (type) => {
+    expect(await codes(type, OWNED)).toEqual([]);
   });
 });
 
@@ -241,7 +238,7 @@ describe("tenantRegistry marker", () => {
   it("accepts the registry the block marks", async () => {
     const diags = await tenancyDiags(`
       system Billder {
-        user { id: guid  tenantId: string }
+        user { id: guid  tenantId: Organization id }
         subdomain Platform {
           tenancy using Organization
           context Accounts {

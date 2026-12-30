@@ -30,10 +30,10 @@ describe("in-process event dispatch emission", () => {
     // Only the ephemeral `Lifecycle` carries the events, so their reactors are
     // at most once: dispatched inline, with no delivery-row destination.
     expect(wf).toMatch(
-      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => reacting\(db, raised, "OrderPlaced starts OrderFulfillment", \(work\) => orderFulfillmentStartOrderPlaced\(work, event\)\)\);/,
+      /case "OrderPlaced": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentStartOrderPlaced", event, \(\) => reacting\(on, raised, "OrderPlaced starts OrderFulfillment", \(work\) => orderFulfillmentStartOrderPlaced\(work, event\)\)\);/,
     );
     expect(wf).toMatch(
-      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => reacting\(db, raised, "ShipmentRequested continues OrderFulfillment", \(work\) => orderFulfillmentOnShipmentRequested\(work, event\)\)\);/,
+      /case "ShipmentRequested": \{\s*const raised = opts\.raise\?\.\(dispatcher\) \?\? dispatcher;\s*await runReactor\(opts, "orderFulfillmentOnShipmentRequested", event, \(\) => reacting\(on, raised, "ShipmentRequested continues OrderFulfillment", \(work\) => orderFulfillmentOnShipmentRequested\(work, event\)\)\);/,
     );
   });
 

@@ -12,7 +12,7 @@
 // mechanism — a read-site census over the same emitted text.
 system LeakShapes {
   roles { admin }
-  user { id: guid  tenantId: string  role: string }
+  user { id: guid  tenantId: Organization id  role: string }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Vault {

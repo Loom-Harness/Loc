@@ -29,25 +29,14 @@ describe("transactional outbox emission (retention: log)", () => {
     expect(schema).toContain('export const outbox = fulfillmentSchema.table("__outbox", {');
     expect(schema).toContain('dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),');
 
-    const wf = workflowText(files);
-    expect(wf).toContain(
-      'export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new Set(["OrderPlaced", "ShipmentRequested"]);',
-    );
-    expect(wf).toContain("export function createOutboxDispatcher(");
-    expect(wf).toContain("if (rows.length > 0) await db.insert(schema.outbox).values(rows);");
-    expect(wf).toContain("export function startOutboxRelay(");
+    const relay = files.get("host/outbox.ts") ?? "";
+    expect(relay).toContain('new Set(["OrderPlaced", "ShipmentRequested"])');
+    expect(files.has("platform/outbox.store.ts")).toBe(true);
     // The relay's schedule is kit source, copied verbatim into the project.
     expect(files.get("platform/outbox/relay-loop.ts")).toBe(
       fs.readFileSync(path.join(root, "kit/node/platform/outbox/relay-loop.ts"), "utf8"),
     );
-    expect(wf).toContain("const stop = startRelayLoop(drain, intervalMs);");
-    expect(wf).toContain("where d.dispatched_at is null and d.dead_at is null");
-    expect(wf).toContain('event: "event_dead_lettered"');
-    // A poll failure is logged and retried next tick, never an unhandled
-    // rejection from the interval callback.
-    expect(wf).toMatch(
-      /\n {4}\} catch \(err\) \{\n {6}baseLogger\.warn\(\{ event: "outbox_relay_error"[^\n]*\n {6}return false;\n {4}\} finally \{\n {6}draining = false;/,
-    );
+    // That a failed poll is logged and tried again is `test/kit/node-relay-loop.test.ts`'s.
   });
 
   it("createApp defaults to the outbox-wrapped dispatcher; index starts/stops the relay", async () => {
@@ -56,13 +45,13 @@ describe("transactional outbox emission (retention: log)", () => {
     // The fixture's channel is `delivery: broadcast`, so the in-process leg
     // rides through the realtime tee (durable events reach SSE via the relay).
     expect(idx).toContain(
-      "events: DomainEventDispatcher = createOutboxDispatcher(db, realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(db, realtimeTee(self)) }))),",
+      "events: DomainEventDispatcher = createOutboxDispatcher(realtimeTee(createInProcessDispatcher(db, { isolateReactorFailures: true, raise: (self) => createOutboxDispatcher(realtimeTee(self)) }))),",
     );
     const boot = files.get("host/boot.ts") ?? "";
     // Absence: nothing on this boot reads a shared dispatcher instance.
     expect(boot).not.toContain("const inProcessEvents");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => realtimeTee(createInProcessDispatcher(handle, { raise: raisedOn(handle) })));",
+      "const stopOutboxRelay = startOutboxRelay(db, (work) => realtimeTee(createInProcessDispatcher(work, { raise: raisedOn(work) })));",
     );
     expect(boot).toContain("stopOutboxRelay();");
   });
@@ -72,7 +61,7 @@ describe("transactional outbox emission (retention: log)", () => {
     // `Lifecycle` carries: the model chose at-most-once, so no outbox tier.
     const files = await generate("test/fixtures/dispatch-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("_outbox");
-    expect(workflowText(files)).not.toContain("createOutboxDispatcher");
+    expect(files.has("host/outbox.ts")).toBe(false);
     expect(files.get("host/boot.ts") ?? "").not.toContain("startOutboxRelay");
   });
 
@@ -142,15 +131,12 @@ describe("transactional outbox emission — .NET (retention: log)", () => {
 // contexts claim nothing.
 
 describe("consumer inbox — Hono", () => {
-  it("handlers claim in the consumer inbox; the relay threads the row id; no marker column", async () => {
+  it("handlers claim in the consumer inbox; no marker column", async () => {
     const files = await generate("test/fixtures/outbox-sample.ddd");
     expect(nodeFile(files, "db/schema.ts") ?? "").not.toContain("last_event_id");
     const wf = workflowText(files);
     expect(wf).toContain("const eventId = (p as { __eventId?: string }).__eventId;");
     expect(wf).not.toContain("lastEventId");
-    expect(wf).toContain(
-      "{ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), __eventId: row.message_id, __destination: row.destination",
-    );
   });
 
   it("an ephemeral-only event's listeners claim nothing; no marker column", async () => {

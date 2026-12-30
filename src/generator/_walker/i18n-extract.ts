@@ -113,6 +113,11 @@ export function componentKeyPrefix(ui: { name: string }, component: { name: stri
   return `${ui.name}.component.${component.name}`;
 }
 
+/** The key prefix of the texts of an `on` handler: `<Ui>.on.<Event>`. */
+export function handlerKeyPrefix(ui: { name: string }, event: string): string {
+  return `${ui.name}.on.${event}`;
+}
+
 /** The key prefix of a component rendered inline within a body keyed under
  *  `parentPrefix` — the parent's leading ui segment with the component's own
  *  name. */
@@ -242,8 +247,8 @@ function collectExpr(e: ExprIR, prefix: string, out: MessageEntry[], folded: Set
 }
 
 /** Extract every user-visible source-language string from a UI declaration.
- *  Pure and order-deterministic (walks pages, then components, then menu, in
- *  declaration order); the renderer dedupes + sorts. */
+ *  Pure and order-deterministic (walks pages, components, stores, frames, then
+ *  `on` handlers, in declaration order); the renderer dedupes + sorts. */
 export function collectUiMessages(ui: UiIR): MessageEntry[] {
   const out: MessageEntry[] = [];
 
@@ -317,6 +322,13 @@ export function collectUiMessages(ui: UiIR): MessageEntry[] {
   }
   for (const sub of ui.subframes ?? []) {
     collectBody(sub.markup, subframeKeyPrefix(ui, sub), out);
+  }
+
+  // The toasts of the `on` handlers.  Their texts carry their own keys
+  // (`screen-texts.ts`), so the prefix names no literal here.
+  for (const n of [...(ui.notifications ?? []), ...(ui.readModelListeners ?? [])]) {
+    const event = "eventType" in n ? n.eventType : n.source;
+    for (const message of n.toasts) collectBody(message, handlerKeyPrefix(ui, event), out);
   }
 
   return out;

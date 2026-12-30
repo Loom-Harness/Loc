@@ -69,11 +69,11 @@ export function renderDataSourcesMd(sys: DeclaredSystemIR): string {
       if (rows.length === 0) {
         out.push("_No dataSource bindings._");
       } else {
-        out.push("| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |");
-        out.push("| --- | --- | --- | --- | --- | --- | --- |");
+        out.push("| Context | Kind | Resource | Storage | Storage type | Schema |");
+        out.push("| --- | --- | --- | --- | --- | --- |");
         for (const r of rows) {
           out.push(
-            `| ${r.context} | ${r.kind} | ${r.dataSource} | ${r.storage} | ${r.storageType} | ${r.schema} | ${r.tablePrefix} |`,
+            `| ${r.context} | ${r.kind} | ${r.dataSource} | ${r.storage} | ${r.storageType} | ${r.schema} |`,
           );
         }
       }
@@ -127,7 +127,6 @@ interface RoutingRow {
   storage: string;
   storageType: string;
   schema: string;
-  tablePrefix: string;
 }
 
 function collectRows(
@@ -146,8 +145,7 @@ function collectRows(
       dataSource: ds.name,
       storage: ds.storageName,
       storageType: st?.type ?? "_unresolved_",
-      schema: effectiveSchema(ds, st),
-      tablePrefix: ds.tablePrefix ?? "—",
+      schema: effectiveSchema(ds, st, dsByName),
     });
   }
   // Stable order: by context, then kind — matches how authors think
@@ -157,13 +155,18 @@ function collectRows(
   return rows;
 }
 
-/** Effective Postgres schema as the emitters see it.  Mirrors
- *  `resolveDataSourceConfig` in `src/ir/util/resolve-datasource.ts` —
- *  explicit DSL value wins; otherwise relational stores default to
- *  `snake(contextName)`; non-relational stores have no schema concept
- *  and render as `n/a`. */
-function effectiveSchema(ds: DataSourceIR, st: StorageIR | undefined): string {
-  if (ds.schema != null) return ds.schema;
+/** Effective Postgres schema as the emitters see it (`resolveContextSchema`):
+ *  the `schema:` of the context's state resource, else `snake(contextName)`.
+ *  A non-relational store has no schema and renders as `n/a`. */
+function effectiveSchema(
+  ds: DataSourceIR,
+  st: StorageIR | undefined,
+  dsByName: ReadonlyMap<string, DataSourceIR>,
+): string {
+  const state = [...dsByName.values()].find(
+    (d) => d.contextName === ds.contextName && d.kind === "state",
+  );
+  if (st && isRelational(st.type) && state?.schema !== undefined) return state.schema;
   if (st && isRelational(st.type)) return `${snake(ds.contextName)} _(default)_`;
   return "n/a";
 }

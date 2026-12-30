@@ -431,6 +431,21 @@ column's: it says nothing about rows that already hold NULL.
   - ADD COLUMN l.accounts.tenant_id NOT NULL (no default) — contributed by `is tenantOwned`. Loom cannot infer which tenant owns a row written before tenancy, and a wrong guess hands it to another tenant, so there is no automatic backfill. Declare what the existing rows hold in a migration block (`migration "…" { <Agg>.<field> := <value> }`), or add the capability before the table holds data.
   ```
 
+  The block names the aggregate only. Its parts, value lists and `X id[]` joins hold the
+  tenant too, and each stored child row takes it from its owner's row:
+
+  ```ddd
+  migration "own" { Doc.tenant := org }        // Doc contains lines: Line[]
+  ```
+
+  ```sql
+  UPDATE "work"."line" SET "tenant_id" = (SELECT "owner"."tenant_id" FROM "work"."docs" AS "owner"
+    WHERE "owner"."id" = "work"."line"."doc_id") WHERE "tenant_id" IS NULL;
+  ```
+
+  The key of a child names the tenant and its owner's id, so it is added last, behind the
+  owner's unique `(tenant_id, id)` index.
+
 - **NULL → NOT NULL flips** (M-T2.3). Making an existing column required
   fails at apply time on any row holding NULL, so the flip is classified
   destructive too — unless a backfill step covers the column, in which case
@@ -1045,7 +1060,7 @@ The fill is one row per source row, copied once, in the migration that creates
 the projection's table:
 
 ```sql
-INSERT INTO "sales"."order_boards" ("order", "total")
+INSERT INTO "sales"."order_boards" ("order_id", "total")
   SELECT "id", "total" FROM "sales"."orders" WHERE ("total" > 0)
 ```
 
@@ -1079,7 +1094,7 @@ migration "add-board" {
 ```sql
 ALTER TABLE "sales"."order_board" ADD COLUMN "doubled" INTEGER NULL;
 UPDATE "sales"."order_board" SET "doubled" = (SELECT ("total" * 2) FROM "sales"."order" AS "__src"
-  WHERE ("id") = "sales"."order_board"."order" LIMIT 1) WHERE EXISTS (…);
+  WHERE ("id") = "sales"."order_board"."order_id" LIMIT 1) WHERE EXISTS (…);
 UPDATE "sales"."order_board" SET "doubled" = 0 WHERE "doubled" IS NULL;
 ```
 
@@ -1404,6 +1419,9 @@ carries the backend-neutral `steps` **and** its chain's schema after them, so
 `migrations/` alone. The output tree holds no migration state, can be deleted,
 and regenerates byte-identically anywhere: CI, a fresh clone, a second
 environment.
+
+A chain starts at `version 1`: a database created by an earlier compiler is not
+migrated, it is created anew.
 
 The chains are the plan fact `migrationChains`
 ([`src/ir/plan/migration-chains.ts`](../src/ir/plan/migration-chains.ts)):
@@ -1891,9 +1909,9 @@ references. `undefined` means the unqualified `public` schema.
 
 Under a tenancy the `node` backend keys a workflow's instance table by
 `(tenant_id, <correlation key>)` ([tenancy.md](tenancy.md#workflow-instances--rows-carry-the-starters-tenant)).
-On an existing table the chain adds `tenant_id TEXT NOT NULL DEFAULT '?'`, then
-drops the primary key and adds the composite one. No other table's key is
-replaced.
+A null tenant means that no tenant started the instance, so the key is a unique
+index with `NULLS NOT DISTINCT` and the table has no primary key. No other
+table's key is replaced.
 
 ```ddd
 workflow Fulfil {
@@ -1903,17 +1921,39 @@ workflow Fulfil {
 ```
 
 ```sql
-ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" TEXT NOT NULL DEFAULT '?';
+ALTER TABLE "sales"."fulfils" ADD COLUMN "tenant_id" UUID NULL;
+ALTER TABLE "sales"."fulfils" ADD CONSTRAINT "fulfils_tenant_id_known" CHECK ("tenant_id" IS NOT NULL);
+ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_tenant_id_known";
 ALTER TABLE "sales"."fulfils" DROP CONSTRAINT "fulfils_pkey";
-ALTER TABLE "sales"."fulfils" ADD PRIMARY KEY ("tenant_id", "order_id");
+CREATE UNIQUE INDEX CONCURRENTLY "fulfils_key" ON "sales"."fulfils" ("tenant_id", "order_id") NULLS NOT DISTINCT;
 ```
 
-**Instances in flight are not resumed.** A row stored before the upgrade has a
-tenant that cannot be derived, so it keeps the marker `?` (a `persistedAs:
-eventLog` stream keeps its bare key and no tenant): no read answers it and no
-event continues it. An event that would have continued it is dropped, or starts
-a new instance, and logs `workflow_instance_unresumed`. Drain the sagas that
-matter before upgrading.
+**A stored instance fails the migration.** Nothing says which tenant it belongs
+to, and a null would make it an instance of no tenant, which other tenants may
+read. The constraint checks every stored row (for a `persistedAs: eventLog`
+workflow, every stored event of its stream) and goes again. Finish or delete the
+instances, then migrate.
+<!-- gate: `test/e2e/migration-evolution.test.ts` -->
+
+## A field that becomes a reference, or stops being one
+
+A reference is stored in `<name>_id`, any other field in its own name
+([Column names](language-reference/14-apis-storage-resources-channels.md#column-names)),
+so changing `cust: string` to `cust: Cust id` moves the field to another column.
+Its values stay. `ddd migrate add` renames the column and then changes its type
+in place, and the other way round. No `migration` block is needed, also for a
+field of a value object or a part:
+
+```sql
+ALTER TABLE "c"."orders" RENAME COLUMN "cust" TO "cust_id";
+ALTER TABLE "c"."orders" ALTER COLUMN "cust_id" TYPE UUID USING "cust_id"::UUID;
+```
+
+A text that is no id stops the type change, as any cast does. A field that also
+changes its name declares that rename (`Order.cust -> buyer`).
+
+A context that changes to or from a frozen backend renames its references the
+same way: a frozen backend stores one under the field's name alone.
 
 ## Renamed fields of the stored caller copy
 
@@ -2112,8 +2152,7 @@ applies, step for step
   (`snake(<context>)` by default). The repositories keep naming tables
   unqualified; the Npgsql data source sets `SearchPath = public,<schemas>`.
   `public` first, so `_migrations`, `_seed` and `_outbox` stay
-  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured; a
-  `tablePrefix:` is refused (`loom.dapper-unsupported#schema-ignored`).
+  where an unqualified `CREATE` puts them. A `schema:` is therefore honoured.
 - **Runner.** `DbSchema.EnsureAsync` takes a session advisory lock (so
   concurrent replicas or restarts serialise), reads each chain's applied set
   from its `"<schema>"._migrations` (the table python keeps too, reset-preserved

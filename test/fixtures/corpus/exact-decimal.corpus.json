@@ -1,0 +1,14 @@
+{
+  "//": "Gate for D-DECIMAL-SIZE (docs/decisions).",
+  "title": "`decimal(p, s)`: every declared digit survives the column and the wire, a value with more digits is a 422, a computed one rounds half-even",
+  "doc": "language",
+  "backends": ["node"],
+  "note": "The frozen backends refuse a `decimal(p, s)` (`type:exactDecimal@model`) and a product of two exact decimals (`op:exactProduct@body`) with `loom.target-frozen-unsupported`.",
+  "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "two bare `null` literals and an empty list literal the unit test hands to `Rate.create`: the pass types them never? and [never], the IR's untyped literals carry the string placeholder"
+    }
+  }
+}

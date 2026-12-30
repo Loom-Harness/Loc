@@ -321,7 +321,7 @@ describe("a public route in a tenant system", () => {
     const { diagnostics } = await validate(`
 system S {
   roles { booker }
-  user { id: string  role: string  tenantId: string }
+  user { id: string  role: string  tenantId: Org id }
   auth { provider: keycloak  enforcement: opt }
   user Booker { role: booker }
   subdomain D {

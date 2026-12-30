@@ -16,6 +16,7 @@ import { renderCsType } from "../../src/generator/dotnet/render-expr.js";
 import { mapTypeToEcto } from "../../src/generator/elixir/vanilla/schema-emit.js";
 import { renderModuleType } from "../../src/generator/typescript/render-module-expr.js";
 import type { EnrichedBoundedContextIR } from "../../src/ir/types/loom-ir.js";
+import { withColumnNaming } from "../../src/ir/util/column-name.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/index.js";
 
 async function webhooksCtx(): Promise<EnrichedBoundedContextIR> {
@@ -65,11 +66,13 @@ describe("json emission — Drizzle schema column", () => {
     const { systemTablesOf } = await import("../../src/ir/plan/system-tables.js");
     const ctx = await webhooksCtx();
     const out = spellMarkers(
-      renderSchema(ctx, {
-        systemTables: systemTablesOf({ name: "api", platform: "node" }),
-        ownEnum: () => true,
-        enumModule: (name) => name,
-      }),
+      withColumnNaming("reference-id", () =>
+        renderSchema(ctx, {
+          systemTables: systemTablesOf({ name: "api", platform: "node" }),
+          ownEnum: () => true,
+          enumModule: (name) => name,
+        }),
+      ),
     );
     expect(out).toContain('payload: jsonb("payload")');
     expect(out).toContain('headers: jsonb("headers")');

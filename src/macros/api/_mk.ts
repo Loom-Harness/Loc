@@ -43,6 +43,7 @@ import type {
   CommandHandler,
   Component,
   Create,
+  DecimalSize,
   Destroy,
   FilterDecl,
   FrameClause,
@@ -118,6 +119,9 @@ export function mkAst<T extends { $type: string }>(node: AstLiteral<T>): T {
 // factories.ts — aggregate / expression / statement / capability builders
 // ---------------------------------------------------------------------------
 
+export function mkDecimalSize(shape: AstLiteral<DecimalSize>): DecimalSize {
+  return shape as DecimalSize;
+}
 export function mkPrimitiveType(shape: AstLiteral<PrimitiveType>): PrimitiveType {
   return mkAst<PrimitiveType>(shape);
 }

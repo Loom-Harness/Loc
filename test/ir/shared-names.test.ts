@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { inboxConsumerKey } from "../../src/ir/plan/consumer-inbox.js";
 import {
+  deliveryPickSql,
   parkAmbiguousSql,
   renameStoredSql,
   storedNames,
@@ -194,9 +195,9 @@ describe("a row stored under the other name of its event", () => {
   const context = (name: string, event: string) => ({ name, events: [{ name: event }] }) as never;
   const two = [context("Sales", "Sales.Placed"), context("Billing", "Billing.Placed")];
   const tables = { ref: () => "_outbox" } as never;
-  const row = (event: string, owner?: string) => ({
+  const row = (event: string, owner: string) => ({
     event,
-    ...(owner ? { destination: `Sales/fold/${owner}.Placed` } : {}),
+    destination: `Sales/fold/${owner}.Placed`,
   });
 
   it("is what its listener hears, where that is one event of the name", () => {
@@ -206,24 +207,31 @@ describe("a row stored under the other name of its event", () => {
       { event: "Placed", destination: "Sales/fold/Bills.Placed", to: ["Billing.Placed"] },
     ]);
     const sql = renameStoredSql(names, tables);
-    expect(parkAmbiguousSql(names, tables)).toEqual([]);
-    expect(sql).toContain("('Placed', 'Sales.Placed', 'Sales/fold/Deals.Placed'::text)");
+    expect(parkAmbiguousSql(names, tables)).toBeUndefined();
+    expect(sql).toContain(
+      "when d.type = 'Placed' and d.destination = 'Sales/fold/Deals.Placed' then 'Sales.Placed'",
+    );
     expect(sql).not.toContain("dead_at");
   });
 
-  it("is parked where the listener hears two, and where a row names no listener", () => {
+  it("is parked where the listener hears two", () => {
     const heard = ["Sales.Placed", "Billing.Placed"];
-    for (const owner of ["All", undefined]) {
-      const names = storedNames(
-        heard.map((e) => row(e, owner)),
-        two,
-      );
-      expect(names.map((n) => n.to)).toEqual([heard]);
-      const [sql, ...rest] = parkAmbiguousSql(names, tables);
-      expect([rest, renameStoredSql(names, tables)]).toEqual([[], undefined]);
-      expect(sql).toContain("set dead_at = now()");
-      expect(sql).not.toContain("set type");
-    }
+    const names = storedNames(
+      heard.map((e) => row(e, "All")),
+      two,
+    );
+    expect(names.map((n) => n.to)).toEqual([heard]);
+    expect(renameStoredSql(names, tables)).toBeUndefined();
+    const sql = parkAmbiguousSql(names, tables);
+    expect(sql).toContain("set dead_at = now()");
+    expect(sql).not.toContain("set type");
+  });
+
+  it("waits for its name before a pick", () => {
+    const names = storedNames([row("Sales.Placed", "Deals")], two);
+    expect(deliveryPickSql(tables, new Map(), names)).toContain(
+      "and not (d.type = 'Placed' and d.destination = 'Sales/fold/Deals.Placed')",
+    );
   });
 
   it("is the event again when the other one is gone, whatever its listener", () => {
@@ -232,13 +240,11 @@ describe("a row stored under the other name of its event", () => {
       [context("Sales", "Placed")],
     );
     expect(names).toEqual([{ event: "Sales.Placed", to: ["Placed"] }]);
-    expect(renameStoredSql(names, tables)).toContain(
-      "(values ('Sales.Placed', 'Placed')) m(was, event)",
-    );
+    expect(renameStoredSql(names, tables)).toContain("when d.type = 'Sales.Placed' then 'Placed'");
   });
 
   it("is never of an event no context declares", () => {
-    expect(() => storedNames([row("Lost")], two)).toThrow("no context declares");
+    expect(() => storedNames([row("Lost", "Deals")], two)).toThrow("no context declares");
   });
 
   it("keeps the key of its listener, which names the event as declared", () => {
