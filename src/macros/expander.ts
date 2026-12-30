@@ -2018,7 +2018,11 @@ export function collectUnresolvedMacroRefs(
         record({
           severity: "error",
           code: "loom.ambiguous-name",
-          message: diagMessage("loom.ambiguous-name", several),
+          message: diagMessage("loom.ambiguous-name", {
+            name,
+            contexts: several.contexts,
+            spellings: several.spellings,
+          }),
           node: arg,
           property: "value",
         });

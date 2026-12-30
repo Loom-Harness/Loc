@@ -30,7 +30,6 @@ export function ambiguity(name: string, declared: readonly AstNode[]) {
   const contexts = [...new Set(declared.flatMap((d) => homeOf(d) ?? []))];
   if (contexts.length < 2) return undefined;
   return {
-    name,
     contexts: contexts.map((c) => `'${c}'`).join(", "),
     spellings: contexts.map((c) => `\`${c}.${name}\``).join(" or "),
   };
@@ -46,11 +45,19 @@ export function refuseAmbiguous(
 ): boolean {
   const several = ambiguity(name, declared);
   if (!several) return false;
-  accept("error", diagMessage("loom.ambiguous-name", several), {
-    node: at.node,
-    property: at.property as never,
-    code: "loom.ambiguous-name",
-  });
+  accept(
+    "error",
+    diagMessage("loom.ambiguous-name", {
+      name,
+      contexts: several.contexts,
+      spellings: several.spellings,
+    }),
+    {
+      node: at.node,
+      property: at.property as never,
+      code: "loom.ambiguous-name",
+    },
+  );
   return true;
 }
 
