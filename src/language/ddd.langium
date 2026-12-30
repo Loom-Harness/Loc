@@ -82,7 +82,8 @@ Migration:
 // backfill — shares the `Agg.field` prefix, left-factored so the parser
 // stays LL(k)), or a table step (`OldName -> NewName`, `A.Name -> B.Name`).
 // Disambiguation: `sql` keyword ⇒ raw step; `ID '->'` ⇒ table rename;
-// `ID '.' ID '->' ID '.'` ⇒ table move; any other `ID '.'` ⇒ column step.  A
+// `ID '.' ID '->' ID '.'` ⇒ table move; any other `ID '.'` ⇒ column step, whose
+// owner is `Context.Name` when a third `'.'`-separated name follows.  A
 // column step's `owner` is a cross-reference to the still-present aggregate
 // — or enum, for an enum VALUE rename (`Status.Draft -> Pending`), which has
 // the column-rename shape exactly and so cannot be told apart by the parser:
@@ -142,7 +143,14 @@ SqlStep:
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=Name ('->' renamedTo=Name | ':=' value=Expression);
+    (owner=[MigrationStepOwner:ID] | owner=[MigrationStepOwner:QualifiedStepOwner]) '.' field=Name
+    ('->' renamedTo=Name | ':=' value=Expression);
+
+// `Context.Name`, the owner of a column step where several contexts declare the
+// name (`Sales.Kind.offer -> deal`).  Its own rule and not
+// `ContextQualifiedName`: the optional tail there would take the `.field`.
+QualifiedStepOwner returns string:
+    ID '.' ID;
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:

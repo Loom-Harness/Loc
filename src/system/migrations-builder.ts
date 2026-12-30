@@ -148,6 +148,7 @@ import {
 import { enumPool, findValueObjectInScope, type TypeScope } from "../ir/util/reachable-types.js";
 import {
   bareValueName,
+  spelledAsDeclared,
   uniqueValueName,
   withUniqueValues,
 } from "../ir/util/renamed-declarations.js";
@@ -2634,7 +2635,9 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
       const column = s.op === "addColumn" ? s.column.name : s.name;
       const field = fieldOf?.(s.schema, s.table, column);
       if (field)
-        return [`  migration "backfill-${snake(field.split(".")[1]!)}" { ${field} := <value> }`];
+        return [
+          `  migration "backfill-${snake(field.split(".").at(-1)!)}" { ${field} := <value> }`,
+        ];
       // No backfill can name the column: the author writes the statement.
       return s.op === "alterColumnNullable"
         ? [
@@ -2648,6 +2651,26 @@ export class MigrationBackfillRequiredError extends MigrationDestructiveError {
       blocks: blocks.join("\n"),
     });
   }
+}
+
+/** How a column step of a migration block names the aggregate or enum `name` of `context`:
+ *  with its context where another one declares the name too, since the bare one is refused
+ *  there.  An enum's unique name says its context itself. */
+function stepOwner(
+  contexts: readonly EnrichedBoundedContextIR[],
+  context: string | undefined,
+  name: string,
+): string {
+  const bare = bareValueName(name);
+  if (bare !== name) return spelledAsDeclared(name);
+  const homes = contexts.filter(
+    (c) =>
+      c.aggregates.some((a) => a.name === name) ||
+      c.enums.some((e) => bareValueName(e.name) === name && !e.systemLevel),
+  );
+  const home =
+    context ?? homes.find((c) => c.enums.some((e) => bareValueName(e.name) === name))?.name;
+  return homes.length > 1 && home !== undefined ? `${home}.${name}` : name;
 }
 
 /** Raised when an enum CHECK on a populated table loses a member that no
@@ -2670,7 +2693,7 @@ export class MigrationEnumNarrowedError extends MigrationDestructiveError {
         n.check
           ? diagMessage("loom.migration-enum-narrowed", {
               module,
-              enumName: bareValueName(n.enumOf ?? "<Enum>"),
+              enumName: n.enumOf ?? "<Enum>",
               table: n.table,
               column: n.column,
               check: n.check,
@@ -2680,7 +2703,7 @@ export class MigrationEnumNarrowedError extends MigrationDestructiveError {
             })
           : diagMessage("loom.migration-enum-narrowed#unchecked", {
               module,
-              enumName: bareValueName(n.enumOf ?? "<Enum>"),
+              enumName: n.enumOf ?? "<Enum>",
               table: n.table,
               column: n.column,
               removed: n.removed.map(sqlStringLiteral).join(", "),
@@ -4516,7 +4539,7 @@ function buildMigrationsIn(
             if (aggregateTableName(agg, ctx.aggregates) !== table) continue;
             if (schemaOf(agg, ctx) !== schema) continue;
             const field = agg.fields.find((f) => columnOf(f) === column);
-            if (field) return `${agg.name}.${field.name}`;
+            if (field) return `${stepOwner(sysContexts, ctx.name, agg.name)}.${field.name}`;
           }
         }
         return undefined;
@@ -4620,7 +4643,7 @@ function buildMigrationsIn(
             module: m.name,
             message: diagMessage("loom.migration-enum-value-unmigrated", {
               module: m.name,
-              enumName: bareValueName(intent.enum),
+              enumName: stepOwner(sysContexts, intent.context, intent.enum),
               from: intent.from,
               to: intent.to,
               where: jsonPlaces.join("\n"),
@@ -4693,7 +4716,15 @@ function buildMigrationsIn(
                 n.check === st.check.name && n.table === qualifiedName(st.schema, st.check.table),
             ),
         );
-        const refusal = new MigrationEnumNarrowedError(m.name, offending, uncovered);
+        const refusal = new MigrationEnumNarrowedError(
+          m.name,
+          offending,
+          uncovered.map((n) =>
+            n.enumOf === undefined
+              ? n
+              : { ...n, enumOf: stepOwner(sysContexts, undefined, n.enumOf) },
+          ),
+        );
         if (!options.destructiveRefusals) throw refusal;
         options.destructiveRefusals.push(refusal);
       }
@@ -4715,6 +4746,7 @@ function buildMigrationsIn(
         backfills,
         (options.tableRenameIntents ?? []).map((ri) => ({ from: ri.from, to: ri.to })),
         pendingSql,
+        (name) => stepOwner(sysContexts, m.contexts[0]?.name, name),
       );
       const steps: MigrationStep[] = stampMembershipTimes(
         guardActiveMemberships(
@@ -5171,6 +5203,8 @@ function sharedTablePlan(
   backfills: readonly ResolvedBackfill[],
   renamed: readonly { from: string; to: string }[],
   pendingSql: readonly string[],
+  /** How a step names a concrete of this module. */
+  spelled: (concrete: string) => string,
 ): { steps: MigrationStep[]; refusals: string[] } {
   const steps: MigrationStep[] = [];
   const refusals: string[] = [];
@@ -5234,7 +5268,7 @@ function sharedTablePlan(
         if (answers(column)) continue;
         refusals.push(
           `  - ${c.name}: ${at}.${column} is required now, and null in the rows it has. Say what they hold:`,
-          `    migration "backfill-…" { ${c.name}.<field> := <value> }`,
+          `    migration "backfill-…" { ${spelled(c.name)}.<field> := <value> }`,
         );
       }
     }
