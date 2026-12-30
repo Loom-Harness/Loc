@@ -20,7 +20,7 @@ import {
 } from "../../ir/util/wire-policy.js";
 import { domainFloorCode } from "../_i18n/domain-floor.js";
 import { renderModuleExpr } from "./render-module-expr.js";
-import { wireProjectionValue } from "./repository-wire-builder.js";
+import { HELD_ADDRESS, wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 import { tsEntry } from "./ts-syntax.js";
 
@@ -116,7 +116,8 @@ export function tsRuleParams(
 
 /** `expr`, a value a rule read, as a refusal's `params` carries it: the types
  *  whose domain form is not a plain value go through the serializer's own
- *  encoder.  A `json` value has no type to hold it to, so it is left out. */
+ *  encoder.  The rule knows no caller, so a file keeps the address it holds.  A
+ *  `json` value has no type to hold it to, so it is left out. */
 function problemValue(
   expr: string,
   t: TypeIR | undefined,
@@ -125,11 +126,11 @@ function problemValue(
   if (t === undefined) return expr;
   const inner = t.kind === "optional" ? t.inner : t;
   if (inner.kind === "valueobject" || (inner.kind === "array" && holdsLong(inner)))
-    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional", HELD_ADDRESS);
   if (inner.kind !== "primitive") return expr;
   if (inner.name === "json") return undefined;
   if (["datetime", "money", "File", "long"].includes(inner.name))
-    return wireProjectionValue(expr, t, ctx, t.kind === "optional");
+    return wireProjectionValue(expr, t, ctx, t.kind === "optional", HELD_ADDRESS);
   return expr;
 }
 

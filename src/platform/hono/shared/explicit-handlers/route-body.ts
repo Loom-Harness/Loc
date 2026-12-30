@@ -34,10 +34,10 @@ import { bodyActs } from "../body-acts.js";
 import { inTransaction, raiseCollected, sentHandlerLevel, WORK } from "../body-frame.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import {
+  answerAsksCaller,
   answerEmptyLine,
   answered,
   answeredId,
-  answersMasked,
   refusalAnswers,
 } from "../handler-answer.js";
 import { handlerAnnouncer } from "../handler-history.js";
@@ -280,7 +280,7 @@ export function routeBody(at: {
     const retExpr = reads.answered(v, (e) =>
       renderExprWithParams(e, paramExprs, "this", readScope),
     );
-    out.push(...maskBind(sent === undefined && answersMasked(type, ctx)));
+    out.push(...maskBind(sent === undefined && answerAsksCaller(type, ctx)));
     // A `T?` entity return answers its miss as the find-absence 404: bind the
     // value once, refuse null, serialize the binding.
     const absentIs404 = !!ret && routedAbsenceAnswers404(h, ctx);

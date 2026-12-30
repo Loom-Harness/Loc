@@ -5,12 +5,14 @@
 //   }
 //
 // A pure function, one expression per field of the declared response record.  An
-// aggregate that masks nothing takes no principal, so adding its first mask
+// aggregate that masks nothing, and links no file whose address names the caller's
+// tenant (`ir/plan/file-links.ts`), takes no principal, so adding its first mask
 // fails `tsc` at every exit until the caller is passed.
 //
 // `employeeSnapshot(employee)` is the same projection with nothing masked: what the
 // audit trail stores.  It is a `Snapshot`, which `answer()` refuses.
 
+import { rowLinksFile, wireAsksCaller } from "../../ir/plan/file-links.js";
 import { aggregateWireMasked } from "../../ir/plan/mask-points.js";
 import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { responseMaskPlan } from "../../ir/util/response-wire.js";
@@ -44,6 +46,10 @@ export const partMaskPlan = (
   ctx: EnrichedBoundedContextIR,
 ): ReturnType<typeof responseMaskPlan> => responseMaskPlan(ctx.payloads, part, agg.parts);
 
+/** Whether the answer of a part by itself depends on its caller. */
+export const partAsksCaller = (...of: Parameters<typeof partMaskPlan>): boolean =>
+  partMaskPlan(...of) !== undefined || rowLinksFile(of[1], of[2]);
+
 export function buildAggregateWireFile(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
@@ -58,6 +64,7 @@ export function buildAggregateWireFile(
     wireProjectionEntity(agg, instance, ctx, {
       ...(withPlan && plan ? { plan } : {}),
       partType: domain,
+      to: "currentUser",
     });
   const principal = `, currentUser: ${TT.User} | null`;
   const partSerializers = agg.parts
@@ -68,10 +75,11 @@ export function buildAggregateWireFile(
       const project = wireProjectionEntity(p, part, ctx, {
         ...(inner ? { plan: inner } : {}),
         partType: domain,
+        to: "currentUser",
       });
       return [
         "",
-        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${inner ? principal : ""}${recordsPart(p, agg, ctx) ? servedParam() : ""}) {`,
+        `export function ${aggregateWireName(p.name)}(${part}: ${domain(p.name)}${partAsksCaller(agg, p, ctx) ? principal : ""}${recordsPart(p, agg, ctx) ? servedParam() : ""}) {`,
         ...servedPartLines(p, agg, ctx, inner, part),
         `  return ${kit("wire")}(${project});`,
         "}",
@@ -80,7 +88,8 @@ export function buildAggregateWireFile(
   // Whatever a body holds: a loaded row, one a gated function returned, or the class.
   const root = `${instance}: ${readOnlyRow(agg, ctx)}`;
   const recorded = recordsRow(agg, ctx);
-  const caller = masked ? principal : "";
+  const asks = wireAsksCaller(agg, ctx);
+  const caller = asks ? principal : "";
   const body = lines(
     ...(recorded
       ? [
@@ -91,7 +100,7 @@ export function buildAggregateWireFile(
           "}",
           "",
           `export function ${aggregateWireName(agg.name)}(${root}${caller}${servedParam()}) {`,
-          `  const __answered = ${kit("wire")}(${aggregateShownName(agg.name)}(${instance}${masked ? ", currentUser" : ""}));`,
+          `  const __answered = ${kit("wire")}(${aggregateShownName(agg.name)}(${instance}${asks ? ", currentUser" : ""}));`,
           ...servedRowLines(agg, ctx, instance),
           "  return __answered;",
           "}",
@@ -105,7 +114,7 @@ export function buildAggregateWireFile(
       ? [
           "",
           "/** Every field in full, for the audit trail: `answer()` does not take it. */",
-          `export function ${aggregateSnapshotName(agg.name)}(${root}) {`,
+          `export function ${aggregateSnapshotName(agg.name)}(${root}${rowLinksFile(agg, ctx) ? principal : ""}) {`,
           `  return ${kit("snapshot")}(${project(false)});`,
           "}",
         ]

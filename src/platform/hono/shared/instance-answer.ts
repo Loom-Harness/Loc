@@ -31,6 +31,7 @@ import {
   storedUnlikeDomain,
 } from "../../../generator/typescript/repository-find-hydrate.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
+import { fieldsLinkFile } from "../../../ir/plan/file-links.js";
 import type {
   BoundedContextIR,
   EnrichedBoundedContextIR,
@@ -42,6 +43,7 @@ import { declarerIn } from "../../../ir/util/merge-contexts.js";
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { snake } from "../../../util/naming.js";
+import { WORK } from "./body-frame.js";
 
 /** Which of `wf`'s two instance reads the deployable serves by themselves: an api
  *  covers the context and no explicit route owns the slot. */
@@ -137,6 +139,13 @@ export function instanceRecordOf(
   return wf && record ? { wf, fields: record.fields } : undefined;
 }
 
+/** Whether the answer of an instance of `wf` depends on its caller. */
+export const instanceAsksCaller = (wf: WorkflowIR, ctx: EnrichedBoundedContextIR): boolean =>
+  fieldsLinkFile(
+    instanceRecordOf(instanceRecordName(wf.name), ctx)?.fields ?? wf.instanceWireShape ?? [],
+    ctx,
+  );
+
 /** The serialized form of `row`, an instance of `wf` as its store answers it.  `home`
  *  is the context that declares `wf`, where `ctx` pools several. */
 export function instanceAnswer(
@@ -144,9 +153,12 @@ export function instanceAnswer(
   wf: WorkflowIR,
   ctx: EnrichedBoundedContextIR,
   home: string,
+  /** The principal it is answered to. */
+  caller = `${WORK}.caller.user ?? null`,
 ): string {
+  const asks = instanceAsksCaller(wf, ctx) ? `, ${caller}` : "";
   const served = recordsInstances(wf, ctx) ? servedArg : "";
   return instanceRecord(wf, ctx)
-    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceOnRecord(row, wf, ctx)}${served})`
-    : `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}(${row}${served})`;
+    ? `${ref(tsNamed(contextModules(home).recordWires, recordWireName(instanceRecordName(wf.name))))}(${instanceOnRecord(row, wf, ctx)}${asks}${served})`
+    : `${ref(tsNamed(NODE_MODULES.workflowWires, instanceWireName(wf)))}(${row}${asks}${served})`;
 }

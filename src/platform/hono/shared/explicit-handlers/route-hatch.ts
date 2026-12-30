@@ -8,11 +8,11 @@ import type { EnrichedBoundedContextIR, TypeIR } from "../../../../ir/types/loom
 import { typeLabel } from "../../../../ir/util/type-label.js";
 import { WORK } from "../body-frame.js";
 import {
+  answerAsksCaller,
   answerEmptyLine,
   answered,
   answeredId,
   answeredInTransaction,
-  answersMasked,
   refusalAnswers,
 } from "../handler-answer.js";
 import { mayBeNothing } from "../hatch-result.js";
@@ -65,7 +65,7 @@ export function hatchBody(at: {
   /** The serialized `__result`, and the lines ahead of it. */
   const writtenAnswer = (t: TypeIR): HatchAnswer => {
     if (success.body === "id-object") return { pre: [], value: "__result" };
-    const mask = maskBind(answersMasked(t, ctx, "written"));
+    const mask = maskBind(answerAsksCaller(t, ctx, "written"));
     const own = inTx
       ? answeredInTransaction(t, "__result", ctx, h.name, declaredErrors, ctx.name, "written")
       : undefined;

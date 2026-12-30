@@ -6,7 +6,6 @@
 // the middleware reads on link-only routes (`src/ir/plan/link-tenant.ts`).
 
 import { authModule } from "../../../generator/typescript/layout.js";
-import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { TenantSourceIR } from "../../../ir/types/loom-ir.js";
 import { FILES_PATH } from "../../../util/api-base.js";
 import { lines } from "../../../util/code-builder.js";
@@ -36,9 +35,9 @@ export function renderFileAddress(source: TenantSourceIR | undefined): string {
     "",
     "/** The address a stored file is downloaded from.  A browser follows it as a",
     " *  link, which sends no header, so the address names the tenant itself when it",
-    source.kind === "claim" ? " *  is not the caller's own. */" : " *  is known. */",
-    "export function fileAddress(key: string): string {",
-    `  const user = ${T.requestContext}()?.currentUser as User | null | undefined;`,
+    source.kind === "claim" ? " *  is not the caller's own." : " *  is known.",
+    " *  `user` is whoever the address is answered to. */",
+    "export function fileAddress(key: string, user: User | null): string {",
     "  const tenant = user?.operatingTenant ?? null;",
     `  if (tenant === null${own}) return ${plain};`,
     `  return ${named};`,

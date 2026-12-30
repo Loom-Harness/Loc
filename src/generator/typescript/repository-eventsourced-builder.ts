@@ -19,7 +19,11 @@ import { lines } from "../../util/code-builder.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../_symbols/plan.js";
 import { stampInsertCall } from "./emit/audit-stamp.js";
-import { drizzleEventStreamMethod, eventStreamMasked, recordsEvents } from "./event-stream-read.js";
+import {
+  drizzleEventStreamMethod,
+  eventStreamAsksCaller,
+  recordsEvents,
+} from "./event-stream-read.js";
 import { foldedSizeCheck } from "./folded-size.js";
 import { eventLogRunMethods } from "./in-memory-run.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "./marked-rows.js";
@@ -145,7 +149,7 @@ export function buildEventSourcedRepositoryFile(
   // `Repo.events(id)` — one page of a row's stored events, when a handler of
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
-  const streamMasked = readsStream && eventStreamMasked(streamEvents);
+  const streamAsksCaller = readsStream && eventStreamAsksCaller(streamEvents, ctx);
 
   const folded = foldedSizeCheck(agg, ctx);
   const classStr = lines(
@@ -324,7 +328,10 @@ export function buildEventSourcedRepositoryFile(
     ...findMethods.flatMap((m) => [m, ""]),
     ...runMethods.flatMap((m) => [m, ""]),
     ...(readsStream
-      ? [...drizzleEventStreamMethod(agg.name, table, streamMasked, recordsEvents(agg, ctx)), ""]
+      ? [
+          ...drizzleEventStreamMethod(agg.name, table, streamAsksCaller, recordsEvents(agg, ctx)),
+          "",
+        ]
       : []),
     `}`,
     "",

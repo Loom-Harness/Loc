@@ -19,7 +19,7 @@ import { lines } from "../../../util/code-builder.js";
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { eventStreamMasked, mikroEventStreamMethod } from "../event-stream-read.js";
+import { eventStreamAsksCaller, mikroEventStreamMethod } from "../event-stream-read.js";
 import { foldedSizeCheck } from "../folded-size.js";
 import { eventLogRunMethods } from "../in-memory-run.js";
 import { markLoaded, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
@@ -168,7 +168,7 @@ export function renderMikroEventSourcedRepository(
   // `Repo.events(id)` — one page of a row's stored events, when a handler of
   // the context reads this aggregate's stream.
   const readsStream = eventStreamReadAggregates(ctx).has(agg.name);
-  const streamMasked = readsStream && eventStreamMasked(streamEvents);
+  const streamAsksCaller = readsStream && eventStreamAsksCaller(streamEvents, ctx);
   const folded = foldedSizeCheck(agg, ctx);
   const body = lines(
     `export class ${agg.name}Repository implements ${implementedPorts(agg.name)} {`,
@@ -278,7 +278,7 @@ export function renderMikroEventSourcedRepository(
     removeMethod(agg, ctx),
     ...findMethods.flatMap((m) => ["", m]),
     ...eventLogRunMethods(agg, ctx, () => "", WORK_USER).flatMap((m) => ["", m]),
-    ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamMasked)] : []),
+    ...(readsStream ? ["", ...mikroEventStreamMethod(agg.name, eventRow, streamAsksCaller)] : []),
     "}",
     "",
     ...folded.functions,

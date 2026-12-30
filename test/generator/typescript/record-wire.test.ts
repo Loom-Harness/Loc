@@ -71,6 +71,7 @@ const returns = new Map<string, TypeIR>();
 
 const env = (): AnswerEnv => ({
   ctx,
+  caller: "currentUser",
   module: MODULE,
   owned: (kind, name, expr) => `ownedWire(${JSON.stringify(`${kind} ${name}`)}, ${expr})`,
   auditEntry: (expr) => `ownedWire("audit", ${expr})`,

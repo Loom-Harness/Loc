@@ -27,5 +27,4 @@ export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: s
   },
   { file: /^host\/reactions\.ts$/, asks: "the origin a reaction runs for" },
   { file: /^host\/closed-orgs\.ts$/, asks: "the tenant whose events are dropped" },
-  { file: /^platform\/file-address\.ts$/, asks: "the tenant a download link names" },
 ];

@@ -684,7 +684,7 @@ export function renderHttpIndex(
         `    }`,
         `    const bytes = new Uint8Array(await file.arrayBuffer());`,
         `    const contentType = file.type || "application/octet-stream";`,
-        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)), 201);`,
+        `    return ${ref(tsNamed(NODE_MODULES.wire, "answer"))}(c, ${files!.uploaded}(await ${files!.upload}(${T.requestWork}(c), bytes, contentType, file.name)${ctx.linksNameTenant ? `, ${T.requestWork}(c).caller.user ?? null` : ""}), 201);`,
         `  });`,
         `  // File download — only to a caller entitled to the row that holds it.`,
         `  app.get("${FILES_PATH}/:key", ${ref(tsNamed(NODE_MODULES.routeIsolation, "callsOutside"))}, async (c) => {`,

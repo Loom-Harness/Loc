@@ -15,6 +15,13 @@ const ACME = "00000000-0000-4000-8000-0000000000a1";
 const GLOBEX = "00000000-0000-4000-8000-0000000000b2";
 const SOURCES = { header: 'tenant: header "x-tenant"', path: 'tenant: path "org"', claim: "tenant: user.tenantId" };
 
+/** Every stored file `answer` holds, wherever in it. */
+const filesIn = (answer) => {
+  if (typeof answer !== "object" || answer === null) return [];
+  if (typeof answer.key === "string" && typeof answer.url === "string") return [answer];
+  return Object.values(answer).flatMap(filesIn);
+};
+
 async function run(mod, source) {
   const { PGlite } = await import("@electric-sql/pglite");
   const pglite = new PGlite();
@@ -63,6 +70,63 @@ async function run(mod, source) {
       check(`a row's file in ${label} opens at the address the row answers`, opened.status === 200 && opened.text === `bytes of ${label}`, opened);
       const listed = (await call("ann", org, "GET", "/api/notes")).body.items[0].attachment.url;
       check(`the list in ${label} answers the same address`, listed === read.body.attachment.url, listed);
+
+      // One of everything that can hold a file, and each read that answers it.
+      const file = up.body;
+      const created = async (path, body) => {
+        const made = await call("ann", org, "POST", path, body);
+        if (made.status !== 201) throw new Error(`${path} in ${label}: ${JSON.stringify(made)}`);
+        return made.body.id;
+      };
+      const dossier = await created("/api/dossiers", {
+        title: "d", cover: file, scan: { page: 1, file, at: "2026-01-01T00:00:00Z" },
+      });
+      await call("ann", org, "POST", `/api/dossiers/${dossier}/add_page`, { file });
+      const shown = await call("ann", org, "POST", `/api/dossiers/${dossier}/show`, { file });
+      if (shown.status >= 300) throw new Error(`show in ${label}: ${JSON.stringify(shown)}`);
+      const letter = await created("/api/letters", { to: "x", file });
+      const led = await created("/api/leds", { proof: file });
+      const reads = {
+        "/api/dossiers": 3,
+        [`/api/dossiers/${dossier}`]: 3,
+        [`/api/dossiers/${dossier}/cover`]: 2,
+        [`/api/dossiers/${dossier}/history`]: 1,
+        "/api/letters": 1,
+        "/api/papers": 1,
+        [`/api/papers/${letter}`]: 1,
+        "/api/leds": 1,
+        [`/api/leds/${led}`]: 1,
+        [`/api/leds/${led}/events`]: 1,
+        "/api/projections/covers": 1,
+        "/api/projections/leaves": 1,
+        "/api/projections/shelf": 1,
+        [`/api/projections/shelf/${dossier}`]: 1,
+        "/api/workflows/tracker/instances": 1,
+        [`/api/workflows/tracker/instances/${dossier}`]: 1,
+      };
+      for (const [path, least] of Object.entries(reads)) {
+        // The projection and the workflow follow the event.
+        let answer;
+        for (let tries = 0; tries < 40; tries++) {
+          answer = await call("ann", org, "GET", path);
+          if (filesIn(answer.body).length >= least) break;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        const files = filesIn(answer.body);
+        const followed = await Promise.all(files.map((f) => follow("ann", f.url)));
+        check(
+          `every file of ${path.replace(/[0-9a-f-]{36}/, "{id}")} in ${label} opens at its address`,
+          files.length >= least && followed.every((f) => f.status === 200 && f.text === `bytes of ${label}`),
+          { answer, followed },
+        );
+      }
+      const long = await call("ann", org, "POST", "/api/dossiers", { title: "d".repeat(50), cover: read.body.attachment });
+      const [told] = filesIn(long.body);
+      check(
+        `the file a refusal in ${label} names opens at its address`,
+        long.status === 422 && told && (await follow("ann", told.url)).status === 200,
+        long,
+      );
       if (org === GLOBEX) {
         const refused = await follow("gil", read.body.attachment.url);
         check("someone who is no member of the tenant gets nothing at that address", refused.status === 403, refused);

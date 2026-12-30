@@ -51,7 +51,10 @@ const leaves = (t: TypeIR, ctx: BoundedContextIR): readonly FieldType[] | undefi
  *  is then nullable too, and set whenever that value object is present.
  *
  *  `unset` is for a table whose every column is nullable (a read model): what a
- *  required leaf holding NULL becomes. */
+ *  required leaf holding NULL becomes.
+ *
+ *  The serializer it stands in has the principal in `currentUser` where the type links
+ *  a file (`ir/plan/file-links.ts`). */
 export function storedWire(
   prop: string,
   type: TypeIR,
@@ -83,8 +86,8 @@ function storedValue(at: string, t: TypeIR, ctx: BoundedContextIR): string {
   if (t.kind === "id" || isNumeric(t)) return isWireNumber(t) ? `Number(${at})` : at;
   // A read model's file column is JSONB, which drizzle types `unknown`.
   if (t.kind === "primitive" && t.name === "File")
-    return wireProjectionValue(`(${at} as ${wireType(t, ctx)})`, t, ctx, false);
-  return wireProjectionValue(at, t, ctx, false);
+    return wireProjectionValue(`(${at} as ${wireType(t, ctx)})`, t, ctx, false, "currentUser");
+  return wireProjectionValue(at, t, ctx, false, "currentUser");
 }
 
 const isDecimal = (t: TypeIR): boolean => t.kind === "primitive" && t.name === "decimal";
