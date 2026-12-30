@@ -61,13 +61,13 @@ function checkPlace(field: Property, accept: ValidationAcceptor): void {
   if (field.access !== "stamped" || !field.$cstNode) return;
   const owner: AstNode = field.$container;
   const eventSourced = isAggregate(owner) && owner.persistedAs === "eventLog";
-  const names = { field: field.name, owner: (owner as { name?: string }).name };
+  const ownerName = (owner as { name?: string }).name;
   if (eventSourced || !(isAggregate(owner) || isCapability(owner))) {
     accept(
       "error",
       eventSourced
-        ? diagMessage("loom.stamped-field-place#folded", names)
-        : diagMessage("loom.stamped-field-place", names),
+        ? diagMessage("loom.stamped-field-place#folded", { field: field.name, owner: ownerName })
+        : diagMessage("loom.stamped-field-place", { field: field.name, owner: ownerName }),
       { node: field, property: "access", code: "loom.stamped-field-place" },
     );
   } else if (field.default) {
