@@ -936,7 +936,8 @@ export const MEMBERSHIP_FEED_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")
 /** The membership read, bound to the database by \`createApp\`: the role of
  *  \`userId\`'s active membership in \`tenant\` (the request's operating tenant), or null. */
 export interface MembershipRoles {
-  roleOf(userId: string, org: string, handle?: unknown): Promise<string | null>;
+  /** The role \`userId\` holds in \`org\`, asked as \`asking\`, who works there. */
+  roleOf(asking: User, userId: string, org: string, handle?: unknown): Promise<string | null>;
   /** Bind every pending membership invited by \`email\` (case-insensitive,
    *  not expired) to \`userId\`, copying \`name\` when given. */
   bind(userId: string, email: string, name: string | null): Promise<void>;
@@ -964,7 +965,7 @@ async function bindPendingInvites(user: User): Promise<boolean> {
  *  membership there is refused 403 (RFC 7807), whether or not the request reads
  *  the role, except on \`MEMBERSHIP_ROLE_EXEMPT_ROUTES\`. */
 export function membershipRoleMiddleware(roles: MembershipRoles) {
-  bindOrgRoleLookup((userId, org, handle) => roles.roleOf(userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
+  bindOrgRoleLookup((asking, userId, org, handle) => roles.roleOf(asking, userId, org, handle));${admitsMember ? "\n  pendingBinder = (userId, email, name) => roles.bind(userId, email, name);" : ""}
   return createMiddleware<{ Variables: { currentUser: User${accessVar} } }>(async (c, next) => {
     const user = c.get("currentUser");
     if (!user) {
@@ -972,14 +973,14 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {
       return;
     }
     const org: string | null = ${membershipOrgExpr};
-    let role = user.isSystem === true || org === null ? null : await roles.roleOf(String(user.${membershipIdField}), org);
+    let role = user.isSystem === true || org === null ? null : await roles.roleOf(user, String(user.${membershipIdField}), org);
     // The miss path binds the caller's pending invites first, and so does the
     // own-memberships feed: a verified e-mail claims the invited rows addressed
     // to it, one per tenant where the caller is not already active.
     const feed = MEMBERSHIP_FEED_ROUTES.has(answeringRoute(c) ?? "");
     if ((role === null || feed) && user.isSystem !== true && user.${bindEmail} != null && user.${bindVerified} === true) {
       await roles.bind(String(user.${membershipIdField}), String(user.${bindEmail}), ${bindName});
-      if (org !== null) role = await roles.roleOf(String(user.${membershipIdField}), org);
+      if (org !== null) role = await roles.roleOf(user, String(user.${membershipIdField}), org);
     }
     if (role === null) {${
       optional
@@ -1466,8 +1467,8 @@ function renderSystemPrincipal(
     "",
     "/** The membership role lookup `membershipRoleMiddleware` binds; null in a",
     " *  system without a membership aggregate. */",
-    "let orgRoleLookup: ((userId: string, org: string, handle?: unknown) => Promise<string | null>) | null = null;",
-    "export function bindOrgRoleLookup(f: (userId: string, org: string, handle?: unknown) => Promise<string | null>): void {",
+    "let orgRoleLookup: ((asking: User, userId: string, org: string, handle?: unknown) => Promise<string | null>) | null = null;",
+    "export function bindOrgRoleLookup(f: (asking: User, userId: string, org: string, handle?: unknown) => Promise<string | null>): void {",
     "  orgRoleLookup = f;",
     "}",
     "",
@@ -1521,15 +1522,12 @@ function renderSystemPrincipal(
           principals.list.length > 0
             ? `    if (orgRoleLookup !== null && !Object.hasOwn(SERVICE_PRINCIPALS, String(user.${idField}))) {`
             : "    if (orgRoleLookup !== null) {",
-          "      // Asked inside the tenant's own frame: the membership read keeps its tenant",
-          "      // floor, which there is this tenant.",
+          "      // Asked as the caller there: the membership read keeps its tenant floor, which",
+          "      // there is this tenant.",
           "      const roleIn = orgRoleLookup;",
           "      // The role held in the tenant they come from is none there.",
           `      const asking = ${grants?.source === "membership" ? "withRole(next, null)" : "{ ...next, role: null as string | null } as User"};`,
-          "      const role = await requestContextStore.run(",
-          "        { ...ctx!, currentUser: asking },",
-          `        () => roleIn(String(user.${idField}), target, handle),`,
-          "      );",
+          `      const role = await roleIn(asking, String(user.${idField}), target, handle);`,
           `      next = ${grants?.source === "membership" ? "withRole(next, role)" : "{ ...next, role } as User"};`,
           "    }",
         ]
@@ -2544,7 +2542,7 @@ function renderRunAsPrincipal(
     ...(recheck ? ["  let ruleEntry: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
-    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(id, origin.tenant, handle);",
+    "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null) role = await orgRoleLookup(systemPrincipalFor(origin), id, origin.tenant, handle);",
     ...(recheck
       ? [
           "    if (id !== null && origin?.tenant != null && orgRoleLookup !== null && role === null) ruleEntry = await causeAdmittedByRule(origin, handle);",
@@ -2649,8 +2647,8 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "",
     "/** The partner rows, bound to their database by `createApp`. */",
     "export interface PartnerRows {",
-    "  /** The operating tenant holds a partner row naming `from`. */",
-    "  names(from: string, handle: unknown): Promise<boolean>;",
+    "  /** The tenant `asking` works in holds a partner row naming `from`. */",
+    "  names(asking: User, from: string, handle: unknown): Promise<boolean>;",
     "  /** Runs `read` with what `work` has open on the database of the rows, which need",
     "   *  not be the one it writes. */",
     `  reading(work: ${TT.Work}<unknown>, read: (handle: unknown) => Promise<boolean>): Promise<boolean>;`,
@@ -2672,7 +2670,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "  const to = currentEventOrigin()?.tenant ?? null;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
     "  const rows = partnerRows;",
-    "  const allowed = rows !== null && (await rows.reading(work, (handle) => rows.names(from, handle)));",
+    "  const allowed = rows !== null && (await rows.reading(work, (handle) => rows.names(user as User, from, handle)));",
     "  if (allowed) auditCrossOrgEmit(eventType, from, to);",
     "  return allowed;",
     "}",
@@ -2719,7 +2717,7 @@ function renderCrossOrgEmit(closable: boolean): string[] {
     "    rows !== null &&",
     "    (await rows.reading(work, async (handle) => {",
     ...(closable ? ["      if (await orgIsClosed(to, handle)) return false;"] : []),
-    "      return runAsEventOrigin(origin, () => rows.names(from, handle));",
+    "      return rows.names(systemPrincipalFor(origin), from, handle);",
     "    }));",
     '  if (allowed) auditCrossOrgEmit((event as { type?: string }).type ?? "", from, to);',
     "  return allowed;",

@@ -210,12 +210,12 @@ describe("Hono (node) generator — lifecycle stamps", () => {
     );
   });
 
-  it("a CLAIM-valued principal stamp reads the claim off the ambient principal, not the actor id", async () => {
+  it("a CLAIM-valued principal stamp reads the claim off the principal of the save, not the actor id", async () => {
     const helper = find(await build(CLAIM_SRC), /platform\/audit-stamp\.ts$/);
-    // The full principal is bound from the ambient context (typed via the
-    // auth user shape) and a principal-less save stays unstamped.
+    // The full principal is the one the save hands in (typed via the
+    // auth user shape), and a principal-less save stays unstamped.
     expect(helper).toContain('import type { User } from "./auth/user-types";');
-    expect(helper).toContain("const currentUser = (ctx?.currentUser ?? null) as User | null;");
+    expect(helper).toContain("const currentUser = by.currentUser as User | null;");
     expect(helper).toContain("if (!currentUser) return { ...row };");
     // The stamp is the CLAIM, not the actor id.
     expect(helper).toContain("tenantId: currentUser.tenantId");

@@ -82,7 +82,7 @@ export function renderAnonymousCallers(): string {
     "  readonly actorId: null;",
     "}",
     "",
-    "export function stampedBy(_caller: Anyone): StampedBy {",
+    "export function stampedBy(_caller: unknown): StampedBy {",
     "  return { currentUser: null, actorId: null };",
     "}",
   )}\n`;

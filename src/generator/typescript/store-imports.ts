@@ -16,18 +16,6 @@ export const ON_THE_BRIDGE: readonly { readonly file: RegExp; readonly opens: st
  *  list only shrinks, and its length is pinned. */
 export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: string }[] = [
   {
-    file: /^(?!host\/|platform\/)[^/]+\/(?!(?:routes|dispatch|bus)\.ts$)\w+\.ts$/,
-    asks: "a rule's params, a stamp and an observer's entry in an aggregate",
-  },
-  {
-    file: /^[^/]+\/deadLetter\.wire\.ts$/,
-    asks: "the masks of a dead letter a read is recorded with, as its row's own read does",
-  },
-  { file: /^[^/]+\/read-scopes\.ts$/, asks: "the user of a row scope opened without a caller" },
-  { file: /^[^/]+\/history\.store\.ts$/, asks: "the audit entry, and the lineage's trace" },
-  { file: /^host\/entities\.ts$/, asks: "the user of a MikroORM row filter read without a caller" },
-  { file: /^[^/]+\/audit-stamp\.ts$/, asks: "the stamp of a write without a caller" },
-  {
     file: /^host\/(?:workflows|outbox)\.ts$/,
     asks: "the origin an event is kept and delivered with",
   },
@@ -40,9 +28,4 @@ export const AMBIENT_READERS: readonly { readonly file: RegExp; readonly asks: s
   { file: /^host\/reactions\.ts$/, asks: "the origin a reaction runs for" },
   { file: /^host\/closed-orgs\.ts$/, asks: "the tenant whose events are dropped" },
   { file: /^platform\/file-address\.ts$/, asks: "the tenant a download link names" },
-  { file: /^platform\/audit\/actors\.store\.ts$/, asks: "whose view of an actor it is" },
-  {
-    file: /^[^/]+\/partners\.store\.ts$/,
-    asks: "the tenant whose partners it reads (MikroORM)",
-  },
 ];

@@ -15,6 +15,7 @@
 // forbids a generator, platform package or the system composer from finding
 // the `append` statements of a body on its own.
 
+import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -118,4 +119,18 @@ export function observerAppends(agg: AggregateIR, event: ObserveEventIR): Observ
 export function observerAppendTargets(agg: AggregateIR, event?: ObserveEventIR): string[] {
   const events: readonly ObserveEventIR[] = event ? [event] : ["create", "update", "delete"];
   return [...new Set(events.flatMap((e) => observerAppends(agg, e).map((a) => a.append.aggName)))];
+}
+
+/** Whether an observer of `agg` at `event` keeps who the caller is, as
+ *  `currentUser.copy` or in an `AuditEntry` it appends. */
+export function eventKeepsCaller(agg: AggregateIR, event: ObserveEventIR): boolean {
+  let keeps = observerAppendTargets(agg, event).includes(AUDIT_ENTRY_AGGREGATE);
+  const see = (e: ExprIR): void => {
+    if (e.kind === "ref" && e.refKind === "principal-copy") keeps = true;
+  };
+  for (const o of observersAt(agg, event)) {
+    if (o.guard) walkExprDeep(o.guard, see);
+    for (const s of o.body) walkStmtExprsDeep(s, see);
+  }
+  return keeps;
 }

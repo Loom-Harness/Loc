@@ -676,7 +676,9 @@ language Domain { term Order { plural: Orders } }
   it("runs the history flush on the EntityManager (em.insert), not drizzle", async () => {
     const { files } = await emit(AP_SRC);
     const routes = files.get("api/o/dispatch.ts")!;
-    expect(routes).toContain("await work.run((db) => openOrderHistory(db).lineage(order));");
+    expect(routes).toContain(
+      "await work.run((db) => openOrderHistory(db, work.caller).lineage(order));",
+    );
     const store = files.get("api/o/history.store.ts")!;
     expect(store).toContain("const conn = sqlOf<EntityManager>(db);");
     expect(store).toContain("await conn.insert(provenanceRecordRowOf.O.Order, {");
@@ -1194,9 +1196,9 @@ language Domain { term Order { plural: Orders } }
     const helper = files.get("api/platform/audit-stamp.ts")!;
     expect(helper).toBeDefined();
     // Adapter-agnostic principal source.
-    expect(helper).toContain('import { requestContext } from "./obs/als";');
+    expect(helper).toContain('import type { StampedBy } from "./auth/callers";');
     expect(helper).toContain("export function stampInsertOrder");
-    expect(helper).toContain("const actorId = ctx?.actorId ??");
+    expect(helper).toContain("const actorId = by.actorId ??");
     expect(helper).toContain("createdBy: actorId");
   });
 

@@ -2,7 +2,7 @@
 // History actors — `platform/audit/actors.store.ts`, node / Hono
 // (docs/tenancy.md → "Who acted, in a tenant's history").
 //
-// One per-project store whose `resolveHistoryActors(db, rows, tenant)` turns
+// One per-project store whose `resolveHistoryActors(db, rows, tenant, by)` turns
 // the stored principal copy of each history row (or of the entry mapped from
 // it) into the actor the viewed tenant sees: a declared service principal as
 // `service:<Name>`, a member by name (masked as the membership's own read masks
@@ -49,6 +49,7 @@ export function renderHistoryActorsModule(
     ? renderModuleExpr(seenWhen, { thisName: "this", principalExpr: "currentUser" })
     : undefined;
   const J = JSON.stringify;
+  const Anyone = refType(tsNamed(authModule("callers"), "Anyone"));
   const Db = refType(tsNamed(NODE_MODULES.store, "Db"));
   const conn = `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${usingMikro ? TT.EntityManager : TT.NodePgDatabase}>(db)`;
   const run = usingMikro
@@ -146,18 +147,19 @@ export function renderHistoryActorsModule(
     "}",
     "",
     "/** Resolve the actor of every history row (or of the entry mapped from it)",
-    " *  for the viewer of `tenant`'s rows; null for rows no tenant owns. */",
+    " *  for `by`, the viewer of `tenant`'s rows; null for rows no tenant owns. */",
     "export async function resolveHistoryActors<E extends { readonly actor?: unknown; readonly at: string | Date }>(",
     `  ${readsRows ? "db" : "_db"}: ${Db},`,
     "  entries: readonly E[],",
     "  tenant: string | null,",
+    `  ${st.members ? "by" : "_by"}: ${Anyone},`,
     "): Promise<E[]> {",
     "  const actors = entries.map((e) => copyOf(e.actor));",
     ...(st.members
       ? [
           `  const ids = [...new ${jsGlobal("Set")}(actors.flatMap((a) => (a ? [a.id] : [])))];`,
           "  if (ids.length === 0) return [...entries];",
-          `  const currentUser = (${T.requestContext}()?.currentUser ?? null) as ${refType(tsNamed(authModule("user-types"), "User"))} | null;`,
+          `  const currentUser = ${T.stampedBy}(by).currentUser as ${refType(tsNamed(authModule("user-types"), "User"))} | null;`,
           "",
           "  // One read of the viewed tenant's memberships for every distinct actor; an",
           "  // active row wins over a left one.",
@@ -249,11 +251,12 @@ export function renderHistoryActorsModule(
           `  db: ${Db},`,
           "  rows: readonly E[],",
           "  of: (row: E) => string | null,",
+          `  by: ${Anyone},`,
           "): Promise<E[]> {",
           "  const shown = [...rows];",
           `  for (const tenant of new ${jsGlobal("Set")}(rows.map(of))) {`,
           "    const at = rows.flatMap((r, i) => (of(r) === tenant ? [i] : []));",
-          "    const resolved = await resolveHistoryActors(db, at.map((i) => rows[i]!), tenant);",
+          "    const resolved = await resolveHistoryActors(db, at.map((i) => rows[i]!), tenant, by);",
           "    at.forEach((i, n) => { shown[i] = resolved[n]!; });",
           "  }",
           "  return shown;",

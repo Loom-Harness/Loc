@@ -1190,6 +1190,46 @@ end
 
 The tick rides the ordinary in-process dispatcher, so a reactor sees no difference between a timer tick and a domain event. A tick dispatched outside a request has no principal — a realtime relay degrades such an event to a refetch ticket ([Channels](14-apis-storage-resources-channels.md#channel--channelsource)).
 
+### One transaction per row
+
+A reaction is one transaction, whatever it loops over. So a tick's listener that works through many rows has two forms:
+
+```ddd
+// One transaction for all rows: one row that fails undoes the others, and the tick is parked.
+workflow expiry {
+  on(n: NightFell) { for o in Order.all(Open) { send ExpireOrder { id: o.id } } }
+}
+```
+
+```ddd
+// One transaction per row: the listener raises an event for each row, and that event's listener does the work.
+event OrderDue { order: Order id }
+channel DueOrders { carries: OrderDue  delivery: queue  retention: work }
+
+workflow expiry {
+  on(n: NightFell) { for o in Order.all(Open) { emit OrderDue { order: o.id } } }
+}
+workflow expireOne {
+  on(d: OrderDue) { send ExpireOrder { id: d.order } }
+}
+```
+
+On node the second form records every event in the tick's own transaction and delivers each on its own:
+
+```ts
+// sales/expiry.workflow.ts
+workflowEvents.push({ type: "OrderDue", order: o.id });
+// sales/expireOne.workflow.ts — one delivery, one transaction
+export async function expireOneOnOrderDue(work: Work<StoreCaller>, d: Events.OrderDue): Promise<void> {
+```
+
+- **Write the first** when the rows belong together: all of them change, or none.
+- **Write the second** when each row stands alone. A row that fails (a rule refuses it, or another writer got there first) is retried by itself and then parked. The others are stored. With many rows it also keeps each transaction short.
+- The channel makes a parked row a dead letter of the context, which the api lists and retries (`retrySalesDeadLetter`). The retry runs that row alone.
+- A row may have changed by the time its event is delivered, so the operation checks it again (`precondition` or `when`).
+
+For one transaction per tenant, see [A job for every tenant](../tenancy.md#a-job-for-every-tenant).
+
 ## `apply` — the `persistedAs: eventLog` fold
 
 Mark a workflow `persistedAs: eventLog` and its truth becomes its own event stream (a `<wf>_events` table) instead of a `<Wf>State` row. There, `create` / `on` bodies may only `emit`; each emitted event must be folded by an `apply(param: Event) { body }` block — a pure fold (`:=` / `+=` / `-=`, `let` and `if`), under exactly the rules of an aggregate [applier](06-behavior-and-statements.md#applye-event--the-event-sourcing-fold) (`loom.applier-emits` / `loom.applier-guard` / `loom.applier-impure-call` / `loom.applier-stmt-invalid`). An emitted event with no applier is `loom.workflow-emitted-event-no-applier`; an `apply` on a non-`persistedAs: eventLog` workflow is `loom.workflow-applier-on-non-event-sourced`, a duplicate one `loom.workflow-duplicate-applier`, and any non-`:=` mutation in an `eventSourced` body is `loom.workflow-event-sourced-mutation`.

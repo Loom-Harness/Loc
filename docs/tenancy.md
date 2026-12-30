@@ -2070,8 +2070,43 @@ for await (const o of everyTenant(db)) {
 - The loop runs only in a body that has no tenant (`loom.tenant-loop-placement`).
   A request works in its caller's tenant, so it cannot list the others.
 - The reaction is one transaction: when one tenant's work fails, no tenant's
-  work is kept. To let each tenant succeed or fail on its own, raise an event in
-  the block and do the work in its listener, which runs once per tenant.
+  work is kept.
+
+To let each tenant succeed or fail on its own, raise an event in the block and do
+the work in its listener, which runs once per tenant, in that tenant and in a
+transaction of its own:
+
+```ddd
+event DayOver is tenantOwned { day: datetime }
+channel Days { carries: DayOver  delivery: queue  retention: work }
+
+workflow nightly {
+  on(t: NightTick) {
+    for o in Org.all() {
+      with currentTenant = o.id { emit DayOver { day: t.at } }
+    }
+  }
+}
+workflow closeOne {
+  on(d: DayOver) { send Ledger.CloseDay { day: d.day } }
+}
+```
+
+```ts
+// night/nightly.workflow.ts
+for await (const o of everyTenant(work)) {
+  await inTenant(work, o.id, { site: "Night:1406" }, async (work) => {
+    …
+    workflowEvents.push(raiseInFrame<Events.DomainEvent>({ type: "DayOver", day: t.at }));
+  });
+}
+```
+
+The event is `is tenantOwned`: it carries the tenant of the block it was raised in,
+and the listener needs no `with`. A tenant whose work fails is retried and then parked
+by itself. The channel makes that parked delivery a dead letter the api can retry,
+and the retry runs that tenant alone. For rows instead of tenants, see [One transaction
+per row](language-reference/13-workflows.md#one-transaction-per-row).
 
 ### The `with` statement
 
