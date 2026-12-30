@@ -131,6 +131,44 @@ describe("a declared rename whose old name the model declares again", () => {
     expect(added.map((s) => s.fk.column)).toEqual(["y_id"]);
   });
 
+  it("a chain moves every column one step", async () => {
+    const steps = await lastSteps([
+      model("a: string?  b: string?  c: string?"),
+      model(
+        "b: string?  c: string?  d: string?",
+        `migration "m" { Order.a -> b  Order.b -> c  Order.c -> d }`,
+      ),
+    ]);
+    expect(spell(steps)).toEqual(["c->d", "b->c", "a->b"]);
+  });
+
+  it.each([
+    ["three in one block", `migration "m" { Order.a -> b  Order.b -> c  Order.c -> a }`],
+    [
+      "two through a third name",
+      `migration "m1" { Order.a -> t }  migration "m2" { Order.b -> a }  migration "m3" { Order.t -> b }`,
+    ],
+    ["a name still in use", `migration "m" { Order.a -> b }`],
+  ])("names that no order frees are refused: %s", async (_, steps) => {
+    const abc = "a: string?  b: string?  c: string?";
+    await expect(lastSteps([model(abc), model(abc, steps)], true)).rejects.toMatchObject({
+      code: "loom.migration-rename-unmade",
+    });
+  });
+
+  it("two plain columns still trade their values in one block", async () => {
+    const ab = "a: string?  b: string?";
+    const traded = `migration "m" { Order.a -> b  Order.b -> a }`;
+    expect(sql(await lastSteps([model(ab), model(ab, traded)]))).toEqual([
+      'UPDATE "orders"."orders" SET "a" = "b", "b" = "a";',
+    ]);
+    // Of two types they cannot.
+    const mixed = "a: string?  b: int?";
+    await expect(lastSteps([model(mixed), model(mixed, traded)])).rejects.toMatchObject({
+      code: "loom.migration-rename-unmade",
+    });
+  });
+
   it("vacates a name before another column takes it", async () => {
     const steps = await lastSteps([
       model("x: string?  y: string?"),

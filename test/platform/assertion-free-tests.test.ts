@@ -95,8 +95,9 @@ const PINNED: Record<string, number> = {
   // `runInstanceTenantGate`, which `expect`s the refusal of a stored instance
   // whose tenant is unknown and the columns once every one is known.  The
   // child-tenant gate delegates to `runChildTenantGate`, which `expect`s each
-  // child row's tenant and the keys that hold it.
-  "test/e2e/migration-evolution.test.ts": 16,
+  // child row's tenant and the keys that hold it, and the contained-rows gate to
+  // `runContainedRowsGate`, which `expect`s the stored parts and the schema.
+  "test/e2e/migration-evolution.test.ts": 17,
   // dotnet: the EF evolution gate and its unique-index gate, then the Dapper
   // leg's evolution gate — each delegates to a harness function that
   // `expect`s the rows and the history.

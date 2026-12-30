@@ -57,9 +57,7 @@ describe("System builder — operation/workflow body editing", () => {
     const wf = listStatements(parse(sales), placeOrder)!;
     expect(wf).toHaveLength(2);
     expect(wf[0]).toBe("let customer = Customer.get(customerId)");
-    expect(wf[1]).toBe(
-      "send CreateOrder { customerId: customerId, status: Draft, placedAt: placedAt }",
-    );
+    expect(wf[1]).toBe("send CreateOrder { customerId: customerId, placedAt: placedAt }");
   });
 
   it("structures an assignment into target / op / value, preconditions typed", () => {

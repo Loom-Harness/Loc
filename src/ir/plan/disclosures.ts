@@ -56,6 +56,7 @@ import { letterEvents } from "./letter-events.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
+import { builtWithoutOwner } from "./part-keys.js";
 import { readObserversAt, type ServedShape } from "./read-observers.js";
 import { sensitivePaths } from "./sensitive-paths.js";
 
@@ -693,8 +694,8 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
  *  `row`, recorded as the aggregate's row it belongs to.  Undefined when nobody
  *  records the aggregate's rows.
  *
- *  `unnamed`: the part sits inside another part, so from it alone a record cannot
- *  name the aggregate's row (`loom.disclosure-unnamed`). */
+ *  `unnamed`: some clause holds the part inside another part, so from it alone a record
+ *  cannot name the aggregate's row (`loom.disclosure-unnamed`): its owner may be that part. */
 export function recordedPart(
   part: EntityPartIR,
   agg: AggregateIR,
@@ -702,7 +703,7 @@ export function recordedPart(
 ): { readonly row: RecordedRow; readonly unnamed: boolean } | undefined {
   const row = recorded({ kind: "aggregate", name: agg.name }, carriedByEntity(part, agg, ctx), ctx);
   if (!row) return undefined;
-  return { row, unnamed: !agg.contains.some((c) => c.partName === part.name) };
+  return { row, unnamed: builtWithoutOwner(agg, part.name) };
 }
 
 /** The entities the declared result of `h` names, a hand-written one's only when

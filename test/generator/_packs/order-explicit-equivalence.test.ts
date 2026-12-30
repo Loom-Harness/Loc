@@ -118,7 +118,6 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
     // namespace lines up byte-for-byte.
     const required = [
       "orders-new-input-customerId",
-      "orders-new-input-status",
       "orders-new-input-placedAt",
       "orders-new-submit",
     ];
@@ -126,6 +125,9 @@ describe("explicit Order DSL ↔ scaffold Order equivalence", () => {
       expect(scaffoldTestids.has(tid), `scaffold should expose '${tid}'`).toBe(true);
       expect(explicitTestids.has(tid), `explicit should expose '${tid}'`).toBe(true);
     }
+    // The `create` takes no status, so neither form asks for one.
+    expect(scaffoldTestids.has("orders-new-input-status")).toBe(false);
+    expect(explicitTestids.has("orders-new-input-status")).toBe(false);
   });
 
   it("explicit OrderNew auto-injects useCreateOrder + zodResolver wiring", async () => {

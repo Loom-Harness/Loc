@@ -39,6 +39,7 @@ import { inviteGuardLines } from "./invite-guard.js";
 import { saveOpening } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
+import { drizzlePartHeld, partKeyEntries } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
@@ -78,7 +79,7 @@ function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ch
   const tableOf = (table: ChildTable): string =>
     `${T.schema}.${
       table.kind === "part"
-        ? tsTableConst(table.part.name)
+        ? tsTableConst(table.place.part.name)
         : table.kind === "values"
           ? table.list.tableConst
           : joinTableConstName(table.assoc)
@@ -86,13 +87,21 @@ function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ch
   const ownerColumn = (table: ChildTable): string =>
     `${tableOf(table)}.${table.kind === "refs" ? joinColumnName(table.assoc.ownerFk) : "parentId"}`;
   return {
-    partRow: (part, varExpr, parentId) => entityProjection(agg, part, varExpr, ctx, parentId),
+    partRow: (place, varExpr, ownerId) =>
+      entityProjection(agg, place.part, varExpr, ctx, partKeyEntries(agg, place, varExpr, ownerId)),
     stored: (table, owners) => {
-      const where = owners
-        ? `${T.inArray}(${ownerColumn(table)}, ${owners})`
-        : `${T.eq}(${ownerColumn(table)}, aggregate.id)`;
+      const where =
+        table.kind === "part"
+          ? drizzlePartHeld(
+              table.place,
+              tableOf(table),
+              owners ? { ids: owners } : { id: "aggregate.id" },
+            )
+          : owners
+            ? [`${T.inArray}(${ownerColumn(table)}, ${owners})`]
+            : [`${T.eq}(${ownerColumn(table)}, aggregate.id)`];
       const order = table.kind === "values" ? `.orderBy(${tableOf(table)}.ordinal)` : "";
-      return `await tx.select().from(${tableOf(table)}).where(${childWhere(agg, tableOf(table), [where])})${order}`;
+      return `await tx.select().from(${tableOf(table)}).where(${childWhere(agg, tableOf(table), where)})${order}`;
     },
     remove: (table, ids) => {
       const where =
@@ -410,17 +419,13 @@ function entityProjection(
   part: EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
-  /** FK value for the part row.  Defaults to the part's own `parentId` (a
-   *  root-level part carries its correct root parent).  A NESTED part is stamped
-   *  from TREE POSITION instead — the enclosing parent's id in scope — because a
-   *  nested part's construction-time parentId isn't reliable (a `new Label`
-   *  inside `new Shipment` has no shipment id yet). */
-  parentIdExpr?: string,
+  /** What the columns hold that tie the row to its owner (`partKeyEntries`). */
+  keys: readonly { fieldName: string; expr: string }[],
 ): string {
   return projectionObject(varExpr, [
     { fieldName: "id", expr: `${varExpr}.id as string` },
     ...childTenantProjection(agg),
-    { fieldName: "parentId", expr: parentIdExpr ?? `${varExpr}.parentId as string` },
+    ...keys,
     // A value-object collection lives in its own child table, written after
     // the part row (see `valueCollectionSyncLines`).
     ...part.fields

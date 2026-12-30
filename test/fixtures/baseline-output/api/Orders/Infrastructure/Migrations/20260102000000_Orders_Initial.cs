@@ -24,7 +24,7 @@ namespace Api.Orders.Infrastructure.Migrations
 CREATE TABLE ""orders"".""orders"" (
   ""id"" UUID NOT NULL,
   ""customer_id"" TEXT NOT NULL,
-  ""status"" TEXT NOT NULL,
+  ""status"" TEXT NOT NULL DEFAULT 'Draft',
   ""placed_at"" TIMESTAMP WITH TIME ZONE NOT NULL,
   ""row_version"" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (""id""),

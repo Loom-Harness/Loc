@@ -23,11 +23,22 @@ system TestMembers {
     context Sales has handlers, multitenancy {
       // A seated row fills the stamped columns too.
       aggregate Member is timestamped, attributed, optimisticallyConcurrent { nickname: string? }
-      aggregate Order is optimisticallyConcurrent has crud {
+      aggregate Order is optimisticallyConcurrent {
         title: string
-        immutable archived: bool = false
+        archived: bool = false
         operation archive() requires currentUser.permissions.contains(ordersArchive) { archived := true }
         operation rename(title: string) requires currentUser.role == clerk { title := title }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, archived: bool) {
+          title := title
+          archived := archived
+        }
+
+        destroy {}
       }
     }
   }

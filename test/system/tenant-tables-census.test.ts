@@ -65,10 +65,13 @@ function classified(name: string, loom: EnrichedLoomModel): Classified[] {
 function mismatch(classified: Classified): string[] {
   const { where, table, tenancy } = classified;
   if (!tenancy) return [`${where}: in no class`];
-  if (tenancy.parentTable !== undefined && tenancy.class === "tenant") {
-    const owner = table.foreignKeys.find((fk) => fk.refTable === tenancy.parentTable);
-    if (owner?.tenantColumn !== TENANT_COLUMN)
-      return [`${where}: its key to '${tenancy.parentTable}' leaves the tenant out`];
+  if (tenancy.parentTables !== undefined && tenancy.class === "tenant") {
+    const open = tenancy.parentTables.filter(
+      (owner) =>
+        table.foreignKeys.find((fk) => fk.refTable === owner)?.tenantColumn !== TENANT_COLUMN,
+    );
+    if (open.length > 0)
+      return [`${where}: its key to '${open.join("', '")}' leaves the tenant out`];
   }
   const column = table.columns.find((c) => c.name === TENANT_COLUMN);
   // Shared data may declare a field stored in a column of that name; the runtime
@@ -137,7 +140,7 @@ describe("tenant tables census", () => {
     const all = await corpus();
     expectReach("classified tables", all.length, 300);
     const reached = new Set(
-      all.map((c) => `${c.tenancy?.class}${c.tenancy?.parentTable ? " child" : ""}`),
+      all.map((c) => `${c.tenancy?.class}${c.tenancy?.parentTables ? " child" : ""}`),
     );
     expect([...reached].sort()).toEqual(["mixed", "none", "tenant", "tenant child"]);
     const names = new Set(all.map((c) => c.table.name));
