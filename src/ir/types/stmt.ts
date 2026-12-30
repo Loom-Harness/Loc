@@ -1,6 +1,6 @@
 import type { RuleUse } from "../../util/rule-use.js";
-import type { CalledOperation, ExprIR, VariantArmBinding, VariantSubject } from "./expr.js";
-import type { MessageIR } from "./members.js";
+import type { ExprIR, VariantArmBinding, VariantSubject } from "./expr.js";
+import type { CalledOperation, MessageIR } from "./members.js";
 import type { Sourced, TypeIR } from "./types.js";
 
 // ---------------------------------------------------------------------------

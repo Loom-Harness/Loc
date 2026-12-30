@@ -169,6 +169,7 @@ export const SITES = {
     "EntityPartIR.fields",
     "EntityPartIR.functions",
     "EntityPartIR.invariants",
+    "EntityPartIR.operations",
     "EventIR.fields",
     "FieldIR.default",
     "FieldIR.maskUnless",
@@ -311,6 +312,7 @@ export const SITES = {
    *    the same array, which the walk reaches on that create. */
   aliased: new Set<string>([
     "BoundedContextIR.foreignTypes",
+    "CallTarget.on",
     "ForeignTypesIR.events",
     "ForeignTypesIR.valueObjects",
     "EnrichedForeignTypesIR.valueObjects",

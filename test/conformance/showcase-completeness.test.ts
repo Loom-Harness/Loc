@@ -266,6 +266,9 @@ const ALLOWLIST = new Set<string>([
   // on all five; covered on node by test/behavioral/browser-backplane.ddd
   // (booted) and parsed in test/language-corpus/surface/frame.ddd.
   "UiReadModelUpdate",
+  // An operation declared on an entity part renders on the reference backend
+  // only, likewise; covered on node by test/fixtures/corpus/part-operations.ddd.
+  "PartOperation",
 ]);
 
 async function buildShowcase(): Promise<LangiumDocument<Model>> {

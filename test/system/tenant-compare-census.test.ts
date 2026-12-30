@@ -130,10 +130,12 @@ function openCompares(name: string, loom: EnrichedLoomModel, found: Found): void
 }
 
 describe("a tenant compare is false without a tenant", () => {
-  it.each([0, 1, 2, 3])("in every view a live deployable is emitted from (%i)", async (k) => {
+  it.each([
+    0, 1, 2, 3, 4, 5, 6, 7,
+  ])("in every view a live deployable is emitted from (%i)", async (k) => {
     const found: Found = { compares: 0, pairs: 0, open: [] };
     for (const [i, c] of live.entries())
-      if (i % 4 === k)
+      if (i % 8 === k)
         openCompares(c.id, await buildLoomModel(corpusSourceFor(c.id, "node")), found);
     expect(found.open).toEqual([]);
     expectReach("tenant compares", found.compares, 20);

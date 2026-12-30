@@ -26,7 +26,6 @@ import {
   isMemberSuffix,
   isNameRef,
   isOnDecl,
-  isOperation,
   isPayloadDecl,
   isPostfixChain,
   isValueObject,
@@ -36,6 +35,7 @@ import {
   type NameRef,
   type ValueObject,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import {
   envForNode,
   iterateEntityMembers,
@@ -74,7 +74,8 @@ export function isRenameableMember(node: AstNode): boolean {
     t === "Containment" ||
     t === "DerivedProp" ||
     t === "FunctionDecl" ||
-    t === "Operation"
+    t === "Operation" ||
+    t === "PartOperation"
   );
 }
 
@@ -215,7 +216,7 @@ function localShadows(node: AstNode, name: string): boolean {
   let n: AstNode | undefined = node.$container;
   while (n && !isEntityLike(n)) {
     if (isLambda(n) && n.param === name) return true;
-    if ((isOperation(n) || isFunctionDecl(n)) && n.params.some((p) => p.name === name)) {
+    if ((isAnyOperation(n) || isFunctionDecl(n)) && n.params.some((p) => p.name === name)) {
       return true;
     }
     // A workflow body is members-only (A2-S5f) — params + free statements live
@@ -229,7 +230,7 @@ function localShadows(node: AstNode, name: string): boolean {
     }
     // Operation bodies are `Statement[]`; a `let` of the same name shadows the
     // member. (FunctionDecl.body is a single Expression — no lets.)
-    if (isOperation(n) && n.body.some((s) => isLetStmt(s) && s.name === name)) {
+    if (isAnyOperation(n) && n.body.some((s) => isLetStmt(s) && s.name === name)) {
       return true;
     }
     // Inside an `on(e: Event) { … }` reactor, the event binding and the

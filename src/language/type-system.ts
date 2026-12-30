@@ -25,7 +25,6 @@ import type {
   EventDecl,
   Expression,
   FunctionDecl,
-  Operation,
   Parameter,
   PayloadDecl,
   PolicyDecl,
@@ -46,7 +45,6 @@ import {
   isMemberSuffix,
   isModel,
   isNameRef,
-  isOperation,
   isPayloadDecl,
   isPolicyDecl,
   isProperty,
@@ -55,6 +53,7 @@ import {
   isSystem,
   isValueObject,
 } from "./generated/ast.js";
+import { type AnyOperation, isAnyOperation } from "./operation-decl.js";
 import { stdFunction } from "./stdlib.js";
 import { PRIMITIVE_FIELDS } from "./typing/primitive-fields.js";
 import { type OutOfScopePolicy, policyInOtherContext } from "./typing/qualified-policy.js";
@@ -725,8 +724,8 @@ export function containmentType(m: Containment): Ty {
   return m.optional ? T.opt(t) : t;
 }
 
-/** Resolve a bare identifier as an aggregate root member (or `id`). */
-export function lookupRootMember(agg: Aggregate, name: string): Ty {
+/** Resolve a bare identifier as a member of the aggregate or part (or `id`). */
+export function lookupRootMember(agg: Aggregate | EntityPart, name: string): Ty {
   if (name === "id") return T.id(agg);
   for (const m of agg.members) {
     if (isProperty(m) && m.name === name) return resolveTypeRef(m.type);
@@ -809,16 +808,16 @@ export function stepInto(t: Ty, name: string): Ty {
   }
 }
 
-export function findFunction(agg: Aggregate, name: string): FunctionDecl | undefined {
+export function findFunction(agg: Aggregate | EntityPart, name: string): FunctionDecl | undefined {
   for (const m of agg.members) {
     if (isFunctionDecl(m) && m.name === name) return m;
   }
   return undefined;
 }
 
-export function findOperation(agg: Aggregate, name: string): Operation | undefined {
+export function findOperation(agg: Aggregate | EntityPart, name: string): AnyOperation | undefined {
   for (const m of agg.members) {
-    if (isOperation(m) && m.name === name) return m;
+    if (isAnyOperation(m) && m.name === name) return m;
   }
   return undefined;
 }
@@ -916,7 +915,7 @@ export function iterateEntityMembers(
         type: resolveTypeRef(m.returnType),
         node: m,
       });
-    } else if (isOperation(m)) {
+    } else if (isAnyOperation(m)) {
       // Operations don't have a return type in the type system (they
       // mutate state and return void); record `unknown` so callers
       // that key off `kind` can still display a label.
@@ -1064,7 +1063,7 @@ export function stepIntoNode(t: Ty, name: string): AstNode | undefined {
             if (isContainment(m) && m.name === name) return m;
             if (isDerivedProp(m) && m.name === name) return m;
             if (isFunctionDecl(m) && m.name === name) return m;
-            if (isOperation(m) && m.name === name) return m;
+            if (isAnyOperation(m) && m.name === name) return m;
           }
           return undefined;
         case "event":
@@ -1153,7 +1152,7 @@ export function calleeSignature(
       recvType = suffixType(chain.suffixes[i]!);
     }
     const decl = stepIntoNode(recvType, s.member);
-    if (decl && (isFunctionDecl(decl) || isOperation(decl))) {
+    if (decl && (isFunctionDecl(decl) || isAnyOperation(decl))) {
       return {
         name: s.member,
         params: decl.params,
@@ -1171,7 +1170,7 @@ export function calleeSignature(
       AstUtils.getContainerOfType(chain, isEntityPart) ??
       AstUtils.getContainerOfType(chain, isValueObject);
     for (const m of owner?.members ?? []) {
-      if ((isFunctionDecl(m) || isOperation(m)) && m.name === name) {
+      if ((isFunctionDecl(m) || isAnyOperation(m)) && m.name === name) {
         return {
           name: m.name,
           params: m.params,

@@ -774,6 +774,10 @@ const WAIVERS: Record<string, Waiver> = {
     standing:
       "a visitor `walkExprDeep` calls on every node: it reads the names four kinds bind or use and descends into nothing itself",
   },
+  "src/ir/plan/part-places.ts#pathKey": {
+    standing:
+      "spells the path one read follows; a kind that is no path is keyed whole (`exprKey`), so two that differ never share a key",
+  },
   "src/ir/plan/part-places.ts#sourceOf": {
     standing:
       "follows one read back to the containment it names; a kind it does not name answers undefined, which means a copy is taken, the safe answer",

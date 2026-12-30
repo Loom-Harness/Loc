@@ -25,17 +25,16 @@ import {
   isLambda,
   isMatchStmt,
   isNotFoundStmt,
-  isOperation,
   isQueryHandler,
   isReturnStmt,
   isWorkflowCreateDecl,
   type Model,
-  type Operation,
   type QueryHandler,
   type Statement,
   type TypeRef,
 } from "../generated/ast.js";
 import { allowedHandlerReturns, inMatchArm, terminalReturns } from "../handler-return.js";
+import { type AnyOperation, isAnyOperation } from "../operation-decl.js";
 import { envForNode, isAssignable, resolveTypeRef, typeToString } from "../type-system.js";
 import { Ty } from "../typing/ty.js";
 import { canPromoteLiteralTo } from "./_shared.js";
@@ -44,10 +43,10 @@ import { modelContents } from "./model-contents.js";
 import { checkWorkflowBodyCallStmts } from "./statements.js";
 import { declaresExpectedFailure, isSupportedEntryResult } from "./structural.js";
 
-type Callable = Operation | DomainServiceOperation | CommandHandler | QueryHandler;
+type Callable = AnyOperation | DomainServiceOperation | CommandHandler | QueryHandler;
 
 function callableLabel(c: Callable): string {
-  if (isOperation(c)) return `Operation '${c.name}'`;
+  if (isAnyOperation(c)) return `Operation '${c.name}'`;
   if (isDomainServiceOperation(c)) return `Domain-service operation '${c.name}'`;
   if (isCommandHandler(c)) return `commandHandler '${c.name}'`;
   return `queryHandler '${c.name}'`;
@@ -58,7 +57,7 @@ function callableLabel(c: Callable): string {
 function owningCallable(node: AstNode): AstNode | undefined {
   for (let n = node.$container; n; n = n.$container) {
     if (
-      isOperation(n) ||
+      isAnyOperation(n) ||
       isDomainServiceOperation(n) ||
       isCommandHandler(n) ||
       isQueryHandler(n) ||
@@ -98,7 +97,7 @@ export function definitelyReturns(stmts: readonly Statement[]): boolean {
  *  may end without a `return`: it falls through to `this`, the success
  *  variant. */
 function fallsThroughToThis(c: Callable, declared: Ty): boolean {
-  if (!isOperation(c)) return false;
+  if (!isAnyOperation(c)) return false;
   const host = c.$container;
   const isHost = (t: Ty) =>
     t.kind === "record" &&
@@ -211,7 +210,7 @@ function checkBodyExpressions(c: Callable, accept: ValidationAcceptor): void {
 
 export function checkCallableBodies(model: Model, accept: ValidationAcceptor): void {
   for (const node of modelContents(model)) {
-    if (isOperation(node)) {
+    if (isAnyOperation(node)) {
       // A capability's operations are templates; they are checked once spliced
       // into each host aggregate.
       const host = node.$container;

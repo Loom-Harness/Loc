@@ -80,6 +80,7 @@ export function walkExprChildren(e: ExprIR, v: ExprChildVisitor): void {
       for (const a of e.args) expr?.(a);
       break;
     case "call":
+      if (e.callKind === "part-operation") expr?.(e.on);
       for (const a of e.args) expr?.(a);
       // The per-primitive `style: { … }` escape hatch carries ExprIR values —
       // an easily-missed child slot.
@@ -342,6 +343,7 @@ export function mapExprChildren(e: ExprIR, f: (child: ExprIR) => ExprIR): ExprIR
     case "call":
       return {
         ...e,
+        ...(e.callKind === "part-operation" ? { on: f(e.on) } : {}),
         args: e.args.map(f),
         ...(e.style
           ? { style: { entries: e.style.entries.map((s) => ({ ...s, value: f(s.value) })) } }

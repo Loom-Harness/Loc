@@ -9,9 +9,9 @@ import type {
   CallArg,
   Create,
   Destroy,
+  EntityPart,
   Expression,
   LValue,
-  Operation,
   Parameter,
 } from "../generated/ast.js";
 import {
@@ -22,6 +22,7 @@ import {
   isOperation,
   isPostfixChain,
 } from "../generated/ast.js";
+import type { AnyOperation } from "../operation-decl.js";
 import { isPatchStmt } from "../patch-stmt.js";
 import {
   aggregateChainProperty,
@@ -45,8 +46,8 @@ const UNPATCHABLE = new Set(["immutable", "managed", "token", "internal"]);
  *  operation name would leave the frozen backends' update seam behind. */
 export function checkPatch(
   stmt: AssignOrCallStmt,
-  agg: Aggregate,
-  op: Operation | Create | Destroy,
+  agg: Aggregate | EntityPart,
+  op: AnyOperation | Create | Destroy,
   accept: ValidationAcceptor,
 ): void {
   const refuse = (reason: string, node: AstNode = stmt): void =>
@@ -54,7 +55,14 @@ export function checkPatch(
       node,
       code: "loom.operation-patch",
     });
-  if (!isOperation(op) || op.name !== "update" || op.private || op.extern || op.returnType) {
+  if (
+    !isAggregate(agg) ||
+    !isOperation(op) ||
+    op.name !== "update" ||
+    op.private ||
+    op.extern ||
+    op.returnType
+  ) {
     refuse("it belongs to a public 'operation update(…)' that returns nothing");
     return;
   }

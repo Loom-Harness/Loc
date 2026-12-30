@@ -33,6 +33,7 @@ export class DddNodeKindProvider extends DefaultNodeKindProvider {
       case "FunctionDecl":
         return SymbolKind.Function;
       case "Operation":
+      case "PartOperation":
         return SymbolKind.Method;
       case "Repository":
         return SymbolKind.Interface;
@@ -70,6 +71,7 @@ export class DddNodeKindProvider extends DefaultNodeKindProvider {
       case "FunctionDecl":
         return CompletionItemKind.Function;
       case "Operation":
+      case "PartOperation":
         return CompletionItemKind.Method;
       case "Subdomain":
       case "BoundedContext":

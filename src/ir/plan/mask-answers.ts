@@ -68,6 +68,7 @@ const ANSWERS: Record<BodyKind, "answers" | { not: string }> = {
   "e2e-test": { not: NO_CALLER },
   stamp: { not: "writes a field; answers nothing" },
   "domain-service": { not: READ_BY_OTHERS },
+  "part-operation": { not: READ_BY_OTHERS },
   function: { not: READ_BY_OTHERS },
   derived: { not: READ_BY_OTHERS },
   "field-default": { not: READ_BY_OTHERS },

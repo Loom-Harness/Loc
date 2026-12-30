@@ -41,7 +41,6 @@ import {
   isEventDecl,
   isFunctionDecl,
   isOnDecl,
-  isOperation,
   isPayloadDecl,
   isPolicyDecl,
   isPortDecl,
@@ -59,6 +58,7 @@ import {
   type Model,
 } from "../generated/ast.js";
 import { localDeclarations } from "../local-decl.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { envForNode, stepInto, stepIntoNode } from "../type-system.js";
 import { typeToString } from "../typing/relations.js";
 import { modelContents } from "./model-contents.js";
@@ -138,7 +138,7 @@ export function checkValueReceiver(
   }
   const member = lv.tail[lv.tail.length - 1]!;
   const node = stepIntoNode(recv, member);
-  if (node && (isOperation(node) || isFunctionDecl(node))) return;
+  if (node && (isAnyOperation(node) || isFunctionDecl(node))) return;
   if (isIntrinsicName(member) || isCollectionOp(member)) return;
   if (!node && stepInto(recv, member).kind !== "unknown") return;
   accept(

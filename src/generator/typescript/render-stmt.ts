@@ -8,6 +8,7 @@ import type {
   StmtIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
+import { runsOperation } from "../../ir/util/operation-calls.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../util/builtin-type-names.js";
 import { escapeTsIdent } from "../../util/naming.js";
 import { domainFloorCode, nodeRulePointer } from "../_i18n/domain-floor.js";
@@ -25,6 +26,7 @@ import {
   datesOf,
   holdsDates,
   ownValueOf,
+  renderPartRef,
   renderTsExprWithMarks,
   siblingCall,
   type TsRenderContext,
@@ -254,11 +256,23 @@ function tsStmtTarget(
     into: NonNullable<PathIR["into"]>,
     value: (held: string) => string,
   ): string => {
-    const part = rx(into.ref);
+    const part = renderPartRef(into.ref, exprCtx);
     return `${part}[assign$]({ ${into.member}: ${value(`${part}.${into.member}`)} });`;
   };
   const intoPart = (target: PathIR, value: (held: string) => string): string | undefined =>
     target.into && `${INDENT}${partWrite(target.into, value)}`;
+  // What an operation the value runs puts in the place of the target is there when the write
+  // is made, so such a value is evaluated first.
+  const written = (
+    value: ExprIR,
+    text: string,
+    write: (text: string) => string | undefined,
+  ): string | undefined => {
+    const line = write(text);
+    return line !== undefined && runsOperation(value)
+      ? withValue(text, "__value", (v) => [write(v)!.trimStart()])
+      : line;
+  };
   return {
     backendName: "TS",
     // PRESERVED INCONSISTENCY (audit C1): node numbers statement temps by
@@ -281,7 +295,8 @@ function tsStmtTarget(
     assign: (s, ix) => {
       const value = tsBare(ownValueOf(rx(s.value), s.value, s.targetType));
       const base =
-        intoPart(s.target, () => value) ?? `${INDENT}${renderPath(s.target)} = ${value};`;
+        written(s.value, value, (v) => intoPart(s.target, () => v)) ??
+        `${INDENT}${renderPath(s.target)} = ${value};`;
       // NOTE the wrap ORDER: node puts `value_computed` OUTSIDE the provenance
       // capture; .NET / java / python put it inside.  Preserved verbatim — see
       // `withValueComputed`.
@@ -301,7 +316,9 @@ function tsStmtTarget(
       const item = holdsDates(s.elementType)
         ? ownValueOf(rx(s.value), s.value, s.elementType)
         : rx(s.value);
-      const into = intoPart(s.target, (held) => `[...${held}, ${item}]`);
+      const into = written(s.value, item, (v) =>
+        intoPart(s.target, (held) => `[...${held}, ${v}]`),
+      );
       if (into) return into;
       const path = renderPath(s.target);
       // An `X id[]` is a set (its join table is keyed by the pair): appending a
@@ -312,7 +329,7 @@ function tsStmtTarget(
           ? withValue(rx(s.value), "__add", (added) => [
               `if (!${path}.includes(${added})) ${path}.push(${added});`,
             ])
-          : `${INDENT}${path}.push(${item});`;
+          : written(s.value, item, (v) => `${INDENT}${path}.push(${v});`)!;
       return withTrace(base, s.prov, s.target, s.value, emitProvenance, ix.prov);
     },
 

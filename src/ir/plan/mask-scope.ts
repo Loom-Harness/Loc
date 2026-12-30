@@ -230,7 +230,10 @@ export function maskScope(
     destroyOf: (owner) => canonicalDestroy(aggregates.get(owner)) ?? undefined,
     operationOf(owner, name) {
       const agg = aggregates.get(owner);
-      return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
+      const declared = agg
+        ? [...agg.operations, ...agg.destroys]
+        : (parts.find((p) => p.name === owner)?.operations ?? []);
+      return declared.find((o) => o.name === name);
     },
     serviceOf: (service, op) =>
       ctx.domainServices?.find((s) => s.name === service)?.operations.find((o) => o.name === op),

@@ -16,7 +16,6 @@ import type {
   FunctionDecl,
   MatchStmt,
   Model,
-  Operation,
   PayloadDecl,
   PortDecl,
   PostfixChain,
@@ -56,6 +55,7 @@ import {
   isWorkflow,
 } from "../../language/generated/ast.js";
 import { localDeclarations } from "../../language/local-decl.js";
+import { type AnyOperation, partOperation } from "../../language/operation-decl.js";
 import { printExpr } from "../../language/print/index.js";
 import { exactDecimalType } from "../../util/exact-decimal.js";
 import { PRINCIPAL_REF_MARK, PRINCIPAL_TYPE_NAME } from "../../util/principal.js";
@@ -936,7 +936,9 @@ export function inheritedFunction(
   return undefined;
 }
 
-export function findOperationInEnv(env: Env, name: string): Operation | undefined {
+export function findOperationInEnv(env: Env, name: string): AnyOperation | undefined {
+  const own = partOperation(env.part, name);
+  if (own) return own;
   if (!env.aggregate) return undefined;
   for (const m of env.aggregate.members) {
     if (isOperation(m) && m.name === name) return m;

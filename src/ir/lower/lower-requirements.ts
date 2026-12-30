@@ -157,6 +157,7 @@ const CODE_REF_KIND: Record<Targetable["$type"], CodeRefKind> = {
   Create: "create",
   Destroy: "destroy",
   Operation: "operation",
+  PartOperation: "operation",
   Property: "field",
   Containment: "containment",
   DerivedProp: "derived",

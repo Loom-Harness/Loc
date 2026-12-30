@@ -54,7 +54,7 @@ export function projectionMaskReads(
   const exprs = rowExprs(p);
   // A value object is read like a part: a row holds it whole.
   const held = contexts.flatMap((c) =>
-    c.valueObjects.map((v) => ({ ...v, parentName: v.name, contains: [] })),
+    c.valueObjects.map((v) => ({ ...v, parentName: v.name, contains: [], operations: [] })),
   );
   const secretsOf = (src: Source): Source => ({
     ...src,

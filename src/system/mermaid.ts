@@ -186,6 +186,7 @@ function partClass(p: EntityPartIR): string[] {
     ...p.fields.map(fieldMember),
     ...p.derived.map(derivedMember),
     ...p.functions.map(functionMember),
+    ...p.operations.map(operationMember),
   ];
   return classBlock(p.name, "entity", members);
 }

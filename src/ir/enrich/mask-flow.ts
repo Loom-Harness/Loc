@@ -1258,6 +1258,12 @@ function flowOf(e: ExprIR, f: Frame): Flow {
           return f.owner === undefined
             ? mixed(args)
             : callOperation(f, f.owner, e.name, args, e.argNames);
+        case "part-operation": {
+          // Which part it runs on is chosen: what it refuses or writes tells.
+          const on = e.on.kind === "this" ? CLEAN : flowOf(e.on, f);
+          const at = e.on.kind === "this" ? f : onRowOf(inBranch(f, whole(on)), on);
+          return plus(callOperation(at, e.part, e.name, args, e.argNames), whole(on));
+        }
         case "domain-service": {
           const { service, op: name } = e.serviceRef;
           const op = f.body?.serviceOf(service, name);

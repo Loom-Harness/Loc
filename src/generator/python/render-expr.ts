@@ -769,6 +769,9 @@ function renderCall(args: string[], e: CallExpr, ctx: PyRenderContext): string {
     // into a backend domain expression.  Plain call keeps the switch total.
     case "page-api-op":
     // A page api call — frontend-only; never lowered into a backend domain expression.
+    case "part-operation":
+    // An operation of a part — refused on this target (`loom.target-frozen-unsupported`),
+    // as the next one is.
     case "port-op":
     // A port call — refused on this target (`loom.target-frozen-unsupported`); the
     // plain-call fall-through keeps the switch total.

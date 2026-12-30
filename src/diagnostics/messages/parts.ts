@@ -108,9 +108,28 @@ export const messages = {
     `To read one, write \`${p.list}.where(x => x.id == …).first\`.`,
   "loom.part-get-placement#receiver": (p: { list: unknown }) =>
     `\`${p.list}\` is a list made from the aggregate's parts, and \`get\` reads a containment itself: write \`<containment>.get(id)\`.`,
+
+  // src/language/validators/part-operations.ts
+  "loom.part-operation-call#outside": (p: Record<"name" | "part" | "agg", unknown>) =>
+    `'${p.name}' is an operation of the part '${p.part}', and only an operation or a 'create' of '${p.agg}' calls it. ` +
+    `Declare an operation on '${p.agg}' that does, and call that.`,
+  "loom.part-operation-call#receiver": (p: Record<"name" | "part" | "agg", unknown>) =>
+    `'${p.name}' changes the '${p.part}' it is called on, and this is a value read out of the aggregate. ` +
+    `Call it on the part's path from '${p.agg}' (\`bill.${p.name}(…)\`), or, in a list, ` +
+    `on a reference bound first (\`let l = lines.get(id)  l.${p.name}(…)\`) or on each in turn (\`for l in lines { l.${p.name}(…) }\`).`,
+  "loom.part-operation-call#own-members": (p: Record<"name" | "owner" | "part" | "agg", unknown>) =>
+    `'${p.name}' belongs to '${p.owner}', and an operation of the part '${p.part}' sees its own members only. ` +
+    `Call both from the operation of '${p.agg}'.`,
+  "loom.part-operation-emit": (p: Record<"name" | "agg", unknown>) =>
+    `A part operation raises no event. Emit it in the operation of '${p.agg}' that calls '${p.name}', where 'id' names the ${p.agg}.`,
+  "loom.part-operation-event-sourced": (p: { agg: unknown }) =>
+    `'${p.agg}' is event-sourced: its parts change in 'apply'. Move the write there.`,
   "loom.part-write-lost": (p: { name: unknown; member: unknown }) =>
     `The write to '${p.member}' through '${p.name}' would be stored nowhere: the body took that part out of the aggregate before. ` +
     `Write to it first, or leave the write out. A part put back is a new one: write what it should hold when you build it.`,
+  "loom.part-write-lost#call": (p: { name: unknown; member: unknown }) =>
+    `What '${p.name}.${p.member}(…)' changes would be stored nowhere: the body took that part out of the aggregate before. ` +
+    `Call it first, or leave the call out.`,
   "loom.assign-to-derived": (p: { path: unknown }) =>
     `Cannot assign to derived property '${p.path}'.`,
   "loom.assign-to-id": (p: { path: unknown }) =>

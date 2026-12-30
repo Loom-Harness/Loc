@@ -25,20 +25,19 @@ import {
   isInvariant,
   isListLit,
   isNameRef,
-  isOperation,
   isParameter,
   isProperty,
   isRepository,
   isRequirement,
   isStringLit,
   isValueObject,
-  type Operation,
   type Parameter,
   type Property,
   type Repository,
   type Requirement,
   type ValueObject,
 } from "../generated/ast.js";
+import { type AnyOperation, isAnyOperation } from "../operation-decl.js";
 import {
   envForNode,
   iterateEntityMembers,
@@ -103,7 +102,7 @@ export class DddHoverProvider extends AstNodeHoverProvider {
     if (isDerivedProp(node)) return renderDerived(node);
     if (isParameter(node)) return renderParameter(node);
     if (isFunctionDecl(node)) return renderFunction(node);
-    if (isOperation(node)) return renderOperation(node);
+    if (isAnyOperation(node)) return renderOperation(node);
     if (isRepository(node)) return renderRepository(node);
     if (isInvariant(node)) return renderInvariant(node);
     if (isRequirement(node)) return renderRequirement(node);
@@ -185,7 +184,7 @@ function renderFunction(fn: FunctionDecl): string {
   return code(`function ${fn.name}(${params}): ${ret}`);
 }
 
-function renderOperation(op: Operation): string {
+function renderOperation(op: AnyOperation): string {
   const visibility = op.private ? "private " : "";
   const params = op.params.map(propertySig).join(", ");
   return code(`${visibility}operation ${op.name}(${params})`);
