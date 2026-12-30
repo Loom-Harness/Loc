@@ -76,9 +76,11 @@ export const wireAsksCaller = (agg: AggregateIR, ctx: BoundedContextIR): boolean
 export const callerAskingVariants = (
   base: AggregateIR,
   ctx: BoundedContextIR,
-): ReadonlySet<string> =>
-  new Set(
+): ReadonlySet<string> => {
+  const asking = new Set(ctx.aggregates.filter((a) => wireAsksCaller(a, ctx)).map((a) => a.name));
+  return new Set(
     (polymorphicReadFor(base, ctx.aggregates)?.variants ?? [])
       .map((v) => v.aggregate)
-      .filter((name) => ctx.aggregates.some((a) => a.name === name && wireAsksCaller(a, ctx))),
+      .filter((name) => asking.has(name)),
   );
+};
