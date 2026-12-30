@@ -133,12 +133,14 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("producer: the outbox row records the origin; the relay re-opens it before publishing", async () => {
       const wf = get(await gen("node"), "sales_api/host/outbox.ts");
-      expect(wf).toContain("const origin = currentEventOrigin();");
+      // The writer is handed the origin and asks no frame for it.
+      expect(wf).not.toContain("currentEventOrigin");
+      expect(wf).toContain("deliveryRowsOf(event, origin)");
       expect(wf).toContain("const payload = { ...event, type, __origin: origin };");
       expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
       expect(wf).toContain("await runAsEventOrigin(origin, () =>");
       expect(wf).toContain(
-        'import {\n  currentEventOrigin,\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
+        'import {\n  type EventOrigin,\n  runAsEventOrigin,\n} from "../platform/auth/middleware";',
       );
     });
 
@@ -146,8 +148,9 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       const ch = get(await gen("node"), "ship_api/host/channels.ts");
       expect(ch).toContain("  tenantid?: string;");
       expect(ch).toContain("    ...originAttributes(currentEventOrigin()),");
+      expect(ch).toContain("        const origin = originOf(envelope);");
       expect(ch).toContain(
-        "        await runAsEventOrigin(originOf(envelope), () => dispatcher.dispatch(event));",
+        "        await runAsEventOrigin(origin, () => dispatcher.dispatch(event));",
       );
       expect(ch).toContain("  return { tenant: tenantid ?? null, causedBy: causedby ?? null };");
       // Absence check: the envelope carries no hierarchy-path attribute.
@@ -163,7 +166,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("an auth-less deployable keeps the bare row and envelope", async () => {
       const files = await gen("node", false);
-      expect(get(files, "sales_api/host/outbox.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
+      expect(get(files, "sales_api/host/outbox.ts")).not.toContain("__origin");
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
         "        await dispatcher.dispatch(event);",
