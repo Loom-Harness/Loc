@@ -524,7 +524,7 @@ const getShipInstance = useGetShipInstance(id);
       <KeyValueRow label={t("Orders.Ship.field.fee", "Fee")} data-testid="ship-instance-fee"><MoneyValue value={ getShipInstance.data.fee } /></KeyValueRow>
       …
 ```
-:::
+::: end
 
 - One row per state field, labelled by the field and shown as a scaffolded detail page shows its type: an id as a link labelled by the row's `display`, an enum by its label, `Money` with its currency, a date formatted, a value object as its own fields. A list field is not shown.
 - A field with no value shows `—`.
