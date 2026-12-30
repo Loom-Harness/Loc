@@ -17,7 +17,7 @@ system HeaderGates {
       aggregate Note is optimisticallyConcurrent {
         ticket: Ticket id
         text: string
-        create(ticket: Ticket id, text: string) requires exists Ticket as t where t.id == ticket && t.open {
+        create(ticket: Ticket id, text: string) requires exists Ticket as t where t.id == ticket and t.open {
           ticket := ticket
           text := text
         }
@@ -27,7 +27,7 @@ system HeaderGates {
           requires currentUser.role == agent
           rateLimited(5, per: hours(1), by: currentUser.id) {
         let t = Ticket.get(cmd.ticket)
-        requires !t.open
+        requires not t.open
         t.update(t.title, true)
       }
     }

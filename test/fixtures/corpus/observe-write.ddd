@@ -29,7 +29,7 @@ system ObserveWriteSys {
         stamp onCreate, onUpdate { revision := revision + 1 }
         precondition onUpdate, onDelete persisted.title != "locked" else Locked
         observe onCreate { emit Opened { order: id, qty: qty, revision: revision } }
-        observe onUpdate, onDelete when qty != persisted.qty || title == "closing" {
+        observe onUpdate, onDelete when qty != persisted.qty or title == "closing" {
           let counted = Count { n: qty }
           emit QtyChanged { order: id, before: persisted.qty, after: counted.n, revision: revision }
         }

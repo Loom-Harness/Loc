@@ -23,7 +23,7 @@ system MembershipForm {
       policy {
         write Org requires currentUser.permissions.contains(permissions.found)
         read Org requires currentUser.permissions.contains(permissions.found)
-        read Member requires currentUser.isSystem || currentUser.permissions.contains(membersManage)
+        read Member requires currentUser.isSystem or currentUser.permissions.contains(membersManage)
       }
     }
   }

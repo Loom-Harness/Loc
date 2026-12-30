@@ -214,7 +214,7 @@ system KeyedGate {
         name: string
         taken: bool
         operation free() { taken := false }
-        operation give() requires exists Seat as s where s.taken == false && s.id != this.id {
+        operation give() requires exists Seat as s where s.taken == false and s.id != this.id {
           taken := true
         }
       }

@@ -21,7 +21,7 @@ const DOMAIN = `
         sku: string check skuRequired: sku.length > 0
         name: string
         qty: int
-        invariant nameLength: name.length >= 2 && name.length <= 120
+        invariant nameLength: name.length >= 2 and name.length <= 120
         invariant qty >= 0
         create(name: string, sku: string, qty: int) { }
         operation restock(amount: int) {

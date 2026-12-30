@@ -57,7 +57,7 @@ subdomain People {
       // `requires` (403, gates the caller) vs `precondition` (400, gates
       // the state).  currentUser + permissions.<name> resolve here.
       operation promote(newSalary: money) requires currentUser.role == hr
-              || currentUser.permissions.contains(permissions.employeesManage) {
+              or currentUser.permissions.contains(permissions.employeesManage) {
         precondition onlyActiveEmployeesCanBePromoted: status == Active
         precondition newSalaryMustExceedCurrentSalary: newSalary > salary
         salary := newSalary

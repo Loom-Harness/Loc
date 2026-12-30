@@ -95,7 +95,7 @@ system EShop {
           this.maxStockThreshold := maxStockThreshold
         }
 
-        operation removeStock(quantityDesired: int): int requires currentUser.isSystem || currentUser.role == admin {
+        operation removeStock(quantityDesired: int): int requires currentUser.isSystem or currentUser.role == admin {
           precondition notSoldOut: availableStock > 0
           precondition desiredPositive: quantityDesired > 0
           let removed = quantityDesired.min(availableStock)
@@ -117,7 +117,7 @@ system EShop {
 
       criterion ItemsByName(name: string) of CatalogItem = this.name.startsWith(name)
       criterion ItemsByBrandAndType(type: CatalogType id, brand: CatalogBrand id) of CatalogItem =
-        this.catalogType == type && this.catalogBrand == brand
+        this.catalogType == type and this.catalogBrand == brand
       criterion ItemsByBrand(brand: CatalogBrand id) of CatalogItem = this.catalogBrand == brand
       query GetItemsByName { name: string }
       queryHandler GetItemsByName(q: GetItemsByName): CatalogItem paged {
@@ -245,9 +245,9 @@ system EShop {
         create(address: Address, orderDate: datetime, buyerIdentity: string, buyerName: string) requires currentUser.id == buyerIdentity {
         }
 
-        operation addLines(items: OrderLine[]) requires currentUser.id == buyerIdentity when orderStatus == Submitted && orderItems.count == 0 {
+        operation addLines(items: OrderLine[]) requires currentUser.id == buyerIdentity when orderStatus == Submitted and orderItems.count == 0 {
           precondition hasLines: items.count > 0
-          precondition linesValid: items.all(i => i.units > 0 && i.unitPrice * i.units >= i.discount)
+          precondition linesValid: items.all(i => i.units > 0 and i.unitPrice * i.units >= i.discount)
           orderItems := mergeLines(items).map(i => OrderItem { productId: i.productId, productName: i.productName,
                                                                unitPrice: i.unitPrice, discount: i.discount,
                                                                pictureUrl: i.pictureUrl, units: i.units })
@@ -283,7 +283,7 @@ system EShop {
           description := "The order was shipped."
           emit OrderShipped { orderId: id, buyerIdentity: buyerIdentity }
         }
-        operation setCancelledStatus() requires currentUser.isSystem || currentUser.id == buyerIdentity || currentUser.role == admin when orderStatus != Paid && orderStatus != Shipped && orderStatus != Cancelled {
+        operation setCancelledStatus() requires currentUser.isSystem or currentUser.id == buyerIdentity or currentUser.role == admin when orderStatus != Paid and orderStatus != Shipped and orderStatus != Cancelled {
           orderStatus := Cancelled
           description := "The order was cancelled."
           emit OrderCancelled { orderId: id, buyerIdentity: buyerIdentity }
@@ -313,7 +313,7 @@ system EShop {
         return r
       }
 
-      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff && this.orderStatus == Submitted
+      criterion GracePeriodElapsed(cutoff: datetime) of Order = this.orderDate <= cutoff and this.orderStatus == Submitted
       retrieval DueForValidation(cutoff: datetime) of Order { where: GracePeriodElapsed(cutoff) }
 
       event OrderStarted { order: Order id, userId: string, userName: string, paymentToken: string }
@@ -344,7 +344,7 @@ system EShop {
       workflow Checkout {
         create(cmd: PlaceOrderRequest) {
           precondition hasItems: cmd.items.count > 0
-          precondition tokenLength: cmd.paymentToken.trim().length > 0 && cmd.paymentToken.length <= 200
+          precondition tokenLength: cmd.paymentToken.trim().length > 0 and cmd.paymentToken.length <= 200
           if let seen = ClientRequest.findBy(requestId: cmd.requestId) {
           } else {
             let req = ClientRequest.create(requestId: cmd.requestId, name: "PlaceOrder", time: now())
@@ -382,7 +382,7 @@ system EShop {
         }
         on(e: Catalog.OrderStockRejected) {
           let o = Order.get(e.orderId)
-          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => !c.hasStock).map(c => c.productId))
+          o.setCancelledStatusWhenStockIsRejected(e.items.where(c => not c.hasStock).map(c => c.productId))
         }
         on(e: Payment.OrderPaymentSucceeded) {
           let o = Order.get(e.orderId)
@@ -432,7 +432,7 @@ system EShop {
           this.items := items.map(l => BasketItem { productId: l.productId, productName: l.productName,
                                                     unitPrice: l.unitPrice, quantity: l.units, pictureUrl: l.pictureUrl })
         }
-        destroy requires currentUser.isSystem || currentUser.id == buyerId { }
+        destroy requires currentUser.isSystem or currentUser.id == buyerId { }
       }
 
       query GetBasket { }
@@ -468,7 +468,7 @@ system EShop {
         destUrl: string check urlRequired: destUrl.trim().length > 0
         token: string? sensitive(cred) of this secret
         userId: string immutable
-        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem || currentUser.id == userId {
+        create(type: WebhookType, destUrl: string, token: string?, date: datetime, userId: string) requires currentUser.isSystem or currentUser.id == userId {
         }
         destroy requires currentUser.id == userId { }
       }

@@ -23,11 +23,11 @@ system Demo {
       valueObject Coin { amount: int  function worth(a: int, b: int): int = a * 10 + b }
       event Ev { n: int }
       port Bank { read quote(a: int, b: int): int  effect ping(a: int, b: int) }
-      criterion Between(a: int, b: int) of Order = n > a && n < b
+      criterion Between(a: int, b: int) of Order = n > a and n < b
       criterion Big() of Order = n > 0
-      retrieval Range(a: int, b: int) of Order { where n > a && n < b }
+      retrieval Range(a: int, b: int) of Order { where n > a and n < b }
       policy CanDo(a: int, b: int): bool = a > b
-      projection Slice(a: int, b: int) { t: int  from Order as o  where o.n > a && o.n < b  select t = o.n }
+      projection Slice(a: int, b: int) { t: int  from Order as o  where o.n > a and o.n < b  select t = o.n }
       domainService Svc {
         operation s(a: int, b: int): int { return a * 10 + b }
         ${slot === "service" ? `operation z(o: Order): int { ${text}  return 1 }` : ""}
@@ -118,7 +118,7 @@ const CASES: readonly (readonly [Slot, string])[] = [
     "workflow W1 { function own(a: int, b: int): int = a - b  create(o: Order id) { let r = own(#) } }",
   ],
   ["context", "workflow W1 { on(e: Ev) { Svc.s(#) } }"],
-  ["context", "criterion K of Order = n > 1 && Between(#)"],
+  ["context", "criterion K of Order = n > 1 and Between(#)"],
   ["context", "retrieval K of Order { where Between(#) }"],
   [
     "context",

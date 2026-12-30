@@ -56,7 +56,7 @@ system ForeignIdTwoDatabases {
       }
       policy {
         read Vault requires currentUser.role == manager
-        allow local on Dossier as f where !f.sealed
+        allow local on Dossier as f where not f.sealed
       }
     }
 

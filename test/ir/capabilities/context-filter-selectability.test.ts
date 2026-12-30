@@ -34,7 +34,7 @@ describe("filter-capability selectability validation", () => {
           aggregate Doc is optimisticallyConcurrent {
             subject: string
             isDeleted: bool
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -82,7 +82,7 @@ describe("filter-capability selectability validation", () => {
         subdomain M { context C {
           aggregate Doc is optimisticallyConcurrent {
             subject: string
-            filter !this.isDeleted
+            filter not this.isDeleted
           }
         }}
       }
@@ -115,7 +115,7 @@ describe("filter-capability selectability validation", () => {
 
   it('accepts a role-branching principal term (`currentUser.role == "agent" || <column test>`)', async () => {
     const diags = await filterDiags(
-      roleModel(`filter currentUser.role == agent || this.customer == currentUser.customerId`),
+      roleModel(`filter currentUser.role == agent or this.customer == currentUser.customerId`),
     );
     expect(diags).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe("filter-capability selectability validation", () => {
   it("accepts principal terms against an enum value and against null", async () => {
     const diags = await filterDiags(
       roleModel(
-        `filter currentUser.tier != Gold && (currentUser.customerId == null || this.customer == currentUser.customerId)`,
+        `filter currentUser.tier != Gold and (currentUser.customerId == null or this.customer == currentUser.customerId)`,
       ),
     );
     expect(diags).toEqual([]);
@@ -153,19 +153,19 @@ describe("filter-capability selectability validation", () => {
     };
     const may = "currentUser.permissions.contains(support)";
     expect(
-      await codes(model(`policy { allow on Org when ${may}  allow write on Org when !${may} }`)),
+      await codes(model(`policy { allow on Org when ${may}  allow write on Org when not ${may} }`)),
     ).toEqual([]);
     expect(await codes(model(`policy { allow local on Note when ${may} }`))).toEqual([
       "loom.policy-when-not-caller-only",
     ]);
-    expect(await codes(model("", `filter ${may} || this.text == "x"`))).toEqual([
+    expect(await codes(model("", `filter ${may} or this.text == "x"`))).toEqual([
       "loom.criterion-not-selectable",
     ]);
   });
 
   it("still refuses a column-free ORDERING over the principal, naming the admitted shape", async () => {
     const diags = await filterDiags(
-      roleModel(`filter currentUser.age > 17 || this.subject == "x"`),
+      roleModel(`filter currentUser.age > 17 or this.subject == "x"`),
     );
     expect(diags.length).toBe(1);
     expect(diags[0]).toContain("no column on either side ('>')");

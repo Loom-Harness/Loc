@@ -30,7 +30,7 @@ system ObserveGated {
         byRole: string managed
         stamp onCreate { byRole := currentUser.role }
         invariant qty >= 0
-        create(note: string, qty: int) requires (currentUser.isSystem && qty <= 1000) || (currentUser.role == agent && qty < 100) {
+        create(note: string, qty: int) requires (currentUser.isSystem and qty <= 1000) or (currentUser.role == agent and qty < 100) {
           emit LineBooked { line: id, note: note }
         }
       }

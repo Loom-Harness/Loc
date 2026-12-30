@@ -46,7 +46,7 @@ system S {
       policy GranteeIsMe(s: CategoryShare): bool = s.grantee == currentUser.tenantId
       policy {
         ${rule}
-        allow on Category as c where exists CategoryShare as s where s.category == c.id && s.tenant == c.tenant && s.grantee == currentUser.tenantId
+        allow on Category as c where exists CategoryShare as s where s.category == c.id and s.tenant == c.tenant and s.grantee == currentUser.tenantId
       }
       policy { write Org requires currentUser.role == manager }
     }

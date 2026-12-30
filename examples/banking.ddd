@@ -93,7 +93,7 @@ context Banking has handlers {
   criterion CustomersByEmail(email: string) of Customer = this.email == email
 
   criterion AccountsByHolder(holder: Customer id) of Account = this.holder == holder
-  criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder && this.status == Open
+  criterion AccountsOpenByHolder(holder: Customer id) of Account = this.holder == holder and this.status == Open
 }
 }
 

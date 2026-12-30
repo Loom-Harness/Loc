@@ -24,7 +24,7 @@ const SOURCE = `
         aggregate Product is optimisticallyConcurrent {
           sku: string check skuRequired: sku.length > 0
           name: string
-          invariant nameLength: name.length >= 2 && name.length <= 120
+          invariant nameLength: name.length >= 2 and name.length <= 120
           invariant sku.length > 0
           // Empty body on purpose: on a state-based aggregate the canonical
           // create's assignments are DROPPED (loom.lifecycle-body-dropped) —

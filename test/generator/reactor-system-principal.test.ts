@@ -53,7 +53,7 @@ system S {
   deployable api { platform: ${platformSource(platform)}, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
 }`;
 
-const GATE = "currentUser.isSystem || currentUser.permissions.contains(permissions.close)";
+const GATE = "currentUser.isSystem or currentUser.permissions.contains(permissions.close)";
 
 async function file(platform: string, suffix: string): Promise<string> {
   const files = await generateSystemFiles(system(platform, GATE));

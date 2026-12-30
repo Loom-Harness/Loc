@@ -21,7 +21,7 @@ subdomain Finance {
       number: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       subtotal: money
-      taxRate: decimal = 0 check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 && taxRate <= 1
+      taxRate: decimal = 0 check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 and taxRate <= 1
       status: InvoiceStatus = Draft
       metadata: json
 

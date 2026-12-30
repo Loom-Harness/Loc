@@ -106,7 +106,7 @@ subdomain Crm {
       }
     }
 
-    criterion OpenOpportunity of Opportunity = stage != Won && stage != Lost
+    criterion OpenOpportunity of Opportunity = stage != Won and stage != Lost
 
     // Concrete subtypes get ordinary repositories; the abstract base
     // does not (the polymorphic union reader is emitted as infrastructure).

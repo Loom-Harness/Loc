@@ -57,7 +57,7 @@ system ReadGates {
         }
         // A `when`-gated operation, so the order carries a `can_reopen` probe:
         // the probe reads the row, so the read gate below gates it too.
-        operation reopen() when !open {
+        operation reopen() when not open {
           open := true
         }
       }

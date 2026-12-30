@@ -61,7 +61,7 @@ const QUERY_TIME = `
   projection OrdersInRegion(region: string) key: orderId {
     orderId: Order id  lineCount: int  customerName: string
     from Order as o
-    where InRegion(region) && o.status == Confirmed
+    where InRegion(region) and o.status == Confirmed
     join Customer as c on o.customerId
     select orderId = o.id, lineCount = o.lineCount, customerName = c.name
   }
@@ -237,7 +237,7 @@ describe("projection comprehension — validation gates", () => {
       projection ConfirmedBig(min: int) {
         code: string
         from Order as o
-        where o.status == Confirmed && o.lineCount > min
+        where o.status == Confirmed and o.lineCount > min
         select code = o.status
       }
     `);

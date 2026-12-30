@@ -29,7 +29,7 @@ system Probe {
       projection InReg(ordersRepository: string, x: string, queryProjections: string) {
         status: string
         qty: int
-        from Order where region == ordersRepository && status == x && status != queryProjections
+        from Order where region == ordersRepository and status == x and status != queryProjections
         select status = status, qty = qty
       }
       criterion InRegion(rgn: string) of Order = region == rgn

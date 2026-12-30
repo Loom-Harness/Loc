@@ -26,7 +26,7 @@ system Acme {
         unique (badge)
       }
       criterion EmployeesByKind(kind: string) of Employee = this.kind == kind
-      criterion EmployeesSeniors(k: string) of Employee = this.kind == k && this.name == "x"
+      criterion EmployeesSeniors(k: string) of Employee = this.kind == k and this.name == "x"
       criterion EmployeesByTeam(team: Team id) of Employee = this.team == team
     }
   }

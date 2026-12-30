@@ -361,7 +361,7 @@ describe("IR validator — domainService cross-context repository reads", () => 
         operation isFree(r: string): bool {
           let a = Customers.byName(r)
           let b = Customers.byName(r)
-          return a == null && b == null
+          return a == null and b == null
         }
       }
     `);

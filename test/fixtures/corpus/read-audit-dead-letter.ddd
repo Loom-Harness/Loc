@@ -36,7 +36,7 @@ system ReadAuditDeadLetter {
         create(e: Rung) by e.patient { send Answer { patient: e.patient, volume: e.volume } }
       }
       policy {
-        read DeadLetter requires currentUser.role == medic || currentUser.role == clerk
+        read DeadLetter requires currentUser.role == medic or currentUser.role == clerk
         read AuditEntry requires currentUser.role == auditor
       }
       query Stuck { }
@@ -104,7 +104,7 @@ system ReadAuditDeadLetter {
     expect(CareApi.getWardsDeadLetterById(id: letter.id).type).toBe("Wards.Rung")
     as { id: "ann", role: "auditor" }
     expect(CareApi.trail().count).toBe(4)
-    expect(CareApi.listWardsAuditEntries().items.where(e => e.kind == read && e.targetType == "DeadLetter").count).toBe(0)
+    expect(CareApi.listWardsAuditEntries().items.where(e => e.kind == read and e.targetType == "DeadLetter").count).toBe(0)
     as { id: "mia", role: "medic" }
     CareApi.destroyPatient(id: ada.id)
   }

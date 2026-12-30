@@ -17,7 +17,7 @@ system SimpleAuth {
         // a refused caller learns nothing about the row — not that it exists,
         // its version, or its state.  Its `can_reopen` probe runs the same
         // gate.
-        operation reopen() requires currentUser.role == agent when !open {
+        operation reopen() requires currentUser.role == agent when not open {
           open := true
         }
         // A gate that calls one of the aggregate's own functions reads the

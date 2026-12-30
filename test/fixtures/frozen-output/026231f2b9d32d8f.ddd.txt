@@ -11,13 +11,13 @@
 // The e2e asserts what an ordinal substring match means on every backend:
 //   1. case matters (`Alpha` does not find `alpha`);
 //   2. wildcards are data — a `%` or `_` in the value matches literally, which a
-//      `LIKE '%' || $q || '%'` lowering would get wrong;
+//      `LIKE '%' or $q or '%'` lowering would get wrong;
 //   3. a match anywhere in the text — start, middle, end — and a non-ASCII one;
 //   4. `toLower()` on both sides finds every casing.
 system SubstringFilter {
   subdomain Core {
     context Notes has handlers {
-      criterion NotArchived of Note = !this.title.contains("[archived]")
+      criterion NotArchived of Note = not this.title.contains("[archived]")
 
       aggregate Note is optimisticallyConcurrent, has crud {
         title: string

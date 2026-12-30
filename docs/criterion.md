@@ -49,7 +49,7 @@ operation's `when` keeps its `exists`: the handler evaluates it as a single-row
 read on the quantified aggregate. See
 [the queryable subset](language-reference/10-repositories-and-queries.md#exists--quantifying-over-another-aggregate).
 
-A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row && kind != change`, read with `AuditEntry.all(DisclosuresOf(id))`).
+A criterion or retrieval may take the built-in audit store as its candidate: in `of` position the keyword `AuditEntry` names the aggregate, not the history record (`criterion DisclosuresOf(row: string) of AuditEntry = targetId == row and kind != change`, read with `AuditEntry.all(DisclosuresOf(id))`).
 
 ## Optional filters
 
@@ -59,7 +59,7 @@ parameter) is decided for each call, to true or false, and combines with `&&`,
 
 ```ddd
 criterion ItemBy(kind: string?, tag: string?) of Item =
-  (kind == null || this.kind == kind) && (tag == null || this.tag == tag)
+  (kind == null or this.kind == kind) and (tag == null or this.tag == tag)
 ```
 
 An absent `kind` admits every row; a present one narrows. A column compared
@@ -136,7 +136,7 @@ Criteria compose with the ordinary boolean operators — the result is
 just another boolean expression:
 
 ```ddd
-criterion EligibleEuCustomer of Customer = ActiveCustomer && InRegion("EU")
+criterion EligibleEuCustomer of Customer = ActiveCustomer and InRegion("EU")
 ```
 
 There is no separate composition machinery: `&&` / `||` / `!` over
@@ -152,10 +152,10 @@ expression is expected. Today that means:
 criterion CustomersActive of Customer = ActiveCustomer
 
 // A criterion body (composed + parameterised):
-criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer && InRegion(r)
+criterion CustomersActiveInRegion(r: string) of Customer = ActiveCustomer and InRegion(r)
 
 // A single-row read — the first active customer with that email:
-criterion ActiveByEmail(e: string) of Customer = ActiveCustomer && this.email == e
+criterion ActiveByEmail(e: string) of Customer = ActiveCustomer and this.email == e
 // … if let c = Customer.find(ActiveByEmail(e)) { … }
 
 // Invariants and operation preconditions inline criteria the same way.
