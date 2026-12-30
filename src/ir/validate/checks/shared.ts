@@ -170,7 +170,8 @@ export function firstUnknownColumnRef(
       // quantified row's (`s.x`) against its own aggregate.
       const outer = firstUnknownColumnRef(e.where, agg, ctx, opts);
       if (outer) return outer;
-      const quantified = ctx.aggregates.find((a) => a.name === e.aggregate);
+      const quantified =
+        e.context === undefined && ctx.aggregates.find((a) => a.name === e.aggregate);
       return quantified ? firstUnknownRowColumn(e.where, e.binding, quantified) : null;
     }
     case "action-ref":

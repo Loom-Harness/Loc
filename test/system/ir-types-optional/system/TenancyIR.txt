@@ -3,3 +3,5 @@ bindings.membership
 bindings.partnership
 founderRole
 inviteTtlDays
+registryContext
+registryTypeName

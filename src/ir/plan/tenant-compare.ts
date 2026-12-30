@@ -18,8 +18,9 @@
 // `test/system/tenant-compare-census.test.ts` holds every compare to this.
 
 import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
-import type { ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import type { BoundDeclIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
 import type { ClaimRead } from "../util/row-scope.js";
+import { isIdOf, isRegistry, registryDecl } from "../util/tenancy-registry.js";
 import { tenantField } from "../util/tenant-field.js";
 import { walkExprDeep } from "../util/walk.js";
 
@@ -36,7 +37,7 @@ export interface TenantCompares {
    *  token without the claim, a request that names none, the system principal of a
    *  timer or of a shared event. */
   readonly claims: ReadonlySet<string>;
-  readonly registry: string;
+  readonly registry: BoundDeclIR;
   /** The tenant field of each aggregate (`<Context>.<Aggregate>`) whose every row has a
    *  tenant: the column is NOT NULL, so a compare with it asks for nothing.  The rows of a runtime table and of a
    *  stream can have none, and the registry's own id is the tenant's. */
@@ -51,16 +52,17 @@ export function tenantComparesOf(
   sys: Pick<SystemIR, "tenancy" | "subdomains">,
 ): TenantCompares | undefined {
   if (!sys.tenancy) return undefined;
+  // Without a registry (a refused model) the claims are still compared.
+  const registry = registryDecl(sys.tenancy) ?? { context: "", name: sys.tenancy.registryName };
   const owned = new Map<string, string>();
   for (const ctx of sys.subdomains.flatMap((s) => s.contexts))
     for (const agg of ctx.aggregates) {
       const key = declarationKey(ctx.name, agg.name);
       const field = tenantField(agg);
-      if (agg.name === sys.tenancy.registryName) owned.set(key, "id");
+      if (isRegistry(sys.tenancy, ctx.name, agg.name)) owned.set(key, "id");
       else if (field?.type.kind === "id" && !field.optional && agg.persistedAs !== "eventLog")
         owned.set(key, field.name);
     }
-  const { registryName: registry } = sys.tenancy;
   return {
     claims: new Set(callerTenantClaims(sys)),
     registry,
@@ -69,7 +71,7 @@ export function tenantComparesOf(
   };
 }
 
-function carriersOf(sys: Pick<SystemIR, "subdomains">, registry: string): ReadonlySet<string> {
+function carriersOf(sys: Pick<SystemIR, "subdomains">, registry: BoundDeclIR): ReadonlySet<string> {
   const objects = sys.subdomains.flatMap((s) =>
     s.contexts.flatMap((c) => c.valueObjects.map((object) => ({ home: c.name, object }))),
   );
@@ -78,19 +80,21 @@ function carriersOf(sys: Pick<SystemIR, "subdomains">, registry: string): Readon
   for (let before = -1; before !== carriers.size; ) {
     before = carriers.size;
     for (const { home, object } of objects)
-      if (object.fields.some((f) => names(f.type, registry) || carries(f.type, carriers, home)))
+      if (
+        object.fields.some((f) => names(f.type, registry, home) || carries(f.type, carriers, home))
+      )
         carriers.add(declarationKey(home, object.name));
   }
   return carriers;
 }
 
 /** Whether `t` is a reference to the registry, a list of them included. */
-const names = (t: TypeIR | undefined, registry: string): boolean =>
+const names = (t: TypeIR | undefined, registry: BoundDeclIR, home: string): boolean =>
   t?.kind === "optional"
-    ? names(t.inner, registry)
+    ? names(t.inner, registry, home)
     : t?.kind === "array"
-      ? names(t.element, registry)
-      : t?.kind === "id" && t.targetName === registry;
+      ? names(t.element, registry, home)
+      : isIdOf(t, registry, home);
 
 const carries = (t: TypeIR | undefined, carriers: ReadonlySet<string>, home: string): boolean =>
   t?.kind === "optional"
@@ -138,7 +142,7 @@ export function tenantCompareOf(
   const { registry } = tenant;
   if (e.kind === "method-call" && e.member === "contains" && e.args.length === 1) {
     const sought = bare(e.args[0]!);
-    if (!names(e.receiverType, registry) && !isCallerTenant(sought, tenant)) return undefined;
+    if (!names(e.receiverType, registry, home) && !isCallerTenant(sought, tenant)) return undefined;
     const there = isAlwaysThere(sought, tenant, home);
     return { differs: false, absentable: there ? [] : [sought], anchored: there };
   }
@@ -146,8 +150,8 @@ export function tenantCompareOf(
   const sides = [bare(e.left), bare(e.right)];
   if (sides.some(isNull)) return undefined;
   if (
-    !names(e.leftType, registry) &&
-    !names(e.rightType, registry) &&
+    !names(e.leftType, registry, home) &&
+    !names(e.rightType, registry, home) &&
     !sides.some((x) => isCallerTenant(x, tenant))
   )
     return undefined;

@@ -20,6 +20,7 @@ import type {
   TenantSourceIR,
 } from "../types/loom-ir.js";
 import { forEachContextExpr } from "./model-exprs.js";
+import { registryOf } from "./tenancy-registry.js";
 
 /** Is `e` a lowered operating-scope read — `currentTenant`, i.e. the
  *  `operatingTenant` member of the `current-user` principal ref?  It is anchored on
@@ -69,13 +70,7 @@ export function idColumnVsOperatingTenant(
 export function registryContextName(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): string | undefined {
-  const name = sys.tenancy?.registryName;
-  if (!name) return undefined;
-  for (const sub of sys.subdomains) {
-    for (const ctx of sub.contexts)
-      if (ctx.aggregates.some((a) => a.name === name)) return ctx.name;
-  }
-  return undefined;
+  return registryOf(sys)?.context.name;
 }
 
 /** The operating-scope facts one backend deployable emits from, derived from
@@ -107,14 +102,9 @@ export function tenantContextPlan(
   const named = sys.tenancy && source && source.kind !== "claim" ? source : undefined;
   const gate = named !== undefined || (sys.tenancy !== undefined && systemReadsTenantContext(sys));
   if (!gate) return { gate: false };
-  const regCtx = registryContextName(sys);
+  const home = registryOf(sys);
   const registry =
-    regCtx && hostedContextNames.includes(regCtx)
-      ? sys.subdomains
-          .flatMap((s) => s.contexts)
-          .find((c) => c.name === regCtx)
-          ?.aggregates.find((a) => a.name === sys.tenancy!.registryName)
-      : undefined;
+    home && hostedContextNames.includes(home.context.name) ? home.aggregate : undefined;
   return { gate, ...(registry ? { registry } : {}), ...(named ? { named } : {}) };
 }
 

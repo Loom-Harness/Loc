@@ -26,6 +26,7 @@ import type {
   UiMember,
 } from "../../language/generated/ast.js";
 import type { OriginToken } from "../../language/macro-origin.js";
+import type { BoundDecl } from "../../language/tenancy-scope.js";
 
 // Re-exported so existing `import type { OriginToken } from "./define.js"`
 // sites (expander.ts, factories.ts, factories-internals.ts, index.ts,
@@ -169,8 +170,11 @@ export interface ExpandContext<P extends ParamSpec, T extends MacroTarget> {
 /** Workspace facts available to `expand` through `ExpandContext.facts`. */
 export interface MacroFacts {
   /** The registry of the tenancy the macro's host belongs to
-   *  (`tenancy using <Registry>`), by its written name. */
-  tenancyRegistry?: string;
+   *  (`tenancy using <Registry>`).  A macro names it as `spelledAt` does:
+   *  another context may declare an aggregate of that name. */
+  tenancyRegistry?: BoundDecl;
+  /** Its declaration. */
+  registryDecl?: Aggregate;
   /** The `user { id: <T> }` field's type. */
   userIdType?: TypeRef;
   /** The names of the `user { … }` block's fields. */
@@ -179,18 +183,18 @@ export interface MacroFacts {
   roles?: readonly string[];
   /** The aggregate the tenancy block's `partnership using` entry binds: its
    *  rows link tenants. */
-  partnership?: string;
+  partnership?: BoundDecl;
   /** The membership aggregate (the membership macro's host): one person's membership of
    *  one tenant, with its `<H>Status` status enum. */
-  membership?: string;
+  membership?: BoundDecl;
   /** Whether live targets alone host and read the context of this name
    *  (`servedByLiveTargets`), so its scaffolded reads take the live shape. */
   servedLive?: (context: string) => boolean;
   /** The membership aggregate of every tenancy the project declares, for a
    *  macro whose host is no context's (`routes` on an api). */
-  memberships?: ReadonlySet<string>;
+  memberships?: readonly BoundDecl[];
   /** The registry of every tenancy the project declares, for such a macro. */
-  registries?: ReadonlySet<string>;
+  registries?: readonly BoundDecl[];
   /** The project's api declarations, in declaration order. */
   apis?: readonly Api[];
 }

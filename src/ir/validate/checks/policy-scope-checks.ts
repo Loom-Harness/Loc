@@ -445,7 +445,7 @@ function checkScopeCycles(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void 
       ...(loweredAggregate(agg).writeScopeFilter ? [loweredAggregate(agg).writeScopeFilter] : []),
     ]) {
       walkExprDeep(f, (x) => {
-        if (x.kind === "exists") out.add(x.aggregate);
+        if (x.kind === "exists" && x.context === undefined) out.add(x.aggregate);
       });
     }
     edges.set(agg.name, out);
