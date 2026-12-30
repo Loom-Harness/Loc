@@ -5,7 +5,7 @@
 //   crud      — adds a generated create(...) factory, update(...) op, and
 //                  destroy {} terminator (POST / POST /{id}/update / DELETE).
 //   softDeletable + softDelete — the builtin softDeletable *capability*
-//                  (isDeleted + deletedAt? + the `!this.isDeleted` read filter)
+//                  (isDeleted + deletedAt? + the `not this.isDeleted` read filter)
 //                  paired with the softDelete *macro* (softDelete()/restore()
 //                  ops).  `crud(updateOnly: true)` leaves the delete
 //                  lifecycle to soft-delete (the doc's recommended combo).
@@ -104,7 +104,7 @@ system MacroShop {
   // softDelete, restore, and the collection root.
   //
   // The assertion that matters is the FILTER, not the flag.  `softDeletable`
-  // contributes `filter !this.isDeleted`, which the enrichment AND-s into every
+  // contributes `filter not this.isDeleted`, which the enrichment AND-s into every
   // read — so a soft-deleted row must vanish from `GET /{id}` and from the
   // collection exactly as a hard-deleted one does, while still being in the
   // table.  A backend that emitted the `isDeleted` column and the two
@@ -136,7 +136,7 @@ system MacroShop {
     // ── RESTORE: a REPRODUCER, not a contract ────────────────────────────
     //
     // `restore()` cannot be invoked.  It has to address a row the capability's
-    // OWN read filter (`!this.isDeleted`) is currently hiding, and every
+    // OWN read filter (`not this.isDeleted`) is currently hiding, and every
     // backend narrows an operation's load-before-write by exactly that filter —
     // uniformly and deliberately, because that is what makes a cross-tenant
     // `update`/`destroy` 404 in the tenancy fixtures.  Applied to

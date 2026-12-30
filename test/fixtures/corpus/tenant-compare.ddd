@@ -75,7 +75,7 @@ system TenantCompare {
       criterion Foreign of Card = this.org != currentTenant
       criterion Of(org: Org id) of Card = this.org == org
       criterion Maybe(org: Org id?) of Card = this.org == org
-      criterion Others(org: Org id?) of Card = !(this.org == org)
+      criterion Others(org: Org id?) of Card = not (this.org == org)
       criterion MaybeDeed(org: Org id?) of Deed = this.org == org
       criterion OtherDeed(org: Org id?) of Deed = this.org != org
       query Counted { }

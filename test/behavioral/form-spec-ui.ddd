@@ -182,7 +182,7 @@ system FormSpecUi {
           precondition count < 1
           count := count + 1
         }
-        destroy requires !held {
+        destroy requires not held {
         }
       }
     }

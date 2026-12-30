@@ -60,7 +60,7 @@ system LifecycleGuard {
         }
 
         // Principal AND row: the loaded aggregate is the receiver.
-        destroy requires currentUser.permissions.contains(permissions.manage) && quantity == 0 {
+        destroy requires currentUser.permissions.contains(permissions.manage) and quantity == 0 {
         }
 
         operation restock(by: int) {

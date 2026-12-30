@@ -33,12 +33,12 @@ async function modelOf(
       create(name: string, open: bool) { bill := Bill { city: "x", locked: false }  bill.move("y")  ${creates} }
       entity Bill {
         city: string  locked: bool
-        derived free: bool = !locked
-        operation move(to: string) requires !locked { city := to }
+        derived free: bool = not locked
+        operation move(to: string) requires not locked { city := to }
         operation shift(to: string) requires free { city := to }
         ${bill}
       }
-      entity Spare { city: string  locked: bool  operation move(to: string) requires !locked { city := to } }
+      entity Spare { city: string  locked: bool  operation move(to: string) requires not locked { city := to } }
       entity Mark { text: string  operation rename(s: string) { text := s } }
       entity Line {
         qty: int  note: string?
@@ -138,22 +138,22 @@ describe("the gate of a part operation", () => {
   it.each([
     [
       "by an earlier turn of a loop",
-      '(ks: int[]) requires !bill.locked { for k in ks { bill.move("a") } }',
+      '(ks: int[]) requires not bill.locked { for k in ks { bill.move("a") } }',
       ["Bill.move"],
     ],
     [
       "by an earlier call of the same branch",
-      '(b: bool) requires !bill.locked { if b { bill.move("a")  bill.move("b") } }',
+      '(b: bool) requires not bill.locked { if b { bill.move("a")  bill.move("b") } }',
       ["Bill.move", "Bill.move"],
     ],
     [
       "by a write into the part",
-      '(b: bool) requires !bill.locked { if b { bill.locked := b  bill.move("a") } }',
+      '(b: bool) requires not bill.locked { if b { bill.locked := b  bill.move("a") } }',
       ["Bill.move"],
     ],
     [
       "by an operation of the row",
-      '(b: bool) requires !bill.locked { if b { close()  bill.move("a") } }  operation close() { bill.locked := true }',
+      '(b: bool) requires not bill.locked { if b { close()  bill.move("a") } }  operation close() { bill.locked := true }',
       ["Bill.move"],
     ],
   ])("where it was changed %s", async (_, op, atCall) => {

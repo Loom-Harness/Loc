@@ -19,12 +19,12 @@ system S {
         carrier: string = ""
         percent: int = 0
         create(code: string) requires currentUser.role == agent { code := code }
-        operation ship(order: string) requires currentUser.role == agent && code != "hold" { carrier := order }
-        operation archive() requires currentUser.isSystem || currentUser.role == manager { carrier := "archived" }
-        operation discount(percent: int) requires currentUser.role == agent && percent <= 10 { percent := percent }
+        operation ship(order: string) requires currentUser.role == agent and code != "hold" { carrier := order }
+        operation archive() requires currentUser.isSystem or currentUser.role == manager { carrier := "archived" }
+        operation discount(percent: int) requires currentUser.role == agent and percent <= 10 { percent := percent }
         operation mayShip() { carrier := "maybe" }
         operation reopen(): string { carrier := ""  return code }
-        destroy requires currentUser.role == manager && code != "keep" { }
+        destroy requires currentUser.role == manager and code != "keep" { }
       }
       aggregate Seal { category: string  create(category: string) requires category != "bad" { category := category } }
       aggregate Note has crud(requires: IsAgent) {
@@ -32,15 +32,15 @@ system S {
         size: int
         tags: string[]
         secret: string? mask unless currentUser.role == manager
-        operation relabel(to: string) requires !exists Seal as z where z.category == this.title { title := to }
-        operation publish() when !exists Seal as z where z.category == this.title { size := 100 }
+        operation relabel(to: string) requires not exists Seal as z where z.category == this.title { title := to }
+        operation publish() when not exists Seal as z where z.category == this.title { size := 100 }
       }
       policy IsAgent(): bool = currentUser.role == agent
       aggregate Ledger persistedAs: eventLog {
         owner: string
         total: int
         create open(owner: string) { emit Opened { ledger: id, owner: owner } }
-        operation add(n: int) requires currentUser.role == agent && total < 100 { emit Added { ledger: id, n: n } }
+        operation add(n: int) requires currentUser.role == agent and total < 100 { emit Added { ledger: id, n: n } }
         apply(e: Opened) { owner := e.owner  total := 0 }
         apply(e: Added) { total := total + e.n }
       }
@@ -441,7 +441,7 @@ ${taken
     (n) => `aggregate ${n} {
   code: string
   create(code: string) requires currentUser.role == agent { code := code }
-  operation touch(work: string, db: int): string requires currentUser.role == agent && !exists Seal as z where z.category == this.code { code := work  return code }
+  operation touch(work: string, db: int): string requires currentUser.role == agent and not exists Seal as z where z.category == this.code { code := work  return code }
   destroy requires currentUser.role == manager { }
 }`,
   )

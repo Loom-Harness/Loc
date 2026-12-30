@@ -11,8 +11,8 @@ import { withPlurals } from "../../_helpers/plurals.js";
 const SRC = `
   context Sales {
     aggregate Customer { active: bool  region: string }
-    criterion CustomersInRegionViaCriterion(r: string) of Customer = ActiveCustomer && InRegion(r)
-    criterion CustomersInRegionInline(r: string) of Customer = active == true && region == r
+    criterion CustomersInRegionViaCriterion(r: string) of Customer = ActiveCustomer and InRegion(r)
+    criterion CustomersInRegionInline(r: string) of Customer = active == true and region == r
     criterion ActiveCustomer of Customer = active == true
     criterion InRegion(rgn: string) of Customer = region == rgn
     query ListViaCriterion { r: string }

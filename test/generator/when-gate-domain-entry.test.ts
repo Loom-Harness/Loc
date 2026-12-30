@@ -31,7 +31,7 @@ system GateProbe {
         operation place() {
           status := St.Shipped
         }
-        operation cancel() when this.status != St.Shipped && this.status != St.Cancelled {
+        operation cancel() when this.status != St.Shipped and this.status != St.Cancelled {
           status := St.Cancelled
         }
       }

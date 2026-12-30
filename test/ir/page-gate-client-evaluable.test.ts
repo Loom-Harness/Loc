@@ -187,7 +187,7 @@ describe("the accepted subset is exactly what the frontend gate renderers can re
     for (const gate of [
       `currentUser.role == staff`,
       `currentUser.permissions.contains(manage)`,
-      `!(currentUser.role == staff) || currentUser.role == admin`,
+      `not (currentUser.role == staff) or currentUser.role == admin`,
       `true`,
     ]) {
       const ir = (await pageGateIR({ pageGate: gate })).Secret!;
@@ -205,7 +205,7 @@ describe("the accepted subset is exactly what the frontend gate renderers can re
   const POLICIES = `
       policy CanManage(): bool = currentUser.permissions.contains(permissions.manage)
       policy HasRole(r: string): bool = currentUser.role == r
-      policy Lead(): bool = CanManage() && HasRole("lead")
+      policy Lead(): bool = CanManage() and HasRole("lead")
       policy Odd(): bool = currentUser.role.startsWith("x")`;
 
   it("a named policy in a workflow header is inlined onto the instance pages and renders", async () => {

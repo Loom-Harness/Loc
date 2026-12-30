@@ -76,7 +76,7 @@ describe("loom.query-answer-misuse", () => {
     ["a field passed to a service", 'if Rules.isLong(one.ward) { send CreateNote { text: "x" } }'],
     [
       "the rows and parts it carries",
-      'if all.count() > 1 && one.notes.any(n => n.text == "x") { send CreateNote { text: "x" } }',
+      'if all.count() > 1 and one.notes.any(n => n.text == "x") { send CreateNote { text: "x" } }',
     ],
   ])("accepts %s", async (_what, body) => {
     expect(await errors(body)).toEqual([]);

@@ -18,7 +18,7 @@ const SRC = `
     aggregate Doc {
       subject: string
       isDeleted: bool
-      filter !this.isDeleted
+      filter not this.isDeleted
     }
     criterion DocsBySubject(s: string) of Doc = subject == s
     query ListBySubject { s: string }
@@ -71,7 +71,7 @@ describe("typescript generator — capability filter (contextFilters)", () => {
     const files = await generateBackendFiles(
       withPlurals(`
       context Sales {
-        criterion NotDeleted of Doc = !this.isDeleted
+        criterion NotDeleted of Doc = not this.isDeleted
         aggregate Doc {
           subject: string
           isDeleted: bool
@@ -114,7 +114,7 @@ system T {
         subject: string
         category: string
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       retrieval ByCategory(c: string) of Doc {
         where InCategory(c)

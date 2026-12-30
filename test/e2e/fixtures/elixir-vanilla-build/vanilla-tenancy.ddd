@@ -1,6 +1,6 @@
 // DEBT-01 — principal-referencing (tenancy) capability filter on the VANILLA
 // (plain Ecto) foundation.  `filter this.tenantId == currentUser.tenantId`
-// AND-s `record.tenant_id == ^(current_user && current_user.tenant_id)` into
+// AND-s `record.tenant_id == ^(current_user and current_user.tenant_id)` into
 // every root read — list/find_by_id/custom-find (repository), retrieval, and
 // view — with `current_user` threaded from `conn.assigns` (the Auth plug the
 // validator requires when a principal filter is present).  A nil actor pins to

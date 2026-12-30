@@ -7,7 +7,7 @@ system RC3 {
         name: string
         party: Pokemon id[]
         operation ensureUnseen(pokemon: Pokemon id) {
-          precondition !(this.party.contains(pokemon))
+          precondition not (this.party.contains(pokemon))
         }
       }
     }

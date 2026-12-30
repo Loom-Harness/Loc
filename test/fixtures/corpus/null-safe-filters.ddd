@@ -19,8 +19,8 @@ system NullSafeFilters {
 
       criterion MemoIsNot(q: string) of Ticket = this.memo != q
       criterion PriorityIsNot(p: int) of Ticket = this.priority != p
-      criterion NotHigh of Ticket = !(this.priority > 5)
-      criterion NotTitledWithMemo(t: string, q: string) of Ticket = !(this.title == t && this.memo == q)
+      criterion NotHigh of Ticket = not (this.priority > 5)
+      criterion NotTitledWithMemo(t: string, q: string) of Ticket = not (this.title == t and this.memo == q)
 
       query ListMemoIsNot { q: string }
       queryHandler ListMemoIsNot(request: ListMemoIsNot): Ticket[] {
@@ -71,14 +71,14 @@ system NullSafeFilters {
     expect(TicketsApi.listMemoIsNot(q: "a").length).toBe(2)
     // `priority != 1`: the absent priority matches.
     expect(TicketsApi.listPriorityIsNot(p: 1).length).toBe(2)
-    // `!(priority > 5)`: an ordering against an absent value is false, so its
+    // `not (priority > 5)`: an ordering against an absent value is false, so its
     // negation matches.
     expect(TicketsApi.listNotHigh().length).toBe(2)
-    // `!(title == "y" && memo == "a")`: every row — the second row's absent
+    // `not (title == "y" and memo == "a")`: every row — the second row's absent
     // memo makes the conjunction false, not unknown.
     expect(TicketsApi.listNotTitledWithMemo(t: "y", q: "a").length).toBe(3)
     expect(TicketsApi.listNotTitledWithMemo(t: "x", q: "a").length).toBe(2)
-    // `!(priority > 5)` on the remaining rows: the absent one is not high.
+    // `not (priority > 5)` on the remaining rows: the absent one is not high.
     let low = TicketsApi.listNotHigh()
     expect(low.length).toBe(2)
 

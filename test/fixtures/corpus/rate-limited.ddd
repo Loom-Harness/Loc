@@ -37,7 +37,7 @@ system RateLimited {
       command SettleNotesCommand { key: string, open: bool }
       commandHandler SettleNotes(cmd: SettleNotesCommand): Receipt or Closed
           rateLimited(1, per: days(1), by: cmd.key) {
-        if !cmd.open { fail Closed { reason: "shut" } }
+        if not cmd.open { fail Closed { reason: "shut" } }
         return Receipt { key: cmd.key }
       }
 

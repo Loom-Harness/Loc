@@ -55,7 +55,7 @@ system StorefrontDotnet {
         function isMutable(): bool = status == Open
 
         invariant balanceCannotBeNegative: balance.amount >= 0
-        invariant closedAtCannotPrecedeOpenedAt: closedAt == null || closedAt >= openedAt
+        invariant closedAtCannotPrecedeOpenedAt: closedAt == null or closedAt >= openedAt
 
         operation topUp(amount: Money) {
           precondition walletMustBeOpenToTopUp: isMutable()
@@ -120,7 +120,7 @@ system StorefrontDotnet {
 
       criterion CustomersByEmail(email: string) of Customer = this.email == email
       criterion WalletsByOwner(owner: Customer id) of Wallet = this.ownerId == owner
-      criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner && this.status == Open
+      criterion WalletsOpenByOwner(owner: Customer id) of Wallet = this.ownerId == owner and this.status == Open
 
       // EF Core's pipeline keeps the order creation + wallet debit in
       // one DB transaction; a failing precondition throws

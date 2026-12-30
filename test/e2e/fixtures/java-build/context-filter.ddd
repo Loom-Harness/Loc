@@ -4,7 +4,7 @@ system CF {
       aggregate Doc is optimisticallyConcurrent {
         title: string
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
         operation softDelete() { isDeleted := true }
       }
     }

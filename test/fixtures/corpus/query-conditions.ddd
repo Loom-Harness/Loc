@@ -28,20 +28,20 @@ system QueryConditions {
       }
 
       criterion Picked(ids: Order id[]) of Order = ids.contains(this.id)
-      criterion NotPicked(ids: Order id[]) of Order = !ids.contains(this.id)
+      criterion NotPicked(ids: Order id[]) of Order = not ids.contains(this.id)
       criterion UnderAny(parents: Order id[]) of Order = parents.contains(this.parent)
       criterion NickIn(nicks: string[]) of Order = nicks.contains(this.nick)
-      criterion NickNotIn(nicks: string[]) of Order = !nicks.contains(this.nick)
+      criterion NickNotIn(nicks: string[]) of Order = not nicks.contains(this.nick)
       criterion RankIn(ranks: int[]) of Order = ranks.contains(this.rank)
       criterion TotalIn(totals: money[]) of Order = totals.contains(this.total)
       criterion KindIn(kinds: Kind[]) of Order = kinds.contains(this.kind)
       criterion DayIn(days: date[]) of Order = days.contains(this.day)
       criterion HasSku(skus: string[]) of Order =
-        exists Line as l where l.order == this.id && skus.contains(l.sku)
+        exists Line as l where l.order == this.id and skus.contains(l.sku)
       criterion NickHas(q: string) of Order = this.nick.contains(q)
-      criterion NickLacks(q: string) of Order = !this.nick.contains(q)
-      criterion NickLacksAnyCase(q: string) of Order = !this.nick.toLower().contains(q.toLower())
-      criterion NickNotFrom(q: string) of Order as o = !(o.nick.startsWith(q) || o.code == q)
+      criterion NickLacks(q: string) of Order = not this.nick.contains(q)
+      criterion NickLacksAnyCase(q: string) of Order = not this.nick.toLower().contains(q.toLower())
+      criterion NickNotFrom(q: string) of Order as o = not (o.nick.startsWith(q) or o.code == q)
 
       query OrdersPicked { ids: Order id[] }
       queryHandler OrdersPicked(q: OrdersPicked): string[] {
@@ -180,7 +180,7 @@ system QueryConditions {
     expect(ShopApi.ordersNickLacks(q: "whale").length).toBe(2)
     expect(ShopApi.ordersNickLacks(q: "").first()).toBe("B")
     expect(ShopApi.ordersNickLacksAnyCase(q: "blue").length).toBe(2)
-    // `!(nick starts with "red" || code == "red")`: A, and B with no nick.
+    // `not (nick starts with "red" or code == "red")`: A, and B with no nick.
     expect(ShopApi.ordersNickNotFrom(q: "red").length).toBe(2)
 
     // A value written later decides the next read.

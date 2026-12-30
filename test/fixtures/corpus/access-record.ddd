@@ -42,7 +42,7 @@ system AccessRecords {
         // Support reads every tenant's registry row, so may switch into any tenant.
         allow on Org when currentUser.role == support
         // The records are read by the tenant's auditing agents and by support.
-        read AccessRecord requires currentUser.role == agent || currentUser.role == support
+        read AccessRecord requires currentUser.role == agent or currentUser.role == support
       }
     }
     context Books has handlers, multitenancy {

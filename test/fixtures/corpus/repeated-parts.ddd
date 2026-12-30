@@ -34,14 +34,14 @@ system RepeatedParts {
           shelf := Case { label: "c", inner: Chip { note: "j", cost: 8 } }
         }
         operation pick(x: int) { quote := x > 0 ? spare : quote }
-        operation pickInner(x: int) { if (x > 0 && shelf != null) { box := Box { label: "n", inner: shelf.inner } } }
+        operation pickInner(x: int) { if (x > 0 and shelf != null) { box := Box { label: "n", inner: shelf.inner } } }
         operation pickLines(x: int) { lines := x > 0 ? others : lines }
         // Through a derived, and into a part built around it.
         derived backup: Quote? = spare
         derived named: Quote[] = others.where(o => o.note != "p")
         operation pickBackup(x: int) { quote := x > 0 ? backup : quote }
         operation pickNamed(x: int) { lines := x > 0 ? named : lines }
-        operation rebox(x: int) { box := Box { label: "r", inner: x > 0 && shelf != null ? shelf.inner : null } }
+        operation rebox(x: int) { box := Box { label: "r", inner: x > 0 and shelf != null ? shelf.inner : null } }
         operation promote() { quote := spare }
         operation drop(note: string) { others := others.where(o => o.note != note) }
       }

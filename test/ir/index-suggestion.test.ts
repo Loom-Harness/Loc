@@ -64,7 +64,7 @@ describe("loom.index-suggestion", () => {
         `valueObject Price { amount: int }
         aggregate Tag has crud { name: string }
         aggregate Customer has crud { status: string  price: Price  tags: Tag id[] }`,
-        `find priced(amount: int, tag: Tag id): Customer[] where this.price.amount == amount && this.tags.contains(tag) && this.status == "a"`,
+        `find priced(amount: int, tag: Tag id): Customer[] where this.price.amount == amount and this.tags.contains(tag) and this.status == "a"`,
       ),
     );
     expect(d.map((x) => x.message.match(/'([^']+)' is read/)![1])).toEqual(["Customer.status"]);
@@ -185,7 +185,7 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
 
   it("suggests both columns a criterion + retrieval filter", async () => {
     const d = await suggestions(
-      CATALOG(`criterion Sellable of Product = status == Active && stockOnHand > 0
+      CATALOG(`criterion Sellable of Product = status == Active and stockOnHand > 0
                retrieval SellableProducts of Product { where Sellable  sort: [sku asc] }`),
     );
     expect(columns(d)).toEqual(["Product.status", "Product.stockOnHand"]);
@@ -205,7 +205,7 @@ describe("loom.index-suggestion — over criteria and retrievals", () => {
         subdomain Sales {
           context Catalog has handlers {
             aggregate Product is optimisticallyConcurrent, has crud { sku: string  live: bool  unique (sku) }
-            criterion BySku(s: string) of Product = sku == s && live
+            criterion BySku(s: string) of Product = sku == s and live
           }
         }
         api SalesApi has routes(of: Sales)

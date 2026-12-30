@@ -214,7 +214,7 @@ system People {
       aggregate Employee is optimisticallyConcurrent, has crud {
         name: string
         salary: int mask unless currentUser.role == hr
-        operation promote(to: int) requires currentUser.role == hr || currentUser.role == staff {
+        operation promote(to: int) requires currentUser.role == hr or currentUser.role == staff {
           salary := to
         }
         operation rename(to: string) { name := to }

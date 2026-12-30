@@ -46,7 +46,7 @@ system FrameUi {
     page Audit {
       route: "/audit"
       title: "Audit"
-      requires currentUser.role == admin || currentUser.role == auditor
+      requires currentUser.role == admin or currentUser.role == auditor
       body: Text { "audit-body" }
     }
     component Share(channel: string, onShare: action(string), onReset: action) {

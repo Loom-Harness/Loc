@@ -29,7 +29,7 @@ const SRC = `
       context Catalog has handlers {
         error ProjectNotFound { resource: string }
 
-        criterion ActiveNamed(needle: string) of Project = this.active == true && this.name == needle
+        criterion ActiveNamed(needle: string) of Project = this.active == true and this.name == needle
 
         aggregate Project is optimisticallyConcurrent, has crud {
           name: string

@@ -80,7 +80,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
         subdomain M { context C {
           aggregate Doc is softDeletable, optimisticallyConcurrent {
             archived: bool
-            filter !this.archived
+            filter not this.archived
           }
         }}
       }
@@ -103,7 +103,7 @@ describe("macro capabilities propagate to AggregateIR", () => {
         subdomain M { context C {
           aggregate Doc is optimisticallyConcurrent {
             archived: bool
-            filter !this.archived
+            filter not this.archived
           }
         }}
       }

@@ -382,15 +382,15 @@ aggregate CategoryShare is optimisticallyConcurrent, has crud {
   category: Category id
   grantee: guid
   revoked: bool
-  filter !this.revoked
+  filter not this.revoked
 }
 aggregate Product is optimisticallyConcurrent, has crud {
   name: string
   category: Category id
   // the policy position: a product is readable while a live share grants its category to the caller
-  filter exists CategoryShare as s where s.category == this.category && s.grantee == currentUser.id
+  filter exists CategoryShare as s where s.category == this.category and s.grantee == currentUser.id
 }
-criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category && s.grantee == g
+criterion SharedWith(g: guid) of Product = exists CategoryShare as s where s.category == this.category and s.grantee == g
 ```
 
 ```sql
@@ -400,7 +400,7 @@ WHERE EXISTS (SELECT 1 FROM category_shares q_s
                 AND NOT q_s.revoked)
 ```
 
-**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter !this.revoked` is part of the subquery.
+**The quantified aggregate's own read scope applies inside the subquery.** Its tenant floor, its capability filters and any `policy` deny are ANDed into the `EXISTS`, so an `exists` never sees a row its caller could not read. Above, a revoked share grants nothing, because `CategoryShare`'s own `filter not this.revoked` is part of the subquery.
 
 `where` takes a whole expression, so the predicate runs to the end of the enclosing expression. Parenthesise the quantifier to combine it: `(exists S as s where s.a == this.b) || this.public`.
 
@@ -417,10 +417,10 @@ aggregate Rack is optimisticallyConcurrent {
   label: string
   category: Category id
   // 403 unless the category is shared with the caller
-  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category && s.grantee == currentUser.id {
+  create(label: string, category: Category id) requires exists CategoryShare as s where s.category == category and s.grantee == currentUser.id {
   }
   // 409 while no live share of the rack's category exists; 403 when another rack has the label
-  operation relabel(to: string) requires !exists Rack as o where o.label == to && o.category == this.category && o.id != this.id when exists CategoryShare as s where s.category == this.category {
+  operation relabel(to: string) requires not exists Rack as o where o.label == to and o.category == this.category and o.id != this.id when exists CategoryShare as s where s.category == this.category {
     label := to
   }
 }
@@ -438,7 +438,7 @@ async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<Cate
 }
 ```
 
-**A gate does not keep a key free.** `create(…) requires !exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `!exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
+**A gate does not keep a key free.** `create(…) requires not exists Loan as o where o.tool == tool` sees only the loans its caller may read, so with a row rule on `Loan` it passes for everybody who cannot see the other loan; and two creates at once both find none. Declare [`unique (…)`](03-domain-modeling.md#unique---the-set-level-invariant), which the database holds over every row. A row whose key has a `null` field never collides, so one open loan per tool is `unique (tool, open)` with `open: bool?`, `true` while the loan runs and `null` when it ends. A create gate that asks `!exists` of its own aggregate without such a key gets the warning `loom.exists-create-gate-own-rows`.
 
 The read is not an HTTP route. In a gate the quantified aggregate may be the gated row's own (`Rack` above): the read is a separate query, so it needs no second alias. A create gate reads the create's arguments that name a create-input field.
 

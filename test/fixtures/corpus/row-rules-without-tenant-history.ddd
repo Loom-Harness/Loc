@@ -12,7 +12,7 @@ system RowRulesWithoutTenantHistory {
     context Sales has handlers {
       aggregate Order is changeAudited, attributed, optimisticallyConcurrent has crud { note: string }
       policy {
-        read AuditEntry requires currentUser.role == buyer || currentUser.role == agent
+        read AuditEntry requires currentUser.role == buyer or currentUser.role == agent
         allow own on Order when currentUser.role == buyer
         allow local on Order when currentUser.role == agent
       }

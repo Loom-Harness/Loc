@@ -11,7 +11,7 @@ system Library {
         title: string
         done: bool
         project: Project id
-        operation complete() when !done { done := true }
+        operation complete() when not done { done := true }
         operation reopen() { done := false }
       }
     }

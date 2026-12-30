@@ -25,7 +25,7 @@ system SvelteShop {
                 // `svelte-check`.  Optional on purpose: `CreateForm` filters
                 // optionals out, so the `ui.customers.create({ name, email })`
                 // e2e literal below stays valid.
-                creditLimit: money? check creditLimitCannotBeNegative: creditLimit == null || creditLimit >= 0
+                creditLimit: money? check creditLimitCannotBeNegative: creditLimit == null or creditLimit >= 0
                 tags: ContactTag[]
                 invariant nameIsRequired: name.trim().length > 0
                 derived display: string = name

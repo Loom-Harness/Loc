@@ -27,7 +27,7 @@ const fixture = (platform: string) => `system S {
     context Billing has handlers {
       valueObject Zip {
         code: string
-        invariant code.length >= 4 && code.length <= 10
+        invariant code.length >= 4 and code.length <= 10
       }
       aggregate Customer {
         billingEmail: string
@@ -38,11 +38,11 @@ const fixture = (platform: string) => `system S {
         contact: string
         zip: Zip
         invariant billingEmail.matches("^[^@]+@[^@]+\\\\.[^@]+$")
-        invariant seats >= 1 && seats <= 500
+        invariant seats >= 1 and seats <= 500
         invariant discount > 0.5
         invariant tag.length == 3
-        invariant handle.length >= 2 && handle.length <= 20
-        invariant contact.matches("^[a-z]+$") && contact.length <= 12
+        invariant handle.length >= 2 and handle.length <= 20
+        invariant contact.matches("^[a-z]+$") and contact.length <= 12
         create(billingEmail: string, seats: int, discount: decimal, tag: string, handle: string, contact: string, zip: Zip) {
           billingEmail := billingEmail
           seats := seats

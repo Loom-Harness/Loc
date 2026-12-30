@@ -30,7 +30,7 @@ describe("typed capability declaration (typed-capabilities.md Phase 1)", () => {
     const { model, errors } = await parse(`
       capability softDeletable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
     `);
     expect(errors).toEqual([]);
@@ -68,7 +68,7 @@ describe("typed capability declaration (typed-capabilities.md Phase 1)", () => {
     const { model, errors } = await parse(`
       capability softDeletable {
         isDeleted: bool
-        filter !this.isDeleted
+        filter not this.isDeleted
       }
       context Sales {
         aggregate Order { subject: string }
