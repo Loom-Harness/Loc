@@ -151,11 +151,12 @@ async function run(mod, next) {
       booted.q(`insert into billing.__outbox (id, occurred_at, type, payload, attempts, dead_at, message_id, kind, destination) values ('${randomUUID()}', now(), '${type}', '${J({ ...payload, type })}', 12, now(), '${randomUUID()}', 'listener', '${destination}')`);
     await stored("Orders.OrderGone", "Billing/on/Old.Orders.OrderGone", { pin: "1234" });
     await stored("Orders.OrderPlaced", "Billing/create/Bill.Orders.OrderPlaced", { note: "older", pin: "1234" });
+    await stored("Orders.OrderTagged", "Billing/create/TagPin.Orders.OrderTagged", { card: { pan: "1", cvv: "9" }, cards: [{ pan: "2", cvv: "8" }] });
     await stored("Orders.OrderPlaced", "Shipping/create/Send.Orders.OrderPlaced", { note: "elsewhere" });
     const shown = (await letters("bob")).items.filter((l) => l.id !== parked?.[0].id).map((l) => J(l.payload)).sort();
     check(
-      "undeclared: the letters are listed without what this version does not declare, and another listener's is not",
-      J(shown) === J([J({ type: "Orders.OrderGone" }), J({ type: "Orders.OrderPlaced", note: "older" })].sort()),
+      "undeclared: the letters are listed without what this version does not declare, inside a value and a list too, and another listener's is not",
+      J(shown) === J([J({ type: "Orders.OrderGone" }), J({ type: "Orders.OrderPlaced", note: "older" }), J({ type: "Orders.OrderTagged", card: { pan: "1" }, cards: [{ pan: "2" }] })].sort()),
       shown,
     );
     await booted.q("delete from billing.__outbox where attempts = 12");
@@ -174,7 +175,7 @@ async function run(mod, next) {
     check("foreign id: the same id from another sender is another event", (await invoicesOf(third)) === 1, await invoicesOf(third));
 
     const bad = { desk: "masked-value", pin: "secret-value", slip: "internal-value" };
-    await publish(randomUUID(), randomUUID(), undefined, "Orders.OrderTagged", { order: randomUUID(), ...bad });
+    await publish(randomUUID(), randomUUID(), undefined, "Orders.OrderTagged", { order: randomUUID(), ...bad, card: { pan: "1" }, cards: [] });
     const tagged = await until(async () => {
       const { items } = await letters();
       return items.length === 3 ? items : undefined;

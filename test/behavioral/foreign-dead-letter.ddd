@@ -8,11 +8,12 @@ system ForeignDeadLetter {
       aggregate Order {
         create() { }
         operation place() { emit OrderPlaced { order: id, note: "n", margin: exposed(7) } }
-        operation tag() { emit OrderTagged { order: id, desk: exposed(id), pin: exposed(id), slip: id } }
+        operation tag() { emit OrderTagged { order: id, desk: exposed(id), pin: exposed(id), slip: id, card: Card { pan: "1" }, cards: [Card { pan: "2" }] } }
       }
       published event OrderPlaced { order: Order id  note: string  margin: int mask unless currentUser.id == "bob" }
+      published valueObject Card { pan: string }
       // Three values not every reader of a letter may see, each stored by a listener.
-      published event OrderTagged { order: Order id  desk: Order id mask unless currentUser.id == "bob"  secret pin: Order id  internal slip: Order id }
+      published event OrderTagged { order: Order id  desk: Order id mask unless currentUser.id == "bob"  secret pin: Order id  internal slip: Order id  card: Card  cards: Card[] }
       channel Lifecycle { carries: [OrderPlaced, OrderTagged]  delivery: queue  retention: work }
       policy {
         read DeadLetter requires currentUser.id == "ann"
