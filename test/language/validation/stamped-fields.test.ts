@@ -16,7 +16,7 @@ const model = (members: string, header = "", beside = "", inContext = "") => `sy
 async function found(...args: Parameters<typeof model>): Promise<string[]> {
   const { diagnostics } = await parseString(model(...args), { validate: true });
   return diagnostics
-    .filter((d) => /stamped|parse/.test(String(d.code)) || /stamped/.test(d.message))
+    .filter((d) => /stamped|parse/.test(String(d.code)) || /stamped/.test(String(d.message)))
     .map((d) => `${d.code}@${d.range.start.line}: ${d.message}`);
 }
 
