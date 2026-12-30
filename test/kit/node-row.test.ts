@@ -554,6 +554,28 @@ describe("a row whose save failed or was undone", () => {
       expect(row.bal).toBe(8);
     }));
 
+  it("does not take back what a read under way during its save had found", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      let end = () => {};
+      const read = work.run(async () => {
+        const found = new Purse();
+        await new Promise<void>((resolve) => {
+          end = resolve;
+        });
+        return asLoaded(work, found);
+      });
+      await save(work, row);
+      end();
+      expect(await read).toBe(row);
+      expect(row.bal).toBe(5);
+      // One that starts later answers what the database has now.
+      const stored = Object.assign(new Purse(), { bal: 7 });
+      expect(await work.run(async () => asLoaded(work, stored))).toBe(row);
+      expect(row.bal).toBe(7);
+    }));
+
   it("is spent once its removal fails", () =>
     inTransaction(async (work) => {
       const row = pass(work, asLoaded(work, new Purse()), "removed");

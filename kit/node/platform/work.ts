@@ -803,6 +803,14 @@ export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Pr
 export const bodyOf = (work: Handed<unknown>): object | undefined =>
   entryOf(work) === NO_ENTRY ? undefined : Work.body(own(work));
 
+/** Notes the calls that run in `body` (`bodyOf`) now, and answers whether one of them still
+ *  does. */
+export function callsRunning(body: object): () => boolean {
+  const { calls } = body as Unit;
+  const now = [...calls];
+  return () => now.some((call) => calls.has(call));
+}
+
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");
 

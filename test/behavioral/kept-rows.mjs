@@ -13,6 +13,8 @@
 //              and the last write wins; with `optimisticallyConcurrent` it answers 409
 //   between    another writer commits between two loads of one transaction: the second one
 //              answers what it stored
+//   overlaps   a hand-written body reads a row while it saves it: the older rows the read
+//              found do not come back with the next save (Drizzle refuses such a read)
 //   deleted    the row is gone by the time of the save: 404
 //
 //   DATABASE_URL=… node kept-rows.mjs      (from test/behavioral)
@@ -37,6 +39,7 @@ const aggregate = (name, is, part = "") => `
         entity ${part}Sub { n: int }
         create(name: string) { name := name }
         operation rename(name: string) { name := name }
+        operation touch() { name := name + "." }
         operation put(sku: string) {
           lines += ${part}Line { sku: sku, notes: [Note { text: sku }], subs: [${part}Sub { n: 1 }] }
           tags += Note { text: sku }
@@ -84,6 +87,8 @@ system Kept {
       }
       command ClearRefused { id: Plain id }
       commandHandler ClearRefused(c: ClearRefused): int or Refused extern;
+      command Overlap { id: Plain id  wait: int }
+      commandHandler Overlap(c: Overlap): int extern;
       command Clear { id: Plain id }
       commandHandler Clear(c: Clear): int { let p = Plain.get(c.id)  p.only("none")  return 1 }
       workflow Undone transactional: default {
@@ -97,7 +102,7 @@ system Kept {
       }
     }
   }
-  api A has routes(of: S) { route POST "/reload" send Store.Reload }
+  api A has routes(of: S) { route POST "/reload" send Store.Reload  route POST "/overlap" send Store.Overlap }
   storage pg { type: postgres }
   resource st { for: Store, kind: state, use: pg }
   deployable d { platform: __PLATFORM__ contexts: [Store] resources: [st] serves: A port: 4000 }
@@ -120,13 +125,34 @@ export async function clearRefusedImpl(request: ClearRefusedRequest, ctx: ClearR
 }
 `;
 
+/** Reads the row and saves it `wait` milliseconds later, then changes what the read answered.
+ *  Both change the root alone, so the save is over before the read has all its tables. */
+const OVERLAP = `
+import type { OverlapCtx, OverlapRequest, OverlapResult } from "./overlap-handler-contract";
+import { touchPlain } from "./plain.gates";
+export async function overlapImpl(request: OverlapRequest, ctx: OverlapCtx): Promise<OverlapResult> {
+  const { plains } = ctx.repositories;
+  const first = await touchPlain(ctx.work, await plains.getById(request.id));
+  const save = async () => {
+    if (request.wait > 0) await new Promise((r) => setTimeout(r, request.wait));
+    await plains.save(first);
+  };
+  const [read] = await Promise.all([plains.getById(request.id), save()]);
+  await plains.save(await touchPlain(ctx.work, read));
+  return 1;
+}
+`;
+
 async function checkKept(databaseUrl, persistence) {
   const dir = mkdtempSync(join(tmpdir(), "loom-kept-"));
   const [sent, preload] = [join(dir, "sent"), join(dir, "record.mjs")];
   writeFileSync(sent, "");
   writeFileSync(preload, recorder(sent));
   const vars = { NODE_OPTIONS: `--import ${preload}` };
-  const write = (deployable) => writeFileSync(join(deployable, "store/clear-refused-handler-impl.ts"), REFUSED);
+  const write = (deployable) => {
+    for (const [name, text] of Object.entries({ "clear-refused": REFUSED, overlap: OVERLAP }))
+      writeFileSync(join(deployable, `store/${name}-handler-impl.ts`), text);
+  };
   try {
     return await booted(databaseUrl, persistence, MODEL, { dir: "d", name: "kept_rows", vars, write }, async ({ url, post, send, check, log }) => {
       const made = async (path, skus) => {
@@ -213,6 +239,15 @@ async function checkKept(databaseUrl, persistence) {
       await query(url, added("plains", "lines", "plain_id", looked, "name = 'theirs'"));
       const put = await answer;
       check("between: the second load answers the line another writer added", put.status < 300 && (await linesOf("/plains", looked)) === "a new theirs", { put, lines: await linesOf("/plains", looked), log: log() });
+      const lost = [];
+      for (let i = 0; i < 40; i++) {
+        const id = await made("/plains", ["a"]);
+        const { status } = await post("/overlap", { id, wait: i % 8 });
+        const { name } = JSON.parse((await send("GET", `/plains/${id}`)).body);
+        const whole = status < 300 ? name === "n.." : persistence === "drizzle" && status === 500 && name === "n";
+        if (!whole) lost.push({ wait: i % 8, status, name });
+      }
+      check("overlaps: a read under way during a save does not take its change back, in 40 runs", lost.length === 0, { lost: lost.length, first: lost.slice(0, 3), log: log(300) });
 
       const gone = await made("/plains", ["a", "b"]);
       const late = await overtaken("/plains", gone, `delete from store.plains where id = '${gone}'`);
