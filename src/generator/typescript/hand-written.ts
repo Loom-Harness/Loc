@@ -68,6 +68,7 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   requestCaller: "caller",
   reactionTo: "caller",
   callerOf: "caller",
+  bindCallerLookups: "caller",
   requestContext: "caller",
   requestContextStore: "caller",
   requireCurrentUser: "caller",
