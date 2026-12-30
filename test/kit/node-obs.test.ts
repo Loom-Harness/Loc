@@ -7,6 +7,7 @@ import {
   requestContextStore,
   requestLog,
   runInChildContext,
+  traceIds,
 } from "~/platform/obs/als";
 import { baseLogger } from "~/platform/obs/log";
 
@@ -25,6 +26,15 @@ const frame = (over: Partial<RequestContext> = {}): RequestContext => ({
 });
 
 describe("node kit: request context", () => {
+  it("names the ids of the running frame, and no caller", () => {
+    const ids = requestContextStore.run(
+      frame({ currentUser: { id: "ann" }, actorId: "ann" }),
+      traceIds,
+    );
+    expect(ids).toEqual({ correlationId: "c1", scopeId: "root", parentId: null });
+    expect(traceIds()).toEqual({ correlationId: null, scopeId: null, parentId: null });
+  });
+
   it("is absent outside a request and the logger falls back to the base logger", () => {
     expect(requestContext()).toBeUndefined();
     expect(requestLog()).toBe(baseLogger);

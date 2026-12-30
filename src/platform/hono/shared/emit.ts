@@ -2806,6 +2806,12 @@ export function generateTypeScriptForContexts(
   // MikroORM's row filters stand on the tables and ask the manager for the caller.
   if (usesWork && usingMikro)
     out.set(NODE_FILES.callerFilters, kitFile("node", NODE_FILES.callerFilters));
+  for (const [file, name] of [
+    [NODE_FILES.refusedParams, "guardedParams"],
+    [NODE_FILES.maskedPayload, "maskedPayload"],
+  ] as const)
+    if ([...out.values()].some((text) => new RegExp(`\\b${name}\\(`).test(text)))
+      out.set(file, kitFile("node", file));
   if (usesWork) out.set(NODE_FILES.lateStoreCalls, kitFile("node", NODE_FILES.lateStoreCalls));
   if (usesWork)
     emitWorkFiles(out, {
@@ -2862,11 +2868,10 @@ export function generateTypeScriptForContexts(
   }
   // Persist-time audit-stamp helper (node-persist-time-auditing): emitted once
   // per project when any served aggregate carries lifecycle stamps, so the
-  // backend `save()` can stamp the audit columns from the ambient request
-  // principal.  Adapter-agnostic — both drizzle (`.values(stampInsert(row))` /
+  // backend `save()` can stamp the audit columns with the principal of its
+  // `work`.  Adapter-agnostic — both drizzle (`.values(stampInsert(row))` /
   // `set: stampUpdate(row)`) and mikroorm (`em.upsert(row, stampInsert(...))`
-  // + `onConflictExcludeFields`) consume it; it imports `requestContext` from
-  // `obs/als`, present on every node adapter.
+  // + `onConflictExcludeFields`) consume it.
   {
     const audited = merged.aggregates.filter((a) => !a.isAbstract && aggregateIsAudited(a));
     if (audited.length > 0) {
@@ -2875,7 +2880,6 @@ export function generateTypeScriptForContexts(
         renderAuditStampHelper(
           audited,
           JSON.stringify(systemPrincipalIdValue(principalIdType(system.sys))),
-          usesWork,
         ),
       );
     }

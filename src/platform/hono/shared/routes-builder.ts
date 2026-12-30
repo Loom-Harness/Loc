@@ -221,7 +221,7 @@ export function buildRoutesFile(
   const historyFind = repo?.historyFind;
   // Lifecycle stamps (audit / softDelete) do NOT touch the route handler:
   // stamping happens persist-time in the drizzle save() (db/audit-stamp.ts),
-  // reading the principal from the ambient request context.
+  // with the principal of the save's `work`.
   const lines: string[] = [];
   lines.push("// Auto-generated.  Do not edit by hand.");
   // Every name below that another module declares is written as a reference; the

@@ -28,7 +28,7 @@ describe("tenant-less insert guard (node)", () => {
     const files = await generateSystemFiles(SRC);
     const stamp = [...files].find(([p]) => p.endsWith("platform/audit-stamp.ts"))?.[1] ?? "";
     const insert = stamp.slice(stamp.indexOf("export function stampInsertDoc"));
-    expect(insert).toContain("  if (!ctx?.currentUser && row.tenant == null) {");
+    expect(insert).toContain("  if (!by.currentUser && row.tenant == null) {");
     // Before the principal-less return, or it never runs.
     const unstamped = insert.indexOf("if (!currentUser) return { ...row };");
     expect(unstamped).toBeGreaterThan(-1);

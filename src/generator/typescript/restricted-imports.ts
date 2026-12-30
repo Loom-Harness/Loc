@@ -271,13 +271,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // Who the caller is stands on the `work`.  The frame may name somebody else.
     from: (module) => `~/${module}` === obsModule("als"),
-    names: ["requestContext"],
+    names: ["requestContext", "requestContextStore"],
     only: ["ambientReader", "auth", "obs", "bridge"],
     why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["requireCurrentUser", "currentEventOrigin"],
+    names: ["requireCurrentUser", "currentEventOrigin", "raisedOrigin"],
     only: ["ambientReader", "bridge"],
     why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
   },
@@ -325,6 +325,25 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["keep", "kept"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
+  },
+  {
+    // Each puts back what a mask hides, for the viewer it is given.
+    from: kit("refusedParams"),
+    names: ["refusedTo"],
+    only: ["gates"],
+    why: "only a gates module (`*.gates.ts`) says who a refused rule answers",
+  },
+  {
+    from: kit("maskedPayload"),
+    names: ["payloadFor"],
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) reads a stored event for its caller",
+  },
+  {
+    from: kit("maskedPayload"),
+    names: ["viewerOf"],
+    only: ["serializer"],
+    why: "only a serializer module (`*.wire.ts`) records whom a stored event was shown to",
   },
   {
     // A step after the commit that nothing repeats when it fails: right for a copy that
