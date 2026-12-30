@@ -8,13 +8,15 @@ import {
   consumerDestinations,
   DELIVERY_COLUMNS,
   DELIVERY_KEY_INDEX,
+  type Deliverable,
   type DeliveryRow,
+  deliverables,
   deliveryClaimByIdSql,
   deliveryPickSql,
   deliveryRows,
   listenerOrderKey,
   oneAtATimeDestinations,
-  parkUndestinedSql,
+  parkUndeliverableSql,
 } from "../../../src/ir/plan/delivery.js";
 import { channelPlan } from "../../../src/ir/plan/index.js";
 import { systemTablesOf } from "../../../src/ir/plan/system-tables.js";
@@ -23,6 +25,7 @@ import { buildLoomModel } from "../../_helpers/index.js";
 import { theSystem } from "../../_helpers/system-view.js";
 
 const TABLES = systemTablesOf({ name: "api", platform: "node" });
+const KNOWN: Deliverable[] = [["Sales.Paid", "Sales/on/Track.Sales.Paid"]];
 
 const MODEL = `
 system Acme {
@@ -161,13 +164,32 @@ describe("the claim and the table", () => {
   });
 
   it("the pick holds a keyed row back behind an older undelivered row of its key", () => {
-    const sql = deliveryPickSql(TABLES);
+    const sql = deliveryPickSql(TABLES, KNOWN);
     expect(sql).toContain("p.order_key = d.order_key");
     expect(sql).toContain("p.dispatched_at is null and p.position < d.position");
     expect(sql).toContain("skip locked");
     expect(sql).toContain("d.destination not in (select jsonb_array_elements_text($1::jsonb))");
-    expect(sql).toContain("d.destination is not null");
-    expect(parkUndestinedSql(TABLES)).toContain("destination is null");
+  });
+
+  it("the pick takes only what the app delivers, and the rest parks in the end", () => {
+    const known = "(d.type, d.destination) in (('Sales.Paid', 'Sales/on/Track.Sales.Paid'))";
+    expect(deliveryPickSql(TABLES, KNOWN)).toContain(`and ${known}`);
+    expect(deliveryPickSql(TABLES, [])).toContain("d.dead_at is null and false");
+    expect(parkUndeliverableSql(TABLES, KNOWN)).toContain(
+      `(d.destination is null or (not (${known}) and d.occurred_at < `,
+    );
+  });
+
+  it("what the app delivers is each event by its stored name with each destination, once", () => {
+    const rows = new Map([...heard()].map(([event, of]) => [event, [...of, of[0]!]]));
+    expect(deliverables(rows, (event) => `Sales.${event}`)).toEqual([
+      ["Sales.Paid", "Sales/fold/Board.Paid"],
+      ["Sales.Paid", "Sales/on/Track.Paid"],
+      ["Sales.Paid", "bus"],
+      ["Sales.Placed", "Sales/create/Mail.Placed"],
+      ["Sales.Placed", "Sales/create/Track.Placed"],
+      ["Sales.Placed", "Sales/fold/Board.Placed"],
+    ]);
   });
 
   const heard = () => {
@@ -203,7 +225,7 @@ describe("the claim and the table", () => {
       [board[0]!]: board,
       [board[1]!]: board,
     });
-    expect(deliveryPickSql(TABLES, together)).toContain(
+    expect(deliveryPickSql(TABLES, KNOWN, together)).toContain(
       `then array[${track.map((name) => `'${name}'`).join(", ")}]`,
     );
   });

@@ -10,6 +10,20 @@ import "~/platform/obs/query-error";
 const hidden = "S3CRET-hash";
 const statement = 'insert into "accts" ("name", "hash") values ($1, $2)';
 
+describe("a value the database cannot take", () => {
+  it("is not in the error, though the database's own message quotes it", () => {
+    const cause = Object.assign(new Error(`invalid input syntax for type uuid: "${hidden}"`), {
+      code: "22P02",
+    });
+    const err = new DrizzleQueryError(statement, ["Ann", hidden], cause);
+    expect(err.message).toBe(
+      `Failed query: ${statement}: a value cannot be read as the type it is stored as [22P02]`,
+    );
+    for (const text of [err.stack ?? "", inspect(err, { depth: 5 })])
+      expect(text).not.toContain(hidden);
+  });
+});
+
 describe("a failed query's error", () => {
   const cause = Object.assign(new Error('duplicate key value violates "accts_pkey"'), {
     code: "23505",

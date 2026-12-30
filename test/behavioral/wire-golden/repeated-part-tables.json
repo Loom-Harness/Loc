@@ -1,0 +1,1864 @@
+{
+  "case": "repeated-part-tables",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/rel",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/rel",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 4,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "bi"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "lm"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 1
+              },
+              {
+                "amount": 2
+              }
+            ],
+            "sku": "l1"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/rel/{id}/change",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": null,
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "r2"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q2"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": null
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/rel/{id}/swap",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/rel/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 10,
+      "method": "GET",
+      "path": "/api/rel?page=1&pageSize=10",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "inner": null,
+              "label": "b"
+            },
+            "id": "<volatile:key>",
+            "lines": [],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              },
+              {
+                "id": "<volatile:key>",
+                "note": "r2"
+              }
+            ],
+            "name": "L",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o"
+              }
+            ],
+            "quote": {
+              "id": "<volatile:key>",
+              "note": "q2"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": null
+          },
+          {
+            "box": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "b"
+            },
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "loose": [
+              {
+                "id": "<volatile:key>",
+                "note": "r1"
+              }
+            ],
+            "name": "K",
+            "others": [
+              {
+                "id": "<volatile:key>",
+                "marks": [
+                  {
+                    "id": "<volatile:key>",
+                    "label": "om"
+                  }
+                ],
+                "prices": [
+                  {
+                    "amount": 3
+                  }
+                ],
+                "sku": "o1"
+              },
+              {
+                "id": "<volatile:key>",
+                "marks": [],
+                "prices": [],
+                "sku": "o2"
+              }
+            ],
+            "quote": {
+              "id": "<volatile:key>",
+              "note": "s"
+            },
+            "shelf": {
+              "id": "<volatile:key>",
+              "inner": {
+                "id": "<volatile:key>",
+                "note": "ci"
+              },
+              "label": "c"
+            },
+            "spare": {
+              "id": "<volatile:key>",
+              "note": "q"
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 10,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 11,
+      "method": "DELETE",
+      "path": "/api/rel/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 12,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "GET",
+      "path": "/api/rel/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/emb",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/emb",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/emb/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/emb/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "bi"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "lm"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 1
+              },
+              {
+                "amount": 2
+              }
+            ],
+            "sku": "l1"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/emb/{id}/change",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": null,
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "r2"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q2"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": null
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/emb/{id}/swap",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/emb/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/emb",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": null,
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [],
+          "loose": [
+            {
+              "id": "<volatile:key>",
+              "note": "r1"
+            },
+            {
+              "id": "<volatile:key>",
+              "note": "r2"
+            }
+          ],
+          "name": "L",
+          "others": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o"
+            }
+          ],
+          "quote": {
+            "id": "<volatile:key>",
+            "note": "q2"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "c"
+          },
+          "spare": null
+        },
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o1"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o2"
+            }
+          ],
+          "loose": [
+            {
+              "id": "<volatile:key>",
+              "note": "r1"
+            }
+          ],
+          "name": "K",
+          "others": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o1"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o2"
+            }
+          ],
+          "quote": {
+            "id": "<volatile:key>",
+            "note": "s"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "id": "<volatile:key>",
+            "note": "q"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 25,
+      "method": "DELETE",
+      "path": "/api/emb/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Emb {id} not found",
+        "instance": "/api/emb/{id}",
+        "params": {
+          "type": "C.Emb"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/emb/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/doc",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/doc",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/doc/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/doc/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "bi"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "lm"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 1
+              },
+              {
+                "amount": 2
+              }
+            ],
+            "sku": "l1"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "s"
+        }
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/doc/{id}/change",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": null,
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "r2"
+          }
+        ],
+        "name": "J",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "q2"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": null
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/doc/{id}/swap",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/doc/{id}/update",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/doc",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": null,
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [],
+          "loose": [
+            {
+              "id": "<volatile:key>",
+              "note": "r1"
+            },
+            {
+              "id": "<volatile:key>",
+              "note": "r2"
+            }
+          ],
+          "name": "L",
+          "others": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o"
+            }
+          ],
+          "quote": {
+            "id": "<volatile:key>",
+            "note": "q2"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "c"
+          },
+          "spare": null
+        },
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "lines": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o1"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o2"
+            }
+          ],
+          "loose": [
+            {
+              "id": "<volatile:key>",
+              "note": "r1"
+            }
+          ],
+          "name": "K",
+          "others": [
+            {
+              "id": "<volatile:key>",
+              "marks": [
+                {
+                  "id": "<volatile:key>",
+                  "label": "om"
+                }
+              ],
+              "prices": [
+                {
+                  "amount": 3
+                }
+              ],
+              "sku": "o1"
+            },
+            {
+              "id": "<volatile:key>",
+              "marks": [],
+              "prices": [],
+              "sku": "o2"
+            }
+          ],
+          "quote": {
+            "id": "<volatile:key>",
+            "note": "s"
+          },
+          "shelf": {
+            "id": "<volatile:key>",
+            "inner": {
+              "id": "<volatile:key>",
+              "note": "ci"
+            },
+            "label": "c"
+          },
+          "spare": {
+            "id": "<volatile:key>",
+            "note": "q"
+          }
+        }
+      ]
+    },
+    {
+      "seq": 39,
+      "method": "DELETE",
+      "path": "/api/doc/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/doc/{id}",
+        "params": {
+          "type": "C.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "GET",
+      "path": "/api/doc/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ],
+        "name": "K",
+        "others": [
+          {
+            "id": "<volatile:key>",
+            "marks": [
+              {
+                "id": "<volatile:key>",
+                "label": "om"
+              }
+            ],
+            "prices": [
+              {
+                "amount": 3
+              }
+            ],
+            "sku": "o1"
+          },
+          {
+            "id": "<volatile:key>",
+            "marks": [],
+            "prices": [],
+            "sku": "o2"
+          }
+        ],
+        "quote": {
+          "id": "<volatile:key>",
+          "note": "s"
+        },
+        "shelf": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "ci"
+          },
+          "label": "c"
+        },
+        "spare": {
+          "id": "<volatile:key>",
+          "note": "q"
+        }
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/log",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "POST",
+      "path": "/api/log/{id}/fill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": {
+            "id": "<volatile:key>",
+            "note": "bi"
+          },
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 45,
+      "method": "POST",
+      "path": "/api/log/{id}/change",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 46,
+      "method": "GET",
+      "path": "/api/log/{id}",
+      "status": 200,
+      "body": {
+        "box": {
+          "id": "<volatile:key>",
+          "inner": null,
+          "label": "b"
+        },
+        "id": "<volatile:key>",
+        "loose": [
+          {
+            "id": "<volatile:key>",
+            "note": "r1"
+          },
+          {
+            "id": "<volatile:key>",
+            "note": "r2"
+          }
+        ]
+      }
+    },
+    {
+      "seq": 47,
+      "method": "GET",
+      "path": "/api/log",
+      "status": 200,
+      "body": [
+        {
+          "box": {
+            "id": "<volatile:key>",
+            "inner": null,
+            "label": "b"
+          },
+          "id": "<volatile:key>",
+          "loose": [
+            {
+              "id": "<volatile:key>",
+              "note": "r1"
+            },
+            {
+              "id": "<volatile:key>",
+              "note": "r2"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/log/{id}/events",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Opened",
+            "version": 1
+          },
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Filled",
+            "version": 2
+          },
+          {
+            "log": "<uuid>",
+            "occurredAt": "<timestamp>",
+            "type": "Changed",
+            "version": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 49,
+      "method": "PATCH",
+      "path": "/api/rel",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/rel",
+        "instance": "/api/rel",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/rel",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/rel",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/rel/{id}/fill",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/fill",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/rel/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Rel {id} not found",
+        "instance": "/api/rel/{id}/update",
+        "params": {
+          "type": "C.Rel"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

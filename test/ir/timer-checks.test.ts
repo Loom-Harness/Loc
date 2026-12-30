@@ -320,17 +320,23 @@ describe("timerSource — a namesake of the tick", () => {
 `;
   const first = (extra: string) => VALID.replace("  subdomain Ops", `  ${extra}  subdomain Ops`);
 
-  it("in a context no deployable hosts leaves the hosted tick alone", async () => {
-    expect(await timerDiags(first(night("Night")))).toEqual(await timerDiags(VALID));
-    const loom = await buildLoomModel(first(night("Night")));
-    expect(loom.systems[0]!.timerSources.map((t) => t.context)).toEqual(["Orders"]);
-  });
+  const refused = async (src: string) => (await parseString(src, { validate: true })).errors;
 
-  it("in a second hosted context is refused", async () => {
-    const both = first(night("Night")).replace(/contexts: \[Orders\]/, "contexts: [Orders, Night]");
-    expect(both).not.toBe(first(night("Night")));
-    expect((await timerDiags(both)).map((d) => [d.code, d.severity])).toEqual([
-      ["loom.timer-event-shape", "error"],
+  it.each([
+    ["no deployable hosts", (src: string) => src],
+    ["the deployable hosts too", (src: string) => src.replace("[Orders]", "[Orders, Night]")],
+  ])("in a context %s is refused by the bare name, and leaves the named tick alone", async (_, hosted) => {
+    const both = hosted(first(night("Night")));
+    expect(await refused(both)).toEqual([
+      expect.stringContaining(
+        "'SweepTick' is declared by several contexts ('Night', 'Orders'). " +
+          "Name the context: `Night.SweepTick` or `Orders.SweepTick`.",
+      ),
     ]);
+    const named = both.replace("for: SweepTick", "for: Orders.SweepTick");
+    expect(await refused(named)).toEqual([]);
+    const timers = async (src: string) => (await buildLoomModel(src)).systems[0]!.timerSources;
+    expect(await timers(named)).toEqual(await timers(VALID));
+    expect(await timerDiags(named)).toEqual(await timerDiags(VALID));
   });
 });

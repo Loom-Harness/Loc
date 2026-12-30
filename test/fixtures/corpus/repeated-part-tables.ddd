@@ -1,0 +1,355 @@
+// One part type contained more than once by an aggregate stored as tables, and, in every
+// storage shape, one contained by the root and inside another part.  Two clauses of one owner
+// (`quote` / `spare`, `lines` / `others`) are told apart by the clause's name on the row, and
+// the owners of a chip (the root, `box`, `shelf`) by a key column each.
+// `repeated-parts` holds the shapes in which every backend keeps the clauses apart.
+system RepeatedPartTables {
+  subdomain D {
+    context C has handlers {
+      valueObject Price { amount: int }
+      aggregate Rel has crud {
+        name: string
+        contains quote: RelQuote?
+        contains spare: RelQuote?
+        contains lines: RelLine[]
+        contains others: RelLine[]
+        contains box: RelBox?
+        contains shelf: RelCase?
+        contains loose: RelChip[]
+        entity RelQuote { note: string }
+        entity RelLine { sku: string  prices: Price[]  contains marks: RelMark[] }
+        entity RelMark { label: string }
+        entity RelBox { label: string  contains inner: RelChip? }
+        entity RelCase { label: string  contains inner: RelChip? }
+        entity RelChip { note: string }
+        operation fill() {
+          quote := RelQuote { note: "q" }
+          spare := RelQuote { note: "s" }
+          lines += RelLine { sku: "l1", prices: [Price { amount: 1 }, Price { amount: 2 }], marks: [RelMark { label: "lm" }] }
+          others += RelLine { sku: "o1", prices: [Price { amount: 3 }], marks: [RelMark { label: "om" }] }
+          others += RelLine { sku: "o2", prices: [], marks: [] }
+          box := RelBox { label: "b", inner: RelChip { note: "bi" } }
+          shelf := RelCase { label: "c", inner: RelChip { note: "ci" } }
+          loose += RelChip { note: "r1" }
+        }
+        // Each writes one clause; the others keep their parts and the parts their ids.
+        operation change() {
+          if quote != null { quote.note := "q2" }
+          spare := null
+          lines := []
+          for o in others { o.sku := "o" }
+          if box != null { box.inner := null }
+          loose += RelChip { note: "r2" }
+        }
+        operation swap() {
+          let held = quote
+          quote := spare
+          spare := held
+          lines := others
+          if box != null { if shelf != null { box.inner := shelf.inner } }
+        }
+      }
+
+      aggregate Emb has crud {
+        name: string
+        contains quote: EmbQuote?
+        contains spare: EmbQuote?
+        contains lines: EmbLine[]
+        contains others: EmbLine[]
+        contains box: EmbBox?
+        contains shelf: EmbCase?
+        contains loose: EmbChip[]
+        entity EmbQuote { note: string }
+        entity EmbLine { sku: string  prices: Price[]  contains marks: EmbMark[] }
+        entity EmbMark { label: string }
+        entity EmbBox { label: string  contains inner: EmbChip? }
+        entity EmbCase { label: string  contains inner: EmbChip? }
+        entity EmbChip { note: string }
+        operation fill() {
+          quote := EmbQuote { note: "q" }
+          spare := EmbQuote { note: "s" }
+          lines += EmbLine { sku: "l1", prices: [Price { amount: 1 }, Price { amount: 2 }], marks: [EmbMark { label: "lm" }] }
+          others += EmbLine { sku: "o1", prices: [Price { amount: 3 }], marks: [EmbMark { label: "om" }] }
+          others += EmbLine { sku: "o2", prices: [], marks: [] }
+          box := EmbBox { label: "b", inner: EmbChip { note: "bi" } }
+          shelf := EmbCase { label: "c", inner: EmbChip { note: "ci" } }
+          loose += EmbChip { note: "r1" }
+        }
+        // Each writes one clause; the others keep their parts and the parts their ids.
+        operation change() {
+          if quote != null { quote.note := "q2" }
+          spare := null
+          lines := []
+          for o in others { o.sku := "o" }
+          if box != null { box.inner := null }
+          loose += EmbChip { note: "r2" }
+        }
+        operation swap() {
+          let held = quote
+          quote := spare
+          spare := held
+          lines := others
+          if box != null { if shelf != null { box.inner := shelf.inner } }
+        }
+      }
+
+      aggregate Doc has crud {
+        name: string
+        contains quote: DocQuote?
+        contains spare: DocQuote?
+        contains lines: DocLine[]
+        contains others: DocLine[]
+        contains box: DocBox?
+        contains shelf: DocCase?
+        contains loose: DocChip[]
+        entity DocQuote { note: string }
+        entity DocLine { sku: string  prices: Price[]  contains marks: DocMark[] }
+        entity DocMark { label: string }
+        entity DocBox { label: string  contains inner: DocChip? }
+        entity DocCase { label: string  contains inner: DocChip? }
+        entity DocChip { note: string }
+        operation fill() {
+          quote := DocQuote { note: "q" }
+          spare := DocQuote { note: "s" }
+          lines += DocLine { sku: "l1", prices: [Price { amount: 1 }, Price { amount: 2 }], marks: [DocMark { label: "lm" }] }
+          others += DocLine { sku: "o1", prices: [Price { amount: 3 }], marks: [DocMark { label: "om" }] }
+          others += DocLine { sku: "o2", prices: [], marks: [] }
+          box := DocBox { label: "b", inner: DocChip { note: "bi" } }
+          shelf := DocCase { label: "c", inner: DocChip { note: "ci" } }
+          loose += DocChip { note: "r1" }
+        }
+        // Each writes one clause; the others keep their parts and the parts their ids.
+        operation change() {
+          if quote != null { quote.note := "q2" }
+          spare := null
+          lines := []
+          for o in others { o.sku := "o" }
+          if box != null { box.inner := null }
+          loose += DocChip { note: "r2" }
+        }
+        operation swap() {
+          let held = quote
+          quote := spare
+          spare := held
+          lines := others
+          if box != null { if shelf != null { box.inner := shelf.inner } }
+        }
+      }
+
+      event Opened { log: Log id }
+      event Filled { log: Log id }
+      event Changed { log: Log id }
+      aggregate Log persistedAs: eventLog {
+        contains box: LogBox?
+        contains loose: LogChip[]
+        entity LogBox { label: string  contains inner: LogChip? }
+        entity LogChip { note: string }
+        create open() { emit Opened { log: id } }
+        operation fill() { emit Filled { log: id } }
+        operation change() { emit Changed { log: id } }
+        apply(e: Opened) { box := null }
+        apply(e: Filled) {
+          box := LogBox { label: "b", inner: LogChip { note: "bi" } }
+          loose += LogChip { note: "r1" }
+        }
+        apply(e: Changed) {
+          if box != null { box.inner := null }
+          loose += LogChip { note: "r2" }
+        }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
+  resource ev { for: C, kind: eventLog, use: pg }
+  deployable d { platform: __PLATFORM__  contexts: [C]  resources: [st, ev]  serves: A  port: 4000 }
+
+  test e2e "Rel: each clause stores, changes and drops its own parts" against d {
+    let e = A.createRel(name: "J")
+    let other = A.createRel(name: "K")
+    A.fillRel(id: e.id)
+    A.fillRel(id: other.id)
+    let r = A.getRelById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.sku).join("|")).toBe("l1")
+    expect(r.lines.first().marks.first().label).toBe("lm")
+    expect(r.lines.first().prices.count()).toBe(2)
+    expect(r.others.count()).toBe(2)
+    expect(r.box.inner.note).toBe("bi")
+    expect(r.shelf.inner.note).toBe("ci")
+    expect(r.loose.map(x => x.note).join("|")).toBe("r1")
+
+    A.changeRel(id: e.id)
+    let c = A.getRelById(id: e.id)
+    expect(c.quote.note).toBe("q2")
+    expect(c.quote.id).toBe(r.quote.id)
+    expect(c.spare).toBe(null)
+    expect(c.lines.count()).toBe(0)
+    expect(c.others.map(x => x.sku).join("|")).toBe("o|o")
+    expect(c.box.label).toBe("b")
+    expect(c.box.inner).toBe(null)
+    expect(c.shelf.inner.id).toBe(r.shelf.inner.id)
+    expect(c.loose.count()).toBe(2)
+
+    A.swapRel(id: other.id)
+    let s = A.getRelById(id: other.id)
+    expect(s.quote.note).toBe("s")
+    expect(s.spare.note).toBe("q")
+    expect(s.lines.count()).toBe(2)
+    expect(s.others.count()).toBe(2)
+    expect(s.box.inner.note).toBe("ci")
+    expect(s.shelf.inner.note).toBe("ci")
+
+    // The list loads the parts of all its rows at once.
+    A.updateRel(id: e.id, name: "L")
+    let all = A.listRel(page: 1, pageSize: 10).items
+    let one = all.where(x => x.name == "L").first()
+    expect(one.quote.note).toBe("q2")
+    expect(one.spare).toBe(null)
+    expect(one.others.count()).toBe(2)
+    expect(one.box.inner).toBe(null)
+    expect(one.shelf.inner.note).toBe("ci")
+    expect(one.loose.count()).toBe(2)
+    let two = all.where(x => x.name == "K").first()
+    expect(two.quote.note).toBe("s")
+    expect(two.spare.note).toBe("q")
+    expect(two.lines.count()).toBe(2)
+    expect(two.box.inner.note).toBe("ci")
+
+    A.destroyRel(id: e.id)
+    expect(A.getRelById(id: e.id)).toThrow(404)
+    expect(A.getRelById(id: other.id).shelf.inner.note).toBe("ci")
+  }
+
+  test e2e "Emb: each clause stores, changes and drops its own parts" against d {
+    let e = A.createEmb(name: "J")
+    let other = A.createEmb(name: "K")
+    A.fillEmb(id: e.id)
+    A.fillEmb(id: other.id)
+    let r = A.getEmbById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.sku).join("|")).toBe("l1")
+    expect(r.lines.first().marks.first().label).toBe("lm")
+    expect(r.lines.first().prices.count()).toBe(2)
+    expect(r.others.count()).toBe(2)
+    expect(r.box.inner.note).toBe("bi")
+    expect(r.shelf.inner.note).toBe("ci")
+    expect(r.loose.map(x => x.note).join("|")).toBe("r1")
+
+    A.changeEmb(id: e.id)
+    let c = A.getEmbById(id: e.id)
+    expect(c.quote.note).toBe("q2")
+    expect(c.quote.id).toBe(r.quote.id)
+    expect(c.spare).toBe(null)
+    expect(c.lines.count()).toBe(0)
+    expect(c.others.map(x => x.sku).join("|")).toBe("o|o")
+    expect(c.box.label).toBe("b")
+    expect(c.box.inner).toBe(null)
+    expect(c.shelf.inner.id).toBe(r.shelf.inner.id)
+    expect(c.loose.count()).toBe(2)
+
+    A.swapEmb(id: other.id)
+    let s = A.getEmbById(id: other.id)
+    expect(s.quote.note).toBe("s")
+    expect(s.spare.note).toBe("q")
+    expect(s.lines.count()).toBe(2)
+    expect(s.others.count()).toBe(2)
+    expect(s.box.inner.note).toBe("ci")
+    expect(s.shelf.inner.note).toBe("ci")
+
+    // The list loads the parts of all its rows at once.
+    A.updateEmb(id: e.id, name: "L")
+    let all = A.listEmb()
+    let one = all.where(x => x.name == "L").first()
+    expect(one.quote.note).toBe("q2")
+    expect(one.spare).toBe(null)
+    expect(one.others.count()).toBe(2)
+    expect(one.box.inner).toBe(null)
+    expect(one.shelf.inner.note).toBe("ci")
+    expect(one.loose.count()).toBe(2)
+    let two = all.where(x => x.name == "K").first()
+    expect(two.quote.note).toBe("s")
+    expect(two.spare.note).toBe("q")
+    expect(two.lines.count()).toBe(2)
+    expect(two.box.inner.note).toBe("ci")
+
+    A.destroyEmb(id: e.id)
+    expect(A.getEmbById(id: e.id)).toThrow(404)
+    expect(A.getEmbById(id: other.id).shelf.inner.note).toBe("ci")
+  }
+
+  test e2e "Doc: each clause stores, changes and drops its own parts" against d {
+    let e = A.createDoc(name: "J")
+    let other = A.createDoc(name: "K")
+    A.fillDoc(id: e.id)
+    A.fillDoc(id: other.id)
+    let r = A.getDocById(id: e.id)
+    expect(r.quote.note).toBe("q")
+    expect(r.spare.note).toBe("s")
+    expect(r.lines.map(x => x.sku).join("|")).toBe("l1")
+    expect(r.lines.first().marks.first().label).toBe("lm")
+    expect(r.lines.first().prices.count()).toBe(2)
+    expect(r.others.count()).toBe(2)
+    expect(r.box.inner.note).toBe("bi")
+    expect(r.shelf.inner.note).toBe("ci")
+    expect(r.loose.map(x => x.note).join("|")).toBe("r1")
+
+    A.changeDoc(id: e.id)
+    let c = A.getDocById(id: e.id)
+    expect(c.quote.note).toBe("q2")
+    expect(c.quote.id).toBe(r.quote.id)
+    expect(c.spare).toBe(null)
+    expect(c.lines.count()).toBe(0)
+    expect(c.others.map(x => x.sku).join("|")).toBe("o|o")
+    expect(c.box.label).toBe("b")
+    expect(c.box.inner).toBe(null)
+    expect(c.shelf.inner.id).toBe(r.shelf.inner.id)
+    expect(c.loose.count()).toBe(2)
+
+    A.swapDoc(id: other.id)
+    let s = A.getDocById(id: other.id)
+    expect(s.quote.note).toBe("s")
+    expect(s.spare.note).toBe("q")
+    expect(s.lines.count()).toBe(2)
+    expect(s.others.count()).toBe(2)
+    expect(s.box.inner.note).toBe("ci")
+    expect(s.shelf.inner.note).toBe("ci")
+
+    // The list loads the parts of all its rows at once.
+    A.updateDoc(id: e.id, name: "L")
+    let all = A.listDoc()
+    let one = all.where(x => x.name == "L").first()
+    expect(one.quote.note).toBe("q2")
+    expect(one.spare).toBe(null)
+    expect(one.others.count()).toBe(2)
+    expect(one.box.inner).toBe(null)
+    expect(one.shelf.inner.note).toBe("ci")
+    expect(one.loose.count()).toBe(2)
+    let two = all.where(x => x.name == "K").first()
+    expect(two.quote.note).toBe("s")
+    expect(two.spare.note).toBe("q")
+    expect(two.lines.count()).toBe(2)
+    expect(two.box.inner.note).toBe("ci")
+
+    A.destroyDoc(id: e.id)
+    expect(A.getDocById(id: e.id)).toThrow(404)
+    expect(A.getDocById(id: other.id).shelf.inner.note).toBe("ci")
+  }
+
+  test e2e "Log: a part of the root and of another part folds apart" against d {
+    let e = A.openLog()
+    A.fillLog(id: e.id)
+    let r = A.getLogById(id: e.id)
+    expect(r.box.inner.note).toBe("bi")
+    expect(r.loose.map(x => x.note).join("|")).toBe("r1")
+    A.changeLog(id: e.id)
+    let c = A.getLogById(id: e.id)
+    expect(c.box.inner).toBe(null)
+    expect(c.loose.count()).toBe(2)
+    expect(A.listLog().first().loose.count()).toBe(2)
+    expect(A.logEvents(id: e.id).total).toBe(3)
+  }
+}

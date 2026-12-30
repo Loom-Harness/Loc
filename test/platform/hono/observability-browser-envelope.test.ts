@@ -71,7 +71,10 @@ function browserOptions(src: string): {
   expect(end, "the `browser:` block is brace-balanced").toBeGreaterThan(-1);
   const literal = src.slice(open, end);
   // The emitted literal is deliberately annotation-free so it is valid JS.
-  return new Function(`return (${literal});`)() as ReturnType<typeof browserOptions>;
+  // Outside a protected event `quietLine` is the line itself.
+  return new Function("quietLine", `return (${literal});`)((line: object) => line) as ReturnType<
+    typeof browserOptions
+  >;
 }
 
 describe("generated hono backend — browser-mode pino envelope", () => {
@@ -91,7 +94,9 @@ describe("generated hono backend — browser-mode pino envelope", () => {
     expect(opts.formatters?.level?.("error", 50)).toEqual({ level: "error" });
     // And the node-side formatter still stands (the browser block must ADD a
     // path, not replace the one the node build reads).
-    expect(src).toContain("formatters: {\n    level: (label) => ({ level: label }),\n  },");
+    expect(src).toContain(
+      "formatters: {\n    level: (label) => ({ level: label }),\n    log: quietLine,\n  },",
+    );
   });
 
   it("renames the browser build's `time` key to the envelope's ISO `ts`", () => {

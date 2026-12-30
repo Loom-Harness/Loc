@@ -53,11 +53,7 @@ import {
 } from "../util/builtin-type-names.js";
 import { recordsAccess } from "./builtin-access-records.js";
 import { auditStoreMembers, usesAuditStore } from "./builtin-audit-entries.js";
-import {
-  builtinAggregateMembers,
-  declaresDurableChannel,
-  underTenancy,
-} from "./builtin-dead-letters.js";
+import { builtinAggregateMembers, underTenancy, usesDeadLetters } from "./builtin-dead-letters.js";
 import { moneyMembers, namesMoney } from "./builtin-money.js";
 import { callsParseMethod, parseMembers, wire } from "./builtin-parse.js";
 import { namesCanResult, permissionQueryMembers } from "./builtin-permission-query.js";
@@ -133,14 +129,14 @@ const SPECS: readonly LibrarySpec[] = [
     name: "LoomDeadLetters",
     document: builtinDocument("dead-letters.ddd"),
     members: () => builtinAggregateMembers(DEAD_LETTER_AGGREGATE),
-    usedBy: (ctx) => declaresDurableChannel(ctx) && !underTenancy(ctx),
+    usedBy: (ctx) => usesDeadLetters(ctx) && !underTenancy(ctx),
   },
   {
     name: "LoomTenantDeadLetters",
     document: builtinDocument("tenant-dead-letters.ddd"),
     tenantOwned: true,
     members: (registry) => builtinAggregateMembers(DEAD_LETTER_AGGREGATE, registry),
-    usedBy: (ctx) => declaresDurableChannel(ctx) && underTenancy(ctx),
+    usedBy: (ctx) => usesDeadLetters(ctx) && underTenancy(ctx),
   },
   {
     name: "LoomAuditEntries",

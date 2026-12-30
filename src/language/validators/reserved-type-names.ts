@@ -45,6 +45,9 @@ import { modelContents } from "./model-contents.js";
  *  the `DomainEvent` union and of the event's wire form.  A field of that name
  *  would be a second member of it. */
 const EVENT_TAG = "type";
+/** What the names of the keys start with that a delivery adds to its stored event
+ *  (`DELIVERY_ENVELOPE`). */
+const RUNTIME_KEY = "__";
 
 /** The member a union variant carries its own name in, and a problem document
  *  its URI (RFC 7807), so an `error` never declares it. */
@@ -118,12 +121,21 @@ export function checkReservedTypeNames(model: Model, accept: ValidationAcceptor)
     }
     if (isEventDecl(node)) {
       for (const field of node.fields) {
-        if (field.name !== EVENT_TAG) continue;
-        accept("error", diagMessage("loom.reserved-event-field", { event: node.name }), {
-          node: field,
-          property: "name",
-          code: "loom.reserved-event-field",
-        });
+        if (field.name === EVENT_TAG)
+          accept("error", diagMessage("loom.reserved-event-field", { event: node.name }), {
+            node: field,
+            property: "name",
+            code: "loom.reserved-event-field",
+          });
+        else if (field.name.startsWith(RUNTIME_KEY))
+          accept(
+            "error",
+            diagMessage("loom.reserved-event-field#runtime-key", {
+              event: node.name,
+              field: field.name,
+            }),
+            { node: field, property: "name", code: "loom.reserved-event-field" },
+          );
       }
     }
     const keyword = typeKeyword(node);

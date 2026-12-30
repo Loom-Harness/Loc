@@ -37,7 +37,6 @@ public sealed class OrdersController : ControllerBase
     {
         var command = new CreateOrderCommand(
             request.CustomerId,
-            request.Status,
             DateTime.TryParse(request.PlacedAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
                 ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
                 : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt}\"", "field.rule")
@@ -77,6 +76,29 @@ public sealed class OrdersController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id}/update")]
+    [ProducesResponseType(204)]
+    [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
+    [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
+    public async Task<IActionResult> UpdateOrder([FromRoute] Guid id, [FromBody] UpdateOrderRequest request)
+    {
+        _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "update", id);
+        HttpMetrics.RecordDomainOperation("Order", "update");
+        var command = new UpdateCommand(
+            new OrderId(id),
+            (request.CustomerId is null ? default! : request.CustomerId!),
+            (request.PlacedAt is null ? default! : DateTime.TryParse(request.PlacedAt!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
+                ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
+                : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt!}\"", "field.rule")),
+            request.PatchedKeys()
+        );
+        await _mediator.Send(command);
+        return NoContent();
+    }
+
     [HttpPost("{id}/add_line")]
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
@@ -108,30 +130,6 @@ public sealed class OrdersController : ControllerBase
         HttpMetrics.RecordDomainOperation("Order", "confirm");
         var command = new ConfirmCommand(
             new OrderId(id)
-        );
-        await _mediator.Send(command);
-        return NoContent();
-    }
-
-    [HttpPost("{id}/update")]
-    [ProducesResponseType(204)]
-    [ProducesResponseType(typeof(ProblemResponse), 400, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 404, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 409, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 415, "application/problem+json")]
-    [ProducesResponseType(typeof(ProblemResponse), 422, "application/problem+json")]
-    public async Task<IActionResult> UpdateOrder([FromRoute] Guid id, [FromBody] UpdateOrderRequest request)
-    {
-        _log.LogInformation("{Event} aggregate={Aggregate} op={Op} id={Id}", "operation_invoked", "Order", "update", id);
-        HttpMetrics.RecordDomainOperation("Order", "update");
-        var command = new UpdateCommand(
-            new OrderId(id),
-            (request.CustomerId is null ? default! : request.CustomerId!),
-            (request.Status is null ? default! : request.Status!.Value),
-            (request.PlacedAt is null ? default! : DateTime.TryParse(request.PlacedAt!, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var placedAt)
-                ? placedAt.AddTicks(-(placedAt.Ticks % TimeSpan.TicksPerMillisecond))
-                : throw new global::Api.Kernel.WireFormatException("/placedAt", $"Invalid datetime: \"{request.PlacedAt!}\"", "field.rule")),
-            request.PatchedKeys()
         );
         await _mediator.Send(command);
         return NoContent();

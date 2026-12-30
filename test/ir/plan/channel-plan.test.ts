@@ -114,14 +114,16 @@ describe("channelPlan", () => {
     expect(producer.foreignChannels).toEqual([]);
   });
 
-  it("a consumer of a foreign durable channel dedupes it but owns no outbox", async () => {
+  it("a consumer of a foreign durable channel queues it in an outbox of its own", async () => {
     const { consumer } = await plans();
     expect(consumer.foreignChannels.map((c) => [c.name, c.delivery, c.retention])).toEqual([
       ["Lifecycle", "queue", "work"],
     ]);
     expect([...consumer.foreignDurable]).toEqual(["OrderPlaced"]);
     expect(consumer.hostedDurable.size).toBe(0);
-    expect(consumer.hasOutbox).toBe(false);
+    expect([...consumer.queuedFromBroker]).toEqual(["OrderPlaced"]);
+    expect(consumer.outboxEvents.size).toBe(0);
+    expect([consumer.hasOutbox, consumer.mapsOutbox]).toEqual([true, true]);
     expect(consumer.consumesFromBroker).toBe(true);
     expect([...consumer.brokerConsumedEvents]).toEqual(["OrderPlaced"]);
     expect([...consumer.dedupedEvents]).toEqual(["OrderPlaced"]);
@@ -158,6 +160,19 @@ describe("channelPlan", () => {
     expect(plan.hostedDurable.size).toBe(2);
     expect(plan.hasOutbox).toBe(false);
     expect(plan.outboxEvents.size).toBe(0);
+    expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
+  });
+
+  it("a node deployable without a listener left still runs the relay, and captures nothing", async () => {
+    const source = SOURCE.replace(" channels: [lifecycleBus] port: 3000", " port: 3000");
+    const sys = theSystem(await buildLoomModel(source));
+    const deployable = sys.deployables.find((d) => d.name === "salesApi")!;
+    const contexts = sys.subdomains.flatMap((d) => d.contexts);
+    const plan = channelPlan(
+      contexts.filter((c) => deployable.contextNames.includes(c.name)),
+      { deployable, sys },
+    );
+    expect([plan.mapsOutbox, plan.hasOutbox, plan.outboxEvents.size]).toEqual([true, true, 0]);
     expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
   });
 

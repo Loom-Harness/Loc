@@ -65,7 +65,7 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   },
   "src/generator/typescript/emit/schema.ts": {
     ownerName: "key of an index in the schema module",
-    parentName: "key of an index in the schema module",
+    "o.references": "key of an index in the schema module",
   },
   "src/generator/typescript/layout.ts": {
     name: "file name",
@@ -176,6 +176,10 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   },
   "src/platform/hono/shared/workflow/instances.ts": {
     "wf.name": "route segment",
+  },
+  "src/system/declared-renames.ts": {
+    owner: "table of a list",
+    name: "table of a list",
   },
   "src/system/resources.ts": {
     "ds.contextName": "schema",

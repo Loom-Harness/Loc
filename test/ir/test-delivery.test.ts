@@ -74,7 +74,10 @@ describe("delivery statements: what a model carries", () => {
     expect(all).not.toContain("checkSend");
     const hooked = await generateSystemFiles(sys({ e2e: E2E }));
     expect(hooked.get("d/platform/test-faults.ts")).toBe(
-      readFileSync(join(__dirname, "../../kit/node/platform/test-faults.ts"), "utf8"),
+      readFileSync(join(__dirname, "../../kit/node/platform/test-faults.ts"), "utf8").replaceAll(
+        "~/platform/",
+        "./",
+      ),
     );
   });
 });

@@ -34,6 +34,7 @@ import { databaseOutageWitness } from "./support/database-outage.js";
 import { installGeneratedProject } from "./support/npm-install.js";
 import { freePort } from "./support/ports.js";
 import { redeliveryWitness, seedInboxForPurge } from "./support/redelivery-witness.js";
+import { rollingDeployWitness } from "./support/rolling-deploy.js";
 
 /** Where the node deployables keep their system tables (their own schemas). */
 const PRODUCER_TABLES = systemTablesOf({ name: "salesApi", platform: "node" });
@@ -107,6 +108,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
+          precondition p.at < now() + days(1)
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
@@ -128,6 +130,7 @@ system Acme {
 
 const SALES_PORT = await freePort();
 const REPLICA_PORTS = await Promise.all([freePort(), freePort(), freePort()]);
+const NEXT_PORT = await freePort();
 const PG_PORT = await freePort();
 const AMQP_PORT = await freePort();
 const PG_NAME = `loom-channels-rb-pg${NAME_SUFFIX}`;
@@ -392,6 +395,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),
+    outbox: CONSUMER_TABLES.ref("outbox"),
     container: () => (dlqProbe ? MQ_NAME : undefined),
     address: ADDRESS,
     consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,
@@ -400,18 +404,23 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
 
   it("parks a poisoned message in the DLQ instead of losing it", async () => {
     if (!dlqProbe) return; // AMQP override: no container to drive rabbitmqadmin in
-    sh(
-      `docker exec ${MQ_NAME} rabbitmqadmin publish message --exchange ${ADDRESS} --payload 'not-json{{'`,
-    );
+    const dlq = `acme.dlq.shipApi.${ADDRESS}`;
+    const parked = (): number => {
+      const queues = sh(`docker exec ${MQ_NAME} rabbitmqctl -q list_queues name messages`);
+      const row = queues.split("\n").find((line) => line.trim().split(/\s+/)[0] === dlq);
+      return Number(row?.trim().split(/\s+/)[1] ?? 0);
+    };
+    const before = parked();
+    // JSON that is no envelope is as malformed as text that is no JSON.
+    const poisoned = ["null", "7", "[]", "not-json{{"];
+    for (const payload of poisoned)
+      sh(
+        `docker exec ${MQ_NAME} rabbitmqadmin publish message --exchange ${ADDRESS} --payload '${payload}'`,
+      );
     await waitFor(
-      async () => {
-        const out = sh(
-          `docker exec ${MQ_NAME} rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
-        );
-        return out.includes("not-json{{");
-      },
+      async () => parked() === before + poisoned.length,
       20_000,
-      "poisoned message parked in the DLQ",
+      "poisoned messages parked in the DLQ",
     );
     // The parking was announced on the consumer side.  Polled: the replica's
     // piped stdout can flush a beat after the broker shows the parked message.
@@ -424,4 +433,20 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
       "channel_dead_lettered announced by a replica",
     );
   }, 60_000);
+
+  rollingDeployWitness({
+    broker: "rabbitmq",
+    container: () => (dlqProbe ? MQ_NAME : undefined),
+    address: ADDRESS,
+    fixture: FIXTURE,
+    source: (fixture) => asRoot(withPlurals(fixture)),
+    dir: () => dir,
+    boot: async (app) => {
+      boot(app, NEXT_PORT, "ship_api");
+      await waitFor(ready(NEXT_PORT), 120_000, "the new version of shipApi /ready");
+    },
+    consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,
+    postgres: () => PG_NAME,
+    outbox: CONSUMER_TABLES.ref("outbox"),
+  });
 });

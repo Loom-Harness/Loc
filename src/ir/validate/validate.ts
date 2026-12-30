@@ -104,6 +104,7 @@ import { validateProjectionForeignSources } from "./checks/projection-foreign-so
 import { validateProjectionReadGates } from "./checks/projection-read-gate-checks.js";
 import { validatePublicPages } from "./checks/public-page-checks.js";
 import {
+  validateLettersListed,
   validatePolicyReadGates,
   validateProjectionGates,
   validateQueryableWheres,
@@ -287,7 +288,6 @@ import { validateOrgSwitch } from "./checks/org-switch-checks.js";
 import { validatePageCalls } from "./checks/page-call-checks.js";
 import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { perTenancy } from "./checks/per-tenancy.js";
-import { validateRepeatedContainments } from "./checks/repeated-containment-checks.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
@@ -520,8 +520,7 @@ function validateLoomModelIn(
     // `loom.update-gate-suggestion` for a field that a gated operation
     // (`requires`, `when`, or a `precondition` reading the field) assigns AND
     // `crud`'s generic `update` mass-assigns, so the gate is bypassable
-    // through `update`.  Points at `immutable` (and `managed` for the create
-    // half), which leave the operation free to assign it.
+    // through `update`.  The remedy is a hand-written `create` and `update`.
     validateUpdateGateSuggestions(sys, diags);
     // An operation called by another body of its row: a gate nothing could judge
     // there, and one the caller's `can` query does not answer.
@@ -579,6 +578,7 @@ function validateLoomModelIn(
     validateQueryableWheres(c, diags);
     validateFilterBypassSupport(c, contexts, diags);
     validatePolicyReadGates(c, diags, systemOfContext.get(c));
+    validateLettersListed(c, diags, systemOfContext.get(c));
     validateResourceReadGates(c, diags);
     validateProjectionGates(c, diags);
     validateWorkflowInstanceReadGates(c, diags);
@@ -773,7 +773,6 @@ function validateLoomModelIn(
   validateIfStatementPlacement(loom, diags);
   validateElixirMatchStatements(loom, diags);
   validateRequiredContainments(loom, diags);
-  validateRepeatedContainments(loom, diags);
   validateCreatePosition(loom, diags);
   // Last: it speaks only when no check above refused the model.
   validateUnresolvedTypes(loom, diags);

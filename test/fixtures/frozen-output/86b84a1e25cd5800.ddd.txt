@@ -162,14 +162,14 @@ system DevPlatform {
                 }
             }
 
-            aggregate Project is optimisticallyConcurrent, has crud {
+            aggregate Project is optimisticallyConcurrent {
                 // `immutable` (FieldAccess) — settable at creation, then only by
                 // the gated operations that assign them (`rename` / `archive`),
                 // so crud's generic update cannot bypass their `requires`.
-                immutable name: string
+                name: string
                 description: string?
                 visibility: Visibility
-                immutable active: bool
+                active: bool
                 sequence: int
                 externalId: guid?
                 tags: string[]?
@@ -273,6 +273,24 @@ system DevPlatform {
                     expect(p.rename("")).toThrow()
                 }
                 derived display: string = name
+
+              operation update(description: string?, visibility: Visibility, sequence: int, externalId: guid?, tags: string[]?, budget: decimal, createdAt: datetime) {
+                patch(description, visibility, sequence, externalId, tags, budget, createdAt)
+              }
+
+              create(name: string, description: string?, visibility: Visibility, active: bool, sequence: int, externalId: guid?, tags: string[]?, budget: decimal, createdAt: datetime) {
+                name := name
+                description := description
+                visibility := visibility
+                active := active
+                sequence := sequence
+                externalId := externalId
+                tags := tags
+                budget := budget
+                createdAt := createdAt
+              }
+
+              destroy {}
             }
 
 
@@ -385,14 +403,14 @@ system DevPlatform {
 
             event BuildPromoted { build: Build id, env: string, at: datetime }
 
-            aggregate Build is optimisticallyConcurrent has crud {
+            aggregate Build is optimisticallyConcurrent {
                 commitSha: string
                 buildState: BuildState
                 // `total` is a plain field here to keep the showcase's wire shape
                 // free of lineage keys.  The `provenanced` modifier is demonstrated
                 // in examples/provenance.ddd.
                 // `immutable`: only the gated `promote` moves it after creation.
-                immutable total: int
+                total: int
                 cost: money? check costCannotBeNegative: cost == null or cost >= 0
                 startedAt: datetime
 
@@ -409,6 +427,20 @@ system DevPlatform {
                     emit BuildPromoted { build: id, env: env, at: now() }
                 }
                 derived display: string = commitSha
+
+              operation update(commitSha: string, buildState: BuildState, cost: money?, startedAt: datetime) {
+                patch(commitSha, buildState, cost, startedAt)
+              }
+
+              create(commitSha: string, buildState: BuildState, total: int, cost: money?, startedAt: datetime) {
+                commitSha := commitSha
+                buildState := buildState
+                total := total
+                cost := cost
+                startedAt := startedAt
+              }
+
+              destroy {}
             }
 
             criterion BySha(commitSha: string) of Build = this.commitSha == commitSha
