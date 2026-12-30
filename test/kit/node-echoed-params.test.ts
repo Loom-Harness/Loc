@@ -38,6 +38,22 @@ describe("echoedParams", () => {
     expect(echoedParams(new Secret())).toStrictEqual({});
   });
 
+  it("echoes a file without the address the client wrote for it", () => {
+    const { url, ...file } = {
+      url: "https://elsewhere.example",
+      key: "k",
+      contentType: "a/b",
+      size: 1,
+    };
+    const sent = { cover: { url, ...file, name: "n" }, scan: { files: [{ url, ...file }] }, url };
+    expect(echoedParams(sent)).toStrictEqual({
+      cover: { ...file, name: "n" },
+      scan: { files: [file] },
+      url,
+    });
+    expect(echoedParams({ link: { url, key: "k" } })).toStrictEqual({ link: { url, key: "k" } });
+  });
+
   it("echoes a 64-bit integer as its digits, within the same room", () => {
     expect(echoedParams({ views: 9007199254740993n, marks: [1n, -2n] })).toStrictEqual({
       views: "9007199254740993",

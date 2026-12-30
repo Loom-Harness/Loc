@@ -20,7 +20,12 @@ system FileLink {
         text: string
         attachment: File?
       }
-      valueObject Scan { page: int  file: File  at: datetime }
+      valueObject Scan {
+        page: int
+        file: File
+        at: datetime
+        invariant pageOfFile: page > 0 || file == null
+      }
       aggregate Dossier is tenantOwned, changeAudited, optimisticallyConcurrent has crud(updateOnly: true) {
         title: string
         cover: File?
