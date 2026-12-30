@@ -44,18 +44,13 @@ export function checkImmutableFields(model: Model, accept: ValidationAcceptor): 
     if (field?.access !== "immutable") continue;
     // An aggregate's copy of a capability's stamp and field: reported on the capability.
     if (stamp && !node.$cstNode && !field.$cstNode) continue;
-    const at = {
-      node,
-      property: "target",
-      code: "loom.assign-to-immutable",
-    } as const;
     const path = pathString(node.target);
     accept(
       "error",
       stamp
         ? diagMessage("loom.assign-to-immutable#stamp", { path, field: field.name })
         : diagMessage("loom.assign-to-immutable", { path, field: field.name }),
-      at,
+      { node, property: "target", code: "loom.assign-to-immutable" },
     );
   }
 }
