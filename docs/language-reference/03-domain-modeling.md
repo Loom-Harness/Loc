@@ -582,6 +582,26 @@ OpenApiSpex.schema(%{title: "Region", type: :string, enum: ["EU", "US", "UK"]})
 
 Member names are kept verbatim on every backend (`US` on the wire everywhere; the shared DDL stores the column as `TEXT`).
 
+A value that nothing can ever give a field is a warning, `loom.enum-value-never-set`: either an
+operation is missing or the value is left over.
+
+```ddd
+enum OrderStatus { Draft, Placed, Cancelled }
+aggregate Order is optimisticallyConcurrent {
+  customer: string
+  status: OrderStatus = Draft
+  create(customer: string) { customer := customer }
+  operation place() when status == Draft { status := Placed }
+}
+// loom.enum-value-never-set: No operation sets 'Order.status' to 'Cancelled', and callers cannot
+// write the field. Add the operation, or remove the value.
+```
+
+It fires only where every write to the field is a literal value. A field on the create input or on
+crud's `update`, one that a parameter or an `extern` body may write, one a macro wrote, and one of an
+aggregate in an inheritance stay silent. So does a value that a default, a seed row, a migration
+backfill, an emitted event or another field of the same enum uses.
+
 ### Bare values across two enums
 
 A bare value is resolved from the **site's** expected type — a field or parameter default, a `:=` target, or either side of a comparison. Two enums may therefore share a member name, and each use picks the enum its site asks for. Where no site supplies a type, Loom refuses rather than guessing: `loom.ambiguous-enum-value`. Write the value qualified, or rename one member.
@@ -1238,5 +1258,18 @@ public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 }
 ```
 ::: end
+
+A handler runs when something sends its record: a `route … send` of an api, or a `send` in a workflow,
+a reaction or another handler. `has routes(of: S)` routes the handlers `has handlers` wrote, never one
+you wrote beside them. One that nothing reaches is a warning, `loom.handler-unreachable`:
+
+```ddd
+api OrdersApi has routes(of: Sales)   // no route for `CloseOrder`
+// loom.handler-unreachable: commandHandler 'Orders.CloseOrder' can never run: no api routes
+// 'CloseOrder' and nothing sends it. Add 'route POST "…" send Orders.CloseOrder' to an api, or
+// remove the handler.
+```
+
+It leaves out a `published` record, which another project may send, and a context no deployable hosts.
 
 The multi-aggregate, long-running, and event-reacting forms are [`workflow`](13-workflows.md); the stateless cross-aggregate calculator is [`domainService`](23-domain-services-and-seeds.md).

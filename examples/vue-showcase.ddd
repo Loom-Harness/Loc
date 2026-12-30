@@ -70,7 +70,7 @@ system AcmeVue {
     subdomain Sales {
         context Orders has handlers {
 
-            enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+            enum OrderStatus { Draft, Confirmed }
 
             published event OrderConfirmed { order: Order id, at: datetime }
 

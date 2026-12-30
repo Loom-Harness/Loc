@@ -14,7 +14,6 @@ import {
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
-import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
@@ -161,13 +160,9 @@ export function renderOutbox(args: {
   const { durable, carriesOrigin, delivery, contexts, sys } = args;
   const queued = args.queued ?? new Set<string>();
   const received = args.received ?? [];
-  // The outbox row payload: the event, plus its origin under the reserved
-  // key when the deployable carries auth (ruling D1).  An event raised across
-  // tenants keeps the origin it was raised with (`crossOrgEmits`).
-  const crossOrg = carriesOrigin && sys !== undefined && systemHasCrossOrgEmits(sys);
-  const raised = crossOrg
-    ? `${ref(tsNamed(authModule("middleware"), "raisedOrigin"))}(event)`
-    : `${T.currentEventOrigin}()`;
+  // The outbox row payload: the event, plus the origin it was raised with under the
+  // reserved key when the deployable carries auth (ruling D1).
+  const raised = "raisedIn";
   // A tenant-less event carries no tenant: its relayed reaction runs tenant-less.
   const orgless =
     carriesOrigin && sys !== undefined
@@ -286,8 +281,8 @@ function emitOutboxDispatcher(): string[] {
     "        throw new Error(`${event.type} is recorded with the write that raises it, not dispatched`);",
     `      await inner.dispatch(event);`,
     `    },`,
-    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
-    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event)));`,
+    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown, origin: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
+    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event, origin)));`,
     `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
     `    },`,
     `  };`,
@@ -308,7 +303,7 @@ function emitDeliveryTable(
   /** The event as the outbox stores it. */
   stored: string,
   /** The expression reading a captured event's origin. */
-  originOf = `${T.currentEventOrigin}()`,
+  originOf: string,
   queued: ReadonlySet<string> = new Set(),
   /** `messageIdOf` is read beside the consumed events too (`emitReceived`). */
   receives = false,
@@ -370,14 +365,17 @@ function emitDeliveryTable(
   }
   out.push(`};`);
   out.push(``);
+  // Without a sign-in no row names an origin.
+  const given = carriesOrigin ? "given" : "_given";
   out.push(
     consumedRows.length > 0
-      ? `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, targets = DELIVERY_TARGETS, messageId: string = ${T.randomUUID}()) {`
-      : `function deliveryRowsOf(event: ${TT.Events}.DomainEvent) {`,
+      ? `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, ${given}: unknown, targets = DELIVERY_TARGETS, messageId: string = ${T.randomUUID}()) {`
+      : `function deliveryRowsOf(event: ${TT.Events}.DomainEvent, ${given}: unknown) {`,
   );
   if (consumedRows.length === 0) out.push(`  const messageId = ${T.randomUUID}();`);
   out.push(`  const type = STORED_AS[event.type]!;`);
   if (carriesOrigin) {
+    out.push(`  const raisedIn = given as ${TT.EventOrigin} | null;`);
     out.push(`  const origin = ${originOf};`);
     out.push(`  const payload = { ...${stored}, type, ${DELIVERY_ENVELOPE.originKey}: origin };`);
   } else {
@@ -407,8 +405,8 @@ function emitDeliveryTable(
       `/** A durably carried event off the broker: one row per local listener, under`,
       ` *  the envelope's message id the inbox claims, so each listener is retried and parked`,
       ` *  as a local one is.  False for an event with nothing to queue. */`,
-      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, envelope: { readonly id: string; readonly source: string }): Promise<boolean> {`,
-      `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageIdOf(envelope));`,
+      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, envelope: { readonly id: string; readonly source: string }, origin: unknown): Promise<boolean> {`,
+      `  const rows = deliveryRowsOf(event, origin, CONSUMED_TARGETS, messageIdOf(envelope));`,
       `  if (rows.length === 0) return false;`,
       `  await ${store("recordOutbox")}(db, rows);`,
       `  return true;`,
@@ -448,13 +446,12 @@ function emitReceived(
     ``,
     `/** Keeps \`envelope\` as it came off the channel \`address\`, for a version of this app`,
     ` *  that carries its type there: beside this one during a deploy, or after it. */`,
-    `export async function keepEnvelope(db: ${TT.Db}, address: string, envelope: ${envelope}): Promise<void> {`,
+    `export async function keepEnvelope(db: ${TT.Db}, address: string, envelope: ${envelope}${carriesOrigin ? ", origin: unknown" : ""}): Promise<void> {`,
     `  if (typeof envelope.type !== "string") throw new Error("an envelope without a type");`,
     `  const at = RECEIVED_AT[address];`,
     `  if (at === undefined) throw new Error(\`no outbox keeps what comes off \${address}\`);`,
     `  const said = envelope.type.slice(0, ${LONGEST_TYPE});`,
     `  const type = said.includes(".") ? said : \`\${at.context}.\${said}\`;`,
-    ...(carriesOrigin ? [`  const origin = ${T.currentEventOrigin}();`] : []),
     `  await ${store("recordOutbox")}(db, [`,
     `    {`,
     `      type,`,
@@ -464,7 +461,10 @@ function emitReceived(
     `      destination: at.destination,`,
     `      orderKey: null,`,
     ...(carriesOrigin
-      ? [`      ${RUNTIME_ROW_TENANT}: origin?.tenant ?? null,`, `      origin,`]
+      ? [
+          `      ${RUNTIME_ROW_TENANT}: (origin as ${TT.EventOrigin} | null)?.tenant ?? null,`,
+          `      origin,`,
+        ]
       : []),
     `    },`,
     `  ]);`,
@@ -474,7 +474,7 @@ function emitReceived(
       ? [
           `/** A kept envelope, now that this version carries its type: one row per listener, as if`,
           ` *  it had just come off the broker.  None where nothing here hears it. */`,
-          `async function takeReceived(work: ${work}, messageId: string, { address, envelope }: { address: string; envelope: ${envelope} }): Promise<void> {`,
+          `async function takeReceived(work: ${work}, messageId: string, { address, envelope }: { address: string; envelope: ${envelope} }${carriesOrigin ? ", origin: unknown" : ""}): Promise<void> {`,
           `  let event: ${TT.Events}.DomainEvent | null;`,
           `  try {`,
           `    event = ${ref(tsNamed(NODE_MODULES.channels, "eventOffChannel"))}(address, envelope);`,
@@ -482,7 +482,7 @@ function emitReceived(
           `    throw new UnreadableEvent(\`the \${envelope.type} that came off \${address} does not read\`, { cause: err });`,
           `  }`,
           `  if (event === null) return;`,
-          `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
+          `  const rows = deliveryRowsOf(event, ${carriesOrigin ? "origin" : "null"}, CONSUMED_TARGETS, messageId);`,
           `  await work.run((db) => ${store("recordOutbox")}(db, rows));`,
           `}`,
         ]
@@ -642,7 +642,7 @@ function emitRelay(
           `      await ${T.runAsEventOrigin}(origin, () =>`,
           ...(received === "takeReceived"
             ? [
-                `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2]),`,
+                `        payload.${DELIVERY_ENVELOPE.receivedKey} === undefined ? ${dispatched("payload")} : takeReceived(work, message.messageId, payload.${DELIVERY_ENVELOPE.receivedKey} as Parameters<typeof takeReceived>[2], origin),`,
               ]
             : [`        ${dispatched("payload")},`]),
           `      );`,

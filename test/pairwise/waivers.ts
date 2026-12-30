@@ -62,6 +62,11 @@ export function waiverFor(
   );
 }
 
+/** Whether a waiver names crossings of this backend and persistence adapter. */
+export function waiverReaches(w: Waiver, platform: string, persistence: string): boolean {
+  return matches(w.platform, platform) && matches(w.persistence, persistence);
+}
+
 export const GENERATION_WAIVERS: readonly Waiver[] = [
   // EMPTY, and that is the target state.  F1 (`shape: document` × `policy
   // { allow … }` — the `authz-filter` sentinel reaching the generic expression

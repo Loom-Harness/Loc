@@ -50,6 +50,7 @@ import { validateE2ECalls } from "./checks/e2e-call-checks.js";
 import { validateE2EUiCalls } from "./checks/e2e-ui-call-checks.js";
 import { validateElixirMatchStatements } from "./checks/elixir-match-stmt-checks.js";
 import { validateEntityPartParams } from "./checks/entity-part-param-checks.js";
+import { validateEnumValuesNeverSet } from "./checks/enum-value-never-set-checks.js";
 import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
@@ -58,6 +59,7 @@ import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
 import { validateHandlerUnionAnswer } from "./checks/handler-union-answer-checks.js";
+import { validateUnreachableHandlers } from "./checks/handler-unreachable-checks.js";
 import {
   validateHistoryReads,
   validateTrailReadable,
@@ -523,6 +525,8 @@ function validateLoomModelIn(
     // `crud`'s generic `update` mass-assigns, so the gate is bypassable
     // through `update`.  The remedy is a hand-written `create` and `update`.
     validateUpdateGateSuggestions(sys, diags);
+    // A hand-written handler no route and no `send` reaches (a warning).
+    validateUnreachableHandlers(sys, diags);
     // An operation called by another body of its row: a gate nothing could judge
     // there, and one the caller's `can` query does not answer.
     for (const mod of sys.subdomains) {
@@ -574,6 +578,8 @@ function validateLoomModelIn(
   // Per-context checks apply uniformly whether the context is
   // bundled in a system's modules or sits at the top level.
   validateEventKeys(loom, diags);
+  // An enum value nothing writes to an aggregate field callers cannot write.
+  validateEnumValuesNeverSet(loom, diags);
   const contexts = [...allContexts(loom)];
   for (const c of contexts) {
     validateQueryableWheres(c, diags);

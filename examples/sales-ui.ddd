@@ -18,7 +18,7 @@ system SalesAdminApp {
   subdomain Sales {
     context Sales has handlers {
 
-      enum OrderStatus { Draft, Confirmed, Shipped, Cancelled }
+      enum OrderStatus { Draft, Confirmed, Cancelled }
 
       event OrderConfirmed { order: Order id, at: datetime }
 

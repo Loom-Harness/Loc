@@ -120,6 +120,13 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
+  "loom.handler-unreachable": (p: {
+    form: unknown;
+    handler: unknown;
+    record: unknown;
+    route: unknown;
+  }) =>
+    `${p.form} '${p.handler}' can never run: no api routes '${p.record}' and nothing sends it. Add '${p.route}' to an api, or remove the handler.`,
   "loom.handler-one-record": (p: {
     kind: unknown;
     name: unknown;

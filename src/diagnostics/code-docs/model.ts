@@ -18,6 +18,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.provenanced-part-field": "20-observability-provenance.md#provenanced-fields",
   "loom.update-gate-suggestion": "03-domain-modeling.md#protected-and-stamped--who-changes-a-field",
   "loom.valueobject-no-required-field": "../migrations.md#how-ir-maps-to-tables",
+  "loom.enum-value-never-set": "03-domain-modeling.md#enum",
   "loom.crud-hard-delete":
     "../scaffold-macros.md#crud-delete-under-softdeletable--loomcrud-hard-delete",
   "loom.id-target-not-identity": "04-type-system.md#x-id--cross-aggregate-references",

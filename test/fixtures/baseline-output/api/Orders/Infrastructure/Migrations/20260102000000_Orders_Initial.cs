@@ -28,7 +28,7 @@ CREATE TABLE ""orders"".""orders"" (
   ""placed_at"" TIMESTAMP WITH TIME ZONE NOT NULL,
   ""row_version"" INTEGER NOT NULL DEFAULT 1,
   PRIMARY KEY (""id""),
-  CONSTRAINT ""orders_status_enum"" CHECK (""status"" IN ('Draft', 'Confirmed', 'Shipped', 'Cancelled'))
+  CONSTRAINT ""orders_status_enum"" CHECK (""status"" IN ('Draft', 'Confirmed'))
 );
 
 CREATE SCHEMA IF NOT EXISTS ""orders"";
