@@ -177,7 +177,7 @@ The emitted repository methods keep their own names (`getById`, `findById`, `fin
 
 #### The built-in `DeadLetter`
 
-`DeadLetter` is a built-in aggregate of a context that declares a durable channel (`retention: log` or `work`): one row per delivery the relay gave up on. It has no source in the model, so `unfold` does not apply to it. A handler reads it like any aggregate (`DeadLetter.all()`), `routes(of:)` writes its list, get, `retry` and `discard` routes, and it is refused (403) until a `policy` line gates it, whatever the system's `enforcement:`:
+`DeadLetter` is a built-in aggregate of a context that declares a durable channel (`retention: log` or `work`), or that has a listener and a `policy` line on it: one row per delivery the relay gave up on, of an event of the context or to a listener of it ([channels](../channels.md#outbox-retention-and-dead-letters)). It has no source in the model, so `unfold` does not apply to it. A handler reads it like any aggregate (`DeadLetter.all()`), `routes(of:)` writes its list, get, `retry` and `discard` routes, and it is refused (403) until a `policy` line gates it, whatever the system's `enforcement:`:
 
 ```ddd
 policy {

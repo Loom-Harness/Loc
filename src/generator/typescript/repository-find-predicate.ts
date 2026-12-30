@@ -14,6 +14,7 @@
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
+import { letterRows } from "../../ir/plan/letter-events.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
@@ -37,7 +38,6 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
-import { eventKey } from "../../ir/util/event-key.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
@@ -966,15 +966,17 @@ function isRuntimeTableBuiltin(agg: { name: string; builtin?: true }): boolean {
 }
 
 /** A built-in's rows within the runtime table it reads: the rows its
- *  descriptor marks present, of an event `ctx` declares — the scope every read
- *  and every write of it takes, as a TPH concrete's `kind` scope is. */
+ *  descriptor marks present, that are letters of `ctx` (`letterRows`) — the scope every
+ *  read and every write of it takes, as a TPH concrete's `kind` scope is. */
 function builtinRowsScope(
   b: NonNullable<ReturnType<typeof runtimeTableStore>>,
   ctx: BoundedContextIR,
   tableName: string,
 ): string {
-  const events = JSON.stringify(ctx.events.map((e) => eventKey(ctx.name, e.name)));
-  return `${T.and}(${drizzleOp("isNotNull")}(${T.schema}.${tableName}.${b.presentWhen}), ${drizzleOp("inArray")}(${T.schema}.${tableName}.${b.eventField}, ${events}))`;
+  const letters = letterRows(ctx.name);
+  const like = (field: string, pattern: string): string =>
+    `${drizzleOp("like")}(${T.schema}.${tableName}.${field}, ${JSON.stringify(pattern)})`;
+  return `${T.and}(${drizzleOp("isNotNull")}(${T.schema}.${tableName}.${b.presentWhen}), ${drizzleOp("or")}(${like(b.eventField, letters.type)}, ${like(b.listenerField, letters.destination)}))`;
 }
 
 // ---------------------------------------------------------------------------

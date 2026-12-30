@@ -5,7 +5,6 @@
 // `test/behavioral/dead-letters.mjs`.
 
 import { describe, expect, it } from "vitest";
-import { DELIVERY_ENVELOPE } from "../../src/ir/plan/delivery.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { DEAD_LETTER_AGGREGATE } from "../../src/util/builtin-aggregates.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -144,8 +143,8 @@ describe("built-in aggregates", () => {
     }
   });
 
-  it("hides the delivery row's origin key from the payload", () => {
+  it("reads the payload as a stored event, which shows its declared fields only", () => {
     const payload = DEAD_LETTER_AGGREGATE.fields.find((f) => f.name === "payload");
-    expect(payload?.hiddenKeys).toEqual([DELIVERY_ENVELOPE.originKey]);
+    expect(payload?.storedEvent).toBe(true);
   });
 });

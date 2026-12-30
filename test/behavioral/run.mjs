@@ -47,6 +47,7 @@ import {
 import { optInTestReset } from "./proc.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runBrokerDeadLetterChecks } from "./broker-dead-letter.mjs";
+import { runForeignDeadLetterChecks } from "./foreign-dead-letter.mjs";
 import { runBrowserBackplaneChecks } from "./browser-backplane.mjs";
 import { runRealtimeGateChecks } from "./realtime-gate.mjs";
 import { runRealtimeOrgChecks } from "./realtime-org.mjs";
@@ -1197,6 +1198,18 @@ if (runsCheck("browser-backplane")) {
 if (runsCheck("broker-dead-letter")) {
   process.stdout.write("\n▶ broker-dead-letter\n");
   const checks = await runBrokerDeadLetterChecks();
+  for (const c of checks) {
+    process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
+    if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);
+  }
+  if (checks.length === 0 || checks.some((c) => !c.ok)) deliveryFailed = 1;
+}
+
+// The same where another service hosts the event and the listener's declares no channel
+// (foreign-dead-letter.mjs).
+if (runsCheck("foreign-dead-letter")) {
+  process.stdout.write("\n▶ foreign-dead-letter\n");
+  const checks = await runForeignDeadLetterChecks();
   for (const c of checks) {
     process.stdout.write(`  ${c.ok ? "✓" : "✗"} ${c.name}\n`);
     if (!c.ok) process.stdout.write(`      ${JSON.stringify(c.detail)}\n`);

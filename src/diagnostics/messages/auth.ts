@@ -461,6 +461,8 @@ export const messages = {
     `policy in context '${p.name}': \`${p.verb} ${p.aggregate} requires …\` names ` +
     `'${p.aggregate}', which is not an aggregate in this context.  A ${p.verb} gate covers the ` +
     `${p.verb}s of an aggregate declared in the same context.`,
+  "loom.policy-unknown-aggregate#nothing-parks": (p: { name: unknown; verb: unknown }) =>
+    `policy in context '${p.name}': \`${p.verb} DeadLetter requires …\` gates nothing, because no delivery of '${p.name}' can become a dead letter: every event its listeners hear comes on 'ephemeral' channels only, which are not retried.  Carry one of them on a 'retention: work' channel, or remove the line.`,
   "loom.policy-unknown-aggregate#write": (p: {
     name: unknown;
     source: unknown;

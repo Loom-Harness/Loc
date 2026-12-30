@@ -1,0 +1,215 @@
+// A listener of another service's event, on the generated code of `billing` in
+// `foreign-dead-letter.ddd`: `billing` declares no channel, and the event's context is
+// not in it.  The in-memory transport stands in for the broker, and the checks publish
+// the envelopes that `shop` would.
+//
+//   parks     the refused delivery is a dead letter of the listener's own context
+//   payload   it shows the event's declared fields, each under its mask, and nothing the
+//             runtime keeps beside them
+//   undeclared  a letter of an event, or with a field, that this version does not declare
+//             is listed, and shows neither
+//   retry     it applies once
+//   foreign id  an envelope whose id is no uuid runs its listener once, sent twice; two
+//             senders may use one id
+//
+//   node foreign-dead-letter.mjs [--mikroorm]     (from test/behavioral, after `npm ci`;
+//                                                 `--mikroorm` with DATABASE_URL set)
+//
+// `run.mjs` and `run-mikroorm.mjs` run it after the corpus.
+
+import { startMockIssuer } from "./oidc-mock.mjs";
+import { build } from "esbuild";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetDatabase } from "./cases.mjs";
+import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const REPO = resolve(HERE, "..", "..");
+const J = JSON.stringify;
+const ADDRESS = "foreign_dead_letter.Orders.Lifecycle";
+
+/** How each adapter opens the database, as source of the bundled entry. */
+const DRIZZLE = (dir) => ({
+  imports: `
+${MIGRATOR_IMPORT}
+import { drizzle } from "drizzle-orm/pglite";
+import { PGlite } from "@electric-sql/pglite";
+import * as schema from ${J(join(dir, "host/schema.ts"))};`,
+  open: `
+  const pglite = new PGlite();
+  const db = drizzle(pglite, { schema });
+  const q = async (sql) => (await pglite.query(sql)).rows;
+  const close = () => pglite.close();
+  ${applyMigrationsStmt(dir)}`,
+});
+const MIKROORM = (dir) => ({
+  imports: `
+import { MikroORM } from "@mikro-orm/postgresql";
+import config from ${J(join(dir, "mikro-orm.config.ts"))};
+import { migrate } from ${J(join(dir, "platform/migrate.ts"))};`,
+  open: `
+  const orm = await MikroORM.init(config);
+  const db = orm.em;
+  const q = async (sql) => db.getConnection().execute(sql);
+  const close = () => orm.close(true);
+  await migrate(db, { migrationsFolder: ${J(join(dir, "migrations"))} });`,
+});
+
+function appSource(deplDir, adapter) {
+  return `
+${adapter.imports}
+import { bearer } from ${J(join(REPO, "test/support/bearer.mjs"))};
+import { bootApp } from ${J(join(deplDir, "host/boot.ts"))};
+import { createInProcessTransport } from ${J(join(deplDir, "host/channels.ts"))};
+
+export const authorization = (id) => bearer({ id });
+
+export async function boot() {
+  ${adapter.open}
+  const broker = createInProcessTransport();
+  return { ...(await bootApp(db, { channelTransport: () => broker })), broker, q, close };
+}
+`;
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function run(mod) {
+  const checks = [];
+  const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
+  let booted;
+  try {
+    booted = await mod.boot();
+    const call = async (method, path, body, who = "ann") => {
+      const r = await booted.app.fetch(
+        new Request("http://x" + path, {
+          method,
+          headers: { "content-type": "application/json", authorization: mod.authorization(who) },
+          body: body === undefined ? undefined : JSON.stringify(body),
+        }),
+      );
+      const t = await r.text();
+      if (r.status >= 300) throw new Error(`${method} ${path} -> ${r.status} ${t}`);
+      return t ? JSON.parse(t) : null;
+    };
+    const until = async (probe, ms = 15_000) => {
+      const end = Date.now() + ms;
+      let value = await probe();
+      while (!value && Date.now() < end) {
+        await sleep(200);
+        value = await probe();
+      }
+      return value;
+    };
+    const publish = (id, order, source = "/foreigndeadletter/Orders") =>
+      booted.broker.publish(ADDRESS, {
+        specversion: "1.0",
+        id,
+        type: "Orders.OrderPlaced",
+        source,
+        time: new Date().toISOString(),
+        datacontenttype: "application/json",
+        channel: ADDRESS,
+        data: { order, note: "n", margin: 7 },
+      });
+    const letters = (who) => call("GET", "/api/dead_letters/billing", undefined, who);
+    const invoicesOf = async (order) =>
+      (await call("GET", "/api/invoices?pageSize=100")).items.filter((i) => i.order === order).length;
+
+    const gate = await call("POST", "/api/gates", {});
+    const first = randomUUID();
+    await publish(randomUUID(), first);
+    const parked = await until(async () => {
+      const list = await letters();
+      return list.total > 0 ? list.items : undefined;
+    });
+    check(
+      "parks: the refused delivery of another service's event is a letter of the listener's context",
+      parked?.length === 1 && parked[0].type === "Orders.OrderPlaced" && parked[0].destination.startsWith("Billing/create/Bill."),
+      parked,
+    );
+    check(
+      "payload: a caller the mask refuses sees the event without the masked value, and no key of the runtime",
+      J(Object.entries(parked?.[0].payload ?? {}).sort()) === J([["margin", null], ["note", "n"], ["order", first], ["type", "Orders.OrderPlaced"]]),
+      parked?.[0].payload,
+    );
+    check("payload: a caller the mask admits sees the value", (await letters("bob")).items[0]?.payload.margin === 7, {});
+    const stored = async (type, destination, payload) =>
+      booted.q(`insert into billing.__outbox (id, occurred_at, type, payload, attempts, dead_at, message_id, kind, destination) values ('${randomUUID()}', now(), '${type}', '${J({ ...payload, type })}', 12, now(), '${randomUUID()}', 'listener', '${destination}')`);
+    await stored("Orders.OrderGone", "Billing/on/Old.Orders.OrderGone", { pin: "1234" });
+    await stored("Orders.OrderPlaced", "Billing/create/Bill.Orders.OrderPlaced", { note: "older", pin: "1234" });
+    await stored("Orders.OrderPlaced", "Shipping/create/Send.Orders.OrderPlaced", { note: "elsewhere" });
+    const shown = (await letters("bob")).items.filter((l) => l.id !== parked?.[0].id).map((l) => J(l.payload)).sort();
+    check(
+      "undeclared: the letters are listed without what this version does not declare, and another listener's is not",
+      J(shown) === J([J({ type: "Orders.OrderGone" }), J({ type: "Orders.OrderPlaced", note: "older" })].sort()),
+      shown,
+    );
+    await booted.q("delete from billing.__outbox where attempts = 12");
+    await call("POST", `/api/gates/${gate.id}/flip`);
+    if (parked) await call("POST", `/api/dead_letters/billing/${parked[0].id}/retry`);
+    await until(async () => (await invoicesOf(first)) > 0);
+    check("retry: once its cause is gone it applies once", (await invoicesOf(first)) === 1 && (await letters()).total === 0, {});
+
+    const [second, third] = [randomUUID(), randomUUID()];
+    await publish("order-1", second);
+    await publish("order-1", second);
+    await publish("order-1", third, "/another/sender");
+    await until(async () => (await invoicesOf(second)) > 0 && (await invoicesOf(third)) > 0);
+    await sleep(1500);
+    check("foreign id: an envelope whose id is no uuid runs its listener once, sent twice", (await invoicesOf(second)) === 1, await invoicesOf(second));
+    check("foreign id: the same id from another sender is another event", (await invoicesOf(third)) === 1, await invoicesOf(third));
+  } catch (err) {
+    check("harness", false, err instanceof Error ? err.stack : String(err));
+  } finally {
+    await booted?.stop().catch(() => undefined);
+    await booted?.close().catch(() => undefined);
+  }
+  return checks;
+}
+
+/** Generate the model, bundle the entry, run the checks; returns the checks. */
+async function runChecks(mikroorm) {
+  await startMockIssuer();
+  const genDir = mkdtempSync(join(tmpdir(), "loom-foreign-dead-letter-"));
+  const workDir = join(HERE, ".work", mikroorm ? "foreign-dead-letter-mikroorm" : "foreign-dead-letter");
+  mkdirSync(workDir, { recursive: true });
+  try {
+    const model = join(genDir, "system.ddd");
+    const text = readFileSync(join(HERE, "foreign-dead-letter.ddd"), "utf8");
+    writeFileSync(model, mikroorm ? text.replaceAll("platform: node", "platform: node { persistence: mikroorm }") : text);
+    execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", model, "-o", genDir], { stdio: "pipe" });
+    const entry = join(workDir, "app.mts");
+    writeFileSync(entry, appSource(join(genDir, "billing"), (mikroorm ? MIKROORM : DRIZZLE)(join(genDir, "billing"))));
+    process.env.LOG_LEVEL ??= "silent";
+    const bundle = join(workDir, `app-${Date.now()}.mjs`);
+    await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
+    return await run(await import(pathToFileURL(bundle).href));
+  } finally {
+    rmSync(genDir, { recursive: true, force: true });
+  }
+}
+
+export const runForeignDeadLetterChecks = () => runChecks(false);
+
+/** The same checks on `persistence: mikroorm`, over the real Postgres at `databaseUrl`. */
+export async function runForeignDeadLetterChecksOnMikroorm({ databaseUrl }) {
+  await resetDatabase(databaseUrl);
+  process.env.DATABASE_URL = databaseUrl;
+  return runChecks(true);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const checks = process.argv.includes("--mikroorm")
+    ? await runForeignDeadLetterChecksOnMikroorm({ databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app" })
+    : await runForeignDeadLetterChecks();
+  for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
+  const failed = checks.filter((c) => !c.ok).length;
+  console.log(`${checks.length - failed}/${checks.length} foreign-dead-letter checks passed`);
+  process.exit(failed === 0 && checks.length > 0 ? 0 : 1);
+}

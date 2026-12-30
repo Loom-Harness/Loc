@@ -89,7 +89,7 @@ function consumeLines(o: {
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(${delivered});${
         o.streamsQueued
           ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
           : ""
@@ -1331,7 +1331,9 @@ export function renderChannelsModule(
       queues
         ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
         : null,
-      queues ? "  queue?: (event: DomainEvent, id: string) => Promise<boolean>," : null,
+      queues
+        ? "  queue?: (event: DomainEvent, envelope: EventEnvelope) => Promise<boolean>,"
+        : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",

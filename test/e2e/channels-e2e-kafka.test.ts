@@ -93,6 +93,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
+          precondition p.at < now() + days(1)
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
@@ -367,6 +368,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),
+    outbox: CONSUMER_TABLES.ref("outbox"),
     broker: "kafka",
     container: () => (dlqProbe ? "loom-channels-kf-kafka" : undefined),
     address: ADDRESS,

@@ -70,6 +70,7 @@ import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
 import { callerStatements, walkStmtsRunAsDeep } from "../util/run-as.js";
 import { classifyTenantStance, type TenantStance } from "../util/tenant-stance.js";
+import { declaredEvent } from "../util/view-names.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../util/walk.js";
 import { commandStarts, workflowRunPath } from "../util/workflow-command-route.js";
 import { admitsAnonymous } from "./anonymous-gates.js";
@@ -98,6 +99,7 @@ import {
   projectionLadder,
   routedGates,
 } from "./gate-ladder.js";
+import { letterEvents } from "./letter-events.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
 import { mountedOperations } from "./repo-polymorphic.js";
@@ -748,7 +750,7 @@ export function entrySurface(args: EntrySurfaceArgs): EntrySurface {
   const tenancyOn = !!sys.tenancy;
   const callerTenant: EntryTenancy = tenancyOn ? "callerTenant" : "none";
   const plan = channelPlan(contexts, { deployable: d, sys });
-  const parked = plan.outboxEvents;
+  const parked = new Set([...plan.outboxEvents, ...plan.queuedFromBroker]);
   const entries: Entry[] = [];
   const http = (
     kind: EntryKind,
@@ -1302,11 +1304,11 @@ function operationEntryLadder(
   }
 }
 
-/** The events whose stored wire a dead letter of `ctx` can hold: those `ctx`
- *  declares that the deployable's outbox delivers. */
+/** The events whose stored wire a dead letter of `ctx` can hold: those its
+ *  letters are of (`letterEvents`) that the deployable's outbox delivers. */
 function deadLetterPoints(ctx: BoundedContextIR, parked: ReadonlySet<string>): MaskPoint[] {
-  return ctx.events
-    .filter((e) => parked.has(e.name))
+  return letterEvents(ctx)
+    .filter((e) => parked.has(e.name) || parked.has(declaredEvent(e.name)))
     .map((e) => ({ kind: "deadLetter", context: ctx.name, event: e.name }));
 }
 

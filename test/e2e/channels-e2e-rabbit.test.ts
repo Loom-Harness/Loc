@@ -107,6 +107,7 @@ system Acme {
       workflow Fulfil {
         orderId: Orders.Order id
         create(p: Orders.OrderPlaced) by p.order {
+          precondition p.at < now() + days(1)
           send CreateShipment { orderRef: p.order, status: "Pending" }
         }
       }
@@ -392,6 +393,7 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
 
   redeliveryWitness({
     inbox: CONSUMER_TABLES.ref("inbox"),
+    outbox: CONSUMER_TABLES.ref("outbox"),
     container: () => (dlqProbe ? MQ_NAME : undefined),
     address: ADDRESS,
     consumer: () => `http://localhost:${REPLICA_PORTS[0]}`,

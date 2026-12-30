@@ -1643,9 +1643,7 @@ export function generateTypeScriptForContexts(
       ...listenerRows(chPlan, contexts, system.sys, ev),
     ]);
   }
-  // Some hosted event is durable (a hosted channel carries it, or a listener
-  // consumes it): the deployable maps the outbox table.
-  const durableEvents = chPlan.hostedDurable.size > 0;
+  const durableEvents = chPlan.mapsOutbox;
   const shapeOfStored = (agg: import("../../../ir/types/loom-ir.js").EnrichedAggregateIR) =>
     effectiveSavingShape(agg, resolveDataSource(agg));
   if (usingMikro) {
@@ -4268,7 +4266,7 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, id) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, id)`
+          ? `, (event, envelope) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, envelope)`
           : ""
       });\n`
     : ""

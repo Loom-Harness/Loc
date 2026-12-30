@@ -36,6 +36,11 @@ export interface RedeliveryWitnessOptions {
   /** The consumer's inbox table as SQL names it: its deployable's
    *  `systemTablesOf(...).ref("inbox")`.  The frozen spelling when omitted. */
   inbox?: string;
+  /** The consumer's outbox table, on a target that queues what it takes off a broker in
+   *  an outbox of its own (node).  The app then retries and parks a delivery itself, and
+   *  the broker's retry and dead-letter queue stay out of it.  The leg's `Fulfil` refuses
+   *  an event dated after tomorrow. */
+  outbox?: string;
 }
 
 /** A frozen backend's inbox: unqualified, in `public`. */
@@ -59,7 +64,12 @@ function psql(container: string, sql: string): string {
   }).trim();
 }
 
-function envelope(address: string, id: string, order: string = randomUUID()): string {
+function envelope(
+  address: string,
+  id: string,
+  order: string = randomUUID(),
+  at: Date = new Date(),
+): string {
   return JSON.stringify({
     specversion: "1.0",
     id,
@@ -68,7 +78,7 @@ function envelope(address: string, id: string, order: string = randomUUID()): st
     time: new Date().toISOString(),
     datacontenttype: "application/json",
     channel: address,
-    data: { order, at: new Date().toISOString() },
+    data: { order, at: at.toISOString() },
   });
 }
 
@@ -346,8 +356,8 @@ create trigger loom_witness_crash before insert or update on ${table}
     const copy = { key: order, body: envelope(address, id, order) };
     try {
       broker.publish(container, address, [copy]);
-      if (broker === kafka) {
-        // A kafka consumer parks a failed record and moves on, so the
+      if (broker === kafka && opts.outbox === undefined) {
+        // A frozen backend's kafka consumer parks a failed record and moves on, so the
         // redelivery is the same envelope id published again once the
         // failure has happened — the outbox relay's re-publish of its row.
         const deadline = Date.now() + 60_000;
@@ -362,7 +372,8 @@ create trigger loom_witness_crash before insert or update on ${table}
         }
         broker.publish(container, address, [copy]);
       }
-      // On rabbitmq the broker's retry redelivers the same envelope id.
+      // On rabbitmq the broker's retry redelivers the same envelope id; on node the app
+      // tries its own row again.
       await settle(broker, container, address, base, before + 1);
       expect(await shipments(base)).toBe(before + 1);
       // The failure really happened: the trigger ran for both attempts.
@@ -389,6 +400,52 @@ drop sequence if exists loom_witness_crash;`,
       );
     }
   }, 150_000);
+
+  it.skipIf(opts.outbox === undefined)(
+    "parks a delivery its listener refuses in the app, not in the broker",
+    async () => {
+      const container = opts.container();
+      if (!container) return;
+      const pg = opts.postgres();
+      const base = opts.consumer();
+      const before = await shipments(base);
+      const order = randomUUID();
+      const late = new Date(Date.now() + 30 * 86_400_000);
+      broker.publish(container, address, [
+        { key: order, body: envelope(address, randomUUID(), order, late) },
+      ]);
+      const parked = () =>
+        psql(
+          pg,
+          `select type || ' ' || destination || ' ' || attempts from ${opts.outbox} where dead_at is not null and payload->>'order' = '${order}'`,
+        );
+      const deadline = Date.now() + 30_000;
+      while (Date.now() < deadline && parked() === "") await new Promise((r) => setTimeout(r, 500));
+      expect(parked()).toBe(`${placed} Shipping/create/Fulfil.${placed} 1`);
+      expect(broker.drained(container, address)).toBe(true);
+      expect(await shipments(base)).toBe(before);
+    },
+    60_000,
+  );
+
+  it.skipIf(opts.outbox === undefined)(
+    "runs an envelope whose id is no uuid, once",
+    async () => {
+      const container = opts.container();
+      if (!container) return;
+      const base = opts.consumer();
+      const before = await shipments(base);
+      const order = randomUUID();
+      const body = envelope(address, "order-1", order);
+      broker.publish(container, address, [
+        { key: order, body },
+        { key: order, body },
+      ]);
+      await settle(broker, container, address, base, before + 1);
+      expect(await shipments(base)).toBe(before + 1);
+    },
+    90_000,
+  );
 
   it("purges inbox claims past the retention window at start, and keeps live ones", async () => {
     const pg = opts.postgres();

@@ -5,9 +5,11 @@
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { builtinAggregate } from "../../../util/builtin-aggregates.js";
+import { DEAD_LETTER } from "../../../util/builtin-type-names.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { verbsForKind } from "../../../util/resource-verbs.js";
 import { liveHostedContexts } from "../../enrich/builtin-hosting.js";
+import { contextHasOutbox } from "../../plan/channel-plan.js";
 import { isMoneyType } from "../../plan/money-ops.js";
 import type {
   AggregateIR,
@@ -19,6 +21,7 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { loweredAggregate, loweredProjectionQuery, loweredWorkflow } from "../../types/lowered.js";
+import { contextView } from "../../util/tenancy-view.js";
 import { TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -604,6 +607,24 @@ export function validatePolicyReadGates(
           name: ctx.name,
           verb,
           aggregate: rule.aggregate,
+        }),
+        source,
+        origin: rule.origin ?? ctx.origin,
+      });
+      continue;
+    }
+    if (
+      rule.aggregate === DEAD_LETTER &&
+      sys !== undefined &&
+      !droppedBuiltin &&
+      !contextHasOutbox(ctx, contextView(sys, ctx.name))
+    ) {
+      diags.push({
+        severity: "error",
+        code: "loom.policy-unknown-aggregate",
+        message: diagMessage("loom.policy-unknown-aggregate#nothing-parks", {
+          name: ctx.name,
+          verb,
         }),
         source,
         origin: rule.origin ?? ctx.origin,

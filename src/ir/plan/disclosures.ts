@@ -51,6 +51,7 @@ import { auditRowTenant } from "./audit-snapshot.js";
 import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
+import { letterEvents } from "./letter-events.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
@@ -645,7 +646,7 @@ function servedAt(point: MaskPoint, contexts: readonly BoundedContextIR[]): Serv
     case "eventFrame":
       return [];
     case "deadLetter": {
-      const event = ctx.events.find((e) => e.name === point.event);
+      const event = letterEvents(ctx).find((e) => e.name === point.event);
       const shape = { kind: "aggregate", name: DEAD_LETTER } as const;
       return [{ context: ctx.name, shape, fields: event ? eventDisclosures(event, ctx) : [] }];
     }
@@ -672,7 +673,7 @@ export const recordedRow = (agg: AggregateIR, ctx: BoundedContextIR): RecordedRo
     ? recorded({ kind: "aggregate", name: agg.name }, carriedByRow(agg, ctx), ctx)
     : recordedFields(
         { kind: "aggregate", name: agg.name },
-        ctx.events.flatMap((e) => eventDisclosures(e, ctx)),
+        letterEvents(ctx).flatMap((e) => eventDisclosures(e, ctx)),
         ctx,
       );
 

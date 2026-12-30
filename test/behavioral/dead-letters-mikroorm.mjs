@@ -61,7 +61,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       return { gate, order, id };
     };
     const first = await park();
-    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
+    await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Elsewhere.OtherEvent', '{}', 5, '00000000-0000-4000-8000-0000000000a1', now())");
     await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dispatched_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 1, '00000000-0000-4000-8000-0000000000a1', now())");
 
     const [{ id: loose }] = await q("insert into d.__outbox (id, occurred_at, type, payload, attempts, tenant_id, dead_at) values (gen_random_uuid(), now(), 'Orders.OrderPlaced', '{}', 5, null, now()) returning id");
@@ -72,7 +72,7 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       list.status === 200 && letter?.id === first.id && letter.type === "Orders.OrderPlaced" && letter.destination === "Orders/create/Fulfil.Orders.OrderPlaced" &&
         letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
-    check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
+    check("scope: another context's parked row and a delivered row are not listed", list.body?.total === 1, list);
     const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);
     check("masks: the payload's masked field reaches only a caller its predicate admits",
       letter?.payload?.note === null && byId.status === 200 && byId.body.payload?.note === "confidential", { letter, byId });

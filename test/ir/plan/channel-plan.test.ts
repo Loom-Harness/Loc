@@ -114,14 +114,16 @@ describe("channelPlan", () => {
     expect(producer.foreignChannels).toEqual([]);
   });
 
-  it("a consumer of a foreign durable channel dedupes it but owns no outbox", async () => {
+  it("a consumer of a foreign durable channel queues it in an outbox of its own", async () => {
     const { consumer } = await plans();
     expect(consumer.foreignChannels.map((c) => [c.name, c.delivery, c.retention])).toEqual([
       ["Lifecycle", "queue", "work"],
     ]);
     expect([...consumer.foreignDurable]).toEqual(["OrderPlaced"]);
     expect(consumer.hostedDurable.size).toBe(0);
-    expect(consumer.hasOutbox).toBe(false);
+    expect([...consumer.queuedFromBroker]).toEqual(["OrderPlaced"]);
+    expect(consumer.outboxEvents.size).toBe(0);
+    expect([consumer.hasOutbox, consumer.mapsOutbox]).toEqual([true, true]);
     expect(consumer.consumesFromBroker).toBe(true);
     expect([...consumer.brokerConsumedEvents]).toEqual(["OrderPlaced"]);
     expect([...consumer.dedupedEvents]).toEqual(["OrderPlaced"]);

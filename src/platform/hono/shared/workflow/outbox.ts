@@ -303,6 +303,7 @@ function emitDeliveryTable(
     }
     out.push(`};`);
   };
+  if (consumedRows.length > 0) out.push(...messageIdOf());
   out.push(`/** The rows each durable event writes, one per listener or channel. */`);
   table("DELIVERY_TARGETS", raisedRows);
   if (consumedRows.length > 0) {
@@ -369,10 +370,10 @@ function emitDeliveryTable(
     out.push(
       ``,
       `/** A durably carried event off the broker: one row per local listener, under`,
-      ` *  the envelope id the inbox claims, so each listener is retried and parked as`,
-      ` *  a local one is.  False for an event with nothing to queue. */`,
-      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, messageId: string): Promise<boolean> {`,
-      `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
+      ` *  the envelope's message id the inbox claims, so each listener is retried and parked`,
+      ` *  as a local one is.  False for an event with nothing to queue. */`,
+      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, envelope: { readonly id: string; readonly source: string }): Promise<boolean> {`,
+      `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageIdOf(envelope));`,
       `  if (rows.length === 0) return false;`,
       `  await ${store("recordOutbox")}(db, rows);`,
       `  return true;`,
@@ -380,6 +381,25 @@ function emitDeliveryTable(
     );
   }
   return out;
+}
+
+/** `messageIdOf(envelope)`: what a row of a consumed event keeps as its message id, a
+ *  uuid.  CloudEvents lets a sender choose any text, unique among its own events, so
+ *  another id becomes the uuid its text and its sender always give: a redelivery is
+ *  recognised, and two senders' `1` are two events. */
+function messageIdOf(): string[] {
+  return [
+    `/** The envelope's id where that is a uuid, else the one its sender and id always give.`,
+    ` *  Without an id nothing can recognise a second delivery, so it is a new event. */`,
+    `function messageIdOf({ id, source }: { readonly id: string; readonly source: string }): string {`,
+    `  if (!id) return ${T.randomUUID}();`,
+    `  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) return id;`,
+    `  const hex = ${ref(tsNamed("node:crypto", "createHash"))}("sha256").update(JSON.stringify([source, id])).digest("hex");`,
+    // Version 8: an id of the sender's own making.
+    "  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20, 32)}`;",
+    `}`,
+    ``,
+  ];
 }
 
 /** A listener's order key as a function of the raised event. */

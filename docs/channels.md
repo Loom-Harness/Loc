@@ -178,7 +178,9 @@ The plan also decides:
 - **Consumer.** A deployable runs a broker consumer when it wires a binding and
   a hosted reactor, event-triggered `create` or projection fold consumes an
   event that binding carries.
-- **Outbox tier.** A deployable runs outbox capture and the relay when it
+- **Outbox tier.** On node a deployable runs the outbox and the relay when one of its
+  listeners hears an event off a `retention: log | work` channel, also when it hosts
+  no durable event itself. Otherwise a deployable runs outbox capture and the relay when it
   hosts a durable event (a durable channel carries it, or on node a hosted
   listener consumes it and not only `ephemeral` channels carry it) and either consumes events in-process (a reactor,
   event-triggered `create` or projection fold in any hosted context) or a wired
@@ -190,13 +192,18 @@ The plan also decides:
   a `retention: log | work` channel is not handed to its listeners by the broker
   consumer. The consumer writes one outbox row per local listener, under the
   envelope id, and the relay delivers each: retried with backoff, parked as a dead
-  letter the app lists and can retry. It needs the deployable's outbox tier. An
-  event on `ephemeral` channels only stays at most once.
+  letter the app lists and can retry. So every listener has one retry policy on
+  every broker; the broker's own dead-letter queue holds only messages the app could not
+  take at all. An event on `ephemeral` channels only stays at most once.
 
 ```ts
 // host/channels.ts
-if (!(await queue?.(event, envelope.id))) await dispatcher.dispatch(event);
+if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);
 ```
+
+  The envelope's `id` may be any text. One that is no uuid is kept as the uuid that the
+  envelope's `source` and `id` always give, so a second delivery is recognised, and two
+  senders may each use `1`. An envelope without an id is a new event every time.
 
 - **Dedupe.** Every in-process consumer of a durably delivered event (on node,
   every in-process consumer of an event no broker carries and not only
@@ -470,7 +477,8 @@ the poll and the claim are the per-event ones, and node's own numbers are those
   one statement. Dead rows have no `dispatched_at`, so retention never touches
   them.
 
-On `platform: node` a context's parked rows are its dead letters: the built-in
+On `platform: node` a context's dead letters are the parked deliveries of its own events
+and those its own listeners were owed, whichever context declares the event: the built-in
 aggregate `DeadLetter` ([stdlib reference](stdlib.md#built-in-aggregates)),
 listed and read by id when the context is served, and acted on through its
 operations.  Both are refused (403) until a `policy` line opens them: `read
@@ -480,6 +488,38 @@ fresh attempt budget and the relay delivers it as its original origin;
 `discard()` drops it, releasing the later rows it held back.  How many rows are parked is scraped from
 `/metrics` as `outbox_parked_deliveries{listener="<destination>"}`, read from
 the outbox at each scrape and summed over every tenant.
+
+A context that declares a durable channel has the aggregate always. One that only listens
+has it once a `policy` line names it, here for an event of another service:
+
+```ddd
+context Billing has handlers {
+  policy {
+    read  DeadLetter requires currentUser.role == admin
+    write DeadLetter requires currentUser.role == admin
+  }
+  workflow Bill {
+    orderId: Orders.Order id
+    create(e: Orders.OrderPlaced) by e.order { send NoteInvoice { order: e.order } }
+  }
+}
+```
+
+```ts
+// billing/read-scopes.ts
+and(isNotNull(schema.deadLettersOfBilling.deadAt),
+  or(like(schema.deadLettersOfBilling.type, "Billing.%"),
+     like(schema.deadLettersOfBilling.destination, "Billing/%")))
+```
+
+A delivery of `Orders.OrderPlaced` to `Bill` is a letter of `Billing`, and of `Orders` too
+where one app hosts both. Such a line in a context whose listeners hear `ephemeral`
+events only is refused (`loom.policy-unknown-aggregate`): nothing there can park.
+
+`payload` shows the event's `type` and the fields this version of the app declares, each
+under its access and its mask. A field or an event that this version does not declare is
+left out, because nothing here says who may see it; `type`, `destination` and `error` are
+always there.
 
 The context is always in the address, so several contexts of one deployable can
 declare durable channels, each behind its own `policy` lines. A context `Orders`

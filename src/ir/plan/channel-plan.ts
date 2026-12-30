@@ -78,13 +78,18 @@ export interface ChannelPlan {
    *  (ruling 797: the browser backplane is a broadcast channel). */
   streamedFromBroker: ReadonlySet<string>;
   /** Events the broker consumer hands to the outbox relay, one delivery row per
-   *  local listener, in place of running the listeners itself. */
+   *  local listener, in place of running the listeners itself: every one a listener
+   *  hears off a `retention: log | work` channel, on a target whose listeners are
+   *  durable (`facts.durableListeners`), hosted channel or not. */
   queuedFromBroker: ReadonlySet<string>;
   /** The deployable runs a broker consumer loop: a hosted reactor consumes
    *  a broker-routed event, or its browser stream does. */
   runsBrokerConsumer: boolean;
-  /** The deployable runs an outbox tier (capture and relay): it hosts a
-   *  durable event, and either some hosted reactor, event-triggered `create`
+  /** The deployable maps the outbox table: it hosts a durable event, or queues one
+   *  off a broker. */
+  mapsOutbox: boolean;
+  /** The deployable runs an outbox tier (capture and relay): it queues events off a
+   *  broker, or it hosts a durable event, and either some hosted reactor, event-triggered `create`
    *  or projection fold consumes events in-process (the relay redelivers to
    *  them) or a wired binding carries a hosted durable event (the relay
    *  publishes it).  With neither there is nothing to deliver to. */
@@ -217,7 +222,20 @@ export function channelPlan(
       .filter((ev) => brokerEvents.has(ev)),
   );
 
-  const hasOutbox = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
+  // A durably carried event off the broker is queued as one delivery row per
+  // local listener, so a failing listener retries and parks as it does for a
+  // local event.
+  const queuedFromBroker = new Set(
+    backendListenersDurable(system?.deployable.platform)
+      ? bindings
+          .filter((b) => b.retention !== "ephemeral")
+          .flatMap((b) => b.events)
+          .filter((ev) => consumed.has(ev))
+      : [],
+  );
+  const hasOutbox =
+    queuedFromBroker.size > 0 ||
+    (hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0));
   const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
   // Redis pub/sub has no consumer group: every replica is handed each message,
@@ -235,18 +253,6 @@ export function channelPlan(
     [...consumed].filter(
       (ev) => hostedDurable.has(ev) || foreignDurable.has(ev) || replicated.has(ev),
     ),
-  );
-
-  // A durably carried event off the broker is queued as one delivery row per
-  // local listener, so a failing listener retries and parks as it does for a
-  // local event.  It needs the outbox tier.
-  const queuedFromBroker = new Set(
-    hasOutbox && backendListenersDurable(system?.deployable.platform)
-      ? bindings
-          .filter((b) => b.retention !== "ephemeral")
-          .flatMap((b) => b.events)
-          .filter((ev) => consumed.has(ev))
-      : [],
   );
 
   const receivesDurable =
@@ -269,6 +275,7 @@ export function channelPlan(
     streamedFromBroker,
     runsBrokerConsumer: consumesFromBroker || streamedFromBroker.size > 0,
     queuedFromBroker,
+    mapsOutbox: hostedDurable.size > 0 || queuedFromBroker.size > 0,
     hasOutbox,
     outboxEvents,
     producerOnly,
@@ -323,7 +330,8 @@ export function contextReceivesDurable(ctx: BoundedContextIR, sys?: SystemIR): b
 
 /** Per context: whether some deployable hosting `ctx` maps the outbox table —
  *  `ctx` carries a durable channel, or a deployable hosting it delivers an
- *  in-process listener durably ({@link listenerDurableEvents}).  The
+ *  in-process listener durably ({@link listenerDurableEvents}) or queues an event
+ *  off a broker (`queuedFromBroker`).  The
  *  migrations (one context at a time) and the emitters (one deployable at a
  *  time) read the same answer. */
 export function contextHasOutbox(ctx: BoundedContextIR, sys?: SystemIR): boolean {
@@ -333,7 +341,8 @@ export function contextHasOutbox(ctx: BoundedContextIR, sys?: SystemIR): boolean
   for (const deployable of sys.deployables) {
     if (!deployable.contextNames.includes(ctx.name)) continue;
     const hosted = all.filter((c) => deployable.contextNames.includes(c.name));
-    if (listenerDurableEvents(hosted, { deployable, sys }).size > 0) return true;
+    const plan = channelPlan(hosted, { deployable, sys });
+    if (plan.listenerDurable.size > 0 || plan.queuedFromBroker.size > 0) return true;
   }
   return false;
 }

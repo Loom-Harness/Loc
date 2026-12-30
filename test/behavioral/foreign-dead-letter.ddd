@@ -1,0 +1,80 @@
+// Two services on one broker.  `billing` hears an event of `Orders`, which only `shop`
+// hosts, and declares no channel of its own (foreign-dead-letter.mjs).
+system ForeignDeadLetter {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Sales {
+    context Orders has handlers {
+      aggregate Order {
+        create() { }
+        operation place() { emit OrderPlaced { order: id, note: "n", margin: exposed(7) } }
+      }
+      published event OrderPlaced { order: Order id  note: string  margin: int mask unless currentUser.id == "bob" }
+      channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: work }
+      policy {
+        read DeadLetter requires currentUser.id == "ann"
+        write DeadLetter requires currentUser.id == "ann"
+      }
+    }
+  }
+  subdomain Money {
+    context Billing has handlers {
+      aggregate Gate {
+        open: bool = false
+        create() { }
+        operation flip() { open := true }
+      }
+      aggregate Invoice has crud {
+        order: Orders.Order id unchecked
+      }
+      policy {
+        read DeadLetter requires currentUser.id == "ann" || currentUser.id == "bob"
+        write DeadLetter requires currentUser.id == "ann"
+      }
+      command NoteInvoice { order: Orders.Order id }
+      commandHandler NoteInvoice(cmd: NoteInvoice) { let i = Invoice.create(order: cmd.order) }
+      criterion Opened of Gate = this.open
+      workflow Bill {
+        orderId: Orders.Order id
+        create(e: Orders.OrderPlaced) by e.order {
+          let gates = Gate.all(Opened)
+          precondition gates.count > 0
+          send NoteInvoice { order: e.order }
+        }
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales)
+  api MoneyApi has routes(of: Money)
+  storage pg { type: postgres }
+  storage money { type: postgres }
+  storage bus { type: rabbitmq }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  resource billingState { for: Billing, kind: state, use: money }
+  channelSource lifecycleBus { for: Lifecycle, use: bus }
+  deployable shop {
+    platform: node
+    contexts: [Orders]
+    resources: [ordersState]
+    channels: [lifecycleBus]
+    serves: SalesApi
+    port: 4000
+    auth: required
+  }
+  deployable billing {
+    platform: node
+    contexts: [Billing]
+    resources: [billingState]
+    channels: [lifecycleBus]
+    serves: MoneyApi
+    port: 4001
+    auth: required
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Gate { plural: Gates }
+  term Invoice { plural: Invoices }
+  term Bill { plural: Bills }
+}
