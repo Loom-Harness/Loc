@@ -64,6 +64,7 @@ system TimerEachTenant {
     expect(CoreApi.getOrgById(id: "a0000000-0000-4000-8000-000000000002")).toThrow(404)
     let before = CoreApi.listNotes().items.where(n => n.text == "Acme").count
     advance 25h
+    settle
     // One catch-up tick, so one note more, and only the tenant's own.
     expect(CoreApi.listNotes().items.where(n => n.text == "Acme").count).toBe(before + 1)
     expect(CoreApi.listNotes().items.where(n => n.text == "Globex").count).toBe(0)
