@@ -9,7 +9,7 @@ system WithChanges {
 
       aggregate Home has crud {
         addr: Addr
-        managed spare: Addr?
+        protected spare: Addr?
         past: Addr[]
         derived north: Addr = addr with { geo: addr.geo with { lat: 90 } }
         // A value that is computed is computed once.

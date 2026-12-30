@@ -85,11 +85,12 @@ export interface TypeOption {
   base: BaseSpec;
 }
 
-/** The five `FieldAccess` keywords, in the grammar's own order.  Absent = the
+/** The six `FieldAccess` keywords, in the grammar's own order.  Absent = the
  *  `editable` default, which has no keyword to write. */
 export const FIELD_ACCESS: readonly FieldAccess[] = [
   "immutable",
-  "managed",
+  "protected",
+  "stamped",
   "token",
   "internal",
   "secret",

@@ -1,7 +1,7 @@
 // `loom.create-server-field` / `loom.create-unknown-field` — the aggregate
 // factory twin of `loom.unknown-construction-field`.  `Agg.create({ … })` may
 // only name fields on the aggregate's create-input contract: declared
-// `Property` members whose access is NOT `managed`/`token`/`internal`.  A
+// `Property` members whose access is NOT `stamped`/`token`/`internal`.  A
 // server-owned field or a typo compiles the .ddd but fails the emitted
 // project's own tsc (the field isn't on the generated factory input).
 
@@ -19,7 +19,7 @@ system Demo {
       aggregate Task has crud {
         title: string
         status: Status
-        managed createdAt: datetime
+        stamped createdAt: datetime
         ${body}
       }
     }
@@ -38,7 +38,7 @@ const SERVER = "loom.create-server-field";
 const UNKNOWN = "loom.create-unknown-field";
 
 describe("loom.create-server-field / -unknown-field (factory input contract)", () => {
-  it("rejects a server-owned (managed) field passed to .create()", async () => {
+  it("rejects a server-owned (stamped) field passed to .create()", async () => {
     const c = await codes(
       'test "t" { let x = Task.create(title: "a", status: Open, createdAt: now()) }',
     );

@@ -2317,7 +2317,7 @@ the conforming backends, and the fix that established it.
   of a union are checked the same way. An answer lists at most 20 such keys.
 - **A field the route does not write.** Where the route is one aggregate's
   create or operation, a body field the aggregate's response record has and the
-  route does not take (`id`, `rowVersion`, a `managed` field) is refused with
+  route does not take (`id`, `rowVersion`, a `protected` or `stamped` field) is refused with
   `field.read-only` instead, in the same shape: it exists and cannot be set
   here. The answer is the same for every caller, so it never confirms a name a
   caller may not see: an `internal`, `secret` or `mask unless` field is refused

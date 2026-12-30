@@ -2,7 +2,7 @@
 // rule that decides whether an aggregate with no declared create gets a
 // create at all.  An aggregate is constructible iff every invariant can be
 // satisfied from the create input alone; an invariant that reaches outside
-// the create payload (managed field, derived getter, helper, post-create
+// the create payload (protected field, derived getter, helper, post-create
 // state) makes it non-constructible.  This replaces the old defaults-based
 // `isSynthesizedCreate` gate.  See `satisfiableAtConstruction`
 // (`src/ir/util/invariant-classify.ts`) and `isConstructible`
@@ -128,12 +128,12 @@ describe("isConstructible", () => {
     ).toBe(true);
   });
 
-  it("no create + invariant over a managed (non-input) field → not constructible", () => {
+  it("no create + invariant over a protected (non-input) field → not constructible", () => {
     expect(
       isConstructible(
         agg({
           creates: [],
-          fields: [field("balance", INT, "managed")],
+          fields: [field("balance", INT, "protected")],
           invariants: [inv(bin(">=", ref("this-prop", "balance"), lit("int", "0")))],
         }),
       ),

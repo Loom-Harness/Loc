@@ -12,7 +12,7 @@ system ActionUi {
       error Full { left: int }
       aggregate Seat has crud {
         name: string
-        managed claims: int = 0
+        protected claims: int = 0
         operation claim(mode: string): Seat or Gone or Full {
           if mode == "gone" { fail Gone { why: "seat withdrawn" } }
           if mode == "full" { fail Full { left: 2 } }

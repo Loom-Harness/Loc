@@ -9,7 +9,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // ---------------------------------------------------------------------------
 // Server-initialised-field constructibility (F-017).
 //
-// `managed` / `internal` take a field OFF the create input — the server owns
+// `protected` / `internal` take a field OFF the create input — the server owns
 // its value.  But "the server owns it" is only half a contract: something has
 // to WRITE it.  A field that is
 //
@@ -22,7 +22,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // created — which is not a per-backend detail but a property of the MODEL, and
 // exactly why this is a validate-time refusal rather than an emitter seed:
 //
-//   aggregate Thing has crud { label: string  managed total: money }
+//   aggregate Thing has crud { label: string  protected total: money }
 //
 // | backend | what the synthesized create does with `total` |
 // |---|---|
@@ -35,15 +35,15 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // Seeding a value in the emitters would make the model compile while leaving
 // the VALUE fabricated — a silently-wrong `0` is worse than a refusal.  The
 // honest outcome is to say the aggregate is unconstructible and name the three
-// ways to make it constructible (`= <default>`, a `stamp onCreate`, or `T?`).
+// ways to make it constructible (`= <default>`, the `create` body, or `T?`).
 //
 // What is deliberately NOT flagged — each has a language-defined value for an
 // absent field, so "unwritten" is well-defined rather than missing:
 //
 //   * `bool`        — absent is `false` (`createOmissionValue`'s own rule, the
 //                     one the create-input required-set already applies).
-//   * a COLLECTION  — absent is the empty collection.  `party: Pokemon id[]
-//                     managed` built up by later operations is ordinary
+//   * a COLLECTION  — absent is the empty collection.  `protected party:
+//                     Pokemon id[]` built up by later operations is ordinary
 //                     modelling, and every backend already lands `[]` there.
 //   * `token`       — `id` / `version` are minted by the factory itself.
 //   * event-sourced — state is folded from the creation event by the appliers,
@@ -55,7 +55,7 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // The capability prelude is the false-positive hazard this check is shaped
 // around: `timestamped` / `attributed` (createdAt/updatedAt/createdBy/updatedBy), `tenantOwned`
 // (tenantId), `versioned` (version) and `softDeletable` (deletedAt) all
-// put `managed` fields on an aggregate — and all of them either STAMP the field
+// put `stamped` or `protected` fields on an aggregate — and all of them either STAMP the field
 // or declare it optional, which is exactly what the two exemptions below read.
 // ---------------------------------------------------------------------------
 
@@ -66,8 +66,8 @@ import type { LoomDiagnostic } from "./diagnostic.js";
  *  keeping the table at the IR layer rather than in one emitter.
  *
  *  It is deliberately NOT `bool`-and-collections only.  Refusing every other
- *  type would reject `managed placedAt: datetime` (the placement-stamp idiom),
- *  `managed loginCount: int` (a counter) and `internal adminNotes: string` —
+ *  type would reject `protected placedAt: datetime`,
+ *  `protected loginCount: int` (a counter) and `internal adminNotes: string` —
  *  all three of which node and python already construct correctly today. The
  *  shape that genuinely cannot be created is the one with NO seed: `money`
  *  emits `null` into a non-nullable `Decimal` on every backend. */
@@ -122,7 +122,7 @@ export function validateServerInitialisedFields(
         message: diagMessage("loom.unconstructible-server-field", {
           agg: agg.name,
           field: f.name,
-          access: f.access ?? "managed",
+          access: f.access ?? "protected",
         }),
         source: `${ctx.name}/${agg.name}.${f.name}`,
         origin: f.origin,

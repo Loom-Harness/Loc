@@ -12,7 +12,7 @@ system LeakLineage {
       aggregate Emp is tenantOwned, optimisticallyConcurrent has crud {
         name: string
         salary: int mask unless currentUser.role == hr
-        managed cost: int provenanced = 0
+        protected cost: int provenanced = 0
         operation estimate(months: int) { cost := salary + months }
       }
     }

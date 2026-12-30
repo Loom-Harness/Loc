@@ -48,7 +48,7 @@ const FIELDS: FieldIR[] = [
   field("active", BOOL), // implicit `false` default → may omit
   field("sku", STRING, { access: "immutable" }), // immutable is settable on create
   field("password", STRING, { access: "secret" }), // secret stays in create input
-  field("createdAt", STRING, { access: "managed" }), // server-owned → excluded
+  field("createdAt", STRING, { access: "stamped" }), // server-owned → excluded
   field("version", STRING, { access: "token" }), // server-assigned → excluded
   field("notes", STRING, { access: "internal" }), // domain-only → excluded
 ];
@@ -59,7 +59,7 @@ describe("create-input contract — buildCreateInput", () => {
   const contract = buildCreateInput(agg);
   const byName = new Map(contract.map((c) => [c.field.name, c]));
 
-  it("includes exactly the client-suppliable fields (drops managed/token/internal)", () => {
+  it("includes exactly the client-suppliable fields (drops protected/stamped/token/internal)", () => {
     expect(contract.map((c) => c.field.name)).toEqual([
       "name",
       "description",

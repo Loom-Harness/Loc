@@ -115,7 +115,7 @@ language Domain { term Cart { plural: Carts } }
 `;
 
     it("parses when `provenanced` precedes sensitivity, access, and a default", async () => {
-      const src = aggWith("managed total: int provenanced sensitive(pii) = 0");
+      const src = aggWith("protected total: int provenanced sensitive(pii) = 0");
       const { errors } = await parseModel(src);
       expect(errors).toEqual([]);
     });
@@ -130,21 +130,21 @@ language Domain { term Cart { plural: Carts } }
     });
 
     it("parses when `provenanced` is written after an access modifier (regression)", async () => {
-      const src = aggWith("managed total: int provenanced");
+      const src = aggWith("protected total: int provenanced");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
       expect(prop.provenanced).toBe(true);
-      expect(prop.access).toBe("managed");
+      expect(prop.access).toBe("protected");
     });
 
     it("parses with all three flags in a third order (access, provenanced, sensitivity)", async () => {
-      const src = aggWith("managed total: int provenanced sensitive(pii, phi)");
+      const src = aggWith("protected total: int provenanced sensitive(pii, phi)");
       const { model, errors } = await parseModel(src);
       expect(errors).toEqual([]);
       const prop = findProperty(model, "Cart", "total");
       expect(prop.provenanced).toBe(true);
-      expect(prop.access).toBe("managed");
+      expect(prop.access).toBe("protected");
       expect(prop.sensitivity?.tags).toEqual(["pii", "phi"]);
     });
 

@@ -796,16 +796,13 @@ bypass, not only an authorization one.  `has crud(requires: <Policy>)` does
 not close it either: that gate is per-member and identical across
 create/update/destroy, while the update still writes every field.
 
-**The fix is to leave `has crud`**, which is for a record without a lifecycle.  Write the
-aggregate's own `create` and `update`, leave the field out of both, and give it a default (or set
-it in the body of the `create`):
+**The fix is one word: `protected`.**  Clients still read the field, no `create` or `update` takes
+it, and only an operation that assigns it by name changes it:
 
 ```ddd
-aggregate Claim is optimisticallyConcurrent {
-  status: ClaimStatus = UnderReview
+aggregate Claim is optimisticallyConcurrent, has crud {
+  protected status: ClaimStatus = UnderReview
   description: string
-  create(description: string) { description := description }
-  operation update(description: string) { patch(description) }
   operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
     precondition status == UnderReview
     status := Approved
@@ -813,9 +810,7 @@ aggregate Claim is optimisticallyConcurrent {
 }
 ```
 
-`immutable` is not the fix: such a field is given once, at creation, and `approve()` could not
-assign it (`loom.assign-to-immutable`); see
-[Domain modeling § A field that only an operation moves](language-reference/03-domain-modeling.md#a-field-that-only-an-operation-moves).
+See [Domain modeling § `protected` and `stamped`](language-reference/03-domain-modeling.md#protected-and-stamped--who-changes-a-field).
 Loom flags the shape for you: a field that a gated operation assigns AND
 `crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
 (counted among `ddd parse`'s warnings; never an error). "Gated" is any of three

@@ -16069,7 +16069,11 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Keyword",
-            "value": "managed"
+            "value": "protected"
+          },
+          {
+            "$type": "Keyword",
+            "value": "stamped"
           },
           {
             "$type": "Keyword",
@@ -18304,10 +18308,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Keyword",
-            "value": "managed"
-          },
-          {
-            "$type": "Keyword",
             "value": "mask"
           },
           {
@@ -18421,6 +18421,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "projection"
+          },
+          {
+            "$type": "Keyword",
+            "value": "protected"
           },
           {
             "$type": "Keyword",
@@ -18557,6 +18561,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "stamp"
+          },
+          {
+            "$type": "Keyword",
+            "value": "stamped"
           },
           {
             "$type": "Keyword",

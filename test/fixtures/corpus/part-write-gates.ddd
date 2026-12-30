@@ -21,7 +21,7 @@ system PartWriteGates {
           note: string
           qty: int
           sal: int mask unless currentUser.role == hr
-          managed grade: int = 0
+          protected grade: int = 0
           operation count(q: int) { qty := q }
           operation pay(s: int) { sal := s }
           operation clear() { sal := 0 }

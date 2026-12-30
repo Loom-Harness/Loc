@@ -16,7 +16,15 @@ import type { FieldAccess, WireField } from "../../../src/ir/types/loom-ir.js";
 // deliberately the modifier itself for readability of failure
 // messages.
 function syntheticShape(): WireField[] {
-  const access: FieldAccess[] = ["editable", "immutable", "managed", "token", "internal", "secret"];
+  const access: FieldAccess[] = [
+    "editable",
+    "immutable",
+    "protected",
+    "stamped",
+    "token",
+    "internal",
+    "secret",
+  ];
   return access.map((a) => ({
     name: a,
     type: { kind: "primitive", name: "string" },
@@ -35,7 +43,8 @@ describe("wire-projection — per-boundary filters", () => {
   const TABLE: Record<FieldAccess, Record<string, boolean>> = {
     editable: { apiRead: true, createInput: true, updateInput: true },
     immutable: { apiRead: true, createInput: true, updateInput: false },
-    managed: { apiRead: true, createInput: false, updateInput: false },
+    protected: { apiRead: true, createInput: false, updateInput: false },
+    stamped: { apiRead: true, createInput: false, updateInput: false },
     token: { apiRead: true, createInput: false, updateInput: false },
     internal: { apiRead: false, createInput: false, updateInput: false },
     secret: { apiRead: false, createInput: true, updateInput: true },
@@ -53,7 +62,7 @@ describe("wire-projection — per-boundary filters", () => {
     expect(got).toEqual(expected);
   });
 
-  it("forCreateInput matches the table (immutable + secret allowed; managed/token/internal excluded)", () => {
+  it("forCreateInput matches the table (immutable + secret allowed; protected/stamped/token/internal excluded)", () => {
     const got = names(forCreateInput(wire));
     const expected = Object.entries(TABLE)
       .filter(([, m]) => m.createInput)
@@ -61,7 +70,7 @@ describe("wire-projection — per-boundary filters", () => {
     expect(got).toEqual(expected);
   });
 
-  it("forUpdateInput matches the table (secret allowed; immutable/managed/token/internal excluded)", () => {
+  it("forUpdateInput matches the table (secret allowed; immutable/protected/stamped/token/internal excluded)", () => {
     const got = names(forUpdateInput(wire));
     const expected = Object.entries(TABLE)
       .filter(([, m]) => m.updateInput)

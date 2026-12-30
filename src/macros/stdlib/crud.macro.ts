@@ -42,7 +42,7 @@ import {
  *      check) — catches `createdAt` from `timestamped` / `attributed`, `isDeleted`
  *      from `softDeletable`, etc., regardless of access modifier.
  *   2. Excludes fields whose `access` modifier puts them outside the
- *      payload (`managed`, `token`, `internal`; update additionally
+ *      payload (`protected`,`stamped`, `token`, `internal`; update additionally
  *      drops `immutable`).  `secret` stays on both — write-only fields
  *      belong IN create/update inputs.
  *

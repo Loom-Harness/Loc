@@ -42,7 +42,7 @@ describe("typed capability declaration (typed-capabilities.md Phase 1)", () => {
   it("parses a fields + stamp capability with comma-separated fields (timestamped)", async () => {
     const { model, errors } = await parse(`
       capability timestamped {
-        createdAt: datetime, updatedAt: datetime
+        stamped createdAt: datetime, stamped updatedAt: datetime
         stamp onCreate { createdAt := now() }
         stamp onUpdate { updatedAt := now() }
       }

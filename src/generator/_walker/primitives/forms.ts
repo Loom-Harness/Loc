@@ -966,7 +966,7 @@ function emitFormOfAggregate(
   // The form renders the create request: the declared create command record
   // (`createRequestFields`), the same record the api module's
   // `Create<Agg>Request` schema, the page object and every backend's create
-  // command read.  So a server-owned field (`managed`/`token`/`internal`) or
+  // command read.  So a server-owned field (`protected`/`stamped`/`token`/`internal`) or
   // an event-sourced aggregate's folded state never surfaces as an input.
   // On the reference framework optional fields render too: an optional input
   // submits `null` until it is filled, and the scaffold has no edit page that

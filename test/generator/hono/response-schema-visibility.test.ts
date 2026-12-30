@@ -38,7 +38,7 @@ describe("Hono response schema visibility (forApiRead parity with the serializer
     // internal (softDeletable's isDeleted) and secret (apiKey) never cross a read.
     expect(schema).not.toContain("isDeleted:");
     expect(schema).not.toContain("apiKey:");
-    // managed (deletedAt) and declared fields stay on the wire.
+    // protected (deletedAt) and declared fields stay on the wire.
     expect(schema).toContain("deletedAt:");
     expect(schema).toContain("name: z.string(),");
   });

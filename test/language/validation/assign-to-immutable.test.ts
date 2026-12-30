@@ -67,7 +67,7 @@ describe("an `immutable` field is given once", () => {
   it("names the field, and the way out", async () => {
     const [d] = await found(model("operation go(c: string) { code := c }"));
     expect(d!.message).toContain("'code' is 'immutable'");
-    expect(d!.message).toContain("remove 'immutable'");
+    expect(d!.message).toContain("Declare it 'protected'");
   });
 
   it("lets the `create` set it, and an ordinary field change", async () => {
@@ -85,41 +85,6 @@ describe("an `immutable` field is given once", () => {
     expect(await count('operation go() { lines += Line { sku: "a", qty: 1 }  bill := null }')).toBe(
       0,
     );
-  });
-});
-
-describe("a stamp", () => {
-  it.each([
-    ["onCreate", 0],
-    ["onUpdate", 1],
-    ["onCreate, onUpdate", 1],
-  ])("%s", async (events, n) => {
-    expect(await count(`stamp ${events} { code := "x" }`)).toBe(n);
-  });
-
-  it("of the context, on an aggregate that declares the field `immutable`", async () => {
-    const src = model("").replace("event Opened", 'stamp onUpdate { code := "x" }\n  event Opened');
-    expect(await found(src)).toHaveLength(1);
-  });
-
-  it("of a capability, on its own field", async () => {
-    const cap = (event: string) =>
-      `capability coded { immutable mark: string  stamp ${event} { mark := "x" } }`;
-    expect(await count("", "is coded", cap("onUpdate"))).toBe(1);
-    expect(await count("", "is coded", cap("onCreate"))).toBe(0);
-  });
-
-  it("of a capability, on a field another capability or the aggregate declares", async () => {
-    const caps = `capability marked { immutable mark: string }
-      capability touched { stamp onUpdate { mark := "x" } }`;
-    const [d, ...rest] = await found(model("", "is marked, touched", caps));
-    expect(rest).toEqual([]);
-    expect(d!.message).toContain("capability 'touched' cannot write 'Order.mark'");
-    // The copy has no source text: the error stands on the aggregate, not on line 1.
-    expect(d!.range.start.line).toBeGreaterThan(3);
-    const own = `capability recoded { stamp onUpdate { code := "x" } }`;
-    const [onField] = await found(model("", "is recoded", own));
-    expect(onField!.message).toContain("'Order.code'");
   });
 });
 
