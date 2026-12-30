@@ -327,7 +327,7 @@ export function renderJavaEntity(
   rootName: string,
   options: JavaEntityOptions = {},
 ): string {
-  const isAgg = (e: typeof entity): e is EnrichedAggregateIR => "operations" in e;
+  const isAgg = (e: typeof entity): e is EnrichedAggregateIR => !("parentName" in e);
   const emitTrace = !!options.emitTrace;
   const superType = options.superType;
   const idClass = javaProjectRef(

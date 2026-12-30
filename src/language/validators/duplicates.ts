@@ -63,7 +63,6 @@ import {
   isEnumDecl,
   isEventDecl,
   isFunctionDecl,
-  isOperation,
   isPortDecl,
   isProjection,
   isProperty,
@@ -71,6 +70,7 @@ import {
   isValueObject,
   isWorkflow,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { modelContents } from "./model-contents.js";
 
 /** A named member paired with the node the diagnostic should attach to. */
@@ -205,7 +205,7 @@ function checkMemberNamespace(
     }
   }
   for (const m of members) {
-    if (!isFunctionDecl(m) && !isOperation(m)) continue;
+    if (!isFunctionDecl(m) && !isAnyOperation(m)) continue;
     const what = isFunctionDecl(m) ? "function" : "operation";
     const first = taken.get(m.name);
     if (first !== undefined) {
@@ -318,6 +318,7 @@ const PARAM_OWNER_WORD: Record<ParamOwner["$type"], string> = {
   FunctionDecl: "function",
   Operation: "operation",
   Page: "page",
+  PartOperation: "operation",
   PolicyDecl: "policy",
   PortOperation: "port operation",
   Projection: "projection",

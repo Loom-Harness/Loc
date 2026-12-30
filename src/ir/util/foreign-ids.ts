@@ -72,7 +72,8 @@ export function hostedContextIdTypeSources(contexts: readonly BoundedContextIR[]
       }
     }
     for (const a of c.aggregates) {
-      for (const op of [...a.operations, ...(a.creates ?? []), ...(a.destroys ?? [])]) {
+      const ofParts = a.parts.flatMap((p) => p.operations);
+      for (const op of [...a.operations, ...ofParts, ...(a.creates ?? []), ...(a.destroys ?? [])]) {
         params(op.params);
         ret(op.returnType);
       }

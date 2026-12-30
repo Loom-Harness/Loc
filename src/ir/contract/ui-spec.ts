@@ -175,6 +175,8 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     wfScope: deny("a workflow helper never ships to a frontend"),
     targetPrivate: deny("a private operation never ships to a frontend"),
     called: deny("a UI body calls no domain code"),
+    on: deny("a UI body calls no domain code"),
+    part: deny("a UI body calls no domain code"),
     resourceOp: record<ResourceOp>("ResourceOp", {
       resourceName: keep,
       resourceKind: keep,

@@ -7,14 +7,12 @@ import { factoryRecordFields, isFactoryMember } from "../../language/factory-cal
 import { foreignContextOf } from "../../language/foreign-context.js";
 import type {
   Aggregate,
-  AggregateMember,
   BinaryChain,
   BoundedContext,
   BuilderCall,
   CanExpr,
   Criterion,
   EntityPart,
-  EntityPartMember,
   EventDecl,
   Expression,
   FunctionDecl,
@@ -60,6 +58,7 @@ import {
   isObjectLit,
   isOperation,
   isParenExpr,
+  isPartOperation,
   isPayloadDecl,
   isPolicyDecl,
   isPostfixChain,
@@ -83,6 +82,7 @@ import {
 } from "../../language/model-text.js";
 import { moneyLiteralText } from "../../language/money-literal.js";
 import { requiresGateExprs } from "../../language/op-gate-params.js";
+import { partOperation } from "../../language/operation-decl.js";
 import { optionalColumnTest } from "../../language/optional-column-test.js";
 import {
   constantPageTitle,
@@ -1503,7 +1503,11 @@ function applySuffixToRecv(
     // name stays a `method-call` so the validator can report it.
     if (recv.kind === "this" && !collectionOp) {
       const selfKind = resolveCallKind(ms.member, env);
-      if (selfKind === "function" || selfKind === "private-operation") {
+      if (
+        selfKind === "function" ||
+        selfKind === "private-operation" ||
+        selfKind === "part-operation"
+      ) {
         const callIR: ExprIR = {
           kind: "call",
           ...localCallTarget(selfKind, ms.member, env),
@@ -1522,6 +1526,9 @@ function applySuffixToRecv(
         return { recv: callIR, recvType: declared ?? { kind: "primitive", name: "string" } };
       }
     }
+    // `l.change(q)` on a contained part, whose result the expression goes on with.
+    const partCall = partOperationCall(recv, recvType, ms.member, written, env);
+    if (partCall) return { recv: partCall, recvType: passType(suffix, env) };
     // `Agg.create(a, b)` / `Agg.create(x: a)` — an aggregate factory call.
     // Its arguments map onto the create input (`language/factory-call.ts`)
     // and lower to the one record every backend's factory takes, so the
@@ -3287,6 +3294,36 @@ export function retargetCallArgs(
   });
 }
 
+/** `<on>.<name>(args)` where `on` is a contained part that declares the operation `name`,
+ *  or undefined for any other member. */
+export function partOperationCall(
+  on: ExprIR,
+  type: TypeIR,
+  name: string,
+  written: readonly BoundArg[],
+  env: Env,
+): Extract<ExprIR, { kind: "call"; callKind: "part-operation" }> | undefined {
+  const held = type.kind === "optional" ? type.inner : type;
+  if (held.kind !== "entity" || held.declKind !== "part") return undefined;
+  const op = partOperation(findEntityByName(env, held.name), name);
+  if (!op) return undefined;
+  const names = written.map((a) => a.name || undefined);
+  return {
+    kind: "call",
+    callKind: "part-operation",
+    name,
+    on,
+    part: held.name,
+    args: written.map((a, i) => {
+      const key = names[i];
+      const p = key ? op.params.find((q) => q.name === key) : op.params[i];
+      return p ? lowerExprInContext(a.value, lowerType(p.type, env), env) : lowerExpr(a.value, env);
+    }),
+    ...(names.some((n) => n !== undefined) ? { argNames: names } : {}),
+    ...(op.returnType ? { resultType: lowerType(op.returnType, env) } : {}),
+  };
+}
+
 /** `id` is the ONE magic identifier the grammar resolves instead of the
  *  lowerer: `IdRef: {infer IdRef} 'id';` sits in `PrimaryExpr` BEFORE `NameRef`
  *  (`ddd.langium`), so a bare `id` in expression position is never a `NameRef`
@@ -3410,9 +3447,12 @@ function ownerOfEnv(env: Env) {
  * chain has to be walked here (see `memberOwnerChain`).  Own members shadow
  * the base's.
  */
-function ownerMembersOf(owner: NonNullable<ReturnType<typeof ownerOfEnv>>, env: Env) {
+function ownerMembersOf(
+  owner: NonNullable<ReturnType<typeof ownerOfEnv>>,
+  env: Env,
+): readonly AstNode[] {
   return owner === env.aggregate && isAggregate(owner)
-    ? memberOwnerChain(owner).flatMap((o) => o.members)
+    ? memberOwnerChain(owner).flatMap((o): readonly AstNode[] => o.members)
     : owner.members;
 }
 
@@ -3734,6 +3774,9 @@ function localCallTarget(
       return { callKind, wfScope: env.workflow?.name ?? "" };
     case "private-operation":
       return { callKind, targetPrivate: findOperationInEnv(env, name)?.private ?? false };
+    // A bare or `this.` call reaches an operation of the enclosing part alone.
+    case "part-operation":
+      return { callKind, on: { kind: "this" }, part: env.part?.name ?? "" };
     default:
       return { callKind };
   }
@@ -3742,7 +3785,13 @@ function localCallTarget(
 function resolveCallKind(
   name: string,
   env: Env,
-): "function" | "workflow-fn" | "value-object-ctor" | "private-operation" | "free" {
+):
+  | "function"
+  | "workflow-fn"
+  | "value-object-ctor"
+  | "private-operation"
+  | "part-operation"
+  | "free" {
   // A workflow's own `function` helper — emitted as a per-workflow-scoped
   // module helper (a workflow body is not a class), so it gets its own callKind
   // distinct from an aggregate `function` (which renders `this.<fn>`).
@@ -3761,12 +3810,8 @@ function resolveCallKind(
     if (!o) continue;
     for (const m of o.members) {
       if (isFunctionDecl(m) && m.name === name) return "function";
-      // Operations only appear inside aggregates / entity parts, not
-      // value objects.  The `o` guard narrows `m`'s union accordingly.
-      if (isAggregate(o) || isEntityPart(o)) {
-        const opM = m as AggregateMember | EntityPartMember;
-        if (isOperation(opM) && opM.name === name) return "private-operation";
-      }
+      if (isPartOperation(m) && m.name === name) return "part-operation";
+      if (isOperation(m) && m.name === name) return "private-operation";
     }
   }
   if (inheritedFunction(env.aggregate, name)) return "function";

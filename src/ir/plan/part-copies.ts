@@ -13,8 +13,15 @@
 // copy.
 
 import { LIST_PLUS_ITEM, PART_COPY } from "../../util/collection-ops.js";
-import type { AggregateIR, ExprIR, PathIR, StmtIR, TypeIR } from "../types/loom-ir.js";
-import { walkStmtExprsDeep } from "../util/walk.js";
+import type {
+  AggregateIR,
+  EntityPartIR,
+  ExprIR,
+  PathIR,
+  StmtIR,
+  TypeIR,
+} from "../types/loom-ir.js";
+import { mapExprChildren, mapStmtChildExprs, walkStmtExprsDeep } from "../util/walk.js";
 import { heldWrites } from "./lost-parts.js";
 import { letOf, sourceOf, writtenPlace } from "./part-places.js";
 import { partWritingBodies } from "./part-writes.js";
@@ -36,21 +43,31 @@ interface Scope {
   /** The `let`s that hold a part the body built and has not stored yet. */
   fresh: Set<string>;
   /** The reference a write goes through, where its part may have left (`heldWrites`). */
-  held: ReadonlyMap<StmtIR, ExprIR>;
+  held: ReadonlyMap<StmtIR | ExprIR, ExprIR>;
 }
 
 /** `stmts`, with a copy (`PART_COPY`) of each stored part a statement puts in
  *  another place, and a check (`PART_HELD`) where a write may reach a part that has left. */
 export function withPartCopies(agg: Host, stmts: readonly StmtIR[]): StmtIR[] {
-  return agg.parts.length === 0
-    ? [...stmts]
-    : inBody(stmts, {
-        agg,
-        lets: new Map(),
-        fresh: new Set(),
-        held: heldWrites(agg, stmts),
-      });
+  if (agg.parts.length === 0) return [...stmts];
+  const held = heldWrites(agg, stmts);
+  const out = inBody(stmts, { agg, lets: new Map(), fresh: new Set(), held });
+  if (![...held.keys()].some((k) => k.kind === "call" && "callKind" in k)) return out;
+  const checking = (e: ExprIR): ExprIR => {
+    const on = held.get(e);
+    const next = mapExprChildren(e, checking);
+    return on && next.kind === "call" && next.callKind === "part-operation"
+      ? { ...next, on }
+      : next;
+  };
+  return out.map((s) => mapStmtChildExprs(s, checking));
 }
+
+/** `agg` for a body of its part `part`, whose functions are the part's own. */
+export const partHost = <A extends Host>(agg: A, part: Pick<EntityPartIR, "functions">): A => ({
+  ...agg,
+  functions: part.functions,
+});
 
 /** The parts some body copies, and the parts those hold. */
 export function copiedParts(agg: Host): ReadonlySet<string> {
@@ -60,8 +77,12 @@ export function copiedParts(agg: Host): ReadonlySet<string> {
     out.add(name);
     for (const c of agg.parts.find((p) => p.name === name)?.contains ?? []) add(c.partName);
   };
-  for (const body of partWritingBodies(agg))
-    for (const s of withPartCopies(agg, body))
+  const own = partWritingBodies({ ...agg, parts: [] }).map((body) => [agg, body] as const);
+  const ofParts = agg.parts.flatMap((p) =>
+    p.operations.map((o) => [partHost(agg, p), o.statements] as const),
+  );
+  for (const [host, body] of [...own, ...ofParts])
+    for (const s of withPartCopies(host, body))
       walkStmtExprsDeep(s, (e) => {
         const copied =
           e.kind === "method-call" && e.member === PART_COPY ? partOf(e.receiverType) : undefined;

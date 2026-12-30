@@ -17,6 +17,7 @@ import type {
   TypeIR,
 } from "../../ir/types/loom-ir.js";
 import { isPartGet } from "../../ir/util/collection-op-site.js";
+import { runsOperation } from "../../ir/util/operation-calls.js";
 import { isPrincipalIsSystem } from "../../ir/util/system-principal.js";
 import { MONEY } from "../../util/builtin-type-names.js";
 import { PART_COPY, PART_HELD } from "../../util/collection-ops.js";
@@ -793,6 +794,38 @@ export function siblingCall(op: string, args: string, called?: CalledOperation):
   return `${method}(${[args, called?.readsCaller ? "currentUser" : ""].filter(Boolean).join(", ")})`;
 }
 
+/** What an aggregate's bodies do to its parts through a key of the module. */
+export const PART_HOOKS = ["assign", "copy", "settle"] as const;
+
+/** What calls an operation of a part whose arguments run an operation (`emit/aggregate.ts`).
+ *  No key of an operation is spelled so (`partOperationKey`). */
+export const CALL_PART = "callPart$late";
+
+/** The key an operation of a part is called through: a symbol only this module holds, so
+ *  nothing outside it runs one past the operation of the aggregate. */
+export function partOperationKey(op: string, judged = false): string {
+  const name = PART_HOOKS.some((hook) => hook === op) ? `${op}$op` : `${op}$`;
+  return judged ? `${name}called` : name;
+}
+
+/** The part a body changes, as `ref` names it.  Where the reference it goes through is
+ *  checked first (`PART_HELD`) and a part inside follows (`l.box`), the path is read as the
+ *  model wrote it, so a null test the body made of it still narrows it. */
+export function renderPartRef(ref: ExprIR, ctx: TsRenderContext = DEFAULT): string {
+  let held: Extract<ExprIR, { kind: "method-call" }> | undefined;
+  const asWritten = (e: ExprIR): ExprIR => {
+    if (e.kind === "paren") return { ...e, inner: asWritten(e.inner) };
+    if (e.kind === "member") return { ...e, receiver: asWritten(e.receiver) };
+    if (e.kind !== "method-call" || !e.isCollectionOp || e.member !== PART_HELD) return e;
+    held = e;
+    return e.args[0]!;
+  };
+  const written = asWritten(ref);
+  return held && written !== held.args[0]
+    ? `(${renderModuleExpr(held, ctx)}, ${renderModuleExpr(written, ctx)})`
+    : renderModuleExpr(ref, ctx);
+}
+
 function renderCall(
   args: string[],
   e: Extract<ExprIR, { kind: "call" }>,
@@ -810,6 +843,15 @@ function renderCall(
       return `new ${typeName(ctx, e.name)}(${argList})`;
     case "private-operation":
       return `${ctx.thisName}.${siblingCall(e.name, argList, e.called)}`;
+    case "part-operation": {
+      const given = [argList, e.called?.readsCaller ? "currentUser" : ""].filter(Boolean);
+      const key = partOperationKey(e.name, e.called?.judged);
+      const part = renderPartRef(e.on, ctx);
+      // JavaScript finds the receiver before it evaluates the arguments, and one that runs an
+      // operation may put another part in its place: then the arguments come first.
+      if (e.args.some(runsOperation)) return `${CALL_PART}([${given.join(", ")}], ${part}, ${key})`;
+      return `${receiverText(part)}[${key}](${given.join(", ")})`;
+    }
     case "function":
       return fromOutside
         ? `${ctx.thisName}.${escapeTargetMember("ts", lowerFirst(e.name))}(${argList})`

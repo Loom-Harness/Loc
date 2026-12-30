@@ -187,6 +187,9 @@ const SORTED = [
    *  body runs before an answer is sent (`readObserversAt`,
    *  `src/ir/plan/read-observers.ts`). */
   "member:observeRead@context",
+  /** An operation declared on an entity part, called by the aggregate's own bodies
+   *  (`EntityPartIR.operations`). */
+  "member:operation@entityPart",
   /** A member named by a word only the one name rule admits: an operation,
    *  function, `create` or enum value called by a grammar keyword or a
    *  contract verb (`operation find()`, `enum E { import }`).  Only the live

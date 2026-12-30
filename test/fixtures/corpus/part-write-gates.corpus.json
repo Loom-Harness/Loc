@@ -119,6 +119,59 @@
         }
       },
       {
+        "label": "a part operation that writes the masked field needs the mask",
+        "method": "POST",
+        "path": "/api/teams/{id}/pay",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000",
+          "sal": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does one that writes a constant into it",
+        "method": "POST",
+        "path": "/api/teams/{id}/wipe",
+        "body": {
+          "line": "00000000-0000-4000-8000-000000000000"
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does one called for every part",
+        "method": "POST",
+        "path": "/api/teams/{id}/pay_all",
+        "body": {
+          "sal": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "so does one whose value arrives in a later turn",
+        "method": "POST",
+        "path": "/api/teams/{id}/carry",
+        "body": {
+          "qty": 1
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
         "label": "so does the update that writes the masked field",
         "method": "POST",
         "path": "/api/teams/{id}/update",

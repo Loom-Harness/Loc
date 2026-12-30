@@ -305,6 +305,12 @@ export function validateGuardPrincipalWithoutAuth(
       for (const agg of ctx.aggregates) {
         for (const [kind, actions] of [
           ["operation", agg.operations],
+          [
+            "operation",
+            agg.parts.flatMap((p) =>
+              p.operations.map((o) => ({ ...o, name: `${p.name}.${o.name}` })),
+            ),
+          ],
           ["create", agg.creates ?? []],
           ["destroy", agg.destroys ?? []],
         ] as const) {

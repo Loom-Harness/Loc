@@ -78,6 +78,7 @@ const TERM_KINDS = new Set([
   "Workflow",
   "Projection",
   "Operation",
+  "PartOperation",
   "Create",
   "Destroy",
 ]);

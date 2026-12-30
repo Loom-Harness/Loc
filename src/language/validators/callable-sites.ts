@@ -102,9 +102,9 @@ export function checkCallableSites(model: Model, accept: ValidationAcceptor): vo
     if (DEFAULT_DROPPING_SITES.has(node.$type)) checkDroppedParamDefaults(node, site.label, accept);
     for (const feature of CALLABLE_FEATURES) {
       // `loom.rate-limit-placement` reports it, naming where it does stand.
-      if (feature === "rateLimited") continue;
+      if (feature === "rateLimited" && site.why !== "part-operation") continue;
       const allowed =
-        feature === "requires" || feature === "when"
+        feature === "requires" || feature === "when" || feature === "rateLimited"
           ? (site.clauses as readonly string[]).includes(feature)
           : (site.modifiers as readonly string[]).includes(feature);
       if (allowed) continue;
@@ -121,6 +121,17 @@ export function checkCallableSites(model: Model, accept: ValidationAcceptor): vo
             node,
             property,
             diagMessage("loom.callable-modifier-not-allowed-here#lifecycle", { feature, label }),
+          );
+          break;
+        case "part-operation":
+          deny(
+            accept,
+            node,
+            property,
+            diagMessage("loom.callable-modifier-not-allowed-here#part-operation", {
+              feature,
+              label,
+            }),
           );
           break;
         case "applier":

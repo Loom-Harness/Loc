@@ -24,8 +24,8 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { canLeavesOutCalled, operationCallsIn } from "../../plan/called-operations.js";
 import type { BoundedContextIR, ExprIR } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
-import { readsRepository } from "../../util/in-app-exists.js";
 import { operationGates } from "../../util/op-gates.js";
+import { calledKey } from "../../util/operation-calls.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -33,9 +33,23 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 function calledIn(e: ExprIR | undefined): string | undefined {
   let name: string | undefined;
   walkExprDeep(e, (n) => {
-    if (n.kind === "call" && n.callKind === "private-operation") name ??= n.name;
+    if (
+      n.kind === "call" &&
+      (n.callKind === "private-operation" || n.callKind === "part-operation")
+    )
+      name ??= n.name;
   });
   return name;
+}
+
+/** Whether `e` holds an `exists`.  Only the gates a handler evaluates have its read
+ *  attached (`readsRepository`), and one that is called alone has no handler. */
+function asksForRow(e: ExprIR | undefined): boolean {
+  let asks = false;
+  walkExprDeep(e, (n) => {
+    asks ||= n.kind === "exists";
+  });
+  return asks;
 }
 
 /** An operation called from a place that is no body of one. */
@@ -52,7 +66,10 @@ function checkPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
       const found =
         b.form === "expr"
           ? calledIn(b.expr)
-          : b.kind === "operation" || b.kind === "create" || b.kind === "destroy"
+          : b.kind === "operation" ||
+              b.kind === "part-operation" ||
+              b.kind === "create" ||
+              b.kind === "destroy"
             ? b.stmts
                 .map((s) => (s.kind === "requires" ? calledIn(s.expr) : undefined))
                 .find((name) => name !== undefined)
@@ -76,48 +93,63 @@ function checkPlacement(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
 export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
   checkPlacement(ctx, diags);
   eachContextBody(ctx, {}, (b) => {
-    if (b.form !== "stmts" || (b.kind !== "operation" && b.kind !== "create")) return;
+    if (b.kind !== "operation" && b.kind !== "part-operation" && b.kind !== "create") return;
     const agg = b.aggregate;
-    if (!agg || b.alias) return;
+    if (b.form !== "stmts" || !agg || b.alias) return;
     const caller = b.decl;
-    const creates = b.kind === "create";
+    const calls = operationCallsIn(b.stmts);
+    const source = `${ctx.name}/${agg.name}`;
     const eventSourced = agg.persistedAs === "eventLog";
-    const where = `${agg.name}.${caller.name}`;
-    const at = { source: `${ctx.name}/${agg.name}`, origin: caller.origin };
+    const where = b.source.split("/").slice(1).join(".");
+    const creates = caller.kind === "create";
+    const from = { source, origin: caller.origin };
     const told = new Set<string>();
-    for (const { name, called: how } of operationCallsIn(b.stmts)) {
-      const callee = agg.operations.find((o) => o.name === name);
+    for (const call of calls) {
+      const { called, part } = call;
+      const name = calledKey(call);
+      const declared =
+        part === undefined ? agg.operations : agg.parts.find((p) => p.name === part)?.operations;
+      const callee = declared?.find((o) => o.name === call.name);
       if (!callee || told.has(name)) continue;
-      const judged = how?.judged === true;
-      const called = `${agg.name}.${name}`;
-      if (readsRepository(callee.when)) {
+      const judged = called?.judged === true;
+      const target = `${agg.name}.${name}`;
+      // An `exists` of a part operation is refused where it is declared
+      // (`loom.exists-outside-query`).
+      const looksUp = (e: ExprIR | undefined): boolean => part === undefined && asksForRow(e);
+      if (looksUp(callee.when)) {
         told.add(name);
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
-          message: diagMessage("loom.called-operation-gate-invalid#lookup-when", { where, called }),
-          ...at,
+          message: diagMessage("loom.called-operation-gate-invalid#lookup-when", {
+            where,
+            called: target,
+          }),
+          ...from,
         });
-      } else if (judged && operationGates(callee).some((g) => readsRepository(g.expr))) {
+      } else if (judged && operationGates(callee).some((g) => looksUp(g.expr))) {
         told.add(name);
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
           message: creates
-            ? diagMessage("loom.called-operation-gate-invalid#lookup-create", { where, called })
-            : diagMessage("loom.called-operation-gate-invalid#lookup", { where, called }),
-          ...at,
+            ? diagMessage("loom.called-operation-gate-invalid#lookup-create", {
+                where,
+                called: target,
+              })
+            : diagMessage("loom.called-operation-gate-invalid#lookup", { where, called: target }),
+          ...from,
         });
-      } else if (eventSourced && creates && how?.readsCaller === true) {
+      } else if (eventSourced && creates && called?.readsCaller === true) {
         told.add(name);
         diags.push({
           severity: "error",
           code: "loom.called-operation-gate-invalid",
           message: diagMessage("loom.called-operation-gate-invalid#event-sourced-create", {
             where,
-            called,
+            called: target,
           }),
-          ...at,
+          ...from,
         });
       } else if (canLeavesOutCalled(caller, name, judged)) {
         told.add(name);
@@ -129,7 +161,7 @@ export function validateCalledOperations(ctx: BoundedContextIR, diags: LoomDiagn
             called: name,
             op: caller.name,
           }),
-          ...at,
+          ...from,
         });
       }
     }

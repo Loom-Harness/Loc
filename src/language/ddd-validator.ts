@@ -104,6 +104,7 @@ import {
   checkPageElements,
   checkPageLinks,
   checkPageRoutes,
+  checkPartOperations,
   checkPayloads,
   checkPermissionImplies,
   checkPolicyFns,
@@ -622,6 +623,7 @@ export class DddValidator {
     // modifier reports WHY (`CALLABLE_SITES`) instead of failing as an
     // unexplained parse error.  See `validators/callable-sites.ts`.
     guard("callable-sites", model, () => checkCallableSites(model, accept));
+    guard("part-operations", model, () => checkPartOperations(model, accept));
     guard("rate-limit", model, () => checkRateLimits(model, accept));
     this.checkProject(model, accept, guard);
   }

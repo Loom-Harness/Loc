@@ -120,7 +120,7 @@ export const messages = {
 
   // --- the M-T9.56 drain of `statements.ts` -------------------------------
   "loom.unresolved-call": (p: { name: unknown; agg: unknown }) =>
-    `Cannot resolve call to '${p.name}' from aggregate '${p.agg}'.`,
+    `Cannot resolve call to '${p.name}' from '${p.agg}'.`,
   // Two slugs, one code: a member that does not resolve while walking an
   // l-value / member-call chain.  The `#on-type` variant can name the receiver
   // type (the chain's last step knows it); the bare one cannot.

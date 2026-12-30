@@ -17,7 +17,8 @@
 //   value      an enum value                 humanize(member)
 //   rule       a declared rule               sentence(member) — "Name required"
 //              A `precondition` of an aggregate action names the action too:
-//              <Ctx>.<Type>.<action>.rule.<member>.
+//              <Ctx>.<Type>.<action>.rule.<member>, and one of an operation of a
+//              part the part before it.
 //   message    a declared error's message    humanize(Type)
 //
 // The fixed facet segment keeps a member from ever colliding with another
@@ -54,8 +55,8 @@ export interface ModelTextRef {
   readonly type: string;
   readonly facet: ModelTextFacet;
   readonly member?: string;
-  /** The aggregate action a `rule` is a precondition of; `undefined` for a rule
-   *  of the type itself. */
+  /** The aggregate action a `rule` is a precondition of, or `<Part>.<operation>` for one a
+   *  part declares; `undefined` for a rule of the type itself. */
   readonly action?: string;
 }
 
@@ -147,7 +148,10 @@ export function modelTextRefOfKey(key: string): ModelTextRef {
   const parts = key.split(".");
   const [ns, type, facet, member] = parts as [string, string, string, string | undefined];
   const ctx = ns === SYSTEM_TEXT_NS ? undefined : ns;
-  if (parts.length === 5) return { ctx, type, facet: "rule", action: facet, member: parts[4]! };
+  if (parts.length > 4) {
+    const action = parts.slice(2, -2).join(".");
+    return { ctx, type, facet: "rule", action, member: parts.at(-1)! };
+  }
   if (facet === "name") {
     return { ctx, type, facet: key.endsWith(".one") ? "name.one" : "name.other" };
   }
@@ -161,12 +165,12 @@ export function modelTextDefaultOfKey(key: string): string {
 
 /** True when `key` is a model-identity key (as opposed to a page-scoped
  *  content-hash key or a `chrome.*` key) — i.e. its third segment is a facet, or
- *  names the action of a five-segment `rule` key. */
+ *  names the action of a longer `rule` key. */
 export function isModelTextKey(key: string): boolean {
   const parts = key.split(".");
   if (parts.length < 3) return false;
   const facet = parts[2]!;
-  if (parts.length === 5) return parts[3] === "rule";
+  if (parts.length === 5 || parts.length === 6) return parts.at(-2) === "rule";
   if (facet === "name") return parts.length === 4 && (parts[3] === "one" || parts[3] === "other");
   if (facet === "message") return parts.length === 3;
   return MEMBER_FACETS.has(facet as ModelTextFacet) && parts.length === 4;

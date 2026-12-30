@@ -118,6 +118,8 @@ export interface BodyDecls {
   operation: OperationIR;
   create: OperationIR;
   destroy: OperationIR;
+  /** An operation a contained part declares. */
+  "part-operation": OperationIR;
   applier: ApplyIR;
   observer: ObserverIR;
   /** An `observe onRead | onDisclose` body, on an aggregate or a context. */
@@ -366,7 +368,9 @@ const TEST: Slots<TestIR> = {
 const tests = (ts: readonly TestIR[] | undefined, at: Ctx, e: Emit): void =>
   each(TEST, ts, at, byName, e);
 
-const operationSlots = (kind: "operation" | "create" | "destroy"): Slots<OperationIR> => ({
+const operationSlots = (
+  kind: "operation" | "create" | "destroy" | "part-operation",
+): Slots<OperationIR> => ({
   params: (op, at, e) => params(op.params, at, e),
   statements: (op, at, e) =>
     body(e, at, kind, op, "OperationIR.statements", { form: "stmts", stmts: op.statements }),
@@ -376,6 +380,7 @@ const operationSlots = (kind: "operation" | "create" | "destroy"): Slots<Operati
 });
 
 const OPERATION = operationSlots("operation");
+const PART_OPERATION = operationSlots("part-operation");
 const CREATE_ACTION = operationSlots("create");
 const DESTROY_ACTION = operationSlots("destroy");
 
@@ -420,6 +425,7 @@ const PART: Slots<EntityPartIR> = {
   derived: (p, at, e) => deriveds(p.derived, at, e),
   invariants: (p, at, e) => invariants(p.invariants, at, e),
   functions: (p, at, e) => functions(p.functions, at, e),
+  operations: (p, at, e) => each(PART_OPERATION, p.operations, at, byName, e),
 };
 
 /** `displayDerived` / `inspectDerived` may point into `derived`. */

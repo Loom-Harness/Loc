@@ -1884,7 +1884,8 @@ function monomorphizeUnions(
   };
   for (const agg of aggregates) {
     scanAggregateLike(agg);
-    for (const op of agg.operations) for (const p of op.params) scan(p.type);
+    for (const op of [...agg.operations, ...agg.parts.flatMap((p) => p.operations)])
+      for (const p of op.params) scan(p.type);
     for (const part of agg.parts) scanAggregateLike(part);
   }
   for (const vo of valueObjects) scanAggregateLike(vo);
@@ -1933,7 +1934,8 @@ function monomorphizeGenericInstances(
   };
   for (const agg of aggregates) {
     scanAggregateLike(agg);
-    for (const op of agg.operations) for (const p of op.params) scan(p.type);
+    for (const op of [...agg.operations, ...agg.parts.flatMap((p) => p.operations)])
+      for (const p of op.params) scan(p.type);
     for (const part of agg.parts) scanAggregateLike(part);
   }
   for (const vo of valueObjects) scanAggregateLike(vo);

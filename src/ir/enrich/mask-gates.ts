@@ -304,7 +304,9 @@ function writeNames(ctx: Bodies): WriteNames {
     functionOf: (owner, name) => entity(owner)?.functions.find((fn) => fn.name === name),
     operationOf: (owner, name) => {
       const agg = byName.get(owner);
-      return [...(agg?.operations ?? []), ...(agg?.destroys ?? [])].find((o) => o.name === name);
+      const part = agg ? undefined : home(owner)?.parts.find((p) => p.name === owner);
+      const declared = agg ? [...agg.operations, ...agg.destroys] : (part?.operations ?? []);
+      return declared.find((o) => o.name === name);
     },
     createOf: (owner) => factoryCreate(byName.get(owner)),
     destroyOf: (owner) => canonicalDestroy(byName.get(owner)) ?? undefined,

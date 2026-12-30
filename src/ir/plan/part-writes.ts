@@ -26,6 +26,7 @@ export const partWritingBodies = (agg: Host): readonly (readonly StmtIR[])[] => 
   ...agg.operations.map((o) => o.statements),
   ...(agg.creates ?? []).map((c) => c.statements),
   ...(agg.appliers ?? []).map((a) => a.statements),
+  ...agg.parts.flatMap((p) => p.operations.map((o) => o.statements)),
 ];
 
 /** Whether some body of the aggregate selects a part by its id. */

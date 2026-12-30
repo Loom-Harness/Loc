@@ -249,7 +249,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.exists-outside-query": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is admitted only where it can read the ` +
-    "database: compiled into a query (a 'criterion' read through '<Aggregate>.all' / '<Aggregate>.find', a 'retrieval' 'where', a row 'filter') or as an application-layer gate (the header 'requires' of a create, public operation or destroy, or an operation 'when'). A 'precondition', a private operation, a derived or a page is evaluated where no repository is in scope; move the test into one of those positions.",
+    "database: compiled into a query (a 'criterion' read through '<Aggregate>.all' / '<Aggregate>.find', a 'retrieval' 'where', a row 'filter') or as an application-layer gate (the header 'requires' of a create, public operation or destroy, or an operation 'when'). A 'precondition', a private operation, an operation of a part, a derived or a page is evaluated where no repository is in scope; move the test into one of those positions.",
   "loom.exists-outside-query#projection": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is not supported in a projection 'where' — ` +
     "a projection query has its own renderers, which have no EXISTS arm. Filter the source rows " +

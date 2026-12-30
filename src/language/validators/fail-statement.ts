@@ -22,7 +22,6 @@ import {
   isFunctionDecl,
   isLambda,
   isMatchExpr,
-  isOperation,
   isParenExpr,
   isQueryHandler,
   isReturnStmt,
@@ -32,6 +31,7 @@ import {
   type ReturnStmt,
   type TypeRef,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { envForNode, resolveTypeRef, typeOf, typeToString } from "../type-system.js";
 import type { Ty } from "../typing/ty.js";
 import { modelContents } from "./model-contents.js";
@@ -91,7 +91,7 @@ function answeredResult(s: ReturnStmt): { callable: boolean; returnType?: TypeRe
     if (isLambda(c)) break;
     if (isWorkflowCreateDecl(c) && c.correlation) break;
     if (
-      isOperation(c) ||
+      isAnyOperation(c) ||
       isDomainServiceOperation(c) ||
       isCommandHandler(c) ||
       isQueryHandler(c) ||

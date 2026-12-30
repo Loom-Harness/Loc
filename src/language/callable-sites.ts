@@ -59,6 +59,7 @@ export const CALLABLE_FEATURE_PROPERTY: Readonly<Record<CallableFeature, string>
  *  `src/diagnostics/messages.ts`) carries the wording. */
 export type CallableDenyReason =
   | "lifecycle"
+  | "part-operation"
   | "applier"
   | "function"
   | "handler"
@@ -93,6 +94,15 @@ export const CALLABLE_SITES = {
     modifiers: ["private", "extern"],
     clauses: ["requires", "when", "rateLimited"],
     why: "lifecycle",
+  },
+  // An operation of a part is called by its aggregate's bodies alone, so no word says who
+  // may call it, and nothing outside enters by it.
+  PartOperation: {
+    keyword: "operation",
+    label: "an operation of a part",
+    modifiers: [],
+    clauses: ["requires", "when"],
+    why: "part-operation",
   },
   // `create` / `destroy` carry the header gate (the caller-side 403, hoisted
   // like an operation's), but no

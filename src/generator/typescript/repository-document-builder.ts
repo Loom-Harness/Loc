@@ -843,7 +843,7 @@ export function docTypeAlias(
 }
 
 function isPart(e: AggregateIR | EntityPartIR): e is EntityPartIR {
-  return !("operations" in e);
+  return "parentName" in e;
 }
 
 export function serializeField(t: TypeIR, accessor: string, ctx: BoundedContextIR): string {

@@ -1086,7 +1086,7 @@ ContextQualifiedName returns string:
 // pins this union against every AST type that carries a `name`.
 type Targetable =
     Subdomain | BoundedContext | Aggregate | EntityPart | ValueObject | EnumDecl | EnumValue
-  | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation
+  | EventDecl | PayloadDecl | Repository | Retrieval | Create | Destroy | Operation | PartOperation
   | Property | Containment | DerivedProp | Invariant | PreconditionStmt | FunctionDecl
   | PolicyDecl | PermissionDecl | CommandHandler | QueryHandler | Projection | Criterion
   | DomainService | DomainServiceOperation | PortDecl | PortOperation | Adapter | Channel | ChannelSource | Storage | Resource
@@ -1638,7 +1638,7 @@ EntityPart:
     '}';
 
 EntityPartMember:
-    Containment | DerivedProp | Invariant | FunctionDecl | Property;
+    Containment | DerivedProp | Invariant | FunctionDecl | PartOperation | Property;
 
 // `published` opens a context's event, enum, value object or record to other
 // contexts; without it the declaration is internal to its context.
@@ -2311,6 +2311,14 @@ FunctionDecl:
 // `{ allowed }`.  Distinct from `requires` (auth, 403) and `precondition`
 // (argument validation inside the body, 400).
 Operation:
+    CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
+        (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
+        body+=Statement*
+    '}';
+
+// An operation of an entity part.  Only a body of the aggregate that holds the
+// part calls it, so it is routed nowhere and takes no visibility word.
+PartOperation:
     CallableLeadModifiers 'operation' name=Name '(' (params+=Parameter (',' params+=Parameter)* ','?)? ')'
         (':' returnType=TypeRef)? CallableSigModifiers CallableGates '{'
         body+=Statement*

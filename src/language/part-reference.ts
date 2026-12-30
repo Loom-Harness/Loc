@@ -19,14 +19,16 @@ import {
   isLetStmt,
   isMemberSuffix,
   isNameRef,
-  isOperation,
   isParenExpr,
   isPostfixChain,
+  isProperty,
   isThisRef,
+  type LValue,
   type MemberSuffix,
   type PostfixChain,
   type PostfixSuffix,
 } from "./generated/ast.js";
+import { isAnyOperation } from "./operation-decl.js";
 import { typingFor } from "./typing/shared.js";
 import { isPartTy } from "./typing/ty.js";
 
@@ -80,6 +82,14 @@ export function isPartReference(bound: unknown): boolean {
 
 /** Whether `node` stands in a body that may change its aggregate's parts. */
 export const inPartWritingBody = (node: MemberSuffix): boolean =>
-  (AstUtils.getContainerOfType(node, isOperation) ??
+  (AstUtils.getContainerOfType(node, isAnyOperation) ??
     AstUtils.getContainerOfType(node, isApply) ??
     AstUtils.getContainerOfType(node, isCreate)) !== undefined;
+
+/** Whether the bare name `head`, or `this` where there is none, starts a path to a part a
+ *  body may change: a member of the row the body runs on, or a reference to a part. */
+export function namesPart(at: Expression | LValue, head: string | undefined): boolean {
+  if (head === undefined) return true;
+  const bound = typingFor(at).bindingAt(at, head)?.origin;
+  return isContainment(bound) || isProperty(bound) || isPartReference(bound);
+}

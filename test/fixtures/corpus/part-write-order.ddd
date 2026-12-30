@@ -1,0 +1,277 @@
+// The value a write takes, and the arguments of an operation of a part, are evaluated before the
+// part they go to is looked up: an operation called there may put another part in its place,
+// which is the one written, or take the part out, which fails the request (500) and stores
+// nothing.  In the relational, embedded and document shapes.
+// The deployable platform is substituted per leg.
+system PartWriteOrder {
+  subdomain D {
+    context C has handlers {
+      aggregate Rel is optimisticallyConcurrent has crud {
+        name: string
+        contains lines: RelLine[]
+        contains bill: RelBill
+        contains spare: Parameters?
+        create(name: string) {
+          bill := RelBill { city: "old" }
+          lines += RelLine { qty: 1, note: "a", box: RelBox { w: 1 } }
+          lines += RelLine { qty: 2, note: "b", box: RelBox { w: 2 } }
+        }
+        entity RelBill { city: string  operation move(to: string) { city := to } }
+        // A part may have the name of a global type of TypeScript.
+        entity Parameters { city: string  operation move(to: string) { city := to } }
+        entity RelTag { text: string }
+        entity RelBox { w: int  operation widen(by: int) { w += by } }
+        entity RelLid { text: string  operation say(to: string) { text := to } }
+        entity RelLine {
+          qty: int
+          note: string?
+          contains box: RelBox
+          contains lid: RelLid?
+          contains tags: RelTag[]
+          operation setQty(q: int) { qty := q }
+          operation reboxed(n: int): int { box := RelBox { w: n }  return n }
+          operation widened(n: int) { box.widen(reboxed(n)) }
+          operation tagged(): string { tags := tags.where(t => t.text == "none")  return "kept" }
+          operation retag() { tags += RelTag { text: tagged() } }
+        }
+
+        private operation drop(line: RelLine id): int { lines := lines.where(x => x.id != line)  return 7 }
+        private operation newBill(): string { bill := RelBill { city: "new" }  return "given" }
+        private operation more(): int { lines := lines.where(x => x.qty > 1)  return 9 }
+
+        // The argument puts another part where the receiver stood: the new one is written.
+        operation moveBill() { bill.move(newBill()) }
+        operation cityOf() { bill.city := newBill() }
+        operation widen(line: RelLine id, by: int) { let l = lines.get(line)  l.widened(by) }
+        operation boxOf(line: RelLine id, by: int) { let l = lines.get(line)  l.box.w := l.reboxed(by) + 1 }
+        operation retag(line: RelLine id) { let l = lines.get(line)  l.retag()  l.retag() }
+        operation addMore() { lines += RelLine { qty: more(), note: "c", box: RelBox { w: 3 } } }
+        operation swapAll(n: int) { for l in lines { l.box := RelBox { w: n } } }
+        // A line that may have left is asked for first, and the test of its lid still holds.
+        operation lidOver(line: RelLine id, min: int, text: string) {
+          let l = lines.get(line)
+          l.lid := RelLid { text: "new" }
+          lines := lines.where(x => x.qty > min)
+          if l.lid != null { l.lid.text := text  l.lid.say(l.lid.text + "!") }
+        }
+        // The argument takes the receiver out: there is no part to write.
+        operation dropped(line: RelLine id) { let l = lines.get(line)  l.setQty(drop(line)) }
+        operation droppedQty(line: RelLine id) { let l = lines.get(line)  l.qty := drop(line) }
+      }
+
+      aggregate Emb is optimisticallyConcurrent has crud {
+        name: string
+        contains lines: EmbLine[]
+        contains bill: EmbBill
+        contains spare: EmbBill2?
+        create(name: string) {
+          bill := EmbBill { city: "old" }
+          lines += EmbLine { qty: 1, note: "a", box: EmbBox { w: 1 } }
+          lines += EmbLine { qty: 2, note: "b", box: EmbBox { w: 2 } }
+        }
+        entity EmbBill { city: string  operation move(to: string) { city := to } }
+        entity EmbBill2 { city: string  operation move(to: string) { city := to } }
+        entity EmbTag { text: string }
+        entity EmbBox { w: int  operation widen(by: int) { w += by } }
+        entity EmbLid { text: string  operation say(to: string) { text := to } }
+        entity EmbLine {
+          qty: int
+          note: string?
+          contains box: EmbBox
+          contains lid: EmbLid?
+          contains tags: EmbTag[]
+          operation setQty(q: int) { qty := q }
+          operation reboxed(n: int): int { box := EmbBox { w: n }  return n }
+          operation widened(n: int) { box.widen(reboxed(n)) }
+          operation tagged(): string { tags := tags.where(t => t.text == "none")  return "kept" }
+          operation retag() { tags += EmbTag { text: tagged() } }
+        }
+
+        private operation drop(line: EmbLine id): int { lines := lines.where(x => x.id != line)  return 7 }
+        private operation newBill(): string { bill := EmbBill { city: "new" }  return "given" }
+        private operation more(): int { lines := lines.where(x => x.qty > 1)  return 9 }
+
+        // The argument puts another part where the receiver stood: the new one is written.
+        operation moveBill() { bill.move(newBill()) }
+        operation cityOf() { bill.city := newBill() }
+        operation widen(line: EmbLine id, by: int) { let l = lines.get(line)  l.widened(by) }
+        operation boxOf(line: EmbLine id, by: int) { let l = lines.get(line)  l.box.w := l.reboxed(by) + 1 }
+        operation retag(line: EmbLine id) { let l = lines.get(line)  l.retag()  l.retag() }
+        operation addMore() { lines += EmbLine { qty: more(), note: "c", box: EmbBox { w: 3 } } }
+        operation swapAll(n: int) { for l in lines { l.box := EmbBox { w: n } } }
+        // A line that may have left is asked for first, and the test of its lid still holds.
+        operation lidOver(line: EmbLine id, min: int, text: string) {
+          let l = lines.get(line)
+          l.lid := EmbLid { text: "new" }
+          lines := lines.where(x => x.qty > min)
+          if l.lid != null { l.lid.text := text  l.lid.say(l.lid.text + "!") }
+        }
+        // The argument takes the receiver out: there is no part to write.
+        operation dropped(line: EmbLine id) { let l = lines.get(line)  l.setQty(drop(line)) }
+        operation droppedQty(line: EmbLine id) { let l = lines.get(line)  l.qty := drop(line) }
+      }
+
+      aggregate Doc is optimisticallyConcurrent has crud {
+        name: string
+        contains lines: DocLine[]
+        contains bill: DocBill
+        contains spare: DocBill2?
+        create(name: string) {
+          bill := DocBill { city: "old" }
+          lines += DocLine { qty: 1, note: "a", box: DocBox { w: 1 } }
+          lines += DocLine { qty: 2, note: "b", box: DocBox { w: 2 } }
+        }
+        entity DocBill { city: string  operation move(to: string) { city := to } }
+        entity DocBill2 { city: string  operation move(to: string) { city := to } }
+        entity DocTag { text: string }
+        entity DocBox { w: int  operation widen(by: int) { w += by } }
+        entity DocLid { text: string  operation say(to: string) { text := to } }
+        entity DocLine {
+          qty: int
+          note: string?
+          contains box: DocBox
+          contains lid: DocLid?
+          contains tags: DocTag[]
+          operation setQty(q: int) { qty := q }
+          operation reboxed(n: int): int { box := DocBox { w: n }  return n }
+          operation widened(n: int) { box.widen(reboxed(n)) }
+          operation tagged(): string { tags := tags.where(t => t.text == "none")  return "kept" }
+          operation retag() { tags += DocTag { text: tagged() } }
+        }
+
+        private operation drop(line: DocLine id): int { lines := lines.where(x => x.id != line)  return 7 }
+        private operation newBill(): string { bill := DocBill { city: "new" }  return "given" }
+        private operation more(): int { lines := lines.where(x => x.qty > 1)  return 9 }
+
+        // The argument puts another part where the receiver stood: the new one is written.
+        operation moveBill() { bill.move(newBill()) }
+        operation cityOf() { bill.city := newBill() }
+        operation widen(line: DocLine id, by: int) { let l = lines.get(line)  l.widened(by) }
+        operation boxOf(line: DocLine id, by: int) { let l = lines.get(line)  l.box.w := l.reboxed(by) + 1 }
+        operation retag(line: DocLine id) { let l = lines.get(line)  l.retag()  l.retag() }
+        operation addMore() { lines += DocLine { qty: more(), note: "c", box: DocBox { w: 3 } } }
+        operation swapAll(n: int) { for l in lines { l.box := DocBox { w: n } } }
+        // A line that may have left is asked for first, and the test of its lid still holds.
+        operation lidOver(line: DocLine id, min: int, text: string) {
+          let l = lines.get(line)
+          l.lid := DocLid { text: "new" }
+          lines := lines.where(x => x.qty > min)
+          if l.lid != null { l.lid.text := text  l.lid.say(l.lid.text + "!") }
+        }
+        // The argument takes the receiver out: there is no part to write.
+        operation dropped(line: DocLine id) { let l = lines.get(line)  l.setQty(drop(line)) }
+        operation droppedQty(line: DocLine id) { let l = lines.get(line)  l.qty := drop(line) }
+      }
+    }
+  }
+  api A has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg, shape: { Emb: embedded, Doc: document } }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [C]
+    dataSources: [st]
+    serves: A
+    port: 4000
+  }
+
+
+  test e2e "relational: a write goes to the part that is there once its value is known" against d {
+    let o = A.createRel(name: "a")
+    A.moveBillRel(id: o.id)
+    expect(A.getRelById(id: o.id).bill.city).toBe("given")
+    A.cityOfRel(id: o.id)
+    expect(A.getRelById(id: o.id).bill.city).toBe("given")
+    let line = A.getRelById(id: o.id).lines.where(l => l.qty == 1).first()
+    A.widenRel(id: o.id, line: line.id, by: 4)
+    expect(A.getRelById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(8)
+    A.boxOfRel(id: o.id, line: line.id, by: 4)
+    expect(A.getRelById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(5)
+    A.retagRel(id: o.id, line: line.id)
+    expect(A.getRelById(id: o.id).lines.where(l => l.qty == 1).first().tags.count).toBe(1)
+    A.swapAllRel(id: o.id, n: 6)
+    expect(A.getRelById(id: o.id).lines.where(l => l.box.w == 6).count).toBe(2)
+    A.lidOverRel(id: o.id, line: line.id, min: 0, text: "hi")
+    expect(A.getRelById(id: o.id).lines.where(l => l.qty == 1).first().lid.text).toBe("hi!")
+    expect(A.lidOverRel(id: o.id, line: line.id, min: 1, text: "no")).toThrow(500)
+    A.addMoreRel(id: o.id)
+    expect(A.getRelById(id: o.id).lines.where(l => l.qty == 9).count).toBe(1)
+    expect(A.getRelById(id: o.id).lines.count).toBe(2)
+  }
+
+  test e2e "relational: a write to a part its value takes out stores nothing" against d {
+    let o = A.createRel(name: "a")
+    let line = A.getRelById(id: o.id).lines.where(l => l.qty == 1).first()
+    expect(A.droppedRel(id: o.id, line: line.id)).toThrow(500)
+    expect(A.droppedQtyRel(id: o.id, line: line.id)).toThrow(500)
+    expect(A.getRelById(id: o.id).lines.count).toBe(2)
+  }
+
+  test e2e "embedded: a write goes to the part that is there once its value is known" against d {
+    let o = A.createEmb(name: "a")
+    A.moveBillEmb(id: o.id)
+    expect(A.getEmbById(id: o.id).bill.city).toBe("given")
+    A.cityOfEmb(id: o.id)
+    expect(A.getEmbById(id: o.id).bill.city).toBe("given")
+    let line = A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first()
+    A.widenEmb(id: o.id, line: line.id, by: 4)
+    expect(A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(8)
+    A.boxOfEmb(id: o.id, line: line.id, by: 4)
+    expect(A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(5)
+    A.retagEmb(id: o.id, line: line.id)
+    expect(A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first().tags.count).toBe(1)
+    A.swapAllEmb(id: o.id, n: 6)
+    expect(A.getEmbById(id: o.id).lines.where(l => l.box.w == 6).count).toBe(2)
+    A.lidOverEmb(id: o.id, line: line.id, min: 0, text: "hi")
+    expect(A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first().lid.text).toBe("hi!")
+    expect(A.lidOverEmb(id: o.id, line: line.id, min: 1, text: "no")).toThrow(500)
+    A.addMoreEmb(id: o.id)
+    expect(A.getEmbById(id: o.id).lines.where(l => l.qty == 9).count).toBe(1)
+    expect(A.getEmbById(id: o.id).lines.count).toBe(2)
+  }
+
+  test e2e "embedded: a write to a part its value takes out stores nothing" against d {
+    let o = A.createEmb(name: "a")
+    let line = A.getEmbById(id: o.id).lines.where(l => l.qty == 1).first()
+    expect(A.droppedEmb(id: o.id, line: line.id)).toThrow(500)
+    expect(A.droppedQtyEmb(id: o.id, line: line.id)).toThrow(500)
+    expect(A.getEmbById(id: o.id).lines.count).toBe(2)
+  }
+
+  test e2e "document: a write goes to the part that is there once its value is known" against d {
+    let o = A.createDoc(name: "a")
+    A.moveBillDoc(id: o.id)
+    expect(A.getDocById(id: o.id).bill.city).toBe("given")
+    A.cityOfDoc(id: o.id)
+    expect(A.getDocById(id: o.id).bill.city).toBe("given")
+    let line = A.getDocById(id: o.id).lines.where(l => l.qty == 1).first()
+    A.widenDoc(id: o.id, line: line.id, by: 4)
+    expect(A.getDocById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(8)
+    A.boxOfDoc(id: o.id, line: line.id, by: 4)
+    expect(A.getDocById(id: o.id).lines.where(l => l.qty == 1).first().box.w).toBe(5)
+    A.retagDoc(id: o.id, line: line.id)
+    expect(A.getDocById(id: o.id).lines.where(l => l.qty == 1).first().tags.count).toBe(1)
+    A.swapAllDoc(id: o.id, n: 6)
+    expect(A.getDocById(id: o.id).lines.where(l => l.box.w == 6).count).toBe(2)
+    A.lidOverDoc(id: o.id, line: line.id, min: 0, text: "hi")
+    expect(A.getDocById(id: o.id).lines.where(l => l.qty == 1).first().lid.text).toBe("hi!")
+    expect(A.lidOverDoc(id: o.id, line: line.id, min: 1, text: "no")).toThrow(500)
+    A.addMoreDoc(id: o.id)
+    expect(A.getDocById(id: o.id).lines.where(l => l.qty == 9).count).toBe(1)
+    expect(A.getDocById(id: o.id).lines.count).toBe(2)
+  }
+
+  test e2e "document: a write to a part its value takes out stores nothing" against d {
+    let o = A.createDoc(name: "a")
+    let line = A.getDocById(id: o.id).lines.where(l => l.qty == 1).first()
+    expect(A.droppedDoc(id: o.id, line: line.id)).toThrow(500)
+    expect(A.droppedQtyDoc(id: o.id, line: line.id)).toThrow(500)
+    expect(A.getDocById(id: o.id).lines.count).toBe(2)
+  }
+}
+
+language Domain {
+  term Rel { plural: Rels }
+  term Emb { plural: Embs }
+  term Doc { plural: Docs }
+}

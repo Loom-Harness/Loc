@@ -9,7 +9,7 @@
 // ---------------------------------------------------------------------------
 
 import { SAFE_INTEGER_MAX } from "../../util/numeric-range.js";
-import type { BoundedContextIR, TypeIR, UiIR, UserIR } from "../types/loom-ir.js";
+import type { BoundedContextIR, OperationIR, TypeIR, UiIR, UserIR } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
 import { forEachContextExpr, forEachUiExpr } from "../util/model-exprs.js";
 import { holdsLong } from "./long-widening.js";
@@ -40,14 +40,19 @@ const answer = (owner: string, t: TypeIR | undefined): LongUse[] =>
  *  2^53. */
 export function longUsesOf(ctx: BoundedContextIR): LongUse[] {
   const at = (name: string) => `${ctx.name}.${name}`;
+  const operations = (owner: string, ops: readonly OperationIR[]): LongUse[] =>
+    ops.flatMap((o) => [
+      ...typed(at(`${owner}.${o.name}`), o.params),
+      ...answer(at(`${owner}.${o.name}`), o.returnType),
+    ]);
   const uses: LongUse[] = [
     ...ctx.aggregates.flatMap((a) => [
       ...typed(at(a.name), [...a.fields, ...a.derived]),
-      ...a.parts.flatMap((p) => typed(at(p.name), [...p.fields, ...p.derived])),
-      ...[...a.creates, ...a.operations, ...a.destroys].flatMap((o) => [
-        ...typed(at(`${a.name}.${o.name}`), o.params),
-        ...answer(at(`${a.name}.${o.name}`), o.returnType),
+      ...a.parts.flatMap((p) => [
+        ...typed(at(p.name), [...p.fields, ...p.derived]),
+        ...operations(p.name, p.operations),
       ]),
+      ...operations(a.name, [...a.creates, ...a.operations, ...a.destroys]),
     ]),
     ...ctx.valueObjects.flatMap((v) => typed(at(v.name), [...v.fields, ...v.derived])),
     ...ctx.events.flatMap((e) => typed(at(e.name), e.fields)),

@@ -19,7 +19,7 @@ import { aggregateImportedFields } from "../../../ir/plan/imported-stamps.js";
 import { inputOnlyCreateParams } from "../../../ir/plan/input-only-create.js";
 import { invariantBreakIsDefect } from "../../../ir/plan/invariant-answer.js";
 import { unprintedMembers } from "../../../ir/plan/mask-points.js";
-import { copiedParts, withPartCopies } from "../../../ir/plan/part-copies.js";
+import { copiedParts, partHost, withPartCopies } from "../../../ir/plan/part-copies.js";
 import { type PartWrites, partWritesOf } from "../../../ir/plan/part-writes.js";
 import { type FoldRowZero, foldStart } from "../../../ir/plan/projection-fold.js";
 import { snapshottedAggregates } from "../../../ir/plan/snapshot.js";
@@ -77,10 +77,13 @@ import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../la
 import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
 import {
+  CALL_PART,
   holdsDates,
   judgedMethod,
   ownValue,
   ownValueOf,
+  PART_HOOKS,
+  partOperationKey,
   readOnlyListType,
   siblingCall,
   type TsRenderContext,
@@ -134,11 +137,16 @@ export interface OpFragment {
 function calledMethod(
   op: OperationIR,
   ctx: BoundedContextIR,
-  /** The aggregate has a hand-written operation, which calls it too. */
-  open: boolean,
-  /** The operation itself is handed the caller. */
-  takesCaller: boolean,
+  as: {
+    /** A part declares it. */
+    ofPart: boolean;
+    /** The aggregate has a hand-written operation, which calls it too. */
+    open: boolean;
+    /** The operation itself is handed the caller. */
+    takesCaller: boolean;
+  },
 ): string[] {
+  const { ofPart, open, takesCaller } = as;
   const gates = operationGates(op).map((g) => ({ ...g, expr: gateForAnyPrincipal(g.expr) }));
   const readsUser = takesCaller || gates.some((g) => exprUsesCurrentUser(g.expr));
   const names = op.params.map((p) => DOMAIN_NAMES.ts.binding(p.name));
@@ -146,13 +154,18 @@ function calledMethod(
     ...op.params.map((p, i) => `${names[i]}: ${renderModuleType(p.type)}`),
     ...(readsUser ? [`currentUser: ${TT.User}`] : []),
   ];
-  const call = `this.${siblingCall(op.name, names.join(", "), takesCaller ? { readsCaller: true } : {})}`;
+  const given = [...names, ...(takesCaller ? ["currentUser"] : [])];
+  const call = ofPart
+    ? `this[${partOperationKey(op.name)}](${given.join(", ")})`
+    : `this.${siblingCall(op.name, given.join(", "))}`;
   const returns = op.returnType
     ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
     : "void";
   return [
-    `  /** \`${op.name}\` as a body of this row calls it: its gates are judged first. */`,
-    `  ${open ? "protected" : "private"} ${judgedMethod(op.name)}(${params.join(", ")}): ${returns} {`,
+    ofPart
+      ? `  /** @internal \`${op.name}\` with its gates judged first. */`
+      : `  /** \`${op.name}\` as a body of this row calls it: its gates are judged first. */`,
+    `  ${ofPart ? `[${partOperationKey(op.name, true)}]` : `${open ? "protected" : "private"} ${judgedMethod(op.name)}`}(${params.join(", ")}): ${returns} {`,
     // Widened: a refused claim would narrow the principal, and a later gate that compares the
     // claim to another literal would not compile (TS2367).
     ...gates.map(
@@ -219,6 +232,8 @@ interface EntityShape {
   invariants: InvariantIR[];
   functions: FunctionIR[];
   operations: OperationIR[];
+  /** The ones a body calls where their `requires` is judged at the call. */
+  judgedAtCall: ReadonlySet<string>;
   /** Event-fold appliers — root-only, present iff the aggregate is
    *  event-sourced.  Drive the `_apply` fold dispatch + `_fromEvents`
    *  rehydrator (appliers A2). */
@@ -255,8 +270,6 @@ export function renderAggregate(
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
 ): string {
-  // Entity parts never carry operations (see `partShape`), so they never
-  // contribute op fragments — only the root render call gets `opFragments`.
   // A lineage of this aggregate may record a part.
   const recordsParts = emitProvenance && agg.fields.some((f) => f.provenanced);
   const partsRendered = agg.parts.map((p) =>
@@ -265,7 +278,7 @@ export function renderAggregate(
       ctx,
       emitProvenance,
       emitTrace,
-      undefined,
+      opFragments,
       undefined,
       new Set(),
       recordsParts,
@@ -279,6 +292,15 @@ export function renderAggregate(
     opFragments,
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
+  );
+  const partOperations = new Map(
+    agg.parts.flatMap((p) => {
+      const judged = operationsJudgedAtCall(agg, p.name);
+      return p.operations.flatMap((o) => [
+        [partOperationKey(o.name), o.name] as const,
+        ...(judged.has(o.name) ? [[partOperationKey(o.name, true), o.name] as const] : []),
+      ]);
+    }),
   );
   const classes = partsRendered.map((p) => `${p}\n\n`).join("") + rootRendered;
   // Every name the classes use from another module is a reference in their
@@ -305,23 +327,48 @@ export function renderAggregate(
       tsImportSlot(obsModule("als")),
       tsImportSlot(authModule("user-types")),
       "",
-      ...partHooks(classes),
+      ...partHooks(classes, partOperations),
       classes,
     ) + "\n\n"
   );
 }
 
+/** The arguments are evaluated before `part`, which one of them may have put there.  The
+ *  types are spelled out: `Parameters` and the other global helpers are names a type of the
+ *  model may have, and a part's class stands in this module. */
+const CALL_PART_TS = [
+  "/** Runs `part[op]` on arguments that run an operation themselves: they are evaluated first,",
+  " *  so `part` is the one the aggregate holds after them. */",
+  `function ${CALL_PART}<K extends symbol, P extends { readonly [key in K]: (...args: never[]) => unknown }>(`,
+  "  args: P[K] extends (...args: infer A) => unknown ? A : never,",
+  "  part: P,",
+  "  op: K,",
+  "): P[K] extends (...args: never[]) => infer R ? R : never {",
+  "  const run = part[op] as unknown as (...args: unknown[]) => never;",
+  "  return run.apply(part, args);",
+  "}",
+  "",
+];
+
 /** The keys of what an aggregate's bodies do to its parts.  The module exports none,
  *  so code outside it, which holds a row's parts as the classes themselves, cannot
  *  change one past the operation's gates. */
-function partHooks(classes: string): string[] {
-  const used = ["assign", "copy", "settle"].filter((hook) => classes.includes(`[${hook}$](`));
-  return used.length === 0
+function partHooks(
+  classes: string,
+  /** The operations the parts declare, each key once. */
+  operations: ReadonlyMap<string, string>,
+): string[] {
+  const used = PART_HOOKS.filter((hook) => classes.includes(`[${hook}$](`)).map(
+    (hook) => [`${hook}$`, hook] as const,
+  );
+  const keys = [...used, ...operations];
+  return keys.length === 0
     ? []
     : [
         "// Only this module changes a part: the keys are not exported.",
-        ...used.map((hook) => `const ${hook}$: unique symbol = Symbol("${hook}");`),
+        ...keys.map(([key, says]) => `const ${key}: unique symbol = Symbol("${says}");`),
         "",
+        ...(classes.includes(`${CALL_PART}(`) ? CALL_PART_TS : []),
       ];
 }
 
@@ -368,6 +415,7 @@ function rootShape(a: AggregateIR, ctx: BoundedContextIR): EntityShape {
       : a.derived,
     invariants: a.invariants,
     functions: a.functions,
+    judgedAtCall: operationsJudgedAtCall(a),
     operations: a.operations.map((o) => ({ ...o, statements: withPartCopies(a, o.statements) })),
     appliers: a.appliers?.map((p) => ({ ...p, statements: withPartCopies(a, p.statements) })),
     eventSourced: a.persistedAs === "eventLog",
@@ -409,7 +457,11 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
     derived: p.derived,
     invariants: p.invariants,
     functions: p.functions,
-    operations: [],
+    judgedAtCall: operationsJudgedAtCall(root, p.name),
+    operations: p.operations.map((o) => ({
+      ...o,
+      statements: withPartCopies(partHost(root, p), o.statements),
+    })),
   };
 }
 
@@ -544,8 +596,12 @@ function renderEntity(
   );
   const containsType = (c: ContainmentIR): string =>
     `${c.partName}${c.collection ? "[]" : " | null"}`;
+  // A part that is always there: the `create` sets it (`loom.containment-required-unset`),
+  // so only the state a row is built from may leave it out.
+  const heldType = (c: ContainmentIR): string =>
+    c.collection || c.optional ? containsType(c) : c.partName;
   const containsGetterType = (c: ContainmentIR): string =>
-    c.collection ? `readonly ${c.partName}[]` : `${c.partName} | null`;
+    c.collection ? `readonly ${c.partName}[]` : heldType(c);
   // Extern operations (extern-domain-extension-point.md §3a, decision (b))
   // re-home to a DOMAIN extension point that is a MEMBER of the
   // aggregate — a `protected abstract <op>Extern(...)` hook the operation
@@ -654,7 +710,7 @@ function renderEntity(
     );
   }
   for (const c of e.contains) {
-    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(c.name)}: ${containsType(c)};`);
+    fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(c.name)}: ${heldType(c)};`);
   }
   if (hasOwnProvWrite) {
     fieldDecls.push(`  ${fieldVis} _provTraces: ${TT.ProvLineage}[] = [];`);
@@ -683,7 +739,8 @@ function renderEntity(
     );
   }
   for (const c of e.contains) {
-    ctorAssignments.push(`    this.${tsBackingSlot(c.name)} = state.${c.name};`);
+    const held = c.collection || c.optional ? "" : ` as ${c.partName}`;
+    ctorAssignments.push(`    this.${tsBackingSlot(c.name)} = state.${c.name}${held};`);
   }
   // Constructor runs invariants on domain construction (`create`, in-op
   // part builds via `_create`); repository rehydration opts out through
@@ -843,10 +900,17 @@ function renderEntity(
           disallowedDetail(op.name, e.name),
         )});`
       : null;
-  const judgedAtCall = operationsJudgedAtCall(e);
+  // The rules of a part hold when the aggregate's body is done.
+  const checksAfter = checked && e.isRoot;
   for (const op of e.operations) {
-    if (judgedAtCall.has(op.name) || (isExternRoot && operationGates(op).length > 0))
-      ops.push(...calledMethod(op, ctx, isExternRoot, operationTakesCaller(op, e)));
+    if (e.judgedAtCall.has(op.name) || (isExternRoot && operationGates(op).length > 0))
+      ops.push(
+        ...calledMethod(op, ctx, {
+          ofPart: !e.isRoot,
+          open: isExternRoot,
+          takesCaller: operationTakesCaller(op, e),
+        }),
+      );
     // A private `patch` operation is a handler's `n.patch(cmd)`
     // (`lower-patch.ts`): called from outside the class, served by no route.
     const visibility = op.visibility === "public" || op.patch ? "public" : "private";
@@ -935,9 +999,15 @@ function renderEntity(
     const retType = op.returnType
       ? renderOperationReturnType(op.returnType, ctx, renderModuleType)
       : "void";
-    ops.push(
-      `  ${visibility} ${DOMAIN_NAMES.ts.method(lowerFirst(op.name))}(${params}): ${retType} {`,
-    );
+    if (e.isRoot)
+      ops.push(
+        `  ${visibility} ${DOMAIN_NAMES.ts.method(lowerFirst(op.name))}(${params}): ${retType} {`,
+      );
+    else
+      ops.push(
+        "  /** @internal A body of the aggregate calls it, and checks the rules when it ends. */",
+        `  [${partOperationKey(op.name)}](${params}): ${retType} {`,
+      );
     const gate = whenGate(op);
     if (gate) ops.push(gate);
     // Chunked (one string per statement) rather than the pre-joined
@@ -964,7 +1034,7 @@ function renderEntity(
       domainFloorCodes: ctx,
       owner: e,
       ...(crossOrg.size > 0 ? { crossOrg } : {}),
-      ...(op.returnType && checked
+      ...(op.returnType && checksAfter
         ? {
             assertBeforeReturn: assertAfter(op),
             assertReturnType: retType,
@@ -1019,7 +1089,7 @@ function renderEntity(
     }
     if (body.length > 0) ops.push(body);
     if (e.builtin) ops.push(`    this._runtimeEffect = ${JSON.stringify(op.name)};`);
-    if (!op.returnType && checked) {
+    if (!op.returnType && checksAfter) {
       ops.push(`    ${assertAfter(op)};`);
     }
     ops.push("  }");
@@ -1043,7 +1113,7 @@ function renderEntity(
   const memberType = (name: string): string => {
     const f = e.fields.find((x) => x.name === name);
     const c = e.contains.find((x) => x.name === name);
-    return f ? renderModuleType(f.type) : c ? containsType(c) : "never";
+    return f ? renderModuleType(f.type) : c ? heldType(c) : "never";
   };
   const partWriteBlock = [
     ...(changed

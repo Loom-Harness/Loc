@@ -21,6 +21,18 @@ export function chainGroup(i, seed) {
     privates.push(`private operation ${name}(k: int, q: int): ${result} { ${text.replaceAll("$", name)} }`);
     return name;
   };
+  const parts = [];
+  let line;
+  /** A call of an operation of the line the caller names; `$` as above. */
+  const onLine = (text) => {
+    const name = `p${i}${"ijklmnopqrstuvwxyz"[parts.length]}`;
+    parts.push(`operation ${name}(k: int, q: int): int { ${text.replaceAll("$", name)} }`);
+    if (!line) {
+      line = fresh("h");
+      pre.unshift(`let ${line} = lines.get(ln)`);
+    }
+    return `${line}.${name}`;
+  };
   const reads = next() < 0.5;
   const small = () => String(int(10));
   // What stands in front of the source, so that a write is one of the turn or call before.
@@ -50,12 +62,18 @@ export function chainGroup(i, seed) {
       const b = called("if q > 3 { return 1 } return 0");
       return `${called(`if k > 0 { return ${b}(k - 1, q) } return 0`)}(1, ${v})`;
     },
+    (v) => `${onLine("return q")}(1, ${v})`,
+    (v) => `${onLine("if k > 0 { return $(k - 1, q) } return q")}(1, ${v})`,
+    (v) => `${onLine("if q > k { return 1 } return 0")}(${small()}, ${v})`,
+    (v) => `${onLine("let y = subs.count + q  return y")}(1, ${v})`,
   ];
   /** The same through a stored field: only a value the caller may see goes there. */
   const store = [
     (v) => { pre.push(`${clearField} := ${v}`); return pick(clearField === "n" ? ["n", "dn", "fn(1)"] : ["bn", "bd", "bf(1)"]); },
     (v) => { pre.push(`for l in lines { l.v := ${v} }`); return pick(["sv", "lines.sum(m => m.big)", "lines.sum(m => m.lf(1))", "lines.first().big", "lines.where(m => m.big > 4).count"]); },
     (v) => { const g = fresh("g"); pre.push(`let ${g} = lines.get(ln)`, `${g}.v := ${v}`); return pick([`${g}.big`, `${g}.lf(1)`, "sv"]); },
+    (v) => { pre.push(`let ${fresh("r")} = ${onLine("v := q  return 1")}(1, ${v})`); return pick([`${line}.big`, "sv", `${onLine("return v")}(1, 1)`]); },
+    (v) => { const l = fresh("l"); pre.push(`for ${l} in lines { ${l}.${onLine("v := q  return 1").split(".")[1]}(1, ${v}) }`); return pick(["sv", "lines.sum(m => m.big)"]); },
     (v) => { pre.push(`lines += Line { v: ${v}, sal: 1 }`); return pick(["sv", "lines.sum(m => m.big)"]); },
     (v) => { pre.push(`am := Am { a: ${v}, b: 1 }`); return pick(["am.a", "am.total", "am.plus(1)"]); },
     (v) => { pre.push(`let ${fresh("r")} = ${called(`${clearField} := q return 1`)}(1, ${v})`); return clearField; },
@@ -63,7 +81,9 @@ export function chainGroup(i, seed) {
     (v) => { pre.push(`let ${fresh("r")} = ${called(`if k > 0 { let r = $(k - 1, q) } else { ${clearField} := q } return 1`)}(1, ${v})`); return clearField; },
   ];
 
-  let value = reads
+  let value = reads && next() < 0.3
+    ? `${onLine(pick(["return sal", "return dsal", "return subs.sum(u => u.sw)", "let y = sal  return y", "if sal > 4 { return 1 } return 0"]))}(1, 1)`
+    : reads
     ? pick(["pay", "pay2", "bs", "dpay", "lines.sum(m => m.sal)", "lines.sum(m => m.dsal)", "lines.first().sal", "lines.where(m => m.sal > q).count", "lines.sum(m => m.subs.sum(u => u.sw))"])
     : pick(["q", "s", "es.count", "es.sum(e => e)"]);
   for (let c = int(4); c > 0; c--) value = pick(!reads && next() < 0.5 ? store : carry)(value);
@@ -96,6 +116,24 @@ export function chainGroup(i, seed) {
     () => `let ${r} = lines.where(z => ${cond}).sum(z => ${w()}(1, q))`,
     () => `let ${r} = lines.any(z => ${cond} && ${w()}(1, q) > 0)`,
     () => `let ${r} = lines.where(z => ${cond}).first().v`,
+    ...(reads ? [
+      () => `let ${r} = ${onLine("v := q  return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("if q > 4 { v := 1 } return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("if q > 4 { return 1 } v := 1  return 2")}(1, ${value})`,
+      () => `let ${r} = ${onLine("precondition q > 4  return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("v := sal  return 1")}(1, 1)`,
+      () => `if ${cond} { ${onLine("v := 1  return 1")}(1, 1) }`,
+      () => `return ${onLine("return sal")}(1, 1)`,
+    ] : [
+      () => `let ${r} = ${onLine("sal := q  return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("if q > 4 { sal := 1 } return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("if q > 4 { return 1 } sal := 1  return 2")}(1, ${value})`,
+      () => `let ${r} = ${onLine("if k > 0 { return $(k - 1, q) } sal := q  return 1")}(1, ${value})`,
+      () => `let ${r} = ${onLine("for u in subs { u.sw := q } return 1")}(1, ${value})`,
+      () => `for z in lines { z.${onLine("sal := q  return 1").split(".")[1]}(1, ${value}) }`,
+      () => `for z in lines { z.v := ${value} }  for z in lines { z.${onLine("sal := v  return 1").split(".")[1]}(1, 1) }`,
+      () => `if ${cond} { ${onLine("sal := 1  return 1")}(1, 1) }`,
+    ]),
     () => `for z in lines.where(z => ${cond}) { ${effect.startsWith("lines") ? "tot := 1" : effect} }`,
     () => `${called(`if q > 4 { ${inBody} } return 1`)}(1, ${value})`,
     () => `let ${r} = ${called(`if k > 0 { if q > 4 { let r = $(k - 1, q) } } else { ${inBody} } return 1`)}(1, ${value})`,
@@ -111,5 +149,5 @@ export function chainGroup(i, seed) {
   ];
   const last = pick(sinks)();
   const text = `${privates.join("\n")}\noperation o${i}(${SIG}): int {\n${pre.join("\n")}\n${last}\n${last.startsWith("return") ? "" : "return 1"}\n}`;
-  return { i, seed, text, kinds: ["chain"] };
+  return { i, seed, text, part: parts.join("\n"), kinds: ["chain"] };
 }

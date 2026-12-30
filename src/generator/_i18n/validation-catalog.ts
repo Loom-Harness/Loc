@@ -85,7 +85,10 @@ function take(invariants: readonly InvariantIR[], into: Map<string, Entry>): voi
 function takeAggregate(agg: AggregateIR, into: Map<string, Entry>): void {
   take(agg.invariants, into);
   // A part's rule trips while the aggregate is built or saved, with its code.
-  for (const part of agg.parts) take(part.invariants, into);
+  for (const part of agg.parts) {
+    take(part.invariants, into);
+    for (const op of part.operations) take(preconditionsAsInvariants(op), into);
+  }
   for (const op of agg.operations) take(preconditionsAsInvariants(op), into);
 }
 

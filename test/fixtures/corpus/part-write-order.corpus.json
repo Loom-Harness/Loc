@@ -1,0 +1,33 @@
+{
+  "title": "The value a write takes, and the arguments of an operation of a part, are evaluated before the part is looked up, in the relational, embedded and document shapes",
+  "doc": "language-reference/06-behavior-and-statements",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The scaffolded update, delete and list are driven by other fixtures.",
+    "uncalled": {
+      "route:POST /api/rels/{id}/update": "crudishUpdate",
+      "route:DELETE /api/rels/{id}": "destroy",
+      "route:GET /api/rels": "autoFindAll",
+      "route:POST /api/embs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/embs/{id}": "destroy",
+      "route:GET /api/embs": "autoFindAll",
+      "route:POST /api/docs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/docs/{id}": "destroy",
+      "route:GET /api/docs": "autoFindAll"
+    }
+  },
+  "typing": {
+    "ir-differs": {
+      "n": 3,
+      "why": "a bare `null` literal (`l.lid != null`, in each of the three shapes): the pass types it never?, the IR's untyped null literal carries the string placeholder"
+    }
+  }
+}
