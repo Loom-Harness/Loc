@@ -1251,6 +1251,26 @@ public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 ```
 ::: end
 
+A handler answers a row of its own context only (`loom.handler-foreign-answer`). To hand on what
+another context's query answered, declare a record with the fields you need:
+
+```ddd
+response BadgeCard { label: string }
+queryHandler OneBadge(q: OneBadge): BadgeCard {   // `: Rooms.Badge` is refused
+  let b = send Rooms.GetBadge { id: q.id }
+  return BadgeCard { label: b.label }
+}
+```
+
+```ts
+// lockers/dispatch.ts
+export async function dispatchOneBadge(work: Work<StoreCaller>, q: OneBadge) {
+  const bSent = await dispatchGetBadge(work, { id: q.id });
+  const b = { ...bSent, id: Ids.BadgeId(bSent.id) };
+  return badgeCardWire({ label: b.label });
+}
+```
+
 A handler runs when something sends its record: a `route … send` of an api, or a `send` in a workflow,
 a reaction or another handler. `has routes(of: S)` routes the handlers `has handlers` wrote, never one
 you wrote beside them. One that nothing reaches is a warning, `loom.handler-unreachable`:

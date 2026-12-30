@@ -269,6 +269,34 @@ describe.skipIf(!ENABLED)(
       );
     }, 480_000);
 
+    // An empty database, and a login that may create nothing in it.
+    it("MikroORM migrates as the owner and gives the app's role its rights", async () => {
+      await withRuntimeRole(
+        "../runtime-role/mikroorm.ddd",
+        async ({ owner, asRuntime, base }) => {
+          for (const table of ["notes", "entries", "__timer_runs"])
+            expect(
+              run(owner, `SELECT tableowner FROM pg_tables WHERE tablename = '${table}'`).out,
+              table,
+            ).not.toMatch(new RegExp(`^(?:${ROLE})?$`));
+          const added = await fetch(`${base}/api/entries`, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ memo: "opening" }),
+          });
+          expect(added.status).toBe(201);
+          expect(run(asRuntime, "SELECT count(*) FROM c.notes WHERE text = 'seeded'").out).toBe(
+            "1",
+          );
+          expect(run(asRuntime, "UPDATE c.notes SET text = text").ok).toBe(true);
+          expect(run(asRuntime, "SELECT timer FROM d.__timer_runs").out).toBe("timer_beat");
+          for (const sql of ["DELETE FROM c.entries", "CREATE TABLE c.mine (n int)"])
+            expect(run(asRuntime, sql).out, sql).toMatch(/permission denied/);
+        },
+        false,
+      );
+    }, 480_000);
+
     it("an access record can be counted up by the app's role, and not otherwise changed", async () => {
       await withRuntimeRole(corpus("access-record.ddd"), async ({ owner, asRuntime, base }) => {
         const [HOME, OTHER] = ["a1", "b2"].map((n) => `00000000-0000-4000-8000-0000000000${n}`);
