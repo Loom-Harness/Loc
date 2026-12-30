@@ -93,7 +93,7 @@ export async function run(body) {
   const db = drizzle(pglite, { schema });
   ${applyMigrationsStmt(dir)}
   const app = createApp(db);
-  const stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 10, maxAttempts: 3 });
+  const stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 10, maxAttempts: 1 });
   const ok = async (method, path, payload) => {
     const r = await app.fetch(new Request("http://x" + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }));
     const text = await r.text();
@@ -104,9 +104,14 @@ export async function run(body) {
     await body({ ok, q: async (sql) => (await pglite.query(sql)).rows });
   } finally {
     stop();
-    // PGlite does not close under a delivery still in its transaction.
-    await new Promise((r) => setTimeout(r, 1500));
-    await Promise.race([pglite.close(), new Promise((r) => setTimeout(r, 2000))]);
+    // One attempt parks a row, so nothing is being delivered now.  A call that was not
+    // given up still holds PGlite's one session: closing it then would spin for good,
+    // in the process of the checks that follow.
+    const idle = await Promise.race([
+      pglite.query("select 1").then(() => true),
+      new Promise((r) => setTimeout(r, 2000, false)),
+    ]);
+    if (idle) await pglite.close();
   }
 }
 `;
