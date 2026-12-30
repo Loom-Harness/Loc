@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { EnrichedAggregateIR } from "../../src/ir/types/loom-ir.js";
+import { loweredAggregate } from "../../src/ir/types/lowered.js";
 import { classifyTenantStance } from "../../src/ir/util/tenant-stance.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
@@ -95,11 +96,11 @@ describe("a namesake of what a tenancy binds", () => {
         .find((c) => c.name === context)!
         .aggregates.find((a) => a.name === name)!;
     expect(classifyTenantStance(find("Orgs", "Org"), "Orgs", sys)).toBe("registry");
-    expect(find("Orgs", "Org").contextFilters.length).toBeGreaterThan(0);
+    expect(loweredAggregate(find("Orgs", "Org")).contextFilters.length).toBeGreaterThan(0);
     for (const name of ["Org", "Partner"]) {
       const agg = find("Shelf", name);
       expect(classifyTenantStance(agg, "Shelf", sys)).toBe("crossTenant");
-      expect(agg.contextFilters).toEqual([]);
+      expect(loweredAggregate(agg).contextFilters).toEqual([]);
       expect(agg.capabilities ?? []).not.toContain("tenantRegistry");
       expect(agg.fields.map((f) => f.name)).toEqual(["title", "rowVersion"]);
     }
