@@ -143,6 +143,15 @@ async function run(mod, source) {
           { flyer, handout, shared, read },
         );
       }
+      // A recorded change names the tenant to everybody, also of a row that is shared.
+      const printed = await call("ann", org, "POST", "/api/flyers", { file: up.body });
+      const history = await call("ann", org, "GET", `/api/flyers/${printed.body?.id}/history`);
+      const recorded = filesIn(history.body);
+      check(
+        `the recorded change of a shared row in ${label} names its tenant`,
+        recorded.length > 0 && recorded.every((f) => f.url === addressIn(org, up.body.key)),
+        { printed, history },
+      );
 
       // One of everything that can hold a file, and each read that answers it.
       const file = up.body;
@@ -214,6 +223,19 @@ async function run(mod, source) {
           refused.status === 422 && said.includes(file.key) && !said.includes(forged.url),
           refused,
         );
+      }
+      // An address is built from the key, so a value that is no key is refused on the way in.
+      for (const key of ["", "../../api/notes#", `${file.key}?x=1`, `${file.key}\n`]) {
+        const odd = { ...file, key };
+        for (const [path, body] of [
+          ["/api/echo", { file: odd }],
+          ["/api/workflows/hold", { dossier, f: odd }],
+          ["/api/notes", { text: "n", attachment: odd }],
+          ["/api/dossiers", { title: "d", scan: { page: 1, file: odd, at: "2026-01-01T00:00:00Z" } }],
+        ]) {
+          const refused = await call("ann", org, "POST", path, body);
+          check(`${path} in ${label} refuses the key ${JSON.stringify(key.replace(file.key, "<key>"))}`, refused.status === 422, refused);
+        }
       }
       const held = await call("ann", org, "POST", "/api/workflows/hold", { dossier, f: forged });
       if (held.status >= 300) throw new Error(`hold in ${label}: ${JSON.stringify(held)}`);

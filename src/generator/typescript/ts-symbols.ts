@@ -194,6 +194,7 @@ const TS_SYM = {
   recordDroppedDelivery: tsNamed(obsModule("metrics"), "recordDroppedDelivery"),
   recordDomainFault: tsNamed(obsModule("metrics"), "recordDomainFault"),
   trackParkedDeliveries: tsNamed(obsModule("metrics"), "trackParkedDeliveries"),
+  isFileKey: tsNamed(NODE_MODULES.fileAddress, "isFileKey"),
   savedAddress: tsNamed(NODE_MODULES.fileAddress, "savedAddress"),
   fileAddress: tsNamed(NODE_MODULES.fileAddress, "fileAddress"),
   guardedParams: tsNamed(NODE_MODULES.refusedParams, "guardedParams"),

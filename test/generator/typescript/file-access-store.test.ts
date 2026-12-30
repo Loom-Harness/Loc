@@ -150,6 +150,7 @@ async function load(): Promise<Store> {
     },
     "../platform/file-address": {
       fileAddress: ({ key }: { key: string }) => `/api/files/${key}`,
+      isFileKey: (key: string) => /^(?:[0-9a-f]{32}~){0,2}[0-9a-f-]{36}$/.test(key),
       savedAddress: ({ key }: { key: string }) => `/api/files/${key}`,
     },
     "../kernel/errors": { DomainError: class extends Error {} },

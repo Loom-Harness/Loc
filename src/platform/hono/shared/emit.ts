@@ -3280,7 +3280,7 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
-  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
+  if (system && [...out.values()].some((c) => /\b(?:fileAddress|isFileKey)\b/.test(c))) {
     out.set(NODE_FILES.fileAddress, renderFileAddress(switchesTenant ? tenantSource : undefined));
   }
   const wireSchemas = new Set(
