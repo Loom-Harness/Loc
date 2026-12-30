@@ -24,29 +24,16 @@ import { isDerivedGate } from "../../util/op-gates.js";
 // it: that gate is per-member and identical across create/update/destroy,
 // while the update still writes every field.
 //
-// WHY AN ADVISORY, AND NOT AN AUTO-EXCLUSION.  The obvious fix — teach
-// `writableUpdateFields` to drop any field a gated operation assigns, the way
-// it already drops stamp targets — was considered and rejected.  `docs/
-// language.md` § "Field access modifiers" defines a complete six-state matrix
-// (`editable` default, `immutable`, `managed`, `token`, `internal`, `secret`)
-// whose every column is a real projection in `src/ir/enrich/wire-projection.ts`.
-// A field with no modifier is DECLARED `editable` — the author has said it
-// participates in the update input.  Silently overriding that would add an
-// invisible seventh state: a field's wire participation would no longer be
-// readable off the field, you would have to scan every operation body in the
-// aggregate.
+// WHY A WARNING, AND NOT AN AUTO-EXCLUSION.  Teaching `writableUpdateFields`
+// to drop any field a gated operation assigns would hide the answer: a field
+// with no modifier is DECLARED `editable`, and whether `update` takes it would
+// no longer be readable off the field, only off every operation body.
 //
-// And the state the audit thought was missing already exists.  `immutable` is
-// read ✓ / create ✓ / update ✗, and its enforcement is purely wire-side —
-// nothing forbids `status := Approved` inside an operation body on an
-// `immutable` field, on any of the five backends (verified by generating and
-// compiling all five).  So `immutable status: ClaimStatus` closes both holes at
-// once: the client still reads it, `create` still seeds it, the generic update
-// can no longer touch it, and `approve()` still assigns it server-side.
-//
-// D3 is therefore a DISCOVERABILITY gap — nothing pointed at `immutable` —
-// which is what this warning fixes.  The field is never silently made
-// non-editable; the author picks the modifier.
+// THE REMEDY is to leave `has crud`: it is for a record without a lifecycle,
+// and a gated transition is one.  The aggregate then writes its own `create`
+// and `update`, without the field.  No access word closes the bypass and keeps
+// the transition: an `immutable` field is given once, at creation, and
+// `approve()` could not assign it (`loom.assign-to-immutable`).
 //
 // SCOPE — an operation that GATES the field.  Three gate shapes count, each
 // a declared claim by the author that the field moves only under a condition:
@@ -60,7 +47,8 @@ import { isDerivedGate } from "../../util/op-gates.js";
 //                               parameter — the same state-machine shape spelled
 //                               in the body (`precondition status == Open;
 //                               status := Resolved`), i.e. exactly what a `when`
-//                               may say.
+//                               may say.  Reading it through a `function` or
+//                               `derived` of the aggregate counts the same.
 //
 // A `precondition` over OTHER fields only, or one that compares the field with
 // an argument (`precondition stockLevel >= qty`), validates the call's inputs
@@ -69,11 +57,8 @@ import { isDerivedGate } from "../../util/op-gates.js";
 // ordinary editable data and never fires.
 //
 // CREATE.  The field is on the create input too (every update-writable field
-// is), so a client can also seed any state at `POST /<plural>`.  `immutable`
-// does not close that half; when the field declares a default, `managed` does
-// (off both inputs, initialised from the default, still assignable by the
-// operation), and the message says so.  Advice, not an auto-fix: an aggregate
-// whose clients legitimately pick the initial state keeps `immutable`.
+// is), so a client can also seed any state at `POST /<plural>`.  Writing the
+// `create` by hand closes that half as well.
 //
 // SEVERITY — a counted WARNING, not an advisory hint.  Each trigger is a
 // real bypass of a gate the author wrote, and none has a legitimate reading
@@ -85,11 +70,14 @@ import { isDerivedGate } from "../../util/op-gates.js";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type {
   EnrichedAggregateIR,
+  EnrichedBoundedContextIR,
   EnrichedDeclaredSystemIR,
   ExprIR,
   OperationIR,
   StmtIR,
 } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
+import { walkReachedExprs } from "../../util/reached-exprs.js";
 import { walkExprDeep, walkStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -120,30 +108,65 @@ function assignedFieldNames(statements: readonly StmtIR[]): Set<string> {
 }
 
 /** True when `e` is a pure state predicate over the field `fName` — it reads
- *  that field and no operation parameter (the shape `when` itself requires). */
-function isStateGateOn(e: ExprIR, fName: string): boolean {
+ *  that field and no operation parameter (the shape `when` itself requires).  A
+ *  read inside a `function` or a `derived` of the aggregate that `e` uses counts:
+ *  `precondition isMutable()` gates the field as `precondition status == Draft`
+ *  does.  A function's own parameters are not the operation's; what the
+ *  operation passes for them is in `e`. */
+function isStateGateOn(e: ExprIR, fName: string, agg: EnrichedAggregateIR): boolean {
   let readsField = false;
   let readsParam = false;
+  walkReachedExprs(e, agg, (x) => {
+    if (x.kind === "ref" && x.refKind === "this-prop" && x.name === fName) readsField = true;
+  });
   walkExprDeep(e, (x) => {
-    if (x.kind !== "ref") return;
-    if (x.refKind === "this-prop" && x.name === fName) readsField = true;
-    if (x.refKind === "param") readsParam = true;
+    if (x.kind === "ref" && x.refKind === "param") readsParam = true;
   });
   return readsField && !readsParam;
 }
 
 type Gate = "requires" | "when" | "precondition";
 
+/** The body of each aggregate operation and `create` of the context. */
+function operationBodies(ctx: EnrichedBoundedContextIR): Map<OperationIR, readonly StmtIR[]> {
+  const out = new Map<OperationIR, readonly StmtIR[]>();
+  eachContextBody(
+    ctx,
+    {
+      expr: "a transition is a statement",
+      workflow: "a workflow or handler moves a field through the aggregate's operation",
+      test: "a test calls the operations; it declares no route",
+      destroy: "nothing it writes is read again",
+      "part-operation": "crud's update writes the aggregate's own fields only",
+      applier: "a fold replays what an operation decided, and carries no gate",
+      observer: "it runs beside an operation, and carries no gate",
+      "read-observer": "it runs beside a read, and carries no gate",
+      "domain-service": "it holds no aggregate field to assign",
+      function: "it answers a value and assigns nothing",
+    },
+    (b) => {
+      if (b.form !== "stmts") return;
+      if (b.kind === "operation" || b.kind === "create") out.set(b.decl, b.stmts);
+    },
+  );
+  return out;
+}
+
 /** Which gate on `op` guards the transition of `fName`, if any — see SCOPE. */
-function gateKind(op: OperationIR, fName: string): Gate | undefined {
-  if (op.statements.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
+function gateKind(
+  op: OperationIR,
+  body: readonly StmtIR[],
+  fName: string,
+  agg: EnrichedAggregateIR,
+): Gate | undefined {
+  if (body.some((s) => s.kind === "requires" && !isDerivedGate(s))) {
     return "requires";
   }
   if (op.when) return "when";
   let pre = false;
-  for (const s of op.statements) {
+  for (const s of body) {
     walkStmtsDeep(s, (x) => {
-      if (x.kind === "precondition" && isStateGateOn(x.expr, fName)) pre = true;
+      if (x.kind === "precondition" && isStateGateOn(x.expr, fName, agg)) pre = true;
     });
   }
   return pre ? "precondition" : undefined;
@@ -155,12 +178,20 @@ export function validateUpdateGateSuggestions(
 ): void {
   for (const mod of sys.subdomains) {
     for (const ctx of mod.contexts) {
+      const bodies = operationBodies(ctx);
+      const assigned = (op: OperationIR) => assignedFieldNames(bodies.get(op) ?? []);
       for (const agg of ctx.aggregates) {
         const update = crudishUpdate(agg);
         if (!update) continue;
         // What the generic update actually writes — the fields
         // `writableUpdateFields` admitted, read off the emitted body.
-        const massAssigned = assignedFieldNames(update.statements);
+        const massAssigned = assigned(update);
+        // The same fields on `create`, unless the author wrote that one.
+        const seeded = new Set(
+          agg.creates
+            .filter((c) => macroNameOf(c.origin) === "crud")
+            .flatMap((c) => [...assigned(c)]),
+        );
         if (massAssigned.size === 0) continue;
 
         // Deterministic order: declared field order, then declared operation
@@ -170,8 +201,8 @@ export function validateUpdateGateSuggestions(
           let hit: { op: OperationIR; gate: Gate } | undefined;
           for (const op of agg.operations) {
             if (op === update || op.visibility === "private") continue;
-            if (!assignedFieldNames(op.statements).has(f.name)) continue;
-            const gate = gateKind(op, f.name);
+            if (!assigned(op).has(f.name)) continue;
+            const gate = gateKind(op, bodies.get(op) ?? [], f.name, agg);
             if (gate) {
               hit = { op, gate };
               break;
@@ -186,6 +217,7 @@ export function validateUpdateGateSuggestions(
               fName: f.name,
               opName: hit.op.name,
               gate: hit.gate,
+              onCreate: seeded.has(f.name),
               hasDefault: f.default !== undefined,
             }),
             source: `${ctx.name}/${agg.name}`,

@@ -1,0 +1,2 @@
+repeated-part-tables.ddd d/a/routes.ts repository c/log.repository
+repeated-part-tables.ddd d/a/routes.ts repository c/rel.repository

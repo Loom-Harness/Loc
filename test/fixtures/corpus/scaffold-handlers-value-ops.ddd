@@ -14,10 +14,10 @@
 system ScaffoldHandlersValueOps {
   subdomain Tally {
     context Counting has handlers {
-      aggregate Counter is optimisticallyConcurrent, has crud {
+      aggregate Counter is optimisticallyConcurrent {
         label: string
         total: int
-        immutable retired: bool
+        retired: bool
         operation bump(by: int): int {
           total := total + by
           return total
@@ -33,6 +33,18 @@ system ScaffoldHandlersValueOps {
         operation retire() when not retired {
           retired := true
         }
+
+        operation update(label: string, total: int) {
+          patch(label, total)
+        }
+
+        create(label: string, total: int, retired: bool) {
+          label := label
+          total := total
+          retired := retired
+        }
+
+        destroy {}
       }
     }
   }

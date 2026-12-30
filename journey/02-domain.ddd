@@ -1,9 +1,9 @@
 // Stage 2 — real domain, still scaffolded UI.
 // The todo grows a lifecycle: a status enum is guarded transitions,
 // priority, an optional due date, invariants, derived fields, domain
-// operations (not just CRUD), and events. Crucially `has crud` still
-// composes with hand-written operations — you keep the free CRUD and add
-// domain behaviour on top.
+// operations, and events. `has crud` was right for the plain todo; now that a
+// task has a lifecycle, it lists its own `create`, `update` and `destroy`, so
+// no caller can set the status directly.
 system Todo {
 
   subdomain Core {
@@ -16,14 +16,25 @@ system Todo {
       event TaskCompleted { task: Task id, at: datetime }
       event TaskReopened  { task: Task id, at: datetime }
 
-      aggregate Task is optimisticallyConcurrent, has crud {
+      aggregate Task is optimisticallyConcurrent {
         title: string
-        immutable status: Status   // moved only by the guarded transitions below
+        status: Status = Open   // moved only by the guarded transitions below
         priority: Priority
         due: datetime?
         notes: string?
         managed createdAt: datetime
         completedAt: datetime?
+
+        create(title: string, priority: Priority, due: datetime?, notes: string?) {
+          title := title
+          priority := priority
+          due := due
+          notes := notes
+        }
+        operation update(title: string, priority: Priority, due: datetime?, notes: string?) {
+          patch(title, priority, due, notes)
+        }
+        destroy {}
 
         invariant title.length > 0
 
@@ -59,8 +70,7 @@ system Todo {
         }
 
         test "a new task starts, then completes" {
-          let t = Task.create(title: "write findings", status: Open,
-                                priority: High)
+          let t = Task.create(title: "write findings", priority: High)
           t.start()
           expect(t.status).toBe(InProgress)
           t.complete()
@@ -68,8 +78,8 @@ system Todo {
         }
 
         test "cannot start a finished task" {
-          let t = Task.create(title: "done already", status: Done,
-                                priority: Low)
+          let t = Task.create(title: "done already", priority: Low)
+          t.complete()
           expect(t.start()).toThrow()
         }
       }

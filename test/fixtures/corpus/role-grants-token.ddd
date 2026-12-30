@@ -16,13 +16,24 @@ system Grants {
   subdomain Shop {
     permissions { ordersClose }
     context Sales has handlers {
-      aggregate Order is optimisticallyConcurrent, has crud {
+      aggregate Order is optimisticallyConcurrent {
         title: string
-        immutable open: bool = true
+        open: bool = true
 
         operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, open: bool) {
+          title := title
+          open := open
+        }
+
+        destroy {}
       }
     }
   }

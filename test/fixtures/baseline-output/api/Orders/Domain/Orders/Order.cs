@@ -35,6 +35,13 @@ public sealed class Order
     public string Inspect => "Order(" + "id: " + this.Id.ToString() + ", " + "customerId: " + "'" + this.CustomerId + "'" + ", " + "status: " + this.Status.ToString() + ", " + "placedAt: " + this.PlacedAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture) + ", " + "rowVersion: " + this.RowVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + ", " + "lines: " + "[OrderLine[]]" + ")";
     public override string ToString() => Inspect;
     public bool IsMutable() => this.Status == OrderStatus.Draft;
+    public void Update(string customerId, DateTime placedAt)
+    {
+        CustomerId = customerId;
+        PlacedAt = placedAt;
+        AssertInvariants();
+    }
+
     public void AddLine(ProductId productId, int qty)
     {
         if (!(this.IsMutable())) throw new DomainException("Lines can only be added to draft orders", DomainErrorKind.Precondition, "Orders.Order.addLine.rule.linesCanOnlyBeAddedToDraftOrders", "");
@@ -49,14 +56,6 @@ public sealed class Order
         if (!(this.Lines.Count > 0)) throw new DomainException("Order must have at least one line", DomainErrorKind.Precondition, "Orders.Order.confirm.rule.orderMustHaveAtLeastOneLine", "");
         Status = OrderStatus.Confirmed;
         _domainEvents.Add(new OrderConfirmed(Order: this.Id, At: DateTime.UtcNow));
-        AssertInvariants();
-    }
-
-    public void Update(string customerId, OrderStatus status, DateTime placedAt)
-    {
-        CustomerId = customerId;
-        Status = status;
-        PlacedAt = placedAt;
         AssertInvariants();
     }
 
@@ -96,13 +95,13 @@ public sealed class Order
         order.AssertInvariants();
         return order;
     }
-    public static Order Create(string customerId, OrderStatus status, DateTime placedAt)
+    public static Order Create(string customerId, DateTime placedAt)
     {
         var order = new Order();
         order.Id = new OrderId(Guid.CreateVersion7());
         order.CustomerId = customerId;
-        order.Status = status;
         order.PlacedAt = placedAt;
+        order.Status = OrderStatus.Draft;
         order.RowVersion = 1;
         order.AssertInvariants();
         return order;

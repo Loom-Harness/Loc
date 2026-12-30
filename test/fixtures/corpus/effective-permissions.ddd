@@ -38,13 +38,24 @@ system Perms {
       policy ProfileReader(): bool = currentUser.permissions.contains(membersAdd)
       aggregate Member is optimisticallyConcurrent { }
 
-      aggregate Order is optimisticallyConcurrent has crud {
+      aggregate Order is optimisticallyConcurrent {
         title: string
-        immutable open: bool = true
+        open: bool = true
 
         operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
         }
+
+        operation update(title: string) {
+          patch(title)
+        }
+
+        create(title: string, open: bool) {
+          title := title
+          open := open
+        }
+
+        destroy {}
       }
 
       seed default raw {

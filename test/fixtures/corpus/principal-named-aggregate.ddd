@@ -14,16 +14,29 @@ system PrincipalNamedAggregate {
   subdomain Accounts {
     context Accounts has handlers {
       stamp onCreate { stampedRole := currentUser.role + ":" + email }
-      aggregate User is optimisticallyConcurrent, has crud {
+      aggregate User is optimisticallyConcurrent {
         email: string
-        immutable role: string
+        role: string
         note: string mask unless currentUser.role == admin
-        immutable promotedBy: string?
+        promotedBy: string?
         managed stampedRole: string
         operation promote() requires currentUser.role == admin {
           role := "admin"
           promotedBy := currentUser.role
         }
+
+        operation update(email: string, note: string) {
+          patch(email, note)
+        }
+
+        create(email: string, role: string, note: string, promotedBy: string?) {
+          email := email
+          role := role
+          note := note
+          promotedBy := promotedBy
+        }
+
+        destroy {}
       }
     }
   }

@@ -14,9 +14,9 @@
 system CanScaffold {
   subdomain Desk {
     context Support has handlers {
-      aggregate Ticket is optimisticallyConcurrent, has crud(updateOnly: true) {
+      aggregate Ticket is optimisticallyConcurrent {
         title: string
-        immutable owner: string
+        owner: string
         managed closed: bool = false
         managed resolution: string = ""
         create(title: string, owner: string) {
@@ -29,6 +29,10 @@ system CanScaffold {
         }
         operation reassign(to: string) requires to != owner when not closed {
           owner := to
+        }
+
+        operation update(title: string) {
+          patch(title)
         }
       }
     }
