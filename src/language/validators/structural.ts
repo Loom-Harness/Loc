@@ -37,6 +37,7 @@ import {
   isNamedType,
   isOnDecl,
   isOperation,
+  isPartOperation,
   isPayloadDecl,
   isPreconditionStmt,
   isPrimitiveType,
@@ -156,6 +157,7 @@ export function checkTypeReferences(model: Model, accept: ValidationAcceptor): v
         const owner = holder.$container?.$type;
         isStoragePos =
           owner === "Operation" ||
+          owner === "PartOperation" ||
           owner === "FunctionDecl" ||
           owner === "Find" ||
           owner === "Workflow" ||
@@ -1079,6 +1081,12 @@ export function checkEntityPart(
     if (isProperty(m) && m.default) checkPropertyDefault(m, envForPart(agg, part), accept);
     if (isDerivedProp(m)) checkDerived(m, envForPart(agg, part), accept);
     if (isFunctionDecl(m)) checkFunction(m, agg, part, accept);
+    if (isPartOperation(m)) {
+      for (const param of m.params) {
+        if (param.default) checkParameterDefault(param, envForPart(agg, part), accept);
+      }
+      checkOperation(m, agg, accept);
+    }
   }
 }
 

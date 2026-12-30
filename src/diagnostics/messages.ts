@@ -62,6 +62,7 @@ import * as match from "./messages/match.js";
 import * as migration from "./messages/migration.js";
 import * as model from "./messages/model.js";
 import * as names from "./messages/names.js";
+import * as nullable from "./messages/nullable.js";
 import * as observe from "./messages/observe.js";
 import * as page from "./messages/page.js";
 import * as parts from "./messages/parts.js";
@@ -106,6 +107,7 @@ export const MESSAGE_FAMILIES = {
   transaction,
   lifecycle,
   "append-only": appendOnly,
+  nullable,
   observe,
   timer,
   eventing,
@@ -152,6 +154,7 @@ export const DIAGNOSTIC_MESSAGES = {
   ...withBlock.messages,
   ...transaction.messages,
   ...lifecycle.messages,
+  ...nullable.messages,
   ...observe.messages,
   ...appendOnly.messages,
   ...timer.messages,

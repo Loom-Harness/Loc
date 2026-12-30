@@ -1,7 +1,13 @@
-// Which operations of an aggregate are called where their `requires` is judged at
-// the call (`CalledOperation.judged`, placed by `src/ir/enrich/called-gates.ts`).
+// Which operations of an aggregate, and of its parts, are called where their `requires`
+// is judged at the call (`CalledOperation.judged`, placed by `src/ir/enrich/called-gates.ts`).
 
-import type { AggregateIR, OperationIR, StmtIR } from "../types/loom-ir.js";
+import type {
+  AggregateIR,
+  CalledOperation,
+  ExprIR,
+  OperationIR,
+  StmtIR,
+} from "../types/loom-ir.js";
 import { readsRepository } from "../util/in-app-exists.js";
 import {
   gateReadsParam,
@@ -10,26 +16,49 @@ import {
   operationGates,
   type RequiresStmtIR,
 } from "../util/op-gates.js";
-import { callsOf, mayEnd, type OpCall } from "../util/operation-calls.js";
+import { calledKey, callsOf, mayEnd } from "../util/operation-calls.js";
+import { partWritingBodies } from "./part-writes.js";
 
-/** Every call of a sibling operation in `body`, at any depth. */
-export const operationCallsIn = (body: readonly StmtIR[]): OpCall[] =>
+export interface OperationCall {
+  readonly name: string;
+  readonly args: readonly ExprIR[];
+  readonly called?: CalledOperation | undefined;
+  /** The part that declares it; absent for an operation of the aggregate. */
+  readonly part?: string | undefined;
+  /** The part it runs on; absent with `part`. */
+  readonly on?: ExprIR | undefined;
+}
+
+type Operations = Pick<AggregateIR, "operations"> & Partial<Pick<AggregateIR, "parts">>;
+
+/** The operation `key` names (`calledKey`). */
+function calledOperation(agg: Operations, key: string): OperationIR | undefined {
+  const [part, name] = key.includes(".") ? key.split(".") : [undefined, key];
+  const declared =
+    part === undefined ? agg.operations : agg.parts?.find((p) => p.name === part)?.operations;
+  return declared?.find((o) => o.name === name);
+}
+
+/** The body `key` names. */
+export const calledBody = (agg: Operations, key: string): readonly StmtIR[] =>
+  calledOperation(agg, key)?.statements ?? [];
+
+/** Every call of an operation of the aggregate or a part in `body`, at any depth. */
+export const operationCallsIn = (body: readonly StmtIR[]): OperationCall[] =>
   body.flatMap((s) => callsOf(s).map((c) => c.call));
 
 /** A gate judged at a call inside a body. */
 export interface GateAtCall {
   readonly gate: RequiresStmtIR;
-  /** The operation that has it. */
+  /** The operation that has it ({@link calledKey}). */
   readonly of: string;
   /** The call happens whenever the body runs to its end, so a caller the gate refuses is
    *  always refused. */
   readonly certain: boolean;
 }
 
-type Operations = Pick<AggregateIR, "operations">;
-
 /** The gates judged at the calls of `op`, an operation or a `create` of `agg`, and at those of
- *  what it calls.  The gates that lead `op` are not among them. */
+ *  what it calls, operations of a part included.  The gates that lead `op` are not among them. */
 export function gatesAtCalls(agg: Operations, op: OperationIR): GateAtCall[] {
   const out: GateAtCall[] = [];
   const seen = new Set<string>();
@@ -37,12 +66,13 @@ export function gatesAtCalls(agg: Operations, op: OperationIR): GateAtCall[] {
     let ended = false;
     for (const s of operationBody(body)) {
       for (const { call, always: whole } of callsOf(s)) {
-        const callee = agg.operations.find((o) => o.name === call.name);
+        const of = calledKey(call);
+        const callee = calledOperation(agg, of);
         if (!callee) continue;
         const certain = always && whole && !ended;
         if (call.called?.judged)
-          for (const gate of operationGates(callee)) out.push({ gate, of: callee.name, certain });
-        const key = `${callee.name}/${certain}`;
+          for (const gate of operationGates(callee)) out.push({ gate, of, certain });
+        const key = `${of}/${certain}`;
         if (seen.has(key)) continue;
         seen.add(key);
         visit(callee, certain);
@@ -54,19 +84,22 @@ export function gatesAtCalls(agg: Operations, op: OperationIR): GateAtCall[] {
   return out;
 }
 
-/** The names of the operations some body of `agg` calls that way. */
+/** The names of the operations of `agg`, or of its part `part`, that some body calls that
+ *  way. */
 export function operationsJudgedAtCall(
-  agg: Pick<AggregateIR, "operations"> & Partial<Pick<AggregateIR, "creates">>,
+  agg: Parameters<typeof partWritingBodies>[0],
+  part?: string,
 ): ReadonlySet<string> {
   return new Set(
-    [...agg.operations, ...(agg.creates ?? [])].flatMap((op) =>
-      operationCallsIn(op.statements).flatMap((c) => (c.called?.judged ? [c.name] : [])),
+    partWritingBodies(agg).flatMap((body) =>
+      operationCallsIn(body).flatMap((c) => (c.called?.judged && c.part === part ? [c.name] : [])),
     ),
   );
 }
 
-/** Whether `can <caller>()` answers without a gate of the operation `name` it calls: one judged
- *  at the call, or one ahead of the body that reads an argument or looks up a row. */
+/** Whether `can <caller>()` answers without a gate of the operation `name` (`calledKey`) it
+ *  calls: one judged at the call, or one ahead of the body that reads an argument or looks
+ *  up a row. */
 export const canLeavesOutCalled = (caller: OperationIR, name: string, judged: boolean): boolean =>
   isPermissionQueryOp(caller) &&
   (judged ||

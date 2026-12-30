@@ -154,11 +154,21 @@ export function validateMemberRepositoryAccess(
     // `creates` / `destroys` are separate arrays from `operations`, and a
     // lifecycle `requires` guard is a statement inside them, so walking all
     // three statement lists covers those guards too.
-    for (const op of agg.operations) {
-      const where = `operation '${op.name}' on aggregate '${agg.name}'`;
-      const source = `${ctx.name}/${agg.name}.${op.name}`;
-      flagStmts(where, source, op.statements);
-      flag(where, source, op.when);
+    const owners = [
+      { on: `aggregate '${agg.name}'`, at: agg.name, operations: agg.operations },
+      ...agg.parts.map((p) => ({
+        on: `entity '${p.name}'`,
+        at: `${agg.name}.${p.name}`,
+        operations: p.operations,
+      })),
+    ];
+    for (const { on, at, operations } of owners) {
+      for (const op of operations) {
+        const where = `operation '${op.name}' on ${on}`;
+        const source = `${ctx.name}/${at}.${op.name}`;
+        flagStmts(where, source, op.statements);
+        flag(where, source, op.when);
+      }
     }
     for (const op of [...(agg.creates ?? []), ...(agg.destroys ?? [])]) {
       const label = op.name || "create";

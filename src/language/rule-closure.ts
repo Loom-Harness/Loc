@@ -28,13 +28,13 @@ import {
   isMatchStmt,
   isMemberSuffix,
   isNameRef,
-  isOperation,
   isPolicyDecl,
   isVariantArm,
   isVariantStmtArm,
   type Property,
 } from "./generated/ast.js";
 import { declarationOf, memberDeclaration, qualifiedName } from "./named-declaration.js";
+import { isAnyOperation } from "./operation-decl.js";
 import { printExpr } from "./print/print-expr.js";
 import { printStructural } from "./print/print-structural.js";
 
@@ -103,7 +103,7 @@ function asFormula(decl: AstNode, name: string): Formula | undefined {
   if (isDerivedProp(decl)) return { kind: "derived", name: owned, node: decl };
   if (isCriterion(decl)) return { kind: "criterion", name, node: decl };
   if (isPolicyDecl(decl)) return { kind: "policy", name, node: decl };
-  if (isOperation(decl)) return { kind: "operation", name: owned, node: decl };
+  if (isAnyOperation(decl)) return { kind: "operation", name: owned, node: decl };
   if (isDomainServiceOperation(decl)) return { kind: "service", name: owned, node: decl };
   return undefined;
 }

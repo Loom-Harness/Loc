@@ -249,7 +249,7 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.exists-outside-query": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is admitted only where it can read the ` +
-    "database: compiled into a query (a 'criterion' read through '<Aggregate>.all' / '<Aggregate>.find', a 'retrieval' 'where', a row 'filter') or as an application-layer gate (the header 'requires' of a create, public operation or destroy, or an operation 'when'). A 'precondition', a private operation, a derived or a page is evaluated where no repository is in scope; move the test into one of those positions.",
+    "database: compiled into a query (a 'criterion' read through '<Aggregate>.all' / '<Aggregate>.find', a 'retrieval' 'where', a row 'filter') or as an application-layer gate (the header 'requires' of a create, public operation or destroy, or an operation 'when'). A 'precondition', a private operation, an operation of a part, a derived or a page is evaluated where no repository is in scope; move the test into one of those positions.",
   "loom.exists-outside-query#projection": (p: { aggregate: unknown; source: unknown }) =>
     `${p.source}: 'exists ${p.aggregate} as … where …' is not supported in a projection 'where' — ` +
     "a projection query has its own renderers, which have no EXISTS arm. Filter the source rows " +
@@ -429,6 +429,12 @@ export const messages = {
     `${p.owner}: ${p.first} and ${p.second} are both stored in column '${p.column}' of ` +
     `'${p.table}' — Postgres keeps the first 63 bytes of a column's name, and the two differ ` +
     `only after them. Shorten a field.`,
+  "loom.column-name-collision#subtypes": (
+    p: Record<"root" | "field" | "first" | "firstType" | "second" | "secondType", unknown>,
+  ) =>
+    `'${p.field}' is '${p.firstType}' in '${p.first}' and '${p.secondType}' in '${p.second}', and both ` +
+    `are stored in the shared table of '${p.root}', where one field name is one column. Rename one of the ` +
+    `fields, or store the subtypes in tables of their own (\`inheritanceUsing: { ${p.root}: ownTable }\`).`,
   "loom.persisted-table-collision": (p: {
     ctx: unknown;
     first: unknown;

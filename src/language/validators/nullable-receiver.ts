@@ -23,6 +23,7 @@
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
+import { endedNullTest } from "../ended-null-test.js";
 import {
   isComponent,
   isMemberSuffix,
@@ -35,6 +36,7 @@ import {
 } from "../generated/ast.js";
 import { optionalColumnTest } from "../optional-column-test.js";
 import { typeToString } from "../type-system.js";
+import { simplePathKey } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import type { Ty } from "../typing/ty.js";
 import { modelContents } from "./model-contents.js";
@@ -60,6 +62,7 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
     const typing = typingFor(chain);
     const frontend = inFrontend(chain);
     let recv = typing.synthAt(chain.head);
+    let path = simplePathKey(chain.head);
     for (const suffix of chain.suffixes) {
       const own = typing.synthAt(suffix);
       if (
@@ -71,17 +74,24 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
         // A member that does not exist at all is reported by the member and
         // intrinsic checks; that outranks its receiver's nullability.
         if (own?.kind === "unknown" && own.cause === "unresolved-member") break;
+        const ended = path === undefined ? undefined : endedNullTest(chain, path);
         accept(
           "error",
           diagMessage("loom.nullable-receiver", {
             member: suffix.call ? `.${suffix.member}()` : `.${suffix.member}`,
             recv: typeToString(recv),
+            ended: ended?.path,
+            endedBy: ended?.by,
           }),
           { node: suffix, property: "member", code: "loom.nullable-receiver" },
         );
         break;
       }
       recv = own;
+      path =
+        path !== undefined && isMemberSuffix(suffix) && !suffix.call
+          ? `${path}.${suffix.member}`
+          : undefined;
     }
   }
 }

@@ -68,6 +68,7 @@ const KEYWORD_BY_TYPE: Record<string, string> = {
   Component: "component",
   Store: "store",
   Operation: "operation",
+  PartOperation: "operation",
   FunctionDecl: "function",
   Create: "create",
   Destroy: "destroy",

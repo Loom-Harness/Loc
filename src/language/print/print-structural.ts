@@ -29,7 +29,6 @@ import type {
   Invariant,
   LanguageDecl,
   OnDecl,
-  Operation,
   Page,
   PageProp,
   Parameter,
@@ -54,6 +53,7 @@ import type {
   ValueObject,
   Workflow,
 } from "../generated/ast.js";
+import type { AnyOperation } from "../operation-decl.js";
 import { printCond, printExpr, withIndent } from "./print-expr.js";
 import { printStmt } from "./print-stmt.js";
 import { printTypeAtom, printTypeRef } from "./print-type.js";
@@ -250,7 +250,8 @@ export function printStructural(node: AstNode): string {
     case "EntityPart":
       return printEntityPart(node as EntityPart);
     case "Operation":
-      return printOperation(node as Operation);
+    case "PartOperation":
+      return printOperation(node as AnyOperation);
     case "CommandHandler":
       return printCommandHandler(node as import("../generated/ast.js").CommandHandler);
     case "QueryHandler":
@@ -1263,7 +1264,7 @@ function printFunctionDecl(node: FunctionDecl): string {
   return `${head} = ${printExpr(node.body)}`;
 }
 
-function printOperation(node: Operation): string {
+function printOperation(node: AnyOperation): string {
   const params = node.params.map(printParameter).join(", ");
   // Exception-less `or`-union return (exception-less.md): `: X or NotFound`,
   // grammar-positioned after extern/audited; the authorization gate

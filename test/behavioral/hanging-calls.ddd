@@ -1,0 +1,45 @@
+// Calls on outside systems that accept the connection and never answer
+// (hanging-calls.mjs), each made by a reaction, whose delivery holds a
+// transaction and its place in the relay until the call ends.
+system HangingCalls {
+  subdomain Shop {
+    context Shop has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud {
+        code: string
+        operation pay() { emit Paid { order: id, code: code } }
+        operation pack() { emit Packed { order: id, code: code } }
+      }
+      event Paid { order: Order id, code: string }
+      event Packed { order: Order id, code: string }
+      channel Feed { carries: [Paid, Packed]  delivery: queue  retention: work }
+      workflow Charge {
+        order: Order id
+        create(e: Paid) by e.order { payApi.post("/charges", e.code) }
+      }
+      workflow Label {
+        order: Order id
+        create(e: Packed) by e.order { shopFiles.put("label", e.code) }
+      }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage primary { type: postgres }
+  storage payments { type: restApi, config: { baseUrl: "http://payments:9000" } }
+  storage bucket { type: s3, config: { bucket: "hanging-calls" } }
+  resource state { for: Shop, kind: state, use: primary }
+  resource payApi { for: Shop, kind: api, use: payments }
+  resource shopFiles { for: Shop, kind: objectStore, use: bucket }
+  deployable d {
+    platform: node
+    contexts: [Shop]
+    dataSources: [state, payApi, shopFiles]
+    serves: ShopApi
+    port: 4000
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Charge { plural: Charges }
+  term Label { plural: Labels }
+}

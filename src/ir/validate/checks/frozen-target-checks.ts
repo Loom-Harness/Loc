@@ -1122,6 +1122,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
         })),
   },
+  "member:operation@entityPart": {
+    label: "an operation declared on an entity part",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        a.parts.flatMap((p) =>
+          p.operations.map((o) => ({
+            what: `'${p.name}.${o.name}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: o.origin,
+          })),
+        ),
+      ),
+  },
   "name:keyword@member": {
     label: "a member named by a keyword or contract verb (`operation find()`, `enum E { type }`)",
     backend: (ctx) => keywordNamedMembers(ctx),

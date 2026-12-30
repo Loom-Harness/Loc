@@ -3628,6 +3628,15 @@ system S {
   "loom.part-get-placement": orderOps(
     "contains lines: Line[]  entity Line { n: int }  function f(l: Line id): int = lines.get(l).n",
   ),
+  "loom.part-operation-call": orderOps(
+    "contains lines: Line[]  entity Line { n: int  operation up() { n += 1 } }  operation p() { let x = lines.where(l => l.n > 1).first  x.up() }",
+  ),
+  "loom.part-operation-emit": orderOps(
+    'contains lines: Line[]  entity Line { n: int  operation up() { emit Bumped { by: n, note: "a" } } }',
+  ),
+  "loom.part-operation-event-sourced": orderOps(
+    "contains lines: Line[]  entity Line { n: int  operation up() { n += 1 } }",
+  ).replace("aggregate Order has crud", "aggregate Order persistedAs: eventLog"),
   "loom.part-write-lost": orderOps(
     "contains lines: Line[]  entity Line { n: int }  operation p(l: Line id) { let x = lines.get(l)  lines -= x  x.n := 1 }",
   ),
@@ -5828,6 +5837,21 @@ system S {
       aggregate Org has crud { name: string }
       aggregate Member is tenantOwned { }
       policy { write Org requires currentUser.tenantId == "00000000-0000-4000-8000-000000000129" }
+    }
+  }
+}`,
+  // An operation gives its row another tenant.
+  "loom.tenant-moved": `
+system M {
+  user { id: string  tenantId: Org id }
+  subdomain S {
+    tenancy using Org
+    context C has handlers {
+      aggregate Org { name: string }
+      aggregate Job is tenantOwned {
+        code: string
+        operation move(to: Org id) { tenant := to }
+      }
     }
   }
 }`,

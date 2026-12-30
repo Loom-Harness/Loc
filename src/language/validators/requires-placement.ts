@@ -32,7 +32,6 @@ import {
   isIfLetStmt,
   isLetStmt,
   isMatchStmt,
-  isOperation,
   isQueryHandler,
   isRequiresStmt,
   isWorkflowCreateDecl,
@@ -40,13 +39,14 @@ import {
   type RequiresStmt,
   type Statement,
 } from "../generated/ast.js";
+import { isAnyOperation } from "../operation-decl.js";
 import { envForNode, typeToString } from "../type-system.js";
 import { notBool } from "./branch-values.js";
 import { modelContents } from "./model-contents.js";
 
 /** The header keyword a declaration's diagnostic names it by. */
 function declLabel(node: AstNode): string | undefined {
-  if (isOperation(node)) return `operation ${node.name}`;
+  if (isAnyOperation(node)) return `operation ${node.name}`;
   if (isCreate(node)) return node.name ? `create ${node.name}` : "create";
   if (isDestroy(node)) return node.name ? `destroy ${node.name}` : "destroy";
   if (isCommandHandler(node)) return `commandHandler ${node.name}`;
@@ -93,7 +93,7 @@ export function checkRequiresPlacement(model: Model, accept: ValidationAcceptor)
     const decl = node as AstNode & { gates: Expression[]; body: Statement[] };
     const body = decl.body ?? [];
     const misplaced =
-      isOperation(node) || isCreate(node) || isDestroy(node)
+      isAnyOperation(node) || isCreate(node) || isDestroy(node)
         ? [...requiresDeep(body)]
         : unboundRequires(body);
     for (const stmt of misplaced) {
@@ -105,7 +105,7 @@ export function checkRequiresPlacement(model: Model, accept: ValidationAcceptor)
     }
     // The aggregate member and workflow-create headers are typed with their
     // bodies' environments elsewhere (`statements.ts`, `structural.ts`).
-    if (isOperation(node) || isCreate(node) || isDestroy(node) || isWorkflowCreateDecl(node))
+    if (isAnyOperation(node) || isCreate(node) || isDestroy(node) || isWorkflowCreateDecl(node))
       continue;
     decl.gates.forEach((gate, index) => {
       const bad = notBool(gate, envForNode(gate));

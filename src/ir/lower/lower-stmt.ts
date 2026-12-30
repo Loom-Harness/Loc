@@ -59,7 +59,13 @@ import {
   provSiteFor,
   retargetCallArgs,
 } from "./lower-expr.js";
-import { assignTarget, partReferencePath, walkedPartPath } from "./lower-part-write.js";
+import {
+  assignTarget,
+  ownPartCall,
+  partCallStatement,
+  partReferencePath,
+  walkedPartPath,
+} from "./lower-part-write.js";
 import {
   cstText,
   type Env,
@@ -363,6 +369,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
     // `Agg.create(…)` in an `observe` body: the row the observed save appends.
     const append = stmt.op ? undefined : observerAppendCallOf(lv);
     if (append) return { stmt: lowerAppend(append, env), envAfter: env };
+    const partCall = stmt.op ? undefined : partCallStatement(lv, env);
+    if (partCall) return { stmt: { kind: "expression", expr: partCall }, envAfter: env };
     if (!stmt.op && lv.thisRef) {
       // `this.<…>` with no mutation suffix — an explicitly this-rooted CALL.
       //
@@ -378,6 +386,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
         // `this.recalc()` — a self-call on the enclosing aggregate.  Same IR as
         // the bare `recalc()` spelling, minus the free-name arms.
         const fn = findFunctionInEnv(env, lv.head);
+        const own = fn ? undefined : ownPartCall(lv, env);
+        if (own) return { stmt: { kind: "expression", expr: own }, envAfter: env };
         const target: "function" | "private-operation" = fn ? "function" : "private-operation";
         const targetPrivate =
           target === "private-operation"
@@ -456,6 +466,8 @@ function lowerStatementInner(stmt: Statement, env: Env): { stmt: StmtIR; envAfte
           };
         }
         const fn = findFunctionInEnv(env, lv.head);
+        const own = fn ? undefined : ownPartCall(lv, env);
+        if (own) return { stmt: { kind: "expression", expr: own }, envAfter: env };
         const target: "function" | "private-operation" = fn ? "function" : "private-operation";
         // Carry the target operation's resolved privacy (see the IR `call`
         // node's `targetPrivate`) so backends render the self-call against the
@@ -701,15 +713,16 @@ function ownSum(
 ): Extract<StmtIR, { kind: "assign" }> {
   const op = stmt.op === "+=" ? "+" : "-";
   const { into } = target;
-  const left: ExprIR = into
-    ? {
-        kind: "member",
-        receiver: into.ref,
-        member: into.member,
-        receiverType: { kind: "entity", name: into.part, declKind: "part" },
-        memberType: type,
-      }
-    : { kind: "ref", name: stmt.target.head, refKind: "this-prop", type };
+  const left: ExprIR =
+    into && into.ref.kind !== "this"
+      ? {
+          kind: "member",
+          receiver: into.ref,
+          member: into.member,
+          receiverType: { kind: "entity", name: into.part, declKind: "part" },
+          memberType: type,
+        }
+      : { kind: "ref", name: stmt.target.head, refKind: "this-prop", type };
   // The write's rule is the whole sum: `n += q` and `n -= q` are two rules.
   const text = isBinaryChain(value) ? `(${cstText(value)})` : cstText(value);
   const written = [stmt.target.head, ...stmt.target.tail].join(".");

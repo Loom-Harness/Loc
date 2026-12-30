@@ -101,6 +101,7 @@ const MAGIC_NAMES: ReadonlySet<string> = new Set([
 // allowlisted zones — SKIP_CONTAINERS is belt-and-suspenders.
 const CHECKED_CONTAINERS: ReadonlySet<string> = new Set([
   "Operation",
+  "PartOperation",
   "Create",
   "Destroy",
   "FunctionDecl",

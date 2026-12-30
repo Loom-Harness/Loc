@@ -39,6 +39,7 @@ import { anchors as match } from "./code-docs/match.js";
 import { anchors as migration } from "./code-docs/migration.js";
 import { anchors as model } from "./code-docs/model.js";
 import { anchors as names } from "./code-docs/names.js";
+import { anchors as nullable } from "./code-docs/nullable.js";
 import { anchors as observe } from "./code-docs/observe.js";
 import { anchors as page } from "./code-docs/page.js";
 import { anchors as parts } from "./code-docs/parts.js";
@@ -99,6 +100,7 @@ export const CODE_DOCS_FAMILIES = {
   with: withBlock,
   transaction,
   "append-only": appendOnly,
+  nullable,
   observe,
   removed,
   roles,
@@ -156,6 +158,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...workflow,
   ...withBlock,
   ...transaction,
+  ...nullable,
   ...observe,
   ...appendOnly,
   ...removed,

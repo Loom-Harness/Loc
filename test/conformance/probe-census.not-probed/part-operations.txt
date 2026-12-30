@@ -1,0 +1,3 @@
+d: requires on POST /api/docs/{id}/move_bill :: a gate is outside what the generator evaluates: !bill.locked
+d: requires on POST /api/embs/{id}/move_bill :: a gate is outside what the generator evaluates: !bill.locked
+d: requires on POST /api/rels/{id}/move_bill :: a gate is outside what the generator evaluates: !bill.locked
