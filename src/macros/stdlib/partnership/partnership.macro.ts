@@ -43,7 +43,7 @@
 import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { Statement } from "../../../language/generated/ast.js";
-import { isBoundDecl, spelledAt } from "../../../language/tenancy-scope.js";
+import { isBoundDecl, isTenantData, spelledAt } from "../../../language/tenancy-scope.js";
 import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
@@ -74,7 +74,6 @@ import {
   selfId,
   withStmt,
 } from "../../api/index.js";
-import { isTenantData } from "../tenantMembership/tenantMembership.js";
 
 /** The most link rows one tenant holds toward one other tenant that an unlink
  *  deletes; a link writes one, so more is a repeated link. */

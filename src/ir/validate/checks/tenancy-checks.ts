@@ -9,6 +9,7 @@ import { admitsNobody } from "../../plan/org-admission.js";
 import { isStatelessWorkflow } from "../../plan/workflow-stateless.js";
 import type {
   AggregateIR,
+  BoundDeclIR,
   BoundedContextIR,
   DeclaredSystemIR,
   ExprIR,
@@ -19,7 +20,7 @@ import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { contextReadsTenantContext, registryContextName } from "../../util/current-tenant.js";
 import { lifecycleGates } from "../../util/op-gates.js";
 import { aggregateIsEventSourced } from "../../util/resolve-datasource.js";
-import { isRegistry, registryOf } from "../../util/tenancy-registry.js";
+import { isRegistry, registryDecl, registryOf } from "../../util/tenancy-registry.js";
 import {
   claimNamesRegistry,
   classifyTenantStance,
@@ -56,7 +57,17 @@ import { validateRefScopes } from "./ref-scope-checks.js";
 
 /** Display name for the claim's declared type in the mismatch message. */
 function typeName(t: TypeIR): string {
+  if (t.kind === "id") return `${t.context ? `${t.context}.` : ""}${t.targetName} id`;
   return t.kind === "primitive" ? t.name : t.kind;
+}
+
+/** How a type outside every context names the registry: with its context where another
+ *  one declares an aggregate of that name (`loom.ambiguous-name`). */
+function registrySpelling(declared: DeclaredSystemIR, registry: BoundDeclIR): string {
+  const homes = declared.subdomains
+    .flatMap((s) => s.contexts)
+    .filter((c) => c.aggregates.some((a) => a.name === registry.name));
+  return homes.length > 1 ? `${registry.context}.${registry.name}` : registry.name;
 }
 
 /** A `when` condition's identity for the duplicate check: two level rules for
@@ -693,7 +704,12 @@ function validateWorkflowHosts(sys: SystemIR, diags: LoomDiagnostic[]): void {
   }
 }
 
-export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
+/** `sys` is the view of one tenancy, `declared` the system with every context. */
+export function validateTenancy(
+  sys: SystemIR,
+  diags: LoomDiagnostic[],
+  declared: DeclaredSystemIR,
+): void {
   validateTenantSources(sys, diags);
   validateWorkflowHosts(sys, diags);
   validateRootCreateGated(sys, diags);
@@ -717,7 +733,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
   if (tenancy) {
     // The claim names a row of the registry, so it is declared `<Registry> id`:
     // the tenant stamp and the tenant filters copy and compare it as that id.
-    const registry = registryOf(sys)?.aggregate;
+    const registry = registryOf(sys) && registryDecl(tenancy);
     const claimType = sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type;
     if (registry && claimType && !claimNamesRegistry(claimType, tenancy)) {
       diags.push({
@@ -726,7 +742,7 @@ export function validateTenancy(sys: SystemIR, diags: LoomDiagnostic[]): void {
         message: diagMessage("loom.tenancy-claim-type-mismatch", {
           claimField: tenancy.claimField,
           claimType: typeName(claimType),
-          registryName: registry.name,
+          registryName: registrySpelling(declared, registry),
         }),
         source: `${sys.name}/tenancy`,
       });

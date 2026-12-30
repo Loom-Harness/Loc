@@ -78,15 +78,13 @@
 // (override-by-name), and `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { headerCalls } from "../../../language/decl-header.js";
 import {
   type Aggregate,
-  isBoundedContext,
   isPrimitiveType,
   type Property,
   type Statement,
 } from "../../../language/generated/ast.js";
-import { isBoundDecl, spelledAt } from "../../../language/tenancy-scope.js";
+import { isBoundDecl, isTenantData, spelledAt } from "../../../language/tenancy-scope.js";
 import { repositoryName } from "../../../util/naming.js";
 import {
   FOUNDER_MUST_BE_ADDRESS,
@@ -191,15 +189,6 @@ const fanOutPage = (): Expression =>
     { name: "offset", value: intLit(0) },
     { name: "limit", value: intLit(FAN_OUT_LIMIT) },
   ]);
-
-/** H is tenant data: `is tenantOwned` on H, or a `has multitenancy` context. */
-export function isTenantData(host: Aggregate): boolean {
-  if (headerCalls(host.header).some((c) => c.name === "tenantOwned")) return true;
-  const context = host.$container;
-  return (
-    isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === "multitenancy")
-  );
-}
 
 /** The registry field a membership row names its tenant by: a derived
  *  `display`, else `name`, else the first required `string` field, the fields

@@ -47,7 +47,6 @@ const KNOWN = {
   "api-call.ddd unhosted first": "#9040",
   "api-call-auth.ddd unhosted first": "#9040",
   "change-audited.ddd unhosted last": "#9040",
-  "exists-cross-context.ddd unhosted first": "#9040",
   "listener-cause.ddd unhosted first": "#9040",
   "scaffold-get-find.ddd unhosted last": "#9040",
   "scaffold-get.ddd unhosted last": "#9040",

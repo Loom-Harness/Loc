@@ -47,6 +47,17 @@ export function boundAggregateOf<C extends BoundedContextIR>(
   return context && aggregate ? { aggregate, context } : undefined;
 }
 
+type Named = { readonly name: string };
+
+/** Is `aggregate` of `context` the declaration `found` holds? */
+export function isBoundAggregate(
+  found: { readonly aggregate: Named; readonly context: Named } | undefined,
+  context: Named,
+  aggregate: Named,
+): boolean {
+  return found?.context.name === context.name && found.aggregate.name === aggregate.name;
+}
+
 /** The registry of the system's tenancy, with its context. */
 export function registryOf(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,

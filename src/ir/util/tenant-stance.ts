@@ -161,10 +161,18 @@ export function buildRegistryMemberRead(
   /** The membership's context, where it is not the registry's. */
   from: FromContext,
 ): ExprIR | undefined {
+  // A type the membership names in its own context carries that context here.
+  const seen = (t: TypeIR): TypeIR => {
+    if (t.kind === "optional") return { ...t, inner: seen(t.inner) };
+    return (t.kind === "id" || t.kind === "enum") && t.context === undefined
+      ? { ...t, ...from }
+      : t;
+  };
   const field = (name: string): TypeIR | undefined => {
     const f = member.fields.find((x) => x.name === name);
     if (!f) return undefined;
-    return f.optional && f.type.kind !== "optional" ? { kind: "optional", inner: f.type } : f.type;
+    const type = seen(f.type);
+    return f.optional && type.kind !== "optional" ? { kind: "optional", inner: type } : type;
   };
   const userT = field("user");
   const tenantName = tenantField(member)?.name;

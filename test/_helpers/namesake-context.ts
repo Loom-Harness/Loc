@@ -11,21 +11,25 @@ const blank = (s: string): string =>
 export type NamesakesAt = "first" | "last";
 
 /** `source` with the names that stand outside every context written with theirs, which
- *  a namesake asks for (`loom.ambiguous-name`): the types of the claims, and the
- *  aggregates `membership using` and `partnership using` bind.  The registry of
+ *  a namesake asks for (`loom.ambiguous-name`): the types of the claims, the
+ *  aggregates `membership using` and `partnership using` bind, and those of another
+ *  context an `exists` quantifies.  The registry of
  *  `tenancy using` is found in its own subdomain, and stays bare. */
 function qualified(source: string): string {
   const text = blank(source);
-  const homeOf = (name: string): string | undefined => {
-    const at = new RegExp(`\\b(?:aggregate|enum|valueObject)\\s+${name}\\b`).exec(text)?.index;
-    return [...text.slice(0, at ?? 0).matchAll(/\bcontext\s+(\w+)/g)].at(-1)?.[1];
-  };
+  const contextAt = (at: number): string | undefined =>
+    [...text.slice(0, at).matchAll(/\bcontext\s+(\w+)/g)].at(-1)?.[1];
+  const homeOf = (name: string): string | undefined =>
+    contextAt(new RegExp(`\\b(?:aggregate|enum|valueObject)\\s+${name}\\b`).exec(text)?.index ?? 0);
   const user = /\buser\s*\{/.exec(text);
   const claims: [number, number] = user ? [user.index, text.indexOf("}", user.index)] : [0, 0];
   const cuts = [
     ...[...text.matchAll(/\b(?:membership|partnership) using (?=([A-Z]\w*)\s*(?:\(|\}))/g)].map(
       (m) => ({ at: m.index + m[0].length, name: m[1]! }),
     ),
+    ...[...text.matchAll(/\bexists (?=([A-Z]\w*)\s+as\b)/g)]
+      .filter((m) => contextAt(m.index) !== homeOf(m[1]!))
+      .map((m) => ({ at: m.index + m[0].length, name: m[1]! })),
     ...[...text.matchAll(/:\s*(?=([A-Z]\w*))/g)]
       .filter((m) => m.index > claims[0] && m.index < claims[1])
       .map((m) => ({ at: m.index + m[0].length, name: m[1]! })),

@@ -26,12 +26,17 @@ const BY_NAME = [
   /\bbindings\??\.(?:membership|partnership)\??\.name\b/g,
   /\b[Rr]egistry\??\.\$refText/g,
   /\bbinding\??\.name\b/g,
+  /\b(?:membership|members?|partner\w*|registry)[?!]?\.aggregate\.name\s*[!=]==/g,
+  /[!=]==\s*(?:this\.)?(?:membership|members?|partner\w*|registry)[?!]?\.aggregate\.name\b/g,
+  /\.(?:has|includes)\([^()\n]*\b(?:membership|members?|partner\w*|registry)[?!]?\.aggregate\.name\b/g,
 ];
 
 const ALLOWED: Record<string, { n: number; why: string }> = {
   "src/conformance/probes.ts": { n: 1, why: "the name, for the messages of a probe" },
   "src/conformance/sweep-facts.ts": { n: 1, why: "the table of the membership" },
   "src/ir/enrich/enrichments.ts": { n: 2, why: "a tenancy: no two have a registry of one name" },
+  "src/ir/enrich/demo-tenant.ts": { n: 1, why: "in the membership's context, asked above" },
+  "src/ir/plan/access-record.ts": { n: 1, why: "a rule of the registry's own context" },
   "src/ir/plan/tenant-compare.ts": {
     n: 1,
     why: "the name, where a refused model has no one registry",
@@ -42,6 +47,7 @@ const ALLOWED: Record<string, { n: number; why: string }> = {
   "src/language/print/print-structural.ts": { n: 1, why: "the block, as it is written" },
   "src/language/typing/decl-index.ts": { n: 2, why: "whether a membership is bound at all" },
   "src/language/validators/tenancy.ts": { n: 3, why: "the written names, for the messages" },
+  "src/platform/hono/shared/emit.ts": { n: 1, why: "a cached read, whose context is compared too" },
   "src/system/e2e-render.ts": { n: 2, why: "a tenancy: no two have a registry of one name" },
   "src/system/frozen-tenant-view.ts": { n: 1, why: "the type of a claim, which is a tenant's" },
 };
@@ -77,6 +83,9 @@ describe("what a tenancy binds", () => {
       "a.name === sys.tenancy?.bindings?.membership?.name",
       "if (t.registry.$refText === agg.name) return;",
       "if (entry.binding?.name === host.name) return;",
+      "members?.aggregate.name === agg.name ? members : undefined",
+      "aggregates.map((a) => (a.name === membership.aggregate.name ? keyed(a) : a))",
+      "names.has(partnerLink.aggregate.name)",
     ])
       expect(byName(text), text).toBeGreaterThan(0);
   });

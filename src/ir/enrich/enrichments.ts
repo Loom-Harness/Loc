@@ -92,7 +92,12 @@ import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged
 import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
-import { isRegistry, registryDecl, tenantIdType } from "../util/tenancy-registry.js";
+import {
+  isBoundAggregate,
+  isRegistry,
+  registryDecl,
+  tenantIdType,
+} from "../util/tenancy-registry.js";
 import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
@@ -724,18 +729,12 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
   if (!membership) return m;
   return {
     ...m,
-    contexts: m.contexts.map((c) =>
-      c.name !== membership.context.name
-        ? c
-        : {
-            ...c,
-            aggregates: c.aggregates.map((a) =>
-              a.name === membership.aggregate.name
-                ? { ...a, activeUniqueKey: membershipActiveKey(a) }
-                : a,
-            ),
-          },
-    ),
+    contexts: m.contexts.map((c) => ({
+      ...c,
+      aggregates: c.aggregates.map((a) =>
+        isBoundAggregate(membership, c, a) ? { ...a, activeUniqueKey: membershipActiveKey(a) } : a,
+      ),
+    })),
   };
 }
 

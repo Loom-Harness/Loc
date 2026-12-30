@@ -156,12 +156,21 @@ function candidatesOf(
 const contextNameOf = (a: Aggregate): string | undefined =>
   AstUtils.getContainerOfType(a, isBoundedContext)?.name;
 
+/** `agg` is tenant data: `is tenantOwned` on it, or a `has multitenancy` context. */
+export function isTenantData(agg: Aggregate): boolean {
+  if (headerCalls(agg.header).some((c) => c.name === "tenantOwned")) return true;
+  const context = agg.$container;
+  return isBoundedContext(context) && headerCalls(context.header).some((c) => c.name === JOIN);
+}
+
 /** The aggregate that plays `part` in `t`, by context and name.  Where the name is
  *  ambiguous, and the model refused for it, one of them stands in, so that the
  *  refusal is not followed by one for each use of the tenancy; it never reaches the
- *  IR (`soleDecl`). */
+ *  IR (`soleDecl`).  A membership and a partnership are tenant data, so one that is
+ *  stands in before one that is not. */
 export function boundDecl(t: TenancyDecl | undefined, part: TenancyPart): BoundDecl | undefined {
-  const [found] = t?.candidates(part) ?? [];
+  const all = t?.candidates(part) ?? [];
+  const found = (part === "registry" ? undefined : all.find(isTenantData)) ?? all[0];
   const context = found && contextNameOf(found);
   return found && context !== undefined ? { context, name: found.name } : undefined;
 }

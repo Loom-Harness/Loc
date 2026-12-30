@@ -1,6 +1,6 @@
-// A name written outside every context that several contexts declare
-// (`loom.ambiguous-name`).  Nothing at system level says which one is meant, and the
-// first declaration of the model is no answer, so the message shows each spelling
+// A name several contexts declare, written where none of them is the enclosing one
+// (`loom.ambiguous-name`).  Nothing there says which one is meant, and the first
+// declaration of the model is no answer, so the message shows each spelling
 // with its context.
 
 import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
@@ -10,12 +10,14 @@ import {
   isAggregate,
   isBoundedContext,
   isEnumDecl,
+  isExistsExpr,
   isIdType,
   isNamedType,
   isUserBlock,
   isValueObject,
   type Model,
 } from "../generated/ast.js";
+import { localDeclarations } from "../local-decl.js";
 import { modelContents } from "./model-contents.js";
 
 const homeOf = (n: AstNode): string | undefined =>
@@ -58,5 +60,18 @@ export function checkClaimTypeNames(model: Model, accept: ValidationAcceptor): v
         (n as { name?: string }).name === name,
     );
     refuseAmbiguous(name, declared.toArray(), { node, property: "target" }, accept);
+  }
+}
+
+/** `exists <Agg> as x where …` quantifies an aggregate of any context.  Its own
+ *  context's declaration takes the bare name first; of two in other contexts neither
+ *  does. */
+export function checkExistsNames(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model)) {
+    if (!isExistsExpr(node)) continue;
+    const name = node.aggregate?.$refText;
+    if (!name || name.includes(".") || localDeclarations(node, name).length > 0) continue;
+    const declared = projectNodes(node).filter((n) => isAggregate(n) && n.name === name);
+    refuseAmbiguous(name, declared.toArray(), { node, property: "aggregate" }, accept);
   }
 }
