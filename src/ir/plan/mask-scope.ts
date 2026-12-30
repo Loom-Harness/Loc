@@ -114,9 +114,9 @@ const declares = (ctx: BoundedContextIR, name: string): boolean =>
 
 /** The scope of `ctx`'s bodies.  `contexts` are the system's: a query sent to
  *  another one answers a row or a response record of that context, and an `exists`
- *  may read one of its rows.  A name written with its context (`ownerName`) is asked there.  A bare one
- *  `ctx` does not declare is asked of every context that does: joining them can only
- *  hide more.
+ *  may read one of its rows.  A name written with its context (`ownerName`) is asked
+ *  there.  A bare one `ctx` does not declare is asked of every context that does:
+ *  joining them can only hide more.
  *
  *  `forOthers` asks for a value somebody else
  *  reads later: an event's masks count there, where the stream the present
