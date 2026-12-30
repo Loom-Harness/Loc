@@ -547,26 +547,28 @@ export function checkCreateFormOf(
       if (agg === undefined || flagged.has(agg.name)) return;
       if (emitsRestCreate(agg) && createRequestRecord(payloads, agg)) return;
       flagged.add(agg.name);
-      const missing = {
-        severity: "error" as const,
-        code: "loom.create-form-no-create",
-        source: where,
-        origin: host.origin,
-      };
       const internal = internalActionOf(agg, "create");
       if (internal) {
-        const message = diagMessage("loom.create-form-no-create#internal", {
-          name: agg.name,
-          internal,
+        diags.push({
+          severity: "error",
+          code: "loom.create-form-no-create",
+          message: diagMessage("loom.create-form-no-create#internal", {
+            name: agg.name,
+            internal,
+          }),
+          source: where,
+          origin: host.origin,
         });
-        diags.push({ ...missing, message });
         return;
       }
       diags.push({
-        ...missing,
+        severity: "error",
+        code: "loom.create-form-no-create",
         message: emitsRestCreate(agg)
           ? diagMessage("loom.create-form-no-create#record", { name: agg.name })
           : diagMessage("loom.create-form-no-create", { name: agg.name }),
+        source: where,
+        origin: host.origin,
       });
     });
   }
