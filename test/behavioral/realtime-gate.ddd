@@ -19,6 +19,7 @@ system RealtimeGateSys {
         text: string
         create(text: string) { text := text }
         operation touch() { emit NoteTouched { note: id, text: text } }
+        operation file() { emit NoteFiled { note: id } }
       }
       aggregate Listing is optimisticallyConcurrent {
         title: string
@@ -37,6 +38,9 @@ system RealtimeGateSys {
       event OrderPlaced { order: Order id  code: string }
       event NoteTouched { note: Note id  text: string }
       event OrderReviewed { order: Order id }
+      // Kept until it is delivered, and only browsers hear it.
+      event NoteFiled { note: Note id }
+      channel Files { carries: NoteFiled  delivery: broadcast  retention: log }
       // Two folded rows a ui listens to: the fold of a gated event and of an
       // ungated one.
       projection OrderBoard key: order {
