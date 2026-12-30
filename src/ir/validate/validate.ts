@@ -54,6 +54,7 @@ import { validateEventKeys } from "./checks/event-key-checks.js";
 import { validateEventDefaults, validateEventStreamReads } from "./checks/event-stream-checks.js";
 import { validateEventLogStarts } from "./checks/eventlog-start-checks.js";
 import { validateExistsQuantifiers } from "./checks/exists-checks.js";
+import { validateForeignAnswers } from "./checks/foreign-answer-checks.js";
 import { validateFrozenTargets, warnExperimentalTargets } from "./checks/frozen-target-checks.js";
 import { validateGatewayParts } from "./checks/gateway-checks.js";
 import { validateOneHandlerPerRecord } from "./checks/handler-bus-checks.js";
@@ -638,6 +639,7 @@ function validateLoomModelIn(
     validateApplicationHandlers(c, diags);
     // A `command` / `query` record has at most one handler, sent or not.
     validateOneHandlerPerRecord(c, diags);
+    validateForeignAnswers(c, diags);
     // A repository read a handler body runs only on some paths, which lowering
     // cannot hoist into a `let` (the workflow bodies get it inside
     // `validateWorkflows`).

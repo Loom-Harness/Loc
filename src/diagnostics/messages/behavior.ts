@@ -120,6 +120,13 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
+  "loom.handler-foreign-answer": (p: {
+    name: unknown;
+    row: unknown;
+    home: unknown;
+    context: unknown;
+  }) =>
+    `'${p.name}' answers '${p.row}', an aggregate row of context '${p.home}', and '${p.context}' has no response record for it. Declare a 'response' record in '${p.context}' with the fields the answer needs, and return that.`,
   "loom.handler-one-record": (p: {
     kind: unknown;
     name: unknown;

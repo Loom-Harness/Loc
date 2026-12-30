@@ -1213,4 +1213,24 @@ public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 ```
 ::: end
 
+A handler answers a row of its own context only (`loom.handler-foreign-answer`). To hand on what
+another context's query answered, declare a record with the fields you need:
+
+```ddd
+response BadgeCard { label: string }
+queryHandler OneBadge(q: OneBadge): BadgeCard {   // `: Rooms.Badge` is refused
+  let b = send Rooms.GetBadge { id: q.id }
+  return BadgeCard { label: b.label }
+}
+```
+
+```ts
+// lockers/dispatch.ts
+export async function dispatchOneBadge(work: Work<StoreCaller>, q: OneBadge) {
+  const bSent = await dispatchGetBadge(work, { id: q.id });
+  const b = { ...bSent, id: Ids.BadgeId(bSent.id) };
+  return badgeCardWire({ label: b.label });
+}
+```
+
 The multi-aggregate, long-running, and event-reacting forms are [`workflow`](13-workflows.md); the stateless cross-aggregate calculator is [`domainService`](23-domain-services-and-seeds.md).
