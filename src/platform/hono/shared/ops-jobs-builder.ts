@@ -562,13 +562,29 @@ export function renderPurgeAuditJob(): string {
 }
 
 /** `platform/parked.store.ts`: the parked deliveries no tenant owns.  Every
- *  statement narrows to `tenant IS NULL`, so a tenant's own dead letters are
+ *  statement narrows to `tenant_id IS NULL`, so a tenant's own dead letters are
  *  never touched here. */
-export function renderParkedStore(outbox: string): string {
-  const sql = T.sql;
-  const table = `${sql}.raw(${JSON.stringify(outbox)})`;
+export function renderParkedStore(outbox: string, persistence: OpsJobs["persistence"]): string {
   const db = refType(tsNamed(NODE_MODULES.store, "Db"));
-  const on = `${ref(tsNamed(NODE_MODULES.store, "sqlOf"))}<${TT.NodePgDatabase}>(conn)`;
+  const sqlOf = ref(tsNamed(NODE_MODULES.store, "sqlOf"));
+  const ROW =
+    "id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason";
+  /** The rows a statement answers.  `{outbox}` is the table, `{unowned}` the narrowing
+   *  and `{id}` the row the caller named. */
+  const rowsOf = (statement: string): string => {
+    if (persistence === "mikroorm") {
+      const text = statement.replace("{outbox}", () => outbox).replace("{id}", "?");
+      const [before, after] = text.split("{unowned}").map((part) => JSON.stringify(part));
+      const params = statement.includes("{id}") ? ", [id]" : "";
+      return `(await ${sqlOf}<${TT.EntityManager}>(conn).execute(${before} + UNOWNED${after === '""' ? "" : ` + ${after}`}${params})) as Parked[]`;
+    }
+    const sql = T.sql;
+    const text = statement
+      .replace("{outbox}", () => `\${${sql}.raw(${JSON.stringify(outbox)})}`)
+      .replace("{id}", () => "${id}")
+      .replace("{unowned}", () => `\${${sql}.raw(UNOWNED)}`);
+    return `(await ${sqlOf}<${TT.NodePgDatabase}>(conn).execute(${sql}\`${text}\`)).rows as unknown as Parked[]`;
+  };
   return lines(
     `// What the parked-delivery job reads and changes: the deliveries that have no`,
     `// tenant.  A payload is never read.`,
@@ -585,19 +601,18 @@ export function renderParkedStore(outbox: string): string {
     `const UNOWNED = "tenant_id IS NULL AND dead_at IS NOT NULL";`,
     ``,
     `export async function listParked(conn: ${db}): Promise<Parked[]> {`,
-    `  const found = await ${on}.execute(${sql}\`select id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason from \${${table}} where \${${sql}.raw(UNOWNED)} order by occurred_at, id\`);`,
-    `  return found.rows as unknown as Parked[];`,
+    `  return ${rowsOf(`select ${ROW} from {outbox} where {unowned} order by occurred_at, id`)};`,
     `}`,
     ``,
     `/** Put one back for the relay; it answers the row, or nothing when there is none. */`,
     `export async function retryParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
-    `  const changed = await ${on}.execute(${sql}\`update \${${table}} set dead_at = null, next_attempt_at = null, attempts = 0 where id::text = \${id} and \${${sql}.raw(UNOWNED)} returning id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason\`);`,
-    `  return (changed.rows as unknown as Parked[])[0];`,
+    `  const changed = ${rowsOf(`update {outbox} set dead_at = null, next_attempt_at = null, attempts = 0 where id::text = {id} and {unowned} returning ${ROW}`)};`,
+    `  return changed[0];`,
     `}`,
     ``,
     `export async function discardParked(conn: ${db}, id: string): Promise<Parked | undefined> {`,
-    `  const gone = await ${on}.execute(${sql}\`delete from \${${table}} where id::text = \${id} and \${${sql}.raw(UNOWNED)} returning id::text as id, type as event, destination as listener, attempts, occurred_at, last_error as reason\`);`,
-    `  return (gone.rows as unknown as Parked[])[0];`,
+    `  const gone = ${rowsOf(`delete from {outbox} where id::text = {id} and {unowned} returning ${ROW}`)};`,
+    `  return gone[0];`,
     `}`,
     ``,
   );

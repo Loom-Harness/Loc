@@ -33,7 +33,6 @@ const OUTSIDE_A_REQUEST: Record<string, string> = {
   "platform/migrate.ts": "the migrations of a start",
   "host/index.ts": "the lock of a start",
   "host/seed.ts": "the seeds of a start",
-  "host/workflows.ts": "the relay: one delivery is an entry of its own",
   "platform/org.store.ts": "the access record, written before the route runs",
 };
 

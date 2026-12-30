@@ -83,8 +83,8 @@ async function run(mod) {
       return list.total > 0 ? list : undefined;
     }, 60_000);
     check(
-      "a failing listener of a broker event parks as a dead letter after its retries",
-      parked?.total === 1 && parked.items[0].attempts === 5 && parked.items[0].type === "OrderPlaced",
+      "a listener of a broker event that its own rule refuses parks as a dead letter",
+      parked?.total === 1 && parked.items[0].attempts === 1 && parked.items[0].type === "OrderPlaced",
       { parked: parked?.items },
     );
     check("it has applied nothing", (await call("GET", "/api/entries")).total === 0, {});

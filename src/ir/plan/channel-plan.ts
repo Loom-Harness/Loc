@@ -150,10 +150,7 @@ export function listenerDurableEvents(
   contexts: readonly BoundedContextIR[],
   system?: ChannelPlanSystem,
 ): ReadonlySet<string> {
-  if (
-    !system ||
-    !backendListenersDurable(system.deployable.platform, system.deployable.persistence)
-  ) {
+  if (!system || !backendListenersDurable(system.deployable.platform)) {
     return new Set();
   }
   const brokerEvents = new Set(
@@ -242,8 +239,7 @@ export function channelPlan(
   // local listener, so a failing listener retries and parks as it does for a
   // local event.  It needs the outbox tier.
   const queuedFromBroker = new Set(
-    hasOutbox &&
-      backendListenersDurable(system?.deployable.platform, system?.deployable.persistence)
+    hasOutbox && backendListenersDurable(system?.deployable.platform)
       ? bindings
           .filter((b) => b.retention !== "ephemeral")
           .flatMap((b) => b.events)

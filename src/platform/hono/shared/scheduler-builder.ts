@@ -318,6 +318,10 @@ function intervalBlock(
     `  // Each poll claims the current period (this process's clock) in ${tables.name.timer};`,
     "  // only the poll whose upsert advanced the row fires, so the tick fires once",
     "  // per period across replicas and across deployables sharing the storage.",
+    "  const raise = async (event: Events.DomainEvent): Promise<void> => {",
+    "    // A durable tick is recorded; the relay delivers it.",
+    "    for (const rest of (await events.recordDurable?.([event], db)) ?? [event]) await events.dispatch(rest);",
+    "  };",
     "  const makeIntervalTick = (",
     "    name: Parameters<typeof rows.claim>[0],",
     "    build: () => Events.DomainEvent,",
@@ -326,7 +330,7 @@ function intervalBlock(
     "      name,",
     "      () => rows.claim(name),",
     "      build,",
-    "      (event) => events.dispatch(event),",
+    "      raise,",
     "    );",
     "",
     ...jobs,
@@ -372,11 +376,7 @@ export function renderTimerScheduler(
           "  // system principal, with no tenant.",
           `  const events: ${TT.DomainEventDispatcher} = {`,
           `    dispatch: (event) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.dispatch(event)),`,
-          ...(cron.length > 0
-            ? [
-                `    recordDurable: dispatcher.recordDurable && ((raised, tx) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.recordDurable!(raised, tx))),`,
-              ]
-            : []),
+          `    recordDurable: dispatcher.recordDurable && ((raised, tx) => ${ref(tsNamed(authModule("middleware"), "runAsEventOrigin"))}({ tenant: null, causedBy: null }, () => dispatcher.recordDurable!(raised, tx))),`,
           "  };",
         ]
       : []),

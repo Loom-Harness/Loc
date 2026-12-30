@@ -17,10 +17,6 @@
 //   retry       the row leaves the list with a fresh budget and is delivered
 //   discard     the row is gone and its listener never ran
 //
-// The MikroORM relay delivers per event and records neither the destination nor
-// the error of a row (#6867), so the checks write those two columns onto the
-// parked row themselves.
-//
 //   node dead-letters-mikroorm.mjs      (from test/behavioral, DATABASE_URL set)
 //
 // `run-mikroorm.mjs` runs it after the corpus.
@@ -62,7 +58,6 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
       const row = () => q("select id from d.__outbox where dead_at is not null and payload->>'order' = $1", [order]);
       await until(async () => (await row()).length === 1);
       const [{ id }] = await row();
-      await q("update d.__outbox set destination = 'Fulfil', last_error = 'the gate is shut' where id = $1", [id]);
       return { gate, order, id };
     };
     const first = await park();
@@ -74,8 +69,8 @@ export const runMikroDeadLetterChecks = (databaseUrl, port) =>
     const list = await send(reader, "GET", "/api/dead_letters/orders");
     const letter = list.body?.items?.[0];
     check("read: the parked row lists as a DeadLetter, its payload without the row's origin",
-      list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Fulfil" &&
-        letter.attempts === 5 && letter.error === "the gate is shut" && letter.payload?.order === first.order &&
+      list.status === 200 && letter?.id === first.id && letter.type === "OrderPlaced" && letter.destination === "Orders/create/Fulfil.OrderPlaced" &&
+        letter.attempts === 1 && typeof letter.error === "string" && letter.payload?.order === first.order &&
         !("__origin" in letter.payload) && typeof letter.occurredAt === "string" && typeof letter.deadAt === "string", list);
     check("scope: another event's parked row and a delivered row are not listed", list.body?.total === 1, list);
     const byId = await send(operator, "GET", `/api/dead_letters/orders/${first.id}`);

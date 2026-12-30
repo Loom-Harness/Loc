@@ -23,6 +23,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "AggregateNotFoundError",
     "Blocker",
     "Changed",
+    "Connections",
     "CreateInput",
     "DomainError",
     "HandedWork",
@@ -31,6 +32,8 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "New",
     "OpenHandles",
     "Parked",
+    "RELAY",
+    "ReactsOn",
     "ReadOnlyRow",
     "Removed",
     "ResultOf",
@@ -119,7 +122,7 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // The answer door (`platform/wire.ts`) binds no model name.
     "JSONParsed",
     "TypedResponse",
-    // The opaque handle a kit file of the store takes (`platform/settled-writes.ts`)
+    // The opaque handle a kit file of the store takes (`platform/ambient-work.ts`)
     // binds no model name.
     "Db",
     // The row marks (`platform/row.ts`) bind no model name; a gates module imports
@@ -195,7 +198,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     // the mock's http/auth.ts constant; that unit binds no model name.
     "DEFAULT_USER",
     "DURABLE_CHANNEL_ROUTING",
-    "DURABLE_EVENT_TYPES",
     "Decimal",
     "DisallowedError",
     "Document",

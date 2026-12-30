@@ -19,13 +19,16 @@
 //   hold-back     a parked row holds back later rows of its
 //                 key for its listener only                  → the per-key pick
 //   dedupe        a redelivered row applies once             → the inbox claim
+//   failing fold  a fold that failed leaves its event owed    → the propagated failure
+//   unsayable     a failure whose text a row cannot hold
+//                 parks like any other                       → failureText
 //   unrouted      an event its broker has no queue for waits,
 //                 spending no attempt; later rows of its key
 //                 wait too, everything else goes out         → UnroutedEventError
 //   undestined    a row written before the delivery columns
 //                 parks                                      → parkUndestinedSql
 //   older shape   a row whose event lacks a required field,
-//                 or is declared no more, parks and is not
+//                 or is declared no more, parks at once and is not
 //                 applied; a field with a default reads it   → reviveRelayed
 //   end-commit    a workflow's writes, state row and outbox
 //                 rows commit together; when its one commit
@@ -38,35 +41,60 @@
 
 import { build } from "esbuild";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { resetDatabase } from "./cases.mjs";
 import { MIGRATOR_IMPORT, applyMigrationsStmt } from "./emitted-schema.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const J = JSON.stringify;
 
-function entrySource(deplDir) {
-  return `
+/** How each adapter opens the database, as source of the bundled entry. */
+const DRIZZLE = (dir) => ({
+  imports: `
 ${MIGRATOR_IMPORT}
 import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
-import * as schema from ${J(join(deplDir, "host/schema.ts"))};
+import * as schema from ${J(join(dir, "host/schema.ts"))};`,
+  open: `
+  const pglite = new PGlite();
+  const db = drizzle(pglite, { schema });
+  const q = async (sql) => (await pglite.query(sql)).rows;
+  const close = () => pglite.close();`,
+  migrate: `${applyMigrationsStmt(dir)}`,
+});
+const MIKROORM = (dir) => ({
+  imports: `
+import { MikroORM } from "@mikro-orm/postgresql";
+import config from ${J(join(dir, "mikro-orm.config.ts"))};
+import { migrate } from ${J(join(dir, "platform/migrate.ts"))};`,
+  open: `
+  const orm = await MikroORM.init(config);
+  const db = orm.em;
+  const q = async (sql) => db.getConnection().execute(sql);
+  const close = () => orm.close(true);`,
+  migrate: 'await migrate(db, { migrationsFolder: "./migrations" });',
+});
+
+function entrySource(deplDir, adapter) {
+  return `
+${adapter.imports}
 import { createApp } from ${J(join(deplDir, "host/app.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(deplDir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(deplDir, "host/workflows.ts"))};
+import { startOutboxRelay } from ${J(join(deplDir, "host/outbox.ts"))};
 import { projectionTee } from ${J(join(deplDir, "host/projections.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export async function run() {
-  const pglite = new PGlite();
+  ${adapter.open}
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
   try {
-    const db = drizzle(pglite, { schema });
-    ${applyMigrationsStmt(deplDir)}
+    ${adapter.migrate}
     const app = createApp(db);
     const call = async (method, path, body) => {
       const r = await app.fetch(new Request("http://x" + path, {
@@ -78,12 +106,12 @@ export async function run() {
       if (r.status >= 300) throw new Error(method + " " + path + " → " + r.status + " " + text);
       return text ? JSON.parse(text) : null;
     };
-    const q = async (sql) => (await pglite.query(sql)).rows;
     const relays = [];
     let noQueueFor;
     const chain = (h) => {
       const next = projectionTee(h, createInProcessDispatcher(h));
       return { ...next, dispatch: async (e) => {
+        if (e.label === "unsayable" && e.__destination === "Ledger/create/Audit.Posted") throw new Error("a \\0 byte" + "x".repeat(5000));
         if (e.__destination === noQueueFor) throw Object.assign(new Error("no queue is bound"), { name: "UnroutedEventError" });
         return next.dispatch(e);
       } };
@@ -164,6 +192,30 @@ export async function run() {
     await until("redelivered", async () => (await pendingFor(FOLD)) === 0);
     check("dedupe: a redelivered row applies once (inbox claim)", (await trail(a)) === before, { before, after: await trail(a) });
 
+    // failing fold: its table refuses the row for a while.  The event stays owed, and is
+    // folded, with the later one of its key behind it, once the table takes it.
+    const f = (await call("POST", "/api/accounts", { name: "f" })).id;
+    await q("alter table ledger.trails add constraint refuses check (seen not like '%f1%')");
+    await post(f, "f1");
+    await post(f, "f2");
+    const owed = () => q("select attempts, dispatched_at from d.__outbox where destination = '" + FOLD + "' and order_key = '" + f + "' order by position");
+    await until("the fold failed", async () => (await owed())[0].attempts > 0);
+    const refused = await owed();
+    await q("alter table ledger.trails drop constraint refuses");
+    await until("f folded", async () => (await pendingFor(FOLD)) === 0);
+    const folded = await trail(f).catch(() => null);
+    check("failing fold: its event is not marked as delivered, and is folded in order later",
+      refused[0].attempts > 0 && refused.every((r) => r.dispatched_at === null) && folded === ",f1,f2", { refused, folded });
+
+    // unsayable: a failure whose text no row can hold is recorded all the same.
+    const un = (await call("POST", "/api/accounts", { name: "un" })).id;
+    await post(un, "unsayable");
+    const said = () => q("select attempts, last_error from d.__outbox where destination = '" + AUDIT + "' and order_key = '" + un + "' and dead_at is not null");
+    await until("unsayable parked", async () => (await said()).length === 1, 10000);
+    const [why] = await said();
+    check("unsayable: a failure whose text a row cannot hold spends its attempts and parks",
+      why?.attempts === 3 && why.last_error.startsWith("a  byte") && why.last_error.length === 2000, why && { ...why, last_error: why.last_error.slice(0, 20) });
+
     // unrouted: the fold's rows find no queue; the workflow's of the same events do.
     stopRelays();
     const u = (await call("POST", "/api/accounts", { name: "u" })).id;
@@ -205,6 +257,8 @@ export async function run() {
       (await parkedOf(old)).length === 2 && (await parkedOf(old)).every((e) => e.includes("the stored Posted has no 'label'")) &&
         (await seen(old)) === null && (await entries(old)).length === 0,
       { parked: await parkedOf(old), trail: await seen(old), entries: await entries(old) });
+    const tries = (await q("select max(attempts)::int as n from d.__outbox where order_key in ('" + old + "', '" + gone + "') and dead_at is not null"))[0].n;
+    check("older shape: a stored event that does not decode parks at its first try", tries === 1, tries);
     check("older shape: an event that is no longer declared parks",
       (await parkedOf(gone)).length === 2 && (await parkedOf(gone)).every((e) => e.includes("Sent is no longer declared")), await parkedOf(gone));
     const via = async () => call("GET", "/api/projections/openings/" + journal).then((o) => o.via, () => null);
@@ -249,7 +303,7 @@ export async function run() {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
     await sleep(50);
-    await pglite.close();
+    await close();
   }
   return checks;
 }
@@ -257,27 +311,51 @@ export async function run() {
 }
 
 /** Generate the model, bundle the entry, run the checks; returns the checks. */
-export async function runDeliveryChecks() {
+async function runChecks(usingMikro) {
   const genDir = mkdtempSync(join(tmpdir(), "loom-delivery-"));
-  const workDir = join(HERE, ".work", "delivery-relay");
-  mkdirSync(workDir, { recursive: true });
+  const drizzleWork = join(HERE, ".work", "delivery-relay");
+  mkdirSync(drizzleWork, { recursive: true });
   try {
-    const src = join(HERE, "delivery-relay.ddd");
+    const src = join(genDir, "system.ddd");
+    const model = readFileSync(join(HERE, "delivery-relay.ddd"), "utf8");
+    writeFileSync(src, usingMikro ? model.replace("platform: node ", "platform: node { persistence: mikroorm } ") : model);
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", genDir], { stdio: "pipe" });
     const deplDir = join(genDir, "d");
+    // The harness installs drizzle and PGlite; MikroORM is the generated project's.
+    if (usingMikro) execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: deplDir, stdio: "pipe" });
+    const workDir = usingMikro ? deplDir : drizzleWork;
     const entry = join(workDir, "entry.mts");
     const bundle = join(workDir, `bundle-${Date.now()}.mjs`);
-    writeFileSync(entry, entrySource(deplDir));
+    writeFileSync(entry, entrySource(deplDir, (usingMikro ? MIKROORM : DRIZZLE)(deplDir)));
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     const { run } = await import(pathToFileURL(bundle).href);
-    return await run();
+    // The migration runner reads `migrations/` from the working directory.
+    const cwd = process.cwd();
+    if (usingMikro) process.chdir(deplDir);
+    try {
+      return await run();
+    } finally {
+      process.chdir(cwd);
+    }
   } finally {
     rmSync(genDir, { recursive: true, force: true });
   }
 }
 
+export const runDeliveryChecks = () => runChecks(false);
+
+/** The checks on MikroORM, over the Postgres at `databaseUrl`, whose schemas are
+ *  dropped first. */
+export async function runDeliveryChecksOnMikroorm({ databaseUrl }) {
+  await resetDatabase(databaseUrl);
+  process.env.DATABASE_URL = databaseUrl;
+  return runChecks(true);
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const checks = await runDeliveryChecks();
+  const checks = process.argv.includes("--mikroorm")
+    ? await runDeliveryChecksOnMikroorm({ databaseUrl: process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app" })
+    : await runDeliveryChecks();
   for (const c of checks) console.log(`${c.ok ? "✓" : "✗"} ${c.name}${c.ok ? "" : `\n    ${JSON.stringify(c.detail)}`}`);
   const failed = checks.filter((c) => !c.ok).length;
   console.log(`${checks.length - failed}/${checks.length} delivery checks passed`);

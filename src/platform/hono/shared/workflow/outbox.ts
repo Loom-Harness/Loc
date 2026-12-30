@@ -1,12 +1,11 @@
-// The outbox, its delivery table and the relay, on both persistence adapters.
+// `host/outbox.ts`: which rows a durable event writes, and the relay, on both adapters.
 
 import { OUTBOX_RELAY } from "../../../../generator/_channels/delivery-policy.js";
 import { ref } from "../../../../generator/_imports/symbol.js";
-import { jsGlobal, tsNamed } from "../../../../generator/_imports/ts.js";
+import { declareLocals, jsGlobal, refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
-import { MIKRO_OUTBOX_ROW_CLASS } from "../../../../generator/typescript/emit/mikroorm.js";
 import { holdsFractions } from "../../../../generator/typescript/folded-size.js";
-import { authModule, barrel } from "../../../../generator/typescript/layout.js";
+import { authModule, NODE_FILES, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
@@ -14,17 +13,13 @@ import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
   type DeliveryRow,
-  deliveryClaimByIdSql,
-  deliveryPickSql,
   frameDestination,
   type ListenerOrderKey,
-  parkedCountSql,
-  parkUndestinedSql,
+  oneAtATimeDestinations,
   tenantBoundDestinations,
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
-import type { SystemTables } from "../../../../ir/plan/system-tables.js";
 import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
 import {
@@ -32,10 +27,11 @@ import {
   OUTBOX_RETENTION_DEFAULT_DAYS,
   OUTBOX_RETENTION_ENV,
 } from "../../../../util/channels.js";
+import { RUNTIME_ENV } from "../../../../util/runtime-wire-names.js";
 import { RUNTIME_ROW_TENANT } from "../../../../util/tenant-names.js";
 import { pgIsolationLevel } from "../command-entry.js";
 import { reviveTs } from "../json-revive.js";
-import { OUTBOX, renderExprWithParams, settlingUnit } from "./shared.js";
+import { renderExprWithParams } from "./shared.js";
 
 /** `json` (a stored event) as the event `event`: its fields revived by type, its
  *  `type` tag kept.  A field with a default reads it where the event was stored
@@ -59,8 +55,7 @@ function reviveEventTs(event: string, json: string, contexts: readonly BoundedCo
 
 /** The checks a stored event passes before a listener sees it.  A row of an
  *  older version of the app can hold an event in a shape no listener reads:
- *  its delivery fails, so it is retried, parks and shows among the dead
- *  letters. */
+ *  its delivery parks and shows among the dead letters. */
 function storedEventChecks(declared: readonly string[]): string[] {
   return [
     `/** \`payload\` as stored, or an error naming the first of \`needed\` it lacks. */`,
@@ -75,79 +70,26 @@ function storedEventChecks(declared: readonly string[]): string[] {
   ];
 }
 
-/** The relay's knobs, defaulting to the shared relay policy. */
-function relayOptionLines(): string[] {
-  return [
-    `  const intervalMs = opts.intervalMs ?? ${OUTBOX_RELAY.intervalMs};`,
-    `  const maxAttempts = opts.maxAttempts ?? ${OUTBOX_RELAY.maxAttempts};`,
-    `  const batchSize = opts.batchSize ?? ${OUTBOX_RELAY.batchSize};`,
-  ];
-}
-
-/** A row whose publish found the broker unreachable is not at fault: the
- *  pass halts there without spending the row's attempt (the shared relay
- *  policy), and the pass's failure backs the relay off. */
-const RELAY_HALT_ON_BROKER_DOWN = [
-  `            if (err instanceof Error && err.name === "BrokerUnavailableError") {`,
-  `              halted = err;`,
-  `              break;`,
-  `            }`,
-].join("\n");
-
-/** The event reached its broker and no queue took it: its delivery waits, spending no
- *  attempt, and the pass goes on. */
-const UNROUTED = `err instanceof Error && err.name === "UnroutedEventError"`;
-
-/** The pass's end and the relay's schedule: a failed pass (database or
- *  broker unreachable) is logged, and the next one waits the policy's capped
- *  exponential backoff; a clean pass resets it. */
-function relayPassTail(): string[] {
-  return [
-    `      return true;`,
-    `    } catch (err) {`,
-    `      ${OUTBOX_RELAY_ERROR_LOG}`,
-    `      return false;`,
-    `    } finally {`,
-    `      draining = false;`,
-    `    }`,
-    `  };`,
-    `  return ${T.startRelayLoop}(drain, intervalMs);`,
-  ];
-}
-
-/** `outboxRetentionDays()` — the retention window read from the environment,
- *  falling back to the default on a missing, non-numeric or non-positive value. */
-function emitOutboxRetention(): string[] {
+/** The deployment's own numbers, read from the environment: a missing, non-numeric or
+ *  non-positive value is the default. */
+function emitDeploymentNumbers(): string[] {
   return [
     `/** Days a dispatched outbox row is kept before the relay purge deletes it. */`,
     `function outboxRetentionDays(): number {`,
     `  const days = Number.parseInt(process.env.${OUTBOX_RETENTION_ENV} ?? "", 10);`,
     `  return Number.isFinite(days) && days > 0 ? days : ${OUTBOX_RETENTION_DEFAULT_DAYS};`,
     `}`,
+    "",
+    `/** The tries of a delivery before it parks. */`,
+    `function outboxMaxAttempts(): number {`,
+    `  const attempts = Number.parseInt(process.env.${RUNTIME_ENV.outboxMaxAttempts} ?? "", 10);`,
+    `  return Number.isFinite(attempts) && attempts > 0 ? attempts : ${T.RELAY}.maxAttempts;`,
+    `}`,
   ];
 }
 
-/** The relay's per-tick failure log: a DB error anywhere in a drain pass is
- *  logged and retried next interval, never an unhandled rejection. */
-const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: err instanceof Error ? err.message : String(err) });`;
-
-/** The drain pass's retention step: at most once per purge interval, delete
- *  the dispatched rows older than the retention window (`del` is the store's
- *  delete over `cutoff`).  A failed purge is logged and retried next interval
- *  — it never blocks delivery. */
-function outboxPurgeStep(del: string): string[] {
-  return [
-    `      if (Date.now() - lastPurge >= ${OUTBOX_PURGE_INTERVAL_SECONDS * 1000}) {`,
-    `        lastPurge = Date.now();`,
-    `        const cutoff = new Date(lastPurge - retentionMs);`,
-    `        try {`,
-    `          await ${del};`,
-    `        } catch (err) {`,
-    `          ${OUTBOX_RELAY_ERROR_LOG}`,
-    `        }`,
-    `      }`,
-  ];
-}
+/** The log line of a failure that is no message's fault: it is tried again. */
+const OUTBOX_RELAY_ERROR_LOG = `${T.baseLogger}.warn({ event: "outbox_relay_error", error: ${T.failureText}(err) });`;
 
 /** `storedEvent(event)`: the durable events whose numbers a row holds in their declared
  *  size, as a column would.  Undefined when no durable event has one. */
@@ -183,31 +125,29 @@ function storedEventFn(
   ];
 }
 
-/** Transactional-outbox tier (docs/channels.md): events carried
- *  by a channel with `retention: log | work` are recorded in `_outbox`
- *  (same control-flow point the inline dispatch sat at) instead of being
- *  dispatched in-process; `startOutboxRelay` drains the pending rows
- *  (undispatched, not dead) through the in-process dispatcher — at-least-once,
- *  so consumers must tolerate redelivery.  A row whose attempts reach
- *  maxAttempts is stamped `deadAt` (it leaves the poll) and logs
- *  `event_dead_lettered` once; dispatched rows older than the retention window
- *  are purged every few minutes, dead ones never.
+/** `host/outbox.ts` (docs/channels.md): what a durable event owes, and the relay that
+ *  pays it.  A durable event is recorded with the write that raised it instead of being
+ *  dispatched; the relay hands it to the in-process dispatcher at least once, so a
+ *  consumer must tolerate a second delivery.
  *
- *  `usingMikro` swaps the store for the EntityManager + `LoomOutboxRow`
- *  EntitySchema (M-T6.23) — same table, same at-least-once contract,
- *  same `__eventId` marker threaded onto the redelivered event. */
-export function emitOutboxMachinery(
-  tables: SystemTables,
-  durable: ReadonlySet<string>,
-  usingMikro = false,
-  carriesOrigin = false,
-  delivery: ReadonlyMap<string, readonly DeliveryRow[]> = new Map(),
-  contexts: readonly BoundedContextIR[] = [],
-  sys?: SystemIR,
-  settles = false,
-  /** The events the broker consumer writes listener rows for. */
-  queued: ReadonlySet<string> = new Set(),
-): string[] {
+ *  The rows are read and written by `platform/outbox.store.ts`; this says what a row
+ *  holds, whom it is sent to and what a failure costs it.  A row is one event for one
+ *  listener or channel, on either persistence adapter. */
+export function renderOutbox(args: {
+  /** The events recorded (`channelPlan(...).hostedDurable`). */
+  readonly durable: ReadonlySet<string>;
+  /** The deployable signs callers in: a row keeps the origin of its event. */
+  readonly carriesOrigin: boolean;
+  /** The rows each event writes (`deliveryRows`). */
+  readonly delivery: ReadonlyMap<string, readonly DeliveryRow[]>;
+  readonly contexts: readonly BoundedContextIR[];
+  readonly sys: SystemIR | undefined;
+  /** The events the broker consumer writes listener rows for
+   *  (`channelPlan(...).queuedFromBroker`). */
+  readonly queued?: ReadonlySet<string>;
+}): string {
+  const { durable, carriesOrigin, delivery, contexts, sys } = args;
+  const queued = args.queued ?? new Set<string>();
   // The outbox row payload: the event, plus its origin under the reserved
   // key when the deployable carries auth (ruling D1).  An event raised across
   // tenants keeps the origin it was raised with (`crossOrgEmits`).
@@ -228,30 +168,14 @@ export function emitOutboxMachinery(
     shared.length === 0
       ? raised
       : `(${JSON.stringify(shared)}.includes(event.type) ? ${ref(tsNamed(authModule("middleware"), "orglessOrigin"))}(${raised}) : ${raised})`;
+  // Checked while the write is open, so the caller of an event that cannot be
+  // stored is refused.
   const stored = storedEventFn(durable, contexts);
   const event = stored ? "storedEvent(event)" : "event";
-  const captured = carriesOrigin
-    ? `{ ...${event}, ${DELIVERY_ENVELOPE.originKey}: ${originOf} }`
-    : event;
-  // The relay's delivery of one drained row: the origin is split back off the
-  // payload and the dispatch runs inside its system principal's frame.
-  const redeliver = (indent: string): string[] =>
-    carriesOrigin
-      ? [
-          `${indent}const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-          `${indent}  ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`,
-          `${indent}};`,
-          `${indent}await ${T.runAsEventOrigin}(origin, () =>`,
-          `${indent}  inner.dispatch({ ...reviveRelayed(row.type, payload), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as ${TT.Events}.DomainEvent),`,
-          `${indent});`,
-        ]
-      : [
-          `${indent}await inner.dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${DELIVERY_ENVELOPE.eventIdKey}: row.id } as unknown as ${TT.Events}.DomainEvent);`,
-        ];
   const types = [...durable].sort().map((t) => JSON.stringify(t));
   // A queued event this deployable does not raise durably is still revived.
   const revived = [...new Set([...durable, ...queued])];
-  const out: string[] = [];
+  const out: string[] = ["// Auto-generated.  Do not edit by hand.", ""];
   // A drained row's payload is the event as JSON: its datetimes, money and
   // value objects come back as their wire form, so each durable event is
   // revived to its declared field types before a listener sees it.
@@ -273,71 +197,59 @@ export function emitOutboxMachinery(
     `  }`,
     `}`,
     "",
+    `/** The stored event does not decode, and never will. */`,
+    `class UnreadableEvent extends Error {}`,
+    "",
+    `/** \`reviveRelayed\`, or an \`UnreadableEvent\`. */`,
+    `function decoded(type: string, payload: Record<string, unknown>): Record<string, unknown> {`,
+    `  try {`,
+    `    return reviveRelayed(type, payload);`,
+    `  } catch (err) {`,
+    `    throw new UnreadableEvent(err instanceof Error ? err.message : String(err), { cause: err });`,
+    `  }`,
+    `}`,
+    "",
   );
   out.push(
-    `export const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
+    `const DURABLE_EVENT_TYPES: ReadonlySet<string> = new ${jsGlobal("Set")}([${types.join(", ")}]);`,
   );
   out.push(``);
-  out.push(...emitOutboxRetention());
+  out.push(...emitDeploymentNumbers());
   out.push(``);
-  if (usingMikro) {
-    out.push(
-      ...emitMikroOutboxMachinery(
-        captured,
-        carriesOrigin ? originOf : undefined,
-        redeliver,
-        settles,
-      ),
-    );
-    return out;
-  }
-  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued));
-  out.push(``);
-  out.push(`export function createOutboxDispatcher(`);
-  out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
-  out.push(`  inner: ${TT.DomainEventDispatcher},`);
-  out.push(`): ${TT.DomainEventDispatcher} {`);
-  out.push(`  return {`);
-  out.push(`    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`);
-  out.push(`      if (DURABLE_EVENT_TYPES.has(event.type)) {`);
-  out.push(`        const rows = deliveryRowsOf(event);`);
-  out.push(`        if (rows.length > 0) await db.insert(${T.schema}.${OUTBOX}).values(rows);`);
-  out.push(`        return; // the relay delivers`);
-  out.push(`      }`);
-  out.push(`      await inner.dispatch(event);`);
-  out.push(`    },`);
-  // The TRANSACTIONAL capture seam: the repository calls this from inside its
-  // save transaction with that transaction's handle, so the delivery rows
-  // commit with the aggregate rows and roll back with them.  The `dispatch`
-  // arm above is the non-transactional fallback.
+  out.push(...emitDeliveryTable(delivery, carriesOrigin, event, originOf, queued), ``);
   out.push(
-    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
-  );
-  out.push(
-    `      const rows = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((e) => deliveryRowsOf(e));`,
-  );
-  out.push(`      if (rows.length > 0) {`);
-  out.push(`        const txDb = tx as ${TT.NodePgDatabase}<typeof ${TT.schema}>;`);
-  out.push(`        await txDb.insert(${T.schema}.${OUTBOX}).values(rows);`);
-  out.push(`      }`);
-  out.push(`      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`);
-  out.push(`    },`);
-  out.push(`  };`);
-  out.push(`}`);
-  out.push(``);
-  out.push(
-    ...emitDeliveryRelay(
-      tables,
+    ...emitOutboxDispatcher(),
+    ``,
+    ...emitRelay(
       carriesOrigin,
       relayIsolations(delivery, contexts, sys),
-      settles,
-      carriesOrigin && !!sys?.tenancy,
       // The delivery plan's rows name their listeners, so the plan says which of
       // them a closed tenant may be handed.
-      tenantBoundDestinations(delivery, contexts),
+      carriesOrigin && sys?.tenancy ? tenantBoundDestinations(delivery, contexts) : undefined,
+      oneAtATimeDestinations(delivery),
     ),
   );
-  return out;
+  return declareLocals(`${out.join("\n")}\n`, NODE_FILES.outbox);
+}
+
+/** The dispatcher that captures the durable events: the rows they owe are written in
+ *  the transaction of the write that raised them, so they commit and roll back with it. */
+function emitOutboxDispatcher(): string[] {
+  return [
+    `export function createOutboxDispatcher(inner: ${TT.DomainEventDispatcher}): ${TT.DomainEventDispatcher} {`,
+    `  return {`,
+    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
+    `      if (DURABLE_EVENT_TYPES.has(event.type))`,
+    "        throw new Error(`${event.type} is recorded with the write that raises it, not dispatched`);",
+    `      await inner.dispatch(event);`,
+    `    },`,
+    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
+    `      await ${store("recordOutbox")}(tx as ${TT.Db}, events.filter((e) => DURABLE_EVENT_TYPES.has(e.type)).flatMap((event) => deliveryRowsOf(event)));`,
+    `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
+    `    },`,
+    `  };`,
+    `}`,
+  ];
 }
 
 /** The capture half of the delivery plan: per durable event type, the rows
@@ -439,10 +351,10 @@ function emitDeliveryTable(
       `/** A durably carried event off the broker: one row per local listener, under`,
       ` *  the envelope id the inbox claims, so each listener is retried and parked as`,
       ` *  a local one is.  False for an event with nothing to queue. */`,
-      `export async function queueConsumedDelivery(db: ${TT.NodePgDatabase}<typeof ${TT.schema}>, event: ${TT.Events}.DomainEvent, messageId: string): Promise<boolean> {`,
+      `export async function queueConsumedDelivery(db: ${TT.Db}, event: ${TT.Events}.DomainEvent, messageId: string): Promise<boolean> {`,
       `  const rows = deliveryRowsOf(event, CONSUMED_TARGETS, messageId);`,
       `  if (rows.length === 0) return false;`,
-      `  await db.insert(${T.schema}.${OUTBOX}).values(rows);`,
+      `  await ${store("recordOutbox")}(db, rows);`,
       `  return true;`,
       `}`,
     );
@@ -472,7 +384,7 @@ function exprParamNames(e: ExprIR): string[] {
 /** The isolation level each listener destination's workflow pins, as the pg
  *  spelling, read through the same `bodyIsolation` the inline reactor opens
  *  its transaction with; destinations on the connection default are absent. */
-function relayIsolations(
+export function relayIsolations(
   delivery: ReadonlyMap<string, readonly DeliveryRow[]>,
   contexts: readonly BoundedContextIR[],
   sys: SystemIR | undefined,
@@ -492,359 +404,165 @@ function relayIsolations(
   return levels;
 }
 
-/** The relay: one row per transaction, claimed with the plan's per-key pick
- *  (`deliveryPickSql`), delivered inside a savepoint to the one listener or
- *  channel the row names, and marked done in the same transaction — so a
- *  listener's effects, its inbox claim and the done mark commit together.  A
- *  failure rolls the savepoint back, spends an attempt and backs the row off;
- *  at `maxAttempts` the row parks (`dead_at`), holding back later rows of its
- *  key for that destination only.  A row with no destination (written before
- *  the delivery columns) parks at once.  `chain` builds the in-process
- *  dispatcher over the transaction handle the row is delivered in.
+const store = (name: string): string => ref(tsNamed(NODE_MODULES.outboxStore, name));
+
+/** The relay: what `platform/outbox.store.ts` delivers, at this app's policy.
  *
- *  A listener whose workflow pins an isolation level cannot run in the pick's
- *  transaction (a level is fixed when a transaction begins), so that pick ends
- *  without delivering and the one row is re-claimed by id in a transaction
- *  opened at the level, where it is delivered and settled the same way. */
-function emitDeliveryRelay(
-  tables: SystemTables,
+ *  A message goes to the one listener or channel it names, in the
+ *  transaction that marks it done, so a listener's effects, its inbox claim and the
+ *  done mark commit together; `chain` builds the in-process dispatcher over the `work`
+ *  of that transaction.
+ *
+ *  A failure takes the effects back, spends an attempt and backs the message off; at
+ *  `maxAttempts` it parks (`dead_at`), which holds back the later ones of its key for
+ *  that destination only.  One its own rule refuses, or whose event does not decode, would
+ *  be refused again, and so would one to a closed tenant: it parks at once.  An unreachable broker is no fault of the message:
+ *  it spends no attempt, and its destination rests. */
+function emitRelay(
   carriesOrigin: boolean,
   isolations: ReadonlyMap<string, string>,
-  settles: boolean,
-  /** Under a tenancy: a delivery can be refused entry to a tenant. */
-  entersTenants: boolean,
-  /** The destinations a closed tenant may be handed (`tenantBoundDestinations`). */
-  tenantBound: ReadonlyMap<string, string>,
+  /** Under a tenancy, where a delivery can be refused entry to a tenant: the
+   *  destinations a closed tenant may be handed (`tenantBoundDestinations`). */
+  tenantBound: ReadonlyMap<string, string> | undefined,
+  /** `oneAtATimeDestinations`. */
+  oneAtATime: ReadonlyMap<string, readonly string[]>,
 ): string[] {
-  const out: string[] = [];
-  out.push(`type OutboxClaim = {`);
-  out.push(`  id: string;`);
-  out.push(`  type: string;`);
-  out.push(`  payload: Record<string, unknown>;`);
-  out.push(`  message_id: string;`);
-  out.push(`  destination: string;`);
-  out.push(`  attempts: number;`);
-  out.push(`};`);
-  out.push(``);
-  out.push(`const PICK_DELIVERY = ${JSON.stringify(deliveryPickSql("1", tables))};`);
-  out.push(`const PARK_UNDESTINED = ${JSON.stringify(parkUndestinedSql(tables))};`);
+  const stamps = tenantBound !== undefined && tenantBound.size > 0;
+  const work = `${refType(tsNamed(NODE_MODULES.work, "Work"))}<${TT.SystemScope}>`;
   const pinned = [...isolations].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
-  if (pinned.length > 0) {
-    out.push(
-      `const [CLAIM_HEAD, CLAIM_TAIL] = ${JSON.stringify(deliveryClaimByIdSql(tables))}.split("$1");`,
-    );
-    out.push(`/** The isolation level the workflow of a listener destination pins. */`);
-    out.push(
-      `const DESTINATION_ISOLATION: Record<string, "read uncommitted" | "read committed" | "repeatable read" | "serializable"> = {`,
-    );
-    for (const [dest, level] of pinned)
-      out.push(`  ${JSON.stringify(dest)}: ${JSON.stringify(level)},`);
-    out.push(`};`);
-  }
-  if (entersTenants && tenantBound.size > 0) {
-    out.push(
-      `/** The listeners whose whole reaction works in one tenant, by the event field`,
-      ` *  that names it. */`,
-      `const TENANT_BOUND: ReadonlyMap<string, string> = new ${jsGlobal("Map")}(${JSON.stringify([...tenantBound].sort())});`,
-    );
-  }
-  out.push(``);
-  out.push(`export function startOutboxRelay(`);
-  out.push(`  db: ${TT.NodePgDatabase}<typeof ${TT.schema}>,`);
-  out.push(
-    `  chain: ${TT.DomainEventDispatcher} | ((handle: ${TT.NodePgDatabase}<typeof ${TT.schema}>) => ${TT.DomainEventDispatcher}),`,
-  );
-  out.push(`  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`);
-  out.push(`): () => void {`);
-  out.push(...relayOptionLines());
-  out.push(`  const retentionMs = outboxRetentionDays() * 86_400_000;`);
-  out.push(`  let lastPurge = Date.now();`);
-  out.push(`  let draining = false;`);
-  out.push(`  const chainOver = typeof chain === "function" ? chain : () => chain;`);
-  out.push(`  type Handle = ${TT.NodePgDatabase}<typeof ${TT.schema}>;`);
-  out.push(
-    `  /** Delivers one claimed row inside the given transaction and settles it; resolves to the`,
-  );
-  out.push(`   *  broker outage that halts the pass, if any. */`);
-  out.push(`  const deliver = async (tx: Handle, row: OutboxClaim): Promise<unknown> => {`);
-  out.push(`    try {`);
-  out.push(`      await tx.transaction(async (sp) => {`);
-  const fields = [
-    `${DELIVERY_ENVELOPE.eventIdKey}: row.message_id`,
-    `${DELIVERY_ENVELOPE.destinationKey}: row.destination`,
-    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[row.type] === row.destination`,
+  const marks = [
+    `${DELIVERY_ENVELOPE.eventIdKey}: message.messageId`,
+    `${DELIVERY_ENVELOPE.destinationKey}: message.destination`,
+    `${DELIVERY_ENVELOPE.frameKey}: FRAME_DESTINATION[message.type] === message.destination`,
   ].join(", ");
-  if (carriesOrigin) {
-    out.push(
-      `        const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = row.payload as Record<string, unknown> & {`,
-    );
-    out.push(`          ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`);
-    out.push(`        };`);
-    out.push(`        await ${T.runAsEventOrigin}(origin, () =>`);
-    out.push(
-      `          chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, payload), ${fields} } as unknown as ${TT.Events}.DomainEvent),`,
-    );
-    out.push(`        );`);
-  } else {
-    out.push(
-      `        await chainOver(sp as unknown as Handle).dispatch({ ...reviveRelayed(row.type, row.payload as Record<string, unknown>), ${fields} } as unknown as ${TT.Events}.DomainEvent);`,
-    );
-  }
-  out.push(`      });`);
-  out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ dispatchedAt: new Date() }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
-  );
-  out.push(`    } catch (err) {`);
-  out.push(`      if (err instanceof Error && err.name === "BrokerUnavailableError") return err;`);
-  out.push(`      if (${UNROUTED}) {`);
-  out.push(`        ${OUTBOX_RELAY_ERROR_LOG}`);
-  out.push(
-    `        await tx.update(${T.schema}.${OUTBOX}).set({ nextAttemptAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}), lastError: err.message }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
-  );
-  out.push(`        return undefined;`);
-  out.push(`      }`);
-  out.push(`      const attempts = row.attempts + 1;`);
-  out.push(`      const dead = attempts >= maxAttempts;`);
-  out.push(`      const retryDelayMs = ${T.backoffMs}(intervalMs, attempts);`);
-  out.push(`      const error = err instanceof Error ? err.message : String(err);`);
-  // A tenant-less delivery that is one closed tenant's alone parks as that
-  // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
-  // with no registry row, or a listener that does more than work in one tenant:
-  // the raiser of the event would choose who reads it.
-  const stamps = entersTenants && tenantBound.size > 0;
-  if (entersTenants) {
-    out.push(
-      `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
-      `      const named = refused?.refusedTenant === undefined ? error : ${T.sql}\`case when \${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}} is null then \${error + " (tenant " + JSON.stringify(refused.refusedTenant) + ")"} else \${error} end\`;`,
-    );
-  }
-  if (stamps) {
-    out.push(
-      `      const bound = TENANT_BOUND.get(row.destination);`,
-      `      const own = bound !== undefined && refused?.refusedTenant === String(row.payload[bound]);`,
-      `      const parkedUnder = dead && own && refused?.refusedState === "closed" ? { ${RUNTIME_ROW_TENANT}: ${T.sql}\`coalesce(\${${T.schema}.${OUTBOX}.${RUNTIME_ROW_TENANT}}, \${refused.refusedTenant})\` } : {};`,
-    );
-  }
-  out.push(
-    `      await tx.update(${T.schema}.${OUTBOX}).set({ attempts, deadAt: dead ? new Date() : null, nextAttemptAt: dead ? null : new Date(Date.now() + retryDelayMs), lastError: ${entersTenants ? "named" : "error"}${stamps ? ", ...parkedUnder" : ""} }).where(${T.eq}(${T.schema}.${OUTBOX}.id, row.id));`,
-  );
-  out.push(`      if (dead) {`);
-  out.push(
-    `        ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, destination: row.destination, attempts, error });`,
-  );
-  if (entersTenants) {
-    const e = LogEvents.deliveryTenantBlocked;
-    out.push(
-      `        if (refused?.refusedTenant !== undefined) ${T.baseLogger}.${e.level}({ event: "${e.event}", tenant_context: refused.refusedTenant, delivery_id: row.id, event_type: row.type });`,
-    );
-  }
-  out.push(`      }`);
-  out.push(`    }`);
-  out.push(`    return undefined;`);
-  out.push(`  };`);
-  out.push(`  const drain = async (): Promise<boolean> => {`);
-  out.push(`    if (draining) return true;`);
-  out.push(`    draining = true;`);
-  out.push(`    try {`);
-  out.push(
-    ...outboxPurgeStep(
-      `db.delete(${T.schema}.${OUTBOX}).where(${T.lt}(${T.schema}.${OUTBOX}.dispatchedAt, cutoff))`,
-    ),
-  );
-  out.push(`      await db.execute(${T.sql}.raw(PARK_UNDESTINED));`);
-  out.push(`      for (let taken = 0; taken < batchSize; taken++) {`);
-  out.push(`        let halted: unknown;`);
-  out.push(`        let more = true;`);
-  if (pinned.length > 0)
-    out.push(
-      `        let pinnedRow: { id: string; level: (typeof DESTINATION_ISOLATION)[string] } | undefined;`,
-    );
-  // A write that survives a rollback waits for the whole delivery.
-  const [settle, settled] = settlingUnit(settles);
-  out.push(`        await ${settle}db.transaction(async (tx) => {`);
-  out.push(`          const picked = await tx.execute(${T.sql}.raw(PICK_DELIVERY));`);
-  out.push(`          const row = picked.rows[0] as OutboxClaim | undefined;`);
-  out.push(`          if (row === undefined) {`);
-  out.push(`            more = false;`);
-  out.push(`            return;`);
-  out.push(`          }`);
-  if (pinned.length > 0) {
-    out.push(`          const level = DESTINATION_ISOLATION[row.destination];`);
-    out.push(`          if (level !== undefined) {`);
-    out.push(`            pinnedRow = { id: row.id, level };`);
-    out.push(`            return;`);
-    out.push(`          }`);
-  }
-  out.push(`          halted = await deliver(tx as unknown as Handle, row);`);
-  out.push(`        })${settled};`);
-  if (pinned.length > 0) {
-    out.push(`        if (pinnedRow) {`);
-    out.push(`          const { id, level } = pinnedRow;`);
-    out.push(`          await ${settle}db.transaction(async (tx) => {`);
-    out.push(
-      `            const claimed = await tx.execute(${T.sql}.join([${T.sql}.raw(CLAIM_HEAD), ${T.sql}.param(id), ${T.sql}.raw(CLAIM_TAIL)], ${T.sql}.raw("")));`,
-    );
-    out.push(`            const row = claimed.rows[0] as OutboxClaim | undefined;`);
-    out.push(
-      `            if (row !== undefined) halted = await deliver(tx as unknown as Handle, row);`,
-    );
-    out.push(`          }, { isolationLevel: level })${settled};`);
-    out.push(`        }`);
-  }
-  out.push(`        if (halted) throw halted;`);
-  out.push(`        if (!more) break;`);
-  out.push(`      }`);
-  // While the relay runs, its parked rows are counted on each scrape.
-  const tail = relayPassTail();
-  tail.pop();
-  out.push(
-    ...tail,
-    `  const untrackParked = ${T.trackParkedDeliveries}(async () => {`,
-    `    const parked = await db.execute(${T.sql}.raw(${JSON.stringify(parkedCountSql(tables))}));`,
-    `    return parked.rows as unknown as { listener: string; count: number }[];`,
+  const dispatched = (payload: string): string =>
+    `chain(work).dispatch({ ...decoded(message.type, ${payload}), ${marks} } as unknown as ${TT.Events}.DomainEvent)`;
+  return [
+    ...(pinned.length > 0
+      ? [
+          `/** The isolation level the workflow of a listener destination pins. */`,
+          `const DESTINATION_ISOLATION: Record<string, ${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxIsolation"))}> = {`,
+          ...pinned.map(([dest, level]) => `  ${JSON.stringify(dest)}: ${JSON.stringify(level)},`),
+          `};`,
+          ``,
+        ]
+      : []),
+    ...(stamps
+      ? [
+          `/** The listeners whose whole reaction works in one tenant, by the event field`,
+          ` *  that names it. */`,
+          `const TENANT_BOUND: ReadonlyMap<string, string> = new ${jsGlobal("Map")}(${JSON.stringify([...tenantBound].sort())});`,
+          ``,
+        ]
+      : []),
+    ...(oneAtATime.size > 0
+      ? [
+          `/** The channels and folds: their messages go out one at a time.  The folds of one`,
+          ` *  projection wait for each other. */`,
+          `const ONE_AT_A_TIME: ReadonlyMap<string, readonly string[]> = new ${jsGlobal("Map")}(${JSON.stringify([...oneAtATime].sort(([a], [b]) => (a < b ? -1 : 1)))});`,
+          ``,
+        ]
+      : []),
+    `export function startOutboxRelay(`,
+    `  connections: ${refType(tsNamed(NODE_MODULES.work, "Connections"))},`,
+    `  chain: (work: ${work}) => ${TT.DomainEventDispatcher},`,
+    `  /** \`database\`: the one whose outbox it drains, in an app with several. */`,
+    `  opts: { intervalMs?: number; maxAttempts?: number; retryMs?: number; lanes?: number; database?: string } = {},`,
+    `): () => void {`,
+    `  const maxAttempts = opts.maxAttempts ?? outboxMaxAttempts();`,
+    `  const retentionMs = outboxRetentionDays() * 86_400_000;`,
+    `  let lastPurge = Date.now();`,
+    `  const outbox = <R>(body: (outbox: ReturnType<typeof ${store("openOutbox")}>) => Promise<R>): Promise<R> =>`,
+    `    ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(connections, ${ref(tsNamed(NODE_MODULES.store, "systemScope"))}("outbox relay"), ${T.deliveryOf}(${T.NoopDomainEventDispatcher}), (work) =>`,
+    `      body(${store("openOutbox")}(opts.database === undefined ? work : work.on(opts.database))),`,
+    `    );`,
+    `  const relay: Omit<${refType(tsNamed(NODE_MODULES.outboxStore, "OutboxRelay"))}, "picked"> = {`,
+    `    async send(message, work) {`,
+    ...(carriesOrigin
+      ? [
+          `      const { ${DELIVERY_ENVELOPE.originKey}: origin, ...payload } = message.payload as Record<string, unknown> & {`,
+          `        ${DELIVERY_ENVELOPE.originKey}?: ${TT.EventOrigin} | null;`,
+          `      };`,
+          `      await ${T.runAsEventOrigin}(origin, () =>`,
+          `        ${dispatched("payload")},`,
+          `      );`,
+        ]
+      : [`      await ${dispatched("message.payload")};`]),
+    `    },`,
+    `    failed(message, err) {`,
+    `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,
+    `      const error = ${T.failureText}(err);`,
+    // The event reached its broker and no queue took it: the message waits.
+    `      if (err instanceof Error && err.name === "UnroutedEventError") {`,
+    `        ${OUTBOX_RELAY_ERROR_LOG}`,
+    `        return { attempts: message.attempts, error, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
+    `      }`,
+    `      const attempts = message.attempts + 1;`,
+    `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent${tenantBound === undefined ? "" : ' || (err as { refusedState?: string } | null)?.refusedState === "closed"'};`,
+    `      const retryAt = forGood || attempts >= maxAttempts ? null : new Date(Date.now() + ${T.retryDelayMs}(attempts, opts.retryMs));`,
+    ...(tenantBound === undefined
+      ? [`      return { attempts, error, retryAt };`]
+      : [
+          `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
+          `      const refusedTenant = refused?.refusedTenant;`,
+          `      if (refusedTenant === undefined) return { attempts, error, retryAt };`,
+          // A tenant-less delivery that is one closed tenant's alone parks as that
+          // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
+          // with no registry row, or a listener that does more than work in one tenant:
+          // the raiser of the event would choose who reads it.
+          ...(stamps
+            ? [
+                `      const bound = TENANT_BOUND.get(message.destination);`,
+                `      const own = bound !== undefined && refusedTenant === String(message.payload[bound]) && refused?.refusedState === "closed";`,
+              ]
+            : []),
+          `      const named = message.tenant === null ? \`\${error} (tenant \${JSON.stringify(refusedTenant)})\` : error;`,
+          `      return { attempts, error: named, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
+        ]),
+    `    },`,
+    `    parked(message, { attempts, error${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
+    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error });`,
+    ...(tenantBound === undefined
+      ? []
+      : [
+          `      if (refusedTenant !== undefined) ${T.baseLogger}.${LogEvents.deliveryTenantBlocked.level}({ event: "${LogEvents.deliveryTenantBlocked.event}", tenant_context: refusedTenant, delivery_id: message.id, event_type: message.type });`,
+        ]),
+    `    },`,
+    ...(pinned.length > 0
+      ? [`    isolation: (destination) => DESTINATION_ISOLATION[destination],`]
+      : []),
+    `  };`,
+    // The retention step: at most once per purge interval, and a failed one is logged and
+    // retried at the next, never in the way of a delivery.
+    `  const purge = async (): Promise<void> => {`,
+    `    if (Date.now() - lastPurge < ${OUTBOX_PURGE_INTERVAL_SECONDS * 1000}) return;`,
+    `    lastPurge = Date.now();`,
+    `    try {`,
+    `      await outbox((outbox) => outbox.prune(new Date(lastPurge - retentionMs)));`,
+    `    } catch (err) {`,
+    `      ${OUTBOX_RELAY_ERROR_LOG}`,
+    `    }`,
+    `  };`,
+    // While the relay runs, its parked rows are counted on each scrape.
+    `  const untrackParked = ${T.trackParkedDeliveries}(() => outbox((outbox) => outbox.parkedCounts()));`,
+    `  const stop = ${T.startRelay}({`,
+    `    lanes: opts.lanes ?? ${T.lanesFor}(${T.poolSize}()),`,
+    `    intervalMs: opts.intervalMs ?? ${T.RELAY}.intervalMs,`,
+    `    atOnce: ${oneAtATime.size > 0 ? `(destination) => ONE_AT_A_TIME.has(destination) ? 1 : ${T.RELAY}.lanesPerDestination` : `() => ${T.RELAY}.lanesPerDestination`},`,
+    `    along: (destination) => ${oneAtATime.size > 0 ? "ONE_AT_A_TIME.get(destination) ?? " : ""}[destination],`,
+    `    deliver: (busy, picked) => outbox((outbox) => outbox.deliver(busy, { ...relay, picked: (message) => picked(message.destination) })),`,
+    `    async tidy() {`,
+    `      await purge();`,
+    `      await outbox((outbox) => outbox.parkUndestined());`,
+    `    },`,
+    `    failed(err) {`,
+    `      ${OUTBOX_RELAY_ERROR_LOG}`,
+    `    },`,
     `  });`,
-    `  const stop = ${T.startRelayLoop}(drain, intervalMs);`,
     `  return () => {`,
     `    untrackParked();`,
     `    stop();`,
     `  };`,
-  );
-  out.push(`}`);
-  return out;
-}
-
-/** The `persistence: mikroorm` half of the outbox tier (M-T6.23).
- *
- *  Same two exports, same signatures modulo the `db` handle (EntityManager),
- *  same wire contract — only the store differs:
- *    - capture: `em.nativeInsert(LoomOutboxRow, …)` on a fork that KEEPS the
- *      ambient transaction context, so the row commits with the aggregate save
- *      when the route opened one (the drizzle path gets this by inserting on
- *      the same `db` handle).  The id / occurredAt / attempts are filled here
- *      because the mikro-owned schema carries no column defaults.
- *    - drain: `em.find` on the same undispatched-and-not-exhausted predicate,
- *      `occurredAt` ascending, `nativeUpdate` to mark dispatched / bump the
- *      attempt counter.  A FRESH fork per drain — the relay outlives every
- *      request, so a reused EntityManager's identity map would grow unbounded. */
-function emitMikroOutboxMachinery(
-  captured: string,
-  /** Where the event was raised, when the deployable carries it. */
-  origin: string | undefined,
-  redeliver: (indent: string) => string[],
-  settles: boolean,
-): string[] {
-  const ROW = ref(tsNamed(barrel("entities"), MIKRO_OUTBOX_ROW_CLASS));
-  const [settle, settled] = settlingUnit(settles);
-  return [
-    `export function createOutboxDispatcher(`,
-    `  db: ${TT.EntityManager},`,
-    `  inner: ${TT.DomainEventDispatcher},`,
-    `): ${TT.DomainEventDispatcher} {`,
-    `  return {`,
-    `    async dispatch(event: ${TT.Events}.DomainEvent): Promise<void> {`,
-    `      if (DURABLE_EVENT_TYPES.has(event.type)) {`,
-    `        await db.fork({ keepTransactionContext: true }).insert(${ROW}, {`,
-    `          id: ${T.randomUUID}(),`,
-    `          occurredAt: new Date(),`,
-    `          type: event.type,`,
-    `          payload: ${captured},`,
-    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
-    `          dispatchedAt: null,`,
-    `          attempts: 0,`,
-    `          deadAt: null,`,
-    `        });`,
-    `        return; // the relay delivers`,
-    `      }`,
-    `      await inner.dispatch(event);`,
-    `    },`,
-    // The TRANSACTIONAL capture seam — the mikro twin of the drizzle
-    // `recordDurable` above.  The `dispatch` arm's `keepTransactionContext`
-    // fork only JOINS an AMBIENT transaction, and an ordinary mutation route
-    // opens none (only the audited / provenanced routes do), so the outbox row
-    // committed on its own: a crash between the aggregate's commit and that
-    // insert dropped a durable event with no trace, while the drizzle sibling
-    // has always written the row on the save transaction's own handle.  `tx` is
-    // the forked EntityManager `em.transactional(...)` hands its callback, so
-    // the insert lands in the same transaction as the aggregate rows.
-    `    async recordDurable(events: readonly ${TT.Events}.DomainEvent[], tx: unknown): Promise<${TT.Events}.DomainEvent[]> {`,
-    `      const durable = events.filter((e) => DURABLE_EVENT_TYPES.has(e.type));`,
-    `      const txEm = tx as ${TT.EntityManager};`,
-    `      for (const event of durable) {`,
-    `        await txEm.insert(${ROW}, {`,
-    `          id: ${T.randomUUID}(),`,
-    `          occurredAt: new Date(),`,
-    `          type: event.type,`,
-    `          payload: ${captured},`,
-    `          ${RUNTIME_ROW_TENANT}: ${origin === undefined ? "null" : `${origin}?.tenant ?? null`},`,
-    `          dispatchedAt: null,`,
-    `          attempts: 0,`,
-    `          deadAt: null,`,
-    `        });`,
-    `      }`,
-    `      return events.filter((e) => !DURABLE_EVENT_TYPES.has(e.type));`,
-    `    },`,
-    `  };`,
-    `}`,
-    ``,
-    `export function startOutboxRelay(`,
-    `  db: ${TT.EntityManager},`,
-    `  inner: ${TT.DomainEventDispatcher},`,
-    `  opts: { intervalMs?: number; maxAttempts?: number; batchSize?: number } = {},`,
-    `): () => void {`,
-    ...relayOptionLines(),
-    `  const retentionMs = outboxRetentionDays() * 86_400_000;`,
-    `  let lastPurge = Date.now();`,
-    `  let draining = false;`,
-    `  /** The event types whose broker has no queue for them, and when each is tried again. */`,
-    `  const unrouted = new ${jsGlobal("Map")}<string, number>();`,
-    `  const drain = async (): Promise<boolean> => {`,
-    `    if (draining) return true;`,
-    `    draining = true;`,
-    `    try {`,
-    `      const em = db.fork();`,
-    ...outboxPurgeStep(`em.nativeDelete(${ROW}, { dispatchedAt: { $lt: cutoff } })`),
-    // The pass claims its batch (FOR UPDATE SKIP LOCKED) inside one
-    // transaction, exactly like the drizzle relay above.
-    `      let halted: unknown;`,
-    `      await ${settle}em.transactional(async (tx) => {`,
-    `        let waiting: string[];`,
-    `        let rows: ${ROW}[];`,
-    `        do {`,
-    `          waiting = [...unrouted].filter(([, until]) => until > Date.now()).map(([type]) => type);`,
-    `          rows = await tx.find(`,
-    `            ${ROW},`,
-    `            { dispatchedAt: null, deadAt: null, type: { $nin: waiting } },`,
-    `            { orderBy: { occurredAt: "asc" }, limit: batchSize, lockMode: ${T.LockMode}.PESSIMISTIC_PARTIAL_WRITE },`,
-    `          );`,
-    `          for (const row of rows) {`,
-    `            if ((unrouted.get(row.type) ?? 0) > Date.now()) continue;`,
-    `            try {`,
-    // The outbox row id rides on the dispatched event as its event id, so
-    // every consumer's inbox claim no-ops on redelivery — identical to the
-    // drizzle relay above.
-    ...redeliver("              "),
-    `              await tx.nativeUpdate(${ROW}, { id: row.id }, { dispatchedAt: new Date() });`,
-    `            } catch (err) {`,
-    RELAY_HALT_ON_BROKER_DOWN.replaceAll(/^/gm, "  "),
-    `              if (${UNROUTED}) {`,
-    `                ${OUTBOX_RELAY_ERROR_LOG}`,
-    `                unrouted.set(row.type, Date.now() + ${OUTBOX_RELAY.unroutedRetryMs});`,
-    `                continue;`,
-    `              }`,
-    `              const attempts = row.attempts + 1;`,
-    `              const dead = attempts >= maxAttempts;`,
-    `              const error = err instanceof Error ? err.message : String(err);`,
-    `              await tx.nativeUpdate(${ROW}, { id: row.id }, { attempts, deadAt: dead ? new Date() : null, lastError: error });`,
-    `              if (dead) {`,
-    `                ${T.baseLogger}.warn({ event: "event_dead_lettered", id: row.id, type: row.type, attempts, error });`,
-    `              }`,
-    `            }`,
-    `          }`,
-    `          // Events that wait do not use up the batch of the others.`,
-    `        } while (halted === undefined && rows.length === batchSize && rows.some((r) => !waiting.includes(r.type) && unrouted.has(r.type)));`,
-    `      })${settled};`,
-    `      if (halted) throw halted;`,
-    ...relayPassTail(),
     `}`,
   ];
 }

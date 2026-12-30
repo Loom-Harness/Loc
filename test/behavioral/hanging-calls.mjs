@@ -86,14 +86,15 @@ import { drizzle } from "drizzle-orm/pglite";
 import { PGlite } from "@electric-sql/pglite";
 import * as schema from ${J(join(dir, "host/schema.ts"))};
 import { createApp } from ${J(join(dir, "host/app.ts"))};
-import { createInProcessDispatcher, startOutboxRelay } from ${J(join(dir, "host/workflows.ts"))};
+import { createInProcessDispatcher } from ${J(join(dir, "host/workflows.ts"))};
+import { startOutboxRelay } from ${J(join(dir, "host/outbox.ts"))};
 
 export async function run(body) {
   const pglite = new PGlite();
   const db = drizzle(pglite, { schema });
   ${applyMigrationsStmt(dir)}
   const app = createApp(db);
-  const stop = startOutboxRelay(db, (h) => createInProcessDispatcher(h), { intervalMs: 10, maxAttempts: 1 });
+  const stop = startOutboxRelay(db, (work) => createInProcessDispatcher(work), { intervalMs: 10, maxAttempts: 1 });
   const ok = async (method, path, payload) => {
     const r = await app.fetch(new Request("http://x" + path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(payload) }));
     const text = await r.text();

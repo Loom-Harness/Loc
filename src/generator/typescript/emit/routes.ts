@@ -461,9 +461,6 @@ export function renderHttpIndex(
      *  idempotency key answers once (`keepsIdempotencyStore`).  Absent →
      *  byte-identical output. */
     idempotencyKeys?: boolean;
-    /** A request may leave a write that survives its rollback
-     *  (`platform/settled-writes.ts`).  Absent → byte-identical output. */
-    settledWrites?: boolean;
     /** Bytes a declared `bytes` field may add to a request's body. */
     bytesAllowance?: number;
     /** The deployable caches by-id reads (`cache/by-id-cache.ts`): imported
@@ -583,7 +580,7 @@ export function renderHttpIndex(
   const layered = (base: string): string => {
     const folded = hasProjections ? `${T.projectionTee}(db, ${base})` : base;
     const streamed = wireRealtime ? `${T.realtimeTee}(${folded})` : folded;
-    return wireOutbox ? `${T.createOutboxDispatcher}(db, ${streamed})` : streamed;
+    return wireOutbox ? `${T.createOutboxDispatcher}(${streamed})` : streamed;
   };
   const raise = layered("self") === "self" ? "" : `, raise: (self) => ${layered("self")}`;
   const inProcessExpr = wireDispatcher
@@ -873,13 +870,6 @@ export function renderHttpIndex(
       "  // inbound X-Request-Id header so callers can thread their",
       "  // own id through.",
       '  app.use("*", requestIdMiddleware);',
-      ...(options.settledWrites
-        ? [
-            "  // Ahead of everything that opens a transaction: writes that survive a",
-            "  // rollback run here, once the request's own have settled.",
-            `  app.use("*", ${ref(tsNamed(NODE_MODULES.settledWrites, "settledWrites"))}(db));`,
-          ]
-        : []),
       ...renderHonoSecureHeaders(),
       "  // CORS: CORS_ORIGIN lists the allowed origins, separated by commas (the",
       "  // compose stack sets the frontend's).  Credentials are allowed, so the",

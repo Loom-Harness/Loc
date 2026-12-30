@@ -25,9 +25,13 @@ import {
 } from "./layout.js";
 
 const TS_SYM = {
-  startRelayLoop: tsNamed(outboxModule("relay-loop"), "startRelayLoop"),
+  startRelay: tsNamed(outboxModule("relay-loop"), "startRelay"),
+  lanesFor: tsNamed(outboxModule("relay-loop"), "lanesFor"),
+  failureText: tsNamed(outboxModule("relay-loop"), "failureText"),
+  RELAY: tsNamed(outboxModule("relay-loop"), "RELAY"),
+  poolSize: tsNamed(obsModule("database"), "poolSize"),
   awaitDatabase: tsNamed(NODE_MODULES.awaitDatabase, "awaitDatabase"),
-  backoffMs: tsNamed(outboxModule("relay-loop"), "backoffMs"),
+  retryDelayMs: tsNamed(outboxModule("relay-loop"), "retryDelayMs"),
   createCronTick: tsNamed(schedulerModule("cron-tick"), "createCronTick"),
   scheduledAtOrBefore: tsNamed(schedulerModule("cron-tick"), "scheduledAtOrBefore"),
   installTestClock: tsNamed(NODE_MODULES.testClock, "installTestClock"),
@@ -97,11 +101,12 @@ const TS_SYM = {
   // this name, which hides the value it re-exports.
   NoopDomainEventDispatcher: tsNamed(NODE_MODULES.hostEvents, "NoopDomainEventDispatcher"),
   createInProcessDispatcher: tsNamed(NODE_MODULES.workflows, "createInProcessDispatcher"),
-  createOutboxDispatcher: tsNamed(NODE_MODULES.workflows, "createOutboxDispatcher"),
-  startOutboxRelay: tsNamed(NODE_MODULES.workflows, "startOutboxRelay"),
+  createOutboxDispatcher: tsNamed(NODE_MODULES.outbox, "createOutboxDispatcher"),
+  startOutboxRelay: tsNamed(NODE_MODULES.outbox, "startOutboxRelay"),
   dropClosedOrgs: tsNamed(NODE_MODULES.closedOrgDelivery, "dropClosedOrgs"),
   realtimeTee: tsNamed(NODE_MODULES.realtime, "realtimeTee"),
   Db: tsNamed(NODE_MODULES.store, "Db"),
+  ReactsOn: tsNamed(NODE_MODULES.work, "ReactsOn"),
   SystemScope: tsNamed(NODE_MODULES.store, "SystemScope"),
   sqlOf: tsNamed(NODE_MODULES.store, "sqlOf"),
   ambientWork: tsNamed(NODE_MODULES.ambientWork, "ambientWork"),

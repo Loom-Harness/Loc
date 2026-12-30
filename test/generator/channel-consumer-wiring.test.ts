@@ -42,9 +42,9 @@ describe("node: the outbox relay runs whenever the deployable has an outbox tier
   it("a cross-context consumer starts the relay", async () => {
     const boot = file(await files("saga-durable-cross-context", "node"), "d/host/boot.ts");
     expect(boot).toContain(
-      "const stopOutboxRelay = startOutboxRelay(db, (handle) => createInProcessDispatcher(handle, { raise: raisedOn(handle) }));",
+      "const stopOutboxRelay = startOutboxRelay(db, (work) => createInProcessDispatcher(work, { raise: raisedOn(work) }));",
     );
-    expect(boot).toContain("createApp(db, createOutboxDispatcher(db, requestEvents))");
+    expect(boot).toContain("createApp(db, createOutboxDispatcher(requestEvents))");
   });
 });
 
