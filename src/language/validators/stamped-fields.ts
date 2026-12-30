@@ -11,6 +11,7 @@ import { type AstNode, AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { FILTER_ORIGIN_TAG } from "../../util/capability-tag.js";
 import { takesStamp } from "../../util/field-access.js";
+import { UNIGNORABLE_STAMP_CAPABILITY } from "../../util/unignorable-stamp.js";
 import { chainProperties } from "../factory-call.js";
 import {
   type Aggregate,
@@ -60,13 +61,13 @@ function checkPlace(field: Property, accept: ValidationAcceptor): void {
   if (field.access !== "stamped" || !field.$cstNode) return;
   const owner: AstNode = field.$container;
   const eventSourced = isAggregate(owner) && owner.persistedAs === "eventLog";
-  const names = { field: field.name, owner: (owner as { name?: string }).name };
+  const ownerName = (owner as { name?: string }).name;
   if (eventSourced || !(isAggregate(owner) || isCapability(owner))) {
     accept(
       "error",
       eventSourced
-        ? diagMessage("loom.stamped-field-place#folded", names)
-        : diagMessage("loom.stamped-field-place", names),
+        ? diagMessage("loom.stamped-field-place#folded", { field: field.name, owner: ownerName })
+        : diagMessage("loom.stamped-field-place", { field: field.name, owner: ownerName }),
       { node: field, property: "access", code: "loom.stamped-field-place" },
     );
   } else if (field.default) {
@@ -88,6 +89,10 @@ function checkTargets(agg: Aggregate, judged: Set<Property>, accept: ValidationA
   if (agg.persistedAs === "eventLog") return;
   const fields = new Map(propertiesOf(agg).map((p) => [p.name, p]));
   for (const stamp of stampsOn(agg)) {
+    const capability = (stamp as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG];
+    // `tenantOwned` declares an `internal` field, so any other word is on a field
+    // that stands in for it: `loom.tenant-field-collision` refuses that one.
+    if (capability === UNIGNORABLE_STAMP_CAPABILITY) continue;
     for (const stmt of stamp.assignments) {
       const field = fields.get(targetName(stmt));
       if (!field || judged.has(field) || takesStamp(field.access)) continue;
@@ -96,7 +101,7 @@ function checkTargets(agg: Aggregate, judged: Set<Property>, accept: ValidationA
         agg: agg.name,
         field: field.name,
         access: field.access,
-        capability: (stamp as { [FILTER_ORIGIN_TAG]?: string })[FILTER_ORIGIN_TAG],
+        capability,
       });
       const code = "loom.stamp-target-not-stamped";
       if (stamp.$container === agg && stmt.$cstNode) {
