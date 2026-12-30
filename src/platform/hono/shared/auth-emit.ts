@@ -1335,7 +1335,7 @@ function renderSystemPrincipal(
   // runs in the tenant the triggering write happened in, switched or not.
   const tenantOf = tenantOfUser(tenantClaim, tenantContext);
   const causedByOf = idField
-    ? `user.isSystem ? (user.causedBy ?? null) : String(user.${idField})`
+    ? `user.causedBy === undefined ? String(user.${idField}) : user.causedBy`
     : "user.causedBy ?? null";
   return lines(
     "",
@@ -1388,7 +1388,7 @@ function renderSystemPrincipal(
     `    tenant: ${tenantOf},`,
     `    causedBy: ${causedByOf},`,
     "    actor: principalCopy(user as unknown as Record<string, unknown>),",
-    `    cause: user.isSystem ? (user.${slots.causeCopy} ?? null) : principalCopy(user as unknown as Record<string, unknown>),`,
+    `    cause: user.causedBy === undefined ? principalCopy(user as unknown as Record<string, unknown>) : (user.${slots.causeCopy} ?? null),`,
     `    ...(user.isSystem && user.${slots.sentFrom} != null ? { sentFrom: user.${slots.sentFrom} } : {}),`,
     "  };",
     "}",
