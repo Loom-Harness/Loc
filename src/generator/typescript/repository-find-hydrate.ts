@@ -9,15 +9,12 @@ import { sizeOf } from "../../ir/enrich/codec.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { absenceProbe, isFlattenedValueObject } from "../../ir/plan/value-object-columns.js";
 import type {
-  AggregateIR,
   BoundedContextIR,
-  ContainmentIR,
   EnrichedAggregateIR,
   EntityPartIR,
   FieldIR,
   TypeIR,
 } from "../../ir/types/loom-ir.js";
-import { directParentName } from "../../ir/util/containment-parent.js";
 import { isTphConcrete } from "../../ir/util/inheritance.js";
 import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { isRefCollectionType } from "../../ir/util/ref-collection.js";
@@ -28,49 +25,18 @@ import {
 } from "../../ir/util/value-collections.js";
 import { idTypeName } from "../../ir/util/view-names.js";
 import { storedEventField } from "../../util/builtin-aggregates.js";
-import { lowerFirst, nestedKey, upperFirst } from "../../util/naming.js";
+import { nestedKey } from "../../util/naming.js";
 import { numericEncode } from "../_numeric/target.js";
 import { type PositionTable, renderAt, renderElementAt } from "../_type/position.js";
 import { storedValueObject } from "./emit/value-objects.js";
 import { markLoaded } from "./marked-rows.js";
 import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { OWN_CALLER } from "./open-repository.js";
+import { type PartPlace, placesBelow, rowOwner } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
 import { domainClass, domainTypeRef, renderModuleType } from "./render-module-expr.js";
+import { storedLocal } from "./stored-local.js";
 import { T } from "./ts-symbols.js";
-
-/** The names a repository's read binds or imports itself, on either adapter. */
-const READ_LOCALS: ReadonlySet<string> = new Set([
-  "em",
-  "loaded",
-  "root",
-  "rootRows",
-  "row",
-  "rows",
-  "schema",
-  "tx",
-]);
-
-/** The local that holds what the member `name` stores (a part, a list of them or of values
- *  or ids), and the stem of the locals it is loaded through (`<stem>Rows`,
- *  `<stem>ByParent`).  It is the member's name; one the read binds itself is reserved, and
- *  the spelling pass numbers it (`rows2`, `src/generator/_symbols/ts-locals.ts`). */
-export const storedLocal = (name: string): string =>
-  READ_LOCALS.has(name) ? `__${name}__0` : name;
-
-/** The stem of the locals the containment `nc` of `part` is loaded through.  One method
- *  loads every level, so a name that the root or another part gives a list or a part of
- *  its own takes its part's name in front: `box` of `Line` is `lineBox`. */
-export function nestedLocal(agg: AggregateIR, part: EntityPartIR, nc: ContainmentIR): string {
-  const loaded = [
-    ...agg.fields.filter((f) => isRefCollectionType(f.type) || isValueCollectionType(f.type)),
-    ...agg.contains,
-    ...agg.parts.filter((p) => p.name !== part.name).flatMap((p) => p.contains),
-  ];
-  return loaded.some((m) => m.name === nc.name)
-    ? `__${lowerFirst(part.name)}${upperFirst(nc.name)}__0`
-    : storedLocal(nc.name);
-}
 
 /** `name` in the state a read hands on: `lines`, or `rows: rows2`. */
 const storedEntry = (name: string): string =>
@@ -164,6 +130,7 @@ export function hydrateEntityExpr(
   rowVar: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
+  place: PartPlace,
   /** Opt-in override for a COLLECTION (array-typed) part field, `undefined`
    *  for the default read.  MikroORM reads a part's value-object collection as
    *  one aggregated json value and supplies its deserialisation here. */
@@ -171,11 +138,9 @@ export function hydrateEntityExpr(
 ): string {
   const fields: string[] = [];
   fields.push(`id: ${T.Ids}.${part.name}Id(${rowVar}.id)`);
-  // A nested part's parentId is branded to its DIRECT parent (a sibling part),
-  // not the aggregate root — matching the schema FK it was loaded through.
-  fields.push(
-    `parentId: ${T.Ids}.${directParentName(agg, part.name, agg.name)}Id(${rowVar}.parentId)`,
-  );
+  // The parent's id is branded to the entity whose clause holds the row, a sibling
+  // part's for a nested one, matching the key it was loaded through.
+  fields.push(`parentId: ${T.Ids}.${place.key.key.owner}Id(${rowOwner(place, rowVar)})`);
   for (const f of part.fields) {
     const arr = f.type.kind === "optional" ? f.type.inner : f.type;
     const override = arr.kind === "array" ? opts?.collectionField?.(f, rowVar) : undefined;
@@ -186,7 +151,7 @@ export function hydrateEntityExpr(
     if (isValueCollectionType(f.type)) {
       // Loaded from the part's id-less child table into a per-part-row map
       // just before this hydrate (see `partValueCollectionLoads`).
-      fields.push(`${f.name}: ${partValueCollectionMap(part, f)}.get(${rowVar}.id) ?? []`);
+      fields.push(`${f.name}: ${partValueCollectionMap(place, f)}.get(${rowVar}.id) ?? []`);
       continue;
     }
     fields.push(`${f.name}: ${hydrateFieldExpr(f, rowVar, ctx)}`);
@@ -194,9 +159,9 @@ export function hydrateEntityExpr(
   fields.push(...provHydrateEntries(part.fields, rowVar));
   // Nested containments: reference the per-direct-parent maps the caller loaded
   // just before this hydrate (`<name>ByParent`, keyed by this part row's id).
-  for (const nc of part.contains) {
+  for (const { containment, local } of placesBelow(agg, ctx, place)) {
     fields.push(
-      `${nc.name}: ${nestedLocal(agg, part, nc)}ByParent.get(${rowVar}.id) ?? ${nc.collection ? "[]" : "null"}`,
+      `${containment.name}: ${local}ByParent.get(${rowVar}.id) ?? ${containment.collection ? "[]" : "null"}`,
     );
   }
   return `${domainClass(agg, part)}._rehydrate({ ${fields.join(", ")} })`;
@@ -204,9 +169,9 @@ export function hydrateEntityExpr(
 
 /** The local `Map<partRowId, Vo[]>` a part's value-object collection field is
  *  loaded into — named for its child table, so two parts' `tags` never clash. */
-export function partValueCollectionMap(part: EntityPartIR, f: FieldIR): string {
+export function partValueCollectionMap({ part, suffix }: PartPlace, f: FieldIR): string {
   const vc = valueCollectionsFor({ name: part.name, fields: [f] })[0];
-  return `${vc ? vc.tableConst : f.name}ByPart`;
+  return `${vc ? vc.tableConst : f.name}ByPart${suffix}`;
 }
 
 /** Whether a column of type `t` hands back another form than its domain value:
@@ -436,3 +401,5 @@ export function hydrateRootForFindAllExpr(
   }
   return markLoaded(agg, ctx, `${domainClass(agg)}._rehydrate({ ${fields.join(", ")} })`);
 }
+
+export { storedLocal };

@@ -1,0 +1,19 @@
+{
+  "title": "One part type contained more than once by an aggregate stored as tables, and by the root and another part in every storage shape: each clause stores, changes and drops its own parts",
+  "doc": "language-reference/03-domain-modeling",
+  "backends": [
+    "node"
+  ],
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "typing": {
+    "ir-differs": {
+      "n": 27,
+      "why": "bare `null` literals: the pass types them never?, the IR's untyped null literal carries the string placeholder; and empty list literals, which the pass types [never] and the IR as a list of the same placeholder"
+    }
+  }
+}

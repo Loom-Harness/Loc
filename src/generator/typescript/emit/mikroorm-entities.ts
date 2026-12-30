@@ -19,6 +19,7 @@ import { eventLogTenantMetadata } from "../../../ir/enrich/stream-tenancy.js";
 import { DELIVERY_COLUMNS, type DeliveryColumn } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, eventSourcedWorkflows, hasStateRow } from "../../../ir/plan/index.js";
+import { CLAUSE_COLUMN, CLAUSE_PROP, type PartKeys, partKeys } from "../../../ir/plan/part-keys.js";
 import {
   elementColumns,
   type ListPlace,
@@ -41,13 +42,7 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  columnNamed,
-  columnOf,
-  ownerKeyColumn,
-  valueColumn,
-} from "../../../ir/util/column-name.js";
-import { directParentName } from "../../../ir/util/containment-parent.js";
+import { columnNamed, columnOf, valueColumn } from "../../../ir/util/column-name.js";
 import { eventKey } from "../../../ir/util/event-key.js";
 import type { AggPool } from "../../../ir/util/inheritance.js";
 import {
@@ -639,8 +634,7 @@ function mikroArrayToJs(elementMikroType: string): string {
 function renderPartRowEntity(
   part: EntityPartIR,
   ctx: EnrichedBoundedContextIR,
-  /** The entity whose row the part's FK references (`directParentName`). */
-  parentName: string,
+  keys: PartKeys,
   tenant: readonly MikroColumn[],
 ): { block: string; schemaName: string } {
   const cls = partRowClassOf(part.name);
@@ -648,14 +642,26 @@ function renderPartRowEntity(
   const cols: MikroColumn[] = [
     { prop: "id", mikroType: "string", tsType: "string", nullable: false, primary: true },
     ...tenant,
-    {
-      prop: "parentId",
+    ...keys.owners.map((o) => ({
+      prop: o.prop,
       mikroType: "string",
       tsType: "string",
-      nullable: false,
+      nullable: o.nullable,
       primary: false,
-      fieldName: ownerKeyColumn(parentName),
-    },
+      fieldName: o.column,
+    })),
+    ...(keys.clauses
+      ? [
+          {
+            prop: CLAUSE_PROP,
+            mikroType: "string",
+            tsType: "string",
+            nullable: false,
+            primary: false,
+            fieldName: CLAUSE_COLUMN,
+          },
+        ]
+      : []),
     ...part.fields.flatMap((f) =>
       isValueCollectionType(f.type)
         ? [valueCollectionColumn(f, part.name, ctx)]
@@ -1207,7 +1213,7 @@ export function renderMikroEntities(
         const { block, schemaName: partSchema } = renderPartRowEntity(
           part,
           ctx,
-          directParentName(agg, part.name, owner),
+          partKeys(agg, part.name, owner),
           childTenantColumns(agg),
         );
         schemaNames.push(partSchema);
@@ -1360,7 +1366,7 @@ export function renderMikroEntities(
         const { block, schemaName: partSchema } = renderPartRowEntity(
           part,
           ctx,
-          directParentName(agg, part.name, agg.name),
+          partKeys(agg, part.name, agg.name),
           childTenantColumns(agg),
         );
         schemaNames.push(partSchema);

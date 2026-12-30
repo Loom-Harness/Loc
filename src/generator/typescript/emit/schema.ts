@@ -12,6 +12,13 @@ import {
 } from "../../../ir/plan/delivery.js";
 import { foldTables } from "../../../ir/plan/fold-parts.js";
 import { eventLogTable, hasStateRow } from "../../../ir/plan/index.js";
+import {
+  CLAUSE_COLUMN,
+  CLAUSE_PROP,
+  type PartKeys,
+  type PartOwnerKey,
+  partKeys,
+} from "../../../ir/plan/part-keys.js";
 import { instanceKeyIndex, workflowInstanceRowScope } from "../../../ir/plan/route-scope.js";
 import {
   elementColumns,
@@ -43,12 +50,10 @@ import type { ColumnType } from "../../../ir/types/migrations-ir.js";
 import {
   columnNamed,
   columnOf,
-  ownerKeyColumn,
   referenceColumn,
   tenantColumnType,
   valueColumn,
 } from "../../../ir/util/column-name.js";
-import { directParentName, directParentOf } from "../../../ir/util/containment-parent.js";
 import { fkIndexedFields } from "../../../ir/util/fk-index-fields.js";
 import { onStoringEntities } from "../../../ir/util/index-column.js";
 import {
@@ -219,7 +224,7 @@ export function renderSchema(
           emitTable(
             part.name,
             part.fields,
-            directParentName(agg, part.name, owner),
+            partKeys(agg, part.name, owner),
             ctx,
             enumValues,
             idColumnKeys(part.fields, ctx),
@@ -227,7 +232,7 @@ export function renderSchema(
               table: partTableName(part),
               schema,
               manual: manualOf(agg),
-              ownerTenant: ownerTenantProp(agg, part.name),
+              ownerTenant: ownerTenantProp(agg),
             },
           ),
         );
@@ -304,7 +309,7 @@ export function renderSchema(
         emitTable(
           part.name,
           part.fields,
-          directParentName(agg, part.name, agg.name),
+          partKeys(agg, part.name, agg.name),
           ctx,
           enumValues,
           idColumnKeys(part.fields, ctx),
@@ -312,7 +317,7 @@ export function renderSchema(
             table: partTableName(part),
             schema,
             manual: manualOf(agg),
-            ownerTenant: ownerTenantProp(agg, part.name),
+            ownerTenant: ownerTenantProp(agg),
           },
         ),
       );
@@ -1049,28 +1054,38 @@ function emitTphTable(
  *  (`rowTenantField`). */
 const rowTenantProp = (agg: AggregateIR): string | undefined => rowTenantField(agg)?.name;
 
-/** The same, on the table of the row that holds the part named `part`. */
-const ownerTenantProp = (agg: AggregateIR, part: string): string | undefined =>
-  rowTenantProp(agg) &&
-  (directParentOf(agg, part)?.nested ? RUNTIME_ROW_TENANT : rowTenantProp(agg));
+/** The same, on the table of the row a key of a part of `agg` leads to. */
+const ownerTenantProp = (agg: AggregateIR): ((o: PartOwnerKey) => string) | undefined => {
+  const tenant = rowTenantProp(agg);
+  return tenant === undefined
+    ? undefined
+    : (o) => (o.owner === agg.name ? tenant : RUNTIME_ROW_TENANT);
+};
 
-/** A child row's columns for its owner, and the key they make: with the tenant of
- *  tenant data, whose property on the owner's table is `ownerTenant`. */
+/** A child row's column for its owner, and the key it makes: with the row's tenant
+ *  (`childTenantColumn`) for tenant data, whose property on the owner's table is
+ *  `tenant`. */
 function keyToOwner(
-  owner: { table: string; column: string; tenant: string | undefined },
+  owner: {
+    table: string;
+    column: string;
+    prop: string;
+    nullable: boolean;
+    tenant: string | undefined;
+  },
   childConst: string,
-): { columns: string[]; entries: string[] } {
-  const parentId = `  parentId: ${drizzleIdColumn(owner.column)}.notNull()`;
+): { column: string; entries: string[] } {
+  const id = `  ${owner.prop}: ${drizzleIdColumn(owner.column)}${owner.nullable ? "" : ".notNull()"}`;
   if (owner.tenant === undefined) {
     return {
-      columns: [`${parentId}.references(() => ${owner.table}.id, { onDelete: "cascade" }),`],
+      column: `${id}.references(() => ${owner.table}.id, { onDelete: "cascade" }),`,
       entries: [],
     };
   }
   return {
-    columns: [childTenantColumn(), `${parentId},`],
+    column: `${id},`,
     entries: [
-      `  ${childConst}OwnerFk: ${T.foreignKey}({ columns: [table.${RUNTIME_ROW_TENANT}, table.parentId], foreignColumns: [${owner.table}.${owner.tenant}, ${owner.table}.id] }).onDelete("cascade"),`,
+      `  ${childConst}OwnerFk: ${T.foreignKey}({ columns: [table.${RUNTIME_ROW_TENANT}, table.${owner.prop}], foreignColumns: [${owner.table}.${owner.tenant}, ${owner.table}.id] }).onDelete("cascade"),`,
     ],
   };
 }
@@ -1098,10 +1113,17 @@ function emitValueCollectionTable(
   // Mirrors the migration's `FOREIGN KEY … REFERENCES … ON DELETE CASCADE`,
   // exactly as the containment-part table does.
   const key = keyToOwner(
-    { table: ownerTableConst, column: vc.parentFk, tenant: options.ownerTenant },
+    {
+      table: ownerTableConst,
+      column: vc.parentFk,
+      prop: "parentId",
+      nullable: false,
+      tenant: options.ownerTenant,
+    },
     vc.tableConst,
   );
-  lines.push(...key.columns);
+  if (options.ownerTenant !== undefined) lines.push(childTenantColumn());
+  lines.push(key.column);
   lines.push(`  ordinal: ${T.integer}("ordinal").notNull(),`);
   lines.push(...columnLines(elementColumns(vc.voName, ctx), enums));
   lines.push(`}, (table) => ({`);
@@ -1124,7 +1146,8 @@ function emitValueCollectionTable(
 function emitTable(
   name: string,
   fields: FieldIR[],
-  parentName: string | undefined,
+  /** The keys of a part's row. */
+  keys: PartKeys | undefined,
   ctx: BoundedContextIR,
   enums: EnumValues,
   indexedColumns: Set<string>,
@@ -1136,8 +1159,8 @@ function emitTable(
     schema?: string;
     uniqueOf?: AggregateIR;
     manual?: readonly ManualIndexIR[];
-    /** On a part of tenant data: the tenant's property on its owner's table. */
-    ownerTenant?: string;
+    /** On a part of tenant data: the tenant's property on the table a key leads to. */
+    ownerTenant?: (owner: PartOwnerKey) => string;
   },
 ): string {
   const tableName = options.table;
@@ -1154,17 +1177,21 @@ function emitTable(
   lines.push(`  id: ${drizzleIdColumn("id")}.primaryKey(),`);
   // Mirrors the migration's `FOREIGN KEY … REFERENCES … ON DELETE CASCADE`, so the
   // Drizzle schema's relational metadata matches the DDL Loom emits.
-  const key = parentName
-    ? keyToOwner(
-        {
-          table: tsTableConst(parentName),
-          column: ownerKeyColumn(parentName),
-          tenant: options.ownerTenant,
-        },
-        lowerFirst(name),
-      )
-    : undefined;
-  lines.push(...(key?.columns ?? []));
+  const ownerKeys = keys?.owners.map((o) =>
+    keyToOwner(
+      {
+        table: tsTableConst(o.references),
+        column: o.column,
+        prop: o.prop,
+        nullable: o.nullable,
+        tenant: options.ownerTenant?.(o),
+      },
+      `${lowerFirst(name)}${keys.owners.length > 1 ? o.references : ""}`,
+    ),
+  );
+  if (options.ownerTenant) lines.push(childTenantColumn());
+  lines.push(...(ownerKeys ?? []).map((k) => k.column));
+  if (keys?.clauses) lines.push(`  ${CLAUSE_PROP}: ${T.text}("${CLAUSE_COLUMN}").notNull(),`);
   for (const f of fields) {
     lines.push(...columnLines(storedColumns(f, ctx, "tables"), enums));
   }
@@ -1184,20 +1211,25 @@ function emitTable(
   // root column referenced by a find.
   const indexEntries: string[] = [];
   const declared = new Set<string>();
-  if (parentName) {
-    // Index name keys off the real FK column (`<parent>_id`), matching the
-    // migration's `CREATE INDEX <table>_<parent>_id_idx`.
-    const parentKey = ownerKeyColumn(parentName);
-    declared.add(`${tableName}_${parentKey}_idx`);
+  for (const o of keys?.owners ?? []) {
+    // Named after the real FK column (`<parent>_id`), as the migration names it.
+    declared.add(`${tableName}_${o.column}_idx`);
     indexEntries.push(
-      `    ${lowerFirst(name)}${pascalize(snake(parentName))}IdIdx: ${T.index}("${tableName}_${parentKey}_idx").on(table.parentId),`,
+      `    ${lowerFirst(name)}${pascalize(snake(o.references))}IdIdx: ${T.index}("${tableName}_${o.column}_idx").on(table.${o.prop}),`,
     );
+    if (keys?.clauses && o.single.length > 0) {
+      const single = o.single.map((c) => `'${c}'`).join(", ");
+      declared.add(`${tableName}_${o.column}_single_uq`);
+      indexEntries.push(
+        `    ${lowerFirst(name)}${pascalize(snake(o.references))}IdSingleUq: ${T.uniqueIndex}("${tableName}_${o.column}_single_uq").on(table.${o.prop}, table.${CLAUSE_PROP}).where(${T.sql}\`${CLAUSE_COLUMN} IN (${single})\`),`,
+      );
+    }
   }
   if (options.ownerTenant !== undefined) {
     const inTenant = `${tableName}_${TENANT_COLUMN}_id_idx`;
     declared.add(inTenant);
     indexEntries.push(
-      ...(key?.entries ?? []).map((entry) => `  ${entry}`),
+      ...(ownerKeys ?? []).flatMap((k) => k.entries.map((entry) => `  ${entry}`)),
       `    ${lowerFirst(name)}InTenantIdx: ${T.uniqueIndex}("${inTenant}").on(table.${RUNTIME_ROW_TENANT}, table.id),`,
     );
   }
