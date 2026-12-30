@@ -41,7 +41,8 @@ export interface PageApiOpIR {
   startsWorkflow?: string;
   /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
   responseType?: TypeIR;
-  /** NAMED, not called (`OperationForm { SalesApi.shipOrder }`): the form supplies the args. */
+  /** NAMED, not sent (`OperationForm { SalesApi.shipOrder(id: id) }`): the form sends it, with
+   *  the arguments the call gives and the fields it asks for. */
   bare?: true;
   /** A `find` answering one page: the call also takes `pagingControls` (`ir/plan/page-calls.ts`). */
   paged?: true;
@@ -63,4 +64,16 @@ export interface PageApiSent {
   idObject?: true;
   /** The write is guarded by the row version the client read (`If-Match`). */
   ifMatch?: true;
+  /** On the operand of a form (`formWriteOf`, `src/ir/plan/form-write.ts`). */
+  form?: PageApiForm;
+}
+
+/** What a form does with the fields of the write it sends. */
+export interface PageApiForm {
+  /** The aggregate whose record the write names in its `id`. */
+  subject?: string;
+  /** Fields never prefilled from that record. */
+  unfilled: readonly string[];
+  /** Fields the form does not ask for. */
+  leftOut: readonly string[];
 }

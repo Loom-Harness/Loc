@@ -662,6 +662,8 @@ export interface WalkEnv {
    *  time — the IR's `receiverType` is unresolved for page/component
    *  bodies (lowered with a neutral env). */
   paramTypes?: ReadonlyMap<string, string>;
+  /** The id each single-record binding was read by, as rendered. */
+  recordReadIds?: ReadonlyMap<string, string>;
   /** Page name → route path, so an `Action`'s `then: navigate(<Page>,
    *  …)` effect targets the page's real declared route. */
   pageRoutes?: ReadonlyMap<string, string>;
@@ -1053,6 +1055,13 @@ export interface OperationFormState extends FormStateBase {
   /** The trigger states its own `disabled:` (an api write's `!can …`), so the
    *  form component takes the `disabled` props with no probe of its own. */
   triggerGated?: true;
+  /** The write goes out through `src/api/routes.ts`, every field in its request
+   *  and none beside it (`idExpr` is empty). */
+  write?: { readonly module: string; readonly hook: string; readonly slug: string };
+  /** The values the call gives: sent, and not asked. */
+  given?: readonly { readonly name: string; readonly label: string; readonly value: string }[];
+  /** Which form of its write this is on the page, from the second on. */
+  nth?: number;
 }
 
 /** Is a `navigate` target a path computed at run time?  A string literal is a

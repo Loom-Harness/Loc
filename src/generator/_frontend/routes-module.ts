@@ -20,7 +20,13 @@ import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { mapUnmarked, ref } from "../_imports/symbol.js";
 import { refType, tsDefault, tsImportSlot, tsNamed } from "../_imports/ts.js";
 import type { FrontendField } from "./aggregate-model.js";
-import { draftWriteHook, everyPage, unionMemberSchema, zodForResponse } from "./api-module.js";
+import {
+  draftWriteHook,
+  dualTypeAliases,
+  everyPage,
+  unionMemberSchema,
+  zodForResponse,
+} from "./api-module.js";
 import type { PropNames } from "./component-prop-type.js";
 import {
   clientSlot,
@@ -30,7 +36,7 @@ import {
   schemaSlot,
   writeSlot,
 } from "./ts-frontend-symbols.js";
-import { schemaRef } from "./zod-schemas.js";
+import { NO_RECORD_SCHEMAS, schemaRef, zodForRequest } from "./zod-schemas.js";
 
 /** `Decimal` where a parameter's type names it. */
 const DECIMAL_TYPE = refType(tsDefault("decimal.js", "Decimal"));
@@ -115,6 +121,10 @@ export interface RoutesModuleScope {
     name: string,
     context: string,
   ) => { readonly fields: readonly FrontendField[] } | undefined;
+  /** The zod expression of a schema a request names and no module exports. */
+  readonly declareRequest?: (schema: string, context: string | undefined) => string | undefined;
+  /** Whether what a form holds for a request field is not what it sends. */
+  readonly formStateDiffers?: (t: TypeIR, context: string) => boolean;
   /** The TypeScript type of a request field, its imported names spelled by `names`. */
   readonly inputType?: (t: TypeIR, context: string, names: PropNames) => string;
 }
@@ -142,8 +152,10 @@ class SchemaNames implements PropNames {
     return DECIMAL_TYPE;
   }
 
-  /** `schema` with each exported name it spells as a reference. */
-  place(schema: string, context: string | undefined, operationId: string): string {
+  /** `schema` with each exported name it spells as a reference.  A `request`'s
+   *  own declarations are named apart from an answer's: a request may hold what
+   *  no answer shows, and reads its inputs' text. */
+  place(schema: string, context: string | undefined, operationId: string, request = false): string {
     let out = schema;
     for (const name of new Set(
       schema.match(new RegExp(`\\b(?:[A-Z]\\w*(?:Schema|Response)|${AUDIT_ENTRY_TYPE})\\b`, "g")),
@@ -158,13 +170,18 @@ class SchemaNames implements PropNames {
         );
         continue;
       }
-      if (this.placed.has(name)) continue;
-      const own = this.scope.declare?.(name, context);
+      const local = request ? `Sent${name}` : name;
+      if (request)
+        out = mapUnmarked(out.replaceAll(schemaRef(name.replace(/Schema$/, "")), local), (text) =>
+          text.replace(new RegExp(`\\b${name}\\b`, "g"), local),
+        );
+      if (this.placed.has(local)) continue;
+      const own = (request ? this.scope.declareRequest : this.scope.declare)?.(name, context);
       if (!own)
         throw new Error(`internal: no api module exports '${name}' for route '${operationId}'`);
-      this.placed.add(name);
-      const body = this.place(own, context, operationId);
-      this.declared.push(`const ${name} = ${body};`);
+      this.placed.add(local);
+      const body = this.place(own, context, operationId, request);
+      this.declared.push(`const ${local} = ${body};`);
     }
     return out;
   }
@@ -277,6 +294,7 @@ export function buildRoutesApiModule(
     body.push(`}`, "");
   }
   for (const w of writes) {
+    if (w.sent.form) body.push(...requestSchema(w, scope, names), "");
     const lines = emitRouteWrite(w, scope, names);
     body.push(...lines, "");
   }
@@ -304,6 +322,24 @@ export function buildRoutesApiModule(
   if (names.declared.length > 0) lines.push("", ...names.declared);
   lines.push("", ...body);
   return finalizeFrontendModule(lines.join("\n"), "src/api/routes.ts");
+}
+
+/** The request a form of `w` validates before sending: every field the route
+ *  parses, those of its path and query included. */
+function requestSchema(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNames): string[] {
+  const { params, context } = w.sent;
+  const base = upperFirst(w.operationId);
+  const fields = params.map(
+    (p) =>
+      `  ${p.name}: ${names.place(zodForRequest(p.type, NO_RECORD_SCHEMAS), context, w.operationId, true)},`,
+  );
+  return [
+    `export const ${base}Request = z.object({`,
+    ...fields,
+    `});`,
+    `export type ${base}Request = z.infer<typeof ${base}Request>;`,
+    ...(params.some((p) => scope.formStateDiffers?.(p.type, context)) ? dualTypeAliases(base) : []),
+  ];
 }
 
 /** `useSend<Id>()`: sends one write and answers what the route answers, an id

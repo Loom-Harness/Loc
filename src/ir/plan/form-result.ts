@@ -9,8 +9,9 @@
 // The dialog closes after a success arm; an error arm leaves it open.  An arm that names page state, or any other call, is refused by the checks; the
 // emitters read this plan and render only what it admits.
 
-import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, PageApiOpIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
+import { routedWriteOf, writeAnswersNothing } from "./awaited-result.js";
 
 /** What an arm does in the form. */
 export type FormResultEffect = { readonly kind: "toast"; readonly message: ExprIR };
@@ -102,10 +103,20 @@ export interface FormResultSite {
   /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder, … }`). */
   readonly bareOperand: boolean;
   /** The write that operand names. */
-  readonly write?: { readonly aggregate: string; readonly verb: string };
+  readonly write?: PageApiOpIR;
   readonly onResult: ExprIR;
   /** Absent when the lambda is not `r => match r { … }`. */
   readonly plan?: FormResultPlan;
+}
+
+/** Whether the write a form sends answers nothing, so its `onResult:` matches
+ *  the outcome (`Ok`). */
+export function formAnswersNothing(
+  sys: Pick<SystemIR, "subdomains" | "apis">,
+  op: PageApiOpIR,
+): boolean {
+  if (op.kind === "operation") return writeAnswersNothing(sys, op.aggregate, op.verb);
+  return routedWriteOf(sys, op)?.answer.body === "none";
 }
 
 /** Every `OperationForm` of `ui` that carries an `onResult:`. */
@@ -126,7 +137,7 @@ export function formResultSitesOf(ui: UiIR): readonly FormResultSite[] {
           operand.callKind === "page-api-op" &&
           operand.pageApiOp.bare === true,
         ...(operand?.kind === "call" && operand.callKind === "page-api-op"
-          ? { write: { aggregate: operand.pageApiOp.aggregate, verb: operand.pageApiOp.verb } }
+          ? { write: operand.pageApiOp }
           : {}),
         onResult: e.args[at]!,
         ...(plan ? { plan } : {}),
@@ -154,7 +165,7 @@ export interface UnmatchedFormSite {
 /** Every api-write form of `ui` whose result has error variants and no `onResult:`. */
 export function unmatchedApiFormsOf(
   ui: UiIR,
-  sys: Pick<SystemIR, "subdomains">,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
 ): readonly UnmatchedFormSite[] {
   const out: UnmatchedFormSite[] = [];
   const scan = (site: string, body: ExprIR | undefined): void => {
@@ -165,8 +176,11 @@ export function unmatchedApiFormsOf(
       const operand = e.args.find((_, i) => !e.argNames?.[i]);
       if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
       const op = operand.pageApiOp;
-      if (op.bare !== true || op.kind !== "operation") return;
-      const result = operationResult(sys, op.aggregate, op.verb);
+      if (op.bare !== true) return;
+      const result =
+        op.kind === "operation"
+          ? operationResult(sys, op.aggregate, op.verb)
+          : routedWriteOf(sys, op)?.answer.type;
       if (result?.kind !== "union") return;
       const names = result.variants.map(variantLabel);
       const errors = result.variants

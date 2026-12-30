@@ -225,6 +225,9 @@ export const SENTENCE_CHROME: Record<string, (subject: string) => string> = {
   deleteEntity: (aggregate) => `Delete ${humanize(aggregate)}`,
   deleteConfirm: (aggregate) => `Delete this ${humanize(aggregate).toLowerCase()}?`,
   addItem: (element) => `Add ${humanize(element)}`,
+  // What the form of a routed write no aggregate operation stands behind is
+  // called.  The subject is the write's operation id.
+  operationLabel: (operation) => humanize(operation),
   operationSucceeded: (operation) => `${humanize(operation)} succeeded`,
   // The header of a table / grid column whose header is neither a literal nor
   // `label(…)`.  The subject is the column's 1-based position, known at
@@ -612,6 +615,9 @@ export function sentenceChromeNamesForUi(ui: UiIR, scope?: FormSentenceScope): s
           aggregates.get(apiOp.aggregate)?.operations.some((o) => o.name === apiOp.verb && o.gated)
         )
           names.add("opUnavailable");
+        if (apiOp && apiOp.kind !== "operation")
+          names.add(sentenceChromeName("operationLabel", apiOp.operationId));
+        if (apiOp && wants("operationDone")) names.add("operationDone");
         if (opName === "") return;
         if (wants("operationSucceeded"))
           names.add(sentenceChromeName("operationSucceeded", opName));

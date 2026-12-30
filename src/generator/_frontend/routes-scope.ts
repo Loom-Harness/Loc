@@ -3,15 +3,18 @@
 // each enum, value object and record that none of them does.
 
 import type { FrontendContract } from "../../ir/contract/frontend-contract.js";
+import type { TypeIR } from "../../ir/types/loom-ir.js";
 import { upperFirst } from "../../util/naming.js";
+import type { WalkerHome } from "../_walker/walker-model.js";
 import type { FrontendField } from "./aggregate-model.js";
-import { zodForResponse } from "./api-module.js";
+import { formStateDiffers, zodForResponse } from "./api-module.js";
 import {
   type AggregateNames,
   componentPropTsType,
   type PropValueObject,
 } from "./component-prop-type.js";
 import type { RoutesModuleScope } from "./routes-module.js";
+import { NO_RECORD_SCHEMAS, zodForRequest } from "./zod-schemas.js";
 
 export function routesModuleScope(
   contract: FrontendContract,
@@ -20,6 +23,7 @@ export function routesModuleScope(
   listProjections: readonly string[],
   aggregates: AggregateNames,
   valueObjects: ReadonlyMap<string, PropValueObject>,
+  homes: readonly WalkerHome[] = [],
 ): RoutesModuleScope {
   const exports = new Map<string, string>();
   for (const [path, src] of files) {
@@ -62,6 +66,25 @@ export function routesModuleScope(
         name,
         context,
       ),
+    declareRequest: (schema, context) => {
+      const base = schema.replace(/Schema$/, "");
+      const vo = named(w.valueObjects, base, context);
+      return vo && !named(w.enums, base, context)
+        ? `z.object({ ${vo.fields
+            .map((f) => {
+              const type: TypeIR =
+                f.optional && f.type.kind !== "optional"
+                  ? { kind: "optional", inner: f.type }
+                  : f.type;
+              return `${f.name}: ${zodForRequest(type, NO_RECORD_SCHEMAS)}`;
+            })
+            .join(", ")} })`
+        : declare(schema, context);
+    },
+    formStateDiffers: (t, context) => {
+      const home = homes.find((h) => h.name === context);
+      return home !== undefined && formStateDiffers(t, home);
+    },
     inputType: (t, _context, names) =>
       componentPropTsType(t, aggregates, names, valueObjects, " | null | undefined"),
   };

@@ -251,13 +251,16 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             }),
             source: `${ui.name}/${c.site}`,
           });
+          continue;
         }
-        continue;
+        // A create, a destroy or a workflow start named by its own form, with
+        // nothing given.
+        if (c.resolved.args.length === 0 && op.kind !== "route") continue;
       }
       // A link reaches any GET route; a read (`QueryView`, `use`, `match
       // await`) only one that answers a JSON body.  `match await` also sends a
       // write.
-      const sent = c.matched && op.method !== "GET";
+      const sent = (c.matched || c.formOperand) && op.method !== "GET";
       const refusal =
         op.kind !== "route"
           ? undefined
@@ -403,6 +406,8 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           }
         }
       });
+      // A form asks for what the call leaves out.
+      if (op.bare) continue;
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
         once({

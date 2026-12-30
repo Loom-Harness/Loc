@@ -827,6 +827,11 @@ export function renderQueryView(
     // inside it resolve the aggregate (the IR carries no receiverType
     // for page bodies).
     const recordAgg = single ? singleAggregateOfQuery(ofArg, ctx) : undefined;
+    const readBy =
+      recordAgg && ofArg.kind === "call" && ofArg.callKind === "page-api-op"
+        ? ofArg.args[(ofArg.argNames ?? []).indexOf("id")]
+        : undefined;
+    const readId = readBy && emitExpr(readBy, ctx);
     const childParamTypes = recordAgg
       ? new Map([...(ctx.paramTypes ?? []), [data.param, recordAgg]])
       : ctx.paramTypes;
@@ -909,6 +914,9 @@ export function renderQueryView(
         ...ctx,
         lambdaParams: extendLambdaParams(ctx, data.param, dataAccess),
         paramTypes: childParamTypes,
+        ...(recordAgg && readId
+          ? { recordReadIds: new Map([...(ctx.recordReadIds ?? []), [data.param, readId]]) }
+          : {}),
         pagedListBindings: childPagedListBindings,
         listRowAggregates: listAgg
           ? new Map([...(ctx.listRowAggregates ?? []), [data.param, listAgg]])

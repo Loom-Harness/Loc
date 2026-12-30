@@ -26,6 +26,8 @@ import { inLanguageOf, snake } from "../../util/naming.js";
 import { PRINCIPAL_ROLE } from "../../util/principal.js";
 import { awaitedWriteOf } from "../plan/awaited-result.js";
 import { createRequestRecord } from "../plan/create-request.js";
+import type { E2eOperation } from "../plan/e2e-calls.js";
+import { formWriteOf, takesPageId } from "../plan/form-write.js";
 import { instanceReadsOf } from "../plan/instance-view.js";
 import { linkOnlyRoutes } from "../plan/link-tenant.js";
 import { membershipRole } from "../plan/membership-role.js";
@@ -44,6 +46,8 @@ import type {
   EnumIR,
   ExprIR,
   MessageIR,
+  PageApiForm,
+  PageApiOpIR,
   PageApiSent,
   PayloadIR,
   RouteBindingIR,
@@ -54,6 +58,7 @@ import type {
 } from "../types/loom-ir.js";
 import { isMaterializedProjection } from "../types/loom-ir.js";
 import type { LoweredEventIR, LoweredFieldIR, LoweredPayloadIR } from "../types/lowered.js";
+import { formOperandOf } from "../util/api-forms.js";
 import {
   type ApiOperationIR,
   type ApiOperationParamIR,
@@ -339,6 +344,27 @@ function markTenantLinks(sys: EnrichedSystemIR, uis: readonly UiIR[]): void {
   }
 }
 
+/** A routed write's request and answer, as a client sends and reads them. */
+function sentOf(write: E2eOperation, form?: PageApiForm): PageApiSent {
+  const { type, body } = write.answer;
+  return {
+    context: write.context.name,
+    params: write.params.flatMap((p) =>
+      p.source === "path" || p.source === "query" || p.source === "body"
+        ? [{ name: p.name, location: p.source, type: p.type, wire: p.wire }]
+        : [],
+    ),
+    ...(type && body !== "none" ? { answer: type } : {}),
+    ...(body === "id-object" ? { idObject: true as const } : {}),
+    ...(write.readsIfMatch ? { ifMatch: true as const } : {}),
+    ...(form ? { form } : {}),
+  };
+}
+
+const markSent = (sys: EnrichedSystemIR, op: PageApiOpIR, sent: PageApiSent): void => {
+  op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
+};
+
 /** Put the request and the answer of every write a page action awaits on the
  *  contract's copy of the call. */
 function markAwaitedWrites(
@@ -347,20 +373,32 @@ function markAwaitedWrites(
 ): void {
   for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
     const write = awaitedWriteOf(sys, op);
-    if (!write) continue;
-    const { type, body } = write.answer;
-    const sent: PageApiSent = {
-      context: write.context.name,
-      params: write.params.flatMap((p) =>
-        p.source === "path" || p.source === "query" || p.source === "body"
-          ? [{ name: p.name, location: p.source, type: p.type, wire: p.wire }]
-          : [],
-      ),
-      ...(type && body !== "none" ? { answer: type } : {}),
-      ...(body === "id-object" ? { idObject: true as const } : {}),
-      ...(write.readsIfMatch ? { ifMatch: true as const } : {}),
-    };
-    op.sent = as<PageApiSent>(pageApiSentRule, sent, `${sys.name}.${op.apiName}.${op.operationId}`);
+    if (write) markSent(sys, op, sentOf(write));
+  }
+}
+
+/** The same for the write a form sends, with what the form does with its fields,
+ *  and the page's `:id` given where the call leaves it to the page.  An
+ *  operation the aggregate's module has a hook for is read off that module. */
+function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?: ExprIR }[]): void {
+  for (const { body } of hosts) {
+    if (!body) continue;
+    walkExprDeep(body, (e) => {
+      const call = formOperandOf(e);
+      if (!call || call.pageApiOp.kind === "operation") return;
+      const form = formWriteOf(sys, call.pageApiOp);
+      if (!form) return;
+      if (takesPageId(sys, call)) {
+        call.args = [{ kind: "id" }];
+        call.argNames = ["id"];
+      }
+      const { write, subject, unfilled, leftOut } = form;
+      markSent(
+        sys,
+        call.pageApiOp,
+        sentOf(write, { ...(subject ? { subject: subject.name } : {}), unfilled, leftOut }),
+      );
+    });
   }
 }
 
@@ -847,6 +885,7 @@ function buildFrontendContractIn(
   );
   markStoreHooks(uis);
   markAwaitedWrites(sys, [...uis.flatMap(awaitingHosts), ...rootComponents]);
+  markFormWrites(sys, [...uis.flatMap((u) => [...u.pages, ...u.components]), ...rootComponents]);
   const heard = new Set(
     sys.uis.flatMap((u) => u.notifications.map((n) => eventKey(n.contextName, n.eventType))),
   );

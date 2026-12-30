@@ -17,15 +17,7 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
-import {
-  escapeTsIdent,
-  humanize,
-  kebabFile,
-  lowerFirst,
-  plural,
-  snake,
-  upperFirst,
-} from "../../../util/naming.js";
+import { humanize, kebabFile, lowerFirst, plural, snake } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
@@ -55,6 +47,7 @@ import {
   storeMemberLocal,
 } from "../../_walker/js-target-helpers.js";
 import { nameFrom } from "../../_walker/name-from.js";
+import { opDialogNames } from "../../_walker/op-dialog.js";
 import {
   I18N_MODULE,
   needsPackChromeT,
@@ -960,12 +953,27 @@ function renderFormOpWiring(
 ): FormWiring {
   const { agg, op, idTargets, useController, defaultValuesTs, fieldHtmls, idExpr, fieldArrays } =
     state;
-  const opPascal = upperFirst(op.name);
+  const { write, given } = state;
+  const names = formNames(pack, write?.module ?? `../api/${lowerFirst(agg.name)}`, state, {
+    requestSchema: `${op.baseName}Request`,
+    mutationHook: write?.hook ?? `use${op.baseName}`,
+  });
   const tplCtx = {
-    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
-      requestSchema: `${op.baseName}Request`,
-      mutationHook: `use${op.baseName}`,
-    }),
+    ...names,
+    // A routed write names its record in a field, so its dialog takes no id.
+    addressed: write === undefined,
+    ...(given
+      ? {
+          givenType: `Pick<${names.requestSchema}, ${given.map((g) => JSON.stringify(g.name)).join(" | ")}>`,
+          givenLabels: `{ ${given.map((g) => `${g.name}: ${JSON.stringify(g.label)}`).join(", ")} }`,
+          givenError: pack.references
+            ? oneHopRef("../lib/form-failure", "givenFieldError")
+            : "givenFieldError",
+          askedFields: JSON.stringify(state.fields.map((f) => f.name)),
+        }
+      : {}),
+    testid: state.testidNamespace,
+    errorSuffix: FORM_ERROR_TESTID_SUFFIX,
     // Present iff a this-relative default seeded from the loaded record: the
     // component takes a `record: <recordType>` prop and its `defaultValues`
     // reads it (`record.<field>`).  Absent → no record prop (default path).
@@ -977,8 +985,7 @@ function renderFormOpWiring(
     aggregateName: operationNameSuffix(op, agg.name),
     aggregateNameCamel: lowerFirst(agg.name),
     opName: op.name,
-    opPascal,
-    opCamel: escapeTsIdent(lowerFirst(op.name)),
+    ...opDialogNames(state),
     idExpr,
     humanOp: state.opLabel?.markup ?? humanize(op.name),
     // The dialog title: the authored `Modal { title: … }` (already translated,

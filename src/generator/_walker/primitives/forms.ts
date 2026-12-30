@@ -10,6 +10,7 @@ import { formResultPlanOf } from "../../../ir/plan/form-result.js";
 import { wordChoices } from "../../../ir/plan/wire-invariants.js";
 import type { ExprIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { errorVariantResponse } from "../../../ir/util/wire-policy.js";
+import { API_BASE_PATH } from "../../../util/api-base.js";
 import { escapeTsIdent, humanize, lowerFirst, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { formStateDiffers } from "../../_frontend/api-module.js";
@@ -29,6 +30,7 @@ import {
 import { optionalGroupRendererFor } from "../../_frontend/form-optional-group.js";
 import { rowBinderFor } from "../../_frontend/form-row-binding.js";
 import { clientPrefilled, formFieldSpec, operationFormSpec } from "../../_frontend/form-spec.js";
+import { routeWriteHookName } from "../../_frontend/routes-module.js";
 import { FORM_ERROR_TESTID_SUFFIX } from "../../_frontend/submit-failure.js";
 import type { FormFieldVM } from "../../_frontend/view-models.js";
 import { hasRecordPage, workflowLanding } from "../../_frontend/workflow-landing.js";
@@ -60,6 +62,7 @@ import {
   workflowRunModelText,
 } from "../model-text-sites.js";
 import { nameFrom, navigator, refusalToast, typeFrom } from "../name-from.js";
+import { givenObject, opDialogNames } from "../op-dialog.js";
 import { opGateFor, opRequiresClientGate, opTriggerShown } from "../op-gate.js";
 import { isReferencePair } from "../reference-pair.js";
 import { renderFormField } from "../render-form-field.js";
@@ -77,7 +80,7 @@ import {
   positionalArgs,
   stringNamed,
 } from "../shared/args.js";
-import type { OpGateState, WalkContext } from "../walker-core.js";
+import type { OperationFormState, OpGateState, WalkContext } from "../walker-core.js";
 import {
   emitExpr,
   emitStmt,
@@ -87,7 +90,7 @@ import {
   testidAttr,
   walk,
 } from "../walker-core.js";
-import type { WalkerAggregate, WalkerHome } from "../walker-model.js";
+import type { WalkerAggregate, WalkerHome, WalkerOperation, WalkerParam } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
 import { clickedWrite, emitActionThen, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
@@ -97,6 +100,8 @@ import { selectPlaceholderAttr } from "./inputs.js";
  *  pushes a `FormOfState` on the shell sink. */
 
 const FORM_RUNTIME = "react-hook-form";
+
+type PageApiCallExpr = Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }>;
 
 /** The `<Action>FormState` alias of `apiModule` when the form's schema carries a real
  *  TRANSFORM — i.e. some field reaches `money`, the one wire type whose
@@ -151,16 +156,9 @@ export function emitOperationForm(
     return emitFormOfOperationByName(call, ctx, ofArg.name, opArg.name);
   }
   const opRef = positionalArgs(call)[0];
-  // `OperationForm { <Api>.<operation> }` — the api's operation named, addressed through the
-  // route id like the by-name form.
-  if (opRef?.kind === "call" && opRef.callKind === "page-api-op" && opRef.pageApiOp.bare) {
-    const { aggregate, verb } = opRef.pageApiOp;
-    // Inside a record of the operation's aggregate (a Detail page's `data`), the
-    // form acts on that record and opens on its current values.
-    const record = recordInScope(ctx, aggregate);
-    if (record) return emitFormOfOperation(call, ctx, record, verb, false);
-    return emitFormOfOperationByName(call, ctx, aggregate, verb, false);
-  }
+  // `OperationForm { <Api>.<write>(<given>) }`: the write of an api's route.
+  if (opRef?.kind === "call" && opRef.callKind === "page-api-op" && opRef.pageApiOp.bare)
+    return emitFormOfWrite(call, opRef, ctx);
   if (opRef && opRef.kind === "member" && opRef.receiver.kind === "ref") {
     return emitFormOfOperation(call, ctx, opRef.receiver, opRef.member);
   }
@@ -171,16 +169,24 @@ export function emitOperationForm(
   );
 }
 
-/** The single-record binding of `aggregate` in scope (a `QueryView` `data`
- *  lambda over a read by id), as a reference to it; undefined when none is,
- *  or when more than one is and the record is ambiguous. */
-function recordInScope(ctx: WalkContext, aggregate: string): ExprIR | undefined {
+/** The record a write of `aggregate` acts on, as the page holds it: the one
+ *  whose own id the call gives (`o.id`), else the one read by the id it gives.
+ *  A record read by another id is another record, and fills nothing. */
+function recordOfWrite(
+  ctx: WalkContext,
+  aggregate: string,
+  id: ExprIR | undefined,
+): string | undefined {
+  const typeOf = (name: string): string | undefined =>
+    ctx.paramTypes?.get(name) ?? ctx.listRowAggregates?.get(name);
+  if (id?.kind === "member" && id.member === "id" && id.receiver.kind === "ref")
+    return typeOf(id.receiver.name) === aggregate ? id.receiver.name : undefined;
+  const given = id ? emitExpr(id, ctx) : undefined;
   const names = [...(ctx.paramTypes ?? [])]
     .filter(([name, agg]) => agg === aggregate && !ctx.paramNames.has(name))
-    .map(([name]) => name);
-  return names.length === 1
-    ? { kind: "ref", name: names[0] as string, refKind: "lambda" }
-    : undefined;
+    .map(([name]) => name)
+    .filter((name) => given === undefined || ctx.recordReadIds?.get(name) === given);
+  return names.length === 1 ? names[0] : undefined;
 }
 
 /** `DestroyForm(of: <Agg>, then?: navigate(...))` — the named-leaf
@@ -404,12 +410,8 @@ function routeIdExpr(ctx: WalkContext): string {
  *  (Svelte).  Label/emphasis are the same defaults the state carries. */
 function renderBareOperationFormTrigger(
   ctx: WalkContext,
-  aggOpLabel: string,
-  aggregateName: string,
-  opName: string,
+  state: OperationFormState,
   gate: OpGateState | undefined,
-  /** The record the dialog writes to. */
-  idExpr: string,
 ) {
   // Deliberately UNGUARDED (no `ctx.pack.templates.has` probe), matching the
   // `emitModal` call site this mirrors.  A probe here would mark
@@ -423,17 +425,26 @@ function renderBareOperationFormTrigger(
   // this reason: its procedural pack has no `primitive-modal`, and its
   // missing-renderer fallback is a line comment).
   return renderPrimitive(ctx, "primitive-modal", {
-    label: aggOpLabel,
+    label: state.triggerLabel,
     emphasisPrimary: true,
-    aggregateName,
-    opPascal: upperFirst(opName),
-    opCamel: escapeTsIdent(lowerFirst(opName)),
-    idExpr: isReferencePair(ctx) ? idExpr : undefined,
+    ...opDialogUse(ctx, state),
     testidAttr: "",
-    recordVar: undefined,
+    recordVar: isReferencePair(ctx) ? state.recordVar : undefined,
     gateDisabled: gate?.disabledExpr,
     gateReason: gate?.reasonExpr,
   });
+}
+
+/** What the use of an operation form's dialog says of it: its name, the record
+ *  it writes to and the values the call gives. */
+function opDialogUse(ctx: WalkContext, state: OperationFormState): Record<string, unknown> {
+  const live = isReferencePair(ctx);
+  return {
+    aggregateName: operationNameSuffix(state.op, state.agg.name),
+    ...opDialogNames(state),
+    idExpr: live && !state.write ? state.idExpr : undefined,
+    given: live && state.given ? givenObject(state.given) : undefined,
+  };
 }
 
 /** Like `emitFormOfOperation` but addressed by aggregate name +
@@ -447,7 +458,6 @@ function emitFormOfOperationByName(
   ctx: WalkContext,
   aggName: string,
   opName: string,
-  autoGate = true,
 ): string {
   const agg = ctx.aggregatesByName.get(aggName);
   const home = ctx.model.homeOfAggregate(aggName);
@@ -466,26 +476,144 @@ function emitFormOfOperationByName(
       `OperationForm(of: ${aggName}, op: ${opName}): no public operation '${opName}' on ${aggName}`,
     );
   }
-  // A masked field a merge-patch update guards is left off the form: the
-  // caller may be unable to read it, and sending its key is refused (403);
-  // left out, the stored value stays (`maskedPatchParams`).
-  const fields = [...op.formParams];
-  const fieldsForHelpers = fields.map((f) => ({ ...f, optional: false }));
-  const testidNamespace =
-    stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-op-${op.name}`;
-  registerOperationFormChrome(ctx);
-  const prepared = prepareFormFields(
-    ctx,
-    fields,
-    fieldsForHelpers,
+  return pushOperationForm(call, ctx, {
+    agg,
+    op,
     home,
-    testidNamespace,
-    undefined,
-    (name) => paramLabelOwner(agg, name),
-    undefined,
-    false,
-    wordChoices(op.invariants),
-  );
+    fields: op.formParams,
+    idExpr: routeIdExpr(ctx),
+    autoGate: true,
+  });
+}
+
+/** The form of the write `operand` names (D-FORM-BINDS-ACTION): it asks for the
+ *  fields of the request the route parses, without the ones the call gives. */
+function emitFormOfWrite(
+  call: ExprIR & { kind: "call" },
+  operand: PageApiCallExpr,
+  ctx: WalkContext,
+): string {
+  const { pageApiOp: api } = operand;
+  const given = new Map<string, ExprIR>();
+  operand.args.forEach((a, i) => {
+    const name = operand.argNames?.[i];
+    if (name) given.set(name, a);
+  });
+  const id = given.get("id");
+  if (api.kind === "operation") {
+    const agg = ctx.aggregatesByName.get(api.aggregate);
+    const record = agg && recordOfWrite(ctx, agg.name, id);
+    const home = ctx.model.homeOfAggregate(api.aggregate);
+    const op = agg?.operations.find((o) => o.name === api.verb && o.visibility === "public");
+    if (!agg || !home || !op) {
+      return giveUp(
+        ctx.target,
+        "loom.page-ref-unreachable",
+        `OperationForm(${api.apiName}.${operand.name}): operation not found in this UI's reachable contexts`,
+      );
+    }
+    given.delete("id");
+    const asked = new Set(op.formParams.map((p) => p.name));
+    return pushOperationForm(call, ctx, {
+      agg,
+      op,
+      home,
+      fields: [
+        ...op.formParams,
+        ...op.params.filter((p) => !asked.has(p.name) && given.has(p.name)),
+      ],
+      idExpr: id ? givenIdExpr(id, ctx) : routeIdExpr(ctx),
+      ...(record ? { record } : {}),
+      seeded: true,
+      given,
+    });
+  }
+  const { sent } = api;
+  const home = sent && ctx.model.homes.find((h) => h.name === sent.context);
+  if (!sent?.form || !home) {
+    return giveUp(
+      ctx.target,
+      "loom.page-ref-unreachable",
+      `OperationForm(${api.apiName}.${operand.name}): the write is not reachable from this UI`,
+    );
+  }
+  const { subject, unfilled, leftOut } = sent.form;
+  const agg = subject === undefined ? undefined : ctx.aggregatesByName.get(subject);
+  const record = agg && id && recordOfWrite(ctx, agg.name, id);
+  const params = sent.params.filter((p) => !leftOut.includes(p.name) || given.has(p.name));
+  const base = upperFirst(api.operationId);
+  return pushOperationForm(call, ctx, {
+    ...(agg ? { agg } : {}),
+    op: {
+      name: api.operationId,
+      baseName: base,
+      visibility: "public",
+      segment: "",
+      ifMatch: sent.ifMatch === true,
+      params,
+      formParams: params,
+      gated: false,
+      invariants: [],
+    },
+    home,
+    fields: params,
+    ...(record ? { record } : {}),
+    seeded: true,
+    given,
+    unfilled: ["id", ...unfilled],
+    write: {
+      module: "../api/routes",
+      hook: routeWriteHookName(api.operationId),
+      slug: api.path.slice(API_BASE_PATH.length).split("/")[1] || "api",
+    },
+  });
+}
+
+/** The id a form's call gives, as the string its write takes. */
+function givenIdExpr(id: ExprIR, ctx: WalkContext): string {
+  // The page's own `:id` is absent until the route matches.
+  if (id.kind === "id") return routeIdExpr(ctx);
+  const text = emitExpr(id, ctx);
+  return id.kind === "ref" && ctx.paramNames.has(id.name) ? `${text} ?? ""` : text;
+}
+
+/** An operation form resolved: what it sends, on which record, and what it asks
+ *  for. */
+interface OpFormTarget {
+  /** The aggregate of the record it writes to; absent when the write names
+   *  none. */
+  readonly agg?: WalkerAggregate;
+  readonly op: WalkerOperation;
+  readonly home: WalkerHome;
+  /** The fields it sends. */
+  readonly fields: readonly WalkerParam[];
+  /** The record's id, where the write is sent to it (an aggregate's operation);
+   *  a routed write carries it as a field. */
+  readonly idExpr?: string;
+  /** The record it opens on, as the page names it. */
+  readonly record?: string;
+  /** Seed each field by its form spec, with or without a record. */
+  readonly seeded?: boolean;
+  /** The values the call gives. */
+  readonly given?: ReadonlyMap<string, ExprIR>;
+  /** Fields never prefilled from the record. */
+  readonly unfilled?: readonly string[];
+  /** A write that goes out through `src/api/routes.ts`. */
+  readonly write?: { readonly module: string; readonly hook: string; readonly slug: string };
+  /** The trigger disables on the op's `can_<op>` probe by itself. */
+  readonly autoGate?: boolean;
+}
+
+/** Record the state of an operation form for the page shell, and answer its
+ *  trigger.  Field rendering is `CreateForm`'s (same preparer and
+ *  `field-input-*` templates). */
+function pushOperationForm(
+  call: ExprIR & { kind: "call" },
+  ctx: WalkContext,
+  t: OpFormTarget,
+): string {
+  const { agg, op, home, record, write } = t;
+  const given = new Map([...(t.given ?? [])].filter(([n]) => t.fields.some((f) => f.name === n)));
   // Only the reference pack's op module reads the `onResult:` arms; any other pack would drop
   // them without a trace.
   if (namedArgValue(call, "onResult") && ctx.pack.manifest.name !== "shadcn") {
@@ -495,28 +623,121 @@ function emitFormOfOperationByName(
       `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
     );
   }
-  const opLabel = opModelText(ctx, home, agg.name, op.name);
-  const apiModule = `../api/${lowerFirst(agg.name)}`;
-  addImport(ctx, apiModule, `${op.baseName}Request`, `use${op.baseName}`);
+  // A masked field a merge-patch update guards is left off the form: the
+  // caller may be unable to read it, and sending its key is refused (403);
+  // left out, the stored value stays (`maskedPatchParams`).
+  // Op params carry no `optional` flag: form-helpers get one, as the
+  // workflow-form variant does.
+  const fields = t.fields.filter((f) => !given.has(f.name));
+  const fieldsForHelpers = fields.map((f) => ({ ...f, optional: false }));
+  // A `this.<field>` param default can seed `defaultValues` from the loaded
+  // record, but only when the active pack threads a `record` prop into the
+  // op-form component (`seedsOpFormRecord`) AND something reads it.  Inside the
+  // component the record is the prop `record`; the trigger passes the rendered
+  // in-scope receiver (`order`, or `<hook>.data` for a QueryView data-lambda
+  // binding) as that prop.
+  //
+  // The form's spec also prefills every param named and typed like one of the
+  // aggregate's fields from the record (an update form opens on the current
+  // values), so the record is threaded for that too.
+  const env = ctx.model.formSpecEnv(home);
+  const spec = operationFormSpec(
+    {
+      name: agg?.name ?? "",
+      fields: record ? (agg?.fields ?? []).filter((f) => !t.unfilled?.includes(f.name)) : [],
+    },
+    { name: op.name, formParams: t.fields },
+    env,
+  );
+  const reads = new Set(fields.map((f) => f.name));
+  const wantsRecord =
+    record !== undefined &&
+    ctx.pack.manifest.seedsOpFormRecord === true &&
+    (spec.fields.some((f) => reads.has(f.name) && f.prefill.from === "record") ||
+      fieldsForHelpers.some((f) => defaultUsesThis(f.default)));
+  const seedRecordVar = wantsRecord ? "record" : undefined;
+  // A page may hold several forms of one write (`setStatus(status: Approved)`
+  // beside `setStatus(status: Rejected)`): each has its own dialog.
+  const nth = isReferencePair(ctx)
+    ? ctx.formOfs.filter((f) => f.kind === "operation" && f.op.baseName === op.baseName).length + 1
+    : 1;
+  const slug = write?.slug ?? routeSegmentFor(agg?.name ?? "");
+  const testidNamespace =
+    stringNamed(call, "testid") ?? `${slug}-op-${op.name}${nth > 1 ? `-${nth}` : ""}`;
+  registerOperationFormChrome(ctx);
+  const prepared = prepareFormFields(
+    ctx,
+    [...fields],
+    fieldsForHelpers,
+    home,
+    testidNamespace,
+    seedRecordVar,
+    (name) => (agg ? paramLabelOwner(agg, name) : undefined),
+    t.seeded || record !== undefined
+      ? formSeedTs(
+          spec,
+          home,
+          { recordVar: seedRecordVar, instants: takesInstants(ctx) },
+          env.payloadFields,
+          blanksEnums(ctx),
+          {
+            given: new Set(given.keys()),
+            // A field the write requires and the record may hold no value for.
+            ...(isReferencePair(ctx)
+              ? {
+                  mayBeAbsent: new Set(
+                    (agg?.fields ?? [])
+                      .filter((f) => f.optional || f.type.kind === "optional")
+                      .map((f) => f.name),
+                  ),
+                }
+              : {}),
+          },
+        )
+      : undefined,
+    false,
+    wordChoices(op.invariants),
+  );
+  const opLabel = write
+    ? routedLabel(ctx, op.name)
+    : agg && opModelText(ctx, home, agg.name, op.name);
+  const apiModule = `../api/${lowerFirst(agg?.name ?? "")}`;
+  const module = write?.module ?? apiModule;
+  addImport(ctx, module, `${op.baseName}Request`, write?.hook ?? `use${op.baseName}`);
+  // The threaded record prop is typed as the aggregate's response type
+  // (`<Agg>Response`).  When the instance is a function-top param (a component
+  // prop) the shell's props-interface channel already imports it, and a second
+  // import would duplicate the binding; a data-lambda binding's type (a page's
+  // QueryView `data`) the shell does not import.
+  const isParam = record !== undefined && ctx.paramNames.has(record);
+  let recordType = `${agg?.name}Response`;
+  if (wantsRecord && !isParam) recordType = nameFrom(ctx, apiModule, recordType);
   ctx.collectedTestids.add(testidNamespace);
   ctx.collectedTestids.add(`${testidNamespace}-form`);
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   // The request schema carries every param, a masked merge-patch key the form
   // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(ctx, apiModule, op.baseName, op.params, home);
-  const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
-  ctx.formOfs.push({
+  const opFormStateType = formStateTypeFor(ctx, module, op.baseName, op.params, home);
+  const gate = t.autoGate && agg ? opGateFor(ctx, agg, op) : undefined;
+  const recordExpr = record && emitExpr({ kind: "ref", name: record, refKind: "lambda" }, ctx);
+  // A row is there while it is rendered; the QueryView's `data &&` guard proves
+  // its record present too, but that narrowing doesn't survive into the
+  // trigger's onClick closure, so the binding is non-null-asserted.
+  const isRow = record !== undefined && !ctx.paramTypes?.has(record);
+  const hides = given.size > 0;
+  if (hides) addImport(ctx, "../lib/form-failure", "givenFieldError");
+  const state: OperationFormState = {
     kind: "operation",
-    // Pack chrome the op-module TEMPLATE bakes in — resolved HERE because this
+    // Pack chrome the op-module TEMPLATE bakes in, resolved HERE because this
     // is where a WalkContext exists (the page-shell that renders the template
     // has only the state + pack).
     ...opDialogChromeLabels(ctx, op.name),
-    agg,
+    agg: agg ?? NO_AGGREGATE,
     op,
     home,
     formStateType: opFormStateType,
     fields,
-    idExpr: routeIdExpr(ctx),
+    idExpr: t.idExpr ?? "",
     idTargets: prepared.idTargets,
     useController: prepared.useController,
     defaultValuesTs: prepared.defaultValuesTs,
@@ -524,23 +745,62 @@ function emitFormOfOperationByName(
     fieldHtmls: prepared.fieldHtmls,
     fieldArrays: prepared.fieldArrays,
     onSubmitJs: null,
+    // Defaults: the enclosing Modal overrides from its trigger.
     triggerLabel: opLabel?.markup ?? humanize(op.name),
     triggerPrimary: true,
     ...(opLabel ? { opLabel } : {}),
+    ...(wantsRecord
+      ? { recordVar: isParam || isRow ? recordExpr : `${recordExpr}!`, recordType }
+      : {}),
+    ...(recordExpr ? { record: recordExpr } : {}),
     gate: gate && { ...gate, hook: nameFrom(ctx, apiModule, gate.hook) },
     ...renderFormResult(ctx, namedArgValue(call, "onResult")),
-  });
+    ...(write ? { write } : {}),
+    ...(nth > 1 ? { nth } : {}),
+    ...(hides
+      ? {
+          given: [...given].map(([name, e]) => ({
+            name,
+            label: humanize(name),
+            value: givenValueExpr(e, t.fields.find((f) => f.name === name)!.type, ctx),
+          })),
+        }
+      : {}),
+  };
+  ctx.formOfs.push(state);
   // An enclosing `Modal` discards this and renders its own authored trigger; a
-  // BARE by-name form keeps it, so the shell-emitted opener/component is
-  // actually reachable.
-  return renderBareOperationFormTrigger(
-    ctx,
-    opLabel?.markup ?? humanize(op.name),
-    operationNameSuffix(op, agg.name),
-    op.name,
-    gate,
-    routeIdExpr(ctx),
-  );
+  // BARE form keeps it, so the shell-emitted opener/component is actually
+  // reachable.
+  return renderBareOperationFormTrigger(ctx, state, gate);
+}
+
+/** The record of a write that names none. */
+const NO_AGGREGATE: WalkerAggregate = {
+  name: "",
+  fields: [],
+  parts: [],
+  contains: [],
+  operations: [],
+  display: false,
+  destroyable: false,
+};
+
+/** A value the call gives for a field, as the field's request type. */
+function givenValueExpr(e: ExprIR, type: TypeIR, ctx: WalkContext): string {
+  const t = type.kind === "optional" ? type.inner : type;
+  if (t.kind === "id") return givenIdExpr(e, ctx);
+  // A bare number given to a money field is a money literal.
+  const money = t.kind === "primitive" && t.name === "money";
+  return money && e.kind === "literal" && (e.lit === "int" || e.lit === "decimal")
+    ? emitExpr({ kind: "literal", lit: "money", value: e.value }, ctx)
+    : emitExpr(e, ctx);
+}
+
+/** What a form of a write no aggregate operation stands behind calls it: the
+ *  write's own name, as a sentence. */
+function routedLabel(ctx: WalkContext, operation: string): { markup: string; expr: string } {
+  const name = sentenceChromeName("operationLabel", operation);
+  return { markup: localizedPageChromeText(ctx, name), expr: localizedPageChromeValue(ctx, name) };
 }
 
 /** The statements an `OperationForm`'s `onResult:` arms run (`ir/plan/form-result.ts`): the
@@ -1192,9 +1452,6 @@ function emitFormOfOperation(
   ctx: WalkContext,
   receiver: ExprIR,
   opName: string,
-  /** The trigger disables on the op's `can_<op>` probe by itself; false for a
-   *  form that names an api write, whose page states `disabled: !can …`. */
-  autoGate = true,
 ): string {
   const instanceName = receiver.kind === "ref" ? receiver.name : undefined;
   const aggName = instanceName ? ctx.paramTypes?.get(instanceName) : undefined;
@@ -1239,128 +1496,15 @@ function emitFormOfOperation(
   const idExpr = ctx.paramNames.has(instanceName)
     ? `${emitExpr(receiver, ctx)}.id`
     : routeIdExpr(ctx);
-  // Op params carry no `optional` flag — adapt for form-helpers
-  // exactly as the workflow-form variant does.
-  // A masked field a merge-patch update guards is left off the form: the
-  // caller may be unable to read it, and sending its key is refused (403);
-  // left out, the stored value stays (`maskedPatchParams`).
-  const fields = [...op.formParams];
-  const fieldsForHelpers = fields.map((f) => ({ ...f, optional: false }));
-  // A `this.<field>` param default can seed `defaultValues` from the loaded
-  // record — but only when the active pack threads a `record` prop into the
-  // op-form component (`seedsOpFormRecord`) AND some default actually reads
-  // `this`.  Inside the component the record is the prop `record`; the trigger
-  // passes the rendered in-scope receiver (e.g. `order`, or `<hook>.data` for a
-  // QueryView data-lambda binding) as that prop.
-  //
-  // The form's spec also prefills every param named and typed like one of the
-  // aggregate's fields from the record (an update form opens on the current
-  // values), so the record is threaded for that too.
-  if (namedArgValue(call, "onResult") && ctx.pack.manifest.name !== "shadcn") {
-    return giveUp(
-      ctx.target,
-      "loom.page-primitive-arg-invalid",
-      `OperationForm: \`onResult:\` renders on the shadcn design pack only`,
-    );
-  }
-  const spec = operationFormSpec(agg, op, ctx.model.formSpecEnv(home));
-  const wantsRecord =
-    ctx.pack.manifest.seedsOpFormRecord === true &&
-    (spec.prefillsFromRecord || fieldsForHelpers.some((f) => defaultUsesThis(f.default)));
-  const seedRecordVar = wantsRecord ? "record" : undefined;
-  const testidNamespace =
-    stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-op-${op.name}`;
-  registerOperationFormChrome(ctx);
-  const prepared = prepareFormFields(
-    ctx,
-    fields,
-    fieldsForHelpers,
-    home,
-    testidNamespace,
-    seedRecordVar,
-    (name) => paramLabelOwner(agg, name),
-    formSeedTs(
-      spec,
-      home,
-      { recordVar: seedRecordVar, instants: takesInstants(ctx) },
-      ctx.model.formSpecEnv(home).payloadFields,
-      blanksEnums(ctx),
-    ),
-    false,
-    wordChoices(op.invariants),
-  );
-  const opLabel = opModelText(ctx, home, agg.name, op.name);
-  const apiModule = `../api/${lowerFirst(agg.name)}`;
-  addImport(ctx, apiModule, `${op.baseName}Request`, `use${op.baseName}`);
-  // The threaded record prop is typed as the aggregate's response type
-  // (`<Agg>Response`).  When the instance is a function-top param (a component
-  // prop) the shell's props-interface channel already imports it — importing it
-  // again would duplicate the binding — so only add the import for a data-lambda
-  // binding (a page's QueryView `data`), whose type the shell does NOT import.
-  let recordType = `${agg.name}Response`;
-  if (wantsRecord && !ctx.paramNames.has(instanceName)) {
-    recordType = nameFrom(ctx, apiModule, recordType);
-  }
-  ctx.collectedTestids.add(testidNamespace);
-  ctx.collectedTestids.add(`${testidNamespace}-form`);
-  ctx.collectedTestids.add(`${testidNamespace}-submit`);
-  // The request schema carries every param, a masked merge-patch key the form
-  // leaves out included, so its money fields decide the generics.
-  const opFormStateType = formStateTypeFor(ctx, apiModule, op.baseName, op.params, home);
-  const gate = autoGate ? opGateFor(ctx, agg, op) : undefined;
-  ctx.formOfs.push({
-    kind: "operation",
-    // Pack chrome the op-module TEMPLATE bakes in — resolved HERE because this
-    // is where a WalkContext exists (the page-shell that renders the template
-    // has only the state + pack).
-    ...opDialogChromeLabels(ctx, op.name),
+  return pushOperationForm(call, ctx, {
     agg,
     op,
     home,
-    formStateType: opFormStateType,
-    fields,
+    fields: op.formParams,
     idExpr,
-    idTargets: prepared.idTargets,
-    useController: prepared.useController,
-    defaultValuesTs: prepared.defaultValuesTs,
-    testidNamespace,
-    fieldHtmls: prepared.fieldHtmls,
-    fieldArrays: prepared.fieldArrays,
-    onSubmitJs: null,
-    // Defaults — the enclosing Modal overrides from its trigger.
-    triggerLabel: opLabel?.markup ?? humanize(op.name),
-    triggerPrimary: true,
-    ...(opLabel ? { opLabel } : {}),
-    // When a this-relative default was seeded, the trigger passes the in-scope
-    // instance as the component's `record` prop — the RENDERED receiver
-    // expression (`order`, or `<hook>.data` for a QueryView data-lambda
-    // binding), not the raw source name.  The lambda-binding form is
-    // non-null-asserted: the QueryView's `data &&` guard proves it present,
-    // but that narrowing doesn't survive into the trigger's onClick closure
-    // (same rationale as the Angular target's `renderQueryDataAccess`).
-    ...(wantsRecord
-      ? {
-          recordVar: ctx.paramNames.has(instanceName)
-            ? emitExpr(receiver, ctx)
-            : `${emitExpr(receiver, ctx)}!`,
-          recordType,
-        }
-      : {}),
-    record: emitExpr(receiver, ctx),
-    gate: gate && { ...gate, hook: nameFrom(ctx, apiModule, gate.hook) },
-    ...renderFormResult(ctx, namedArgValue(call, "onResult")),
+    record: instanceName,
+    autoGate: true,
   });
-  // An enclosing Modal discards this and renders its own authored trigger; a
-  // BARE instance-qualified form keeps it, so the shell-emitted opener + form
-  // component is reachable instead of dead module-scope code.
-  return renderBareOperationFormTrigger(
-    ctx,
-    opLabel?.markup ?? humanize(op.name),
-    operationNameSuffix(op, agg.name),
-    op.name,
-    gate,
-    idExpr,
-  );
 }
 
 /** Whether a param default reads `this` (so it seeds from the loaded record) —
@@ -1601,11 +1745,13 @@ export function emitModal(
   const modal = renderPrimitive(ctx, "primitive-modal", {
     label,
     emphasisPrimary: triggerPrimary,
-    aggregateName:
-      opState?.kind === "operation" ? operationNameSuffix(opState.op, opState.agg.name) : "",
-    opPascal: upperFirst(opName),
-    opCamel: escapeTsIdent(lowerFirst(opName)),
-    idExpr: isReferencePair(ctx) && opState?.kind === "operation" ? opState.idExpr : undefined,
+    ...(opState?.kind === "operation"
+      ? opDialogUse(ctx, opState)
+      : {
+          aggregateName: "",
+          opPascal: upperFirst(opName),
+          opCamel: escapeTsIdent(lowerFirst(opName)),
+        }),
     testidAttr: testidAttr(triggerArg, ctx),
     recordVar,
     // `when`-gated op: the trigger disables on the `can_<op>` probe.  Both

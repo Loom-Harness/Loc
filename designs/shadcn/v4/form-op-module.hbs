@@ -1,4 +1,4 @@
-function {{opPascal}}{{aggregateName}}Dialog({ mutation, id{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof {{mutationHook}}>; id: string{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
+function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if addressed}}, id{{/if}}{{#if givenType}}, given{{/if}}{{#if recordVar}}, record{{/if}}{{#if gated}}, disabled, disabledReason{{/if}} }: { mutation: ReturnType<typeof {{mutationHook}}>{{#if addressed}}; id: string{{/if}}{{#if givenType}}; given: {{{givenType}}}{{/if}}{{#if recordVar}}; record: {{recordType}}{{/if}}{{#if gated}}; disabled: boolean; disabledReason: string{{/if}} }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
 {{#each idTargets}}  const {{this.hookVar}} = {{this.optionsHook}}();
@@ -9,14 +9,14 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation, id{{#if recordVar}}, re
   const { fields: {{this.name}}Fields, append: append{{this.pascal}}, remove: remove{{this.pascal}} } = useFieldArray({ control: form.control, name: "{{this.name}}" });{{/each}}
   const setOpen = (opening: boolean) => {
     if (opening) form.reset({{{defaultValuesTs}}});
-    setDraft(opening ? mutation.begin({ id{{#if versioned}}, rowVersion: record.rowVersion{{/if}} }) : undefined);
+    setDraft(opening ? mutation.begin({{#if addressed}}{ id{{#if versioned}}, rowVersion: record.rowVersion{{/if}} }{{else}}{{#if versioned}}{ rowVersion: record.rowVersion }{{/if}}{{/if}}) : undefined);
   };
   return (
     <Dialog open={draft !== undefined} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="{{#if triggerPrimary}}default{{else}}secondary{{/if}}" {{#if gated}}disabled={disabled} title={disabled ? disabledReason : undefined} {{/if}}data-testid="{{slug}}-op-{{opName}}">{{{triggerLabel}}}</Button>
+        <Button variant="{{#if triggerPrimary}}default{{else}}secondary{{/if}}" {{#if gated}}disabled={disabled} title={disabled ? disabledReason : undefined} {{/if}}data-testid="{{testid}}">{{{triggerLabel}}}</Button>
       </DialogTrigger>
-      <DialogContent data-testid="{{slug}}-op-{{opName}}-form" closeLabel={ {{{closeLabelExpr}}} }>
+      <DialogContent data-testid="{{testid}}-form" closeLabel={ {{{closeLabelExpr}}} }>
         <DialogHeader>
           <DialogTitle>{{{modalTitle}}}</DialogTitle>
         </DialogHeader>
@@ -30,17 +30,20 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation, id{{#if recordVar}}, re
                 setOpen(false);{{/if}}
               } catch (e) {
                 {{#if onResultCatchJs}}{{{onResultCatchJs}}}
-                {{/if}}applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: Object.keys(form.getValues()) });
+                {{/if}}applyServerErrors({ error: e, setError: form.setError, fieldMap: {} as const, fields: {{#if askedFields}}{{{askedFields}}}{{else}}Object.keys(form.getValues()){{/if}} });
               }
-            })}
+            }{{#if givenLabels}}, (errors) => {
+              const message = {{{givenError}}}(errors, {{{givenLabels}}});
+              if (message) form.setError("root.submit", { type: "given", message });
+            }{{/if}})}
           >
             <div className="flex flex-col gap-4">
               {{#if hasParams}}{{#each fieldHtmls}}{{{this}}}
               {{/each}}{{else}}<p className="text-sm text-muted-foreground">{{{chrome "noParameters"}}}</p>
-              {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{errorTestid}}" />
+              {{/if}}<FormFailure error={form.formState.errors.root?.submit} testid="{{testid}}{{errorSuffix}}" />
               <div className="mt-4 flex justify-end gap-2">
                 <Button type="button" variant="outline" onClick={() => setOpen(false)}>{{{cancelLabel}}}</Button>
-                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="{{slug}}-op-{{opName}}-submit">{{{humanOp}}}</Button>
+                <Button type="submit" disabled={mutation.isPending || form.formState.isSubmitting} data-testid="{{testid}}-submit">{{{humanOp}}}</Button>
               </div>
             </div>
           </form>

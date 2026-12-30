@@ -14,7 +14,7 @@ import type { ExprIR, StmtIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js
 import { FORM_OPERAND_KIND, formTarget } from "../util/api-forms.js";
 import { routeReplyPlan } from "../util/routed-handler.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
-import { awaitedWriteOf } from "./awaited-result.js";
+import { routedWriteOf } from "./awaited-result.js";
 import { createRequestFields } from "./create-request.js";
 import { isOrgSwitchCall } from "./org-switch.js";
 import { resolveRoute } from "./route-handler.js";
@@ -123,7 +123,7 @@ function scanPageCalls(
       if (first?.kind !== "call" || first.callKind !== "page-api-op") return;
       const fits =
         e.name === "OperationForm"
-          ? first.pageApiOp.kind === "operation"
+          ? first.pageApiOp.method.toUpperCase() !== "GET"
           : formTarget(e.name, first.pageApiOp) !== undefined;
       if (fits) {
         formOperands.add(first);
@@ -227,7 +227,7 @@ export function callParameters(
 ): readonly CallParameter[] {
   const out: CallParameter[] = [];
   // A written route's slots are its request's, whatever record carries them.
-  const write = op.kind === "route" ? awaitedWriteOf(sys, op) : undefined;
+  const write = op.kind === "route" ? routedWriteOf(sys, op) : undefined;
   if (write) return write.params;
   for (const p of op.params) {
     if (p.name === "body" && p.type.kind === "entity" && p.type.declKind === "aggregate") {
