@@ -1169,6 +1169,11 @@ aggregate Order {
 migration "rename-draft" { Status.Draft -> Pending }
 ```
 
+Where several contexts declare the enum, the step names one of them, and only its
+columns are updated: `Sales.Status.Draft -> Pending`. The bare name is refused
+there (`loom.ambiguous-name`), as it is for the aggregate of a column rename or a
+backfill (`Sales.Order.qty -> quantity`, `Sales.Order.total := 0`).
+
 `ddd migrate add` records one `UPDATE` per column that stores the enum, after
 the generation's structural steps (the old `CHECK` does not admit `Pending`;
 the re-added one does):

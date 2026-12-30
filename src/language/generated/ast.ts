@@ -3277,6 +3277,12 @@ export function isQualifiedName(item: unknown): item is QualifiedName {
     return typeof item === 'string';
 }
 
+export type QualifiedStepOwner = string;
+
+export function isQualifiedStepOwner(item: unknown): item is QualifiedStepOwner {
+    return typeof item === 'string';
+}
+
 export interface QueryHandler extends langium.AstNode {
     readonly $container: BoundedContext;
     readonly $type: 'QueryHandler';

@@ -101,6 +101,7 @@ import {
   checkMatcherArgTypes,
   checkMatcherArity,
   checkMatchesCalls,
+  checkMigrationOwnerNames,
   checkMigrations,
   checkModelText,
   checkNullableReceivers,
@@ -584,6 +585,7 @@ export class DddValidator {
     // Row 510: a declaration of another context is named `Context.Name`.
     guard("claim-type-names", model, () => checkClaimTypeNames(model, accept));
     guard("ui-id-names", model, () => checkUiIdNames(model, accept));
+    guard("migration-owner-names", model, () => checkMigrationOwnerNames(model, accept));
     guard("exists-names", model, () => checkExistsNames(model, accept));
     guard("foreign-names", model, () => checkForeignNames(model, accept));
     guard("ui-foreign-types", model, () => checkUiForeignTypes(model, accept));
