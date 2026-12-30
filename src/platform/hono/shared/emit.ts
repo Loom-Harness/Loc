@@ -1826,8 +1826,8 @@ export function generateTypeScriptForContexts(
   if (usesSendFaults(system.sys)) {
     for (const [key, entry] of sentRecords) sentRecords.set(key, { ...entry, fault: key });
   }
-  // `http/workflows.ts` also carries the outbox machinery, so a deployable
-  // with an outbox tier and no workflow still emits it.
+  // `host/workflows.ts` also carries the dispatcher of the events a deployable
+  // records, so one with an outbox tier and no workflow may still need it.
   if (merged.workflows.length > 0 || chPlan.hasOutbox) {
     // Fragments are only collected when a recorder is actually threaded in — a
     // no-sourcemap run pays no per-statement bookkeeping cost.
@@ -1847,7 +1847,8 @@ export function generateTypeScriptForContexts(
       (wf) => databaseOfContext(owningContextOf((c) => c.workflows, wf.name)),
       new Set(workflowNotices(merged, system.sys).map((w) => w.name)),
     );
-    out.set(NODE_FILES.workflows, workflowFiles.host);
+    // An app that only folds events off a broker dispatches nothing itself.
+    if (workflowFiles.host !== "") out.set(NODE_FILES.workflows, workflowFiles.host);
     for (const bodies of workflowFiles.bodies) {
       const path = contextFiles(bodies.context).workflow(bodies.workflow);
       out.set(path, workflowBodiesFile(bodies));
