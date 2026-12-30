@@ -61,8 +61,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Contract"
           },
@@ -89,8 +87,6 @@
             "id": "<volatile:key>",
             "kind": "read",
             "operatingTenant": null,
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Contract"
           }

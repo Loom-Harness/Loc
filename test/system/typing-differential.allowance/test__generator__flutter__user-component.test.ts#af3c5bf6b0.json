@@ -1,0 +1,4 @@
+{
+  "test/generator/flutter/user-component.test.ts#af3c5bf6b0 :: nobody-knows": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"},
+  "test/generator/flutter/user-component.test.ts#af3c5bf6b0 :: unknown{unresolved-name}": {"n": 1, "why": "re-keyed after the window-1A merge (repository declaration removed)"}
+}

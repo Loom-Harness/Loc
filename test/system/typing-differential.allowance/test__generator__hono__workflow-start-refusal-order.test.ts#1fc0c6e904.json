@@ -1,0 +1,3 @@
+{
+  "test/generator/hono/workflow-start-refusal-order.test.ts#1fc0c6e904 :: ir-differs": {"n": 1, "why": "calls that answer nothing, such as a `send` of a create with no result: the IR, which has no type for \"no value\", carries its string placeholder"}
+}

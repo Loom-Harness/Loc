@@ -1,4 +1,0 @@
-{
-  "test/system/diagnostic-firing-census.test.ts#eb9ac3cb80 :: nobody-knows": {"n": 1, "why": "the firing fixture of loom.member-unresolved: a member no projection row has, which the pass cannot see and the backstop refuses"},
-  "test/system/diagnostic-firing-census.test.ts#eb9ac3cb80 :: unknown{unresolved-member}": {"n": 1, "why": "the firing fixture of loom.member-unresolved: a member no projection row has, which the pass cannot see and the backstop refuses"}
-}

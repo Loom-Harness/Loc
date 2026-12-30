@@ -1647,8 +1647,6 @@
             "id": "<volatile:key>",
             "kind": "change",
             "operatingTenant": "<uuid>",
-            "subjectId": null,
-            "subjectType": null,
             "targetId": "<volatile:key>",
             "targetType": "Member"
           }
