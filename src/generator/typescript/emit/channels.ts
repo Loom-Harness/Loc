@@ -89,13 +89,17 @@ function consumeLines(o: {
 }): string[] {
   const delivered = o.streams ? "delivered" : "event";
   const run = o.queues
-    ? `async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(${delivered});${
+    ? `async () => {\n          if (!(await queue?.(event, envelope${o.carriesOrigin ? ", origin" : ""}))) await dispatcher.dispatch(${delivered});${
         o.streamsQueued
           ? `\n          else if (${o.hasFanOut ? "!b.fanOut" : "true"}) ${ref(tsNamed(NODE_MODULES.realtime, "publishRealtime"))}(event);`
           : ""
       }\n        }`
     : `() => dispatcher.dispatch(${delivered})`;
-  if (o.carriesOrigin) return [`        await ${T.runAsEventOrigin}(originOf(envelope), ${run});`];
+  if (o.carriesOrigin)
+    return [
+      "        const origin = originOf(envelope);",
+      `        await ${T.runAsEventOrigin}(origin, ${run});`,
+    ];
   return o.queues
     ? [`        await (${run})();`]
     : [`        await dispatcher.dispatch(${delivered});`];
@@ -1380,12 +1384,14 @@ export function renderChannelsModule(
         ? "  /** Writes the listener rows of a durably carried event; false when it has none. */"
         : null,
       queues
-        ? "  queue?: (event: DomainEvent, envelope: EventEnvelope) => Promise<boolean>,"
+        ? `  queue?: (event: DomainEvent, envelope: EventEnvelope${carriesOrigin ? ", origin: unknown" : ""}) => Promise<boolean>,`
         : null,
       keepsUnknown
         ? "  /** Keeps an envelope whose type this version does not carry on the channel `address`. */"
         : null,
-      keepsUnknown ? "  keep?: (address: string, envelope: EventEnvelope) => Promise<void>," : null,
+      keepsUnknown
+        ? `  keep?: (address: string, envelope: EventEnvelope${carriesOrigin ? ", origin: unknown" : ""}) => Promise<void>,`
+        : null,
       "): Promise<() => Promise<void>> {",
       "  const unsubs: Array<() => void> = [];",
       "  for (const b of CHANNEL_BINDINGS) {",
@@ -1414,7 +1420,7 @@ export function renderChannelsModule(
               ? [
                   '            if (!keep) throw new Error("this version does not carry the event type on the channel");',
                   carriesOrigin
-                    ? `            await ${T.runAsEventOrigin}(originOf(envelope), () => keep(b.address, envelope));`
+                    ? "            await keep(b.address, envelope, originOf(envelope));"
                     : "            await keep(b.address, envelope);",
                   "            const type = envelope.type.slice(0, 200);",
                   "            const unknown = `${b.address} ${type}`;",

@@ -114,7 +114,7 @@ async function run(mod, next) {
       }
       return value;
     };
-    const publish = (id, order, source = "/foreigndeadletter/Orders", type = "Orders.OrderPlaced", data = { order, note: "n", margin: 7 }) =>
+    const publish = (id, order, source = "/foreigndeadletter/Orders", type = "Orders.OrderPlaced", data = { order, note: "n", margin: 7 }, attributes = {}) =>
       booted.broker.publish(ADDRESS, {
         specversion: "1.0",
         id,
@@ -123,6 +123,7 @@ async function run(mod, next) {
         time: new Date().toISOString(),
         datacontenttype: "application/json",
         channel: ADDRESS,
+        ...attributes,
         data,
       });
     const letters = (who) => call("GET", "/api/dead_letters/billing", undefined, who);
@@ -209,13 +210,22 @@ async function run(mod, next) {
       given.length === 2 && given.every((l) => J(l.payload) === J({ type: l.type }) && l.error === `this version of the app does not know ${l.type} on the channel it came from; deploy the newer version, or discard the letter`),
       given,
     );
-    await publish(randomUUID(), late, undefined, "Orders.OrderCancelled");
+    const lateId = randomUUID();
+    const causesOfLate = async () =>
+      (await booted.q(`select kind, payload from billing.__outbox where message_id = '${lateId}' order by position`)).map((r) => [r.kind, r.payload.__origin?.causedBy]);
+    await publish(lateId, late, undefined, "Orders.OrderCancelled", { order: late, note: "n", margin: 7 }, { causedby: "ann" });
     await until(async () => (await unknown()).length === 3);
+    check("version: a waiting event keeps who caused it", J(await causesOfLate()) === J([["received", "ann"]]), await causesOfLate());
 
     await booted.stop();
     booted = await (await next()).boot(booted);
     await until(async () => (await invoicesOf(late)) > 0);
     check("version: the next version applies one that waited", (await invoicesOf(late)) === 1, await unknown());
+    check(
+      "version: and its listeners run for whoever caused it",
+      (await causesOfLate()).filter(([kind]) => kind !== "received").length > 0 && (await causesOfLate()).every(([, by]) => by === "ann"),
+      await causesOfLate(),
+    );
     const letter = (await letters()).items.find((l) => l.type === "Orders.OrderCancelled");
     await call("POST", `/api/dead_letters/billing/${letter.id}/retry`);
     await until(async () => (await invoicesOf(cancelled)) > 0);

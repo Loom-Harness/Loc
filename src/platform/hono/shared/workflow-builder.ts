@@ -822,7 +822,7 @@ function emitDispatcherFactory(
    *  relayed delivery does: audit and history rows it writes name the system
    *  principal `causedBy` the caller, never the caller.  The dispatching
    *  frame of an event raised in another tenant is the tenant it was raised in
-   *  (`runAsRaised` at the dispatch site), so the reactor runs there, with
+   *  (`platform/delivery.ts`), so the reactor runs there, with
    *  no user. */
   systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent

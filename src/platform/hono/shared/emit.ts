@@ -3362,6 +3362,7 @@ export function generateTypeScriptForContexts(
     // carries (the relay publishes it).  Persistence-neutral.
     outboxRelay: chPlan.hasOutbox,
     queuesConsumed: chPlan.queuedFromBroker.size > 0,
+    carriesOrigin: authRequired,
     keepsReceived: received.length > 0,
     // The consumer inbox's retention purge, wherever a consumer claims.
     inboxPurge,
@@ -4019,6 +4020,8 @@ interface ProjectEntryConfig {
   readonly hasChannels: boolean;
   /** The broker consumer writes listener rows (`queueConsumedDelivery`). */
   readonly queuesConsumed: boolean;
+  /** A sign-in: an envelope names the origin of its event. */
+  readonly carriesOrigin: boolean;
   /** It keeps an envelope of a type this version does not carry (`keepEnvelope`). */
   readonly keepsReceived: boolean;
   /** The replicas pass completion notices over this binding (`noticeBackplane`). */
@@ -4081,6 +4084,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
     hasChannels,
     hasChannelConsumers,
     queuesConsumed,
+    carriesOrigin,
     keepsReceived,
     noticeBackplane: backplane,
     timerTicksOverBroker,
@@ -4299,11 +4303,11 @@ ${
       // broker on an ephemeral channel and never redelivered.
       `const stopChannelConsumers = await ${T.startChannelConsumers}(channelTransports, ${consumerEventsVar}${
         queuesConsumed
-          ? `, (event, envelope) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, envelope)`
+          ? `, (event, envelope${carriesOrigin ? ", origin" : ""}) => ${ref(tsNamed(NODE_MODULES.outbox, "queueConsumedDelivery"))}(db, event, envelope, ${carriesOrigin ? "origin" : "null"})`
           : ""
       }${
         keepsReceived
-          ? `, (address, envelope) => ${ref(tsNamed(NODE_MODULES.outbox, "keepEnvelope"))}(db, address, envelope)`
+          ? `, (address, envelope${carriesOrigin ? ", origin" : ""}) => ${ref(tsNamed(NODE_MODULES.outbox, "keepEnvelope"))}(db, address, envelope${carriesOrigin ? ", origin" : ""})`
           : ""
       });\n`
     : ""

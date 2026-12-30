@@ -282,7 +282,7 @@ export function renderCallers(plan: CallersPlan): string {
     "  const here = origin?.tenant ?? null;",
     '  const into = rowTenant == null || rowTenant === "" ? here : String(rowTenant);',
     "  if (into !== null && into !== here) origin = delivered(origin, here, into);",
-    "  return events.map((event) => ({ event, origin, ...(on ? { on } : {}) }));",
+    `  return events.map((event) => ({ event, origin${plan.crossTenant ? `: ${middleware("raisedOrigin")}(event, origin)` : ""}, ...(on ? { on } : {}) }));`,
     "}",
     "",
     "/** `events` every tenant shares: their reactions run in no tenant. */",
