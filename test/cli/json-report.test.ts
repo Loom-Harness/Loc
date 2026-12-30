@@ -38,18 +38,15 @@ function parseReport(stdout: string): ValidateReport {
 }
 
 describe("ddd parse --json", () => {
-  it("a model without errors reports ok with a populated outline", () => {
+  it("a clean model reports ok with a populated outline", () => {
     const { stdout, status } = runCli(["parse", goodModel, "--json"]);
     expect(status).toBe(0);
     const report = parseReport(stdout);
 
     expect(report.ok).toBe(true);
     expect(report.summary.errors).toBe(0);
-    // One warning and no more, an advisory included: the example's `OrderStatus` lists
-    // two values its operations never reach.
-    expect(report.diagnostics.map((d) => [d.code, d.severity, d.advisory ?? false])).toEqual([
-      ["loom.enum-value-never-set", "warning", false],
-    ]);
+    // Clean means clean: no error, no warning and no advisory.
+    expect(report.diagnostics.map((d) => [d.code, d.severity, d.advisory ?? false])).toEqual([]);
     expect(report.loomVersion).toMatch(/^\d+\.\d+\.\d+$/);
 
     const sales = report.outline.contexts.find((c) => c.name === "Sales");

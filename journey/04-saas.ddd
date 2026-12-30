@@ -101,6 +101,11 @@ system Todo {
         derived display: string = title
         derived active: bool = status != Done
 
+        operation start() {
+          precondition status == Open
+          status := InProgress
+        }
+
         operation complete() requires currentUser.role == admin
                 or currentUser.permissions.contains(permissions.tasksComplete) {
           precondition status != Done
