@@ -1,0 +1,70 @@
+// A frontend over two contexts that each declare a `Kind`, a `Total` and a
+// `Placed`.  The generated React app holds both of each: a form, a list and a page
+// state use the one their page is about, and each live event shows its own notice.
+// `shared-names-ui.mjs` drives the built app.
+system SharedNamesUi {
+  subdomain Trade {
+    context Billing has handlers {
+      published enum Kind { draft, paid }
+      published valueObject Total { cents: int  currency: string }
+      published event Placed { bill: Bill id, kind: Kind }
+      aggregate Bill has crud, is optimisticallyConcurrent {
+        code: string
+        kind: Kind
+        total: Total
+        operation place() { emit Placed { bill: id, kind: kind } }
+      }
+      channel Live { carries: Placed  delivery: broadcast  retention: ephemeral }
+    }
+    context Sales has handlers {
+      published enum Kind { quote, offer }
+      published valueObject Total { net: int }
+      published event Placed { deal: Deal id, kind: Kind }
+      aggregate Deal has crud, is optimisticallyConcurrent {
+        title: string
+        kind: Kind
+        total: Total
+        billKind: Billing.Kind
+        operation place() { emit Placed { deal: id, kind: kind } }
+        operation answer(sum: Billing.Total): Total or string {
+          return match { sum.cents > 0 => Total { net: sum.cents }, else => "nothing" }
+        }
+      }
+      channel Live { carries: Placed  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  api TradeApi has routes(of: Trade)
+  storage pg { type: postgres }
+  resource billing { for: Billing, kind: state, use: pg }
+  resource sales { for: Sales, kind: state, use: pg }
+  ui Web has pages(of: [TradeApi]) {
+    framework: react
+    on Billing.Placed(e) { toast("a bill was placed") }
+    on Sales.Placed(e) { toast("a deal was placed") }
+    page Kinds(id: Sales.Deal id) {
+      route: "/kinds/:id"
+      state {
+        mine: Sales.Kind = offer
+        theirs: Billing.Kind = paid
+        sum: Billing.Total = Billing.Total { cents: 8, currency: "EUR" }
+        said: string = ""
+      }
+      action ask() {
+        match await TradeApi.answerDeal(id: id, sum: sum) {
+          Sales.Total t => { said := `net {t.net}` }
+          string s => { said := s }
+        }
+      }
+      body: Stack {
+        EnumBadge { mine, testid: "mine" },
+        EnumBadge { theirs, testid: "theirs" },
+        Text { `{sum.cents} {sum.currency}`, testid: "sum" },
+        Button { "Ask", onClick: ask, testid: "ask" },
+        Text { said, testid: "said" }
+      }
+    }
+  }
+  deployable api { platform: node contexts: [Billing, Sales] dataSources: [billing, sales] serves: TradeApi port: 3000 }
+  deployable web { platform: web targets: api ui: Web { TradeApi: api } design: shadcn port: 3001 }
+}
+language Domain { term Bill { plural: Bills } term Deal { plural: Deals } }

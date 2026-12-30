@@ -26,6 +26,7 @@ import {
   scaffoldedQueryRoutes,
   withoutScaffoldedQueryReads,
 } from "../ir/plan/query-projection-reads.js";
+import { withSharedNames } from "../ir/plan/shared-names.js";
 import type {
   ApiIR,
   BoundedContextIR,
@@ -48,17 +49,23 @@ export function tenancyViewFor(sys: EnrichedDeclaredSystemIR, d: DeployableIR): 
   return isFrozen(d) ? frozenTenantView(view) : view;
 }
 
-/** A tenancy's view of the system as `d` renders it: a live target reads the
- *  authorization predicates with the absent-claim rule written into them, and
+const rendersFrozen = (sys: EnrichedSystemIR, d: DeployableIR): boolean =>
+  isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
+
+/** `sys` as `tenancyViewFor` gives it, each declaration by the name `d`'s code and
+ *  wire contract give it (`src/ir/plan/shared-names.ts`).  A frozen target holds
+ *  no two of a name: `loom.target-frozen-unsupported` refuses the model. */
+export function namedView(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = tenancyViewFor(sys, d);
+  return rendersFrozen(view, d) ? view : withSharedNames(view, d);
+}
+
+/** The system as `d` renders it: a live target reads
+ *  the authorization predicates with the absent-claim rule written into them, and
  *  the implicit conversions between `int`, `long` and `decimal` written out. */
-export function viewForEmission(
-  declared: EnrichedDeclaredSystemIR,
-  d: DeployableIR,
-): EnrichedSystemIR {
-  const sys = tenancyViewFor(declared, d);
-  const frozen =
-    isFrozen(d) || mountedUis(sys, d).some(({ fw }) => frozenUiTarget(fw, d) !== undefined);
-  return frozen ? sys : withLongWidenings(claimAwareView(sys));
+export function viewForEmission(sys: EnrichedDeclaredSystemIR, d: DeployableIR): EnrichedSystemIR {
+  const view = namedView(sys, d);
+  return rendersFrozen(view, d) ? view : withLongWidenings(claimAwareView(view));
 }
 
 /** `ctx` as deployable `d` emits it, `apis` being the system's apis. */

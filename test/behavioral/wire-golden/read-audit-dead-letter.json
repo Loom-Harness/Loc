@@ -54,9 +54,9 @@
       "body": {
         "parked": [
           {
-            "destination": "Wards/create/Bell.Rung",
+            "destination": "Wards/create/Bell.Wards.Rung",
             "error": "send Wards.Answer failed by the test (fail send)",
-            "type": "Rung"
+            "type": "Wards.Rung"
           }
         ],
         "settled": true
@@ -153,7 +153,7 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Wards/create/Bell.Rung",
+            "destination": "Wards/create/Bell.Wards.Rung",
             "error": "send Wards.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
@@ -162,10 +162,10 @@
               "patient": "<uuid>",
               "relative": null,
               "text": null,
-              "type": "Rung",
+              "type": "Wards.Rung",
               "volume": 1
             },
-            "type": "Rung"
+            "type": "Wards.Rung"
           }
         ],
         "page": 1,
@@ -191,7 +191,7 @@
           {
             "attempts": 5,
             "deadAt": "<timestamp>",
-            "destination": "Wards/create/Bell.Rung",
+            "destination": "Wards/create/Bell.Wards.Rung",
             "error": "send Wards.Answer failed by the test (fail send)",
             "id": "<volatile:key>",
             "occurredAt": "<timestamp>",
@@ -203,10 +203,10 @@
               "patient": "<uuid>",
               "relative": null,
               "text": "fever",
-              "type": "Rung",
+              "type": "Wards.Rung",
               "volume": 1
             },
-            "type": "Rung"
+            "type": "Wards.Rung"
           }
         ],
         "page": 1,
@@ -286,7 +286,7 @@
       "body": {
         "attempts": 5,
         "deadAt": "<timestamp>",
-        "destination": "Wards/create/Bell.Rung",
+        "destination": "Wards/create/Bell.Wards.Rung",
         "error": "send Wards.Answer failed by the test (fail send)",
         "id": "<volatile:key>",
         "occurredAt": "<timestamp>",
@@ -298,10 +298,10 @@
           "patient": "<uuid>",
           "relative": null,
           "text": "fever",
-          "type": "Rung",
+          "type": "Wards.Rung",
           "volume": 1
         },
-        "type": "Rung"
+        "type": "Wards.Rung"
       }
     },
     {

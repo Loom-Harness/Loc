@@ -31,7 +31,7 @@ import type {
 import { emissionSink } from "../util/emission-sink.js";
 import { inLanguageOf } from "../util/naming.js";
 import { serviceSlug } from "../util/service-slug.js";
-import { contextForEmission, systemForEmission, tenancyViewFor } from "./deployable-view.js";
+import { contextForEmission, namedView, systemForEmission } from "./deployable-view.js";
 import { renderSystemOpenApi } from "./openapi.js";
 
 /** Where a deployable's briefs live. */
@@ -115,7 +115,7 @@ function systemBriefsIn(
     const text = documents.get(slug);
     if (text === undefined) continue;
     const want = new Set(d.contextNames);
-    const view = tenancyViewFor(sys, d);
+    const view = namedView(sys, d);
     const contexts = view.subdomains
       .flatMap((m) => m.contexts)
       .filter((c) => want.has(c.name))

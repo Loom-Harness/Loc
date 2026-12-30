@@ -17,6 +17,7 @@
 
 import type { BoundedContextIR, TypeIR, UserIR, WorkflowIR } from "../types/loom-ir.js";
 import { loweredProjection } from "../types/lowered.js";
+import { idTypeName } from "./view-names.js";
 
 /** Every `TypeIR` position in a workflow that can name a foreign aggregate id:
  *  persisted correlation/saga STATE, plus the STARTER PARAMS a command or
@@ -126,7 +127,7 @@ export function foreignIdBrandNames(
       sources
         .map(unwrapIdType)
         .filter((t): t is Extract<TypeIR, { kind: "id" }> => t?.kind === "id")
-        .map((t) => t.targetName)
+        .map(idTypeName)
         .filter((n) => !hostedIdNames.has(n)),
     ),
   ];

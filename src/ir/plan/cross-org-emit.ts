@@ -40,13 +40,15 @@ import type {
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { tenantFieldName } from "../util/tenant-field.js";
+import { declaredEvent } from "../util/view-names.js";
 import { walkStmtsDeep, walkWorkflowStmtChildren } from "../util/walk.js";
 
 type EmitStmt = Extract<WorkflowStmtIR, { kind: "emit" }>;
 /** An operation-body `emit`. */
 export type DomainEmit = Extract<StmtIR, { kind: "emit" }>;
 
-/** The events the `partnership using P` binding raises about its own rows. */
+/** The events the `partnership using P` binding raises about its own rows, by
+ *  their declared names: no other context may declare one of them. */
 export function linkEvents(sys: Pick<SystemIR, "tenancy">): ReadonlySet<string> {
   const host = sys.tenancy?.bindings?.partnership;
   if (!host) return new Set();
@@ -65,7 +67,7 @@ export function crossOrgEmits(
   const out = new Set<EmitStmt>();
   const exempt = linkEvents(sys);
   const visit = (s: WorkflowStmtIR, inside: boolean): void => {
-    if (s.kind === "emit" && inside && !exempt.has(s.eventName)) out.add(s);
+    if (s.kind === "emit" && inside && !exempt.has(declaredEvent(s.eventName))) out.add(s);
     const nested = inside || s.kind === "with-tenant";
     walkWorkflowStmtChildren(s, { workflowStmt: (c) => visit(c, nested) });
   };
@@ -85,7 +87,8 @@ export function operationCrossOrgEmits(
   const exempt = linkEvents(sys);
   for (const root of stmts) {
     walkStmtsDeep(root, (s) => {
-      if (s.kind === "emit" && s.inOrg !== undefined && !exempt.has(s.eventName)) out.add(s);
+      if (s.kind === "emit" && s.inOrg !== undefined && !exempt.has(declaredEvent(s.eventName)))
+        out.add(s);
     });
   }
   return out;

@@ -58,9 +58,9 @@ const DOMAIN_READ = "a domain read never ships to a frontend";
 
 export const typeRule: Rule = union<TypeIR>("TypeIR", {
   primitive: { name: keep, max: keep, precision: keep, scale: keep },
-  id: { targetName: keep, context: keep, unchecked: keep },
-  enum: { name: keep, context: keep },
-  valueobject: { name: keep, context: keep },
+  id: { targetName: keep, context: keep, typeName: drop, unchecked: keep },
+  enum: { name: keep, context: keep, declaredAs: keep },
+  valueobject: { name: keep, context: keep, declaredAs: keep },
   entity: { name: keep, context: keep, declKind: keep, createAnswer: keep },
   array: { element: lazy(() => typeRule) },
   optional: { inner: lazy(() => typeRule) },
@@ -166,6 +166,7 @@ export const exprRule: Rule = union<ExprIR>("ExprIR", {
     argNames: keep,
     awaited: keep,
     style,
+    context: drop,
     moneyZero: drop,
     withCopy: drop,
     stdlibSnapshot: drop,

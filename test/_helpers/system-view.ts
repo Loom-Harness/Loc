@@ -1,3 +1,4 @@
+import { withSharedNames } from "../../src/ir/plan/shared-names.js";
 import type {
   DeclaredSystemIR,
   EnrichedDeclaredSystemIR,
@@ -32,3 +33,10 @@ export function systemsOf(loom: { systems: DeclaredSystemIR[] }): SystemIR[] {
     })),
   );
 }
+
+/** The system as its deployables name it: once, or once for each deployable that
+ *  gives two declarations of one name different names (`shared-names.ts`). */
+export const namedViewsOf = <S extends SystemIR>(sys: S): S[] =>
+  sys.deployables.length === 0
+    ? [sys]
+    : [...new Set(sys.deployables.map((d) => withSharedNames(sys, d)))];

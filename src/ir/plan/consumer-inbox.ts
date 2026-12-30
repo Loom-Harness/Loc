@@ -63,7 +63,9 @@ export type InboxConsumerKind = "fold" | "create" | "on";
  *  declare two `on` handlers for an event; a projection and a workflow's
  *  `create` starters may not).  Unique for every handler that can receive the
  *  same event id, and the same on every deployable that hosts the handler, so
- *  deployables sharing a database apply an event once between them. */
+ *  deployables sharing a database apply an event once between them.  A live
+ *  target's `event` is the name it is stored by (`storedEventNames`), which no other
+ *  declaration changes. */
 export function inboxConsumerKey(
   context: string,
   kind: InboxConsumerKind,
@@ -118,6 +120,8 @@ export function workflowConsumerKey(
   ctx: BoundedContextIR,
   sub: EventSubscriptionIR,
   subs: readonly EventSubscriptionIR[],
+  /** What the event is called in the key. */
+  event = sub.event,
 ): string {
   const kind: InboxConsumerKind = sub.trigger === "create" ? "create" : "on";
   const same = subs.filter(
@@ -139,7 +143,7 @@ export function workflowConsumerKey(
     declaringContext(sys, kind, sub.workflow, ctx),
     kind,
     sub.workflow,
-    sub.event,
+    event,
     ordinal,
   );
 }

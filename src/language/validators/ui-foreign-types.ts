@@ -3,7 +3,8 @@
 //
 //   - a bare name two contexts declare does not say which is meant (`loom.ambiguous-ui-type`; for
 //     a builder `checkBuilderCallType` says it);
-//   - two of one name in one ui are one name in the generated app (`loom.foreign-name-clash`);
+//   - two of one name in one ui are one name in the generated app (`loom.foreign-name-clash`),
+//     except enums and value objects, which the backend tells apart (`isRenamed`);
 //   - a type of a context no backend of the ui hosts has no declaration there
 //     (`loom.ui-type-not-served`).
 //
@@ -18,18 +19,27 @@ import {
   isAggregate,
   isBoundedContext,
   isBuilderCall,
+  isCallSuffix,
+  isComponent,
   isEntityPart,
   isEnumDecl,
+  isFunctionDecl,
   isNamedType,
+  isNameRef,
   isPayloadDecl,
+  isPostfixChain,
   isProjection,
   isUi,
+  isUiFunction,
   isValueObject,
   type Model,
+  type PostfixChain,
   type Ui,
+  type ValueObject,
 } from "../generated/ast.js";
 import { uiHosts } from "../ui-hosts.js";
 import { contextValueObjects, inFrontendDecl } from "../ui-value-object.js";
+import { isRenamed } from "./foreign-names.js";
 import { modelContents } from "./model-contents.js";
 
 const isUiType = (n: AstNode): n is AstNode & { name: string } =>
@@ -47,11 +57,13 @@ const homeOf = (n: AstNode): BoundedContext | undefined =>
 const backendOf = (d: Deployable): Deployable => d.targets?.ref ?? d;
 
 export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): void {
+  for (const node of modelContents(model))
+    if (isPostfixChain(node)) checkBareConstruction(node, model, accept);
   const uses = modelContents(model).flatMap((node) => {
     const use = node.$cstNode && inFrontendDecl(node) ? typeUse(node) : undefined;
     return use ? [use] : [];
   });
-  const clashes = new Map<Ui, Map<string, BoundedContext>>();
+  const clashes = new Map<Ui, Map<string, { context: BoundedContext; renamed: boolean }>>();
   let named: Map<string, Set<string>> | undefined;
   for (const { node, property, target, bare } of uses) {
     const home = homeOf(target);
@@ -95,20 +107,52 @@ export function checkUiForeignTypes(model: Model, accept: ValidationAcceptor): v
       continue;
     }
     if (!ui) continue;
-    const held = clashes.get(ui) ?? new Map<string, BoundedContext>();
+    const held = clashes.get(ui) ?? new Map();
     clashes.set(ui, held);
-    const first = held.get(name) ?? home;
+    const first = held.get(name) ?? { context: home, renamed: isRenamed(target) };
     held.set(name, first);
-    if (first.name !== context)
+    if (first.context.name !== context && !(first.renamed && isRenamed(target)))
       report(
         "loom.foreign-name-clash",
         diagMessage("loom.foreign-name-clash#ui-types", {
           name,
           ui: ui.name,
-          first: first.name,
+          first: first.context.name,
           context,
         }),
       );
+  }
+}
+
+/** `Price(9, "EUR")` in a page constructs a value object by its bare name.  Where
+ *  the backend of a ui hosts two of the name, that does not say which. */
+function checkBareConstruction(call: PostfixChain, model: Model, accept: ValidationAcceptor): void {
+  const ui = AstUtils.getContainerOfType(call, isUi);
+  if (!ui || !isNameRef(call.head) || !isCallSuffix(call.suffixes[0])) return;
+  const { name } = call.head;
+  // What the page may call by that name before a value object.
+  const nearer = projectNodes(model).some(
+    (n) =>
+      (isComponent(n) || isUiFunction(n) || isFunctionDecl(n)) && n.name === name && !homeOf(n),
+  );
+  if (nearer) return;
+  const homes = projectNodes(model)
+    .filter((n): n is ValueObject => isValueObject(n) && n.name === name)
+    .toArray()
+    .flatMap((v) => homeOf(v)?.name ?? []);
+  for (const d of uiHosts(ui)) {
+    const hosted = homes.filter((h) => backendOf(d).contextRefs.some((c) => c.$refText === h));
+    if (hosted.length < 2) continue;
+    accept(
+      "error",
+      diagMessage("loom.ambiguous-value-object", {
+        name,
+        contexts: hosted.map((c) => `'${c}'`).join(", "),
+        spellings: hosted.map((c) => `\`${c}.${name} { … }\``).join(" or "),
+      }),
+      { node: call.head, code: "loom.ambiguous-value-object" },
+    );
+    return;
   }
 }
 

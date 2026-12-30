@@ -1,4 +1,5 @@
 import { fansOutToReplicas } from "../../../ir/plan/channel-plan.js";
+import { declaredEvent, eventAsKey, eventIdent } from "../../../ir/util/view-names.js";
 import { ref } from "../../_imports/symbol.js";
 
 // Generated `http/channels.ts` — the broker transport module (M-T4.4
@@ -195,6 +196,8 @@ export function renderChannelsModule(
     )
     .filter(([, queues]) => queues.length > 0);
   const carried = carriedEvents.filter((e) => routed.has(e.name));
+  // Some carried event is told from a namesake by its context, as on the wire.
+  const qualified = carried.some((e) => declaredEvent(e.name) !== e.name);
   const unheard = [
     ...new Set(unique.flatMap((b) => (b.namesakes ?? []).map((e) => eventKey(b.contextName, e)))),
   ].sort();
@@ -983,11 +986,15 @@ export function renderChannelsModule(
       "// tee; durable (`work`) events pass through to the outbox and publish on",
       "// relay drain (design §5).",
       "export const CHANNEL_ROUTING: Record<string, string> = {",
-      ...[...ephemeralRouting.entries()].map(([ev, addr]) => `  ${ev}: ${JSON.stringify(addr)},`),
+      ...[...ephemeralRouting.entries()].map(
+        ([ev, addr]) => `  ${eventAsKey(ev)}: ${JSON.stringify(addr)},`,
+      ),
       "};",
       "",
       "export const DURABLE_CHANNEL_ROUTING: Record<string, string> = {",
-      ...[...durableRouting.entries()].map(([ev, addr]) => `  ${ev}: ${JSON.stringify(addr)},`),
+      ...[...durableRouting.entries()].map(
+        ([ev, addr]) => `  ${eventAsKey(ev)}: ${JSON.stringify(addr)},`,
+      ),
       "};",
       "",
       ...(carriesOrigin
@@ -1070,7 +1077,9 @@ export function renderChannelsModule(
       "    // Relay-published events reuse their outbox row id — the stable",
       "    // consumer-side idempotency key across broker redeliveries.",
       `    id: ${DELIVERY_ENVELOPE.eventIdKey} ?? \`\${Date.now().toString(36)}-\${process.pid.toString(36)}-\${counter.toString(36)}\`,`,
-      "    type: `${context}.${type}`,",
+      qualified
+        ? '    type: type.includes(".") ? type : `${context}.${type}`,'
+        : "    type: `${context}.${type}`,",
       `    source: \`${topo.sourcePrefix}/\${context}\`,`,
       `    time: ${tsEnvelopeInstant("new Date()")},`,
       '    datacontenttype: "application/json",',
@@ -1256,7 +1265,7 @@ export function renderChannelsModule(
       `  ((data: Record<string, unknown>, eventId: string) => ${consumedType}<${TT.DomainEvent}>) | undefined`,
       "> = {",
       ...carried.flatMap((ev) => [
-        `  ${ev.name}: (data, eventId): ${consumedType}<${refType(tsNamed(barrel("events"), ev.name))}> => ({`,
+        `  ${eventAsKey(ev.name)}: (data, eventId): ${consumedType}<${refType(tsNamed(barrel("events"), eventIdent(ev.name)))}> => ({`,
         `    type: ${JSON.stringify(ev.name)},`,
         ...ev.fields.map((f) => `    ${f.name}: ${decodeField("data", f, TS_WIRE_DECODE, vos)},`),
         `    ${DELIVERY_ENVELOPE.eventIdKey}: eventId,`,
@@ -1299,7 +1308,9 @@ export function renderChannelsModule(
       "  envelope: EventEnvelope,",
       `): ${consumedType}<${TT.DomainEvent}> | null {`,
       "  const type = CHANNEL_CARRIES[b.address]?.find(",
-      "    (name) => envelope.type === `${b.context}.${name}` || envelope.type === name,",
+      qualified
+        ? "    (name) => envelope.type === `${b.context}.${name}` || envelope.type === name || `${b.context}.${envelope.type}` === name,"
+        : "    (name) => envelope.type === `${b.context}.${name}` || envelope.type === name,",
       "  );",
       "  return type === undefined ? null : decodeChannelEvent(type, envelope.data, envelope.id);",
       "}",

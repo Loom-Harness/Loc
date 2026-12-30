@@ -38,8 +38,8 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/ir/plan/unique-conflict.ts": 1,
   "src/ir/plan/version-conflict.ts": 1,
   // `hostedDeclarers`: a timer names its event by a bare name, and two answers are refused.
-  "src/ir/util/event-key.ts": 1,
   "src/ir/util/foreign-event-types.ts": 1,
+  "src/ir/util/renamed-declarations.ts": 2,
   "src/ir/validate/checks/e2e-call-checks.ts": 2,
   "src/ir/validate/checks/hosted-shared-record-checks.ts": 1,
   "src/ir/validate/checks/several-tenancies-checks.ts": 1,
@@ -68,6 +68,7 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/ir/plan/ref-scope.ts": 1,
   "src/ir/util/foreign-event-types.ts": 4,
   "src/ir/util/projection-read.ts": 4,
+  "src/ir/util/renamed-declarations.ts": 1,
   "src/ir/util/tenancy-view.ts": 1,
   "src/ir/util/workflow-form-params.ts": 2,
   "src/ir/validate/checks/api-checks.ts": 1,
@@ -85,14 +86,13 @@ const KEYED: Readonly<Record<string, number>> = {
   "src/ir/validate/checks/target-capability-checks.ts": 1,
   "src/ir/validate/checks/ui-backend-binding-checks.ts": 2,
   "src/ir/validate/checks/ui-body-vocabulary-checks.ts": 2,
-  "src/ir/validate/checks/ui-checks.ts": 7,
+  "src/ir/validate/checks/ui-checks.ts": 6,
   "src/ir/validate/checks/ui-framework-checks.ts": 1,
   "src/ir/validate/checks/workflow-checks.ts": 1,
   "src/ir/verify/verify-lowered.ts": 1,
   "src/platform/hono/shared/context-barrels.ts": 1,
   "src/platform/hono/shared/emit.ts": 1,
   "src/platform/hono/shared/workflow-send-builder.ts": 1,
-  "src/platform/hono/shared/workflow/outbox.ts": 1,
   // One context's view, or the names a frozen backend reads bare.
   "src/system/frozen-tenant-view.ts": 1,
 };

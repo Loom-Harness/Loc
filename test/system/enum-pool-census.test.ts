@@ -173,6 +173,7 @@ const WAIVERS: Record<string, Waiver> = {
   // =========================================================================
   "src/generator/typescript/emit/value-objects.ts#renderEnumsAndValueObjects": DECLARES_OWN,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels": ALL_CONTEXTS,
+  "src/generator/_walker/walker-model-enriched.ts#buildModel": ALL_CONTEXTS,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$2": ALL_CONTEXTS,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$3": DECLARES_OWN,
   "src/platform/hono/shared/context-barrels.ts#renderContextBarrels$4": ALL_CONTEXTS,

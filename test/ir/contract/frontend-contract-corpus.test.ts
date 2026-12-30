@@ -23,7 +23,7 @@ import { dddSourceOf, trackedDddFiles } from "../../_helpers/ddd-corpus.js";
 import { surfaceViolations } from "../../_helpers/frontend-contract-surface.js";
 import { toLoomModel } from "../../_helpers/ir.js";
 import { parseString } from "../../_helpers/parse.js";
-import { systemsOf } from "../../_helpers/system-view.js";
+import { namedViewsOf, systemsOf } from "../../_helpers/system-view.js";
 
 interface Built {
   file: string;
@@ -42,7 +42,7 @@ beforeAll(async () => {
     const loom = toLoomModel(model);
     // A model the IR validator refuses never reaches codegen, so it owes no contract.
     if (validateLoomModel(loom).some((d) => d.severity === "error")) continue;
-    for (const sys of systemsOf(loom)) {
+    for (const sys of systemsOf(loom).flatMap(namedViewsOf)) {
       try {
         built.push({ file, model: loom, sys, contract: buildFrontendContract(loom, sys) });
       } catch (e) {

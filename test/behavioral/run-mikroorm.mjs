@@ -54,6 +54,7 @@ import { runRelayReplicaChecks } from "./relay-replicas.mjs";
 import { startSidecars } from "../support/fakes/index.mjs";
 import { runFileAccessChecksOnMikroorm } from "./file-access.mjs";
 import { runPartOrderChecksOnMikroorm } from "./part-order.mjs";
+import { runNamesakeRowChecks } from "./namesake-rows.mjs";
 import { runDeliveryChecksOnMikroorm } from "./delivery-relay.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
 import { runHangingCallChecksOnMikroorm } from "./hanging-calls.mjs";
@@ -559,6 +560,16 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
 }
 
+// Rows an event left while it was the only one of its name (namesake-rows.mjs),
+// which no running app writes: on both adapters, for the real Postgres.
+let namesakesBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("namesake-rows"))) {
+  for (const persistence of ["drizzle", "mikroorm"]) {
+    process.stdout.write(`\n▶ namesake-rows  [${persistence}]\n`);
+    if (!reportChecks(await runNamesakeRowChecks(DATABASE_URL, PORT, persistence))) namesakesBad = true;
+  }
+}
+
 // The relay's order, unique delivery and rollback (delivery-relay.mjs), then the same with
 // three replicas and one of them killed (relay-replicas.mjs), and with a listener that hangs
 // (relay-lanes.mjs), which need the real Postgres this leg has, on both adapters.
@@ -704,7 +715,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0
     ? 1
     : 0,
 );

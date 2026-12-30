@@ -7,7 +7,7 @@
 // A claim commits or rolls back with the effects it guards, so a consumer claims
 // on the transaction it writes them in:
 //
-//   if (!(await claimDelivery(tx, "Billing/on/Tab.Charged", eventId))) return;
+//   if (!(await claimDelivery(tx, "Billing/on/Tab.Billing.Charged", eventId))) return;
 //
 // `claimDelivery`, `sendOnce` and `countCall` have one shape: each makes its own
 // system scope and hands its caller the answer, never the scope.

@@ -1,6 +1,9 @@
 [action].arg
 [entity].createAnswer
+[enum].declaredAs
+[id].typeName
 [id].unchecked
 [primitive].max
 [primitive].precision
 [primitive].scale
+[valueobject].declaredAs

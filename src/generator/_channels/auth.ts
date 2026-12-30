@@ -25,9 +25,9 @@
 // credential-less access and give each deployable a distinct identity, and
 // they are exactly as overridable as every other compose env value.
 
+import { carriedEvents } from "../../ir/plan/channel-bindings.js";
 import type { DeclaredSystemIR } from "../../ir/types/loom-ir.js";
 import { consumedEvents, contextsByName } from "../../ir/util/channel-consumption.js";
-import { eventKey } from "../../ir/util/event-key.js";
 import { type BrokerTopology, brokerTopology } from "../../util/channels.js";
 import { sha256 } from "../../util/sha256.js";
 import { systemNamespace } from "../../util/system-namespace.js";
@@ -209,10 +209,7 @@ export function rabbitConsumerQueues(sys: DeclaredSystemIR): RabbitConsumerQueue
   for (const d of sys.deployables) {
     const consumed = consumedEvents(d, ctxByName);
     for (const b of brokerChannelBindings(d, sys))
-      if (
-        b.transport === "rabbitmq" &&
-        b.events.some((e) => consumed.has(eventKey(b.contextName, e)))
-      )
+      if (b.transport === "rabbitmq" && carriedEvents(b).some((e) => consumed.has(e)))
         queues.push({
           queue: b.group,
           address: b.address,

@@ -89,6 +89,7 @@ import { fieldMask } from "../util/mask-of.js";
 import { membershipActiveKey, membershipAggregateOf } from "../util/membership-aggregate.js";
 import { nullSafeFilter } from "../util/null-safe-filter.js";
 import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged-run.js";
+import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
 import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
@@ -121,7 +122,7 @@ import { applyCalledOperationGates } from "./called-gates.js";
 import { applyDefaultDenyReads } from "./default-deny-reads.js";
 import { applyDemoTenantSeed } from "./demo-tenant.js";
 import { applyExistsDerivations } from "./exists-reads.js";
-import { foldTenancyVerdict, sharedFoldEvents } from "./fold-tenancy.js";
+import { foldTenancyVerdict, markSharedFolds } from "./fold-tenancy.js";
 import { withForeignTypes } from "./foreign-types.js";
 import { inheritBaseCapabilities } from "./inherited-capabilities.js";
 import { type KeyLookupRead, synthesizeKeyLookupFinds } from "./key-lookup-finds.js";
@@ -273,10 +274,13 @@ function enrichDeclaredSystem(
   rootEnums: EnumIR[],
   rootPayloads: PayloadIR[] = [],
 ): EnrichedDeclaredSystemIR {
-  const enrich = (view: SystemIR): EnrichedSystemIR => ({
-    ...enrichSystem(view, rootValueObjects, rootEnums, rootPayloads),
-    language,
-  });
+  // What enrichment derives by a type's name (the masks of a value object's
+  // fields, a payload's shape) must not read a namesake of another context.
+  const enrich = (view: SystemIR): EnrichedSystemIR =>
+    withDeclaredNames({
+      ...enrichSystem(withUniqueNames(view), rootValueObjects, rootEnums, rootPayloads),
+      language,
+    });
   if (sys.tenancies.length <= 1) {
     const { tenancy: _tenancy, ...enriched } = enrich(tenancyViews(sys)[0]!);
     return refuseTenancyRead(enriched);
@@ -612,7 +616,7 @@ function applyFoldTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdom
       ...c,
       projections: c.projections.map((p) =>
         foldTenancyVerdict(p, c.name, sys) === "scoped"
-          ? { ...p, foldTenantClaim: tenancy.claimField, ...sharedFoldEvents(p, c.name, sys) }
+          ? { ...p, foldTenantClaim: tenancy.claimField, ...markSharedFolds(p, c.name, sys) }
           : p,
       ),
     })),
@@ -2110,7 +2114,7 @@ export function synthesizeInspect(
       refKind: "this-prop",
       type: voType,
     };
-    const pieces: ExprIR[] = [lit(`${vo.name}(`)];
+    const pieces: ExprIR[] = [lit(`${bareValueName(vo.name)}(`)];
     let first = true;
     for (const f of vo.fields) {
       if (!first) pieces.push(lit(", "));
@@ -2219,9 +2223,8 @@ function typeShorthand(t: TypeIR): string {
     case "id":
       return `${t.targetName} id`;
     case "enum":
-      return t.name;
     case "valueobject":
-      return t.name;
+      return bareValueName(t.name);
     case "entity":
       return t.name;
     case "array":

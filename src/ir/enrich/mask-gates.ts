@@ -86,6 +86,7 @@ import {
   type RequestWrite,
   type RowsRead,
   requestWrites,
+  revealing,
   type WriteNames,
   writeSites,
 } from "./mask-flow.js";
@@ -161,7 +162,7 @@ function readMaskOf(
   where: ExprIR | undefined,
   sort?: readonly SortTermIR[],
 ): ExprIR | undefined {
-  const read: ExprIR[] = [...labelOf(where, rowScope(agg, rows)).values()];
+  const read: ExprIR[] = revealing(labelOf(where, rowScope(agg, rows)));
   const masks = allMaskPredicates(agg);
   for (const term of sort ?? []) {
     const mask = masks.get(sortedMember(agg, term));
@@ -643,9 +644,7 @@ function withLookupGates<A extends AggregateIR>(agg: A, rows: Rows): A {
   const gated = (op: OperationIR): OperationIR => {
     if (op.visibility === "private") return op;
     const mask = conjoinPredicates(
-      gatesOf(op).flatMap((e) =>
-        lookupLabels(agg, e, rows, GATES_ONLY).flatMap((l) => [...l.values()]),
-      ),
+      gatesOf(op).flatMap((e) => lookupLabels(agg, e, rows, GATES_ONLY).flatMap(revealing)),
     );
     if (!mask) return op;
     const held = op.statements.some(

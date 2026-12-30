@@ -427,7 +427,7 @@ const EVENT_ARMS: Record<
   node: {
     file: /^host\/(?:workflows|projections)\.ts$/,
     body: { start: /^export function (?:createInProcessDispatcher|projectionTee)\(/m, end: /^}/m },
-    arm: /^\s*case "(\w+)":/gm,
+    arm: /^\s*case "([\w.]+)":/gm,
   },
   dotnet: { file: /\.cs$/, arm: /: INotificationHandler<(\w+)>/g },
   java: { file: /EventListener\.java$/, arm: /^ {4}public void on\w*\((\w+) \w+\)/gm },

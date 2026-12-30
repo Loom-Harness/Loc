@@ -122,8 +122,8 @@ export async function run(url) {
         },
       };
     };
-    const FOLD = "Ledger/fold/Trail.Posted";
-    const AUDIT = "Ledger/create/Audit.Posted";
+    const FOLD = "Ledger/fold/Trail.Ledger.Posted";
+    const AUDIT = "Ledger/create/Audit.Ledger.Posted";
     const account = async (name) => (await call("POST", "/api/accounts", { name })).id;
     const post = (id, label) => call("POST", "/api/accounts/" + id + "/post", { label, poison: false, ghost: "00000000-0000-4000-8000-000000000000" });
     const trail = (id) => call("GET", "/api/projections/trail/" + id).then((t) => t.seen, () => "");

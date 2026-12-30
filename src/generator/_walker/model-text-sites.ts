@@ -137,8 +137,7 @@ export function opModelText(
 ): { markup: string; expr: string } | undefined {
   if (!implicitModelTextOn(ctx)) return undefined;
   const { key, defaultText } = modelTextEntry({
-    ctx: ctx.model.modelTextOwner(aggName, home),
-    type: aggName,
+    ...ctx.model.modelTextType(aggName, home),
     facet: "op",
     member: opName,
   });
@@ -183,8 +182,7 @@ export function workflowRunEntry(
   live = false,
 ): { key: string; defaultText: string } {
   const entry = modelTextEntry({
-    ctx: model.modelTextOwner(wfName, home),
-    type: wfName,
+    ...model.modelTextType(wfName, home),
     facet: "op",
     member: "run",
   });
@@ -271,20 +269,19 @@ export function formInputModelText(
   if (!nested) owner = ownerOf(leaf);
   if (owner === undefined) return undefined;
   const { key, defaultText } = modelTextEntry({
-    ctx: model.modelTextOwner(owner, home),
-    type: owner,
+    ...model.modelTextType(owner, home),
     facet: "field",
     member: leaf,
   });
   const t = unwrapInputType(field.type);
   const en = t.kind === "enum" ? enumPool(home).find((e) => e.name === t.name) : undefined;
   if (!en) return { key, defaultText };
-  const enumCtx = model.modelTextOwner(en.name, home);
+  const enumCtx = model.modelTextType(en.name, home);
   return {
     key,
     defaultText,
     enumOptions: en.values.map((v) => {
-      const e = modelTextEntry({ ctx: enumCtx, type: en.name, facet: "value", member: v });
+      const e = modelTextEntry({ ...enumCtx, facet: "value", member: v });
       return { value: v, key: e.key, defaultText: e.defaultText };
     }),
   };
@@ -311,10 +308,8 @@ export function enumBadgeValueExpr(
   for (const home of ctx.model.homes) {
     const en = enumPool(home).find((e) => e.name === enumName);
     if (!en) continue;
-    const owner = ctx.model.modelTextOwner(en.name, home);
-    const keys = en.values.map((v) =>
-      modelTextKey({ ctx: owner, type: en.name, facet: "value", member: v }),
-    );
+    const owner = ctx.model.modelTextType(en.name, home);
+    const keys = en.values.map((v) => modelTextKey({ ...owner, facet: "value", member: v }));
     return enumLabelLookup(ctx, en.values, keys, valueExpr);
   }
   return valueExpr;
@@ -401,8 +396,7 @@ function fieldEntries(
       ? [facet, "field" as const]
       : [facet]) {
       const e = modelTextEntry({
-        ctx: model.modelTextOwner(owner, home),
-        type: owner,
+        ...model.modelTextType(owner, home),
         facet: f,
         member: field.name,
       });
@@ -428,9 +422,9 @@ function fieldEntries(
 }
 
 function enumEntries(en: ScopeEnum, home: WalkerHome, model: WalkerModel): MessageEntry[] {
-  const owner = model.modelTextOwner(en.name, home);
+  const owner = model.modelTextType(en.name, home);
   return en.values.map((v) => {
-    const e = modelTextEntry({ ctx: owner, type: en.name, facet: "value", member: v });
+    const e = modelTextEntry({ ...owner, facet: "value", member: v });
     return { key: e.key, message: e.defaultText };
   });
 }

@@ -202,6 +202,11 @@ export interface WalkerModel {
   /** The context `typeName`'s identity text is keyed under, looked up first in
    *  `home` (`modelTextContextOf`). */
   modelTextOwner(typeName: string, home: WalkerHome | undefined): string | undefined;
+  /** What an identity key says of `typeName`: that context, and the name the model declares. */
+  modelTextType(
+    typeName: string,
+    home: WalkerHome | undefined,
+  ): { readonly ctx: string | undefined; readonly type: string };
   /** The form-spec env for forms over `home`'s types; a picker's display
    *  reads this model's aggregates. */
   formSpecEnv(home: WalkerHome): FormSpecEnv;
@@ -229,6 +234,10 @@ export function emptyWalkerModel(): WalkerModel {
     contextOfProjection: () => undefined,
     modelTextOwner: (typeName, home) =>
       modelTextContextOf(typeName, home as BoundedContextIR | undefined, []),
+    modelTextType: (typeName, home) => ({
+      ctx: modelTextContextOf(typeName, home as BoundedContextIR | undefined, []),
+      type: typeName,
+    }),
     formSpecEnv: (home) => formSpecEnvOf(home, () => false, none),
   };
 }
@@ -347,6 +356,22 @@ export function walkerModelOfContract(
     }
     return undefined;
   };
+  const modelTextOwner = (typeName: string, home: WalkerHome | undefined): string | undefined => {
+    if (home) {
+      const d = declares(home.name, typeName);
+      if (d === "own") return home.name;
+      if (d === "system") return undefined;
+    }
+    return homes
+      .map((h) => h.name)
+      .filter((h) => declares(h, typeName) === "own")
+      .sort()[0];
+  };
+  const renamed = new Map(
+    [...w.enums, ...w.valueObjects].flatMap((d) =>
+      d.declaredAs === undefined ? [] : [[d.name, d.declaredAs] as const],
+    ),
+  );
   return {
     homeOfAggregate: (aggregate) => aggregates.get(aggregate)?.home,
     homeOfWorkflow: (workflow) => workflows.get(workflow)?.home,
@@ -385,17 +410,11 @@ export function walkerModelOfContract(
       !aggregates.has(name) && w.records.some((r) => r.name === name && r.kind === "error"),
     errors: w.errors.filter((e) => served.has(e.context)),
     contextOfProjection: (name) => projections.find((p) => p.name === name)?.context,
-    modelTextOwner: (typeName, home) => {
-      if (home) {
-        const d = declares(home.name, typeName);
-        if (d === "own") return home.name;
-        if (d === "system") return undefined;
-      }
-      return homes
-        .map((h) => h.name)
-        .filter((h) => declares(h, typeName) === "own")
-        .sort()[0];
-    },
+    modelTextOwner,
+    modelTextType: (typeName, home) => ({
+      ctx: modelTextOwner(typeName, home),
+      type: renamed.get(typeName) ?? typeName,
+    }),
     formSpecEnv: (home) => ({
       enumValues: (name) => enumPool(home).find((e) => e.name === name)?.values,
       valueObjectFields: (name) => findValueObjectInScope(home, name)?.fields,

@@ -270,6 +270,9 @@ export function redeliveryWitness(opts: RedeliveryWitnessOptions): void {
   const broker = opts.broker === "kafka" ? kafka : rabbitmq;
   const address = opts.address;
   const inbox = opts.inbox ?? FROZEN_INBOX;
+  // A claim names its handler and event. The node backends write the event with
+  // its context; the frozen ones, which keep the default inbox, write it bare.
+  const placed = opts.inbox === undefined ? "OrderPlaced" : "Orders.OrderPlaced";
 
   it("applies a redelivered envelope of a foreign durable channel once", async () => {
     const container = opts.container();
@@ -376,7 +379,7 @@ create trigger loom_witness_crash before insert or update on ${table}
           .trim()
           .split("\n")
           .map((k) => k.replace(/^.*\/create\//, "create/")),
-      ).toEqual(["create/Fulfil.OrderPlaced", "create/Track.OrderPlaced"]);
+      ).toEqual([`create/Fulfil.${placed}`, `create/Track.${placed}`]);
     } finally {
       psql(
         pg,

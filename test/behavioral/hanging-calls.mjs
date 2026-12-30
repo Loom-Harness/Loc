@@ -29,7 +29,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "..", "..");
 const MODEL = join(HERE, "hanging-calls.ddd");
 const J = JSON.stringify;
-const CALLS = { Paid: "/charges", Packed: "/hanging-calls/label" };
+const CALLS = { "Shop.Paid": "/charges", "Shop.Packed": "/hanging-calls/label" };
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const UPLOAD = 24 * 1024 * 1024;

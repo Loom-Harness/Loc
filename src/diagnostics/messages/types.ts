@@ -449,6 +449,10 @@ export const messages = {
   "loom.union-duplicate-variant":
     `Duplicate union variant — each variant must be a distinct type so the wire ` +
     `discriminator stays unambiguous.`,
+  "loom.union-duplicate-variant#namesake": (p: { first: unknown; second: unknown }) =>
+    `The union holds both '${p.first}' and '${p.second}'. A variant's wire discriminator is its ` +
+    `declared name, so the two would have the same one. Rename one of the declarations, or ` +
+    `wrap one in a payload of its own.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/projection-checks.ts

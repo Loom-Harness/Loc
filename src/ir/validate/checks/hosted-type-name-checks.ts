@@ -6,10 +6,12 @@
 // backend lays the domain types of that project out in a flat, per-kind
 // namespace: `Domain/Enums/Status.cs`, `domain/order.ts`, `app/<context>/domain.py`,
 // a single `value-objects.ts` / `events.py` module.  Two hosted contexts that
-// each declare an `aggregate Order`, a `valueObject Money`, an `enum Status`,
-// an `event Done`, a `workflow place`, a domain service, a handler or a payload therefore write the same output path (java / .NET refuse
+// each declare an `aggregate Order`, a `workflow place`, a domain service, a
+// handler or a payload therefore write the same output path (java / .NET refuse
 // with an emission-clobber crash) or the same module-level symbol (node /
 // python / elixir silently keep one declaration and drop the other's fields).
+// Enums, value objects and events are told apart by the deployable's own names
+// (`src/ir/plan/shared-names.ts`, `shared-name-checks.ts`).
 // The names are legal within their own context, so no per-context check sees
 // the clash; this one compares them across the contexts a deployable hosts.
 //
@@ -30,15 +32,7 @@ import { macroNameOf, type OriginRef } from "../../types/origin.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateHostedSharedRecords } from "./hosted-shared-record-checks.js";
 
-type TypeKind =
-  | "aggregate"
-  | "value object"
-  | "enum"
-  | "event"
-  | "workflow"
-  | "handler"
-  | "domain service"
-  | "payload";
+type TypeKind = "aggregate" | "workflow" | "handler" | "domain service" | "payload";
 
 /** A type a context sees: its kind, its name, the aggregate whose diagnostic
  *  already covers it, and whether it is a root-level record — one declaration
@@ -46,8 +40,7 @@ type TypeKind =
  *  that name but not with itself. */
 type DeclaredType = [kind: TypeKind, name: string, mirrors?: string, rootLevel?: true];
 
-/** The domain types a context declares, by kind.  A value object, enum or
- *  payload-family record (`payload`, `command`, `query`, `response`, `error`)
+/** The domain types a context declares, by kind.  A payload-family record (`payload`, `command`, `query`, `response`, `error`)
  *  declared at the root of a file (the shared kernel) is folded into every
  *  context but is ONE declaration that every backend emits once, so it is not a
  *  per-context declaration.  Neither is a built-in library's enum, value object,
@@ -58,10 +51,6 @@ function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
   const out: DeclaredType[] = [];
   for (const a of ctx.aggregates)
     if (!a.builtin) out.push(["aggregate", a.name, sharingHost(a, ctx)]);
-  for (const v of ctx.valueObjects)
-    if (!v.systemLevel && !v.builtin) out.push(["value object", v.name]);
-  for (const e of ctx.enums) if (!e.systemLevel && !e.builtin) out.push(["enum", e.name]);
-  for (const e of ctx.events) out.push(["event", e.name, sharingHost(e, ctx)]);
   for (const w of ctx.workflows) out.push(["workflow", w.name]);
   // The built-in parse service is reported on its own
   // (`validateHostedSharedRecords`).
@@ -69,8 +58,7 @@ function declaredTypes(ctx: BoundedContextIR): DeclaredType[] {
     if (s.name !== PARSE_SERVICE) out.push(["domain service", s.name]);
   for (const h of [...(ctx.commandHandlers ?? []), ...(ctx.queryHandlers ?? [])])
     out.push(["handler", h.name, handlerAggregate(h.name, ctx)]);
-  // An event is reachable as a same-named payload (already reported as the
-  // event); a synthesized generic / union payload follows its arguments.
+  // An event is reachable as a same-named payload, which is the event's; a synthesized generic / union payload follows its arguments.
   const eventNames = new Set(ctx.events.map((e) => e.name));
   for (const p of ctx.payloads)
     if (!p.synthesized && !p.builtin && !eventNames.has(p.name))

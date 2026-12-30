@@ -18,7 +18,7 @@ import type {
   UiIR,
 } from "../../types/loom-ir.js";
 import { consumedEvents, raisedEvents } from "../../util/channel-consumption.js";
-import { eventHomes, eventKey, eventsByKey, relayedEvents } from "../../util/event-key.js";
+import { eventKey, eventsByKey, relayedEvents } from "../../util/event-key.js";
 import { testView } from "../../util/tenancy-view.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateE2ETest } from "./test-checks.js";
@@ -404,7 +404,6 @@ export function validateRelayTargetNotSubscribed(
       // deployable itself when a backend hosts its own ui (dotnet/phoenix).
       const relay = (d.targetName ? byName.get(d.targetName) : undefined) ?? d;
       const relayHosts = new Set(relay.contextNames);
-      const homes = eventHomes(sys, relay);
       const relayed = new Set<string>();
       for (const csName of relay.channelSourceNames ?? []) {
         const cs = csByName.get(csName);
@@ -412,23 +411,6 @@ export function validateRelayTargetNotSubscribed(
       }
       for (const n of ui.notifications ?? []) {
         const owner = n.contextName;
-        // A frame names its event by the bare name, so the relay must mean this one.
-        const meant = homes.get(n.eventType);
-        if (meant !== undefined && meant !== owner) {
-          diags.push({
-            severity: "error",
-            code: "loom.foreign-name-clash",
-            message: diagMessage("loom.foreign-name-clash#relayed-events", {
-              name: n.eventType,
-              ui: uiName,
-              context: owner,
-              relay: relay.name,
-              other: meant,
-            }),
-            source: d.name,
-          });
-          continue;
-        }
         if (relayHosts.has(owner) || relayed.has(eventKey(owner, n.eventType))) continue;
         diags.push({
           severity: "error",
