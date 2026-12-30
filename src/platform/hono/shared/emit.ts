@@ -78,6 +78,7 @@ import { hatchStub } from "../../../util/hatch.js";
 import { NODE_RUNTIME_IMAGE } from "../../../util/node-image.js";
 import { projectPackageName } from "../../../util/system-namespace.js";
 import { nodeHasDomainFloorMessages } from "./domain-floor.js";
+import { renderKnownTexts } from "./known-texts.js";
 import { REFUSAL_TITLES } from "./problem-responses.js";
 import { waitsOutside } from "./workflow/route.js";
 // This orchestrator (project assembly: which files, framework wiring,
@@ -3488,6 +3489,7 @@ export function generateTypeScriptForContexts(
   // (no tsx/tsup loader) can resolve the whole module graph, chaining
   // through the phase-5 `.ts.map` sidecars straight to `.ddd` coordinates.
   // Flag-off keeps today's extensionless (Bundler-style) imports untouched.
+  if (chPlan.hasOutbox) out.set(outboxFile("known-texts"), renderKnownTexts(out));
   if (sourcemap) addTsExtensionsForNodeDebug(out);
   return out.assertFinal();
 }

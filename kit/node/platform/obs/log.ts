@@ -4,6 +4,7 @@ import { pino, type Logger } from "pino";
 import "~/platform/obs/driver-values";
 import "~/platform/obs/query-error";
 import { requestContextStore } from "~/platform/obs/als";
+import { quietLine } from "~/platform/obs/quiet";
 
 /** Base process logger.  Level is read from `LOG_LEVEL` (env), default
  *  `info`.  In dev, pipe stdout through `pino-pretty` for readable
@@ -15,6 +16,8 @@ import { requestContextStore } from "~/platform/obs/als";
  *                                fields (the container runtime records them).
  *    - `formatters.level`     — emit the level *label* (`"info"`) rather
  *                                than pino's default numeric severity.
+ *    - `formatters.log`       — leave a failure's text out while an event with a
+ *                                protected field is handled (`quietly`).
  *    - `timestamp`            — emit `"ts":"<ISO>"` rather than pino's
  *                                default epoch-ms `"time"`.
  *    - `mixin`                — read the ambient frame at log time so every
@@ -35,6 +38,7 @@ export const baseLogger: Logger = pino({
   base: undefined,
   formatters: {
     level: (label) => ({ level: label }),
+    log: quietLine,
   },
   timestamp: () => `,"ts":"${new Date().toISOString()}"`,
   browser: {
@@ -42,7 +46,7 @@ export const baseLogger: Logger = pino({
     formatters: {
       level: (label) => ({ level: label }),
       log: (line) => {
-        const rest = { ...line };
+        const rest = { ...quietLine(line as Record<string, unknown>) };
         delete rest.time;
         return { ts: new Date().toISOString(), ...rest };
       },

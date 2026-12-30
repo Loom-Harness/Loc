@@ -404,18 +404,23 @@ describe.skipIf(!ENABLED)(`rabbitmq queue semantics (channels-e2e, M-T4.4 slice 
 
   it("parks a poisoned message in the DLQ instead of losing it", async () => {
     if (!dlqProbe) return; // AMQP override: no container to drive rabbitmqadmin in
-    sh(
-      `docker exec ${MQ_NAME} rabbitmqadmin publish message --exchange ${ADDRESS} --payload 'not-json{{'`,
-    );
+    const dlq = `acme.dlq.shipApi.${ADDRESS}`;
+    const parked = (): number => {
+      const queues = sh(`docker exec ${MQ_NAME} rabbitmqctl -q list_queues name messages`);
+      const row = queues.split("\n").find((line) => line.trim().split(/\s+/)[0] === dlq);
+      return Number(row?.trim().split(/\s+/)[1] ?? 0);
+    };
+    const before = parked();
+    // JSON that is no envelope is as malformed as text that is no JSON.
+    const poisoned = ["null", "7", "[]", "not-json{{"];
+    for (const payload of poisoned)
+      sh(
+        `docker exec ${MQ_NAME} rabbitmqadmin publish message --exchange ${ADDRESS} --payload '${payload}'`,
+      );
     await waitFor(
-      async () => {
-        const out = sh(
-          `docker exec ${MQ_NAME} rabbitmqadmin get messages --queue acme.dlq.shipApi.${ADDRESS}`,
-        );
-        return out.includes("not-json{{");
-      },
+      async () => parked() === before + poisoned.length,
       20_000,
-      "poisoned message parked in the DLQ",
+      "poisoned messages parked in the DLQ",
     );
     // The parking was announced on the consumer side.  Polled: the replica's
     // piped stdout can flush a beat after the broker shows the parked message.

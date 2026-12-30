@@ -54,7 +54,9 @@ export function emitObservabilityFiles(
   for (const name of ["log", "als", "database", "request-id", "metrics", "tracing"]) {
     out.set(obsFile(name), kitFile("node", obsFile(name)));
   }
-  out.set(obsFile("database-text"), kitFile("node", obsFile("database-text")));
+  for (const name of ["database-text", "quiet", "stated"]) {
+    out.set(obsFile(name), kitFile("node", obsFile(name)));
+  }
   const queryError = obsFile("query-error");
   out.set(queryError, usingMikro ? MIKRO_QUERY_ERROR : kitFile("node", queryError));
   const driverValues = obsFile("driver-values");

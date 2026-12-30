@@ -10,7 +10,7 @@
 // stack after that, so accessors on the prototype rewrite the error as it is
 // built.
 import { DrizzleQueryError } from "drizzle-orm";
-import { withoutValue } from "~/platform/obs/database-text";
+import { standsFor, withoutValue } from "~/platform/obs/database-text";
 
 const reason = (cause: unknown): string => {
   if (!(cause instanceof Error)) return "";
@@ -26,7 +26,10 @@ Object.defineProperty(DrizzleQueryError.prototype, "params", {
 Object.defineProperty(DrizzleQueryError.prototype, "cause", {
   configurable: true,
   set(this: DrizzleQueryError, cause: unknown) {
-    if (cause instanceof Error) withoutValue(cause);
+    if (cause instanceof Error) {
+      withoutValue(cause);
+      standsFor(this, cause);
+    }
     Object.defineProperty(this, "cause", { configurable: true, writable: true, value: cause });
     this.message = `Failed query: ${this.query}${reason(cause)}`;
   },

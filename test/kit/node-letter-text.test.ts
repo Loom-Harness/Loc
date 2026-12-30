@@ -1,65 +1,105 @@
 // What a dead letter says of its failure (`kit/node/platform/outbox/letter-text`): text
-// that quotes no value, and the names of the event's fields the withheld text quotes.
+// from closed lists, and the names of the event's fields the withheld text quotes.  An
+// author's errors are booted in `test/behavioral/letter-texts.mjs`.
 
 import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import "~/platform/obs/query-error";
-import { letterText } from "~/platform/outbox/letter-text";
+import { state } from "~/platform/obs/stated";
+import { placesOf, letterText as textOf } from "~/platform/outbox/letter-text";
 
+const KNOWN = { rules: new Set(["pin != S3CRET"]), calls: new Set(["mail.send"]) };
 const event = { type: "Sales.Placed", order: "4711", pin: "S3CRET", qty: 70000, __origin: "o" };
+const letterText = (error: unknown, logged: boolean): string => textOf(error, event, logged, KNOWN);
 const named = (name: string, message: string, more: object = {}): Error =>
   Object.assign(new Error(message), { name, ...more });
+const failedQuery = (message: string, more: object) =>
+  new DrizzleQueryError("select $1", ["S3CRET"], named("error", message, more));
 
 describe("the text of a dead letter", () => {
   it("names the field a database error quotes the value of", () => {
-    const cause = named("error", 'invalid input syntax for type uuid: "S3CRET"', { code: "22P02" });
-    expect(letterText(new DrizzleQueryError("select $1", ["S3CRET"], cause), event, true)).toBe(
-      "Failed query: select $1: a value cannot be read as the type it is stored as [22P02] (about the value of 'pin')",
+    const err = failedQuery('invalid input syntax for type uuid: "S3CRET"', { code: "22P02" });
+    expect(letterText(err, true)).toBe(
+      "a value cannot be read as the type it is stored as [22P02] (about the value of 'pin')",
     );
   });
 
-  it("keeps the database's text where it names tables and constraints only", () => {
-    const cause = named("error", 'violates unique constraint "k"', { code: "23505" });
-    expect(letterText(new DrizzleQueryError("insert", [], cause), event, true)).toBe(
-      'Failed query: insert: violates unique constraint "k" [23505]',
+  it("names the constraint of a database error, and no text of the statement", () => {
+    const err = failedQuery('violates "k"', { code: "23505", constraint: "k" });
+    expect(letterText(err, true)).toBe(
+      'duplicate key value violates unique constraint "k" [23505]',
+    );
+    const built = failedQuery('column "S3CRET" does not exist', { code: "42703" });
+    expect(letterText(built, true)).toBe(
+      "a statement does not fit the database [42703] (about the value of 'pin')",
+    );
+  });
+
+  it("takes a database's text only from an error of the app's own database layer", () => {
+    const foreign = named("error", 'no "S3CRET"', { code: "23505", constraint: "S3CRET" });
+    expect(letterText(foreign, false)).toBe("Error (about the value of 'pin')");
+    const wrapped = named("Error", "payment for S3CRET failed", {
+      cause: failedQuery("x", { code: "23505", constraint: "k" }),
+    });
+    expect(letterText(wrapped, false)).toBe(
+      "duplicate key value violates unique constraint \"k\" [23505] (about the value of 'pin')",
     );
   });
 
   it("keeps a rule of the model, and says nothing of a field whose value it has as a word", () => {
-    const rule = named("DomainError", "pin != S3CRET", { kind: "precondition" });
-    expect(letterText(rule, event, false)).toBe("pin != S3CRET");
+    expect(letterText(named("DomainError", "pin != S3CRET"), false)).toBe("pin != S3CRET");
+    const broken = named("InvariantError", "Order.place broke an invariant: pin != S3CRET", {
+      cause: named("DomainError", "pin != S3CRET"),
+    });
+    expect(letterText(broken, false)).toBe("an invariant broke: pin != S3CRET");
   });
 
-  it("names a failed call, and the field its cause quotes", () => {
-    const failed = named("UpstreamFailed", "mail.send failed", {
-      cause: new Error("550 no mailbox <4711>"),
-    });
-    expect(letterText(failed, event, false)).toBe("mail.send failed (about the value of 'order')");
+  it("names a call of the model, and the field its cause quotes", () => {
+    const cause = new Error("550 no mailbox <4711>");
+    const failed = named("UpstreamFailed", "mail.send failed", { port: "mail", op: "send", cause });
+    expect(letterText(failed, false)).toBe("mail.send failed (about the value of 'order')");
+    const forged = named("UpstreamFailed", "x", { port: "S3CRET", op: "send" });
+    expect(letterText(forged, false)).toBe("UpstreamFailed");
   });
 
   it("says in its own words what failed where the app's text has an id in it", () => {
-    expect(letterText(named("AggregateNotFoundError", "Order 4711 not found"), event, true)).toBe(
+    expect(letterText(named("AggregateNotFoundError", "Order 4711 not found"), true)).toBe(
       "a row that it needs was not found (about the value of 'order')",
     );
   });
 
-  it("withholds every other text, the author's own errors included", () => {
-    expect(letterText(new RangeError("70000 is too much"), event, true)).toBe(
+  it("withholds every text of an author, in the app's own classes too", () => {
+    for (const [name, message] of [
+      ["ForbiddenError", "no access for S3CRET"],
+      ["DomainError", "bad S3CRET"],
+    ] as const)
+      expect(letterText(named(name, message, { kind: "precondition" }), false)).toBe(
+        `${name} (about the value of 'pin')`,
+      );
+    expect(letterText(new RangeError("70000 is too much"), true)).toBe(
       "RangeError (about the value of 'qty'); the log has its text",
     );
-    expect(letterText(named("DomainError", "no S3CRET here"), event, false)).toBe(
-      "DomainError (about the value of 'pin')",
-    );
-    expect(letterText(named("a S3CRET name", "x", { code: "ECONNREFUSED" }), event, false)).toBe(
+    expect(letterText(named("S3CRET", "x", { code: "S3CRET" }), false)).toBe("Error");
+    expect(letterText(named("Error", "x", { code: "ECONNREFUSED" }), false)).toBe(
       "Error [ECONNREFUSED]",
     );
-    expect(letterText("S3CRETS", event, false)).toBe("Error");
-    expect(letterText(Object.create(null), event, false)).toBe("Error");
+    expect(letterText("S3CRETS", false)).toBe("Error");
+    expect(letterText(Object.create(null), false)).toBe("Error");
   });
 
   it("is text a row can hold", () => {
-    const rule = named("DomainError", `a \0${"x".repeat(9_000)}`, { kind: "invariant" });
-    expect(letterText(rule, event, false)).toHaveLength(2_000);
-    expect(letterText(rule, event, false)).not.toContain("\0");
+    const own = state(new Error(`a \0${"x".repeat(9_000)}`));
+    expect(letterText(own, false)).toHaveLength(2_000);
+    expect(letterText(own, false)).not.toContain("\0");
+  });
+});
+
+describe("where a delivery failed", () => {
+  it("names places in the code and nothing of the text", () => {
+    const err = new Error("no S3CRET\n    at S3CRET");
+    const places = placesOf(new Error("outer", { cause: err }));
+    expect(places[0]).toMatch(/\/node-letter-text\.test\.ts:\d+:\d+$/);
+    expect(places.join()).not.toContain("S3CRET");
+    expect(placesOf("thrown")).toEqual([]);
   });
 });

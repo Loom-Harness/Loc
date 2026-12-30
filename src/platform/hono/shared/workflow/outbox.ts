@@ -5,11 +5,15 @@ import { ref } from "../../../../generator/_imports/symbol.js";
 import { declareLocals, jsGlobal, refType, tsNamed } from "../../../../generator/_imports/ts.js";
 import { LogEvents } from "../../../../generator/_obs/log-events.js";
 import { holdsFractions } from "../../../../generator/typescript/folded-size.js";
-import { authModule, NODE_FILES, NODE_MODULES } from "../../../../generator/typescript/layout.js";
+import {
+  authModule,
+  NODE_FILES,
+  NODE_MODULES,
+  obsModule,
+} from "../../../../generator/typescript/layout.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { serializeField } from "../../../../generator/typescript/repository-document-builder.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
-import { fieldRedactedInInspect } from "../../../../ir/enrich/mask-members.js";
 import { systemHasCrossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import {
   DELIVERY_ENVELOPE,
@@ -23,18 +27,11 @@ import {
 } from "../../../../ir/plan/delivery.js";
 import { orglessEventNames } from "../../../../ir/plan/event-org.js";
 import { bodyIsolation } from "../../../../ir/plan/index.js";
-import type {
-  BoundedContextIR,
-  EventIR,
-  ExprIR,
-  FieldIR,
-  SystemIR,
-  TypeIR,
-} from "../../../../ir/types/loom-ir.js";
+import { eventsLoggedInFull } from "../../../../ir/plan/mask-points.js";
+import type { BoundedContextIR, ExprIR, SystemIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { storedEventNames } from "../../../../ir/util/event-key.js";
 import { eventAsKey, eventIdent } from "../../../../ir/util/view-names.js";
 import { walkExprDeep } from "../../../../ir/util/walk.js";
-import { reachesHiddenValueObjectField } from "../../../../ir/util/wire-access.js";
 import {
   OUTBOX_PURGE_INTERVAL_SECONDS,
   OUTBOX_RETENTION_DEFAULT_DAYS,
@@ -81,17 +78,6 @@ function storedEventChecks(): string[] {
     `}`,
     "",
   ];
-}
-
-/** The events of `contexts` any value of which a log line may hold: none of their fields,
- *  nor one inside them, is redacted where nobody asks who reads (`fieldRedactedInInspect`). */
-function loggableEvents(contexts: readonly BoundedContextIR[]): EventIR[] {
-  const redacted = (f: unknown): boolean => fieldRedactedInInspect(f as FieldIR);
-  const valueObjects = contexts.flatMap((c) => c.valueObjects);
-  const records = contexts.flatMap((c) => c.payloads);
-  const open = (f: FieldIR): boolean =>
-    !redacted(f) && !reachesHiddenValueObjectField(f.type, valueObjects, records, redacted);
-  return contexts.flatMap((c) => c.events.filter((e) => e.fields.every(open)));
 }
 
 /** The deployment's own numbers, read from the environment: a missing, non-numeric or
@@ -225,7 +211,11 @@ export function renderOutbox(args: {
     "",
     `/** The stored event does not decode, and never will. */`,
     `class UnreadableEvent extends Error {`,
-    `  override readonly name = "UnreadableEvent";`,
+    `  constructor(message: string, options?: ErrorOptions) {`,
+    `    super(message, options);`,
+    `    this.name = "UnreadableEvent";`,
+    `    ${ref(tsNamed(obsModule("stated"), "state"))}(this);`,
+    `  }`,
     `}`,
     "",
     `/** \`reviveRelayed\`, or an \`UnreadableEvent\`. */`,
@@ -243,7 +233,7 @@ export function renderOutbox(args: {
     `/** The stored events with no field whose value a log line must not hold.  The log has a`,
     ` *  failure of theirs in its own words; of the others it has what the dead letter says. */`,
     `const LOGGED_IN_FULL: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(
-      loggableEvents(contexts)
+      eventsLoggedInFull(contexts)
         .filter((e) => revived.includes(e.name))
         .map((e) => keptAs(e.name)),
     )});`,
@@ -428,6 +418,9 @@ function emitDeliveryTable(
   return out;
 }
 
+/** The most of an unknown type that is kept: no event has so long a name. */
+const LONGEST_TYPE = 200;
+
 /** An envelope of a type this version does not carry: how it is kept, and what the version
  *  that carries it makes of it. */
 function emitReceived(
@@ -459,7 +452,8 @@ function emitReceived(
     `  if (typeof envelope.type !== "string") throw new Error("an envelope without a type");`,
     `  const at = RECEIVED_AT[address];`,
     `  if (at === undefined) throw new Error(\`no outbox keeps what comes off \${address}\`);`,
-    `  const type = envelope.type.includes(".") ? envelope.type : \`\${at.context}.\${envelope.type}\`;`,
+    `  const said = envelope.type.slice(0, ${LONGEST_TYPE});`,
+    `  const type = said.includes(".") ? said : \`\${at.context}.\${said}\`;`,
     ...(carriesOrigin ? [`  const origin = ${T.currentEventOrigin}();`] : []),
     `  await ${store("recordOutbox")}(db, [`,
     `    {`,
@@ -666,22 +660,23 @@ function emitRelay(
     `    failed(message, err) {`,
     `      if (err instanceof Error && err.name === "BrokerUnavailableError") return undefined;`,
     `      const logged = LOGGED_IN_FULL.has(message.type);`,
-    `      const error = ${T.letterText}(err, message.payload, logged);`,
+    `      const error = ${T.letterText}(err, message.payload, logged, ${T.KNOWN_TEXTS});`,
     `      const said = logged ? ${T.failureText}(err) : error;`,
+    `      const places = ${T.placesOf}(err);`,
     // The event reached its broker and no queue took it: the message waits.
     `      if (err instanceof Error && err.name === "UnroutedEventError") {`,
     `        ${OUTBOX_RELAY_ERROR_LOG}`,
-    `        return { attempts: message.attempts, error, said, retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
+    `        return { attempts: message.attempts, error, said, places: [], retryAt: new Date(Date.now() + ${OUTBOX_RELAY.unroutedRetryMs}) };`,
     `      }`,
     `      const attempts = message.attempts + 1;`,
     `      const forGood = err instanceof ${T.DomainError} || err instanceof ${T.InvariantError} || err instanceof UnreadableEvent${tenantBound === undefined ? "" : ' || (err as { refusedState?: string } | null)?.refusedState === "closed"'};`,
     `      const retryAt = forGood || attempts >= maxAttempts ? null : new Date(Date.now() + ${T.retryDelayMs}(attempts, opts.retryMs));`,
     ...(tenantBound === undefined
-      ? [`      return { attempts, error, said, retryAt };`]
+      ? [`      return { attempts, error, said, places, retryAt };`]
       : [
           `      const refused = err as { refusedTenant?: string; refusedState?: string } | null;`,
           `      const refusedTenant = refused?.refusedTenant;`,
-          `      if (refusedTenant === undefined) return { attempts, error, said, retryAt };`,
+          `      if (refusedTenant === undefined) return { attempts, error, said, places, retryAt };`,
           // A tenant-less delivery that is one closed tenant's alone parks as that
           // tenant's dead letter; one that has a tenant keeps it.  Never for a tenant
           // with no registry row, or a listener that does more than work in one tenant:
@@ -693,11 +688,11 @@ function emitRelay(
               ]
             : []),
           `      const named = message.tenant === null && logged ? \`\${error} (tenant \${JSON.stringify(refusedTenant)})\` : error;`,
-          `      return { attempts, error: named, said, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
+          `      return { attempts, error: named, said, places, retryAt, refusedTenant${stamps ? ", parksUnder: own ? refusedTenant : undefined" : ""} };`,
         ]),
     `    },`,
-    `    parked(message, { attempts, said${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
-    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error: said });`,
+    `    parked(message, { attempts, said, places${tenantBound === undefined ? "" : ", refusedTenant"} }) {`,
+    `      ${T.baseLogger}.warn({ event: "event_dead_lettered", id: message.id, type: message.type, destination: message.destination, attempts, error: said, at: places });`,
     ...(tenantBound === undefined
       ? []
       : [

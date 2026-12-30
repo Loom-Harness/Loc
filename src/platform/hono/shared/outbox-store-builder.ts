@@ -144,6 +144,8 @@ export function renderOutboxStore({
     "  readonly error: string;",
     "  /** What the log says of it. */",
     "  readonly said: string;",
+    "  /** The places in the code it passed. */",
+    "  readonly places: readonly string[];",
     "  /** Not before when to try again; null parks the message. */",
     "  readonly retryAt: Date | null;",
     "  /** The tenant that refused the delivery. */",

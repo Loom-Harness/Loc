@@ -1,43 +1,53 @@
 // Auto-generated.
 // What a dead letter says of its failure.  Whoever may list letters reads it, and a
 // failure's own text can quote a value of the event or of a row, which they may not be
-// shown.  So a letter holds only text that is known to quote none: a rule of the model, a
-// failed call by its name, the database's own message.  For another failure it names the
-// kind, and either way the fields of the event whose value the withheld text quotes.
-import { quotedText } from "~/platform/obs/database-text";
+// shown.  So a letter holds only text from closed lists: a rule of the model, a call of the
+// model by its name, what the app's database layer says without a value.  Of another
+// failure it names the kind; an author's own text is never shown, in whatever class.
+// Either way it names the fields of the event whose value the withheld text quotes.
+import { databaseText, quotedText } from "~/platform/obs/database-text";
+import { isStated } from "~/platform/obs/stated";
 
 const MOST = 2_000;
 
-/** The errors of this app whose text is the same whatever the values are. */
-const FIXED: ReadonlySet<string> = new Set([
-  "FailedByTest",
-  "ForbiddenError",
-  "InvariantError",
-  "ReferencedInUseError",
-  "RemoteCallError",
-  "UnreadableEvent",
-  "UnroutedEventError",
-  "UpstreamFailed",
-]);
+/** What this app's generated code may say (`platform/outbox/known-texts`). */
+export interface KnownTexts {
+  /** The refusals of the model's rules. */
+  readonly rules: ReadonlySet<string>;
+  /** The calls of other systems, as `<port>.<operation>`. */
+  readonly calls: ReadonlySet<string>;
+}
 
-/** What the letter says for the errors of this app whose own text has the id of a row or a
- *  user in it. */
+/** What the letter says for errors of this app whose own text names a row, a user or a
+ *  place. */
 const INSTEAD: Readonly<Record<string, string>> = {
   AggregateNotFoundError: "a row that it needs was not found",
   CauseNotAdmittedError: "the user who caused the event is no longer admitted to its tenant",
   ConcurrencyError: "another change to the same row came first",
+  DatabaseUnavailable: "the database is not available",
+  ReferencedInUseError: "a row is still referenced by another",
+  UnroutedEventError: "no queue is bound for the event",
 };
 
-/** The SQLSTATE classes whose messages name tables, columns and constraints only.  Class
- *  22 quotes values, which `platform/obs/query-error` takes out of it. */
-const DATABASE = /^(?:08|22|23|25|40|42|53|55|57)[0-9A-Z]{3}$/;
+const KINDS: ReadonlySet<string> = new Set([
+  ...["Error", "AggregateError", "AbortError", "RangeError", "ReferenceError", "SyntaxError"],
+  ...["TimeoutError", "TypeError", "URIError", "DisallowedError", "DomainError"],
+  ...["ExternHandlerError", "ForbiddenError", "InvariantError", "UpstreamFailed", "ZodError"],
+]);
+const CODES: ReadonlySet<string> = new Set([
+  ...["ECONNABORTED", "ECONNREFUSED", "ECONNRESET", "EAI_AGAIN", "EHOSTUNREACH", "ENETUNREACH"],
+  ...["ENOENT", "ENOTFOUND", "EPIPE", "ETIMEDOUT", "ABORT_ERR", "ERR_INVALID_URL"],
+]);
 
 interface Facts {
   readonly name?: unknown;
   readonly code?: unknown;
-  readonly kind?: unknown;
   readonly message?: unknown;
+  readonly stack?: unknown;
   readonly cause?: unknown;
+  readonly port?: unknown;
+  readonly op?: unknown;
+  readonly status?: unknown;
 }
 
 /** `error` and what caused it, outermost first. */
@@ -48,19 +58,27 @@ function chain(error: unknown): Facts[] {
   return all;
 }
 
-/** The text of `error` where it is known to quote no value. */
-function fixedText(errors: readonly Facts[]): string | undefined {
+/** The text of the failure where it is one of the known ones.  `whole`: nothing of it is
+ *  withheld. */
+function knownText(
+  errors: readonly Facts[],
+  known: KnownTexts,
+): { readonly text: string; readonly whole?: true } | undefined {
   const [error] = errors;
-  if (error === undefined || typeof error.message !== "string") return undefined;
-  // A rule of the model has a kind; an author's own code may raise one without.
-  if (error.name === "DomainError" || error.name === "ValueObjectInvariantError")
-    return error.kind === undefined ? undefined : error.message;
-  if (typeof error.name === "string") {
-    if (FIXED.has(error.name)) return error.message;
-    if (Object.hasOwn(INSTEAD, error.name)) return INSTEAD[error.name];
-  }
-  const state = errors.find(({ code }) => typeof code === "string")?.code;
-  return typeof state === "string" && DATABASE.test(state) ? error.message : undefined;
+  if (error === undefined) return undefined;
+  const { name, message, port, op, status } = error;
+  if (typeof message === "string" && (known.rules.has(message) || isStated(error)))
+    return { text: message, whole: true };
+  const broken = errors[1]?.message;
+  if (name === "InvariantError" && typeof broken === "string" && known.rules.has(broken))
+    return { text: `an invariant broke: ${broken}`, whole: true };
+  if (typeof port === "string" && typeof op === "string" && known.calls.has(`${port}.${op}`))
+    return {
+      text: `${port}.${op} failed${Number.isInteger(status) ? ` with status ${String(status)}` : ""}`,
+    };
+  const instead = typeof name === "string" && Object.hasOwn(INSTEAD, name) ? INSTEAD[name] : undefined;
+  const text = instead ?? errors.map((e) => databaseText(e)).find((said) => said !== undefined);
+  return text === undefined ? undefined : { text };
 }
 
 /** `value` stands in `text` by itself, not inside a longer word. */
@@ -85,31 +103,50 @@ export function letterText(
   error: unknown,
   event: Readonly<Record<string, unknown>>,
   logged: boolean,
+  known: KnownTexts,
 ): string {
   try {
     const errors = chain(error);
-    const fixed = fixedText(errors);
+    const { text, whole } = knownText(errors, known) ?? {};
     // Only text that is not shown is looked into: of text that is, the reader would learn
     // which field holds a word of it.
-    const withheld = [
-      ...errors.map((e) => String(e.message ?? "")).filter((text) => !fixed?.includes(text)),
-      ...errors.map((e) => quotedText(e)),
-    ].join("\n");
+    const withheld = (whole ? [] : errors)
+      .map((e) => (databaseText(e) === undefined ? String(e.message ?? "") : quotedText(e)))
+      .join("\n");
     const fields = Object.entries(event)
       .filter(([name]) => name !== "type" && !name.startsWith("__"))
       .filter(([, value]) => leaves(value).some((leaf) => quotes(withheld, leaf)))
       .map(([name]) => `'${name}'`);
-    const [first] = errors;
-    const given = typeof first?.name === "string" ? first.name : "";
-    const name = /^[\w$]{1,60}$/.test(given) ? given : "Error";
-    const code = errors.find((e) => typeof e.code === "string" && /^[\w.-]{1,60}$/.test(e.code))?.code;
-    const reason = fixed ?? (code === undefined ? name : `${name} [${String(code)}]`);
+    const kind = KINDS.has(String(errors[0]?.name)) ? String(errors[0]?.name) : "Error";
+    const code = errors.map((e) => String(e.code)).find((c) => CODES.has(c));
+    const reason = text ?? (code === undefined ? kind : `${kind} [${code}]`);
     const about = [
       fields.length === 0 ? "" : ` (about the value of ${fields.join(", ")})`,
-      fixed === undefined && logged ? "; the log has its text" : "",
+      text === undefined && logged ? "; the log has its text" : "",
     ].join("");
     return `${reason.replaceAll("\0", "").slice(0, MOST - about.length)}${about}`;
   } catch {
     return "Error";
   }
+}
+
+/** The places in the code that `error` and its causes passed, innermost first, without
+ *  their texts: a log line may hold them whatever the event is. */
+export function placesOf(error: unknown): string[] {
+  const places: string[] = [];
+  try {
+    for (const { stack, message } of chain(error).reverse()) {
+      if (typeof stack !== "string") continue;
+      const said = String(message ?? "");
+      const from = said === "" ? 0 : Math.max(0, stack.lastIndexOf(said) + said.length);
+      for (const line of stack.slice(from).split("\n")) {
+        const place = /^\s+at .*?\(?(?:file:\/\/)?(\/[\w./@+-]+:\d+:\d+)\)?$/.exec(line)?.[1];
+        if (place !== undefined && !place.includes("/node_modules/") && !places.includes(place))
+          places.push(place);
+      }
+    }
+  } catch {
+    // A thrown value need not have a stack that can be read.
+  }
+  return places.slice(0, 12);
 }

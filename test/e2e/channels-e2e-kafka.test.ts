@@ -381,14 +381,20 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
   it("parks a poisoned record on <address>.dlq instead of stalling the partition", async () => {
     if (!dlqProbe) return; // kafka override: no container to drive the console tools in
     sh(
-      `docker exec loom-channels-kf-kafka sh -c 'echo "not-json{{" | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}'`,
+      `docker exec loom-channels-kf-kafka sh -c 'printf "%s\\n" "not-json{{" null 7 "[]" true | /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}'`,
     );
+    // Three consumer groups read the topic, and each parks its own copy: the listeners of
+    // shipApi, and salesApi's own group and its browsers', since the channel is a broadcast.
+    const POISONED = ["not-json{{", "null", "7", "[]", "true"].flatMap((v) => [v, v, v]).sort();
+    let parked: string[] = [];
     await waitFor(
       async () => {
         const out = sh(
           `docker exec loom-channels-kf-kafka sh -c '/opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic ${ADDRESS}.dlq --from-beginning --timeout-ms 5000 2>/dev/null || true'`,
         );
-        return out.includes("not-json{{");
+        // No more: a record that blocks its partition is parked over and over.
+        parked = out.split("\n").filter(Boolean).sort();
+        return parked.length >= POISONED.length;
       },
       // 90s, not 30s: each poll shells a console-consumer JVM into the
       // container with --timeout-ms 5000, so a 30s budget bought only ~3
@@ -400,6 +406,7 @@ describe.skipIf(!ENABLED)("kafka log semantics (M-T4.4 slice 4)", () => {
       90_000,
       "poisoned record parked on the dlq topic",
     );
+    expect(parked).toEqual(POISONED);
     // The parking was announced on the consumer side.  Polled: piped stdout
     // can flush a beat after the broker shows the parked record.
     await waitFor(

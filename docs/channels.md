@@ -468,10 +468,12 @@ here only once its attempts are spent. Every failed try stores its reason in
 `last_error`, which is the `error` of the letter.
 
 **What a letter's `error` says.** It names fields, never a value, because who may list
-letters may not be allowed to see every value. It holds a rule of the model as you wrote
-it, a failed call by its name, and a database error by its statement and constraint. Of any
-other failure it holds the kind. Where the withheld text quotes a value of the event, the
-letter names its field:
+letters may not be allowed to see every value. It holds only text from closed lists: a rule
+of the model, a failed call of the model by its name, and what the app's own database layer
+says, with the constraint and the SQLSTATE. Of any other failure it holds the kind. The text
+of an error that your own code throws is never shown, in a class of the app such as
+`DomainError` or `ForbiddenError` either, and neither is a `name` or `code` you gave it. Where the
+withheld text quotes a value of the event, the letter names its field:
 
 ```ddd
 event OrderPlaced { order: Order id  secret iban: string }
@@ -486,8 +488,12 @@ workflow Pay {
   "error": "payments.start failed (about the value of 'iban')" }
 ```
 
-The `event_dead_lettered` log line has the failure in its own words, except for an event
-with a `secret`, `sensitive` or `mask unless` field: there it says what the letter says.
+**What the log says.** The `event_dead_lettered` line has the failure in its own words, and in
+`at` the places in the code that it passed. For an event with a `secret`, `sensitive` or `mask
+unless` field it says what the letter says, and `at` still finds the line of the fault. While
+the listeners of such an event run, no log line of the app holds the text of a failure: a
+`port_call_failed` names the port and the operation and says `withheld: the event has a
+protected field`. What your own code logs is yours.
 
 ### Outbox retention and dead letters
 

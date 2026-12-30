@@ -58,6 +58,7 @@ import { runForeignDeadLetterChecksOnMikroorm } from "./foreign-dead-letter.mjs"
 import { runNamesakeRowChecks } from "./namesake-rows.mjs";
 import { runDeliveryChecksOnMikroorm } from "./delivery-relay.mjs";
 import { runMikroDeadLetterChecks } from "./dead-letters-mikroorm.mjs";
+import { runLetterTextChecks } from "./letter-texts.mjs";
 import { runHangingCallChecksOnMikroorm } from "./hanging-calls.mjs";
 import { runEffectKeyOwnerChecksOnMikroorm } from "./effect-key-owners.mjs";
 import { runFoldConcurrencyChecksOnPostgres } from "./fold-concurrency.mjs";
@@ -561,6 +562,15 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("dead-letters"))) {
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT));
   process.stdout.write("\n▶ dead-letters  [drizzle]\n");
   deadLettersBad = !reportChecks(await runMikroDeadLetterChecks(DATABASE_URL, PORT, "drizzle")) || deadLettersBad;
+}
+
+// What a letter and the log say when hand-written code fails (letter-texts.mjs), on both
+// adapters.
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("letter-texts"))) {
+  for (const persistence of ["mikroorm", "drizzle"]) {
+    process.stdout.write(`\n▶ letter-texts  [${persistence}]\n`);
+    deadLettersBad = !reportChecks(await runLetterTextChecks(DATABASE_URL, PORT, persistence)) || deadLettersBad;
+  }
 }
 
 // Rows an event left while it was the only one of its name (namesake-rows.mjs),

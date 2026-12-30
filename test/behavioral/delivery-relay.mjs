@@ -229,7 +229,7 @@ export async function run() {
     const held = await q("select attempts, dead_at, next_attempt_at, last_error from d.__outbox where order_key = '" + u + "' and dispatched_at is null order by position");
     check("unrouted: an event no queue takes waits without an attempt, with its key's later rows, and the others go out",
       (await entries(u)).join() === "u1,u2" && held.length === 2 && held.every((r) => r.attempts === 0 && r.dead_at === null) &&
-        held[0].last_error === "no queue is bound" && held[0].next_attempt_at !== null && held[1].next_attempt_at === null,
+        held[0].last_error === "no queue is bound for the event" && held[0].next_attempt_at !== null && held[1].next_attempt_at === null,
       { entries: await entries(u), held });
     noQueueFor = undefined;
     await until("u folded", async () => (await pendingFor(FOLD)) === 0);
