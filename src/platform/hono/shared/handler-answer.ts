@@ -11,7 +11,7 @@ import { ref } from "../../../generator/_imports/symbol.js";
 import { tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
-import { partMaskPlan } from "../../../generator/typescript/aggregate-wire.js";
+import { partAsksCaller } from "../../../generator/typescript/aggregate-wire.js";
 import {
   aggregateWireRef,
   partWireRef,
@@ -30,17 +30,19 @@ import {
   type AnswerEnv,
   answerArm,
   answerWire,
+  CALLER_PARAM,
   memberWire,
   recordMembers,
   renderRecordWires,
   type ServedLines,
 } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
-import { TT } from "../../../generator/typescript/ts-symbols.js";
+import { T } from "../../../generator/typescript/ts-symbols.js";
 import { tsErrorVariantExt } from "../../../generator/typescript/wire-policy-ts.js";
+import { fieldsLinkFile, linksFile, wireAsksCaller } from "../../../ir/plan/file-links.js";
 import { isWorkflowSelfType } from "../../../ir/plan/index.js";
 import { holdsLong } from "../../../ir/plan/long-widening.js";
-import { aggregateWireMasked, projectionRowMasks } from "../../../ir/plan/mask-points.js";
+import { projectionRowMasks } from "../../../ir/plan/mask-points.js";
 import { variantTag } from "../../../ir/stdlib/unions.js";
 import type {
   BoundedContextIR,
@@ -69,6 +71,7 @@ import { blankTsLiterals } from "../../../util/ts-scan.js";
 import { WORK } from "./body-frame.js";
 import {
   instanceAnswer,
+  instanceAsksCaller,
   instanceRecord,
   instanceRecordOf,
   servedInstance,
@@ -80,7 +83,7 @@ type Handler = CommandHandlerIR | QueryHandlerIR;
 
 const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
 
-/** The local holding the principal a mask is answered to. */
+/** The local holding the principal an answer that depends on its caller is written for. */
 export const MASK_USER = "__maskUser";
 
 /** Who wrote the body a value comes from: the model, or a person (`extern`).  A
@@ -99,19 +102,19 @@ function answerEnv(
     owned: (kind, name, expr) => {
       if (kind === "aggregate") {
         const agg = ctx.aggregates.find((a) => a.name === name);
-        const masked = agg !== undefined && aggregateWireMasked(agg);
+        const asks = agg !== undefined && wireAsksCaller(agg, ctx);
         const recorded = agg !== undefined && recordsRow(agg, declarerIn(ctx, "aggregates", agg));
-        return `${aggregateWireRef(name)}(${expr}${masked ? `, ${MASK_USER}` : ""}${recorded ? servedArg : ""})`;
+        return `${aggregateWireRef(name)}(${expr}${asks ? `, ${MASK_USER}` : ""}${recorded ? servedArg : ""})`;
       }
       if (kind === "part") {
         const home = partHome(name, ctx);
         if (home)
-          return `${partWireRef(home.agg.name, name)}(${expr}${home.masked ? `, ${MASK_USER}` : ""}${home.recorded ? servedArg : ""})`;
+          return `${partWireRef(home.agg.name, name)}(${expr}${home.asksCaller ? `, ${MASK_USER}` : ""}${home.recorded ? servedArg : ""})`;
       }
       if (kind === "projection") {
         const p = (ctx.projections ?? []).find((x) => x.name === name);
         if (p && body === "written")
-          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${projectionRowMasks(p).length > 0 ? `, ${MASK_USER}` : ""}${servedWrittenRow(p, ctx) ? servedArg : ""})`;
+          return `${ref(tsNamed(contextModules(home).recordWires, writtenRowName(p)))}(${expr}${writtenRowAsksCaller(p, ctx) ? `, ${MASK_USER}` : ""}${servedWrittenRow(p, ctx) ? servedArg : ""})`;
         // A query-time projection's reader answers serialized rows.
         return p && isQueryTimeProjection(p)
           ? expr
@@ -119,12 +122,14 @@ function answerEnv(
               p ?? { name, stateFields: [] },
               expr,
               recordsProjection({ name }, ctx) ? "recorded" : "answered",
+              ctx,
             );
       }
       const wf = kind === "workflow" && ctx.workflows.find((w) => w.name === name);
-      if (wf) return instanceAnswer(expr, wf, ctx, home);
+      if (wf) return instanceAnswer(expr, wf, ctx, home, MASK_USER);
       throw new Error(`internal: a handler cannot answer ${kind} '${name}'`);
     },
+    caller: MASK_USER,
     // The history reader's entries are serialized (`history-query.ts`).
     auditEntry: (expr) => expr,
     // Whether, not how: the tenant the lines name is the serializer's own business.
@@ -147,7 +152,7 @@ function partHome(name: string, ctx: EnrichedBoundedContextIR) {
     if (part)
       return {
         agg,
-        masked: partMaskPlan(agg, part, ctx) !== undefined,
+        asksCaller: partAsksCaller(agg, part, ctx),
         recorded: recordsPart(part, agg, declarerIn(ctx, "aggregates", agg)),
       };
   }
@@ -266,19 +271,22 @@ export function answeredPage(
   return recordedAnswer(rows, read, WORK);
 }
 
-/** Whether a handler that answers `t` redacts it for its caller. */
-export function answersMasked(
+/** Whether what a handler answers as `t` depends on its caller. */
+export function answerAsksCaller(
   t: TypeIR | undefined,
   ctx: EnrichedBoundedContextIR,
   body: BodyKind = "modelled",
 ): boolean {
   if (!t) return false;
+  if (linksFile(t, ctx)) return true;
   return answerNames(t, ctx).some((n) => {
+    const wf = ctx.workflows.find((w) => w.name === n);
+    if (wf) return instanceAsksCaller(wf, ctx);
     const row = ctx.projections.find((p) => p.name === n);
     // A generated body's rows were redacted as they were read.
-    if (row) return body === "written" && projectionRowMasks(row).length > 0;
+    if (row) return body === "written" && writtenRowAsksCaller(row, ctx);
     const agg = ctx.aggregates.find((a) => a.name === n);
-    return agg ? aggregateWireMasked(agg) : (partHome(n, ctx)?.masked ?? false);
+    return agg ? wireAsksCaller(agg, ctx) : (partHome(n, ctx)?.asksCaller ?? false);
   });
 }
 
@@ -427,7 +435,12 @@ export function refusalAnswers(er: EntryResult, ctx: BoundedContextIR, v: string
     const { status } = errorVariantResponse(tag, ctx.errorStatusOverrides);
     const { type, title, detail } = errorVariantResponse(tag);
     const declared = ctx.payloads.find((p) => p.name === tag && p.kind === "error")?.fields ?? [];
-    const encoded = new Map(declared.map((f) => [f.name, memberWire(f, ctx, v)]));
+    const encoded = new Map(
+      declared.map((f) => [
+        f.name,
+        memberWire(f, ctx, `${T.requestWork}(__c).caller.user ?? null`, v),
+      ]),
+    );
     const members = [
       `type: ${JSON.stringify(type)}`,
       `title: ${JSON.stringify(title)}`,
@@ -456,6 +469,9 @@ function handlerAnswers(ctx: EnrichedBoundedContextIR): TypeIR[] {
     (h.extern || h.returnValue) && h.returnType ? [h.returnType] : [],
   );
 }
+
+const writtenRowAsksCaller = (p: ProjectionIR, ctx: EnrichedBoundedContextIR): boolean =>
+  projectionRowMasks(p).length > 0 || fieldsLinkFile(p.wireShape ?? [], ctx);
 
 const writtenRowName = (p: { name: string }): string => `${DOMAIN_NAMES.ts.stem(p.name)}RowWire`;
 
@@ -509,13 +525,13 @@ function writtenRowWire(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string 
   const fields = p.wireShape ?? [];
   const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
   const entries = fields.map((f) => {
-    const value = memberWire(f, ctx);
+    const value = memberWire(f, ctx, "currentUser");
     const mask = masks.get(f.name);
     return mask ? `${f.name}: ${writtenMaskPasses(mask)} ? ${value} : null` : `${f.name}: ${value}`;
   });
   const served = servedWrittenRow(p, ctx);
   return lines(
-    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${masks.size > 0 ? `, currentUser: ${TT.User} | null` : ""}${served?.param ?? ""}) {`,
+    `export function ${writtenRowName(p)}(r: { ${recordMembers(fields, ctx).join("; ")} }${writtenRowAsksCaller(p, ctx) ? CALLER_PARAM : ""}${served?.param ?? ""}) {`,
     ...(served?.lines ?? []),
     `  return ${kit("wire")}({ ${entries.join(", ")} });`,
     "}",

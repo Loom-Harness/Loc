@@ -324,7 +324,9 @@ export function honoWorkflowStmtTarget(
     saveRules: LIVE_SAVES,
     precondition: (st, indent) => {
       // A named precondition also hands up the values it read (the wire `params`).
-      const params = st.message ? tsRuleParams(st, renderArg, undefined, ctx) : undefined;
+      const params = st.message
+        ? tsRuleParams(st, renderArg, undefined, ctx, `${WORK}.caller.user ?? null`)
+        : undefined;
       return [
         `${indent}if (!(${renderArg(st.expr)})) throw ${refusalWith(params, (given) => `new ${T.DomainError}(${workflowPreconditionThrowArgs(st, JSON.stringify("precondition"), nodeRulePointer)}${given})`)};`,
       ];

@@ -251,7 +251,7 @@ export function renderGatesModule(agg: EnrichedAggregateIR, ctx: EnrichedBounded
     return `${used ? "work" : "_work"}: ${TT.HandedWork}<${readsUser ? `${TT.Actor}<${TT.User}>` : anyone}>`;
   };
   /** `act`, an expression that runs a rule; its refusal shows what the caller may read. */
-  const asksViewer = refusalsAskViewer(agg);
+  const asksViewer = refusalsAskViewer(agg, ctx);
   const refused = (act: string): string =>
     asksViewer ? `${T.refusedTo}(${T.stampedBy}(work.caller).currentUser, () => ${act})` : act;
   /** The `work` a gate's `exists` opens its store on.  An act may be anybody's, so the

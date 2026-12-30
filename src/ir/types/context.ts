@@ -424,6 +424,10 @@ export interface BoundedContextIR extends Sourced {
    *  its own gates (`docs/auth.md` -> "Gate order").  Absent on a frozen
    *  backend's view, which keeps the write-before-read order. */
   readsBeforeWrites?: true;
+  /** Set by a deployable's view of the context: a request to it can work in another
+   *  tenant than the caller's sign-in implies, so the address of a stored file names
+   *  the tenant (`src/ir/plan/file-links.ts`). */
+  linksNameTenant?: true;
   /** App-wide resolved HTTP status for each structural-conflict built-in
    *  (`UniquenessConflict` / `ConcurrencyConflict` / `Disallowed` /
    *  `Referenced` — expressible-builtins.md §3 / M-T3.4a). Folded across

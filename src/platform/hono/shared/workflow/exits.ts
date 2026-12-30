@@ -23,9 +23,9 @@ import {
 import { repositoryName } from "../../../../util/naming.js";
 import { WORK } from "../body-frame.js";
 import {
+  answerAsksCaller,
   answered,
   answeredInTransaction,
-  answersMasked,
   MASK_USER,
   refusalType,
 } from "../handler-answer.js";
@@ -121,7 +121,7 @@ export function serializedResult(
   /** The context that declares the workflow. */
   home: string,
 ): { pre: string[]; value: string } {
-  const masked = answersMasked(t, ctx);
+  const masked = answerAsksCaller(t, ctx);
   return {
     pre: masked ? [`    ${MASK_USER_LINE}`] : [],
     value: answered(t, "workflowResult", ctx, name, home).value,
@@ -146,7 +146,7 @@ export function serializedInTransaction(
     home,
   );
   if (!own) return undefined;
-  const mask = answersMasked(t, ctx) ? [MASK_USER_LINE] : [];
+  const mask = answerAsksCaller(t, ctx) ? [MASK_USER_LINE] : [];
   return { ...own, before: [...mask, ...own.before] };
 }
 

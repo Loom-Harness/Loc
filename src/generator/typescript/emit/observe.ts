@@ -14,6 +14,7 @@
 // (`_writeAppended`).
 
 import { auditRowTenant } from "../../../ir/plan/audit-snapshot.js";
+import { rowLinksFile } from "../../../ir/plan/file-links.js";
 import {
   eventKeepsCaller,
   observerAppendTargets,
@@ -124,12 +125,16 @@ export function observerMethodLines(
       ];
       const targets = observerAppendTargets(agg, event);
       const rowType = appendedRowType(targets, tenanted);
+      const recorder =
+        rowLinksFile(agg, ctx) && eventKeepsCaller(agg, event)
+          ? `${T.stampedBy}(${OBSERVED_CALLER}).currentUser`
+          : undefined;
       const bodies = observersAt(agg, event).flatMap((o) => {
         const stmts = renderTsStatements(
           o.body,
           emitProvenance && agg.functions,
           undefined,
-          undefined,
+          recorder ? { thisName: "this", snapshotFor: recorder } : undefined,
           auditOwner,
         );
         if (!o.guard) return stmts.length > 0 ? [stmts] : [];

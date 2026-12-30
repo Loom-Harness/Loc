@@ -22,11 +22,11 @@ import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import { type EntrySurface, requiresSignIn } from "../../../../ir/plan/entry-surface.js";
+import { wireAsksCaller } from "../../../../ir/plan/file-links.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import { byIdLoadScope } from "../../../../ir/plan/index.js";
 import { linkOnlyRoutes } from "../../../../ir/plan/link-tenant.js";
-import { aggregateWireMasked } from "../../../../ir/plan/mask-points.js";
 import { callsOutside, outsideEffects } from "../../../../ir/plan/outside-effects.js";
 import { pageMethodName } from "../../../../ir/plan/query-method.js";
 import { entryLimits } from "../../../../ir/plan/rate-limit.js";
@@ -59,7 +59,7 @@ import { blankTsLiterals } from "../../../../util/ts-scan.js";
 import { gateActs } from "../body-acts.js";
 import { WORK } from "../body-frame.js";
 import { commandMiddlewareLines } from "../command-entry.js";
-import { answeredPage, answerLines, answerSchema } from "../handler-answer.js";
+import { answerAsksCaller, answeredPage, answerLines, answerSchema } from "../handler-answer.js";
 import { pagedListCall, pagedListSchema } from "../paged-list-route.js";
 import { requiredParam, serverDefaultCoalesce, wireToDomainExpr } from "../routes-builder.js";
 import {
@@ -289,6 +289,7 @@ function emitPagedRunHandler(
     );
   }
   if (list) {
+    if (list.kind === "instance-let") out.push(...maskBind(answerAsksCaller(h.returnType, ctx)));
     const call = pagedListCall(list, h.returnType, ctx, PAGE, (e) =>
       renderExprWithParams(e, paramExprs, "this"),
     );
@@ -313,8 +314,8 @@ function emitPagedRunHandler(
   out.push(
     `    const result = await ${repoVar}.${pageMethodName(ctx, run.aggName, pagedRunFindName(run))}(${call.args.join(", ")});`,
   );
-  const runMasked = !!ctx.aggregates.find((a) => a.name === run.aggName && aggregateWireMasked(a));
-  out.push(...maskBind(runMasked));
+  const asks = ctx.aggregates.some((a) => a.name === run.aggName && wireAsksCaller(a, ctx));
+  out.push(...maskBind(asks));
   return paged(answeredPage(run.aggName, "result", ctx, h.name));
 }
 

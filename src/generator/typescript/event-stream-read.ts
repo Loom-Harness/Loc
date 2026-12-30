@@ -19,6 +19,7 @@
 // (`eventStreamReadAggregates`), so every other repository is unchanged.
 
 import { recordedStream } from "../../ir/plan/disclosures.js";
+import { fieldsLinkFile } from "../../ir/plan/file-links.js";
 import { eventStreamReadAggregates } from "../../ir/plan/index.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import { hasReadObservers } from "../../ir/plan/read-observers.js";
@@ -41,11 +42,17 @@ import { renderModuleExpr } from "./render-module-expr.js";
 import { canonicalIsoExpr, wireProjectionValue } from "./repository-wire-builder.js";
 import { T, TT } from "./ts-symbols.js";
 
-/** True when a stream element redacts: an event the stream folds carries a
- *  `mask unless` field (`eventPayloadMasks`).  The element then reads the
- *  caller, and a field whose predicate fails for it answers `null`. */
-export function eventStreamMasked(events: readonly EventIR[]): boolean {
-  return eventPayloadMasks({ events }).length > 0;
+/** True when a stream element depends on the caller: an event the stream folds
+ *  carries a `mask unless` field (`eventPayloadMasks`), which answers `null` where
+ *  its predicate fails, or links a file. */
+export function eventStreamAsksCaller(
+  events: readonly EventIR[],
+  ctx: EnrichedBoundedContextIR,
+): boolean {
+  return (
+    eventPayloadMasks({ events }).length > 0 ||
+    events.some((e) => fieldsLinkFile(forApiRead(e.fields), ctx))
+  );
 }
 
 /** The repository method a paged event-stream route calls. */
@@ -100,7 +107,7 @@ export function renderEventStreamWire(
       new Map(m.fields.map((f) => [f.name, f.pred])),
     ]),
   );
-  const caller = masks.size > 0 ? `, currentUser: ${TT.User} | null` : "";
+  const caller = eventStreamAsksCaller(events, ctx) ? `, currentUser: ${TT.User} | null` : "";
   const row = recorded ? `, row: ${readOnlyRow(recorded, ctx)}${servedParam()}` : "";
   const arms = events.flatMap((e) => {
     const passes = (name: string): string | undefined => {
@@ -111,7 +118,7 @@ export function renderEventStreamWire(
     };
     const shown = forApiRead(e.fields);
     const fields = shown.map((f) => {
-      const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional);
+      const value = wireProjectionValue(`ev.${f.name}`, f.type, ctx, f.optional, "currentUser");
       const sees = passes(f.name);
       return sees === undefined ? `${f.name}: ${value}` : `${f.name}: ${sees} ? ${value} : null`;
     });
@@ -153,11 +160,11 @@ export function renderEventStreamWire(
 /** The method's return type and its last two statements, for both adapters. */
 const pageType = (agg: string): string =>
   refType(tsNamed(eventStreamWireModule(agg), pageTypeName(agg)));
-function answerPageLines(agg: string, masked: boolean, recorded = false): string[] {
+function answerPageLines(agg: string, asksCaller: boolean, recorded = false): string[] {
   const serialize = ref(tsNamed(eventStreamWireModule(agg), pageWireName(agg)));
   return [
     `    const items = rows.map((r) => ({ event: rowToEvent({ type: r.type, data: r.data }), occurredAt: r.occurredAt, version: r.version }));`,
-    `    return ${serialize}({ items, page, pageSize, total, totalPages }${masked ? ", currentUser" : ""}${recorded ? `, row${servedArg}` : ""});`,
+    `    return ${serialize}({ items, page, pageSize, total, totalPages }${asksCaller ? ", currentUser" : ""}${recorded ? `, row${servedArg}` : ""});`,
   ];
 }
 
@@ -165,7 +172,7 @@ function answerPageLines(agg: string, masked: boolean, recorded = false): string
 export function drizzleEventStreamMethod(
   aggName: string,
   table: string,
-  masked: boolean,
+  asksCaller: boolean,
   recorded: boolean,
 ): string[] {
   const where = `${T.and}(${T.eq}(${T.schema}.${table}.streamType, ${JSON.stringify(aggName)}), ${T.eq}(${T.schema}.${table}.streamId, id as string))`;
@@ -177,10 +184,10 @@ export function drizzleEventStreamMethod(
     `    const total = await this.#query((__conn) => __conn.$count(${T.schema}.${table}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((__conn) => __conn.select().from(${T.schema}.${table}).where(${where}).orderBy(${T.schema}.${table}.version).limit(pageSize).offset((page - 1) * pageSize));`,
-    ...(masked
+    ...(asksCaller
       ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
-    ...answerPageLines(aggName, masked, recorded),
+    ...answerPageLines(aggName, asksCaller, recorded),
     `  }`,
   ];
 }
@@ -189,7 +196,7 @@ export function drizzleEventStreamMethod(
 export function mikroEventStreamMethod(
   aggName: string,
   eventRow: string,
-  masked: boolean,
+  asksCaller: boolean,
 ): string[] {
   const where = `{ streamType: ${JSON.stringify(aggName)}, streamId: id as string }`;
   return [
@@ -198,10 +205,10 @@ export function mikroEventStreamMethod(
     `    const total = await this.#query((em) => em.count(${eventRow}, ${where}));`,
     `    const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;`,
     `    const rows = await this.#query((em) => em.find(${eventRow}, ${where}, { orderBy: { version: "ASC" }, limit: pageSize, offset: (page - 1) * pageSize }));`,
-    ...(masked
+    ...(asksCaller
       ? [`    const currentUser: ${TT.User} | null = this.#work.caller.user ?? null;`]
       : []),
-    ...answerPageLines(aggName, masked),
+    ...answerPageLines(aggName, asksCaller),
     `  }`,
   ];
 }

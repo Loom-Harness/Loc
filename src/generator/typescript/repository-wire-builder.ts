@@ -28,6 +28,8 @@ export interface ProjectionOptions {
   readonly plan?: WireMaskPlan;
   /** Spells a part's class in a type position; its bare name by default. */
   readonly partType?: (name: string) => string;
+  /** Who the row is answered to. */
+  readonly to: AddressedTo;
 }
 
 /** `value`, or `null` for a caller the mask on `name` refuses. */
@@ -46,7 +48,7 @@ export function wireProjectionEntity(
   ent: AggregateIR | EntityPartIR,
   varExpr: string,
   ctx: BoundedContextIR,
-  opts: ProjectionOptions = {},
+  opts: ProjectionOptions,
 ): string {
   const nested = (name: string): ProjectionOptions => {
     const inner = opts.plan?.nested.find((c) => c.name === name)?.plan;
@@ -96,7 +98,7 @@ export function wireProjectionEntity(
     // property or derived — both reach the value via the same getter
     // on the domain class.
     parts.push(
-      `${wf.name}: ${maskedValue(wf.name, wireProjectionValue(`${varExpr}.${N.prop(wf.name)}`, wf.type, ctx, wf.optional), opts.plan)}`,
+      `${wf.name}: ${maskedValue(wf.name, wireProjectionValue(`${varExpr}.${N.prop(wf.name)}`, wf.type, ctx, wf.optional, opts.to), opts.plan)}`,
     );
   }
   // (M-T6.12) No trailing `<field>_provenance` key any more: the lineage rides
@@ -120,8 +122,24 @@ export function canonicalIsoExpr(dateExpr: string): string {
   return tsInstantWire(dateExpr);
 }
 
+/** Who the address of a stored file is written for, where it names a tenant
+ *  (`ir/plan/file-links.ts`):
+ *   - an expression, the principal the value is answered to, or null;
+ *   - `ADMITTED_ADDRESS`, nobody: the value keeps the address `admitFiles` wrote.  Only
+ *     an event has been through it wherever it was raised; any other value may hold
+ *     what a client sent, so nothing but `event-wire.ts` may ask for this. */
+export type AddressedTo = string | typeof ADMITTED_ADDRESS;
+export const ADMITTED_ADDRESS = Symbol("admitted");
+
 /** The address of the stored file `expr` names, as a JS expression. */
-export const fileUrlExpr = (expr: string): string => `${T.fileAddress}(${expr}.key)`;
+export const fileUrlExpr = (
+  expr: string,
+  ctx: Pick<BoundedContextIR, "linksNameTenant">,
+  to: AddressedTo,
+): string => {
+  if (!ctx.linksNameTenant) return `${T.fileAddress}(${expr}.key)`;
+  return to === ADMITTED_ADDRESS ? `${expr}.url` : `${T.fileAddress}(${expr}.key, ${to})`;
+};
 
 /** Render one DOMAIN value to its wire form.  Exported because the query-time
  *  projection route emitter must serialise a `select`ed domain value EXACTLY as
@@ -133,6 +151,7 @@ export function wireProjectionValue(
   t: TypeIR,
   ctx: BoundedContextIR,
   optional: boolean,
+  to: AddressedTo,
   /** The list `expr` is an element of, as an error names it. */
   within?: string,
 ): string {
@@ -140,7 +159,7 @@ export function wireProjectionValue(
     // The guard lives HERE, so the inner value renders as non-optional —
     // passing `optional: true` down made the datetime / money / value-object
     // arms re-emit the same `== null ? null :` guard inside this one.
-    return `(${expr} == null ? null : ${wireProjectionValue(expr, t.inner, ctx, false, within)})`;
+    return `(${expr} == null ? null : ${wireProjectionValue(expr, t.inner, ctx, false, to, within)})`;
   }
   if (t.kind === "primitive") {
     if (t.name === "datetime")
@@ -162,7 +181,7 @@ export function wireProjectionValue(
     // A file's address follows from its key: the one a row stores may come from
     // a client, or from before the routes moved.
     if (t.name === "File") {
-      const file = `{ ...${expr}, url: ${fileUrlExpr(expr)} }`;
+      const file = `{ ...${expr}, url: ${fileUrlExpr(expr, ctx, to)} }`;
       return optional ? `(${expr} == null ? null : ${file})` : file;
     }
     // decimal: JSON number — .NET serializes decimal the same way, so
@@ -179,7 +198,7 @@ export function wireProjectionValue(
     const fields = forApiRead(vo.fields)
       .map(
         (vf) =>
-          `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false, within)}`,
+          `${vf.name}: ${wireProjectionValue(`${expr}.${N.prop(vf.name)}`, vf.type, ctx, false, to, within)}`,
       )
       .join(", ");
     if (optional) {
@@ -191,7 +210,7 @@ export function wireProjectionValue(
     // Lambda param is contextually typed by `.map` over the element
     // type; an explicit annotation would fight strict-mode inference
     // for branded `T id` element arrays.
-    return `${expr}.map((a) => (${wireProjectionValue("a", t.element, ctx, false, fieldLabel(expr, within))}))`;
+    return `${expr}.map((a) => (${wireProjectionValue("a", t.element, ctx, false, to, fieldLabel(expr, within))}))`;
   }
   if (t.kind === "entity") {
     // A DERIVED entity-typed member (`derived byPriceDesc: LineItem[] =
@@ -204,14 +223,14 @@ export function wireProjectionValue(
       const members = record.fields
         .map(
           (f) =>
-            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional, within)}`,
+            `${f.name}: ${wireProjectionValue(`${expr}.${f.name}`, f.type, ctx, !!f.optional, to, within)}`,
         )
         .join(", ");
       return optional ? `(${expr} == null ? null : { ${members} })` : `{ ${members} }`;
     }
     const part = ctx.aggregates.flatMap((a) => a.parts).find((p) => p.name === t.name);
     if (!part) throw unserializable(`${t.declKind} '${t.name}'`);
-    const projected = wireProjectionEntity(part, expr, ctx);
+    const projected = wireProjectionEntity(part, expr, ctx, { to });
     return optional ? `(${expr} == null ? null : ${projected})` : projected;
   }
   if (t.kind === "genericInstance" && t.ctor === "provenanced") {
@@ -220,7 +239,7 @@ export function wireProjectionValue(
     // declared.  `?? null` because a never-written provenanced field has no
     // lineage yet and the response schema says nullable, not optional.
     const members = provenancedEntries(
-      wireProjectionValue(expr, t.arg, ctx, optional, within),
+      wireProjectionValue(expr, t.arg, ctx, optional, to, within),
       `${tsProvSibling(expr)} ?? null`,
     )
       .map(([k, v]) => `${k}: ${v}`)

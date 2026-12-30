@@ -7,7 +7,7 @@ import { findValueObjectInScope } from "../../ir/util/reachable-types.js";
 import { eventIdent } from "../../ir/util/view-names.js";
 import { refType, tsNamed } from "../_imports/ts.js";
 import { barrel } from "./layout.js";
-import { wireProjectionValue } from "./repository-wire-builder.js";
+import { ADMITTED_ADDRESS, wireProjectionValue } from "./repository-wire-builder.js";
 
 /** Whether a value of `t` has a wire form `JSON.stringify` does not give it:
  *  a `datetime`, a `money` or a `long`, at any depth. */
@@ -49,7 +49,9 @@ function recordFields(name: string, ctx: EnrichedBoundedContextIR): readonly Fie
   return rec && !rec.variants ? rec.fields : [];
 }
 
-/** `expr`, a domain value of `t`, in the wire form a REST read gives it. */
+/** `expr`, a domain value of `t`, in the wire form a REST read gives it.  Whoever
+ *  receives an event is not the caller of the work that raised it, so a file keeps
+ *  the address that work's save wrote. */
 function frameValue(
   expr: string,
   t: TypeIR,
@@ -58,7 +60,7 @@ function frameValue(
 ): string {
   if (t.kind === "optional") return frameValue(expr, t.inner, true, ctx);
   const rec = t.kind === "entity" ? recordFields(t.name, ctx) : [];
-  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional);
+  if (rec.length === 0) return wireProjectionValue(expr, t, ctx, optional, ADMITTED_ADDRESS);
   const fields = rec.map(
     (f) => `${f.name}: ${frameValue(`${expr}.${f.name}`, f.type, !!f.optional, ctx)}`,
   );

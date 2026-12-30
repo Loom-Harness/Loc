@@ -122,6 +122,7 @@ export function mergeContexts(contexts: EnrichedBoundedContextIR[]): MergedConte
     derivedSurface: mergeDerivedSurface(contexts),
     // The order is the deployable's: every member of one deployable's view carries it.
     readsBeforeWrites: contexts.some((c) => c.readsBeforeWrites) ? true : undefined,
+    linksNameTenant: contexts.some((c) => c.linksNameTenant) ? true : undefined,
     // What the members reach in contexts OUTSIDE this deployable.  One another
     // member declares is local now and must not appear twice.
     foreignTypes: mergeForeignTypes(contexts),

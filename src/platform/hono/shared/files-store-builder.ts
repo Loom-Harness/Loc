@@ -44,6 +44,7 @@ import {
 } from "../../../generator/typescript/layout.js";
 import { openAside, STORE_WORK } from "../../../generator/typescript/open-repository.js";
 import { recordsRow } from "../../../generator/typescript/read-record.js";
+import { CALLER_PARAM } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
@@ -58,11 +59,12 @@ import {
   partRowKeys,
   type StoredFile,
 } from "../../../ir/plan/file-columns.js";
+import { linksFile, wireAsksCaller } from "../../../ir/plan/file-links.js";
 import { findLadder, ladderPredicates } from "../../../ir/plan/gate-ladder.js";
-import { aggregateWireMasked } from "../../../ir/plan/mask-points.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
 import { UPLOAD_ATTACH_HOURS } from "../../../ir/plan/upload-records.js";
 import type {
+  BoundedContextIR,
   EnrichedAggregateIR,
   EnrichedBoundedContextIR,
   SystemIR,
@@ -177,14 +179,15 @@ function candidateSelects({ agg, ctx }: Holder, sys: SystemIR, key: string): str
 }
 
 /** `host/files.wire.ts`: what an upload answers, the value a `File` field takes. */
-export function buildFilesWire(): string {
+export function buildFilesWire(ctx: BoundedContextIR): string {
+  const caller = linksFile({ kind: "primitive", name: "File" }, ctx) ? CALLER_PARAM : "";
   return `${lines(
     "// Auto-generated.",
     tsImportSlot(NODE_MODULES.wire),
     "",
     "/** A stored file as its uploader is told of it.  Its address follows from its key. */",
-    "export function fileWire(file: { key: string; contentType: string; size: number; name?: string | undefined }) {",
-    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file")}, key: file.key, contentType: file.contentType, size: file.size, ...(file.name === undefined ? {} : { name: file.name }) });`,
+    `export function fileWire(file: { key: string; contentType: string; size: number; name?: string | undefined }${caller}) {`,
+    `  return ${ref(tsNamed(NODE_MODULES.wire, "wire"))}({ url: ${fileUrlExpr("file", ctx, "currentUser")}, key: file.key, contentType: file.contentType, size: file.size, ...(file.name === undefined ? {} : { name: file.name }) });`,
     "}",
   )}\n`;
 }
@@ -302,12 +305,12 @@ export function buildFilesStore(o: FilesStoreOptions): string {
     const database = o.databaseOf(ctx.name);
     const there = workOn(database);
     // A holder's mask decides which of its files the caller is shown.
-    const masked = aggregateWireMasked(agg);
+    const asks = wireAsksCaller(agg, ctx);
     const shown = (recordsRow(agg, ctx) ? aggregateShownRef : aggregateWireRef)(agg.name);
     // Without a sign-in nobody passes a mask.
     const viewer = o.authRequired ? "currentUser" : "null";
-    const wire = masked ? `${shown}(row, ${viewer})` : `${shown}(row)`;
-    const usesUser = (masked && o.authRequired) || (gate !== undefined && !isAlwaysDenyGate(gate));
+    const wire = asks ? `${shown}(row, ${viewer})` : `${shown}(row)`;
+    const usesUser = (asks && o.authRequired) || (gate !== undefined && !isAlwaysDenyGate(gate));
     const selects = candidateSelects(
       { agg, ctx, paths },
       o.sys,
@@ -474,7 +477,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    if (!facts) {",
       `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "    }",
-      `    Object.assign(file, { url: ${fileUrlExpr("file")}, contentType: facts.contentType, size: facts.size });`,
+      `    Object.assign(file, { url: ${fileUrlExpr("file", o.contexts[0]!, `${T.stampedBy}(work.caller).currentUser`)}, contentType: facts.contentType, size: facts.size });`,
       "    const name = shownFileName(own ? own.name : file.name);",
       "    if (name === undefined) delete file.name;",
       "    else file.name = name;",

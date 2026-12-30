@@ -40,7 +40,6 @@ import {
   membershipRole,
   membershipRoleExemptRoutes,
   orglessEntryRoutes,
-  polymorphicReadMasked,
   QUERY_PARAM_MISMATCH_MESSAGES,
   routedPolymorphicRead,
   workflowsDedupe,
@@ -240,6 +239,7 @@ import {
   requiresSignIn,
 } from "../../../ir/plan/entry-surface.js";
 import { servesFiles } from "../../../ir/plan/file-columns.js";
+import { callerAskingVariants } from "../../../ir/plan/file-links.js";
 import { historyActorsOn, resolvesHistoryActors } from "../../../ir/plan/history-actor.js";
 import { linkOnlyRoutes } from "../../../ir/plan/link-tenant.js";
 import { chainPasses, passHistories } from "../../../ir/plan/migration-chains.js";
@@ -1316,7 +1316,7 @@ function ownedTimerSources(system: { deployable: DeployableIR; sys: SystemIR }):
  * resolved style adapter.
  */
 export function generateTypeScriptForContexts(
-  contexts: EnrichedBoundedContextIR[],
+  hosted: EnrichedBoundedContextIR[],
   pins: BackendPins,
   system: {
     deployable: DeployableIR;
@@ -1328,6 +1328,16 @@ export function generateTypeScriptForContexts(
 ): Map<string, string> {
   const emitTrace = !!options.emitTrace;
   const sourcemap = options.sourcemap;
+  const authRequired = !!(system.deployable.auth?.required && system.sys.user);
+  // How a request names the tenant it works in, where that can be another than the
+  // caller's own: the address of a stored file then names it too.
+  const tenantSource = tenantSourceOf(system.sys, system.deployable);
+  const switchesTenant =
+    authRequired &&
+    tenantContextPlan(system.sys, system.deployable.contextNames, tenantSource).gate;
+  const contexts = switchesTenant
+    ? hosted.map((c) => ({ ...c, linksNameTenant: true as const }))
+    : hosted;
   // An `exists` may quantify an aggregate of another hosted context.
   hostContexts(contexts);
   // Where this deployable keeps its system tables — read by every emitter that
@@ -1357,7 +1367,6 @@ export function generateTypeScriptForContexts(
       (r) => resourceSourceTypes.get(r),
     ),
   );
-  const authRequired = !!(system.deployable.auth?.required && system.sys.user);
   if (authRequired) requiredAuth(system.sys);
   // A hand-written handler's plan reads the host to decide whether the caller
   // is on its `ctx`.
@@ -1591,16 +1600,9 @@ export function generateTypeScriptForContexts(
   const usingMikro = system.deployable.persistence === "mikroorm";
   // What a unit test's principal is built from, and what the
   // generated `User` of this deployable carries beside the claims.
-  const operatingGate =
-    authRequired &&
-    tenantContextPlan(
-      system.sys,
-      system.deployable.contextNames,
-      tenantSourceOf(system.sys, system.deployable),
-    ).gate;
   const testUser = {
     ...testPrincipalShape(system.sys),
-    ...(operatingGate ? { operatingTenantFrom: system.sys.tenancy?.claimField } : {}),
+    ...(switchesTenant ? { operatingTenantFrom: system.sys.tenancy?.claimField } : {}),
     membershipRole:
       authRequired &&
       membershipRole(system.sys) !== undefined &&
@@ -2119,7 +2121,7 @@ export function generateTypeScriptForContexts(
           : {}),
       }),
     );
-    out.set(NODE_FILES.filesWire, buildFilesWire());
+    out.set(NODE_FILES.filesWire, buildFilesWire(merged));
     if (uploadCleanup) {
       writeStore(NODE_FILES.uploadStore, renderUploadStore(usingMikro, systemTables));
       out.set(
@@ -2711,7 +2713,7 @@ export function generateTypeScriptForContexts(
       const concretes = tphConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
       const read = polymorphicReadFor(base, ctx.aggregates);
       if (!read) continue;
-      const masked = new Set(polymorphicReadMasked(base, ctx));
+      const masked = callerAskingVariants(base, ctx);
       if (!usingMikro && wantsReadScope(base, ctx)) scopeSpecs.push({ agg: base, ctx });
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
@@ -2769,7 +2771,7 @@ export function generateTypeScriptForContexts(
       const concretes = tpcConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
       const read = polymorphicReadFor(base, ctx.aggregates);
       if (!read) continue;
-      const masked = new Set(polymorphicReadMasked(base, ctx));
+      const masked = callerAskingVariants(base, ctx);
       const baseConstruct = `${ctx.name}.${base.name}`;
       place(
         ctx.name,
@@ -3279,10 +3281,7 @@ export function generateTypeScriptForContexts(
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
   if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
-    const source = tenantSourceOf(system.sys, system.deployable);
-    const switches =
-      authRequired && tenantContextPlan(system.sys, system.deployable.contextNames, source).gate;
-    out.set(NODE_FILES.fileAddress, renderFileAddress(switches ? source : undefined));
+    out.set(NODE_FILES.fileAddress, renderFileAddress(switchesTenant ? tenantSource : undefined));
   }
   const wireSchemas = new Set(
     [...out.values()].flatMap((c) => [
