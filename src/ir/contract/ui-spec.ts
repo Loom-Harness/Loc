@@ -119,7 +119,7 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
   answer: typeRule,
   idObject: keep,
   ifMatch: keep,
-  form: record<PageApiForm>("PageApiForm", { subject: keep, unfilled: keep, leftOut: keep }),
+  form: record<PageApiForm>("PageApiForm", { subject: keep, unfilled: keep }),
 });
 
 export const exprRule: Rule = union<ExprIR>("ExprIR", {

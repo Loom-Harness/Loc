@@ -74,6 +74,4 @@ export interface PageApiForm {
   subject?: string;
   /** Fields never prefilled from that record. */
   unfilled: readonly string[];
-  /** Fields the form does not ask for. */
-  leftOut: readonly string[];
 }

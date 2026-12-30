@@ -1053,7 +1053,25 @@ modals.open({ title: t("page.Detail.modalTitle.l0xxoj", "Close"),
 <.modal id="order-op-close-modal" close_label={pgettext("chrome.closeDialog", "Close dialog")}>
 ```
 
-The op-form spelling `OperationForm { ShopApi.archiveProduct }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
+On React with the shadcn pack the form names a write of an api: any route but a `GET`, whatever its handler's body does. **It shows the fields of the record the route sends, and a value given in the call is sent and not asked** ([D-FORM-BINDS-ACTION](../decisions/D-FORM-BINDS-ACTION.md)):
+
+```ddd
+command AddOrderLine { id: Order id, product: Product id, qty: int }
+route POST "/orders/{id}/add_line" send Orders.AddOrderLine
+
+OperationForm { SalesApi.addOrderLine(id: id) }                    // asks for product and qty
+OperationForm { SalesApi.addOrderLine(id: id, product: row.id) }   // asks for qty
+OperationForm { SalesApi.importOrder }                             // nothing given: asks for every field
+```
+
+```tsx
+// the second one, inside a `For` over products
+<AddOrderLineDialog mutation={ addOrderLine } given={ { id: id ?? "", product: row.id } } />
+```
+
+A field opens on the value of the same name and type in the record the page holds, when the call gives that record's id (`id: id` in the `QueryView` that read it, `id: o.id`). A masked field does not: a caller who may not read it would send its blank back. A refusal shows at its field, and one about a given value at the foot of the form. Two forms of one write on a page each take a `testid:`, or the second is numbered (`orders-op-decide-2`). A write with no aggregate operation behind it is labelled by its own name (`Add Order Line`); a `Modal`'s trigger and title replace that.
+
+An aggregate's operation named with nothing given, `OperationForm { ShopApi.archiveProduct }`, targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
 
 ```ddd
 workflow registerProduct {

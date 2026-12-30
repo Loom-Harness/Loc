@@ -329,10 +329,15 @@ export function buildRoutesApiModule(
 function requestSchema(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNames): string[] {
   const { params, context } = w.sent;
   const base = upperFirst(w.operationId);
-  const fields = params.map(
-    (p) =>
-      `  ${p.name}: ${names.place(zodForRequest(p.type, NO_RECORD_SCHEMAS), context, w.operationId, true)},`,
-  );
+  const fields = params.map((p) => {
+    const schema = names.place(
+      zodForRequest(p.type, NO_RECORD_SCHEMAS),
+      context,
+      w.operationId,
+      true,
+    );
+    return `  ${p.name}: ${schema},`;
+  });
   return [
     `export const ${base}Request = z.object({`,
     ...fields,

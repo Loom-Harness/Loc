@@ -28,12 +28,18 @@ system S {
         o.update(code: cmd.code, salary: cmd.salary, due: cmd.due)
         o.touch()
       }
+      command Correct { id: Order id, code: string, salary: int, due: datetime }
+      commandHandler Correct(cmd: Correct) {
+        let o = Order.get(cmd.id)
+        o.update(code: cmd.code, salary: cmd.salary, due: cmd.due)
+      }
       query Peek { id: Order id }
       queryHandler Peek(q: Peek): int requires true { return 1 }
     }
   }
   api A has routes(of: Sales) {
     route POST "/orders/{id}/adjust" send C.Adjust
+    route POST "/orders/{id}/correct" send C.Correct
     route GET "/orders/{id}/peek" send C.Peek
   }
   ui W ${o.framework ? `{ framework: ${o.framework}` : "{"}
@@ -65,6 +71,12 @@ describe("a form over a hand-written command", () => {
   it("prefills by name and type, never a masked or an internal field", async () => {
     expect(await seedOf("OperationForm { A.adjust(id: id) }")).toBe(
       '{ id: given.id, code: record.code, salary: 0, secretNote: "", due: record.due }',
+    );
+  });
+
+  it("asks for the masked field its route requires, though the handler is one update", async () => {
+    expect(await seedOf("OperationForm { A.correct(id: id) }")).toBe(
+      "{ id: given.id, code: record.code, salary: 0, due: record.due }",
     );
   });
 

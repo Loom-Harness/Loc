@@ -8,9 +8,7 @@
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { operationCallName, routeSlot } from "../util/api-surface.js";
-import { handlerAction } from "../util/handler-action.js";
 import { declaresMask } from "../util/mask-of.js";
-import { maskedPatchParams } from "../util/op-gates.js";
 import { commandOperation } from "../util/operation-shape.js";
 import { responseMaskPlan } from "../util/response-wire.js";
 import { routedWriteOf } from "./awaited-result.js";
@@ -28,12 +26,10 @@ export interface FormWrite {
   readonly subject?: AggregateIR;
   /** Fields the form never prefills: a masked field of `subject`.  The record
    *  answers it `null` to a caller who may not read it, and a prefilled `null`
-   *  sent back would overwrite the stored value unseen. */
+   *  sent back would overwrite the stored value unseen.  It is asked for: a
+   *  record's own route requires every field, and only the update an aggregate's
+   *  module has a hook for keeps a field its body leaves out. */
   readonly unfilled: readonly string[];
-  /** Fields the form leaves out: the masked keys of a merge-patch update, which
-   *  the server keeps when they are absent.  Only where the handler is that one
-   *  action. */
-  readonly leftOut: readonly string[];
 }
 
 /** The form write `op` names; undefined when it is no routed write. */
@@ -46,13 +42,10 @@ export function formWriteOf(
   const id = write.params.find((p) => p.name === "id")?.type;
   const target = id?.kind === "id" ? id.targetName : undefined;
   const subject = write.context.aggregates.find((a) => a.name === target);
-  const action = write.routed && handlerAction(write.routed.handler, write.context);
-  const patched = action?.kind === "operation" ? maskedPatchParams(action.operation) : new Set();
   return {
     write,
     ...(subject ? { subject } : {}),
     unfilled: subject ? maskedNames(write.context, subject) : [],
-    leftOut: write.params.filter((p) => patched.has(p.name)).map((p) => p.name),
   };
 }
 
