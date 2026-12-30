@@ -33,4 +33,14 @@ describe("an inline reactor runs as the system principal", () => {
       );
     });
   }
+
+  // Wiring no model can show: `loom.tenantless-tenant-work` refuses a reaction to an
+  // event of no tenant that touches a tenant's rows, and the outbox stores such an event
+  // without a tenant already.
+  it("an event of no tenant is reacted to without the tenant it was raised in", async () => {
+    const files = await generateSystemFiles(corpusSourceFor("tenant-with", "node"));
+    const reaction = dispatchOf(files.get("d/host/workflows.ts") ?? "", "PlanRepriced");
+    expect(reaction).toContain("const from = orglessOrigin(origin as EventOrigin | null);");
+    expect(reaction).toContain('"PlanRepriced starts remind", from, (work)');
+  });
 });
