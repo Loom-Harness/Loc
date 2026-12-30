@@ -697,7 +697,7 @@ describe("dotnet renderCsExpr — lambda, new, list, object", () => {
       renderCsExpr({
         kind: "new",
         partName: "LineItem",
-        fields: [{ name: "sku", value: litStr("ABC") }],
+        fields: [{ name: "sku", value: litStr("ABC"), defaulted: false }],
       }),
     ).toBe(
       'LineItem._Create(new LineItem.__State { Id = LineItemId.New(), ParentId = this.Id, Sku = "ABC" })',

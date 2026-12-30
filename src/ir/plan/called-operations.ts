@@ -47,6 +47,22 @@ export const calledBody = (agg: Operations, key: string): readonly StmtIR[] =>
 export const operationCallsIn = (body: readonly StmtIR[]): OperationCall[] =>
   body.flatMap((s) => callsOf(s).map((c) => c.call));
 
+/** The statements of `body` and of every operation it calls, one inside another included. */
+export function statementsRunBy(agg: Operations, body: readonly StmtIR[]): StmtIR[] {
+  const out = [...body];
+  const seen = new Set<string>();
+  for (let from = 0; from < out.length; ) {
+    const calls = operationCallsIn(out.slice(from));
+    from = out.length;
+    for (const key of calls.map(calledKey)) {
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(...calledBody(agg, key));
+    }
+  }
+  return out;
+}
+
 /** A gate judged at a call inside a body. */
 export interface GateAtCall {
   readonly gate: RequiresStmtIR;

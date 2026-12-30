@@ -851,7 +851,7 @@ describe("ts renderModuleExpr — lambda, new, list, object", () => {
         renderModuleExpr({
           kind: "new",
           partName: "LineItem",
-          fields: [{ name: "sku", value: litStr("ABC") }],
+          fields: [{ name: "sku", value: litStr("ABC"), defaulted: false }],
         }),
       ),
     ).toBe('LineItem._create({ id: Ids.newLineItemId(), parentId: this._id, sku: "ABC" })');
