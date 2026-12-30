@@ -48,7 +48,7 @@ system Split {
   deployable d {
     platform: ${platform}
     contexts: [A, C${b === undefined ? "" : ", B"}]
-    dataSources: [aState, cState${b === undefined ? "" : ", bState"}]
+    resources: [aState, cState${b === undefined ? "" : ", bState"}]
     serves: CoreApi
     port: 4000
   }

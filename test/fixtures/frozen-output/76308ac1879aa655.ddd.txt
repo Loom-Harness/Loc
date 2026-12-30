@@ -28,7 +28,7 @@ system Freight {
   deployable api {
     platform: node
     contexts: [Shipping]
-    dataSources: [st]
+    resources: [st]
     serves: ShippingApi
     port: 3000
   }

@@ -152,7 +152,7 @@ system ProvSys {
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
   api OrderingApi has routes(of: Ordering)
-  deployable api { platform: node contexts: [Ordering] dataSources: [orderingState] serves: OrderingApi port: 4400 }
+  deployable api { platform: node contexts: [Ordering] resources: [orderingState] serves: OrderingApi port: 4400 }
 }`);
   const domain = [...files].find(([p]) => /ordering\/order\.ts$/.test(p))?.[1] ?? "";
   expect(domain, "no Order domain class emitted").not.toBe("");

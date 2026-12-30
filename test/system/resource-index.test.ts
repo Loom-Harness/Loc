@@ -28,7 +28,7 @@ const system = (resource: string) => `
     api SalesApi has routes(of: Sales)
     storage primarySql { type: postgres }
     ${resource}
-    deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+    deployable api { platform: node  contexts: [Ordering]  resources: [ordState]  serves: SalesApi  port: 3001 }
   }
 `;
 
@@ -115,7 +115,7 @@ describe("resource index: — validation", () => {
     const d = await diags(
       system(
         `resource ordCache { for: Ordering, kind: cache, use: primarySql, index: [Customer.status] }`,
-      ).replace("dataSources: [ordState]", "dataSources: [ordCache]"),
+      ).replace("resources: [ordState]", "resources: [ordCache]"),
     );
     expect(d.some((x) => x.code === "loom.resource-index-non-state")).toBe(true);
   });
@@ -137,7 +137,7 @@ describe("resource index: — validation", () => {
       api SalesApi has routes(of: Sales)
       storage primarySql { type: postgres }
       resource ordState { for: Ordering, kind: state, use: primarySql, ${shape} index: [${index}] }
-      deployable api { platform: node  contexts: [Ordering]  dataSources: [ordState]  serves: SalesApi  port: 3001 }
+      deployable api { platform: node  contexts: [Ordering]  resources: [ordState]  serves: SalesApi  port: 3001 }
     }
   `;
   const refused = async (source: string): Promise<string[]> =>
@@ -207,7 +207,7 @@ const hierarchy = (layout: string, index: string) => `
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg, ${layout} index: [${index}] }
     resource lg { for: C, kind: eventLog, use: pg }
-    deployable d { platform: node contexts: [C] dataSources: [st, lg] serves: A port: 4000 }
+    deployable d { platform: node contexts: [C] resources: [st, lg] serves: A port: 4000 }
   }
 `;
 

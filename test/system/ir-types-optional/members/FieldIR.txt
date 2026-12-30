@@ -2,4 +2,3 @@ access
 accessSource
 provenanced
 sensitivity
-subjectField

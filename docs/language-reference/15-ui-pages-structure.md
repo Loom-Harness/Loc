@@ -43,7 +43,7 @@ system Frontends {
   deployable api {
     platform: node
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 3000
   }

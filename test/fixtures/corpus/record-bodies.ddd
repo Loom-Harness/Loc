@@ -37,7 +37,7 @@ system RecordBodies {
   deployable d {
     platform: __PLATFORM__
     contexts: [Stock]
-    dataSources: [stockState]
+    resources: [stockState]
     serves: ShopApi
     port: 4000
   }

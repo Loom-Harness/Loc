@@ -30,7 +30,7 @@ const system = (contextWith: string, uiWith = "has pages(of: [SalesApi]), home")
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp ${uiWith} { }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3000 }
 }
 language Domain { term Order { plural: Orders } }
@@ -148,7 +148,7 @@ describe("dashboard — agreement between the halves", () => {
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
   ui WebApp has pages(of: [SalesApi]), home { }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp { SalesApi: api } port: 3000 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
@@ -174,7 +174,7 @@ language Domain { term Order { plural: Orders } term OrderTotals { plural: Order
   api SalesApi has routes(of: Sales)
   storage primarySql { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primarySql }
-  deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
 }
 language Domain { term Order { plural: Orders } term OrderTotals { plural: OrderTotalses } }
 `;

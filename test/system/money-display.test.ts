@@ -90,7 +90,7 @@ system MoneyOps {
   deployable d {
     platform: node
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4000
   }

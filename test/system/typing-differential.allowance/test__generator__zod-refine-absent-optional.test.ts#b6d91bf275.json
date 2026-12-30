@@ -1,0 +1,3 @@
+{
+  "test/generator/zod-refine-absent-optional.test.ts#b6d91bf275 :: ir-differs": {"n": 2, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

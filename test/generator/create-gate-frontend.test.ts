@@ -17,7 +17,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 const DOMAIN = `
     aggregate Product has crud { sku: string  price: decimal }
     aggregate Ledger {
-      balance: decimal managed
+      managed balance: decimal
       invariant balance >= 0
       operation adjust(delta: decimal) { balance := balance + delta }
     }
@@ -31,7 +31,7 @@ system Demo {
   ui Admin has pages(of: [ShopApi]), home { }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable api { platform: node, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, port: 3000 }
+  deployable api { platform: node, contexts: [Catalog], resources: [catalogState], serves: ShopApi, port: 3000 }
   deployable web { platform: web design: shadcn, targets: api, ui: Admin { ShopApi: api }, port: 3001 }
 }`;
 
@@ -43,7 +43,7 @@ system Demo {
   ui Admin { page Home { route: "/" body: Text { "Shop" } } }
   storage loomDb { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: loomDb }
-  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], dataSources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }
+  deployable app { platform: elixir design: coreComponents, contexts: [Catalog], resources: [catalogState], serves: ShopApi, ui: Admin, port: 4000 }
 }`;
 
 const has = (files: Map<string, string>, re: RegExp): boolean =>

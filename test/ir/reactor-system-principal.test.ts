@@ -63,7 +63,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Ord], resources: [st], port: 3000, auth: required, serves: none }
 }
 language Domain { term Order { plural: Orders } term Box { plural: Boxes } }
 `;
@@ -93,7 +93,7 @@ system S {
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
   resource lg { for: Ord, kind: eventLog, use: primary }
-  deployable api { platform: node, contexts: [Ord], dataSources: [st, lg], port: 3000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Ord], resources: [st, lg], port: 3000, auth: required, serves: none }
 }
 language Domain { term Rule { plural: Rules } term Book { plural: Books } }
 `;
@@ -142,7 +142,7 @@ system S {
   }
   storage primary { type: postgres }
   resource st { for: Ord, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Ord], dataSources: [st], port: 3000, auth: required, serves: none }
+  deployable api { platform: node, contexts: [Ord], resources: [st], port: 3000, auth: required, serves: none }
 }
 language Domain { term Line { plural: Lines } term Order { plural: Orders } }
 `;
@@ -302,7 +302,7 @@ system S {
   resource b { for: P, kind: state, use: pg }
   resource c { for: Clock, kind: state, use: pg }
   resource q { for: Q, kind: state, use: pg }
-  deployable d { platform: ${o.platform ?? "node"}, contexts: [Dir, P, Clock, Q], dataSources: [a, b, c, q], port: 3000, auth: required, serves: none }
+  deployable d { platform: ${o.platform ?? "node"}, contexts: [Dir, P, Clock, Q], resources: [a, b, c, q], port: 3000, auth: required, serves: none }
 }`;
   const hits = async (o: Parameters<typeof model>[0]) => {
     const { ast, ir } = await diags(model(o));
@@ -394,7 +394,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platform} contexts: [C] resources: [st] serves: A port: 4000 }
 }`;
     const reserved = async (source: string): Promise<string[]> =>
       (await diags(source)).ir
@@ -449,7 +449,7 @@ system Sweeper {
   storage pg { type: postgres }
   resource js { for: Jobs, kind: state, use: pg }
   resource acc { for: Accounts, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Jobs, Accounts], dataSources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
+  deployable api { platform: node, contexts: [Jobs, Accounts], resources: [js, acc], port: 4000, auth: required, tenant: user.tenantId, serves: none }
   timerSource nightly { for: SweepTick, cron: "0 3 * * *" }
 }
 language Domain { term Sweep { plural: Sweeps } term Job { plural: Jobs } term Organization { plural: Organizations } }

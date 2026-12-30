@@ -49,7 +49,7 @@ system Racks {
   deployable d {
     platform: __PLATFORM__
     contexts: [Shelving]
-    dataSources: [rackLog]
+    resources: [rackLog]
     serves: RackApi
     port: 4000
   }

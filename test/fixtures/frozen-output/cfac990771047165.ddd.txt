@@ -33,7 +33,7 @@ system Fixture {
   deployable app {
     platform: dotnet
     contexts: [Billing]
-    dataSources: [BillingState]
+    resources: [BillingState]
     serves: FixtureApi
   }
 }

@@ -28,7 +28,7 @@ system Demo {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Web
     port: 4000
@@ -49,7 +49,7 @@ system Demo {
   deployable api {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 3000
   }

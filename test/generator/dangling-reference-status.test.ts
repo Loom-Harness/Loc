@@ -89,7 +89,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 `;
 
@@ -107,7 +107,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }
 `;
 

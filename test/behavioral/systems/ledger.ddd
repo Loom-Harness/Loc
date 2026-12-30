@@ -64,7 +64,7 @@ system Ledger {
   deployable api {
     platform: __PLATFORM__
     contexts: [Accounts]
-    dataSources: [accountsLog]
+    resources: [accountsLog]
     port: 8000
     serves: CoreApi
   }

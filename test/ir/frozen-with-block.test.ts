@@ -21,7 +21,7 @@ system S {
   api A has routes(of: Ops)
   storage pg { type: postgres }
   resource st { for: Board, kind: state, use: pg }
-  deployable api { platform: ${platform}, contexts: [Board], dataSources: [st], serves: A,${platform === "elixir" ? " design: coreComponents," : ""} port: 3000 }
+  deployable api { platform: ${platform}, contexts: [Board], resources: [st], serves: A,${platform === "elixir" ? " design: coreComponents," : ""} port: 3000 }
 }`;
 
 const BODIES: [string, string, string][] = [

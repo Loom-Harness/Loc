@@ -15,7 +15,7 @@ system Shop { subdomain S { context C has handlers {
  } }
   api A has routes(of: S)  storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: A port: 4002 } }
+  deployable d { platform: ${platform} contexts: [C] resources: [st] serves: A port: 4002 } }
 ${step}
 `;
 

@@ -87,7 +87,7 @@ function model(platform: Platform, v: Variant = {}): string {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: CApi
     port: 4000
   }

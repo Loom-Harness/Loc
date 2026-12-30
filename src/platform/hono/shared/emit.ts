@@ -1690,8 +1690,8 @@ export function generateTypeScriptForContexts(
     );
   } else {
     // One schema per context (its own tables), the platform's (the
-    // deployable's runtime and history tables, the values of enums no hosted
-    // context declares), and the host's namespace of all of them.
+    // deployable's runtime and history tables, the enum values below), and the
+    // host's namespace of all of them.
     const declaredEnums = contexts.flatMap((c) =>
       c.enums.filter((e) => !isKernelDecl(e)).map((e) => [e.name, c.name] as const),
     );
@@ -1701,10 +1701,13 @@ export function generateTypeScriptForContexts(
         ([name]) => declaredEnums.filter(([other]) => other === name).length === 1,
       ),
     );
-    // The enums a column names and no hosted context declares.
+    // The enums whose values the platform's schema holds: those a column names and
+    // no hosted context declares, and those a column of another context names.  The
+    // schema modules re-export each other, so a value one took from the other would
+    // be read before it is set.
     const platformEnums = new Set<string>();
-    const contextSchemas = contexts.map((c) => {
-      const text = renderSchema(c, {
+    const schemaOf = (c: (typeof contexts)[number]): string =>
+      renderSchema(c, {
         systemTables,
         // `c`'s own resource, not that of the first context holding the name:
         // a built-in aggregate is held by several.
@@ -1712,16 +1715,15 @@ export function generateTypeScriptForContexts(
           resolveDataSourceConfig(agg as (typeof c.aggregates)[number], c, system.sys),
         resolveWorkflowSchema,
         resolveProjectionSchema,
-        ownEnum: (n) => enumOwner.get(n) === c.name,
+        ownEnum: (n) => enumOwner.get(n) === c.name && !platformEnums.has(n),
         enumModule: (n) => {
-          const owner = enumOwner.get(n);
-          if (owner) return contextModules(owner).schema;
           platformEnums.add(n);
           return NODE_MODULES.platformSchema;
         },
       });
-      return { c, text };
-    });
+    // The first pass finds the enums; the second declares each in its one place.
+    for (const c of contexts) schemaOf(c);
+    const contextSchemas = contexts.map((c) => ({ c, text: schemaOf(c) }));
     const sharedEnums = enumPool(merged).filter((e) => platformEnums.has(e.name));
     out.set(
       NODE_FILES.platformSchema,

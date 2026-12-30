@@ -64,7 +64,7 @@ system Detail {
   deployable api {
     platform: node
     contexts: [P]
-    dataSources: [pState]
+    resources: [pState]
     serves: PeopleApi
     port: ${port}
   }

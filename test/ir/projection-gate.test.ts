@@ -34,7 +34,7 @@ system Sys {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   api Api has routes(of: S)
-  deployable api { platform: node contexts: [Sales] serves: Api dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: node contexts: [Sales] serves: Api resources: [st] port: 8080 auth: required }
 }
 `;
   const { model } = await parseString(src, { validate: false });

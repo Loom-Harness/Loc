@@ -38,7 +38,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account is optimisticallyConcurrent {
-          tenantId: string internal
+          internal tenantId: string
           balance: int
           filter this.tenantId == currentUser.tenantId
         }
@@ -46,7 +46,7 @@ describe("java generator — lifecycle stamps (persist-time JPA auditing)", () =
       api A has routes(of: D)
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
-      deployable api1 { platform: java, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
+      deployable api1 { platform: java, contexts: [Ledger], resources: [st], serves: A, port: 8081, auth: required }
     }`;
     const files = await generateSystemFiles(claim);
     const entity = javaFile(files, `${ROOT}/features/accounts/Account.java`)!;

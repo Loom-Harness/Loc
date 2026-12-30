@@ -56,7 +56,7 @@ system M {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: ${persistence} }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -122,7 +122,7 @@ system D {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: none  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: none  port: 8080 }
 }
 language Domain { term Account { plural: Accounts } }
 `;
@@ -171,7 +171,7 @@ system M {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -211,7 +211,7 @@ describe("mikroorm — context retrievals (DEBT-17)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -292,7 +292,7 @@ describe("mikroorm — widened find predicates (bare boolean / unary NOT)", () =
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -340,7 +340,7 @@ describe("mikroorm — `filter` capability predicates", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -398,7 +398,7 @@ language Domain { term Order { plural: Orders } }
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -447,7 +447,7 @@ describe("mikroorm — reference-collection associations (Id[] pivot tables)", (
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Pokemon { plural: Pokemons } term Trainer { plural: Trainers } }
 `;
@@ -524,7 +524,7 @@ describe("mikroorm — `seed` data", () => {
   }
   storage pg { type: postgres }
   resource s { for: Catalog, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [Catalog]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [Catalog]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets } }
 `;
@@ -643,7 +643,7 @@ describe("mikroorm — provenanced fields (wave 3)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -720,7 +720,7 @@ describe("mikroorm — aggregate inheritance (wave 2)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term BankAccount { plural: BankAccounts } }
 `;
@@ -818,7 +818,7 @@ describe("mikroorm — contained entity parts (wave 2)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term Address { plural: Addresses } term OrderLine { plural: OrderLines } }
 `;
@@ -872,7 +872,7 @@ language Domain { term Order { plural: Orders } term Address { plural: Addresses
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
 `;
@@ -943,7 +943,7 @@ describe("mikroorm — collection-bearing contained parts", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Product { plural: Products } term Order { plural: Orders } term OrderLine { plural: OrderLines } }
 `;
@@ -974,7 +974,7 @@ describe("mikroorm — shape: embedded (wave 2)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { TagList: embedded } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term TagList { plural: TagLists } term TagItem { plural: TagItems } }
 `;
@@ -1043,7 +1043,7 @@ describe("mikroorm — shape: document (wave 3)", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Article: document } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Article { plural: Articles } term Section { plural: Sections } }
 `;
@@ -1130,7 +1130,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -1178,7 +1178,7 @@ describe("mikroorm — persist-time audit stamping", () => {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080  auth: required }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080  auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -1241,7 +1241,7 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
   storage pg { type: postgres }
   resource sq { for: O, kind: eventLog, use: pg }
   resource pl { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [sq, pl]  port: 8080   serves: none
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [sq, pl]  port: 8080   serves: none
 }
 }
 language Domain { term Player { plural: Players } term Squad { plural: Squads } }
@@ -1294,7 +1294,7 @@ language Domain { term Player { plural: Players } term Squad { plural: Squads } 
   }
   storage pg { type: postgres }
   resource ol { for: O, kind: eventLog, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [ol]  port: 8080   serves: none
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [ol]  port: 8080   serves: none
 }
 }
 language Domain { term Order { plural: Orders } term Box { plural: Boxes } term Item { plural: Items } }
@@ -1346,7 +1346,7 @@ describe("mikroorm — shape: embedded + Id[] reference collections (fold)", () 
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, shape: { Team: embedded } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Player { plural: Players } term Team { plural: Teams } term Badge { plural: Badges } }
 `;
@@ -1420,7 +1420,7 @@ describe("mikroorm — aggregate-inheritance participant + contained parts", () 
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { PaymentMethod: ${layout} } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard { plural: CreditCards } term Charge { plural: Charges } term Split { plural: Splits } term BankAccount { plural: BankAccounts } }
 `;
@@ -1489,7 +1489,7 @@ language Domain { term PaymentMethod { plural: PaymentMethods } term CreditCard 
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg, inheritanceUsing: { Doc: sharedTable } }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Doc { plural: Docs } term Tag { plural: Tags } term Article { plural: Articles } }
 `;
@@ -1521,7 +1521,7 @@ system M {
   }
   storage pg { type: postgres }
   resource s { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [s]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [s]  serves: A  port: 8080 }
 }
 language Domain { term Invoice { plural: Invoices } }
 `;
@@ -1580,7 +1580,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
   }
   storage pg { type: postgres }
   resource wfState { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  dataSources: [wfState]  serves: A  port: 8080 }
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [wfState]  serves: A  port: 8080 }
 }
 language Domain { term Order { plural: Orders } term Shipment { plural: Shipments } term OrderFulfillment { plural: OrderFulfillments } }
 `;

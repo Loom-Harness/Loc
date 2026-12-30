@@ -98,7 +98,7 @@ system RowRulesWithoutTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales, Desk]
-    dataSources: [salesState, deskState]
+    resources: [salesState, deskState]
     serves: ShopApi
     port: 4000
     auth: required

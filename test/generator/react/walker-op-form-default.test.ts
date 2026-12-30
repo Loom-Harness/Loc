@@ -36,7 +36,7 @@ const SYSTEM = (body: string) =>
     storage loomDb { type: postgres }
     resource cState { for: C, kind: state, use: loomDb }
     api MApi has routes(of: M)
-    deployable api { platform: node, contexts: [C], dataSources: [cState], port: 3000, serves: MApi
+    deployable api { platform: node, contexts: [C], resources: [cState], port: 3000, serves: MApi
 }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp, port: 3001 }
   }

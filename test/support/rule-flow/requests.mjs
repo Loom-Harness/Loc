@@ -354,7 +354,7 @@ export function requestGroup(i, seed, fixed) {
   const body = `
   context ${N("C")} has handlers {
     policy { read AuditEntry requires ${HR} }
-    valueObject ${N("Vs")} { a: int  s: string secret }
+    valueObject ${N("Vs")} { a: int  secret s: string }
     valueObject ${N("Pos")} { a: int  invariant a > 3 }
     event ${N("Ev")} { row: ${N("Row")} id  tag: string  x: int  h: int ${MASK} }
     event ${N("Made")} { tag: string  x: int }
@@ -363,7 +363,7 @@ export function requestGroup(i, seed, fixed) {
       tag: string  n: int  m: int  st: int = 0  live: int = 0  tied: int = 0  sth: int? ${MASK}
       near: ${N("Row")} id?  boss: ${N("Row")} id? ${MASK}
       pay: int ${MASK}  paz: int ${MASK}
-      tok: string secret  v: ${N("Vs")}
+      secret tok: string  v: ${N("Vs")}
       contains lines: ${N("Part")}[]
       entity ${N("Part")} { q: int  sal: int ${MASK}  derived big: int = q * 2 }
       derived dn: int = n + 1
@@ -393,7 +393,7 @@ export function requestGroup(i, seed, fixed) {
     }
     aggregate ${N("Log")} is appendOnly, optimisticallyConcurrent { tag: string  x: int  create(tag: string, x: int) { } }
     aggregate ${N("Note")} is optimisticallyConcurrent {
-      tag: string  x: int  h: int ${MASK}  c: string secret
+      tag: string  x: int  h: int ${MASK}  secret c: string
       create(tag: string, x: int, h: int, c: string) ${noteGate} { ${noteBody.join("\n")} }
       destroy requires ${HR} { }
     }
@@ -463,7 +463,7 @@ ${groups.map((g) => `//#${g.i}\n${g.text}`).join("\n")}
   storage pg { type: postgres }${stores.join("")}
   deployable d {
     platform: node  contexts: [${groups.map((g) => `C${g.i}x`).join(", ")}]
-    dataSources: [${groups.map((g) => `st${g.i}x, el${g.i}x`).join(", ")}]
+    resources: [${groups.map((g) => `st${g.i}x, el${g.i}x`).join(", ")}]
     serves: A  port: 4000  auth: required
   }
   test e2e "seed" against d {

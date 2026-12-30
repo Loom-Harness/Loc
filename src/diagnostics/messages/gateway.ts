@@ -19,7 +19,7 @@ export const messages = {
   "loom.gateway-gathers-missing": (p: { name: unknown }) =>
     `Gateway deployable '${p.name}' gathers nothing.  List the web deployables it serves: 'gathers: [ web at "/" ]'.`,
   "loom.gateway-clause-invalid": (p: { name: unknown; clause: unknown }) =>
-    `Gateway deployable '${p.name}' declares '${p.clause}:', but a gateway hosts no context, ui, api or data source of its own; it only serves the web deployables its 'gathers:' lists.  Move '${p.clause}:' to the deployable that owns it.`,
+    `Gateway deployable '${p.name}' declares '${p.clause}:', but a gateway hosts no context, ui, api or resource of its own; it only serves the web deployables its 'gathers:' lists.  Move '${p.clause}:' to the deployable that owns it.`,
   "loom.gateway-path-invalid#leading-slash": (p: { name: unknown; path: unknown }) =>
     `Gateway '${p.name}' serves a part at '${p.path}', which does not start with '/'.  Write it as '/${p.path}'.`,
   "loom.gateway-path-invalid#trailing-slash": (p: { name: unknown; path: unknown }) =>

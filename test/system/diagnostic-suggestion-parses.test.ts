@@ -3,11 +3,11 @@
 // Twice in one session a `loom.*` message told the reader to write something the
 // grammar cannot accept:
 //
-//   loom.datasource-binding-missing  "Declare `dataSource workState { … }`"
+//   loom.resource-binding-missing  "Declare `dataSource workState { … }`"
 //   loom.file-field-needs-object-storage  "declare a `dataSource <ds> { … }`"
 //
 // The declaration keyword is `resource`.  `dataSource` names the DEPLOYABLE's
-// `dataSources:` clause and is not a declaration keyword at all, so pasting
+// `resources:` clause and is not a declaration keyword at all, so pasting
 // either suggestion verbatim produced
 //
 //   error: Expecting token of type '}' but found `dataSource`.

@@ -33,7 +33,7 @@ const src = (platform: string, select = "orderId = t.orderId, total = t.total") 
   api DApi has routes(of: D)
     storage primary { type: postgres }
     resource cState { for: C, kind: state, use: primary }
-    deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [cState] serves: DApi }
+    deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [cState] serves: DApi }
   }
 `;
 

@@ -74,7 +74,7 @@ system Carting {
     platform: elixir
     design: coreComponents
     contexts: [Carts]
-    dataSources: [cartState]
+    resources: [cartState]
     serves: CartsApi
     port: 4000
   }

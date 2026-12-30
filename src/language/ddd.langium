@@ -394,18 +394,18 @@ Deployable:
             // Contexts the deployable hosts (refs are BoundedContext, not the
             // subdomain wrappers).
             ('contexts' ':' ('[' contextRefs+=[BoundedContext:ID] (',' contextRefs+=[BoundedContext:ID])* ','? ']' | contextRefs+=[BoundedContext:ID]) ','?)
-            // The deployable's dataSource ↔ context bindings.  Each ref points
-            // at a system-level `dataSource { for: …, kind: …, use: … }`
-            // declaration. Validator enforces (a) every listed dataSource's
+            // The deployable's resource ↔ context bindings.  Each ref points
+            // at a system-level `resource { for: …, kind: …, use: … }`
+            // declaration. Validator enforces (a) every listed resource's
             // `for:` is one of `contexts:`; (b) per (context, kind) uniqueness;
-            // (c) every aggregate's required kind has a matching dataSource for
+            // (c) every aggregate's required kind has a matching resource for
             // its hosting context.
-          | ('dataSources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
+          | ('resources' ':' ('[' dataSourceRefs+=[Resource:LooseName] (',' dataSourceRefs+=[Resource:LooseName])* ','? ']' | dataSourceRefs+=[Resource:LooseName]) ','?)
             // The hand-written adapter bound to each port of the hosted
             // contexts, one per port (target-language.md §10).
           | ('adapters' ':' ('[' adapters+=[Adapter:ID] (',' adapters+=[Adapter:ID])* ','? ']' | adapters+=[Adapter:ID]) ','?)
             // The deployable's channelSource bindings — the messaging twin of
-            // `dataSources:` (channels.md §"Surface — transport binding",
+            // `resources:` (channels.md §"Surface — transport binding",
             // M-T4.4).  Each ref points at a system-level `channelSource`
             // declaration; listing one wires this deployable onto that
             // channel's broker transport (producer and/or consumer side —
@@ -433,7 +433,7 @@ Deployable:
             // form was removed — set `framework:` on the `ui` declaration.)
           | (uiSugar=UiSugarBinding | uiCompose=UiComposeBinding)
             // `hosts:` is the host↔ui relation. Bracketed multi form mirrors
-            // `contexts:`/`dataSources:`; the bare single form takes one ref.
+            // `contexts:`/`resources:`; the bare single form takes one ref.
             // (The bracketed form avoids the unbracketed-comma swallow where
             // `hosts: A, design` would read `design` as another ref.)
           | ('hosts' ':' (
@@ -761,8 +761,8 @@ HttpMethod returns string:
 // ---- storage declaration (system-level) ------------------------
 //
 // First-class declaration of a storage instance — a typed slot the deployable
-// composition picks up via the `dataSources:` clause (a deployable lists the
-// system-level `dataSource { for:, kind:, use: }` bindings it hosts).
+// composition picks up via the `resources:` clause (a deployable lists the
+// system-level `resource { for:, kind:, use: }` bindings it hosts).
 // Reusable across deployables (one Postgres serves the api server + worker
 // service).
 //
@@ -788,14 +788,14 @@ Storage:
 // (`STRIPE_GATEWAY_API_KEY`), and `use:` optionally hands it a storage's
 // client and base URL.  Always hand-written, so it carries no `extern`.
 //
-//   adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: stripeApi }
+//   adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway { use: stripeApi }
 Adapter:
     'adapter' name=ID ('(' (params+=AdapterParam (',' params+=AdapterParam)* ','?)? ')')?
     'for' port=[PortDecl:ContextQualifiedName]
     ('{' ('use' ':' use=[Storage:LooseName] ','?)? '}')?;
 
 AdapterParam:
-    name=LooseName ':' type=TypeRef (secret?='secret')?;
+    (secret?='secret')? name=LooseName ':' type=TypeRef;
 
 // Generic vendor-parameter map.  Keys are validated per sourceType against
 // the registry's config schema in IR validation; no per-vendor clause
@@ -2109,17 +2109,15 @@ DomainServiceOperation:
 // (same soft-keyword treatment as `money`) so this addition does not
 // break user code that already uses `secret` etc. as a field name.
 //
-// That parser-side admission is NOT sufficient on its own, because these are
-// TRAILING keywords: `Property` is `name ':' type (modifier)*` and the grammar
-// is newline-insensitive, so `title: string` followed by a property NAMED
-// `secret` parsed as `title: string secret` and reported the syntax error on
-// the wrong line (pairwise finding F4).  Chevrotain cannot decide that
-// repetition-exit at any lookahead — the "exit" continuation inside `Property`
-// is all-optional — and Langium has no syntactic predicate, so the rule
-// "a guarded soft keyword immediately followed by `:` is an ID, never a
-// keyword" is enforced in the LEXER by `soft-keyword-colon-guard.ts` (wired
-// into `DddTokenBuilder`).  The same guard covers the other trailing clauses
-// with the same shape: the `TypeRef` union/carrier words (`or` / `paged`).
+// The word stands in FRONT of the field (`internal note: string`), as `private`
+// does on an operation, so a reader sees first who may see or change it.  A
+// field takes at most one.
+//
+// A field may be NAMED by one of the words (`secret: string`, `managed secret:
+// string`).  A soft keyword immediately followed by `:` is an ID, never a
+// keyword; the LEXER enforces that (`soft-keyword-colon-guard.ts`, wired into
+// `DddTokenBuilder`).  The same guard covers the words that trail a type (`or`,
+// `paged`, `provenanced`, …), which would otherwise swallow a field named by one.
 //
 // CONSEQUENCE FOR GRAMMAR AUTHORS: do not write a guarded keyword immediately
 // before a `':'` in any rule — it would no longer lex as that keyword.  The
@@ -2132,10 +2130,10 @@ FieldAccess returns string:
 // names so pre-existing files that named a field `money` / `secret` /
 // etc. keep parsing.  Hard-keyword positions for `money` remain
 // `PrimitiveType` and `PrimitiveConversion`; for the access modifiers they remain
-// the `FieldAccess` slot below.  See `LooseName` and `Name`
+// the `FieldAccess` slot before the name.  See `LooseName` and `Name`
 // for the same admission in parameter / expression positions.
 Property:
-    name=Name PropertyTail;
+    (access=FieldAccess)? name=Name PropertyTail;
 
 // A `command` / `query` record names the row it acts on by a field called
 // `id` (the one name a request carries for its target).  The other record
@@ -2143,38 +2141,23 @@ Property:
 // implicit identity, and `loom.record-id-field` refuses it on a `payload`,
 // `response` or `error` record.
 RecordField infers Property:
-    name=LooseName PropertyTail;
+    (access=FieldAccess)? name=LooseName PropertyTail;
 
 
 fragment PropertyTail:
     ':' type=TypeRef
-    // `provenanced` / `sensitive(...)` / the access modifier are pure
-    // flag-like keywords carrying no expression content, so they parse in
-    // ANY order relative to each other — e.g. `sensitive(pii) provenanced`
-    // and `provenanced sensitive(pii)` both parse.  Marking an *existing*
-    // sensitive/access field `provenanced` by appending the keyword used to
-    // be a parse error; it no longer is.  (A true Langium unordered group —
-    // `&` — can't express this: it rejects optional-cardinality elements
-    // ["Optional elements in Unordered groups are currently not
-    // supported"], and every element here is individually optional. A
-    // repeating alternation is the standard workaround: each iteration picks
-    // whichever of the three is next, distinguishable by its leading token,
-    // so order falls out for free. Repeating the same modifier twice is a
-    // nonsensical (last-write-wins) input the grammar doesn't need to
-    // forbid.)
+    // `provenanced` / `unchecked` / `sensitive(…)` say how the value is handled
+    // and stand behind the type, in any order.  A repeating alternation, since a
+    // Langium unordered group (`&`) takes no optional elements.
     // `unchecked` (on an `X id` / `X id?` / `X id[]` field) opts the reference
     // out of the save-time existence check and the database foreign key.
     ( provenanced?='provenanced'
       | unchecked?='unchecked'
       | sensitivity=SensitivityClause
-      | access=FieldAccess
     )*
-    // Default value — `field: T = <expr>`.  Stays AFTER the flag group above
-    // (not folded into the unordered set) rather than being freely
-    // reorderable too: `Expression` can end in a bare identifier, and the
-    // access-modifier names double as valid identifiers (Name) —
-    // e.g. `secret` — so an unconsumed access/provenanced keyword after an
-    // in-progress default risks the expression greedily swallowing it.
+    // Default value — `field: T = <expr>`.  Stays AFTER the flag group above:
+    // an `Expression` can end in a bare identifier and the flags double as names,
+    // so a flag behind a default could be read as part of it.
     // Enables synthesising a create when no explicit one is declared; for
     // now it lowers onto the FieldIR and downstream phases may consume it.
     ('=' default=Expression)?
@@ -2196,12 +2179,9 @@ fragment PropertyTail:
 // identifiers, opaque to the compiler — `pii`, `phi`, `cred` are
 // conventional choices but any identifier is accepted.  Multiple tags
 // (`sensitive(pii, audited)`) declare the value carries every listed
-// classification simultaneously.  The clause says whose data the value is:
-// `of <field>` names the `X id` field of the same row that points at the person
-// it is about, `of this` the row itself.  Leaving it out parses, so the error
-// can say what to write (`loom.sensitive-subject-missing`).
+// classification simultaneously.
 SensitivityClause:
-    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')' ('of' (subject=Name | subject='this'))?;
+    'sensitive' '(' tags+=ID (',' tags+=ID)* ','? ')';
 
 // The name takes the soft keywords a field name does (`contains label: Label`).
 Containment:
@@ -2266,7 +2246,7 @@ Unique:
 // `component`.
 
 fragment CallableLeadModifiers:
-    (private?='private')?;
+    (private?='private' | internal?='internal')?;
 
 fragment CallableSigModifiers:
     (extern?='extern')?;
@@ -2445,7 +2425,7 @@ SoftKeywordsNoType returns string:
       | 'channels' | 'channelSource' | 'check' | 'claims' | 'clientId' | 'clientSecret'
       | 'command' | 'commandHandler' | 'component' | 'config' | 'connection' | 'context' | 'contexts'
        | 'covers' | 'criterion' | 'cron'
-      | 'dataSources'  | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
+      | 'delivery' | 'deny'  | 'deployable' | 'desc' | 'description'
       | 'design'  | 'domainService' | 'dotnet' | 'e2e' | 'elixir' | 'exposed'
        | 'enforcement' | 'entitles' | 'env'  | 'error' | 'event'
       | 'eventLog' | 'every' | 'exists' | 'extern' | 'favicon' | 'feliz' | 'filter'
@@ -2460,7 +2440,7 @@ SoftKeywordsNoType returns string:
       | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
-       | 'requirement' | 'resource' | 'response' | 'retention'
+       | 'requirement' | 'resource' | 'resources' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'    

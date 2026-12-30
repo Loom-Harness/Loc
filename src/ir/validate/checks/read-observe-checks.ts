@@ -1,10 +1,8 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
-import { SERVED_SUBJECT_MEMBERS } from "../../../util/observe-ambient.js";
 import {
   copiedDisclosures,
   type DisclosedField,
-  dataSubject,
   entryDisclosures,
   partAnswers,
   recordedPart,
@@ -20,13 +18,7 @@ import {
   readObserversAt,
   type ServedShape,
 } from "../../plan/read-observers.js";
-import type {
-  BoundedContextIR,
-  ExprIR,
-  FieldIR,
-  ReadObserverIR,
-  SystemIR,
-} from "../../types/loom-ir.js";
+import type { BoundedContextIR, ExprIR, ReadObserverIR, SystemIR } from "../../types/loom-ir.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import {
   aggregatesOf,
@@ -40,12 +32,9 @@ import {
 //
 //   - the body rules of every observer (`observe-checks.ts`), and
 //     `loom.observe-read-body`: it has no host row, so it reads no `this`,
-//     field or `persisted`, and `served.subjectType` / `subjectId` only where
-//     something was disclosed;
+//     field or `persisted`;
 //   - `loom.sensitive-tag-unknown` for a tag of `onDisclose(…)` the catalogue
 //     does not declare (`sensitivity-checks.ts`);
-//   - `loom.disclosure-subject-field`: `sensitive(…) of f` names an `X id`
-//     field of its row, observed or not;
 //   - over what each entry can disclose (`src/ir/plan/disclosures.ts`), where
 //     an observer would record it: `loom.disclosure-unnamed` when a tagged
 //     field leaves with no row to name: in a grouped projection, as a copy, or
@@ -101,14 +90,6 @@ export function validateReadObservers(
     const visit = (e: ExprIR): void => {
       const what = foreignRead(e);
       if (what) report(diagMessage("loom.observe-read-body", { owner, what }));
-      if (
-        e.kind === "member" &&
-        e.receiver.kind === "ref" &&
-        e.receiver.refKind === "served" &&
-        SERVED_SUBJECT_MEMBERS.has(e.member) &&
-        observer.events.includes("read")
-      )
-        report(diagMessage("loom.observe-read-body#subject", { owner, member: e.member }));
     };
     forEachObserverExpr(observer, visit);
     for (const t of readObserverAppendTargets(observer))
@@ -128,36 +109,6 @@ export function validateReadObservers(
       origin: observer.origin ?? aggregate?.origin ?? ctx.origin,
     });
   }
-}
-
-/** Every `sensitive(…) of <field>` names a reference of its own row. */
-export function validateSubjectFields(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const check = (
-    owner: string,
-    holder: { fields: readonly FieldIR[]; root?: { fields: readonly FieldIR[] } },
-  ): void => {
-    for (const f of holder.fields) {
-      if (f.subjectField === undefined || dataSubject(f, holder)) continue;
-      diags.push({
-        severity: "error",
-        code: "loom.disclosure-subject-field",
-        message: diagMessage("loom.disclosure-subject-field", {
-          field: `${owner}.${f.name}`,
-          subject: f.subjectField,
-        }),
-        source: `${ctx.name}/${owner}.${f.name}`,
-        origin: f.origin,
-      });
-    }
-  };
-  for (const a of ctx.aggregates) {
-    check(a.name, a);
-    for (const part of a.parts) check(part.name, { fields: part.fields, root: a });
-  }
-  for (const e of ctx.events) check(e.name, e);
-  for (const v of ctx.valueObjects) check(v.name, v);
-  for (const p of ctx.projections) check(p.name, { fields: p.stateFields });
-  for (const w of ctx.workflows) check(w.name, { fields: w.stateFields ?? [] });
 }
 
 /** Whether an observer of `ctx` records `field` when a row of `shape` serves it. */
@@ -214,21 +165,15 @@ export function validateDisclosures(sys: SystemIR, diags: LoomDiagnostic[]): voi
             }),
             `${ctx.name}/${handler}`,
           );
-        const lacks = row?.unnamed;
-        if (!lacks) continue;
-        reportUnnamed(
-          diagMessage("loom.disclosure-unnamed#part", {
-            handler,
-            part: part.name,
-            root: root.name,
-            lacks:
-              lacks === "row"
-                ? `the ${root.name} it is inside`
-                : `whose data '${lacks.owner}.${lacks.field}' is`,
-            fix: lacks === "row" ? "" : `, or put the reference its \`of\` names on ${part.name}`,
-          }),
-          `${ctx.name}/${handler}`,
-        );
+        if (row?.unnamed)
+          reportUnnamed(
+            diagMessage("loom.disclosure-unnamed#part", {
+              handler,
+              part: part.name,
+              root: root.name,
+            }),
+            `${ctx.name}/${handler}`,
+          );
       }
       for (const w of writtenGatheredAnswers(ctx, contexts)) {
         reportUnnamed(

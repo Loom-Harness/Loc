@@ -25,7 +25,7 @@ system FileUploadSys {
   deployable api {
     platform: dotnet
     contexts: [Docs]
-    dataSources: [docState, docFiles]
+    resources: [docState, docFiles]
     serves: DocsApi
     port: 8080
   }

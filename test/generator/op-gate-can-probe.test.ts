@@ -35,7 +35,7 @@ system Library {
   ui WebApp has pages(of: [CoreApi]), home { framework: react }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], port: 3000, serves: CoreApi }
+  deployable api { platform: node, contexts: [Projects], resources: [appState], port: 3000, serves: CoreApi }
   deployable web { platform: web, targets: api, ui: WebApp, port: 3001, design: shadcn }
 }
 `);
@@ -101,7 +101,7 @@ system Library {
   }
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
-  deployable api { platform: node, contexts: [Projects], dataSources: [appState], serves: CoreApi, port: 3000 }
+  deployable api { platform: node, contexts: [Projects], resources: [appState], serves: CoreApi, port: 3000 }
   deployable web { platform: web${designClauseFor(target)}, targets: api, ui: WebApp, port: 3001 }
 }
 `);

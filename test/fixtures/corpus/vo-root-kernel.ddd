@@ -83,7 +83,7 @@ system VoRootKernel {
   deployable d {
     platform: __PLATFORM__
     contexts: [Routing]
-    dataSources: [routingState]
+    resources: [routingState]
     serves: FreightApi
     port: 4000
   }

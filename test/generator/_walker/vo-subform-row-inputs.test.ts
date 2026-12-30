@@ -37,7 +37,7 @@ system Freight {
   ui Web has pages(of: [OpsApi]), home { }
   storage pg { type: postgres }
   resource st { for: Shipping, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Shipping], dataSources: [st], serves: OpsApi, port: 4000 }
+  deployable api { platform: node, contexts: [Shipping], resources: [st], serves: OpsApi, port: 4000 }
   deployable web { platform: web, targets: api, ui: Web { OpsApi: api }, port: 3000, design: shadcn }
 }
 language Domain { term Location { plural: Locations } term Voyage { plural: Voyages } term Cargo { plural: Cargos } }

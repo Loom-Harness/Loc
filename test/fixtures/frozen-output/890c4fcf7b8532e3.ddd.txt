@@ -105,7 +105,7 @@ system KwSys {
     platform: elixir
     design: coreComponents
     contexts: [Hostile]
-    dataSources: [hostileState]
+    resources: [hostileState]
     serves: HostileApi
     ui: WebApp
     port: 4000
@@ -114,7 +114,7 @@ system KwSys {
     platform: elixir
     design: coreComponents
     contexts: [Caller]
-    dataSources: [callerState, kws]
+    resources: [callerState, kws]
     port: 4001
   serves: none
   }

@@ -31,7 +31,7 @@ const model = (fields: string, extra = "") => `system S {
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000 }
+  deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000 }
 }
 ${extra}
 language Domain { term Order { plural: Orders } }
@@ -381,7 +381,7 @@ describe("ddd diff — baselines", SPAWNING, () => {
         "deployable api",
         "resource fs { for: Sales, kind: objectStore, use: up }\n  deployable api",
       )
-      .replace("dataSources: [st]", "dataSources: [st, fs]");
+      .replace("resources: [st]", "resources: [st, fs]");
     const dir = project({ "app.ddd": withFile });
     expect(run(["migrate", "add", "initial", "app.ddd"], dir).status).toBe(0);
     // The chain as a build without the index recorded it.

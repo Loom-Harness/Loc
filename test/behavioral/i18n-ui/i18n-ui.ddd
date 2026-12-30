@@ -56,7 +56,7 @@ system Ledgerfront {
     platform: node
     contexts: [Invoicing]
     serves: BillingApi
-    dataSources: [invoiceState]
+    resources: [invoiceState]
     port: 8080
     auth: required
   }

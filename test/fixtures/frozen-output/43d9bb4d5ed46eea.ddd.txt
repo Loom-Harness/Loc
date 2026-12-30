@@ -95,7 +95,7 @@ system ContainedPartRemoval {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 4000
   }

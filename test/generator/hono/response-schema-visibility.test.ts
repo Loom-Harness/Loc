@@ -12,14 +12,14 @@ const SRC = `system S {
     context C has handlers {
       aggregate Squad is softDeletable, optimisticallyConcurrent has crud {
         name: string
-        apiKey: string secret
+        secret apiKey: string
       }
     }
   }
   api A has routes(of: Core)
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] serves: A dataSources: [cState] port: 3000 }
+  deployable api { platform: node contexts: [C] serves: A resources: [cState] port: 3000 }
 }`;
 
 async function routesFile(): Promise<string> {

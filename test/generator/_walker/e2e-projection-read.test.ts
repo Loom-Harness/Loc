@@ -33,7 +33,7 @@ const SYS = `
     deployable d {
       platform: node
       contexts: [Orders]
-      dataSources: [s]
+      resources: [s]
       serves: OrdersApi
       port: 4000
     }

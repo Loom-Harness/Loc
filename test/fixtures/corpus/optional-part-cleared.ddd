@@ -20,7 +20,7 @@ system Registry {
   deployable d {
     platform: __PLATFORM__
     contexts: [Assets]
-    dataSources: [assetsState]
+    resources: [assetsState]
     serves: AssetsApi
     port: 4000
   }

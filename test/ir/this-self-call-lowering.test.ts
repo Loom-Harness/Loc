@@ -57,7 +57,7 @@ system S {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [ticketState]
+    resources: [ticketState]
     serves: SalesApi
     port: 4000
   }

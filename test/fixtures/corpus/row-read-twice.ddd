@@ -297,7 +297,7 @@ system RowReadTwice {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Stock, Ledger]
-    dataSources: [directoryState, stockState, ledgerLog]
+    resources: [directoryState, stockState, ledgerLog]
     serves: StockApi
     port: 4000
     auth: required

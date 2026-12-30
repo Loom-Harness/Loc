@@ -12,17 +12,17 @@ const source = (member = ""): string => `system S {
     context C has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        pin: string secret
+        secret pin: string
         ${member}
         contains lines: Line[]
-        entity Line { sku: string  cost: int internal }
+        entity Line { sku: string  internal cost: int }
       }
     }
   }
   api A has routes(of: M)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable d { platform: node contexts: [C] serves: A dataSources: [st] port: 3000 }
+  deployable d { platform: node contexts: [C] serves: A resources: [st] port: 3000 }
 }`;
 
 /** The generated classes of the order's module, loaded with every import stubbed. */

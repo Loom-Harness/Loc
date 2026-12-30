@@ -71,7 +71,7 @@ system ProjectionTphSource {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Claims]
-    dataSources: [claimsState]
+    resources: [claimsState]
     serves: ClaimsApi
     port: 4000
   }

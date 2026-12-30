@@ -55,7 +55,7 @@ system CacheByIdRedis {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Catalog]
-    dataSources: [directoryState, catalogState, catalogCache]
+    resources: [directoryState, catalogState, catalogCache]
     serves: CatalogApi
     port: 4000
     auth: required

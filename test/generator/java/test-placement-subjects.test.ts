@@ -23,7 +23,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Orders, kind: state, use: db }
-  deployable api { platform: java contexts: [Orders] serves: ShopApi dataSources: [st] port: 8082 }
+  deployable api { platform: java contexts: [Orders] serves: ShopApi resources: [st] port: 8082 }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>

@@ -120,7 +120,7 @@ system FoldStatementsSys {
   deployable d {
     platform: python
     contexts: [Ledger]
-    dataSources: [ledgerState]
+    resources: [ledgerState]
     serves: LedgerApi
     port: 4000
   }

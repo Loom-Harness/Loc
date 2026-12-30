@@ -65,7 +65,7 @@ system Conduit {
       // A follow edge. The follower is the caller's OIDC subject (stamped), so
       // the feed criterion compares it with `currentUser.id` directly.
       aggregate Follow is optimisticallyConcurrent {
-        followerSubject: string managed
+        managed followerSubject: string
         followee: Profile id
         unique (followerSubject, followee)
         create(followee: Profile id) { }
@@ -75,7 +75,7 @@ system Conduit {
       }
 
       aggregate Article is timestamped, attributed, optimisticallyConcurrent {
-        slug: string managed
+        managed slug: string
         title: string
         description: string
         body: string
@@ -459,7 +459,7 @@ system Conduit {
   deployable api {
     platform: node
     contexts: [Blog]
-    dataSources: [blogState]
+    resources: [blogState]
     serves: ConduitApi
     port: 3000
     auth: required

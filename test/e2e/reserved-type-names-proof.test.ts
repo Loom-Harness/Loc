@@ -202,7 +202,7 @@ ${decls.join("\n")}
   deployable d {
     platform: ${platformSource(legPlatform(leg))}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: ProofApi
     port: 4000
   }

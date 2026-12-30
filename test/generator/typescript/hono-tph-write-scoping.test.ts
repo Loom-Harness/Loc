@@ -42,7 +42,7 @@ async function gen(contextSrc: string): Promise<Map<string, string>> {
       deployable api {
         platform: node
         contexts: [Fleet]
-        dataSources: [fleetState]
+        resources: [fleetState]
         port: 3000
       serves: none
       }

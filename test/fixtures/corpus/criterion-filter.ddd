@@ -28,7 +28,7 @@ system Crit {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: OrdersApi
     port: 4000
   }

@@ -45,7 +45,7 @@ system Shop {
   api CatalogApi has routes(of: Catalog)
   storage pg { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: pg }
-  deployable api { platform: python, contexts: [Catalog], dataSources: [catalogState], serves: CatalogApi, port: 4000 }
+  deployable api { platform: python, contexts: [Catalog], resources: [catalogState], serves: CatalogApi, port: 4000 }
 }
 
 language Domain {

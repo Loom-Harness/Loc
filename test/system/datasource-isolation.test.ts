@@ -41,7 +41,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
+        deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -80,7 +80,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
+        deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -119,7 +119,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
         resource cState {
           for: C, kind: state, use: pg, isolationLevel: serializable
         }
-        deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000 serves: MApi
+        deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000 serves: MApi
         }
       }
     `);
@@ -158,7 +158,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           for: C, kind: state, use: pg, isolationLevel: repeatableRead
         }
         deployable phoenixApp {
-          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
+          platform: elixir design: coreComponents, contexts: [C], resources: [cState],
           serves: CApi, ui: Admin, port: 4000
         }
       }
@@ -206,7 +206,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
           for: C, kind: state, use: pg
         }
         deployable phoenixApp {
-          platform: elixir design: coreComponents, contexts: [C], dataSources: [cState],
+          platform: elixir design: coreComponents, contexts: [C], resources: [cState],
           serves: CApi, ui: Admin, port: 4000
         }
       }
@@ -248,7 +248,7 @@ describe("resource isolationLevel — end-to-end emit", () => {
   api MApi has routes(of: M)
       storage pg { type: postgres }
       resource cState { for: C, kind: state, use: pg, isolationLevel: ${dsIsolation} }
-      deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [cState], port: 3000 serves: MApi }
+      deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [cState], port: 3000 serves: MApi }
     }
   `);
   const nodeWorkflows = async (src: string) => {

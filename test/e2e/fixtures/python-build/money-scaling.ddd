@@ -95,7 +95,7 @@ system PyMoneyScaling {
   deployable api {
     platform: python
     contexts: [Pricing]
-    dataSources: [pricingState]
+    resources: [pricingState]
     serves: PricingApi
     port: 8000
   }

@@ -44,7 +44,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platform} contexts: [C] dataSources: [st] serves: none port: 4000 }
+  deployable d { platform: ${platform} contexts: [C] resources: [st] serves: none port: 4000 }
 }
 language Domain { term Rec { plural: Recs } }`;
 

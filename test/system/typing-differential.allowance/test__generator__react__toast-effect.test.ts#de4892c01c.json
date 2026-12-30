@@ -1,0 +1,3 @@
+{
+  "test/generator/react/toast-effect.test.ts#de4892c01c :: ir-differs": {"n": 2, "why": "calls that answer nothing, such as an operation, `toast` or `navigate` (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

@@ -5,7 +5,7 @@ system S {
   subdomain Sub { sensitivity { phi }  context C has handlers {
     policy { read AuditEntry requires currentUser.role == medic }
     aggregate Note is disclosureAudited has crud {
-      text: string sensitive(phi) of this mask unless currentUser.role == medic
+      text: string sensitive(phi) mask unless currentUser.role == medic
     }
     response Copy { text: string }
     query TextOf { id: Note id }
@@ -17,6 +17,6 @@ system S {
   api A has routes(of: Sub)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 auth: required }
 }
 language Domain { term Note { plural: Notes } term Visit { plural: Visits } }

@@ -39,7 +39,7 @@ function sys(body: string): string {
           body: ${body}
         }
       }
-      deployable api { platform: node contexts: [Orders] dataSources: [ordersState] serves: SalesApi port: 8080 }
+      deployable api { platform: node contexts: [Orders] resources: [ordersState] serves: SalesApi port: 8080 }
       deployable web { platform: feliz design: corporate targets: api ui: WebApp port: 3000 }
     }
   `);

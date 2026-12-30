@@ -45,7 +45,7 @@ system Ledgerfront {
     platform: elixir
     design: coreComponents
     contexts: [Invoicing]
-    dataSources: [invoiceState]
+    resources: [invoiceState]
     serves: BillingApi
     ui: WebApp
     port: 4000

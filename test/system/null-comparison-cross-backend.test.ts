@@ -50,7 +50,7 @@ function system(platform: string): string {
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
-    platform: ${platformSource(platform)}  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  port: 3000
+    platform: ${platformSource(platform)}  contexts: [Ops]  resources: [opsState]  serves: OpsApi  port: 3000
   }
 }`;
 }

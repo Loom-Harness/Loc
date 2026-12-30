@@ -48,7 +48,7 @@ system ExternHandlerImplSys {
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }

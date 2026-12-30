@@ -38,7 +38,7 @@ const SOURCE = `system Depot {
   deployable d {
     platform: node
     contexts: [Yard]
-    dataSources: [yardState]
+    resources: [yardState]
     serves: YardApi
     port: 4000
   }

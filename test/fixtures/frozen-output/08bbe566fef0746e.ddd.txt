@@ -22,7 +22,7 @@ system Library {
   storage primary { type: postgres }
   resource appState { for: Projects, kind: state, use: primary }
   deployable app {
-    platform: elixir, contexts: [Projects], dataSources: [appState],
+    platform: elixir, contexts: [Projects], resources: [appState],
     ui: WebApp, port: 4000, design: coreComponents, serves: none
   }
 }

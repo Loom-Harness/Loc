@@ -67,10 +67,6 @@ export interface FieldIR extends Sourced, Defaulted {
    * redacted synthesized `inspect`; the wire is redacted by `mask unless`
    * (D-SENSITIVE-INSPECT-ONLY). */
   sensitivity?: SensitivityTags;
-  /** `sensitive(…) of <field>`: the `X id` field of the same row that names
-   *  whose data the value is; absent for `of this`, the row itself.  Read
-   *  through `dataSubject` (`src/ir/plan/disclosures.ts`). */
-  subjectField?: string;
   /** Resolved access role.  Populated by `enrichLoomModel`; lowering
    * leaves this undefined when the source declared no modifier so
    * enrichment can apply its precedence (declared > default).
@@ -287,7 +283,10 @@ export interface OperationIR extends Sourced, Returns {
    * synthesised `name` is then the keyword itself (`"create"` /
    * `"destroy"`).  It has no URL segment of its own.  Only meaningful on create/destroy. */
   canonical: boolean;
-  visibility: "public" | "private";
+  /** Who may call it: `public` is served by the api, `internal` is called by
+   *  bodies only, `private` by its own aggregate only
+   *  (`src/language/served-operation.ts`). */
+  visibility: "public" | "internal" | "private";
   params: ParamIR[];
   statements: StmtIR[];
   /** When true, the body contains preconditions only — the

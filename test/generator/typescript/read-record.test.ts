@@ -18,12 +18,12 @@ system Clinic {
     context Wards ${ctx} has handlers {
       policy { read AuditEntry requires currentUser.role == auditor }
       event Seen { shape: string }
-      aggregate Patient has crud { name: string sensitive(pii) of this ${M} }
+      aggregate Patient has crud { name: string sensitive(pii) ${M} }
       aggregate Visit ${visit} has crud {
         patient: Patient id
-        notes: string sensitive(phi) of patient ${M}
+        notes: string sensitive(phi) ${M}
         contains lines: Line[]
-        entity Line { text: string sensitive(phi) of patient ${M} }
+        entity Line { text: string sensitive(phi) ${M} }
         ${body}
       }
     }
@@ -31,7 +31,7 @@ system Clinic {
   api A has routes(of: Care)
   storage pg { type: postgres }
   resource st { for: Wards, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Wards], dataSources: [st], serves: A, port: 4000, auth: required }
+  deployable d { platform: node, contexts: [Wards], resources: [st], serves: A, port: 4000, auth: required }
 }
 language Domain { term Patient { plural: Patients } term Visit { plural: Visits } }`;
 

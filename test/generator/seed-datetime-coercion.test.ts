@@ -26,7 +26,7 @@ const src = (platform: string, port: number): string => `
     api A has routes(of: Core)
     storage pg { type: postgres }
     resource catalogState { for: Catalog, kind: state, use: pg }
-    deployable svc { platform: ${platformSource(platform)}  contexts: [Catalog]  serves: A  dataSources: [catalogState]  port: ${port} }
+    deployable svc { platform: ${platformSource(platform)}  contexts: [Catalog]  serves: A  resources: [catalogState]  port: ${port} }
   }
 `;
 

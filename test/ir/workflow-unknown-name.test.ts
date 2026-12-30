@@ -96,7 +96,7 @@ describe("loom.workflow-unknown-name (IR, phase ⑦)", () => {
 
   it("accepts the supported spelling — a replica aggregate read through its repository", async () => {
     const ds = await diags(
-      `aggregate SeenReplica { p: P id immutable  unique (p)  at: datetime }
+      `aggregate SeenReplica { immutable p: P id  unique (p)  at: datetime }
        criterion ForP(k: P id) of SeenReplica = p == k
        command RecordSeen { p: P id  at: datetime }
        commandHandler RecordSeen(cmd: RecordSeen) { let r = SeenReplica.create(p: cmd.p, at: cmd.at) }

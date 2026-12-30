@@ -58,7 +58,7 @@ const ES = `system Bank {
     platform: elixir
     design: coreComponents
     contexts: [Ledger]
-    dataSources: [ev]
+    resources: [ev]
     serves: LedgerApi
     port: 4000
   }
@@ -81,7 +81,7 @@ describe("elixir event-sourced commands — aggregate invariants", () => {
         "  resource ev {",
         "  resource st { for: Ledger, kind: state, use: primary }\n  resource ev {",
       )
-      .replace("dataSources: [ev]", "dataSources: [st, ev]");
+      .replace("resources: [ev]", "resources: [st, ev]");
     expect(model).toContain("invariant holders.count <= 3");
     const ctx = file(await generateSystemFiles(model), "lib/d/ledger.ex");
     expect(ctx).toContain("ensure(Enum.count(folded.holders) <= 3, ");

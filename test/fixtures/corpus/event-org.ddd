@@ -53,7 +53,7 @@ system EventOrg {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Plans, Billing]
-    dataSources: [directoryState, plansState, billingState]
+    resources: [directoryState, plansState, billingState]
     serves: CoreApi
     port: 4000
     auth: required

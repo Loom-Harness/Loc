@@ -23,7 +23,7 @@ system Mail {
   deployable api {
     platform: __PLATFORM__
     contexts: [Notify]
-    dataSources: [notifyState, mail]
+    resources: [notifyState, mail]
     serves: A
     port: 3000
   }

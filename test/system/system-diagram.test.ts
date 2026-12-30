@@ -200,7 +200,7 @@ system Sweep {
   deployable api {
     platform: node
     contexts: [Inventory]
-    dataSources: [st]
+    resources: [st]
     port: 3000
     serves: none
 }

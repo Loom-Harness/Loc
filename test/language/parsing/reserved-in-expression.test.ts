@@ -42,7 +42,7 @@ describe("a keyword where a name was legal", () => {
       aggregate A { n: string  derived display: string = n }
     } }
     storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-    deployable api { platform: nod, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
+    deployable api { platform: nod, contexts: [C], resources: [r], port: 3000, serves: none } }`);
     expect(e).toContain("Unexpected 'nod'.");
     expect(e).toContain("Did you mean 'node'?");
     expect(e).toContain("Expected one of:");
@@ -60,7 +60,7 @@ describe("a keyword where a name was legal", () => {
       aggregate A { n: string  derived display: string = n }
     } }
     storage p { type: postgres }  resource r { for: C, kind: state, use: p }
-    deployable api { platform: aggregate, contexts: [C], dataSources: [r], port: 3000, serves: none } }`);
+    deployable api { platform: aggregate, contexts: [C], resources: [r], port: 3000, serves: none } }`);
     expect(e).toContain("Unexpected 'aggregate'.");
     expect(e).toContain("'node'");
     expect(e).not.toContain("is a Loom keyword");

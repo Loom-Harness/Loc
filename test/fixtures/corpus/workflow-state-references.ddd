@@ -100,7 +100,7 @@ system WorkflowStateReferences {
   deployable d {
     platform: __PLATFORM__
     contexts: [Notes, Accounts, Clients]
-    dataSources: [notesState, notesLog, accountsState, clientsState]
+    resources: [notesState, notesLog, accountsState, clientsState]
     serves: DeskApi
     port: 4000
     auth: required

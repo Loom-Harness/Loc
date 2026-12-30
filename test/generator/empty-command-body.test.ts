@@ -58,7 +58,7 @@ system Rs43 {
         }
       }
       aggregate Ticket {
-        hits: int managed = 0
+        managed hits: int = 0
         create() { }
       }
     }
@@ -66,7 +66,7 @@ system Rs43 {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [salesState], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], resources: [salesState], serves: A, port: 4000 }
 }
 
 language Domain { term Order { plural: Orders } term Housekeeping { plural: Housekeepings } term Escalate { plural: Escalates } term Ticket { plural: Tickets } }

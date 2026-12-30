@@ -35,8 +35,6 @@ export const messages = {
     `This ${p.block} has no '${p.key}:' clause.  Its clauses may come in any order, but '${p.key}:' is required.`,
   "loom.block-key-duplicate": (p: { block: unknown; key: unknown }) =>
     `This ${p.block} sets '${p.key}' more than once.  Keep one.`,
-  "loom.block-key-duplicate#one-of": (p: { block: unknown; key: unknown; other: unknown }) =>
-    `This ${p.block} says both '${p.other}' and '${p.key}', and only one of them can hold.  Keep one.`,
   "loom.block-comma-mixed": (p: { block: unknown }) =>
     `This '${p.block}' block puts a comma after some members and not after others.  The comma between members is optional; use it after every member or after none.`,
 
@@ -558,6 +556,11 @@ export const messages = {
   "loom.parse-error#sort-text":
     `'sort:' takes the fields of a repository read ('Order.all(Open, sort: [code desc])'), not a text. ` +
     `A call on an api sorts its page with 'sortKey:' (the field's name) and 'sortDir:' ("asc" or "desc").`,
+  "loom.parse-error#two-caller-words": (p: { action: unknown }) =>
+    p.action === "operation"
+      ? `An 'operation' takes one of 'private' and 'internal': 'private' keeps it to its own aggregate, ` +
+        `'internal' lets workflows, listeners and handlers call it too, and no api serves either.`
+      : `A '${p.action}' takes 'internal' alone: workflows, listeners and handlers call it, and no api serves it.`,
   "loom.parse-error#declared-find":
     "There is no `find` declaration. Name the condition with `criterion <Name>(…) of <Aggregate> = …` " +
     "and read through the aggregate in a body: `<Aggregate>.find(<Name>(…))` for one row, " +
@@ -566,6 +569,4 @@ export const messages = {
   "loom.parse-error#projection-clause-order": (p: { clause: unknown; later: unknown }) =>
     `'${p.clause}' goes before '${p.later}': a projection's clauses are written in the order ` +
     "`from … as`, `where`, `ignoring`, `join`, `group by`, `select`.",
-  "loom.parse-error#access-modifier-after-default": (p: { modifier: unknown; fixed: unknown }) =>
-    `The access modifier '${p.modifier}' goes before the default: \`${p.fixed}\`.`,
 } satisfies Record<string, MessageEntry>;

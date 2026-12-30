@@ -33,7 +33,7 @@ const SRC = `
     ui WebApp has pages(of: [SalesApi]), home { }
     storage loomDb { type: postgres }
     resource salesState { for: Sales, kind: state, use: loomDb }
-    deployable api { platform: node, contexts: [Sales], dataSources: [salesState], serves: SalesApi, port: 3000 }
+    deployable api { platform: node, contexts: [Sales], resources: [salesState], serves: SalesApi, port: 3000 }
     deployable web { platform: web design: shadcn, targets: api, ui: WebApp { SalesApi: api }, port: 3001 }
   }
 `;

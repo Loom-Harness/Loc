@@ -149,7 +149,7 @@ system StorefrontPhoenix {
     platform: elixir
     design: coreComponents
     contexts: [Storefront]
-    dataSources: [storefrontState]
+    resources: [storefrontState]
     serves: StorefrontApi
     ui: WebApp
     port: 4000

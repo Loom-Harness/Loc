@@ -62,6 +62,9 @@ export const messages = {
     `rename it.`,
   "loom.route-send-record": (p: { label: unknown; record: unknown; context: unknown }) =>
     `route '${p.label}' sends '${p.context}.${p.record}', but '${p.context}' declares no \`command\` or \`query\` record named '${p.record}'.`,
+  "loom.route-send-record#internal": (p: { label: unknown; record: unknown; operation: unknown }) =>
+    `route '${p.label}' sends '${p.record}', but '${p.operation}' is an internal operation: ` +
+    `workflows, listeners and handlers call it, and no route may.`,
   "loom.route-send-placeholder": (p: { label: unknown; record: unknown; placeholder: unknown }) =>
     `route '${p.label}' sends '${p.record}', but its path placeholder '{${p.placeholder}}' names no field of '${p.record}'. A path placeholder binds the record field of the same name.`,
   "loom.route-send-binding#unknown-field": (p: {

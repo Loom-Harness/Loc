@@ -74,7 +74,7 @@ system ProjectionMinMaxValues {
   deployable d {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 4000
   }

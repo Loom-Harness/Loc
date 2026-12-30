@@ -115,7 +115,7 @@ system AuditHistoryGuarded {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: OpsApi
     port: 4000
     auth: required

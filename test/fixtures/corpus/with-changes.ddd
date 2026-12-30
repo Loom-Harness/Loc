@@ -9,7 +9,7 @@ system WithChanges {
 
       aggregate Home has crud {
         addr: Addr
-        spare: Addr? managed
+        managed spare: Addr?
         past: Addr[]
         derived north: Addr = addr with { geo: addr.geo with { lat: 90 } }
         // A value that is computed is computed once.
@@ -51,7 +51,7 @@ system WithChanges {
   api A has routes(of: D) { route GET "/homes/{home}/quote/{label}" send C.QuoteFor }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "the named fields change and the others stay" against d {
     let h = A.createHome(addr: { street: "a", zip: "1", tags: ["x"], geo: { lat: 1, lng: 2 } }, past: [])

@@ -41,7 +41,7 @@ system Sys {
   deployable api {
     platform: dotnet
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     port: 5000
     serves: none
 }

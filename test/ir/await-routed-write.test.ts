@@ -53,7 +53,7 @@ system Shop {
       body: Stack { Button { "Go", onClick: go }, Text { said } }
     }
   }
-  deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Ordering], resources: [orderingState], serves: SalesApi, port: 3000 }
   deployable web { ${web}, targets: api, ui: Web { SalesApi: api }, port: 3001 }
 }
 language Domain { term Order { plural: Orders } term Book { plural: Books } term Ping { plural: Pings } }`;

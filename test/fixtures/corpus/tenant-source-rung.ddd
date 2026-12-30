@@ -43,7 +43,7 @@ system TenantSourceRung {
   deployable d {
     platform: __PLATFORM__
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     serves: PeopleApi
     port: 4000
     auth: required

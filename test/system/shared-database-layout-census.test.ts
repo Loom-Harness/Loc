@@ -67,7 +67,7 @@ system Shared {
   api CatalogApi has routes(of: Sales)
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)} contexts: [Catalog] dataSources: [catalogState] serves: CatalogApi port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Catalog] resources: [catalogState] serves: CatalogApi port: 4000 }
 }`;
 
 /** Every (backend, persistence) pair the registry offers: each database-bearing

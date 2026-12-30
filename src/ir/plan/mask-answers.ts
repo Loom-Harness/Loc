@@ -121,7 +121,7 @@ function answerOf(b: Body, scope: BodyScope): { unit: string; flow: AnswerFlow }
       const owner = b.aggregate?.name;
       // A private operation answers its caller's body, an extern one is
       // hand-written.
-      if (owner === undefined || op.visibility !== "public" || op.extern) return undefined;
+      if (owner === undefined || op.visibility === "private" || op.extern) return undefined;
       return { unit: `${owner}.${op.name}`, flow: operationAnswer(op, owner, scope) };
     }
     case "command-handler":

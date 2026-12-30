@@ -148,7 +148,7 @@ system DomainSvc {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: AccountsApi
     port: 4000
   }

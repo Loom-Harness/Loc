@@ -17,7 +17,7 @@ system S {
   deployable pay {
     platform: dotnet
     contexts: [Payments]
-    dataSources: [payState]
+    resources: [payState]
     serves: PayApi
     port: 8080
   }

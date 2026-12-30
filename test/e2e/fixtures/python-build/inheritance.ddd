@@ -52,7 +52,7 @@ system PyParties {
   deployable api {
     platform: python
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 8000
   }

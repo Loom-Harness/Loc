@@ -37,7 +37,7 @@ system P {
     platform: elixir
     design: coreComponents
     contexts: [C]
-    dataSources: [s]
+    resources: [s]
     serves: PApi
     port: 4000
     auth: required

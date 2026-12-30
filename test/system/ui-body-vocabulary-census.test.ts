@@ -305,8 +305,8 @@ function source(fw: Frontend, indices: readonly number[]): string {
   const members = indices.map((i) => probeMembers(PROBES[i]!, i)).join("\n");
   const deployables =
     fw === "phoenixLiveView"
-      ? "deployable web { platform: elixir design: coreComponents contexts: [C] dataSources: [st] serves: A ui: Web { A: web } port: 4000 }"
-      : `deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+      ? "deployable web { platform: elixir design: coreComponents contexts: [C] resources: [st] serves: A ui: Web { A: web } port: 4000 }"
+      : `deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
   deployable web { platform: ${fw === "feliz" || fw === "flutter" ? fw : "web"}${designClauseFor(fw)} targets: api ui: Web { A: api } port: 3001 }`;
   return bindUiApis(`
 system Census {

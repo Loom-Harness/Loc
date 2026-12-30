@@ -91,7 +91,6 @@ import { ARTIFACT_PATHS, messageCatalogPath, openApiPath } from "./artifact-path
 import { renderAsyncApi } from "./asyncapi.js";
 import { renderSystemBriefs } from "./briefs.js";
 import { migrationsForDeployable, refuseUnorderedChains } from "./chain-order.js";
-import { renderDataSourcesMd } from "./datasources.js";
 import {
   contextForEmission,
   systemForEmission,
@@ -124,6 +123,7 @@ import { migrationIntents, pendingMigrations, removedContextHosts } from "./migr
 import { buildMigrations, deltaPending, type MigrationWarning } from "./migrations-builder.js";
 import { renderSystemOpenApi } from "./openapi.js";
 import { renderSystemReadme, SYSTEM_README_PATH } from "./readme.js";
+import { renderDataSourcesMd } from "./resources.js";
 import { renderSmap } from "./smap.js";
 import { memorySnapshotStore } from "./snapshot.js";
 import { renderSourceMap } from "./sourcemap.js";
@@ -567,7 +567,7 @@ function emitSystem(
   out.set(ARTIFACT_PATHS.c4Model, renderC4Model(sys));
   // DataSource routing — derived markdown view of how `dataSource`
   // declarations route domain contexts to physical storage.  Pairs
-  // with the dataSource validators.  See `datasources.ts`.
+  // with the resource validators.  See `resources.ts`.
   out.set(ARTIFACT_PATHS.dataSources, renderDataSourcesMd(sys));
   // AsyncAPI view of `channel` declarations (channels.md).
   // Realises the BC-model's "events as channels" placeholder.

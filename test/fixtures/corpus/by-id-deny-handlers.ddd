@@ -91,7 +91,7 @@ system ByIdDenyHandlers {
   deployable d {
     platform: __PLATFORM__
     contexts: [Store]
-    dataSources: [storeState]
+    resources: [storeState]
     serves: StoreApi
     port: 4000
     auth: required

@@ -115,7 +115,7 @@ system WorkflowIf {
   deployable d {
     platform: java
     contexts: [Ranks]
-    dataSources: [ranksState]
+    resources: [ranksState]
     serves: RankApi
     port: 4000
   }

@@ -1,7 +1,7 @@
 // Unit tests for the platform-internal sourceType registry.
 //
 // These pin the registry's equivalence with the prior hardcoded
-// compatibility matrix in `validators/datasource.ts` (the matrix
+// compatibility matrix in `validators/resource.ts` (the matrix
 // Step 1.5 replaces), so the swap-in is provably behaviour-preserving.
 
 import { afterAll, describe, expect, it } from "vitest";
@@ -20,7 +20,7 @@ import {
 } from "../../src/util/source-types.js";
 
 // The legacy matrix, transcribed verbatim from the pre-registry
-// `validators/datasource.ts` for the equivalence assertions below.
+// `validators/resource.ts` for the equivalence assertions below.
 /** The kinds the legacy matrix covered.  The registry has since grown
  *  `objectStore` / `queue` / `api` / `mailer`, which the pre-registry validator
  *  never knew — naming the subset keeps the record EXHAUSTIVE over what this

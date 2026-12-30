@@ -206,7 +206,7 @@ ${finds}
       deployable api {
         platform: ${platformSource(platform)}
         contexts: [C]
-        dataSources: [cState]
+        resources: [cState]
         serves: OrdersApi
         port: 8080
       }

@@ -45,7 +45,7 @@ system S {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }`);
     expect(sampleWireBody(spec, "Thing")).toEqual({
       id: "00000000-0000-4000-8000-000000000001",

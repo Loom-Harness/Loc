@@ -35,7 +35,7 @@ system Shop {
   api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource st { for: Orders, kind: state, use: primary }
-  deployable api { platform: ${platformSource(platform)} contexts: [Orders] serves: OrdersApi dataSources: [st] port: 8080 auth: required }
+  deployable api { platform: ${platformSource(platform)} contexts: [Orders] serves: OrdersApi resources: [st] port: 8080 auth: required }
 }`;
 
 async function filesFor(platform: string): Promise<Map<string, string>> {

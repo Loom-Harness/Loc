@@ -35,7 +35,7 @@ system HeaderGates {
   api DeskApi has routes(of: Desk)
   storage pg { type: postgres }
   resource st { for: Tickets, kind: state, use: pg }
-  deployable api { platform: node, contexts: [Tickets], dataSources: [st], serves: DeskApi, port: 3000, auth: required }
+  deployable api { platform: node, contexts: [Tickets], resources: [st], serves: DeskApi, port: 3000, auth: required }
 }
 
 language Domain {

@@ -56,7 +56,7 @@ Classes: **F** = FITS, **E** = EXTERN, **W** = WORKAROUND, **M** = MISSING. This
 | 37 | Webhook subscriptions: list, get and delete per user (`Webhooks.API/Apis/WebHooksApi.cs:13-66`) | aggregate plus criteria on `currentUser.id` | F | |
 | 38 | Subscribe tests the grant URL with OPTIONS, a token echo and a same-origin check (`Webhooks.API/Services/GrantUrlTesterService.cs`) | extern `commandHandler SubscribeHandler` | E | Outbound HTTP has no model construct. |
 | 39 | Webhook delivery: POST JSON to each subscription's URL with the token header (`Webhooks.API/Services/WebhooksSender.cs`) | `for s in subs { send DeliverWebhook }` → extern handler | E | The fan-out is in the model; the HTTP call is a hatch. |
-| 40 | Webhook token stored and compared | `token: string secret` (write-only on the wire) | F | |
+| 40 | Webhook token stored and compared | `secret token: string` (write-only on the wire) | F | |
 | 41 | Event bus (RabbitMQ) plus the IntegrationEventLog (`EventBusRabbitMQ/`, `IntegrationEventLogEF/`) | `channel` / `channelSource`, outbox, inbox | F | The model uses kafka. Rabbitmq is also offered; it was not compared. |
 | 42 | Identity.API: Duende identity server and login UI | `auth { oidc }` against an external IdP (keycloak in compose) | E | `RequireAuthorization()` itself maps to `auth: required` (F). |
 | 43 | Status-change commands reachable only from integration-event handlers, never over HTTP (`Commands/Set*OrderStatusCommand*.cs`) | every public operation gets a route (`POST /orders/{id}/set_paid_status` …), so each one is gated with `requires currentUser.isSystem` | W | **Lost:** the routes are not hidden, only guarded. "An api serves only the routes it lists" is still *coming*. |
@@ -120,7 +120,7 @@ These are exact diagnostics; "…" marks text I abbreviated.
 18. `loom.iflet-bad-source … must bind 'Repo.find(<Criterion>)', 'Repo.find(id)' or 'Repo.findBy(…)'` for `if let x = <nullable let>`. The docs say `if let x = y` narrows an optional binding. `Buyers.find(o.buyer)` with a *nullable* id is accepted instead, and that emits code that does not typecheck.
 19. A projection with `where` after `join` gives `Expecting token of type '}' but found 'where'`. An unused projection parameter gets no warning.
 20. `loom.ui-multi-backend-unsupported` / `loom.ui-aggregate-unserved` are clear and correct.
-21. `loom.datasource-unused` fired for a storage in `model.ddd` but not for the same shape in `faithful.ddd`.
+21. `loom.resource-unused` fired for a storage in `model.ddd` but not for the same shape in `faithful.ddd`.
 22. **Silent bug:** I wrote `"${names}"` (JS habit). It parses, and the generated TS emits the literal text `"${names}"`. Loom's interpolation is the backtick form `` `{names}` ``; a `"${…}"` string could reasonably warn. A `datetime` hole also needs `.format(...)`.
 23. `crud(requires: currentUser.role == "admin")` is a parse error. It needs a named `policy CatalogAdmin(): bool`.
 24. The hatch file is named `check-order-stock-handler-handler-impl.ts` (doubled "handler"). The stub says "fill in src/catalog/…", but the file is at `catalog/catalog/…` with no `src`.

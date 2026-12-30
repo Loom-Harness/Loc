@@ -61,7 +61,7 @@ system Money {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: java, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 5001 }
+  deployable api { platform: java, contexts: [Orders], resources: [st], serves: SalesApi, port: 5001 }
 }
 
 language Domain {

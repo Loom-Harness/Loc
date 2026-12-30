@@ -13,16 +13,16 @@ const model = (context: string, members = "", beside = "") => `system S {
   user { id: guid  role: string }
   auth { provider: keycloak  enforcement: opt }
   subdomain Core { context Work has handlers {
-    valueObject Key { label: string  raw: string secret }
+    valueObject Key { label: string  secret raw: string }
     aggregate Acct has crud {
       name: string
       tries: int
-      hash: string secret
-      old: string secret
-      seed: int internal
+      secret hash: string
+      secret old: string
+      internal seed: int
       key: Key
       contains pins: Pin[]
-      entity Pin { code: string secret  no: int }
+      entity Pin { secret code: string  no: int }
       function same(p: string): bool = hash == p
       ${members}
       unique (hash)
@@ -35,7 +35,7 @@ const model = (context: string, members = "", beside = "") => `system S {
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
   adapter TestGate for Work.Gate
-  deployable d { platform: node contexts: [Work] dataSources: [state] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
+  deployable d { platform: node contexts: [Work] resources: [state] adapters: [TestGate] serves: WorkApi port: 4000 auth: required }
 }
 language L { term Acct { plural: Accts } term Note { plural: Notes } term Pin { plural: Pins } term Slip { plural: Slips } term Pact { plural: Pacts } }
 ${beside}`;
@@ -180,7 +180,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
   });
 
   it("an event, a workflow's state and a projection's column keep one only as `secret`", async () => {
-    const event = (kept: string) => `event Reset { a: Acct id  h: string ${kept} }`;
+    const event = (kept: string) => `event Reset { a: Acct id  ${kept} h: string }`;
     const emit = "operation go() { emit Reset { a: id, h: hash } }";
     expect(await codes(event(""), emit)).toEqual(["loom.mask-flow"]);
     expect(await codes(event("internal"), emit)).toEqual(["loom.mask-flow"]);
@@ -189,23 +189,23 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     const go = "operation go() { emit Go { a: id } }";
     const state = (
       kept: string,
-    ) => `event Go { a: Acct id } workflow W { a: Acct id  seen: string ${kept}
+    ) => `event Go { a: Acct id } workflow W { a: Acct id  ${kept} seen: string
       create(g: Go) by g.a { let e = Acct.get(g.a)  seen := e.hash } }`;
     expect(await codes(state(""), go)).toEqual(["loom.mask-flow"]);
     expect(await codes(state("secret"), go)).toEqual([]);
 
     const board = (kept: string) => `event Go { a: Acct id }
-      projection B key: a { a: Acct id  seen: string ${kept}  on(g: Go) { seen := "" } }`;
+      projection B key: a { a: Acct id  ${kept} seen: string  on(g: Go) { seen := "" } }`;
     const fill = `migration "add" { B := from Acct as e select a = e.id, seen = e.hash }`;
     expect((await diagnostics(board(""), go, fill)).map((d) => d.code)).toEqual(["loom.mask-flow"]);
     expect(await diagnostics(board("secret"), go, fill)).toEqual([]);
   });
 
   it("a secret read back off any of the three is still one", async () => {
-    const event = "event Reset { a: Acct id  h: string secret }";
+    const event = "event Reset { a: Acct id  secret h: string }";
     const emit = "operation go() { emit Reset { a: id, h: hash } }";
     const board = (last: string, more = "") => `${event}
-      projection B key: a { a: Acct id  last: string ${last}  on(r: Reset) { last := r.h } } ${more}`;
+      projection B key: a { a: Acct id  ${last} last: string  on(r: Reset) { last := r.h } } ${more}`;
     expect(await codes(board(""), emit)).toEqual(["loom.mask-flow"]);
     expect(await codes(board("secret"), emit)).toEqual([]);
     const off =
@@ -213,7 +213,7 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
     expect(await codes(board("secret", off), emit)).toEqual(["loom.mask-flow"]);
     const over = "projection R { h: string  from B as b  select h = b.last }";
     expect(await codes(board("secret", over), emit)).toEqual(["loom.mask-flow"]);
-    const flow = (more: string) => `${event} workflow W { a: Acct id  seen: string secret  n: int
+    const flow = (more: string) => `${event} workflow W { a: Acct id  secret seen: string  n: int
       create(r: Reset) by r.a { seen := r.h } } ${more}`;
     expect(await codes(flow(""), emit)).toEqual([]);
     const rows = "projection R { h: string  from W as w  select h = w.seen }";
@@ -223,13 +223,13 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
   it.each([
     [
       "a part's `derived`",
-      "entity Slip { pin: string secret  derived d: int = pin.length }",
+      "entity Slip { secret pin: string  derived d: int = pin.length }",
       "Slip.d",
     ],
     ["a value object's `derived`", "", "Lock.d"],
   ])("%s is served with its owner", async (_, part, named) => {
     const [hit] = await diagnostics(
-      part ? "" : "valueObject Lock { pin: string secret  derived d: int = pin.length }",
+      part ? "" : "valueObject Lock { secret pin: string  derived d: int = pin.length }",
       part && `contains slips: Slip[]  ${part}`,
     );
     expect(hit?.message).toContain(`'${named}' is served`);
@@ -247,9 +247,9 @@ describe("a value computed from a `secret` is refused where somebody reads it", 
   });
 
   it("an event-sourced secret filled from an event its stream answers", async () => {
-    const pact = (value: string, kept = "") => `event Signed { pact: Pact id  code: string ${kept} }
+    const pact = (value: string, kept = "") => `event Signed { pact: Pact id  ${kept} code: string }
       aggregate Pact persistedAs: eventLog {
-        code: string secret
+        secret code: string
         create(code: string) { emit Signed { pact: id, code: code } }
         apply(e: Signed) { code := ${value} }
       }`;

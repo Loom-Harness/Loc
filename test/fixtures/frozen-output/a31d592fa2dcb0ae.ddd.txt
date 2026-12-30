@@ -52,7 +52,7 @@ system HandlerPagedRun {
   deployable d {
     platform: java
     contexts: [Ordering]
-    dataSources: [st]
+    resources: [st]
     serves: SalesApi
     port: 4000
   }

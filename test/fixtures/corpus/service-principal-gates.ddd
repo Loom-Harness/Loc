@@ -158,7 +158,7 @@ system ServicePrincipalGates {
   deployable d {
     platform: __PLATFORM__
     contexts: [Rooms, Desk]
-    dataSources: [roomsState, deskState]
+    resources: [roomsState, deskState]
     serves: DeskApi
     port: 4000
     auth: required

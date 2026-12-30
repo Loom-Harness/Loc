@@ -15,7 +15,7 @@ system CanWriteScope {
     context Cases has handlers, multitenancy {
       aggregate Case has crud {
         title: string
-        closed: bool managed = false
+        managed closed: bool = false
         operation remark(text: string) when !closed { title := text }
         operation close() { closed := true }
       }
@@ -41,7 +41,7 @@ system CanWriteScope {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Cases]
-    dataSources: [directoryState, casesState]
+    resources: [directoryState, casesState]
     serves: CareApi
     port: 4000
     auth: required

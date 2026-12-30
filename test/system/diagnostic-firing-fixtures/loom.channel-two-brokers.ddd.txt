@@ -13,5 +13,5 @@ system S {
   resource st { for: Orders, kind: state, use: pg }
   channelSource one { for: Life, use: bus }
   channelSource two { for: Life, use: bus2 }
-  deployable d { platform: node  contexts: [Orders]  dataSources: [st]  serves: A  port: 3000  channels: [one, two] }
+  deployable d { platform: node  contexts: [Orders]  resources: [st]  serves: A  port: 3000  channels: [one, two] }
 }

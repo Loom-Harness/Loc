@@ -343,7 +343,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *     Its backend×shape half died when the last family wired capability filters;
  *     what was left is "this `filter` reads `currentUser` and the deployable has
  *     no auth", which no backend can ever implement — there is no principal.
- *   - `loom.persistence-mode-unsupported` -> `loom.datasource-binding-missing`.
+ *   - `loom.persistence-mode-unsupported` -> `loom.resource-binding-missing`.
  *     Its own `what` already said "NOT a backend gap": a hosted aggregate whose
  *     deployable lists no matching `dataSource`.  The name also outlived its
  *     subject twice (the persistence-ADAPTER axis, then the mode).
@@ -520,7 +520,7 @@ const REGISTER_FILE = path.join(srcRoot, "diagnostics", "unsupported-register.ts
  *  a `string` field on the reference backend; a frozen backend refuses it as
  *  `loom.target-frozen-unsupported`.
  *
- *  13 -> 14: `loom.datasource-several-databases-unsupported` joined.  A node
+ *  13 -> 14: `loom.resource-several-databases-unsupported` joined.  A node
  *  deployable keeps state in several databases; a workflow `send` into another
  *  one is refused under `persistence: mikroorm` until it renders (#7843).
  *

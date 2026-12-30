@@ -52,7 +52,7 @@ system Shop {
   deployable AuthApi {
     platform: node
     contexts: [Auth]
-    dataSources: [authState]
+    resources: [authState]
     port: 3000
   serves: none
   }

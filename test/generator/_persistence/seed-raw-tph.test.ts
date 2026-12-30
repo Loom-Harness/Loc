@@ -23,7 +23,7 @@ system F7 {
   }
   storage primary { type: postgres }
   resource s { for: Books, kind: state, use: primary, inheritanceUsing: { Asset: sharedTable } }
-  deployable d { platform: ${platformSource(platform)} contexts: [Books] dataSources: [s] port: 4000  serves: none }
+  deployable d { platform: ${platformSource(platform)} contexts: [Books] resources: [s] port: 4000  serves: none }
 }`;
 
 /** The seed file each backend writes the raw INSERT into. */

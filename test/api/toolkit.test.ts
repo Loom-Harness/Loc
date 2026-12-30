@@ -70,7 +70,7 @@ const SYS_V1 = asRoot(`system Shop {
   storage primary { type: postgres }
   resource st { for: Sales, kind: state, use: primary }
   api SellingApi has routes(of: Selling)
-  deployable api { platform: node, contexts: [Sales], serves: SellingApi, dataSources: [st] }
+  deployable api { platform: node, contexts: [Sales], serves: SellingApi, resources: [st] }
 
   subdomain Selling {
     context Sales has handlers {
@@ -127,8 +127,8 @@ describe("toolkit: diff (evolution)", () => {
   }
   resource salesState { for: Sales, kind: state, use: primary }
   resource stockState { for: Stock, kind: state, use: primary }
-  deployable sales { platform: node, contexts: [Sales], dataSources: [salesState], port: 3000, serves: none }
-  deployable stock { platform: node, contexts: [Stock], dataSources: [stockState], port: 3001, serves: none }
+  deployable sales { platform: node, contexts: [Sales], resources: [salesState], port: 3000, serves: none }
+  deployable stock { platform: node, contexts: [Stock], resources: [stockState], port: 3001, serves: none }
 }
 `);
     const r = await diff(twoModules(""), twoModules("note: string?"));

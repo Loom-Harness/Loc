@@ -323,7 +323,7 @@ export async function generateSystemFilesUnchecked(
  * generations across 54 files** — far less than the 223-file surface implies,
  * because most direct callers already parse through `parseValid` (which does
  * assert phase ④) or simply have valid fixtures.  201 of the 266 are the same
- * `loom.datasource-binding-missing` class drained through this helper.
+ * `loom.resource-binding-missing` class drained through this helper.
  *
  * They are NOT a codemod job, which was tried and reverted: these fixtures pin
  * seed SQL, migration chains and saga dispatch, so binding a `resource` moves
@@ -511,7 +511,7 @@ export async function generateBackendFiles(
     "  deployable app {",
     `    platform: ${platformSource(platform)}`,
     `    contexts: [${names.join(", ")}]`,
-    `    dataSources: [${dataSources.join(", ")}]`,
+    `    resources: [${dataSources.join(", ")}]`,
     "    serves: FixtureApi",
     "  }",
     "}",

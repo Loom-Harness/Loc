@@ -173,7 +173,7 @@ system Tracker {
       }
     }
   }
-  deployable api { platform: node contexts: [Tracking] dataSources: [trackState] serves: TrackerApi port: 3000 }
+  deployable api { platform: node contexts: [Tracking] resources: [trackState] serves: TrackerApi port: 3000 }
   deployable web { platform: web targets: api ui: WebApp port: 3001 design: mui }
 }
 `;
@@ -243,7 +243,7 @@ describe("DataGrid — the visibility toggle never stringifies a header function
             state { picked: string[] } }
         }
         resource ordersState { for: Orders, kind: state, use: pg }
-        deployable api { platform: node, contexts: [Orders], dataSources: [ordersState], serves: SalesApi, port: 3000 }
+        deployable api { platform: node, contexts: [Orders], resources: [ordersState], serves: SalesApi, port: 3000 }
         deployable web { platform: web, targets: api, port: 3001, ui: WebApp { SalesApi: api }, design: shadcn }
       }
     

@@ -51,7 +51,7 @@ system AuthArray {
   api SApi has routes(of: S)
   storage loomDb { type: postgres }
   resource cState { for: C, kind: state, use: loomDb }
-  deployable api { platform: node contexts: [C] dataSources: [cState] serves: SApi port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] resources: [cState] serves: SApi port: 3000 auth: required }
 }
 `;
 

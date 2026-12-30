@@ -54,7 +54,7 @@ system EmbTenancy {
     platform: elixir
     design: coreComponents
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
     auth: required

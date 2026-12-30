@@ -38,7 +38,7 @@ const SRC = `system AcmeStamp {
   deployable api1 {
     platform: node
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
   }
@@ -66,7 +66,7 @@ const PRINCIPAL_SRC = `system PrincipalStamp {
   deployable api1 {
     platform: node
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
     auth: required
@@ -87,7 +87,7 @@ const CLAIM_SRC = `system TenantStamp {
     context Ledger has handlers {
       stamp onCreate { tenantId := currentUser.tenantId }
       aggregate Account is optimisticallyConcurrent {
-        tenantId: string internal
+        internal tenantId: string
         balance: int
         filter this.tenantId == currentUser.tenantId
       }
@@ -99,7 +99,7 @@ const CLAIM_SRC = `system TenantStamp {
   deployable api1 {
     platform: node
     contexts: [Ledger]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 8081
     auth: required
@@ -119,7 +119,7 @@ const MIXED_SRC = `system MixedStamp {
       stamp onCreate { ownerRole := currentUser.role }
       aggregate Ticket is optimisticallyConcurrent, has crud {
         title: string
-        ownerRole: string managed
+        managed ownerRole: string
       }
     }
     context Journal has handlers {
@@ -135,7 +135,7 @@ const MIXED_SRC = `system MixedStamp {
   deployable api1 {
     platform: node
     contexts: [Desk, Journal]
-    dataSources: [deskState, journalState]
+    resources: [deskState, journalState]
     serves: A
     port: 8081
     auth: required
@@ -291,7 +291,7 @@ describe("Hono (node) generator — lifecycle stamps", () => {
       deployable api1 {
         platform: node
         contexts: [Shop]
-        dataSources: [el]
+        resources: [el]
         serves: A
         port: 8081
       }

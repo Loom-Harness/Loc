@@ -62,7 +62,7 @@ system FS {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Docs]
-    dataSources: [docsState, docsFiles]
+    resources: [docsState, docsFiles]
     serves: A
     port: ${port}
   }

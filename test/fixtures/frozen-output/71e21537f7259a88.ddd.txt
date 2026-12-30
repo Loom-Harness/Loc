@@ -67,7 +67,7 @@ system FulfillmentSys {
     platform: dotnet { persistence: dapper }
     contexts: [Fulfillment]
     serves: FulfillmentApi
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     port: 4000
   }
 

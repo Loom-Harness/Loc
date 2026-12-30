@@ -30,7 +30,7 @@ async function load(
   } }
   storage pg { type: postgres }
   resource st { for: Halls, kind: state, use: pg }
-  deployable d { platform: node contexts: [Halls] dataSources: [st] serves: none port: 4000 auth: required }
+  deployable d { platform: node contexts: [Halls] resources: [st] serves: none port: 4000 auth: required }
 }`);
   expect(errors).toEqual([]);
   return toLoomModel(model);

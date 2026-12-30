@@ -2984,7 +2984,7 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                 "elements": [
                   {
                     "$type": "Keyword",
-                    "value": "dataSources"
+                    "value": "resources"
                   },
                   {
                     "$type": "Keyword",
@@ -6771,6 +6771,16 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "elements": [
           {
             "$type": "Assignment",
+            "feature": "secret",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "secret"
+            },
+            "cardinality": "?"
+          },
+          {
+            "$type": "Assignment",
             "feature": "name",
             "operator": "=",
             "terminal": {
@@ -6796,16 +6806,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
               },
               "arguments": []
             }
-          },
-          {
-            "$type": "Assignment",
-            "feature": "secret",
-            "operator": "?=",
-            "terminal": {
-              "$type": "Keyword",
-              "value": "secret"
-            },
-            "cardinality": "?"
           }
         ]
       },
@@ -16019,6 +16019,19 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
         "elements": [
           {
             "$type": "Assignment",
+            "feature": "access",
+            "operator": "=",
+            "terminal": {
+              "$type": "RuleCall",
+              "rule": {
+                "$ref": "#/rules@187"
+              },
+              "arguments": []
+            },
+            "cardinality": "?"
+          },
+          {
+            "$type": "Assignment",
             "feature": "name",
             "operator": "=",
             "terminal": {
@@ -16052,6 +16065,19 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "definition": {
         "$type": "Group",
         "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "access",
+            "operator": "=",
+            "terminal": {
+              "$type": "RuleCall",
+              "rule": {
+                "$ref": "#/rules@187"
+              },
+              "arguments": []
+            },
+            "cardinality": "?"
+          },
           {
             "$type": "Assignment",
             "feature": "name",
@@ -16129,18 +16155,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
                   "$type": "RuleCall",
                   "rule": {
                     "$ref": "#/rules@191"
-                  },
-                  "arguments": []
-                }
-              },
-              {
-                "$type": "Assignment",
-                "feature": "access",
-                "operator": "=",
-                "terminal": {
-                  "$type": "RuleCall",
-                  "rule": {
-                    "$ref": "#/rules@187"
                   },
                   "arguments": []
                 }
@@ -16301,42 +16315,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": ")"
-          },
-          {
-            "$type": "Group",
-            "elements": [
-              {
-                "$type": "Keyword",
-                "value": "of"
-              },
-              {
-                "$type": "Alternatives",
-                "elements": [
-                  {
-                    "$type": "Assignment",
-                    "feature": "subject",
-                    "operator": "=",
-                    "terminal": {
-                      "$type": "RuleCall",
-                      "rule": {
-                        "$ref": "#/rules@209"
-                      },
-                      "arguments": []
-                    }
-                  },
-                  {
-                    "$type": "Assignment",
-                    "feature": "subject",
-                    "operator": "=",
-                    "terminal": {
-                      "$type": "Keyword",
-                      "value": "this"
-                    }
-                  }
-                ]
-              }
-            ],
-            "cardinality": "?"
           }
         ]
       },
@@ -16648,13 +16626,27 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
       "fragment": true,
       "name": "CallableLeadModifiers",
       "definition": {
-        "$type": "Assignment",
-        "feature": "private",
-        "operator": "?=",
-        "terminal": {
-          "$type": "Keyword",
-          "value": "private"
-        },
+        "$type": "Alternatives",
+        "elements": [
+          {
+            "$type": "Assignment",
+            "feature": "private",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "private"
+            }
+          },
+          {
+            "$type": "Assignment",
+            "feature": "internal",
+            "operator": "?=",
+            "terminal": {
+              "$type": "Keyword",
+              "value": "internal"
+            }
+          }
+        ],
         "cardinality": "?"
       },
       "entry": false,
@@ -18014,10 +18006,6 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           },
           {
             "$type": "Keyword",
-            "value": "dataSources"
-          },
-          {
-            "$type": "Keyword",
             "value": "delivery"
           },
           {
@@ -18407,6 +18395,10 @@ export const DddGrammar = (): Grammar => loadedDddGrammar ?? (loadedDddGrammar =
           {
             "$type": "Keyword",
             "value": "resource"
+          },
+          {
+            "$type": "Keyword",
+            "value": "resources"
           },
           {
             "$type": "Keyword",

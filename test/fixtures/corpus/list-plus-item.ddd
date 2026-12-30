@@ -46,7 +46,7 @@ system ListPlusItem {
   api A has routes(of: D) { route GET "/cards/{card}/tags-with/{t}" send C.TagsWith }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: __PLATFORM__, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: __PLATFORM__, contexts: [C], resources: [st], serves: A, port: 4000 }
 
   test e2e "a value object's list grows by replacing the value object, whose invariant runs" against d {
     let c = A.createCard(labels: { name: "l", tags: ["a", "b"] }, notes: [], amounts: [], rates: [], kinds: [], steps: [], friends: [])

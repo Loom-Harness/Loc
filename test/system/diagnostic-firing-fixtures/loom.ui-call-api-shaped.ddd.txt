@@ -5,7 +5,7 @@ system S {
   api SubApi has routes(of: Sub)
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable svc { platform: node, contexts: [C], dataSources: [st], serves: SubApi, port: 3000 }
+  deployable svc { platform: node, contexts: [C], resources: [st], serves: SubApi, port: 3000 }
   ui Web {
     framework: react
     page Board(id: Order id) { route: "/board/:id" action go() { match await Order.confirm() { } } body: Stack { Button { "Go", onClick: go } } }

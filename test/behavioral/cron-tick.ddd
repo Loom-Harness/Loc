@@ -18,7 +18,7 @@ system CronTick {
   storage pg { type: postgres }
   resource choresState { for: Chores, kind: state, use: pg }
   timerSource hourly { for: Swept, cron: "0 * * * *" }
-  deployable d { platform: node contexts: [Chores] dataSources: [choresState] serves: ChoresApi auth: required port: 4000 }
+  deployable d { platform: node contexts: [Chores] resources: [choresState] serves: ChoresApi auth: required port: 4000 }
 }
 
 language Domain {

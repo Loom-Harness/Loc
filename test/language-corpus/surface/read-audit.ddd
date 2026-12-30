@@ -1,5 +1,5 @@
 // Surface fixture: the read join points no shipped model writes — `observe
-// onRead` and `onDisclose` with a tag list, and `sensitive(…) of <field>`.
+// onRead` and `onDisclose` with a tag list.
 version 0
 
 system Clinic {
@@ -13,9 +13,9 @@ system Clinic {
       aggregate Visit is optimisticallyConcurrent, has crud {
         patient: Patient id
         doctor: Patient id
-        notes: string sensitive(phi) of patient internal
+        internal notes: string sensitive(phi)
         observe onRead { emit RowServed { shape: served.shape } }
-        observe onDisclose(phi) { emit NoteDisclosed { about: served.subjectId } }
+        observe onDisclose(phi) { emit NoteDisclosed { about: served.id } }
       }
     }
   }

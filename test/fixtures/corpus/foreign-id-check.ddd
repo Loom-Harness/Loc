@@ -88,7 +88,7 @@ system ForeignIdCheck {
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts, Regions, Customers, Orders]
-    dataSources: [accountsState, regionsState, customersState, ordersState]
+    resources: [accountsState, regionsState, customersState, ordersState]
     serves: SalesApi
     port: 4000
     auth: required

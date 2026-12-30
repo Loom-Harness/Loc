@@ -6,7 +6,7 @@
 // database: two deployables bound to one storage share a server and keep
 // separate databases.  A `needsDb` deployable has one database per distinct
 // Postgres storage among its `state` and `eventLog` bindings, in
-// `dataSources:` order, and always at least one:
+// `resources:` order, and always at least one:
 //
 //   - the first is named after the deployable (`orders_svc`), and is the one
 //     a deployable with a single database has always had;
@@ -60,7 +60,7 @@ export function databaseOf(_sys: Topology, d: DeployableIR): DatabaseBinding | u
 }
 
 /** The Postgres storages the deployable's database bindings use, in
- *  `dataSources:` order. */
+ *  `resources:` order. */
 function databaseStorages(sys: Partial<Bindings>, d: DeployableIR): string[] {
   const typeOf = new Map((sys.storages ?? []).map((s) => [s.name, s.type]));
   const out: string[] = [];

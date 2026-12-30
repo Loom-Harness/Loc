@@ -41,11 +41,11 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: primary }
   resource orders        { for: Shipping, kind: ${kind}, use: OrdersApi }
   deployable ordersSvc {
-    platform: node contexts: [Orders] dataSources: [ordersState]${serves} port: 3000
+    platform: node contexts: [Orders] resources: [ordersState]${serves} port: 3000
   serves: none
   }
   deployable shippingSvc {
-    platform: node contexts: [Shipping] dataSources: [shippingState, orders]${shippingServes} port: 3001
+    platform: node contexts: [Shipping] resources: [shippingState, orders]${shippingServes} port: 3001
   serves: none
   }
 }
@@ -155,8 +155,8 @@ describe("resource { kind: api } declared at the file root", () => {
   resource productsState { for: Products, kind: state, use: primary }
   resource policiesState { for: Policies, kind: state, use: primary }
   resource catalog { for: Policies, kind: api, use: CatalogApi }
-  deployable catSvc { platform: node contexts: [Products] dataSources: [productsState] serves: CatalogApi port: 3000 }
-  deployable polSvc { platform: node contexts: [Policies] dataSources: [policiesState, catalog] port: 3001  serves: none }`;
+  deployable catSvc { platform: node contexts: [Products] resources: [productsState] serves: CatalogApi port: 3000 }
+  deployable polSvc { platform: node contexts: [Policies] resources: [policiesState, catalog] port: 3001  serves: none }`;
     const domain = `
   subdomain Cat { context Products has handlers {
     aggregate Product is optimisticallyConcurrent, has crud { code: string  rate: decimal }

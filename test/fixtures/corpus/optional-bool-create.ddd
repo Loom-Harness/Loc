@@ -33,7 +33,7 @@ system Consents {
   deployable d {
     platform: __PLATFORM__
     contexts: [Consent]
-    dataSources: [consentState]
+    resources: [consentState]
     serves: ConsentApi
     port: 4000
   }

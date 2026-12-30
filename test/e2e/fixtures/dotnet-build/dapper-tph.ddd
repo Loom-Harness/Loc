@@ -32,7 +32,7 @@ system DapperTph {
   deployable api {
     platform: dotnet { persistence: dapper }
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 8080
   }

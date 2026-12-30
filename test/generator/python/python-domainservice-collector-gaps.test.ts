@@ -34,7 +34,7 @@ const UNCORRELATED_OWN_STATE_SRC = `system PyUncorrelatedOwnState {
   api A has routes(of: C)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: python  contexts: [C]  dataSources: [st]  serves: A  port: 4000 }
+  deployable d { platform: python  contexts: [C]  resources: [st]  serves: A  port: 4000 }
 }`;
 
 describe("M-T6.50 (b) — uncorrelated command-workflow own-state", () => {

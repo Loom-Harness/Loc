@@ -18,7 +18,7 @@ system Demo {
       aggregate Customer has crud { name: string }
       aggregate Ticket has crud {
         subject: string
-        requester: Customer id immutable
+        immutable requester: Customer id
         watcher: Customer id?
         qty: int = 1
       }
@@ -29,7 +29,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }`;
 
 async function errors(wf: string): Promise<{ codes: string[]; messages: string[] }> {

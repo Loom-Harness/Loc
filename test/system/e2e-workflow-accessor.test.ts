@@ -57,7 +57,7 @@ const sys = (body: string, opts: { workflows?: string } = {}): string => `
     deployable d {
       platform: node
       contexts: [Orders]
-      dataSources: [st]
+      resources: [st]
       serves: OrdersApi
       port: 4000
     }

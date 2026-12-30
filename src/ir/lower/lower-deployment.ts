@@ -65,7 +65,7 @@ export function lowerDeployable(d: Deployable): DeployableIR {
   // Explicit api composition.
   const serves = (d.serves ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   // D-STORAGE-SPLIT: `contexts:` clause references bounded contexts
-  // directly; `dataSources:` clause references the (context, kind)
+  // directly; `resources:` clause references the (context, kind)
   // bindings the deployable hosts.
   const contextNames = (d.contextRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);
   const dataSourceNames = (d.dataSourceRefs ?? []).map((r) => r.ref?.name ?? "").filter(Boolean);

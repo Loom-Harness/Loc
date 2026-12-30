@@ -126,6 +126,9 @@ export const messages = {
     `ui e2e: 'ui.${p.slug}.${p.verb}(…)' drives no page object — the Playwright harness ` +
     `addresses the New-page create flow, the Detail-page read, and a public operation's ` +
     `detail-page action. Addressable: ${p.known}.`,
+  "loom.e2e-unrouted-verb#internal": (p: { slug: unknown; verb: unknown; internal: unknown }) =>
+    `ui e2e: 'ui.${p.slug}.${p.verb}(…)' names '${p.internal}', an internal operation: workflows, ` +
+    `listeners and handlers call it, and no page offers it. Test it through the call that runs it.`,
   "loom.e2e-call-arity#row": (p: { slug: unknown; verb: unknown }) =>
     `e2e: 'ui.${p.slug}.${p.verb}(…)' acts on one row and names none. Pass its id first: 'ui.${p.slug}.${p.verb}(id, …)'.`,
   // ----------------------------------------------------------------------
@@ -159,6 +162,9 @@ export const messages = {
   }) =>
     `e2e: '${p.call}(…)' names no operation of '${p.api}'.${didYouMean(p.suggestion)} An operation is a ` +
     `route the api writes, named by the handler it reaches. '${p.api}' answers: ${p.known}.`,
+  "loom.e2e-unknown-operation#internal": (p: { call: unknown; internal: unknown }) =>
+    `e2e: '${p.call}(…)' names '${p.internal}', an internal operation: workflows, listeners and ` +
+    `handlers call it, and no api serves it. Test it through the call that runs it.`,
   "loom.e2e-call-argument#positional": (p: { call: unknown; params: unknown }) =>
     `e2e: '${p.call}(…)' passes an argument with no name. Every argument names the value it ` +
     `sends ('id: o.id'). The operation takes: ${p.params}.`,

@@ -76,7 +76,7 @@ system Demo {
   resource cState { for: C, kind: state, use: primary }
   resource cBlobs { for: C, kind: objectStore, use: blobs }
   deployable phoenixApp {
-    platform: elixir design: coreComponents contexts: [C] dataSources: [cState, cBlobs] serves: CApi
+    platform: elixir design: coreComponents contexts: [C] resources: [cState, cBlobs] serves: CApi
     ui: Web port: 4000
   }
 }
@@ -140,7 +140,7 @@ describe("a host-state primitive inside a HEEx component is hoisted to the host 
         }
         storage primary { type: postgres }
         resource cState { for: C, kind: state, use: primary }
-        deployable api { platform: node contexts: [C] dataSources: [cState] serves: CApi port: 4000 }
+        deployable api { platform: node contexts: [C] resources: [cState] serves: CApi port: 4000 }
         deployable web { platform: web design: shadcn targets: api ui: Web { CApi: api } port: 3000 }
       }
     `);

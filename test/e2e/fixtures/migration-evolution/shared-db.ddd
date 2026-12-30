@@ -48,14 +48,14 @@ system SharedDb {
   deployable catalogSvc {
     platform: __PLATFORM__
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
   }
   deployable billing {
     platform: __PLATFORM__
     contexts: [Billing]
-    dataSources: [billingState]
+    resources: [billingState]
     serves: BillingApi
     port: 4001
   }

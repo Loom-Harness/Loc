@@ -23,7 +23,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
-  deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Ordering] serves: ShopApi resources: [st] port: 8080 }
 }`;
 
 const get = (files: Map<string, string>, suffix: string): string | undefined =>
@@ -100,7 +100,7 @@ system Ship {
   api FApi has routes(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
-  deployable d { platform: node contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
+  deployable d { platform: node contexts: [Fulfillment] serves: FApi resources: [st] port: 4000 }
 }`;
     const files = await generateSystemFiles(withWorkflow);
     const f = get(files, "test/fulfillment.integration.test.ts");
@@ -140,7 +140,7 @@ system Shop {
   api ShopApi has routes(of: Sales)
   storage db { type: postgres }
   resource st { for: Ordering, kind: state, use: db }
-  deployable api { platform: node contexts: [Ordering] serves: ShopApi dataSources: [st] port: 8080 }
+  deployable api { platform: node contexts: [Ordering] serves: ShopApi resources: [st] port: 8080 }
 }`;
     const files = await generateSystemFiles(noReactor);
     const wf = get(files, "host/workflows.ts");
@@ -172,7 +172,7 @@ ${body}
   api DockingApi has routes(of: Harbour)
   storage primary { type: postgres }
   resource dState { for: Docking, kind: state, use: primary }
-  deployable d { platform: node contexts: [Docking] dataSources: [dState] serves: DockingApi port: 4000 }
+  deployable d { platform: node contexts: [Docking] resources: [dState] serves: DockingApi port: 4000 }
 }`;
 
 describe("Hono: context integration test imports the value objects / enums its body uses", () => {

@@ -26,7 +26,7 @@ system S {
   api A has routes(of: D) { httpStatus Closed -> 409 }
   storage pg { type: postgres }
   resource s { for: C, kind: state, use: pg }
-  deployable d { platform: node, contexts: [C], dataSources: [s], serves: A, port: 4000 }
+  deployable d { platform: node, contexts: [C], resources: [s], serves: A, port: 4000 }
 }
 language D { term H { plural: Hs } term Line { plural: Lines } term W { plural: Ws } term Seen { plural: Seens } }`;
 

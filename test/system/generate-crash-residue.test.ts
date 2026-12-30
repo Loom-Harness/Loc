@@ -26,7 +26,7 @@ const STORAGE = `
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }`;
 const deploy = (platform: string): string =>
-  `deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }`;
+  `deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }`;
 
 const DOC_ORDER = "shape: { Order: document }";
 /** `src` with `clause` (a binding's `shape: { … }`) added to the state binding. */
@@ -201,7 +201,7 @@ system S {
   ${platforms
     .map(
       (p, i) =>
-        `deployable d${i} { platform: ${p}, contexts: [C], dataSources: [st], serves: A, port: ${4000 + i} }`,
+        `deployable d${i} { platform: ${p}, contexts: [C], resources: [st], serves: A, port: ${4000 + i} }`,
     )
     .join("\n  ")}
 }`);
@@ -326,7 +326,7 @@ system G {
   storage blobs { type: s3, config: { bucket: "b" } }
   resource st { for: C, kind: state, use: pg }
   resource files { for: C, kind: objectStore, use: blobs }
-  deployable d { platform: java, contexts: [C], dataSources: [st, files], serves: A, port: 4000 }
+  deployable d { platform: java, contexts: [C], resources: [st, files], serves: A, port: 4000 }
 }`);
     const reads = file(files, "CQueryProjections.java");
     expect(reads).toContain("(JsonNode) r[0]");
@@ -414,7 +414,7 @@ system S {
   } }
   api A2 has routes(of: Sd)
   ${STORAGE}
-  deployable d { platform: node { persistence: mikroorm }, contexts: [C], dataSources: [st], serves: A2, port: 4000, auth: required }
+  deployable d { platform: node { persistence: mikroorm }, contexts: [C], resources: [st], serves: A2, port: 4000, auth: required }
 }`),
     );
     // The membership predicate is part of A's read scope: a default schema
@@ -446,7 +446,7 @@ system StoreCollide {
     }
   }
   ${STORAGE}
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], dataSources: [st], serves: A, ui: WebApp, port: 4000 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [C], resources: [st], serves: A, ui: WebApp, port: 4000 }
 }`);
     const live = file(files, "cart_page_live.ex");
     expect(live).toContain(`def handle_event("store-cart-clear", _params, socket) do`);
@@ -478,8 +478,8 @@ system MatchAwait {
   storage pg { type: postgres }
   resource orderState { for: Orders, kind: state, use: pg }
   resource invState { for: Invoices, kind: state, use: pg }
-  deployable billing { platform: node, contexts: [Invoices], dataSources: [invState], serves: BillingApi, port: 4001 }
-  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [orderState], serves: OrdersApi, ui: Console, port: 4000 }
+  deployable billing { platform: node, contexts: [Invoices], resources: [invState], serves: BillingApi, port: 4001 }
+  deployable phoenixApp { platform: elixir design: coreComponents, contexts: [Orders], resources: [orderState], serves: OrdersApi, ui: Console, port: 4000 }
 }`);
     expect(codes).toContain("loom.ui-aggregate-unserved");
   });

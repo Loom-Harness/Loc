@@ -126,7 +126,7 @@ export function heexShowcase(source) {
     platform: elixir
     design: coreComponents
     contexts: [Customers]
-    dataSources: [customerState]
+    resources: [customerState]
     serves: SalesApi
     ui: Shop
     port: 4000

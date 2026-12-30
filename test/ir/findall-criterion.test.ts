@@ -32,7 +32,7 @@ system S {
   api A has routes(of: Sales)
   storage pg { type: postgres }
   resource s { for: Orders, kind: state, use: pg }
-  deployable d { platform: node  contexts: [Orders]  dataSources: [s]  serves: A  port: 3000 }
+  deployable d { platform: node  contexts: [Orders]  resources: [s]  serves: A  port: 3000 }
 }
 language Domain { term Order { plural: Orders } term Other { plural: Others } term W { plural: Ws } }
 `;

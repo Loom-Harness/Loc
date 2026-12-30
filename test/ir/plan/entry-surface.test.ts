@@ -105,7 +105,7 @@ system Gw {
   ui Back { page Home { route: "/" body: Text { "Back office" } } }
   storage primary { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primary }
-  deployable admin { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000  serves: none }
+  deployable admin { platform: node contexts: [Catalog] resources: [catalogState] port: 3000  serves: none }
   deployable back { platform: web design: shadcn targets: admin ui: Back port: 3001 }
   deployable site {
     platform: gateway
@@ -170,7 +170,7 @@ system Unserved {
   api ShopApi has routes(of: Shop) { }
   storage pg { type: postgres }
   resource salesState { for: Sales, kind: state, use: pg }
-  deployable d { platform: node, contexts: [Sales], dataSources: [salesState], ${serves} port: 4000 }
+  deployable d { platform: node, contexts: [Sales], resources: [salesState], ${serves} port: 4000 }
 }
 language Domain { term Order { plural: Orders } }
 `);

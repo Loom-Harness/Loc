@@ -7,5 +7,5 @@ system S {
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
   resource b { for: B, kind: state, use: pg }
-  deployable d { platform: node contexts: [A, B] dataSources: [a, b] serves: none port: 4000 }
+  deployable d { platform: node contexts: [A, B] resources: [a, b] serves: none port: 4000 }
 }

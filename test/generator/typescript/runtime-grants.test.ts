@@ -14,8 +14,8 @@ system Two {
   storage pg { type: postgres }
   resource sa { for: A, kind: state, use: pg }
   resource sb { for: B, kind: state, use: pg }
-  deployable a { platform: node contexts: [A] dataSources: [sa] serves: XA port: 4000 }
-  deployable b { platform: node contexts: [B] dataSources: [sb] serves: XB port: 4001 }
+  deployable a { platform: node contexts: [A] resources: [sa] serves: XA port: 4000 }
+  deployable b { platform: node contexts: [B] resources: [sb] serves: XB port: 4001 }
 }
 language Domain { term Entry { plural: Entries } }`;
 

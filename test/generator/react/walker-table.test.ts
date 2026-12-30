@@ -47,7 +47,7 @@ async function ordersPage(table: string): Promise<string> {
         }
         storage loomDb { type: postgres }
         resource cState { for: C, kind: state, use: loomDb }
-        deployable api { platform: node, contexts: [C], dataSources: [cState], serves: SalesApi, port: 3000 }
+        deployable api { platform: node, contexts: [C], resources: [cState], serves: SalesApi, port: 3000 }
         deployable web {
           platform: web
           design: shadcn

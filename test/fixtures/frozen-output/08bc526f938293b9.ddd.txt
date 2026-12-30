@@ -19,7 +19,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
+  deployable api { platform: dotnet, contexts: [C], resources: [st], serves: Api, port: 3000, auth: required }
 }
 
 language Domain {

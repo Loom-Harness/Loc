@@ -36,7 +36,7 @@ system FastRun {
   deployable d {
     platform: node
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 3000
   }

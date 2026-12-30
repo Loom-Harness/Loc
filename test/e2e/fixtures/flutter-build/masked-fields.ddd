@@ -10,7 +10,7 @@ system Ledgers {
         title: string
         amount: money mask unless currentUser.role == auditor
         flagged: bool mask unless currentUser.role == auditor
-        score: int provenanced immutable mask unless currentUser.role == auditor
+        immutable score: int provenanced mask unless currentUser.role == auditor
         derived total: money = amount + amount
         derived display: string = title
       }
@@ -22,7 +22,7 @@ system Ledgers {
   ui App {
     page Home { route: "/" body: Heading { "App", level: 1 } }
   }
-  deployable api { platform: node, contexts: [Accounts], dataSources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
+  deployable api { platform: node, contexts: [Accounts], resources: [ledgerState], serves: LedgerApi, port: 3000, auth: required }
   deployable app { platform: flutter, targets: api, ui: App, port: 3006 }
 }
 

@@ -1,0 +1,3 @@
+{
+  "test/generator/typescript/row-dates.test.ts#3b736d1d00 :: ir-differs": {"n": 1, "why": "a ternary with a bare `null` branch; lowering types it as string"}
+}

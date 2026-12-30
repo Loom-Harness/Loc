@@ -57,7 +57,7 @@ system LeakFoldShared {
   deployable d {
     platform: node
     contexts: [Sales]
-    dataSources: [state]
+    resources: [state]
     serves: SalesApi
     port: 4000
     auth: required

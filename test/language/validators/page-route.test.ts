@@ -8,7 +8,7 @@ async function routeFindings(page: string, design = "shadcn"): Promise<string[]>
   ui Web { ${page} }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 }
   deployable w { platform: web targets: d ui: Web design: ${design} port: 3000 }
 }`);
   return diagnostics

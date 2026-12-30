@@ -47,7 +47,7 @@ system DocTenancy {
   deployable api {
     platform: python
     contexts: [Cms]
-    dataSources: [cmsState]
+    resources: [cmsState]
     serves: CmsApi
     port: 8083
     auth: required

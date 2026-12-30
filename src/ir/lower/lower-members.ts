@@ -34,6 +34,7 @@ import {
 } from "../../language/generated/ast.js";
 import type { AnyOperation } from "../../language/operation-decl.js";
 import { isPatchStmt } from "../../language/patch-stmt.js";
+import { type OperationVisibility, operationVisibility } from "../../language/served-operation.js";
 // Re-exported so this leaf and its `lower-workflow` sibling share the one
 // conservative plural rule set (`y→ies`, `s/x/z/ch/sh→es`, else `+s`) from
 // `util/naming` rather than a hand-copied twin.
@@ -141,9 +142,6 @@ export function lowerField(p: Property, env?: Env): LoweredFieldIR {
     optional: !!p.type?.optional,
     provenanced: !!p.provenanced,
     ...(sensitivity ? { sensitivity } : {}),
-    ...(p.sensitivity?.subject && p.sensitivity.subject !== "this"
-      ? { subjectField: p.sensitivity.subject }
-      : {}),
     // `access` lives on the field, not the type — it's a field role
     // (input-shaping, read exposure) rather than a type property.
     // Enrichment fills in the default / inferred-from-type cases.
@@ -316,7 +314,7 @@ export function lowerOperation(op: AnyOperation, outer: Env): LoweredOperationIR
       canonical: false,
       params: op.params,
       body: op.body,
-      visibility: op.private || isPartOperation(op) ? "private" : "public",
+      visibility: isPartOperation(op) ? "private" : operationVisibility(op),
       extern: !!op.extern,
       // Set only by the frozen view (`plan/frozen-change-audit.ts`).
       audited: false,
@@ -376,8 +374,7 @@ export function lowerOperation(op: AnyOperation, outer: Env): LoweredOperationIR
 // unnamed declaration is the aggregate's canonical creator / terminator
 // — its synthesised IR `name` is the keyword itself, and `canonical` is
 // set so the Phase-2 route enrichment can route it to the bare
-// collection URL.  create / destroy are never `private` / `extern`, so
-// those default off; `audited` is set by the frozen targets' audit plan
+// collection URL.  create / destroy are never `private` / `extern`; `audited` is set by the frozen targets' audit plan
 // (`ir/plan/frozen-change-audit.ts`), never from source.
 export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
   const ir = lowerActionBody(
@@ -387,7 +384,7 @@ export function lowerCreate(c: Create, env: Env): LoweredOperationIR {
       canonical: c.name == null,
       params: c.params,
       body: gatedBody(c),
-      visibility: "public",
+      visibility: operationVisibility(c),
       extern: false,
       audited: false,
     },
@@ -405,7 +402,7 @@ export function lowerDestroy(d: Destroy, env: Env): LoweredOperationIR {
       canonical: d.name == null,
       params: d.params,
       body: gatedBody(d),
-      visibility: "public",
+      visibility: operationVisibility(d),
       extern: false,
       audited: false,
     },
@@ -421,7 +418,7 @@ interface ActionSpec {
   canonical: boolean;
   params: Parameter[];
   body: Statement[];
-  visibility: "public" | "private";
+  visibility: OperationVisibility;
   extern: boolean;
   audited: boolean;
   /** Declared `or`-union return type (exception-less.md, spike). */

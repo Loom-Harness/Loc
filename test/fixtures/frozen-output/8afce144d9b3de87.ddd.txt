@@ -22,7 +22,7 @@
     deployable d {
       platform: java
       contexts: [R]
-      dataSources: [st]
+      resources: [st]
       serves: A
       port: 4000
     }

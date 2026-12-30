@@ -34,7 +34,7 @@ system S {
       body: Stack { CreateForm { Api.createOrder } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
   deployable web { platform: web, targets: api, ui: W, port: 3001, design: shadcn }
 }
 `);

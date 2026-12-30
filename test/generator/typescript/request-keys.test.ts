@@ -15,7 +15,7 @@ const SOURCE = `system Shop {
   api WorkApi has routes(of: Core)
   storage pg { type: postgres }
   resource state { for: Work, kind: state, use: pg }
-  deployable d { platform: node contexts: [Work] dataSources: [state] serves: WorkApi port: 4000 }
+  deployable d { platform: node contexts: [Work] resources: [state] serves: WorkApi port: 4000 }
 }
 language Domain { term Entry { plural: Entries } }`;
 

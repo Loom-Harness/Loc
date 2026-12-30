@@ -105,7 +105,7 @@ system InventorySystem {
   api InventoryApi has routes(of: Inventory)
   deployable api {
     platform: node contexts: [Inventory]
-    dataSources: [inventoryState] port: 3000
+    resources: [inventoryState] port: 3000
     serves: InventoryApi
   }
   deployable webApp { platform: web design: shadcn targets: api ui: WebApp { InventoryApi: api } port: 3001 }

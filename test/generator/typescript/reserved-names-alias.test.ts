@@ -72,7 +72,7 @@ ${decls.join("\n")}
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: ProofApi
     port: 4000
   }

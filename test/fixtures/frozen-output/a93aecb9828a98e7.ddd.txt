@@ -27,7 +27,7 @@ system HostilePage {
     platform: elixir
     design: coreComponents
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     ui: Admin
     port: 4000

@@ -177,7 +177,7 @@ system Shop {
   api FloorApi has routes(of: Floor)
   storage pg { type: postgres }
   resource st { for: Floor, kind: state, use: pg, inheritanceUsing: { Machine: sharedTable } }
-  deployable api { platform: elixir design: coreComponents, contexts: [Floor], dataSources: [st], serves: FloorApi, port: 4000 }
+  deployable api { platform: elixir design: coreComponents, contexts: [Floor], resources: [st], serves: FloorApi, port: 4000 }
 }
 
 language Domain { term Machine { plural: Machines } term Lathe { plural: Lathes } term Press { plural: Presses } }

@@ -19,7 +19,7 @@ const SOURCE = `
     }
     storage pg { type: postgres }
     resource authState { for: Auth, kind: state, use: pg }
-    deployable AuthApi { platform: node  contexts: [Auth]  dataSources: [authState]  serves: none }
+    deployable AuthApi { platform: node  contexts: [Auth]  resources: [authState]  serves: none }
   }
 
   solution SOL-001 for US-001 {
@@ -116,7 +116,7 @@ describe("traceability IR", () => {
 
   it("emits no traceability artifacts when none are declared", async () => {
     const files = await generateSystemFiles(
-      `system S { subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  dataSources: [cState]   serves: none
+      `system S { subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { name: string } } } storage pg { type: postgres } resource cState { for: C, kind: state, use: pg } deployable D { platform: node  contexts: [C]  resources: [cState]   serves: none
 } }`,
     );
     expect([...files.keys()].some((k) => k.startsWith("docs/traceability"))).toBe(false);
@@ -148,7 +148,7 @@ describe("traceability IR", () => {
         ui Admin { page Home { title: "Home" body: Stack { } } }
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }
+        deployable Api { platform: node  contexts: [Orders]  resources: [ordersState]  serves: none }
       }
       testCase TC-1 verifies NFR-1 {
         covers: [ Sales.Orders.Order.total, Sales.Orders.Order.nonNegative, Admin.Home ]
@@ -196,7 +196,7 @@ describe("traceability IR", () => {
         }
         storage pg { type: postgres }
         resource ordersState { for: Orders, kind: state, use: pg }
-        deployable Api { platform: node  contexts: [Orders]  dataSources: [ordersState]  serves: none }
+        deployable Api { platform: node  contexts: [Orders]  resources: [ordersState]  serves: none }
       }
       solution S-1 for US-1 { entitles: [ Sales.Orders.Order.total, Sales.Orders.Order.ship ] }
       solution S-2 for US-2 { entitles: [ Sales.Orders.Order.ship ] }

@@ -1,3 +1,0 @@
-{
-  "test/generator/react/timeline-actor-label.test.ts#a64d3cd31c :: ir-differs": {"n": 1, "why": "`null` literals (the pass types them never?): the IR, which has no type for \"no value\", carries its string placeholder"}
-}
