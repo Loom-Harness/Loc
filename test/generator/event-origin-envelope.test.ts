@@ -147,7 +147,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(ch).toContain("  tenantid?: string;");
       expect(ch).toContain("    ...originAttributes(currentEventOrigin()),");
       expect(ch).toContain(
-        "        await runAsEventOrigin(originOf(envelope), () => dispatcher.dispatch(event));",
+        "        await runAsEventOrigin(originOf(envelope), async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);",
       );
       expect(ch).toContain("  return { tenant: tenantid ?? null, causedBy: causedby ?? null };");
       // Absence check: the envelope carries no hierarchy-path attribute.
@@ -166,7 +166,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       expect(get(files, "sales_api/host/outbox.ts")).not.toMatch(/\borigin\b\s*[=,)]/);
       expect(get(files, "ship_api/host/channels.ts")).not.toContain("tenantid");
       expect(get(files, "ship_api/host/channels.ts")).toContain(
-        "        await dispatcher.dispatch(event);",
+        "        await (async () => {\n          if (!(await queue?.(event, envelope))) await dispatcher.dispatch(event);",
       );
     });
   });
