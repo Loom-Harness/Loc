@@ -352,8 +352,8 @@ describe("what may not cross", () => {
     const api = members.flatMap((m) => (isSystem(m) ? m.members : [])).find(isApi)!;
     const facts = tenancyFacts(api, declaredTenancies(members));
     expect(() => facts.tenancyRegistry).toThrow(/asked for one tenancy of 2/);
-    expect([...facts.registries!]).toEqual(["Clinic", "Lab"]);
-    expect([...facts.memberships!]).toEqual(["Doctor"]);
+    expect(facts.registries!.map((r) => r.name)).toEqual(["Clinic", "Lab"]);
+    expect(facts.memberships!.map((m) => m.name)).toEqual(["Doctor"]);
   });
 
   it("a frozen target takes one tenancy", async () => {

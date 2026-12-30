@@ -59,6 +59,7 @@ import { maskedHistoryFields } from "../ir/util/audit-history.js";
 import { valueObjectPool } from "../ir/util/reachable-types.js";
 import { valueObjectWire } from "../ir/util/response-wire.js";
 import { catalogueRoleNames } from "../ir/util/role-names.js";
+import { isRegistry } from "../ir/util/tenancy-registry.js";
 import { tenantField } from "../ir/util/tenant-field.js";
 import { printGateExpr } from "../ir/util/ui-gate.js";
 import { walkExprDeep, walkWorkflowStmtChildren } from "../ir/util/walk.js";
@@ -895,7 +896,10 @@ class Generator {
       (r) =>
         !r.part &&
         required.has(r.field) &&
-        !(this.membership && r.target === this.a.sys.tenancy?.registryName),
+        !(
+          this.membership &&
+          isRegistry(this.a.sys.tenancy, r.targetContext ?? create.owner.context, r.target)
+        ),
     );
   }
 
@@ -1079,7 +1083,8 @@ class Generator {
   private seed(aggregate: string, principal: string, name: string, depth = 0): Seed {
     // Under membership a registry row a member can reach is its own tenant, which
     // the setup steps found.
-    if (this.membership && aggregate === this.a.sys.tenancy?.registryName) {
+    const home = this.createEntry(aggregate)?.owner.context;
+    if (this.membership && isRegistry(this.a.sys.tenancy, home, aggregate)) {
       const { body, markers } = this.founding("A");
       return { steps: [], idVar: "org:A", markers, body };
     }

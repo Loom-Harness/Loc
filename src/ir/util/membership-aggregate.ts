@@ -8,6 +8,7 @@
 import { TENANT_MEMBERSHIP_CAPABILITY } from "../../util/principal.js";
 import type { AggregateIR, BoundedContextIR, SystemIR } from "../types/loom-ir.js";
 import { macroNameOf, type OriginRef } from "../types/origin.js";
+import { boundAggregateOf } from "./tenancy-registry.js";
 import { tenantFieldName } from "./tenant-field.js";
 
 /** The membership aggregate of `sys` and its context, or `undefined` when the
@@ -15,16 +16,8 @@ import { tenantFieldName } from "./tenant-field.js";
 export function membershipAggregateOf(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): { aggregate: AggregateIR; context: BoundedContextIR } | undefined {
-  const bound = sys.tenancy?.bindings?.membership;
-  if (!bound) return undefined;
-  for (const sd of sys.subdomains)
-    for (const context of sd.contexts)
-      for (const aggregate of context.aggregates)
-        if (aggregate.name === bound)
-          return aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY)
-            ? { aggregate, context }
-            : undefined;
-  return undefined;
+  const bound = boundAggregateOf(sys, sys.tenancy?.bindings?.membership);
+  return bound?.aggregate.capabilities?.includes(TENANT_MEMBERSHIP_CAPABILITY) ? bound : undefined;
 }
 
 /** True for a declaration the `membership using` entry wrote itself (the

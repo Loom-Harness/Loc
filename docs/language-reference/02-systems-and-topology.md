@@ -206,6 +206,8 @@ A frontend is generated against one backend and knows the types of the contexts 
 | two enums or value objects of one name, `Seats.Place` and `Shelves.Place` | legal; the frontend gives them the names of its backend |
 | two records, aggregates or projections of one name | `loom.foreign-name-clash`. Both would have that name in the frontend, so rename one |
 
+A claim of `user { }`, and an aggregate a `tenancy using` block names, stand outside every context too. A bare name two contexts declare is refused there (`loom.ambiguous-name`), and the message lists the spellings: `user { tenantId: Directory.Org id }`.
+
 A component declared at the root is generated into every frontend, so its types are checked against each of them. An `X id` is a string in a frontend and may name any context's aggregate.
 
 ### Published declarations

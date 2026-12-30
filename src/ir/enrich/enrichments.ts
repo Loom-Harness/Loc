@@ -92,6 +92,7 @@ import { pagedRunFindName, pagedRunReadsList, pagedRunStmt } from "../util/paged
 import { bareValueName, withDeclaredNames, withUniqueNames } from "../util/renamed-declarations.js";
 import { responseWireFor } from "../util/response-wire.js";
 import { composeRowScope, rowScope, tenancySlot } from "../util/row-scope.js";
+import { isRegistry, registryDecl, tenantIdType } from "../util/tenancy-registry.js";
 import { refuseTenancyRead, tenancyOfContext, tenancyViews } from "../util/tenancy-view.js";
 import {
   buildDenyFilter,
@@ -659,32 +660,30 @@ function applyWorkflowTenancy(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSu
 
 function applyRegistrySelfScope(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
   const tenancy = sys.tenancy;
-  if (!tenancy) return m;
+  const registry = registryDecl(tenancy);
+  if (!tenancy || !registry) return m;
   // A tenancy whose deployables all name the tenant by header or path has no
   // claim: the registry is scoped to the operating tenant instead.
   const member = tenancy.claimField || PRINCIPAL_OPERATING_TENANT;
   const claimType: TypeIR | undefined = tenancy.claimField
     ? sys.user?.fields.find((f) => f.name === tenancy.claimField)?.type
-    : { kind: "id", targetName: tenancy.registryName };
+    : tenantIdType(tenancy, undefined);
   // No user block / unknown claim → the AST validator already errors
   // (`loom.tenancy-unknown-claim`); nothing to derive from.
   if (!claimType) return m;
-  const hasRegistry = m.contexts.some((c) =>
-    c.aggregates.some((a) => a.name === tenancy.registryName),
-  );
-  if (!hasRegistry) return m;
+  if (!m.contexts.some((c) => c.name === registry.context)) return m;
   return {
     ...m,
     contexts: m.contexts.map((ctx) => ({
       ...ctx,
       aggregates: ctx.aggregates.map((agg) => {
-        if (agg.name !== tenancy.registryName) return agg;
+        if (!isRegistry(tenancy, ctx.name, agg.name)) return agg;
         // Already scoped (second enrichment pass) — keep byte-identical.
         if (loweredAggregate(agg).contextFilterOrigins.includes(TENANCY_SELF_SCOPE_ORIGIN))
           return agg;
         // Incompatible claim type: derive nothing — IR validation rejects
         // the model (`loom.tenancy-claim-type-mismatch`).
-        if (!claimNamesRegistry(claimType, tenancy.registryName)) return agg;
+        if (!claimNamesRegistry(claimType, tenancy)) return agg;
         // The system principal in a frame with no tenant reads (and writes) every
         // registry row (#7368 Q14); it renders where every host of the registry
         // is a live target, so a frozen host keeps the scope it was locked with.
@@ -750,9 +749,8 @@ function applyMembershipActiveKey(m: EnrichedSubdomainIR, sys: SystemIR): Enrich
  *  slot holding the floor and any rung, and before `deny`, whose write
  *  sentinel it keeps. */
 function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): EnrichedSubdomainIR {
-  const registry = sys.tenancy?.registryName;
   const membership = membershipAggregateOf(sys);
-  if (!registry || !membership) return m;
+  if (!membership) return m;
   const principalId: TypeIR = sys.user?.fields.find((f) => f.name === "id")?.type ?? {
     kind: "primitive",
     name: "string",
@@ -763,7 +761,7 @@ function applyRegistryMemberRead(m: EnrichedSubdomainIR, sys: SystemIR): Enriche
     contexts: m.contexts.map((ctx) => ({
       ...ctx,
       aggregates: ctx.aggregates.map((agg) => {
-        if (agg.name !== registry) return agg;
+        if (!isRegistry(sys.tenancy, ctx.name, agg.name)) return agg;
         const slot = tenancySlot(agg);
         const prior = slot === undefined ? undefined : loweredAggregate(agg).contextFilters[slot];
         if (slot === undefined || prior === undefined) return agg;

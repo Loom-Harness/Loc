@@ -115,7 +115,7 @@ import { lowerLanguage, projectLanguage } from "../../language/language-terms.js
 import { buildModelTextIndex } from "../../language/model-text.js";
 import { isSettleLine, isSettleMatch } from "../../language/settle-line.js";
 import { stdFunctions } from "../../language/stdlib.js";
-import { declaredTenancies, tenancyJoin } from "../../language/tenancy-scope.js";
+import { declaredTenancies, soleDecl, tenancyJoin } from "../../language/tenancy-scope.js";
 import { menuValue } from "../../language/validators/value-menus.js";
 import { descriptorFor } from "../../platform/metadata.js";
 import { builtinAggregate } from "../../util/builtin-aggregates.js";
@@ -740,15 +740,17 @@ function lowerRoute(r: Route): RouteIR {
 function lowerTenancies(members: ReadonlyArray<SystemMember>): TenancyIR[] {
   const declared = declaredTenancies(members);
   return declared.map((t): TenancyIR => {
+    const registry = soleDecl(t, "registry");
     const out: TenancyIR = {
       subdomain: t.subdomain.name,
       claimField: t.claim ?? "",
-      registryName: t.block.registry?.ref?.name ?? t.registry,
+      registryName: t.registry,
+      ...(registry ? { registryContext: registry.context } : {}),
     };
     for (const entry of t.blocks.flatMap((b) => b.entries)) {
-      const bound = entry.binding?.name;
-      if (bound && (entry.kind === "membership" || entry.kind === "partnership")) {
-        out.bindings = { ...out.bindings, [entry.kind]: bound };
+      if (entry.kind === "membership" || entry.kind === "partnership") {
+        const bound = soleDecl(t, entry.kind);
+        if (bound) out.bindings = { ...out.bindings, [entry.kind]: bound };
       }
       const ttl = entry.binding?.args.find((a) => a.name === "inviteTtl")?.value;
       if (entry.kind === "membership" && ttl?.$type === "MacroArgInt") {

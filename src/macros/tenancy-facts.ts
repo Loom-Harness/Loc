@@ -8,7 +8,12 @@
 
 import { type AstNode, AstUtils } from "langium";
 import { isBoundedContext } from "../language/generated/ast.js";
-import { boundAggregate, type DeclaredTenancy, tenancyAt } from "../language/tenancy-scope.js";
+import {
+  boundDecl,
+  type DeclaredTenancy,
+  registryNode,
+  tenancyAt,
+} from "../language/tenancy-scope.js";
 import type { MacroFacts } from "./api/define.js";
 
 export function tenancyFacts(
@@ -16,11 +21,11 @@ export function tenancyFacts(
   tenancies: readonly DeclaredTenancy[],
 ): Pick<
   MacroFacts,
-  "tenancyRegistry" | "partnership" | "membership" | "memberships" | "registries"
+  "tenancyRegistry" | "registryDecl" | "partnership" | "membership" | "memberships" | "registries"
 > {
   const all = {
-    memberships: new Set(tenancies.flatMap((t) => boundAggregate(t, "membership") ?? [])),
-    registries: new Set(tenancies.flatMap((t) => t.registry || [])),
+    memberships: tenancies.flatMap((t) => boundDecl(t, "membership") ?? []),
+    registries: tenancies.flatMap((t) => boundDecl(t, "registry") ?? []),
   };
   if (tenancies.length > 1 && !AstUtils.getContainerOfType(host, isBoundedContext)) {
     const refuse = (): never => {
@@ -34,6 +39,9 @@ export function tenancyFacts(
       get tenancyRegistry(): never {
         return refuse();
       },
+      get registryDecl(): never {
+        return refuse();
+      },
       get partnership(): never {
         return refuse();
       },
@@ -45,8 +53,9 @@ export function tenancyFacts(
   const own = tenancyAt(host, tenancies);
   return {
     ...all,
-    tenancyRegistry: own?.registry || undefined,
-    partnership: boundAggregate(own, "partnership"),
-    membership: boundAggregate(own, "membership"),
+    tenancyRegistry: boundDecl(own, "registry"),
+    registryDecl: registryNode(own),
+    partnership: boundDecl(own, "partnership"),
+    membership: boundDecl(own, "membership"),
   };
 }

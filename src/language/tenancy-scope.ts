@@ -12,6 +12,7 @@ import {
   type BoundedContext,
   type Deployable,
   type ForStmt,
+  isAggregate,
   isBoundedContext,
   isDeployable,
   isMemberSuffix,
@@ -25,14 +26,28 @@ import {
   type TenancyBlock,
   type TenancyEntry,
 } from "./generated/ast.js";
+import { localDeclarations } from "./local-decl.js";
 
 /** The word that joins a context to a tenancy. */
 const JOIN = "multitenancy";
 
+/** An aggregate a tenancy plays a role with, by its context and its name: two
+ *  contexts may each declare one of that name. */
+export interface BoundDecl {
+  readonly context: string;
+  readonly name: string;
+}
+
+/** What a tenancy binds, by the part it plays. */
+export type TenancyPart = "registry" | "membership" | "partnership";
+
 /** One declared tenancy. */
 export interface DeclaredTenancy {
-  /** The registry's written name. */
+  /** The registry's written name, without its context. */
   readonly registry: string;
+  /** The aggregates the name of a part may mean.  Exactly one is that part; two
+   *  are refused (`loom.ambiguous-name`). */
+  readonly candidates: (part: TenancyPart) => readonly Aggregate[];
   readonly subdomain: Subdomain;
   /** The subdomain's first `tenancy using` block. */
   readonly block: TenancyBlock;
@@ -62,21 +77,113 @@ export type TenancyDecl = Omit<DeclaredTenancy, "claim">;
 
 /** The `tenancy using` blocks among `members`, one tenancy per subdomain. */
 export function tenancyDecls(members: Iterable<AstNode>): TenancyDecl[] {
-  return flat(members).flatMap((subdomain) => {
+  const all = flat(members);
+  const declared: TenancyDecl[] = all.flatMap((subdomain) => {
     if (!isSubdomain(subdomain)) return [];
     const block = subdomain.tenancies[0];
-    return block
-      ? [
-          {
-            registry: block.registry?.$refText ?? "",
-            subdomain,
-            block,
-            blocks: subdomain.tenancies,
-          },
-        ]
-      : [];
+    if (!block) return [];
+    const found = new Map<TenancyPart, readonly Aggregate[]>();
+    const decl: TenancyDecl = {
+      registry: bareName(block.registry?.$refText ?? ""),
+      subdomain,
+      block,
+      blocks: subdomain.tenancies,
+      candidates: (part) => {
+        const known = found.get(part);
+        if (known) return known;
+        const aggregates = candidatesOf(decl, part, all, declared);
+        found.set(part, aggregates);
+        return aggregates;
+      },
+    };
+    return [decl];
   });
+  return declared;
 }
+
+const bareName = (written: string): string => written.slice(written.lastIndexOf(".") + 1);
+
+/** The aggregates of the subdomain `block` stands in, whichever file declares them. */
+export function ownSubdomainAggregates(
+  block: TenancyBlock,
+  members: Iterable<AstNode>,
+): Aggregate[] {
+  const name = block.$container.name;
+  return aggregatesIn(
+    flat(members).flatMap((m) => (isSubdomain(m) && m.name === name ? [...m.contexts] : [])),
+  );
+}
+
+const aggregatesIn = (contexts: readonly BoundedContext[]): Aggregate[] =>
+  contexts.flatMap((c) => c.members.filter(isAggregate));
+
+/** The one place a written name of a `tenancy using` block finds its aggregate.  It
+ *  runs before linking, so it reads the declarations themselves.
+ *
+ *  A registry belongs to the block's subdomain, so a namesake in another one is no
+ *  candidate; without one there, `loom.tenancy-block-registry-elsewhere` refuses the
+ *  model and the others stand in for the messages.  A membership and a partnership
+ *  live in any context of the tenancy, so every namesake there is a candidate. */
+function candidatesOf(
+  t: TenancyDecl,
+  part: TenancyPart,
+  all: readonly AstNode[],
+  declared: readonly TenancyDecl[],
+): readonly Aggregate[] {
+  const written =
+    part === "registry" ? (t.block.registry?.$refText ?? "") : writtenBinding(boundEntry(t, part));
+  if (!written) return [];
+  const [name, context] = written.split(".").reverse();
+  const meant = (a: Aggregate): boolean =>
+    a.name === name && (context === undefined || contextNameOf(a) === context);
+  if (part === "registry") {
+    const own = ownSubdomainAggregates(t.block, all).filter(meant);
+    if (own.length > 0) return own;
+  }
+  const contexts = all
+    .flatMap((m) => (isSubdomain(m) ? [...m.contexts] : [m]))
+    .filter(isBoundedContext);
+  const every = aggregatesIn(contexts).filter(meant);
+  if (declared.length <= 1) return every;
+  const mine = every.filter((a) => {
+    const home = AstUtils.getContainerOfType(a, isBoundedContext);
+    return home !== undefined && tenancyOf(home, declared) === t;
+  });
+  // `loom.tenancy-binding-elsewhere` refuses a binding of another tenancy.
+  return mine.length > 0 ? mine : every;
+}
+
+const contextNameOf = (a: Aggregate): string | undefined =>
+  AstUtils.getContainerOfType(a, isBoundedContext)?.name;
+
+/** The aggregate that plays `part` in `t`, by context and name.  Where the name is
+ *  ambiguous, and the model refused for it, one of them stands in, so that the
+ *  refusal is not followed by one for each use of the tenancy; it never reaches the
+ *  IR (`soleDecl`). */
+export function boundDecl(t: TenancyDecl | undefined, part: TenancyPart): BoundDecl | undefined {
+  const [found] = t?.candidates(part) ?? [];
+  const context = found && contextNameOf(found);
+  return found && context !== undefined ? { context, name: found.name } : undefined;
+}
+
+/** The same, and nothing for an ambiguous name: what lowering asks. */
+export const soleDecl = (t: TenancyDecl, part: TenancyPart): BoundDecl | undefined =>
+  t.candidates(part).length === 1 ? boundDecl(t, part) : undefined;
+
+/** Is `agg` the declaration `bound` names? */
+export const isBoundDecl = (agg: Aggregate, bound: BoundDecl | undefined): boolean =>
+  bound !== undefined && agg.name === bound.name && contextNameOf(agg) === bound.context;
+
+/** The registry's declaration. */
+export function registryNode(t: TenancyDecl | undefined): Aggregate | undefined {
+  return t?.candidates("registry")[0];
+}
+
+/** How a declaration written at `from` names `bound`. */
+export const spelledAt = (from: AstNode, bound: BoundDecl): string =>
+  AstUtils.getContainerOfType(from, isBoundedContext)?.name === bound.context
+    ? bound.name
+    : `${bound.context}.${bound.name}`;
 
 /** The tenancies declared among `members` (a system's members, or the root
  *  members of a project's files), each with its claim. */
@@ -139,12 +246,18 @@ export function tenancyEntries(t: TenancyDecl | undefined): TenancyEntry[] {
   return (t?.blocks ?? []).flatMap((b) => [...b.entries]);
 }
 
-/** The aggregate the `<kind> using` entry of `t` binds, when one does. */
-export function boundAggregate(
+/** The `<kind> using` entry of `t`, when it has one. */
+export function boundEntry(
   t: TenancyDecl | undefined,
   kind: "membership" | "partnership",
-): string | undefined {
-  return tenancyEntries(t).find((e) => e.kind === kind && e.binding?.name)?.binding?.name;
+): TenancyEntry | undefined {
+  return tenancyEntries(t).find((e) => e.kind === kind && e.binding?.name);
+}
+
+/** The name an entry writes, with its context where it has one. */
+export function writtenBinding(entry: TenancyEntry | undefined): string {
+  if (!entry?.binding?.name) return "";
+  return entry.context ? `${entry.context}.${entry.binding.name}` : entry.binding.name;
 }
 
 /** The tenancy of `declared` a context belongs to: the one it joins by name,
@@ -174,11 +287,14 @@ export function tenantLoopRegistry(
   const read = e.suffixes[0]!;
   if (!isMemberSuffix(read) || read.member !== "all" || !read.call) return undefined;
   if (read.args.length > 0 || read.sorted) return undefined;
-  const registry = tenancyAt(loop, declared)?.block.registry?.ref;
+  const registry = registryNode(tenancyAt(loop, declared));
   if (!registry) return undefined;
   // The read names the aggregate; macro expansion rewrites it to its repository.
   const name = e.head.name;
   const home = AstUtils.getContainerOfType(registry, isBoundedContext);
+  // A declaration of the body's own context takes the name first.
+  const here = AstUtils.getContainerOfType(loop, isBoundedContext);
+  if (here !== home && localDeclarations(loop, name).length > 0) return undefined;
   const reads =
     name === registry.name ||
     (home?.members ?? []).some(

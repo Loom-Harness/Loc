@@ -29,7 +29,8 @@
 
 import type { AggregateIR, BoundedContextIR, ExprIR, SystemIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
-import { classifyTenantStance } from "../util/tenant-stance.js";
+import { registryOf } from "../util/tenancy-registry.js";
+import { hasTenantOwned } from "../util/tenant-stance.js";
 import { entersTenant } from "./override-record.js";
 
 /** The flag of a soft-deleted row. */
@@ -67,25 +68,18 @@ export interface AskedRegistry {
   readonly closedField?: string;
 }
 
-function registryOf(sys: Pick<SystemIR, "subdomains" | "tenancy">): AskedRegistry | undefined {
-  const name = sys.tenancy?.registryName;
-  if (!name) return undefined;
-  for (const sd of sys.subdomains) {
-    for (const context of sd.contexts) {
-      const aggregate = context.aggregates.find((a) => a.name === name);
-      if (!aggregate) continue;
-      const closedField = softDeleteFlag(aggregate);
-      return { aggregate, context, ...(closedField ? { closedField } : {}) };
-    }
-  }
-  return undefined;
+function askedRegistry(sys: Pick<SystemIR, "subdomains" | "tenancy">): AskedRegistry | undefined {
+  const registry = registryOf(sys);
+  if (!registry) return undefined;
+  const closedField = softDeleteFlag(registry.aggregate);
+  return { ...registry, ...(closedField ? { closedField } : {}) };
 }
 
 /** The registry of `sys` when a tenant can be closed, else `undefined`. */
 export function closableRegistry(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
 ): ClosableRegistry | undefined {
-  const registry = registryOf(sys);
+  const registry = askedRegistry(sys);
   return registry?.closedField === undefined
     ? undefined
     : { ...registry, closedField: registry.closedField };
@@ -107,7 +101,7 @@ export function hostedAskedRegistry(
   sys: Pick<SystemIR, "subdomains" | "tenancy">,
   hostedContextNames: readonly string[],
 ): AskedRegistry | undefined {
-  const registry = registryOf(sys);
+  const registry = askedRegistry(sys);
   if (!registry || !hostedContextNames.includes(registry.context.name)) return undefined;
   return registry.closedField !== undefined || enteringContexts(sys, hostedContextNames).length > 0
     ? registry
@@ -146,8 +140,7 @@ export function servesClosableTenancy(
     sd.contexts.some(
       (c) =>
         hostedContextNames.includes(c.name) &&
-        (c === plan.context ||
-          c.aggregates.some((a) => classifyTenantStance(a, sys) === "tenantOwned")),
+        (c === plan.context || c.aggregates.some((a) => hasTenantOwned(a))),
     ),
   );
 }

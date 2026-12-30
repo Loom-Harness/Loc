@@ -4290,12 +4290,14 @@ export interface TenancyEntry extends langium.AstNode {
     readonly $container: TenancyBlock;
     readonly $type: 'TenancyEntry';
     binding: MacroCall;
+    context?: string;
     kind: string;
 }
 
 export const TenancyEntry = {
     $type: 'TenancyEntry',
     binding: 'binding',
+    context: 'context',
     kind: 'kind'
 } as const;
 
@@ -8917,6 +8919,10 @@ export class DddAstReflection extends langium.AbstractAstReflection {
             properties: {
                 binding: {
                     name: TenancyEntry.binding
+                },
+                context: {
+                    name: TenancyEntry.context,
+                    optional: true
                 },
                 kind: {
                     name: TenancyEntry.kind

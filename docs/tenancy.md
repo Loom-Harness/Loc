@@ -210,6 +210,12 @@ subdomain Core {
   (`loom.tenancy-block-registry-elsewhere`), at most once per subdomain
   (`loom.tenancy-block-duplicate`); the aggregate it names is the system's
   tenant registry.
+- Another context may declare an aggregate of the same name, which plays no part
+  in the tenancy. The registry is the one of the block's own subdomain; a
+  membership or a partnership is the one of the tenancy. Where the bare name
+  still means two, it is refused (`loom.ambiguous-name`), and the context says
+  which: `tenancy using Directory.Org`, `membership using People.Member(…)`. So is
+  the bare type of a claim, `user { tenantId: Org id }`: write `Directory.Org id`.
 - The claim is not part of the block: each backend deployable names it with
   `tenant: user.<claim>` (see [Surface](#surface)). The system-level line
   `tenancy by user.<claim> of <Registry>` is refused with

@@ -14,9 +14,11 @@ import type {
   ExprIR,
   FromContext,
   SystemIR,
+  TenancyIR,
   TypeIR,
 } from "../types/loom-ir.js";
 import { loweredEvent } from "../types/lowered.js";
+import { isIdOf, isRegistry, registryDecl, registryOf } from "./tenancy-registry.js";
 import { hasTenantOwned, TENANT_OWNED_CAPABILITY } from "./tenant-capability.js";
 import { tenantField } from "./tenant-field.js";
 
@@ -43,9 +45,11 @@ export const TENANCY_SELF_SCOPE_ORIGIN = "tenancy";
 /** Is a claim of `claimType` the id of `registry`?  The claim a tenancy reads names a
  *  registry row, so it is declared `<Registry> id`; phase ⑦ refuses any other type
  *  (`loom.tenancy-claim-type-mismatch`), and enrichment derives no filter from it. */
-export function claimNamesRegistry(claimType: TypeIR | undefined, registry: string): boolean {
-  const t = claimType?.kind === "optional" ? claimType.inner : claimType;
-  return t?.kind === "id" && t.targetName === registry;
+export function claimNamesRegistry(
+  claimType: TypeIR | undefined,
+  tenancy: TenancyIR | undefined,
+): boolean {
+  return isIdOf(claimType, registryDecl(tenancy), undefined);
 }
 
 /** Build the derived registry self-scope predicate `this.id ==
@@ -288,22 +292,10 @@ export function guidFromStringTenancyClaim(
 ): string | undefined {
   const claimField = sys.tenancy?.claimField;
   if (!claimField) return undefined;
-  const registry = findAggregate(sys, sys.tenancy!.registryName);
-  if (!registry) return undefined;
+  if (!registryOf(sys)) return undefined;
   const declared = sys.user?.fields.find((f) => f.name === claimField)?.type;
   const claimType = declared?.kind === "optional" ? declared.inner : declared;
   return claimType?.kind === "primitive" && claimType.name === "string" ? claimField : undefined;
-}
-
-function findAggregate(sys: Pick<SystemIR, "subdomains">, name: string): AggregateIR | undefined {
-  for (const mod of sys.subdomains) {
-    for (const ctx of mod.contexts) {
-      for (const agg of ctx.aggregates) {
-        if (agg.name === name) return agg;
-      }
-    }
-  }
-  return undefined;
 }
 
 /** The `User` accessor name that yields {@link guidFromStringTenancyClaim}'s
@@ -416,10 +408,12 @@ export function hasTenantRegistry(agg: Pick<AggregateIR, "capabilities">): boole
  *  aggregate is `unscoped`. */
 export function classifyTenantStance(
   agg: Pick<AggregateIR, "name" | "capabilities">,
+  /** The context that declares `agg`. */
+  context: string,
   sys: Pick<SystemIR, "tenancy">,
 ): TenantStance {
   if (!sys.tenancy) return hasTenantOwned(agg) ? "tenantOwned" : "unscoped";
-  if (agg.name === sys.tenancy.registryName) return "registry";
+  if (isRegistry(sys.tenancy, context, agg.name)) return "registry";
   if (hasTenantOwned(agg)) return "tenantOwned";
   return "crossTenant";
 }

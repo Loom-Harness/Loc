@@ -28,6 +28,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { descriptorFor } from "../../../platform/metadata.js";
 import type { BoundedContextIR, DeclaredSystemIR, TenancyIR } from "../../types/loom-ir.js";
 import { contextReadsTenantContext } from "../../util/current-tenant.js";
+import { boundAggregateOf, registryDecl } from "../../util/tenancy-registry.js";
 import {
   mountsUi,
   tenanciesOfApi,
@@ -35,7 +36,7 @@ import {
   tenanciesServedBy,
   tenancyOfContext,
 } from "../../util/tenancy-view.js";
-import { classifyTenantStance, eventOrg } from "../../util/tenant-stance.js";
+import { eventOrg, hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import { validateFrozenSystem } from "./frozen-target-checks.js";
 
@@ -83,24 +84,25 @@ function checkJoins(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
 function checkBindings(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   for (const t of sys.tenancies) {
     const bound = [
-      ["registry", t.registryName],
+      ["registry", registryDecl(t)],
       ["membership", t.bindings?.membership],
       ["partnership", t.bindings?.partnership],
     ] as const;
-    for (const [kind, name] of bound) {
-      const ctx = contextsOf(sys).find((c) => c.aggregates.some((a) => a.name === name));
-      if (name === undefined || !ctx || tenancyOfContext(sys, ctx.name) === t) continue;
+    for (const [kind, decl] of bound) {
+      const found = boundAggregateOf(sys, decl);
+      if (!found || tenancyOfContext(sys, found.context.name) === t) continue;
+      const { aggregate, context: ctx } = found;
       diags.push({
         severity: "error",
         code: "loom.tenancy-binding-elsewhere",
         message: diagMessage("loom.tenancy-binding-elsewhere", {
           kind,
-          name,
+          name: aggregate.name,
           registry: t.registryName,
           context: ctx.name,
         }),
-        source: `${ctx.name}/${name}`,
-        origin: ctx.aggregates.find((a) => a.name === name)?.origin,
+        source: `${ctx.name}/${aggregate.name}`,
+        origin: aggregate.origin,
       });
     }
   }
@@ -117,7 +119,7 @@ function checkSharedContexts(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): vo
       ...ctx.aggregates.map((a) => ({
         kind: "aggregate",
         decl: a,
-        holdsTenantData: classifyTenantStance(a, joined) === "tenantOwned",
+        holdsTenantData: hasTenantOwned(a),
       })),
       ...ctx.events.map((e) => ({
         kind: "event",

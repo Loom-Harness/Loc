@@ -64,6 +64,7 @@ import { principalIdType } from "../../../ir/plan/row-scope.js";
 import { testPrincipalShape } from "../../../ir/plan/test-principal.js";
 import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../ir/plan/version-rung.js";
+import { registryOf } from "../../../ir/util/tenancy-registry.js";
 import type { FieldRejectionReason } from "../../../ir/util/wire-policy.js";
 import { AUDIT_ENTRY_AGGREGATE } from "../../../util/builtin-type-names.js";
 import { MAX_PRECISION, MONEY_SIZE, sizeDescription } from "../../../util/exact-decimal.js";
@@ -2909,7 +2910,7 @@ export function generateTypeScriptForContexts(
   }
   // The rows behind it: each context's audit and provenance history.
   for (const c of contexts) {
-    const registry = system.sys.tenancy?.registryName;
+    const registry = registryOf(system.sys)?.aggregate.name;
     const text = renderHistoryStore(
       c,
       usingMikro,

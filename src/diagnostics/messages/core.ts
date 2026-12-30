@@ -209,6 +209,8 @@ export const messages = {
     `Loom resolves a bare value from the SITE's type (a field or parameter default, a ':=' target, ` +
     `either side of a comparison); nothing here supplies one, and guessing would compile to a ` +
     `comparison between two different enums.`,
+  "loom.ambiguous-name": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
+    `'${p.name}' is declared by several contexts (${p.contexts}). Name the context: ${p.spellings}.`,
   "loom.ambiguous-ui-type": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>
     `'${p.name}' is a type of several contexts (${p.contexts}). Name the context: ${p.spellings}.`,
   "loom.ambiguous-value-object": (p: { name: unknown; contexts: unknown; spellings: unknown }) =>

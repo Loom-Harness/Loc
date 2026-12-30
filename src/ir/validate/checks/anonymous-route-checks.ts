@@ -18,7 +18,7 @@ import { foldTenancyVerdict } from "../../enrich/fold-tenancy.js";
 import { entryWrites } from "../../plan/entry-rules.js";
 import { entrySurface, requiresSignIn } from "../../plan/entry-surface.js";
 import type { BoundedContextIR, SystemIR } from "../../types/loom-ir.js";
-import { classifyTenantStance } from "../../util/tenant-stance.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]): void {
@@ -42,7 +42,7 @@ export function validateAnonymousRoutes(sys: SystemIR, diags: LoomDiagnostic[]):
             : [t.projection];
         }
         const agg = ctxByName.get(t.context)?.aggregates.find((a) => a.name === t.aggregate);
-        return agg && classifyTenantStance(agg, sys) === "tenantOwned" ? [t.aggregate] : [];
+        return agg && hasTenantOwned(agg) ? [t.aggregate] : [];
       });
       if (e.tenancy === "tenantOwned" && e.owner.aggregate) tenantOwned.unshift(e.owner.aggregate);
       const names = [...new Set(tenantOwned)];

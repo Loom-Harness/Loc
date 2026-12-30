@@ -43,6 +43,7 @@
 import type { AstNode } from "langium";
 import { diagMessage } from "../../../diagnostics/messages.js";
 import type { Statement } from "../../../language/generated/ast.js";
+import { isBoundDecl, spelledAt } from "../../../language/tenancy-scope.js";
 import { partnershipNames } from "../../../util/partnership-names.js";
 import type { AggregateMember, ContextMember, Expression } from "../../api/index.js";
 import {
@@ -216,10 +217,10 @@ export default defineMacro({
       );
       return [];
     }
-    if (ctx.facts?.partnership !== host.name) {
+    if (!isBoundDecl(host, ctx.facts?.partnership)) {
       ctx.error?.(
         "loom.partnership-not-bound",
-        diagMessage("loom.partnership-not-bound", { name: host.name, registry }),
+        diagMessage("loom.partnership-not-bound", { name: host.name, registry: registry.name }),
       );
       return [];
     }
@@ -231,7 +232,7 @@ export default defineMacro({
       return [];
     }
     const perm = permissionRef(ctx.args.manage as AstNode, host);
-    const { members, siblings } = partnershipMembers(host.name, registry, perm);
+    const { members, siblings } = partnershipMembers(host.name, spelledAt(host, registry), perm);
     return [...members, ...siblings.map((m) => ctx.sibling!(m))];
   },
 });

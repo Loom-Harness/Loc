@@ -10,11 +10,35 @@ const blank = (s: string): string =>
  *  namesake or the last one. */
 export type NamesakesAt = "first" | "last";
 
+/** `source` with the names that stand outside every context written with theirs, which
+ *  a namesake asks for (`loom.ambiguous-name`): the types of the claims, and the
+ *  aggregates `membership using` and `partnership using` bind.  The registry of
+ *  `tenancy using` is found in its own subdomain, and stays bare. */
+function qualified(source: string): string {
+  const text = blank(source);
+  const homeOf = (name: string): string | undefined => {
+    const at = new RegExp(`\\b(?:aggregate|enum|valueObject)\\s+${name}\\b`).exec(text)?.index;
+    return [...text.slice(0, at ?? 0).matchAll(/\bcontext\s+(\w+)/g)].at(-1)?.[1];
+  };
+  const user = /\buser\s*\{/.exec(text);
+  const claims: [number, number] = user ? [user.index, text.indexOf("}", user.index)] : [0, 0];
+  const cuts = [
+    ...[...text.matchAll(/\b(?:membership|partnership) using (?=([A-Z]\w*)\s*(?:\(|\}))/g)].map(
+      (m) => ({ at: m.index + m[0].length, name: m[1]! }),
+    ),
+    ...[...text.matchAll(/:\s*(?=([A-Z]\w*))/g)]
+      .filter((m) => m.index > claims[0] && m.index < claims[1])
+      .map((m) => ({ at: m.index + m[0].length, name: m[1]! })),
+  ].sort((a, b) => b.at - a.at);
+  return cuts.reduce((out, { at, name }) => {
+    const home = homeOf(name);
+    return home ? `${out.slice(0, at)}${home}.${out.slice(at)}` : out;
+  }, source);
+}
+
 /** The declarations of `text` a second context may repeat, once each. */
 function repeated(text: string) {
-  // The aggregates a `using` clause names are declared once in a system.
-  const bound = [...text.matchAll(/(?:tenancy|membership|partnership) using (?:\w+\.)?(\w+)/g)];
-  const declared = new Set(bound.map((m) => m[1]!));
+  const declared = new Set<string>();
   return (pattern: RegExp, write: (name: string) => string): string[] =>
     [...text.matchAll(pattern)].flatMap(([, name]) => {
       if (declared.has(name!)) return [];
@@ -51,7 +75,8 @@ function withSubdomain(source: string, subdomain: string, at: NamesakesAt): stri
 
 /** `source` with a context no deployable hosts, declaring its events, aggregates,
  *  folds, workflows, enums and value objects again. */
-export function withNamesakeContext(source: string, at: NamesakesAt): string {
+export function withNamesakeContext(plain: string, at: NamesakesAt): string {
+  const source = qualified(plain);
   const again = repeated(blank(source));
   const members = [
     ...again(EVENT, (n) => `published event ${n} { zz: string }`),
@@ -81,7 +106,8 @@ export function withNamesakeContext(source: string, at: NamesakesAt): string {
  *  events, enums and value objects again; an event-sourced workflow and a
  *  projection of the context fold each of the events.  Undefined where the model
  *  has none, or no storage to keep the context in. */
-export function withHostedNamesakes(source: string, at: NamesakesAt): string | undefined {
+export function withHostedNamesakes(plain: string, at: NamesakesAt): string | undefined {
+  const source = qualified(plain);
   const text = blank(source);
   const again = repeated(text);
   const events = again(EVENT, (n) => n);

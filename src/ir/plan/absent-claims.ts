@@ -39,6 +39,7 @@ import {
   present,
   type ReferenceReading,
 } from "../util/row-scope.js";
+import { isIdOf } from "../util/tenancy-registry.js";
 import { walkExprDeep } from "../util/walk.js";
 import { membershipRole } from "./membership-role.js";
 import {
@@ -445,7 +446,7 @@ class Rewrite {
 
   private isAbsentable(e: ExprIR, type: TypeIR | undefined, scope: Scope): boolean {
     if (type?.kind !== "optional" || isHeld(e, scope.held)) return false;
-    if (type.inner.kind === "id" && type.inner.targetName === this.compares?.registry) return false;
+    if (isIdOf(type.inner, this.compares?.registry, this.home)) return false;
     return absentableClaims(e, this.reading, scope.claims).length > 0;
   }
 

@@ -40,6 +40,7 @@ import type {
 } from "../types/loom-ir.js";
 import { tenantContextPlan } from "../util/current-tenant.js";
 import { membershipAggregateOf } from "../util/membership-aggregate.js";
+import { isRegistry } from "../util/tenancy-registry.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 import type { EntrySurface } from "./entry-surface.js";
 
@@ -159,11 +160,11 @@ export function membershipFeedRoutes(surface: EntrySurface, sys: SystemIR): stri
  *  `GET /api/auth/me`. */
 export function orglessEntryRoutes(surface: EntrySurface, sys: SystemIR): string[] {
   const membership = membershipRole(sys);
-  const registry = sys.tenancy?.registryName;
   const out: string[] = [];
   for (const e of surface.entries) {
     if (e.trigger.via !== "http") continue;
-    const founds = registry !== undefined && e.kind === "create" && e.owner.aggregate === registry;
+    const founds =
+      e.kind === "create" && isRegistry(sys.tenancy, e.owner.context, e.owner.aggregate);
     const isFeed =
       membership !== undefined &&
       e.owner.context === membership.context.name &&

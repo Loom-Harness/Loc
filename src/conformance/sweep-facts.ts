@@ -297,7 +297,7 @@ function factsOf(
         );
       }
       if (agg.isAbstract || agg.builtin) continue;
-      const ownership = ownershipOf(sys, agg);
+      const ownership = ownershipOf(sys, ctx.name, agg);
       const shares = sharesOf(ctx, agg);
       if (shares && agg.parts.length > 0) {
         notJudged.push(`${agg.name}: tenancy of its parts, because a share opens its rows`);
@@ -392,7 +392,7 @@ function factsOf(
     ...(sys.tenancy?.bindings?.membership
       ? {
           membership: {
-            table: tableNameFor(sys.tenancy.bindings.membership),
+            table: tableNameFor(sys.tenancy.bindings.membership.name),
             roles: declaredRoleGrants(sys),
           },
         }
@@ -541,9 +541,9 @@ function tableOf(agg: AggregateIR, pool: readonly AggregateIR[]): string {
 /** What `inheritanceUsing` means when nobody writes it. */
 const DEFAULT_LAYOUT: InheritanceLayout = "sharedTable";
 
-function ownershipOf(sys: SystemIR, agg: AggregateIR): RowOwnership {
+function ownershipOf(sys: SystemIR, context: string, agg: AggregateIR): RowOwnership {
   if (!sys.tenancy) return "shared";
-  const stance = classifyTenantStance(agg, sys);
+  const stance = classifyTenantStance(agg, context, sys);
   if (stance === "registry") return "registry";
   if (stance !== "tenantOwned") return "shared";
   return "tenant";

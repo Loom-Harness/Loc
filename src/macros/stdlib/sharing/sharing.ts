@@ -32,6 +32,7 @@
 // (override-by-name), and `unfold` ejects them as editable source.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { spelledAt } from "../../../language/tenancy-scope.js";
 import {
   SHARE_GRANTEE_KIND,
   SHAREABLE_CAPABILITY,
@@ -84,7 +85,8 @@ function shareNames(aggName: string) {
 }
 
 interface ShareableOptions {
-  /** The tenancy registry (`tenancy using <Registry>`) — the grantee tenant's type. */
+  /** The tenancy registry (`tenancy using <Registry>`) — the grantee tenant's type.
+   *  This and the two below as the host's context names them. */
   registry: string;
   /** The `user { id: … }` type — the grantee user's type. */
   userIdType: TypeRef | undefined;
@@ -192,7 +194,8 @@ function shareableMembers(aggName: string, opts: ShareableOptions): ContextMembe
         binaryExpr(
           memberAccess(nameRef("m"), "status"),
           "==",
-          memberAccess(nameRef(`${h}Status`), "active"),
+          // Of another context's enum the bare value: the other side says which.
+          h.includes(".") ? nameRef("active") : memberAccess(nameRef(`${h}Status`), "active"),
         ),
       ),
     );
@@ -359,18 +362,24 @@ export default defineMacro({
       return [];
     }
     const partners = (ctx.args.partners as { name?: string } | undefined)?.name;
-    if (partners !== undefined && partners !== ctx.facts?.partnership) {
+    const partnership = ctx.facts?.partnership;
+    if (partners !== undefined && partners !== partnership?.name) {
       ctx.error?.(
         "loom.share-partners-not-partnership",
-        diagMessage("loom.share-partners-not-partnership", { name: agg.name, partners, registry }),
+        diagMessage("loom.share-partners-not-partnership", {
+          name: agg.name,
+          partners,
+          registry: registry.name,
+        }),
       );
       return [];
     }
+    const membership = ctx.facts?.membership;
     const surface = shareableMembers(agg.name, {
-      registry,
+      registry: spelledAt(agg, registry),
       userIdType: ctx.facts?.userIdType,
-      partners,
-      membership: ctx.facts?.membership,
+      partners: partners && partnership ? spelledAt(agg, partnership) : undefined,
+      membership: membership && spelledAt(agg, membership),
     });
     return [applyCapability(SHAREABLE_CAPABILITY), ...surface.map((m) => ctx.sibling!(m))];
   },

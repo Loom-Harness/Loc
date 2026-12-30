@@ -32,6 +32,7 @@ import { loweredWorkflow } from "../../types/lowered.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { isCurrentTenantRead } from "../../util/current-tenant.js";
 import { callerGates, lifecycleGates } from "../../util/op-gates.js";
+import { isRegistry } from "../../util/tenancy-registry.js";
 import { eventOrg } from "../../util/tenant-stance.js";
 import { walkExprDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -98,7 +99,7 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
       for (const agg of ctx.aggregates) {
-        if (!aggregateIsOrgless(sys, agg)) continue;
+        if (!aggregateIsOrgless(sys, agg, ctx.name)) continue;
         const seen = new Set<string>();
         for (const { site, expr } of gatesOf(agg, ctx)) {
           const read = orgRead(expr);
@@ -113,7 +114,7 @@ export function validateOrglessGates(sys: SystemIR, diags: LoomDiagnostic[]): vo
           });
         }
       }
-      const registry = ctx.aggregates.find((a) => a.name === sys.tenancy?.registryName);
+      const registry = ctx.aggregates.find((a) => isRegistry(sys.tenancy, ctx.name, a.name));
       // Without a membership aggregate `currentUser.role` is a token claim,
       // which a founding gate may read.
       const membered = membershipRole(sys) !== undefined;

@@ -1641,7 +1641,10 @@ function kindForType(type: TypeRef, voAsText: boolean): ColumnKind | null {
     // `/<bases>/{id}` is a route nothing serves.  The id renders as plain text.
     if (base.target.ref?.$type === "Aggregate" && base.target.ref.isAbstract)
       return { tag: "text" };
-    return { tag: "id", targetName: base.target.ref?.name ?? base.target.$refText };
+    return {
+      tag: "id",
+      targetName: base.target.ref?.name ?? base.target.$refText.split(".").pop()!,
+    };
   }
   if (base.$type === "PrimitiveType") {
     switch (exactDecimalType(base).name) {

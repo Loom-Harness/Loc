@@ -59,6 +59,7 @@ import type {
   UserIR,
 } from "../../../ir/types/loom-ir.js";
 import { type TenantContextPlan, tenantContextPlan } from "../../../ir/util/current-tenant.js";
+import { tenantIdType } from "../../../ir/util/tenancy-registry.js";
 import {
   frameworkReasonPhrase,
   reasonPhrase,
@@ -435,7 +436,7 @@ function renderUserTypes(
           "   *  header names when the caller can read that registry row.  Set once,",
           "   *  by the auth middleware's fail-closed switch gate; never read off the token.",
           "   *  Null in a frame that works for no tenant, where it equals no row's tenant. */",
-          `  readonly operatingTenant: ${renderModuleType({ kind: "id", targetName: tenancy.registryName })};`,
+          `  readonly operatingTenant: ${renderModuleType(tenantIdType(tenancy, undefined))};`,
         ]
       : []),
     ...(membership && !user.fields.some((f) => f.name === "role")
