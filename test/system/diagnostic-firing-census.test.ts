@@ -7861,6 +7861,7 @@ const BARE = "the bare name, legal while one context declares it, is ambiguous";
 /** The fixtures a namesake adds a defect to, or a candidate to the message of. */
 const NAMESAKES_ADD: Readonly<Record<string, string>> = {
   "loom.action-absent-state-write": SHADOWS,
+  "loom.ambiguous-name": BARE,
   "loom.ambiguous-ui-type": BARE,
   "loom.ambiguous-value-object": BARE,
   "loom.duplicate-context-type": SHADOWS,

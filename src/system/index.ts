@@ -2275,7 +2275,7 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
       case "id":
         return ZERO_GUID;
       case "enum":
-        return enumFirstMember(sys, t.name) ?? synthetic;
+        return enumFirstMember(sys, t) ?? synthetic;
       case "primitive":
         switch (t.name) {
           case "guid":
@@ -2305,10 +2305,15 @@ function demoClaimValue(f: FieldIR, sys: DeclaredSystemIR): string {
  *  every backend's verifier decodes. */
 const DEMO_CLAIM_INSTANT = "2026-01-01T00:00:00Z";
 
-/** The first declared member of the enum `name`, searched across the system. */
-function enumFirstMember(sys: DeclaredSystemIR, name: string): string | undefined {
+/** The first declared member of an enum a claim names: of the context it says, or of
+ *  the root, which every context holds. */
+function enumFirstMember(
+  sys: DeclaredSystemIR,
+  { name, context }: Extract<TypeIR, { kind: "enum" }>,
+): string | undefined {
   for (const sd of sys.subdomains) {
     for (const ctx of sd.contexts) {
+      if (context !== undefined && ctx.name !== context) continue;
       const e = ctx.enums.find((x) => x.name === name);
       if (e) return e.values[0];
     }
