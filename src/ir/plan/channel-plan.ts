@@ -88,14 +88,15 @@ export interface ChannelPlan {
   /** The deployable maps the outbox table: it hosts a durable event, or queues one
    *  off a broker. */
   mapsOutbox: boolean;
-  /** The deployable runs an outbox tier (capture and relay): it queues events off a
-   *  broker, or it hosts a durable event, and either some hosted reactor, event-triggered `create`
-   *  or projection fold consumes events in-process (the relay redelivers to
-   *  them) or a wired binding carries a hosted durable event (the relay
-   *  publishes it).  With neither there is nothing to deliver to. */
+  /** The deployable runs an outbox tier (the relay, and the capture of `outboxEvents`):
+   *  it hosts a durable event, and either some hosted reactor, event-triggered `create`
+   *  or projection fold consumes events in-process (the relay redelivers to them) or a
+   *  wired binding carries a hosted durable event (the relay publishes it).  On a target
+   *  whose listeners are durable, wherever it maps the outbox: rows of a listener an
+   *  earlier version had are parked by the relay alone. */
   hasOutbox: boolean;
-  /** The events the outbox captures: every hosted durable event, once the
-   *  deployable has an outbox tier; none without one. */
+  /** The events the outbox captures: every hosted durable event, once some listener or
+   *  wired binding takes events; none where there is nothing to deliver to. */
   outboxEvents: ReadonlySet<string>;
   /** The outbox tier runs with no in-process consumer — every drained row
    *  goes to the broker. */
@@ -233,10 +234,13 @@ export function channelPlan(
           .filter((ev) => consumed.has(ev))
       : [],
   );
+  const captures = hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0);
+  const mapsOutbox = hostedDurable.size > 0 || queuedFromBroker.size > 0;
+  // The table can hold rows of an earlier version of the app whose listeners are gone.
+  // Only the relay parks them.
   const hasOutbox =
-    queuedFromBroker.size > 0 ||
-    (hostedDurable.size > 0 && (consumed.size > 0 || durableBrokerEvents.size > 0));
-  const outboxEvents: ReadonlySet<string> = hasOutbox ? hostedDurable : new Set();
+    captures || (mapsOutbox && backendListenersDurable(system?.deployable.platform));
+  const outboxEvents: ReadonlySet<string> = captures ? hostedDurable : new Set();
   const producerOnly = hasOutbox && consumed.size === 0;
   // Redis pub/sub has no consumer group: every replica is handed each message,
   // so its listeners claim the envelope id and one of them applies it.  (Kafka
@@ -275,7 +279,7 @@ export function channelPlan(
     streamedFromBroker,
     runsBrokerConsumer: consumesFromBroker || streamedFromBroker.size > 0,
     queuedFromBroker,
-    mapsOutbox: hostedDurable.size > 0 || queuedFromBroker.size > 0,
+    mapsOutbox,
     hasOutbox,
     outboxEvents,
     producerOnly,

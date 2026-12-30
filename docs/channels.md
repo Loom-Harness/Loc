@@ -178,16 +178,15 @@ The plan also decides:
 - **Consumer.** A deployable runs a broker consumer when it wires a binding and
   a hosted reactor, event-triggered `create` or projection fold consumes an
   event that binding carries.
-- **Outbox tier.** On node a deployable runs the outbox and the relay when one of its
-  listeners hears an event off a `retention: log | work` channel, also when it hosts
-  no durable event itself. Otherwise a deployable runs outbox capture and the relay when it
-  hosts a durable event (a durable channel carries it, or on node a hosted
-  listener consumes it and not only `ephemeral` channels carry it) and either consumes events in-process (a reactor,
+- **Outbox tier.** A deployable captures its durable events (a durable channel carries
+  them, or on node a hosted listener consumes them and not only `ephemeral` channels
+  carry them) and runs the relay when it either consumes events in-process (a reactor,
   event-triggered `create` or projection fold in any hosted context) or a wired
-  binding carries one of its durable events. Capture and relay always come
-  together, and the tier captures every hosted durable event. With no
-  in-process consumer the tier is the producer-only shape: every drained row
-  goes to the broker.
+  binding carries one of its durable events. It then captures every hosted durable
+  event. With no in-process consumer the tier is the producer-only shape: every drained
+  row goes to the broker. On node the relay runs wherever the app has the outbox table:
+  also for an app whose only durable events come off a broker, and for one that lost its
+  last listener, whose open rows it parks.
 - **A broker event is retried like a local one.** On node, an event that arrives on
   a `retention: log | work` channel is not handed to its listeners by the broker
   consumer. The consumer writes one outbox row per local listener, under the
@@ -407,10 +406,15 @@ where d.dispatched_at is null and d.dead_at is null
 ```
 
 Another row waits and spends no attempt: during a deploy another version beside this one
-may have its listener or channel. One hour after the event was raised, a row that nobody
+may have its listener or channel. One hour after the row was written, one that nobody
 has delivered parks with `no destination: this app has no '…' for …`. So a listener you
 remove leaves its open deliveries among the dead letters. A `retry` of one that no
 version delivers parks it again at the next poll.
+
+The age of the row decides, not what holds it up. If two versions run side by side for
+over an hour, the older one may park a row the newer one is still retrying, or holds back
+behind an earlier row of its key. It is then listed, and a `retry` delivers it once the
+older version is gone.
 
 A broker that is away spends no attempt. Its channel rests, 1 second at first and
 30 at most, and the other destinations go on.
@@ -501,7 +505,8 @@ fresh attempt budget and the relay delivers it as its original origin;
 the outbox at each scrape and summed over every tenant.
 
 A context that declares a durable channel has the aggregate always. One that only listens
-has it once a `policy` line names it, here for an event of another service:
+has it once a `policy` line names it; without the line no route lists its letters, and they
+show only in the `event_dead_lettered` log line and the gauge above. The line, here for an event of another service:
 
 ```ddd
 context Billing has handlers {

@@ -163,6 +163,19 @@ describe("channelPlan", () => {
     expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
   });
 
+  it("a node deployable without a listener left still runs the relay, and captures nothing", async () => {
+    const source = SOURCE.replace(" channels: [lifecycleBus] port: 3000", " port: 3000");
+    const sys = theSystem(await buildLoomModel(source));
+    const deployable = sys.deployables.find((d) => d.name === "salesApi")!;
+    const contexts = sys.subdomains.flatMap((d) => d.contexts);
+    const plan = channelPlan(
+      contexts.filter((c) => deployable.contextNames.includes(c.name)),
+      { deployable, sys },
+    );
+    expect([plan.mapsOutbox, plan.hasOutbox, plan.outboxEvents.size]).toEqual([true, true, 0]);
+    expect(eventRoute(plan, "OrderPlaced")).toBe("inline-local");
+  });
+
   it("a projection fold over a broker-carried event makes the deployable a broker consumer", async () => {
     const loom = await buildLoomModel(corpusSourceFor("channels-broker-projection", "node"));
     const sys = theSystem(loom);
