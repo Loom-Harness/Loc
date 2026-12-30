@@ -55,8 +55,11 @@ interface RowRecord {
   /** Stored since it was read: the database may have filled in columns. */
   behind?: boolean;
   /** Why nobody can use the row any more: the act that failed partway through changing it,
-   *  or the save that failed or was undone.  Set from the start of a save to its end, too. */
-  spent?: string | undefined;
+   *  or the store that failed to write it, or whose write was undone. */
+  spent?: string;
+  /** A store is writing the row.  A load still answers it: whether it is spent shows when
+   *  the write has ended. */
+  writing?: boolean;
   /** The work a store last took it on (`onceSettled`). */
   takenOn?: HandedWork<unknown>;
   /** The operation of the running act answered an error, and its changes are undone. */
@@ -120,6 +123,12 @@ function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: s
   );
 }
 
+/** Refuses a row that is spent, or that a store is writing. */
+function usable({ spent, writing }: RowRecord, what: string): void {
+  if (spent !== undefined) throw new UngatedRow(`${what}: ${spent}`);
+  if (writing) throw new UngatedRow(`${what}: a store is still writing this row, so await that first`);
+}
+
 /** The record of `row` for an act of `work`.  A row of another entry was read, and perhaps
  *  changed, by what somebody else is allowed. */
 function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord {
@@ -127,7 +136,7 @@ function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord 
   const record = records.get(row);
   if (record?.entry !== entry) throw elsewhere(act);
   ownRow(work, record, act);
-  if (record.spent !== undefined) throw new UngatedRow(`${act}: ${record.spent}`);
+  usable(record, act);
   return record;
 }
 
@@ -336,7 +345,7 @@ export function assertPassed(
   const record = records.get(row);
   const act = record?.acts[0];
   if (act !== undefined) throw new UngatedRow(`${act} was not awaited before the row was saved`);
-  if (record?.spent !== undefined) throw new UngatedRow(`a store does not take this ${aggregate}: ${record.spent}`);
+  if (record !== undefined) usable(record, `a store does not take this ${aggregate}`);
   const again = as === "changed" && record?.passed === "saved";
   if (record?.passed !== as && !again)
     throw new UngatedRow(
@@ -345,17 +354,32 @@ export function assertPassed(
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
   if (again) return false;
-  if (as !== "removed") {
-    const spent = `its save failed or was undone: ${as === "new" ? "make a new one" : "load it again to change it"}`;
-    record.spent = spent;
-    // Also once this save has succeeded: a savepoint around it may still be rolled back.
-    onUndone(work, () => {
-      record.spent = spent;
-    });
-  }
+  record.writing = true;
+  // The write may succeed and be undone all the same, with a savepoint around it.
+  onUndone(work, () => lost(record, as === "new"));
   noteStored(work);
   record.takenOn = work;
   return true;
+}
+
+/** What a row says is not in the database, so nobody goes on with it. */
+function lost(record: RowRecord, fresh: boolean): void {
+  record.spent = `its write failed or was undone: ${fresh ? "make a new one" : "load it again to change it"}`;
+}
+
+/** Waits for the `write` of a row a store took. */
+async function written(row: object, write: Promise<void>): Promise<RowRecord> {
+  const record = records.get(row)!;
+  const fresh = record.passed === "new";
+  try {
+    await write;
+  } catch (error) {
+    lost(record, fresh);
+    throw error;
+  } finally {
+    record.writing = false;
+  }
+  return record;
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every
@@ -416,20 +440,23 @@ export class LostRow extends Error {
   }
 }
 
-/** The new row is stored: the next act on it makes it a changed one. */
-export function stored(row: object): void {
-  const record = records.get(row)!;
+/** Waits for the `write` of a new row.  The next act on it makes it a changed one. */
+export async function stored(row: object, write: Promise<void>): Promise<void> {
+  const record = await written(row, write);
   record.passed = undefined;
-  record.spent = undefined;
   record.behind = true;
   if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
 }
 
-/** The changed row is stored: until the next act there is nothing to save. */
-export function saved(row: object): void {
-  const record = records.get(row)!;
+/** Waits for the `write` of a changed row.  Until the next act there is nothing to save. */
+export async function saved(row: object, write: Promise<void>): Promise<void> {
+  const record = await written(row, write);
   record.passed = "saved";
-  record.spent = undefined;
   record.behind = true;
+}
+
+/** Waits for the `write` that removes a row. */
+export async function removed(row: object, write: Promise<void>): Promise<void> {
+  await written(row, write);
 }
