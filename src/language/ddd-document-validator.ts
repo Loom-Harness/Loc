@@ -67,6 +67,7 @@ import {
   ruleParserOf,
   sortText,
   sourceTextOf,
+  twoCallerWords,
 } from "./parse-errors.js";
 import { removedSpelling } from "./removed-spellings.js";
 import { storageConfigKey } from "./storage-config-key.js";
@@ -196,6 +197,7 @@ export class DddDocumentValidator extends DefaultDocumentValidator {
       reservedDeclarationName(first, text) ??
       bareConditionForm(first, text) ??
       declaredFind(first, text) ??
+      twoCallerWords(first.token.startOffset, text) ??
       projectionClauseOrder(first, text) ??
       misplacedDeclaration(first, text);
     const refined = sortText(found?.offset ?? first.token.startOffset, text) ?? found;

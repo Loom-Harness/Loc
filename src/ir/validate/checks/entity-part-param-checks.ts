@@ -22,9 +22,9 @@
 //
 // SCOPE, each boundary verified against the emitters rather than assumed:
 //
-//   * PUBLIC actions only.  A `private` operation is never routed — it emits
-//     the domain method and no request record at all — so it has no wire
-//     boundary to break.
+//   * Every action but a `private` one, which emits the domain method and no
+//     request record.  An `internal` one has no route, but its command carries
+//     the parameter all the same.
 //   * A `create`'s input-only parameters too: its body reads them, and builds
 //     the parts from a value object the same way an operation does.  A
 //     parameter that sets a field follows the field, whose `<Part>Response`
@@ -69,7 +69,7 @@ export function validateEntityPartParams(ctx: BoundedContextIR, diags: LoomDiagn
       ...(agg.destroys ?? []),
     ];
     for (const op of actions) {
-      if (op.visibility !== "public") continue;
+      if (op.visibility === "private") continue;
       for (const param of op.params) {
         const hit = entityTypeOf(param.type);
         if (!hit || !partNames.has(hit.name)) continue;

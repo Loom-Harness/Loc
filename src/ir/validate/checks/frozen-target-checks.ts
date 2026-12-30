@@ -1105,6 +1105,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           })),
         ),
   },
+  "member:internalOperation@aggregate": {
+    label: "an `internal` operation, create or destroy",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        [...a.operations, ...a.creates, ...a.destroys]
+          .filter((op) => op.visibility === "internal")
+          .map((op) => ({
+            what: `${op.kind === "mutate" ? "operation" : op.kind} '${a.name}.${op.name}'`,
+            source: `${ctx.name}/${a.name}.${op.name}`,
+            origin: op.origin,
+          })),
+      ),
+  },
   "member:observe@aggregate": {
     label: "an `observe` member",
     backend: (ctx) =>

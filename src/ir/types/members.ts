@@ -283,7 +283,10 @@ export interface OperationIR extends Sourced, Returns {
    * synthesised `name` is then the keyword itself (`"create"` /
    * `"destroy"`).  It has no URL segment of its own.  Only meaningful on create/destroy. */
   canonical: boolean;
-  visibility: "public" | "private";
+  /** Who may call it: `public` is served by the api, `internal` is called by
+   *  bodies only, `private` by its own aggregate only
+   *  (`src/language/served-operation.ts`). */
+  visibility: "public" | "internal" | "private";
   params: ParamIR[];
   statements: StmtIR[];
   /** When true, the body contains preconditions only — the
