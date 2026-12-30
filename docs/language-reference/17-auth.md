@@ -1318,7 +1318,7 @@ workflow closeDay {
 }
 ```
 
-A shared event is raised only by its timer, an operation of a shared aggregate, or a reaction to another shared event; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
+A shared event is raised only by its timer, a shared aggregate (an operation, or an observer of it), or a reaction to another shared event (a timer's tick is one), and never inside a `with currentTenant` block; no ui listens to one. A timer's tick is always shared: a timer fires with no tenant.
 
 | Situation | Diagnostic |
 | --- | --- |
@@ -1328,7 +1328,7 @@ A shared event is raised only by its timer, an operation of a shared aggregate, 
 | A deployable runs `for o in Org.all()` without hosting the registry | `loom.tenancy-registry-remote-unsupported` |
 | `as tenant o { … }` (removed; write the `with` form) | `loom.removed-as-tenant` |
 | A `timerSource`'s `for:` event carries a tenant (a timer fires with none: declare the tick tenant-less) | `loom.timer-event-tenant` |
-| A shared (tenant-less) event raised from a tenant's request or reaction | `loom.cross-tenant-event-raised` |
+| A shared (tenant-less) event raised from any other body, or inside a `with currentTenant` block | `loom.cross-tenant-event-raised` |
 | A ui listening to a shared (tenant-less) event that is not `published`, or that carries a masked field | `loom.cross-tenant-event-ui` |
 
 ## `sensitive(...)` — field tagging

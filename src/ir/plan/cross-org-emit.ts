@@ -39,6 +39,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
+import { eachContextBody } from "../util/bodies.js";
 import { boundAggregateOf } from "../util/tenancy-registry.js";
 import { tenantFieldName } from "../util/tenant-field.js";
 import { declaredEvent } from "../util/view-names.js";
@@ -143,24 +144,24 @@ export function hostedPartnerLink(
   return plan && hostedContextNames.includes(plan.context.name) ? plan : undefined;
 }
 
-/** The workflow and handler bodies of `ctx` an `emit` can sit in. */
-function bodiesOf(ctx: BoundedContextIR): (readonly WorkflowStmtIR[])[] {
-  const out: (readonly WorkflowStmtIR[])[] = [];
-  for (const wf of ctx.workflows ?? []) {
-    for (const c of wf.creates) out.push(c.statements);
-    for (const on of wf.subscriptions ?? []) out.push(on.statements);
-  }
-  for (const h of ctx.commandHandlers ?? []) out.push(h.statements);
-  return out;
-}
-
 /** Every emit of `ctx`'s workflow and handler bodies that crosses tenants. */
 function contextCrossOrgEmits(
   sys: Pick<SystemIR, "tenancy">,
   ctx: BoundedContextIR,
 ): ReadonlySet<EmitStmt> {
   const out = new Set<EmitStmt>();
-  for (const b of bodiesOf(ctx)) for (const e of crossOrgEmits(sys, b)) out.add(e);
+  eachContextBody(
+    ctx,
+    {
+      expr: "a `with` block is a statement",
+      stmts: "an operation's block is `operationCrossOrgEmits`'",
+      test: "a test enters a tenant with its own `with` form",
+    },
+    (b) => {
+      if (b.form !== "workflow") return;
+      for (const e of crossOrgEmits(sys, b.stmts)) out.add(e);
+    },
+  );
   return out;
 }
 

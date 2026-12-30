@@ -11,28 +11,31 @@
 //                                   tenant-owned aggregate without `ignoring
 //                                   tenantOwned` (`#read`; a timer's read is
 //                                   `loom.timer-tenant-read`)
-//   loom.cross-tenant-event-raised  a `crossTenant` event raised outside the
-//                                   platform places: its timer, a `crossTenant`
-//                                   aggregate, a reaction to a `crossTenant`
-//                                   event
+//   loom.cross-tenant-event-raised  a shared event raised outside the platform
+//                                   places: its timer, a shared aggregate, a
+//                                   reaction to another shared event (a tick is
+//                                   one); or, in one of them, inside a `with currentTenant`
+//                                   block (`#in-tenant`)
 //   loom.cross-tenant-event-ui      a ui listens to a tenant-less event that is not
 //                                   `published`, or that carries a masked field
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { tenantLoopOverread, tenantLoopsIn, tenantLoopsOf } from "../../plan/tenant-loop.js";
 import {
+  emitsOf,
   isCrossTenantEvent,
   sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
   workflowBodyReads,
 } from "../../plan/tenant-scope.js";
-import type { BoundedContextIR, StmtIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
+import { eachContextBody } from "../../util/bodies.js";
 import { registryContextName } from "../../util/current-tenant.js";
 import { eventKey, eventsByKey } from "../../util/event-key.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { eventOrg, hasTenantOwned, isTenantData } from "../../util/tenant-stance.js";
-import { walkStmtsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
+import { walkWorkflowStmtChildren } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -148,16 +151,6 @@ function checkTenantlessBody(
             }),
           );
         return;
-      case "emit":
-        if (!isCrossTenantEvent({ event: s.eventName }, ctx, sys))
-          work(
-            diagMessage("loom.tenantless-tenant-work#emit", {
-              reactor: body.label,
-              event: body.event,
-              what: s.eventName,
-            }),
-          );
-        return;
       case "send":
         if (s.context === ctx.name && sendIsTenantFree(s.record, ctx, sys)) return;
         work(
@@ -168,7 +161,8 @@ function checkTenantlessBody(
           }),
         );
         return;
-      // Reads are judged below, from the body's read list.
+      // Emits and reads are judged below, from the body's lists of them.
+      case "emit":
       case "repo-let":
       case "repo-run":
       case "precondition":
@@ -197,6 +191,16 @@ function checkTenantlessBody(
       }
     }
   });
+  for (const { event, scoped } of emitsOf({ form: "workflow", stmts: body.statements })) {
+    if (scoped || isCrossTenantEvent({ event }, ctx, sys)) continue;
+    work(
+      diagMessage("loom.tenantless-tenant-work#emit", {
+        reactor: body.label,
+        event: body.event,
+        what: event,
+      }),
+    );
+  }
   if (body.reason !== "cross-tenant-event") return;
   for (const read of workflowBodyReads(body.statements, ctx)) {
     if (read.scoped || read.ignoresTenant || !tenantOwned(read.aggName)) continue;
@@ -210,57 +214,37 @@ function checkTenantlessBody(
   }
 }
 
-/** A `crossTenant` event is raised only in platform places: its timer (which
- *  raises it outside any body), an operation of a `crossTenant` aggregate, or
- *  a reaction to a `crossTenant` event (a tenant-less body). */
+/** A shared event is raised only in platform places: its timer (which raises it
+ *  outside any body), a body of a shared aggregate, or a reaction to another
+ *  shared event.  Every other body is refused, whatever its kind, and so is an
+ *  `emit` inside a `with currentTenant` block, which works for one tenant. */
 function checkCrossTenantRaises(
   ctx: BoundedContextIR,
   sys: SystemIR,
   tenantless: readonly TenantlessBody[],
   diags: LoomDiagnostic[],
 ): void {
-  const refuse = (event: string, place: string): void => {
-    diags.push({
-      severity: "error",
-      code: "loom.cross-tenant-event-raised",
-      message: diagMessage("loom.cross-tenant-event-raised", { event, place }),
-      source: `${ctx.name}/${place}`,
-      origin: ctx.origin,
-    });
-  };
-  for (const agg of ctx.aggregates) {
-    if (!isTenantData(agg)) continue;
-    for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
-      for (const top of op.statements) {
-        walkStmtsDeep(top, (s: StmtIR) => {
-          if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
-            refuse(s.eventName, `${agg.name}.${op.name}`);
-        });
-      }
-    }
-  }
-  const platform = new Set(
-    tenantless.filter((b) => b.reason === "cross-tenant-event").map((b) => b.statements),
-  );
-  for (const wf of ctx.workflows ?? []) {
-    const bodies = [
-      ...wf.creates.map((c) => c.statements),
-      ...(wf.subscriptions ?? []).map((on) => on.statements),
-    ];
-    for (const statements of bodies) {
-      if (platform.has(statements)) continue;
-      eachStmt(statements, (s) => {
-        if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
-          refuse(s.eventName, wf.name);
+  // A tick is a shared event too, so its listener is one of them.
+  const reactions = new Set(tenantless.map((b) => b.statements));
+  eachContextBody(ctx, { test: "a test raises an event to drive the model" }, (b) => {
+    const platform = b.aggregate
+      ? !isTenantData(b.aggregate)
+      : b.form === "workflow" && reactions.has(b.stmts);
+    const place = b.workflow?.name ?? b.source.split("/").slice(1).join(".");
+    for (const { event, scoped } of emitsOf(b)) {
+      if (platform && !scoped) continue;
+      if (!isCrossTenantEvent({ event }, ctx, sys)) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.cross-tenant-event-raised",
+        message: platform
+          ? diagMessage("loom.cross-tenant-event-raised#in-tenant", { event, place })
+          : diagMessage("loom.cross-tenant-event-raised", { event, place }),
+        source: `${ctx.name}/${place}`,
+        origin: ctx.origin,
       });
     }
-  }
-  for (const h of ctx.commandHandlers ?? []) {
-    eachStmt(h.statements, (s) => {
-      if (s.kind === "emit" && isCrossTenantEvent({ event: s.eventName }, ctx, sys))
-        refuse(s.eventName, h.name);
-    });
-  }
+  });
 }
 
 /** A ui may listen to a tenant-less event: its channel is `delivery:

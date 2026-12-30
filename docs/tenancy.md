@@ -358,7 +358,8 @@ const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(s
 ```
 
 So every such read raises **`loom.tenancy-filter-bypass`** (a warning, naming
-the read, the aggregate and the claim that no longer applies). Three
+the read, the aggregate and the claim that no longer applies), in whatever body it
+stands: a handler, a workflow, a domain service. Three
 properties of that gate are deliberate:
 
 - **It does not consult `auth { enforcement: }`.** The language default is
@@ -484,7 +485,7 @@ The tenant fields only ever come from a capability the model names: a context's
 | `loom.tenancy-registry-marked` | the registry carries `tenantOwned` — written on it, or applied by a `has multitenancy` context; move it to a context of its own | error |
 | `loom.removed-cross-tenant` | an aggregate or event header, or a policy rule, carries the word `crossTenant`; drop it — data outside a `has multitenancy` context is shared, and a policy rule widens across tenants only through a share record or the registry rung | error |
 | `loom.tenancy-claim-type-mismatch` | the claim is not typed `<Registry> id` or `<Registry> id?` (see the claim rule above) | error |
-| `loom.tenancy-filter-bypass` | a read (`find` / query-time `projection` / inline `<Agg>.all`) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
+| `loom.tenancy-filter-bypass` | a read (a query-time `projection`, or a `find` / `all` / `getBy` in any body) whose `ignoring` clause drops the tenant floor or the registry self-scope — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter). Independent of `auth { enforcement: }` | warning |
 | `loom.ignoring-read-after-write` | a read with `ignoring tenantOwned` / `*` after the body's transaction has written — see [`ignoring` and the tenant filter](#ignoring-and-the-tenant-filter) | error |
 | `loom.projection-shared-field` | a folded projection over shared and tenant events where both write one field, or a handler reads a field the other side fills — see [Folded projections](#folded-projections--rows-carry-the-events-tenant) | error |
 | `loom.tenancy-tenantless-gate` | a gate on tenant-less rows (a shared aggregate's policy gates, row rules and `requires`; a tenant-less workflow's instance read gate; the dead letters once some can have no tenant; the registry's create) reading `currentUser.role` or `currentTenant` — see [An event's tenant and shared data](#an-events-tenant-and-shared-data) | error |
@@ -1994,14 +1995,27 @@ that calls itself is `loom.policy-fn-cycle`.
 An event that carries `tenantOwned` (written `event X is tenantOwned`, or
 applied by its context's `has multitenancy`) is a **tenant event**: it carries
 the tenant of the row it is raised on, else the raiser's. Every other event is
-**shared** (tenant-less): it carries no tenant, and is raised only by its timer, an
-operation of a shared aggregate, or a reaction to another shared event
-(`loom.cross-tenant-event-raised`). A timer fires with no tenant, so its tick is
+**shared** (tenant-less): it carries no tenant, and is raised only by its timer, a
+shared aggregate (an operation, or an observer of it), or a reaction to another
+shared event, a timer's tick included. Every other body the model writes is refused, and so is
+an `emit` inside a `with currentTenant` block, which works for one tenant
+(`loom.cross-tenant-event-raised`). The code of an `extern` handler is outside this check. A timer fires with no tenant, so its tick is
 always shared (`loom.timer-event-tenant`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in
 browser, whichever tenant it operates in. The event must be `published` and carry
 no masked field, since no caller's mask applies to a broadcast
 (`loom.cross-tenant-event-ui`).
+
+**What a shared event carries is the author's to judge.** A listener with no tenant
+reads every row of the tenant registry with no `ignoring` and no warning, and tenant
+rows with `ignoring tenantOwned` (a warning, `loom.tenancy-filter-bypass`). The
+compiler does not check whether a value read there goes into the shared event it
+raises. The check looks at where the event is raised; what you put into shared
+state or a shared aggregate is yours to decide. Every listener of that event gets it, and with a ui listening every signed-in
+browser of every tenant. So put in a shared event only what every tenant may know: a
+time, a count over all tenants, the id of a shared row. The name of a tenant, or any
+other field of its registry row, is not such a value. Work for one tenant belongs in
+`with currentTenant = o.id { … }`, with a tenant event.
 
 A reaction to a timer tick or a shared event is **tenant-less**: it runs
 as the system principal with no tenant, whichever tenant raised the event (its
