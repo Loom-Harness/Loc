@@ -626,9 +626,13 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    const same = new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
-    same.#caught = this.#caught;
-    return same;
+    return this.#asCaught(new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at));
+  }
+
+  /** `other`, held by the same code, which may catch what a body on it throws. */
+  #asCaught<Other>(other: Work<Other>): Work<Other> {
+    other.#caught = this.#caught;
+    return other;
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
@@ -645,7 +649,8 @@ class Work<out Caller> extends Handed<Caller> {
     if (this.#unit.database === name) return this;
     const at = this.#at;
     for (const u of standing(at))
-      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u, at);
+      if (u.database === name)
+        return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, u, at));
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = at.others.get(name);
@@ -653,7 +658,7 @@ class Work<out Caller> extends Handed<Caller> {
       there = unit(at.entry, name, db, undefined, at);
       at.others.set(name, there);
     }
-    return new Work(this.#connections, this.caller, this.#delivery, there);
+    return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, there));
   }
 
   /** Write a platform row that must stay when the request is rolled back.  It is

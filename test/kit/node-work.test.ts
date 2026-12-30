@@ -626,6 +626,35 @@ describe("several databases", () => {
     ]);
   });
 
+  it("give a hand-written body a savepoint on either, which it may catch", async () => {
+    const log: string[] = [];
+    const answer = await withWork(two(log), ann, delivery(log), (work) =>
+      work.on("shop").transaction((work) =>
+        work.on("ledger").calling(async (work) => {
+          await work
+            .on("shop")
+            .inIdOrder([{ id: "a" }, { id: "b" }], async (work, { id }) => {
+              await sql(work, id);
+              if (id === "b") throw new Error("stale");
+            })
+            .catch(() => undefined);
+          return 7;
+        }),
+      ),
+    );
+    expect(answer).toBe(7);
+    expect(log).toEqual([
+      "shop 1:begin",
+      "ledger 1:begin",
+      "shop 2:begin",
+      "shop 2:a",
+      "shop 2:b",
+      "shop 2:rollback",
+      "ledger 1:commit",
+      "shop 1:commit",
+    ]);
+  });
+
   it("lead back to the transaction that is open", async () => {
     const log: string[] = [];
     await withWork(two(log), ann, delivery(log), (work) =>
