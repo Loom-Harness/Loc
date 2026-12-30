@@ -1,0 +1,44 @@
+{
+  "title": "the `create` of an event-sourced aggregate reads its caller: `currentTenant` and `currentUser` in the event it raises",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "the frozen backends refuse it with `loom.target-frozen-unsupported` (`call:createAction@eventLog`)",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "behavioural": {
+    "xfail": {
+      "mikroorm": {
+        "issue": "#4686",
+        "expect": "error",
+        "match": "loom\\.target-unsupported",
+        "reason": "`persistence: mikroorm` refuses a `tenantOwned` event-sourced aggregate at generate time"
+      }
+    }
+  },
+  "apiCaller": {
+    "//": "The registry only names the tenant; its reads are proved by the registry's own fixtures.",
+    "uncalled": {
+      "route:GET /api/orgs": "tenantRegistryRow",
+      "route:GET /api/orgs/{id}": "tenantRegistryRow"
+    }
+  },
+  "authzGate": {
+    "//": "The two harness identities share the tenant, so neither is refused by the floor, which its own fixtures prove.",
+    "create POST /api/entries": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/entries/{id}/events": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/entries": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/entries/{id}": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity"
+  }
+}

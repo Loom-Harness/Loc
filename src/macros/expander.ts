@@ -1559,6 +1559,78 @@ function mergeStatuses(api: object, incoming: unknown[]): void {
   }
 }
 
+/** The name a member declares.  A `test`'s name is its title, a string nothing
+ *  refers to: it declares nothing, so it overrides no synthesised member. */
+function nameOf(m: unknown): unknown {
+  return (m as { $type?: unknown }).$type === "TestBlock"
+    ? undefined
+    : (m as { name?: unknown }).name;
+}
+
+/** A handler is named like the record it takes (`command CancelOrder` +
+ *  `commandHandler CancelOrder`), so the two never override each other. */
+function isHandlerNode(m: unknown): boolean {
+  return /^(Command|Query)Handler$/.test((m as { $type?: string }).$type ?? "");
+}
+
+function isAreaNode(m: unknown): boolean {
+  return (m as { $type?: unknown }).$type === "Area";
+}
+
+/** Whether both declare one name in one scope, so `m` gives way to `existing`. */
+function sameNamedMember(existing: unknown, m: unknown): boolean {
+  const name = nameOf(m);
+  return (
+    typeof name === "string" &&
+    nameOf(existing) === name &&
+    isHandlerNode(existing) === isHandlerNode(m)
+  );
+}
+
+/** Whether both are the canonical (unnamed) `create`, or both the `destroy`.
+ *  It has no name to collide on, yet there is one per aggregate: an AUTHORED one
+ *  replaces a synthesised one.  Two synthesised ones both stay, so the validator
+ *  refuses the pair — dropping either silently could swap a gated member for an
+ *  ungated one. */
+function sameCanonicalMember(existing: unknown, m: unknown): boolean {
+  const kind = (x: unknown): unknown => {
+    const { $type, name } = x as { $type?: unknown; name?: unknown };
+    return ($type === "Create" || $type === "Destroy") && name === undefined ? $type : undefined;
+  };
+  return kind(m) !== undefined && kind(existing) === kind(m);
+}
+
+/** Where the unfold writes `incoming`, by the rule the splice follows: a member
+ *  the author's own source declares is left out, and what a macro adds to an
+ *  `area` the author opened goes into that area. */
+export function unfoldTargets(host: object, incoming: readonly unknown[]): Map<object, unknown[]> {
+  const out = new Map<object, unknown[]>();
+  const authored = ((host as { members?: AstNode[] }).members ?? []).filter(
+    (x) => x.$cstNode !== undefined && !originOf(x),
+  );
+  const kept: unknown[] = [];
+  for (const m of incoming) {
+    const opened = isAreaNode(m)
+      ? authored.find((x) => isAreaNode(x) && nameOf(x) === nameOf(m))
+      : undefined;
+    if (opened) {
+      const inner = (m as { members?: unknown[] }).members ?? [];
+      for (const [dest, nodes] of unfoldTargets(opened, inner))
+        out.set(dest, [...(out.get(dest) ?? []), ...nodes]);
+    } else if (
+      !authored.some(
+        (x) =>
+          (isFrameClause(m) && isFrameClause(x)) ||
+          sameNamedMember(x, m) ||
+          sameCanonicalMember(x, m),
+      )
+    )
+      kept.push(m);
+  }
+  if (kept.length > 0) out.set(host, kept);
+  return out;
+}
+
 /** Append `incoming` into `container[key]` (`members` or `routes`), honouring
  *  scope-local override-by-name and merging same-named child `area` blocks
  *  recursively.  Routes carry no `name`, so they always append. */
@@ -1575,24 +1647,6 @@ function mergeScopedMembers(
     list[at] = m;
   };
   const append = (m: unknown): void => put(m, list.length);
-  // A `test`'s name is its title, a string nothing refers to: it declares
-  // nothing, so it overrides no synthesised member.
-  const nameOf = (m: unknown): unknown =>
-    (m as { $type?: unknown }).$type === "TestBlock" ? undefined : (m as { name?: unknown }).name;
-  // A handler is named like the record it takes (`command CancelOrder` +
-  // `commandHandler CancelOrder`), so the two never override each other.
-  const isHandlerNode = (m: unknown): boolean =>
-    /^(Command|Query)Handler$/.test((m as { $type?: string }).$type ?? "");
-  const isAreaNode = (m: unknown): boolean => (m as { $type?: unknown }).$type === "Area";
-  // The canonical (unnamed) `create` / `destroy` has no name to collide on,
-  // yet there is one per aggregate: an AUTHORED one replaces a synthesised one.
-  // Two synthesised ones both stay, so the validator refuses the pair — dropping
-  // either silently could swap a gated member for an ungated one.
-  const canonicalKind = (m: unknown): unknown => {
-    const { $type, name } = m as { $type?: unknown; name?: unknown };
-    return ($type === "Create" || $type === "Destroy") && name === undefined ? $type : undefined;
-  };
-
   for (const m of incoming) {
     const name = nameOf(m);
     if (isAreaNode(m)) {
@@ -1612,16 +1666,10 @@ function mergeScopedMembers(
       const at = list.findIndex((x) => isFrameClause(x));
       if (at < 0) append(m);
       else if (originOf(list[at])) put(m, at);
-    } else if (
-      typeof name === "string" &&
-      list.some((x) => nameOf(x) === name && isHandlerNode(x) === isHandlerNode(m))
-    ) {
+    } else if (list.some((x) => sameNamedMember(x, m))) {
       // suppressed by an existing same-named member at this scope (an explicit
       // override-by-name, or a prior synthesised member) — drop it.
-    } else if (
-      canonicalKind(m) !== undefined &&
-      list.some((x) => canonicalKind(x) === canonicalKind(m) && !originOf(x as AstNode))
-    ) {
+    } else if (list.some((x) => sameCanonicalMember(x, m) && !originOf(x as AstNode))) {
       // replaced by the authored canonical member — drop it.
     } else {
       append(m);

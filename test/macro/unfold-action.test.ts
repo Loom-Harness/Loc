@@ -535,4 +535,53 @@ system S {
     expect(before.join("\n")).toContain("softDeleteOrder");
     expect(await routes(unfolded)).toEqual(before);
   });
+
+  // What the author declares replaces what the macro would write, so the
+  // unfolded text carries the author's member alone.
+  it("leaves out what the aggregate declares itself", async () => {
+    for (const [authored, once] of [
+      ["create(name: string) { lines += Line { qty: 1 } }", /\bcreate\(/g],
+      ["destroy { }", /\bdestroy\b/g],
+      ["operation update(name: string) { name := name }", /\boperation update\(/g],
+    ] as const) {
+      const source = system(
+        `aggregate Rel is optimisticallyConcurrent has crud {
+        name: string
+        contains lines: Line[]
+        ${authored}
+        entity Line { qty: int }
+      }`,
+      );
+      const before = await routes(source);
+      const unfolded = await unfold(source, "crud");
+      expect(unfolded).not.toContain("has crud");
+      expect(unfolded).toContain(authored);
+      expect(unfolded.match(once), authored).toHaveLength(1);
+      const { diagnostics } = await validate(unfolded);
+      expect(diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+      expect(await routes(unfolded)).toEqual(before);
+    }
+  });
+
+  it("writes a page the author replaced once, and the others into the author's area", async () => {
+    const source = `${system(
+      "aggregate Order is optimisticallyConcurrent has crud { code: string }",
+    ).replace(
+      "api A has",
+      `ui Web has pages(of: [A]) {
+    area Orders {
+      page List { route: "/orders" title: "Mine" body: Text { "mine" } }
+    }
+  }
+  api A has`,
+    )}
+language Domain { term Order { plural: Orders } }
+`;
+    const unfolded = await unfold(source, "pages(of");
+    expect(unfolded.match(/\barea Orders\b/g)).toHaveLength(1);
+    expect(unfolded.match(/\bpage List\b/g)).toHaveLength(1);
+    expect(unfolded).toMatch(/\bpage Detail\b/);
+    const { diagnostics } = await validate(unfolded);
+    expect(diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+  });
 });

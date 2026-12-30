@@ -60,7 +60,9 @@ resource partiesState {
 A concrete's inherited fields are merged into its `wireShape` by the enrichment
 pass: `id`, then the base fields (in declaration order), then the concrete's own
 fields. An own field shadows a like-named base field (no override semantics — the
-own declaration simply wins). Because the merge is backend-neutral, every backend
+own declaration simply wins). Under `sharedTable`, two subtypes may declare one
+field name: they share its column, so its type must be stored the same way in both, or
+`loom.column-name-collision` refuses it. Because the merge is backend-neutral, every backend
 DTO for `Customer` carries the same `name` / `email` / `creditLimit` shape.
 
 A `derived` getter on a base is inherited the same way, through the whole

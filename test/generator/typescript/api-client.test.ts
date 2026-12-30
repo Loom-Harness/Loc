@@ -83,7 +83,7 @@ describe("Hono typed in-system api client", () => {
     // Exactly the served field list — id + declared fields + version.
     expect(src).toMatch(/OrderResponse = z\.object\(\{[\s\S]*code: z\.string\(\)/);
     expect(src).toMatch(/OrderResponse = z\.object\(\{[\s\S]*rowVersion: z\.number\(\)\.int\(\)/);
-    expect(src).toContain("return OrderResponse.parse(await res.json());");
+    expect(src).toContain("return OrderResponse.parse(JSON.parse(res.text));");
   });
 
   it("sends EVERY body argument of a multi-arg operation", async () => {

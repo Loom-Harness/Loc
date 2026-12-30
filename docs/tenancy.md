@@ -407,6 +407,20 @@ If the cross-tenant read is deliberate, gate it behind an explicit
 platform-admin `requires` and keep it off tenant-facing APIs; the warning
 stays, as the standing record that this read crosses the boundary.
 
+## A row stays with its tenant
+
+The create stamps `tenant`, and nothing changes it afterwards: the rows below the
+row and the references to it carry the same tenant. An operation that assigns another
+one is refused, `loom.tenant-moved`:
+
+```ddd
+operation move(to: Org id) { tenant := to }   // error: loom.tenant-moved
+```
+
+To hand data to another tenant, a handler creates a new row there
+([`with tenant`](#the-with-statement)). The assignment in a `create` is refused too
+(`loom.create-param-overwritten`), since the stamp replaces it.
+
 ## Unique keys are per tenant
 
 A `unique (…)` on a `tenantOwned` aggregate is unique inside each tenant: its
