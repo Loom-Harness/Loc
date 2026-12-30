@@ -5,6 +5,7 @@
 import { destroyVersionCheck } from "../../ir/enrich/version-check.js";
 import { refusesAlways, savePreconditionTokenField } from "../../ir/plan/index.js";
 import type { AggregateIR, BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import { rootUpdate } from "./child-rows.js";
 import { inWork } from "./open-repository.js";
 import {
   deleteReadsWriter,
@@ -19,7 +20,13 @@ import {
   storedColumn,
   storedDocumentField,
 } from "./save-precondition-sql.js";
-import { allOf, drizzleStoredRow, rowLost, tenantOfDelete } from "./stored-row.js";
+import {
+  allOf,
+  drizzleRootUpdate,
+  drizzleStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 
 /** Where the root's scalars live: their own columns, or the `data` document. */
@@ -56,6 +63,11 @@ export function savePreconditionGuardedWrite(
     ...(guard ? [drizzlePrecondition(guard)] : []),
     ...(opts.kindPred ? [opts.kindPred] : []),
   ];
+  const update = drizzleRootUpdate(tableName, opts.updateSet, conjuncts, db);
+  const root =
+    shape === "columns"
+      ? rootUpdate(agg, ctx, `${i}  `, update)
+      : { lines: [`${i}  const updated = ${update.statement()};`], updated: "updated.length" };
   return [
     ...expectedLocalLine(agg, "aggregate", i),
     `${i}if (isNew) {`,
@@ -68,8 +80,8 @@ export function savePreconditionGuardedWrite(
     // (`renderRuntimeGrants`).
     `${i}  const existingRow = await ${db}.select({ id: ${t}.id }).from(${t}).where(${allOf(stored)})${refusesAlways(agg, "update") ? "" : `.for("update")`};`,
     rowLost(`${i}  `, "existingRow.length === 0", agg, ctx),
-    `${i}  const updated = await ${db}.update(${t}).set(${opts.updateSet}).where(${T.and}(${conjuncts.join(", ")})).returning({ id: ${t}.id });`,
-    `${i}  if (updated.length === 0) {`,
+    ...root.lines,
+    `${i}  if (${root.updated} === 0) {`,
     ...failureLines(
       agg,
       "update",

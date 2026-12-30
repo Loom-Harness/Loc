@@ -39,7 +39,7 @@ import {
 } from "./repository-guarded-write.js";
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
-import { rootProjection, saveMethod } from "./repository-save-builder.js";
+import { drizzleRowsBelow, rootProjection, saveMethod } from "./repository-save-builder.js";
 import { rowTenantOf } from "./row-tenant.js";
 import { allOf, drizzleDeleteLines, drizzleStoredRow, tenantOfDelete } from "./stored-row.js";
 import { DB, T, TT, TX } from "./ts-symbols.js";
@@ -184,7 +184,8 @@ export function buildRepositoryFile(
   // outside the class but render the same Drizzle operators, so they are part
   // of "what this file spells".
   const admissionHelper = refAdmissionHelper(agg, ctx, foreign);
-  const renderedBody = `${criterionFns.join("\n")}\n${admissionHelper.join("\n")}\n${bodyStr}`;
+  const rowsBelow = drizzleRowsBelow(agg, ctx);
+  const renderedBody = [...criterionFns, ...admissionHelper, ...rowsBelow, bodyStr].join("\n");
   const usesTx = renderedBody.includes(TX);
   return lines(
     ...repositoryHeader(agg),
@@ -198,6 +199,7 @@ export function buildRepositoryFile(
     criterionFns.length > 0 && "",
     // The refusal a reference-admission probe miss throws (ref-admission.ts).
     ...admissionHelper,
+    ...rowsBelow,
     bodyStr,
     "",
   );

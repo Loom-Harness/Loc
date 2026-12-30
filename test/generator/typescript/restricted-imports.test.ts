@@ -118,8 +118,12 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { keep, kept } from "../platform/work";',
+      line: 'import { keepLoaded, keepSaved, updateKept } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
+    },
+    "only `platform/kept-rows.ts` keeps rows": {
+      line: 'import { keep, kept } from "~/platform/work";',
+      admits: ["platform/kept-rows.ts"],
     },
     "only a gates module (`*.gates.ts`) says": {
       line: 'import { refusedTo } from "../platform/refused-params";',

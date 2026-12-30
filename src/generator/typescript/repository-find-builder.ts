@@ -53,8 +53,8 @@ import { drizzlePartRows, type PartPlace, placesBelow, rowOwner } from "./part-r
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
-  hydrateRootExpr,
   hydrateRootForFindAllExpr,
+  loadedRootLines,
   partValueCollectionMap,
   storedLocal,
   valueCollectionElementExpr,
@@ -103,7 +103,11 @@ export function readFilterPred(
 // Re-export the leaf modules' externally-consumed surface so the sibling
 // repository builders (and the queryable-subset-parity test) keep importing
 // from "./repository-find-builder.js" unchanged.
-export { hydrateConcreteFromSharedRow, hydrateRootExpr } from "./repository-find-hydrate.js";
+export {
+  hydrateConcreteFromSharedRow,
+  hydrateRootExpr,
+  loadedRootLines,
+} from "./repository-find-hydrate.js";
 export {
   contextFilterPredicate,
   lowerToDrizzle,
@@ -113,7 +117,9 @@ export {
   repoTableName,
 } from "./repository-find-predicate.js";
 
+import { keepsRowsBelow } from "./child-rows.js";
 import { domainClassType, renderModuleType } from "./render-module-expr.js";
+import { drizzleXmin } from "./stored-row.js";
 
 // ---------------------------------------------------------------------------
 // Reified criteria (Hono).  A `retrieval`/`find` whose `where` is exactly a
@@ -469,8 +475,12 @@ function txCallbackBody(
       `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${targetTypeName(assoc)}Id(r.id));`,
     ];
   });
+  const table = `${T.schema}.${tableName}`;
+  const columns = keepsRowsBelow(agg)
+    ? `{ ...${T.getTableColumns}(${table}), xmin: ${drizzleXmin(table)} }`
+    : "";
   return [
-    `      const rootRows = ${rootRowsOf(`tx.select().from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
+    `      const rootRows = ${rootRowsOf(`tx.select(${columns}).from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
@@ -482,7 +492,7 @@ function txCallbackBody(
     // Hydrate root.  Bind to a local so the load-success log line can
     // fire BEFORE returning — keeping the debug record adjacent to the
     // row read.
-    `      const loaded = ${hydrateRootExpr(agg, "root", ctx)};`,
+    ...loadedRootLines(agg, ctx, { indent: "      ", row: "root", work: "work" }),
     `      ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: true`)}`,
     `      return loaded;`,
   ];

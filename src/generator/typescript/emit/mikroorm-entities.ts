@@ -69,6 +69,7 @@ import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT, TENANT_COLUMN } from "../../../util/tenant-names.js";
 import { ref } from "../../_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../_imports/ts.js";
+import { keepsRowsBelow } from "../child-rows.js";
 import { type MikroScalar, mikroScalar } from "../codec-spelling.js";
 import { joinColumnName, joinTableConstName } from "../emit.js";
 import { authModule, NODE_MODULES } from "../layout.js";
@@ -152,6 +153,8 @@ interface MikroColumn {
    *  body as a template over `cols` — a value-object collection read off its
    *  child table. */
   formula?: string;
+  /** Read only where a query asks for it (`populate`). */
+  lazy?: boolean;
   /** A read-only column whose value is converted as it is read: the source of
    *  a `(v) => …` over the driver's value.  `mikroType` is then the column
    *  type. */
@@ -405,6 +408,18 @@ export function valueCollectionRowClassOf(vc: { tableConst: string }): string {
   return `${upperFirst(vc.tableConst)}Row`;
 }
 
+/** The version Postgres gives a root's row (`rootUpdate` in `child-rows.ts`), where a save
+ *  asks for it. */
+const XMIN: MikroColumn = {
+  prop: "xmin",
+  mikroType: "string",
+  tsType: "string",
+  nullable: false,
+  primary: false,
+  formula: "${cols}.xmin::text",
+  lazy: true,
+};
+
 /** The Row columns of an aggregate's root, `X id[]` lists left out.  `listOf` is
  *  where a list of value objects is read from: its child table, unless the row
  *  holds it. */
@@ -552,7 +567,7 @@ const classFieldLine = (c: MikroColumn): string =>
  *  than re-added at each duplicate call site. */
 function mikroPropertyLine(c: MikroColumn): string {
   if (c.formula !== undefined) {
-    return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""} },`;
+    return `    ${c.prop}: { type: "${c.mikroType}", formula: (cols) => \`${c.formula}\`${c.nullable ? ", nullable: true" : ""}${c.lazy ? ", lazy: true" : ""} },`;
   }
   if (c.jsonArray) {
     const write = `override convertToDatabaseValue(v: ${c.tsType} | null, platform: ${mikroCoreType("Platform")}): string | null { return v === null ? null : platform.marshallArray(v.map((x) => JSON.stringify(x))); }`;
@@ -1258,7 +1273,7 @@ export function renderMikroEntities(
         ? documentColumnsOf(agg)
         : embedded
           ? embeddedColumnsOf(agg, ctx)
-          : columnsOf(agg, ctx);
+          : [...columnsOf(agg, ctx), ...(keepsRowsBelow(agg) ? [XMIN] : [])];
     const cls = heldRowClassOf(agg, opts.holderOf?.(agg) ?? ctx);
     const schemaName = `${cls}Schema`;
     schemaNames.push(schemaName);
@@ -1291,7 +1306,7 @@ export function renderMikroEntities(
     const concreteCols = concretes.map((c) => ({
       agg: c,
       cls: rowClassOf(c.name),
-      cols: tphConcreteColumns(c, agg, taken, ctx),
+      cols: [...tphConcreteColumns(c, agg, taken, ctx), ...(keepsRowsBelow(c) ? [XMIN] : [])],
     }));
     // A TPH root's `discriminatorMap` names the concrete CLASSES, so every class
     // of the hierarchy is declared before the first schema is built.

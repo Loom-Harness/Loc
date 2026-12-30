@@ -42,7 +42,15 @@ import { FIND_ABSENT_DETAIL } from "../../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { RUNTIME_ROW_TENANT } from "../../../util/tenant-names.js";
 import { DOMAIN_NAMES } from "../../_symbols/plan.js";
-import { type ChildTable, type ChildTableWrites, childTableWrites } from "../child-rows.js";
+import {
+  type ChildTable,
+  type ChildTableWrites,
+  childTableWrites,
+  keepsRowsBelow,
+  keptDeclaration,
+  rootUpdate,
+  rowsBelowFunction,
+} from "../child-rows.js";
 import { joinColumnName } from "../emit.js";
 import { mikroInviteGuardLines } from "../invite-guard.js";
 import { insertAllMember, removeMethod, saveOpening, storedRowType } from "../marked-rows.js";
@@ -65,7 +73,7 @@ import {
 } from "../ref-admission.js";
 import { domainClassType, renderModuleType } from "../render-module-expr.js";
 import { deserializeField } from "../repository-document-builder.js";
-import { hydrateRootExpr } from "../repository-find-builder.js";
+import { hydrateRootExpr, loadedRootLines } from "../repository-find-builder.js";
 import { hydrateEntityExpr, storedLocal } from "../repository-find-hydrate.js";
 import { deletesByRowVersion } from "../repository-guarded-write.js";
 import { repositoryHeader } from "../repository-header.js";
@@ -83,7 +91,13 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "../saved-version.js";
-import { mikroDeleteLines, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import {
+  mikroDeleteLines,
+  mikroRootUpdate,
+  mikroStoredRow,
+  rowLost,
+  tenantOfDelete,
+} from "../stored-row.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow } from "../wire-policy-ts.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./audit-stamp.js";
@@ -723,6 +737,16 @@ export function renderMikroRepository(
     ? stampInsertCall(agg, insertProjection, workStamp())
     : insertProjection;
   const updateSet = audited ? stampUpdateCall(agg, updateData, workStamp()) : updateData;
+  const versionedRoot = rootUpdate(
+    agg,
+    ctx,
+    "      ",
+    mikroRootUpdate(
+      row,
+      `${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected`,
+      updateSet,
+    ),
+  );
   const versionedSaveLines = [
     `    const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
     // The save's statements are scoped by the row's id (and version) alone, so
@@ -737,8 +761,8 @@ export function renderMikroRepository(
     `      await em.insert(${row}, ${insertValues});`,
     savedVersionOnInsert("      "),
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")}, ${ROW_VERSION_FIELD}: expected }, ${updateSet}, { filters: false });`,
-    `      if (affected === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+    ...versionedRoot.lines,
+    `      if (${versionedRoot.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
     savedVersionOnUpdate("      "),
     `    }`,
   ];
@@ -768,12 +792,22 @@ export function renderMikroRepository(
     ...nonVersionEntriesAll,
     ...provEntries,
   ]);
+  const unversionedRoot = rootUpdate(
+    agg,
+    ctx,
+    "      ",
+    mikroRootUpdate(
+      row,
+      mikroStoredRow(agg, ctx, "aggregate"),
+      audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate,
+    ),
+  );
   const unversionedSaveLines = [
     `    if (isNew) {`,
     `      await em.insert(${row}, ${audited ? stampInsertCall(agg, saveProjection, workStamp()) : saveProjection});`,
     `    } else {`,
-    `      const affected = await em.nativeUpdate(${row}, { ${mikroStoredRow(agg, ctx, "aggregate")} }, ${audited ? stampUpdateCall(agg, unversionedUpdate, workStamp()) : unversionedUpdate}, { filters: false });`,
-    rowLost("      ", "affected === 0", agg, ctx),
+    ...unversionedRoot.lines,
+    rowLost("      ", `${unversionedRoot.updated} === 0`, agg, ctx),
     `    }`,
   ];
 
@@ -1018,6 +1052,7 @@ export function renderMikroRepository(
       // Reference admission first, so a refused reference writes nothing.
       ...(membership ? mikroInviteGuardLines(membership) : []),
       ...mikroRefAdmissionLines(agg, ctx, foreign),
+      ...keptDeclaration(agg, "    "),
       ...(guarded ? guardedSaveLines : versioned ? versionedSaveLines : unversionedSaveLines),
       ...childTableWrites(agg, ctx, mikroChildWrites(agg, ctx), "    "),
     ]),
@@ -1032,7 +1067,7 @@ export function renderMikroRepository(
     "",
     `  async findById(id: ${TT.Ids}.${agg.name}Id): Promise<${storedRowType(agg, ctx)} | null> {`,
     ...queryLines([
-      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string })`)};`,
+      `    const row = ${reads.one("em", `em.findOne(${row}, { id: id as string }${keepsRowsBelow(agg) ? `, { populate: ["xmin"] }` : ""})`)};`,
       `    if (row === null) {`,
       `      ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: false });`,
       `      return null;`,
@@ -1040,7 +1075,7 @@ export function renderMikroRepository(
       ...assocInlineLoadLines(agg, "em", "id as string", "    "),
       ...containInlineLoadLines(agg, ctx, "em", "id as string", "    "),
       ...valueCollRowDeclLines(agg, ctx, "row", "    "),
-      `    const loaded = ${hydrate("row")};`,
+      ...loadedRootLines(agg, ctx, { indent: "    ", row: "row", work: "this.#work" }),
       `    ${T.requestLog}().debug({ event: "aggregate_loaded", aggregate: "${agg.name}", id: id as string, found: true });`,
       `    return loaded;`,
     ]),
@@ -1078,6 +1113,7 @@ export function renderMikroRepository(
       "",
       // The refusal a reference-admission probe miss throws (ref-admission.ts).
       ...refAdmissionHelper(agg, ctx, foreign),
+      ...rowsBelowFunction(agg, ctx, mikroChildWrites(agg, ctx).partRow),
       body,
       "",
     ) + "\n"
