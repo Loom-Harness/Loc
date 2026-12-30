@@ -20,7 +20,7 @@ const system = (platform: string) => `
       context Orders has handlers {
         enum OrderStatus { Draft, Approved }
         policy CanApprove(cap: money): bool =
-          currentUser.permissions.contains(permissions.approve) && cap <= 10000
+          currentUser.permissions.contains(permissions.approve) and cap <= 10000
         policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
         aggregate Order {
           amount: money

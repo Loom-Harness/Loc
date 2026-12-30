@@ -23,7 +23,7 @@ system S {
           stock := stock + n
         }
         operation cap(m: int) {
-          precondition m >= 1 && m <= 5
+          precondition m >= 1 and m <= 5
           capped := m
         }
       }

@@ -32,7 +32,7 @@ system Boxes {
         contains things: Thing[]
         entity Thing { sku: string }
         operation put(sku: string) { things += Thing { sku: sku } }
-        operation drop(kind: string) { things := things.where(t => !t.sku.startsWith(kind)) }
+        operation drop(kind: string) { things := things.where(t => not t.sku.startsWith(kind)) }
       }
     }
   }

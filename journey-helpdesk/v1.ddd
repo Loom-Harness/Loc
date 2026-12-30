@@ -43,7 +43,7 @@ system Helpdesk {
 
         derived display: string = number + " " + subject
         derived commentCount: int = comments.count
-        derived isOpen: bool = status != Resolved && status != Closed
+        derived isOpen: bool = status != Resolved and status != Closed
 
         invariant subjectRequired: subject.length > 0
         invariant resolvedAt != null when status == Resolved
@@ -100,13 +100,13 @@ system Helpdesk {
         }
       }
 
-      criterion OpenFor(a: Agent id) of Ticket = assignee == a && status != Resolved && status != Closed
+      criterion OpenFor(a: Agent id) of Ticket = assignee == a and status != Resolved and status != Closed
       retrieval AgentQueue(a: Agent id) of Ticket {
         where OpenFor(a)
         sort: [priority desc, openedAt asc]
       }
       retrieval Unassigned of Ticket {
-        where assignee == null && status == Open
+        where assignee == null and status == Open
         sort: [openedAt asc]
       }
 

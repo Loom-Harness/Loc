@@ -36,7 +36,7 @@ system PublicRoutes {
       aggregate Member is tenantOwned, optimisticallyConcurrent { }
       aggregate Notice is attributed, optimisticallyConcurrent has crud {
         title: string
-        phone: string? mask unless !currentUser.permissions.contains(blind)
+        phone: string? mask unless not currentUser.permissions.contains(blind)
         operation flag() { emit NoticeFlagged { notice: this.id, title: this.title } }
       }
       event NoticeFlagged is tenantOwned { notice: Notice id  title: string }

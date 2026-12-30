@@ -43,9 +43,9 @@ describe("codemod-field-access", () => {
   });
 
   it("breaks a long rule of a model, and none of a string in a test", () => {
-    const line = `  name: string~immutable check longEnough: name.length >= 3 && name.length <= 250 && name != ""`;
+    const line = `  name: string~immutable check longEnough: name.length >= 3 and name.length <= 250 and name != ""`;
     expect(rewrite("a.ddd", old(line))).toBe(
-      `  immutable name: string\n    check longEnough: name.length >= 3 && name.length <= 250 && name != ""`,
+      `  immutable name: string\n    check longEnough: name.length >= 3 and name.length <= 250 and name != ""`,
     );
     expect(rewrite("a.test.ts", old(line))).not.toContain("\n");
   });

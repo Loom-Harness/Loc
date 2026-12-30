@@ -9,7 +9,7 @@ system Inv {
       weight: decimal
       email: string
       plain: string
-      invariant title.length >= 3 && title.length <= 40
+      invariant title.length >= 3 and title.length <= 40
       invariant priority >= 1
       invariant priority <= 5
       invariant code.length == 6

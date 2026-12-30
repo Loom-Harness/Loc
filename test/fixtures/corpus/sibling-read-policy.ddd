@@ -63,7 +63,7 @@ system SiblingReadPolicy {
         operation seal() { sealed := true }
       }
       policy {
-        allow local on Dossier as f where !f.sealed
+        allow local on Dossier as f where not f.sealed
         read Vault requires currentUser.role == manager
       }
     }

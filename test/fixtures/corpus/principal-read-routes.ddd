@@ -23,7 +23,7 @@ system PrincipalRoutes {
       }
       criterion OwnedBy(u: guid) of Job = owner == u
       criterion Mine of Job = owner == currentUser.id
-      criterion MineTitled of Job = Mine && title == "Boiler"
+      criterion MineTitled of Job = Mine and title == "Boiler"
       retrieval OpenMine() of Job {
         where this.owner == currentUser.id
       }

@@ -896,7 +896,7 @@ describe("react generator", () => {
             subdomain M {
               context Catalog has handlers {
                 aggregate Product is optimisticallyConcurrent, has crud {
-                  sku:  string check sku.length >= 1 && sku.length <= 32
+                  sku:  string check sku.length >= 1 and sku.length <= 32
                   derived display: string = sku
                   name: string check name.length <= 120
                 }

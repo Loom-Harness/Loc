@@ -19,7 +19,7 @@ const system = (body: string) => `
       context Orders has handlers {
         enum OrderStatus { Draft, Approved }
         policy CanApprove(cap: money): bool =
-          currentUser.permissions.contains(permissions.approve) && cap <= 10000
+          currentUser.permissions.contains(permissions.approve) and cap <= 10000
         policy IsManager(): bool { currentUser.permissions.contains(permissions.manage) }
         aggregate Order {
           amount: money
@@ -69,7 +69,7 @@ describe("named policy functions — lowering (inline at requires)", () => {
   });
 
   it("a policy-function reference composes under boolean operators", async () => {
-    const model = await buildLoomModel(system("requires IsManager() && CanApprove(amount)"));
+    const model = await buildLoomModel(system("requires IsManager() and CanApprove(amount)"));
     const json = JSON.stringify(orderOf(model));
     expect(json).toContain("sales.manage");
     expect(json).toContain("sales.approve");

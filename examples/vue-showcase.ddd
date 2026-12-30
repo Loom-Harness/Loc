@@ -57,7 +57,7 @@ system AcmeVue {
         context Products has handlers {
 
             aggregate Product is optimisticallyConcurrent, has crud {
-                sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") && sku.length <= 40
+                sku: string check skuMustBeUpToFortyUppercaseLettersDigitsOrDashes: sku.matches("^[A-Z0-9][A-Z0-9-]*$") and sku.length <= 40
                 price: Money
                 invariant skuIsRequired: sku.trim().length > 0
                 derived display: string = sku
@@ -200,7 +200,7 @@ system AcmeVue {
                 // <= M` becomes `z.string().min(3).max(32)` /
                 // `RuleFor(x => x.Username).Length(3, 32)`.
                 username: string
-                  check usernameMustBeThreeToThirtyTwoCharacters: username.length >= 3 && username.length <= 32
+                  check usernameMustBeThreeToThirtyTwoCharacters: username.length >= 3 and username.length <= 32
 
                 // `string.matches(literal)` — pattern is validated at
                 // codegen time.  Single-field detection produces
@@ -209,12 +209,12 @@ system AcmeVue {
                 // `Regex.IsMatch(...)`.
                 email: string
                   check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
-                     && email.length <= 120
+                     and email.length <= 120
 
                 // Numeric range — recognised as a `between` shape;
                 // emits `z.number().int().min(18).max(150)` /
                 // `RuleFor(x => x.Age).InclusiveBetween(18, 150)`.
-                age: int check customerMustBeAnAdultOfRealisticAge: age >= 18 && age <= 150
+                age: int check customerMustBeAnAdultOfRealisticAge: age >= 18 and age <= 150
 
                 // Cross-field rule still uses the regular `invariant`
                 // form.  Doesn't fit a single-field native chain so

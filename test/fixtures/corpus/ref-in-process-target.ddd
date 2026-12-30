@@ -23,7 +23,7 @@ system RefInProcessTarget {
       aggregate Acct is tenantOwned, optimisticallyConcurrent {
         name: string
         closed: bool = false
-        filter !this.closed
+        filter not this.closed
         create(name: string) { name := name }
         operation close() { closed := true }
       }
@@ -38,7 +38,7 @@ system RefInProcessTarget {
       aggregate Loc is tenantOwned, optimisticallyConcurrent {
         name: string
         closed: bool = false
-        filter !this.closed
+        filter not this.closed
         create(name: string) { name := name }
         operation close() { closed := true }
       }

@@ -91,7 +91,7 @@ describe("a predicate that picks a caller's rows", () => {
       {
         ctx: GRANT,
         policy:
-          "allow on P as p where exists Grant as g where g.row == p.id && g.tenant == p.tenant && g.grantee == currentUser.id",
+          "allow on P as p where exists Grant as g where g.row == p.id and g.tenant == p.tenant and g.grantee == currentUser.id",
       },
       "Grant.grantee",
     ],
@@ -118,7 +118,7 @@ describe("a predicate that picks a caller's rows", () => {
     ],
     [
       "a `where` that does",
-      { policy: "allow local on P as p where currentUser.role == hr && p.pay > 10" },
+      { policy: "allow local on P as p where currentUser.role == hr and p.pay > 10" },
     ],
   ])("%s is no such predicate", async (_, shape) => {
     expect(await findings(shape)).toEqual({ refused: [], exposed: 0 });

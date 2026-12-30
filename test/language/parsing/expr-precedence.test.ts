@@ -105,7 +105,7 @@ describe("expr-precedence: flat BinaryChain shape", () => {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool
-    derived label: bool = a && b && c
+    derived label: bool = a and b and c
   }
 }`;
     const expr = await rhsOf(src);
@@ -128,7 +128,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool
-    derived label: bool = a || b && c
+    derived label: bool = a or b and c
   }
 }`;
     const expr = await rhsOf(src);
@@ -143,7 +143,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: bool d: bool
-    derived label: bool = a && b || c && d
+    derived label: bool = a and b or c and d
   }
 }`;
     const expr = await rhsOf(src);
@@ -159,7 +159,7 @@ context X {
 context X {
   aggregate Foo {
     a: int b: int c: int d: int
-    derived label: bool = a == b && c == d
+    derived label: bool = a == b and c == d
   }
 }`;
     const expr = await rhsOf(src);
@@ -182,7 +182,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool
-    derived label: bool = !a && b
+    derived label: bool = not a and b
   }
 }`;
     const expr = await rhsOf(src);
@@ -212,7 +212,7 @@ context X {
 context X {
   aggregate Foo {
     a: bool b: bool c: int d: int
-    derived label: int = a || b ? c : d
+    derived label: int = a or b ? c : d
   }
 }`;
     const expr = await rhsOf(src);
