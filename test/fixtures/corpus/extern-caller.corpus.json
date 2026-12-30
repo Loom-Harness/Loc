@@ -10,7 +10,9 @@
     "uncalled": {
       "route:GET /api/orgs/{id}": "getById",
       "route:POST /api/orgs": "create",
-      "route:GET /api/orgs": "autoFindAll"
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/notices/{id}": "getById",
+      "route:POST /api/notices": "create"
     }
   },
   "behavioural": {

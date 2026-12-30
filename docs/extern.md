@@ -683,8 +683,10 @@ body rolls the transaction back.
 `ctx.emit` takes the events the same handler written in the model could raise: those of its
 own context, without the [shared ones](tenancy.md#tenant-less-bodies) under a tenancy.
 `_raiseEvent` takes those its aggregate could: the shared ones too where the aggregate is
-shared. `tsc` refuses any other, and on node one that a cast got past the types is refused as
-it is raised: the transaction rolls back and the request answers 500.
+shared. That is node's; a frozen backend types them all. `tsc` refuses any other event, and one
+that got past the types is refused as it is raised, or as the save takes the events off the
+aggregate: the transaction rolls back and the request answers 500. A save reads the events
+raised, not an overridden `pullEvents`.
 
 ```
 tell-handler-impl.ts: error TS2322: Type '"Announced"' is not assignable to type '"Told"'.

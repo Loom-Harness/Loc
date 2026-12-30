@@ -18,13 +18,18 @@ system ExternCaller {
       }
       event Announced { text: string }
       event Told is tenantOwned { text: string }
-      command Tell { text: string  own: bool }
+      command Tell { text: string  how: string }
       commandHandler Tell(cmd: Tell): string extern requires currentUser.id != "";
       aggregate Memo is tenantOwned {
         text: string
         create(text: string) { text := text }
-        operation tell(own: bool) extern { }
+        operation tell(how: string) extern { }
       }
+      // Holds a row for each shared event that was raised.
+      aggregate Notice { text: string  create(text: string) { text := text } }
+      command Post { text: string }
+      commandHandler Post(cmd: Post) { let n = Notice.create(text: cmd.text) }
+      workflow hear { on(e: Announced) { send Post { text: e.text } } }
     }
     context Post has handlers, multitenancy {
       aggregate Parcel {
@@ -104,19 +109,24 @@ system ExternCaller {
 
   test e2e "a hand-written body raises its tenant's event, and no shared one" against d {
     as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk", permissions: [] }
-    expect(PostApi.tell(text: "own", own: true)).toBe("own")
-    expect(PostApi.tell(text: "all", own: false)).toThrow(500)
+    expect(PostApi.tell(text: "own", how: "own")).toBe("own")
+    expect(PostApi.tell(text: "all", how: "shared")).toThrow(500)
+    // What the body does to its object after the raise is raised nowhere.
+    expect(PostApi.tell(text: "all", how: "changed")).toBe("all")
     let m = PostApi.createMemo(text: "kept")
-    PostApi.tellMemo(id: m.id, own: true)
+    PostApi.tellMemo(id: m.id, how: "own")
     expect(PostApi.getMemoById(id: m.id).text).toBe("told")
     let n = PostApi.createMemo(text: "kept")
-    expect(PostApi.tellMemo(id: n.id, own: false)).toThrow(500)
+    expect(PostApi.tellMemo(id: n.id, how: "shared")).toThrow(500)
+    expect(PostApi.tellMemo(id: n.id, how: "buffered")).toThrow(500)
     expect(PostApi.getMemoById(id: n.id).text).toBe("kept")
     expect(PostApi.listMemos().total).toBe(2)
+    expect(PostApi.listNotices().total).toBe(0)
   }
 }
 language Domain {
   term Memo { plural: Memos }
+  term Notice { plural: Notices }
   term Org { plural: Orgs }
   term Parcel { plural: Parcels }
 }

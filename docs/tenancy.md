@@ -2003,9 +2003,10 @@ shared event, a timer's tick included. Every other body is refused, and so is an
 inside a `with currentTenant` block, which works for one tenant
 (`loom.cross-tenant-event-raised`). A context that belongs to no tenancy, in a system with
 [several](#several-tenancies), has shared events only: a handler there calls an operation of a
-shared aggregate, which raises the event. A hand-written (`extern`) body follows the same rule:
-the events its handler or operation may not raise are left out of the type of `ctx.emit` and
-`_raiseEvent`, and one a cast got past is refused when it is raised, on node
+shared aggregate, which raises the event. On node a hand-written (`extern`) body follows the
+same rule: the events its handler or operation may not raise are left out of the type of
+`ctx.emit` and `_raiseEvent`, and one that got past the types is refused when it is raised or, at
+the latest, when the save takes it off the aggregate
 ([Externs](extern.md#extern-application-layer-handlers-commandhandler--queryhandler)). A timer fires with no tenant, so its tick is
 always shared (`loom.timer-event-tenant`). A ui may listen to a shared event: its
 channel is `delivery: broadcast`, so one message reaches every signed-in

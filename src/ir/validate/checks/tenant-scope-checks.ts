@@ -25,9 +25,9 @@ import { tenantLoopOverread, tenantLoopsIn, tenantLoopsOf } from "../../plan/ten
 import {
   emitsOf,
   isCrossTenantEvent,
-  sendIsTenantFree,
   type TenantlessBody,
   tenantlessBodies,
+  tenantWorkOfSend,
   workflowBodyReads,
 } from "../../plan/tenant-scope.js";
 import type { BoundedContextIR, SystemIR, WorkflowStmtIR } from "../../types/loom-ir.js";
@@ -153,14 +153,26 @@ function checkTenantlessBody(
           );
         return;
       case "send":
-        if (s.context === ctx.name && sendIsTenantFree(s.record, ctx, sys)) return;
-        work(
-          diagMessage("loom.tenantless-tenant-work#send", {
-            reactor: body.label,
-            event: body.event,
-            what: s.record,
-          }),
-        );
+        {
+          const does = s.context === ctx.name ? tenantWorkOfSend(s.record, ctx, sys) : {};
+          if (does?.handWritten !== undefined)
+            work(
+              diagMessage("loom.tenantless-tenant-work#send-extern", {
+                reactor: body.label,
+                event: body.event,
+                what: s.record,
+                operation: does.handWritten,
+              }),
+            );
+          else if (does)
+            work(
+              diagMessage("loom.tenantless-tenant-work#send", {
+                reactor: body.label,
+                event: body.event,
+                what: s.record,
+              }),
+            );
+        }
         return;
       // Emits and reads are judged below, from the body's lists of them.
       case "emit":

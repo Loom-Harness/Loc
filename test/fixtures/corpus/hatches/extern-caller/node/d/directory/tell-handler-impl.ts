@@ -3,10 +3,12 @@
 import type { TellCtx, TellRequest, TellResult } from "./tell-handler-contract";
 
 export async function tellImpl(request: TellRequest, ctx: TellCtx): Promise<TellResult> {
-  if (request.own) ctx.emit({ type: "Told", text: request.text });
-  else {
+  const told = { type: "Told" as const, text: request.text };
+  if (request.how === "shared") {
     // @ts-expect-error a handler raises no shared event
     ctx.emit({ type: "Announced", text: request.text });
-  }
+  } else ctx.emit(told);
+  // Past the check, the event raised is a copy.
+  if (request.how === "changed") Object.assign(told, { type: "Announced" });
   return request.text;
 }

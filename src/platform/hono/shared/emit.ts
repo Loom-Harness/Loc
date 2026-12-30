@@ -720,12 +720,22 @@ ${
 export class NotImplementedError extends Error {
   constructor(message: string) { super(message); this.name = "NotImplementedError"; }
 }
-/** \`event\`, if hand-written code of \`owner\` may raise it: its type lists the events that
- *  may be, and this refuses one a cast got past it. */
+/** A copy of \`event\`, if hand-written code of \`owner\` may raise it: its type lists the
+ *  events that may be, and this refuses one a cast got past it.  The code keeps the
+ *  original, so what it changes there afterwards is raised nowhere. */
 export function raisable<E extends { readonly type: string }>(owner: string, may: readonly E["type"][], event: E): E {
-  if (may.includes(event.type)) return event;
-  throw new Error(\`\${owner} raised '\${event.type}', which the model does not let it raise\`);
+  const raised = { ...event };
+  if (!may.includes(raised.type)) throw notRaisable(owner, raised.type);
+  return raised;
 }
+/** The \`events\` a save drained from an aggregate with hand-written code: whatever way one
+ *  got there, it is an event \`owner\` may raise, and stays the one it is. */
+export function drained<E extends { readonly type: string }>(owner: string, may: readonly string[], events: E[]): E[] {
+  for (const event of events) if (!may.includes(Object.freeze(event).type)) throw notRaisable(owner, event.type);
+  return events;
+}
+const notRaisable = (owner: string, type: string): Error =>
+  new Error(\`\${owner} raised '\${type}', which the model does not let it raise\`);
 `
     : ""
 }/** Wraps an exception thrown by a user-supplied extern handler.  The

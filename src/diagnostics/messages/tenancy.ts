@@ -149,6 +149,11 @@ export const messages = {
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
     `a tenant scope.  Send it inside \`with currentTenant = o.tenant { … }\`.`,
+  "loom.tenantless-tenant-work#send-extern": (
+    p: Record<"reactor" | "event" | "what" | "operation", unknown>,
+  ) =>
+    `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}'.  That calls the hand-written ` +
+    `operation '${p.operation}', which may raise a tenant's event: write it in the model, or call one that is.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +

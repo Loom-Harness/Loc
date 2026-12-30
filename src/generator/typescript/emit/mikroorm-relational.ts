@@ -112,7 +112,7 @@ import {
 import {
   deleteLines,
   mikroWorkMembers,
-  PENDING_EVENTS,
+  pendingEventsLine,
   queryLines,
   saveTransactionLines,
   WORK_USER,
@@ -1011,7 +1011,7 @@ export function renderMikroRepository(
       guarded ? expectedParam(agg) : versioned ? ", expectedVersion?: number" : "",
     ),
     ...attach,
-    PENDING_EVENTS,
+    pendingEventsLine(agg),
     versioned && savedVersionDecl("    "),
     ...refPortLines(agg, ctx, foreign, "mikroorm"),
     ...saveTransactionLines(agg, [

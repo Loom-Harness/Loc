@@ -127,19 +127,29 @@ describe("loom.cross-tenant-event-raised", () => {
     ]);
   });
 
-  it("counts a hand-written operation as tenant work of a sent command", async () => {
-    const send = (body: string) =>
-      raised(
+  it("counts the call of a hand-written operation as tenant work of a sent command", async () => {
+    const send = async (body: string, shared: string) => {
+      const source = model(
         `event Later { n: Notice id }
          command Post { n: Notice id }
-         commandHandler Post(c: Post) { let n = Notice.get(c.n)  n.post() }
-         workflow onLater { on(e: Later) { send Post { n: e.n } } }`,
+         commandHandler Post(c: Post) { let n = Notice.get(c.n)  ${body} }
+         command Relay { n: Notice id }
+         commandHandler Relay(c: Relay) { send Post { n: c.n } }
+         workflow onLater { on(e: Later) { send Relay { n: e.n } } }`,
         "",
-        `operation post() ${body}`,
+        shared,
       );
-    expect(await send("extern { }")).toEqual([
-      expect.stringMatching(/^loom\.tenantless-tenant-work Directory\/onLater: /),
-    ]);
+      const parsed = await parseString(source);
+      expect(parsed.errors).toEqual([]);
+      return validateLoomModel(enrichLoomModel(lowerModel(parsed.model)))
+        .filter((d) => d.code === "loom.tenantless-tenant-work")
+        .map((d) => /operation '([^']+)'/.exec(d.message)?.[1]);
+    };
+    const both = 'operation boo() extern { }  operation poke() { text := "x" }';
+    expect(await send("n.boo()", both)).toEqual(["Notice.boo"]);
+    expect(await send("n.poke()", both)).toEqual([]);
+    const inner = "private operation boo() extern { }  operation poke() { boo() }";
+    expect(await send("n.poke()", inner)).toEqual(["Notice.boo"]);
   });
 
   it("finds an emit into another tenant inside a lambda", async () => {

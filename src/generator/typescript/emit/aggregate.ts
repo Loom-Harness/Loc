@@ -77,7 +77,7 @@ import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
-import { raisableCall, raisableType } from "../raisable.js";
+import { drainLines, raisableCall, raisableType } from "../raisable.js";
 import {
   CALL_PART,
   holdsDates,
@@ -334,6 +334,7 @@ export function renderAggregate(
           "heldPart",
           "partOf",
           "raisable",
+          "drained",
         ],
       }),
       tsImportSlot(NODE_MODULES.provenance),
@@ -1616,6 +1617,7 @@ function renderEntity(
         "    return pendingEvents;",
         "  }",
         "",
+        ...(isExternRoot ? drainLines(`${ctx.name}.${e.name}`, className, raisable) : []),
       ]
     : [];
 

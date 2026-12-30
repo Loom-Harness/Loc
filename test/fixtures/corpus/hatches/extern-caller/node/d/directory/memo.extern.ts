@@ -3,12 +3,19 @@
 import { MemoBase } from "./memo.base";
 
 export class Memo extends MemoBase {
-  protected override tellExtern(own: boolean): void {
+  protected override tellExtern(how: string): void {
     this._text = "told";
-    if (own) this._raiseEvent({ type: "Told", text: this._text });
-    else {
+    if (how === "shared") {
       // @ts-expect-error an operation of a tenant's aggregate raises no shared event
       this._raiseEvent({ type: "Announced", text: this._text });
-    }
+    } else if (how === "buffered") {
+      // `private` admits this spelling; the save checks what it takes off the aggregate.
+      this["_events"].push({ type: "Announced", text: this._text });
+    } else this._raiseEvent({ type: "Told", text: this._text });
+  }
+
+  // The save reads the events raised, not this.
+  override pullEvents() {
+    return [...super.pullEvents(), { type: "Announced" as const, text: this._text }];
   }
 }

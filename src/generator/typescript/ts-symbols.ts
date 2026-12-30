@@ -242,6 +242,7 @@ const TS_SYM = {
   heldPart: tsNamed(NODE_MODULES.errors, "heldPart"),
   partOf: tsNamed(NODE_MODULES.errors, "partOf"),
   raisable: tsNamed(NODE_MODULES.errors, "raisable"),
+  drained: tsNamed(NODE_MODULES.errors, "drained"),
   InvariantError: tsNamed(NODE_MODULES.errors, "InvariantError"),
   storedMoney: tsNamed(NODE_MODULES.storedNumbers, "storedMoney"),
   storedExact: tsNamed(NODE_MODULES.storedNumbers, "storedExact"),
