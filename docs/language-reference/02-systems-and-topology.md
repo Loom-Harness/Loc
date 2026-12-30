@@ -167,7 +167,7 @@ deployable api { platform: node  contexts: [Billing, Sales]  … }
 
 - **A union's tag is the declared name.** `Billing.Total or string` answers `{ "type": "Total", … }` whatever the type is called in the code, and an event-sourced stream stores `Placed`. A union that would hold two members of one declared name is refused, naming both (`loom.union-duplicate-variant`).
 - **The prefixed name must be free.** Where `SalesKind` is declared too, the model is refused (`loom.foreign-name-clash`).
-- **An aggregate, workflow, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
+- **An aggregate, workflow, projection, handler, domain service or payload record keeps its bare name**, so two hosted ones of one name stay refused (`loom.hosted-type-name-collision`).
 - **Only node and React tell them apart.** A frozen target refuses the model (`loom.target-frozen-unsupported`).
 
 **A durable event is always stored as `<Context>.<Event>`**, with or without a second one of its name: that is the `type` of its outbox row and of its dead letter, and a listener's `destination` and its claim name the event the same way (`Sales/fold/Deals.Sales.Placed`). So no stored row changes its meaning when a context, an event or a listener is added or removed, and two versions of the app may run side by side during a deploy.
