@@ -145,14 +145,14 @@
     {
       "seq": 11,
       "method": "GET",
-      "path": "/api/seens",
+      "path": "/api/seens?dir=asc&sort=origin",
       "status": 200,
       "body": {
         "items": [
           {
             "id": "<volatile:key>",
             "n": 1,
-            "origin": "start",
+            "origin": "first",
             "rowVersion": 1
           },
           {
@@ -164,7 +164,7 @@
           {
             "id": "<volatile:key>",
             "n": 1,
-            "origin": "first",
+            "origin": "start",
             "rowVersion": 1
           }
         ],
