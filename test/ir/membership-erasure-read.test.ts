@@ -25,7 +25,7 @@ system Mem {
   api MemApi has routes(of: Core)
   storage primary { type: postgres }
   resource state { for: People, kind: state, use: primary }
-  deployable d { platform: node  contexts: [People]  dataSources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
+  deployable d { platform: node  contexts: [People]  resources: [state]  serves: MemApi  port: 4000  auth: required  tenant: user.tenantId }
 }
 language Domain { term Org { plural: Orgs }  term Member { plural: Members }  term MemberErasure { plural: MemberErasures } }`;
 

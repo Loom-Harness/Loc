@@ -22,7 +22,7 @@ system Roster {
   resource squadLog { for: Squads, kind: eventLog, use: pg }
   resource playerState { for: Squads, kind: state, use: pg }
   api CoreApi has routes(of: Core)
-  deployable api { platform: node { persistence: mikroorm }, contexts: [Squads], dataSources: [squadLog, playerState], port: 4000 
+  deployable api { platform: node { persistence: mikroorm }, contexts: [Squads], resources: [squadLog, playerState], port: 4000 
     serves: CoreApi
 }
 }

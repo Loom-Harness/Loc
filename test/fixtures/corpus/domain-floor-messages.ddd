@@ -69,7 +69,7 @@ system DomainFloorMessages {
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts]
-    dataSources: [accountsState]
+    resources: [accountsState]
     serves: BankingApi
     port: 4000
   }

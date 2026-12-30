@@ -92,7 +92,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg, shape: { Doc: document }, inheritanceUsing: { Base: sharedTable } }
-  deployable d { platform: node  contexts: [C]  dataSources: [st]  serves: none  port: 4000 }
+  deployable d { platform: node  contexts: [C]  resources: [st]  serves: none  port: 4000 }
 }
 language Domain { term Doc { plural: Docs }  term Base { plural: Bases }  term One { plural: Ones }  term Uno { plural: Unos } }
 ${block}`;

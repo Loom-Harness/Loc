@@ -145,7 +145,7 @@ const SRC = `
    resource bankingState { for: Banking, kind: state, use: primary }
    deployable api { platform: node
      contexts: [Banking]
-     dataSources: [bankingState]
+     resources: [bankingState]
      port: 3000 serves: BankingApi
    }
   }

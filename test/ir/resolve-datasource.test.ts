@@ -37,7 +37,7 @@ system Sys {
   deployable api {
     platform: dotnet
     contexts: [Orders, Billing]
-    dataSources: [ordersState, ordersEventLog, receiptsState]
+    resources: [ordersState, ordersEventLog, receiptsState]
     port: 5000
     serves: none
 }
@@ -152,7 +152,7 @@ system Sys {
   storage primary { type: postgres }
   resource oh { for: OrderHistory, kind: state, use: primary }
   deployable api {
-    platform: dotnet, contexts: [OrderHistory], dataSources: [oh], port: 5000, serves: none
+    platform: dotnet, contexts: [OrderHistory], resources: [oh], port: 5000, serves: none
 }
 }`;
     const loom = enrichLoomModel(lowerModel(await parseValid(camelSrc)));
@@ -193,7 +193,7 @@ system Sys {
     for: C, kind: state, use: pg, isolationLevel: readCommitted
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+    platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
@@ -214,7 +214,7 @@ system Sys {
     for: C, kind: state, use: pg, isolationLevel: repeatableRead
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+    platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
@@ -233,7 +233,7 @@ system Sys {
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+    platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
@@ -257,7 +257,7 @@ system Sys {
     for: C, kind: eventLog, use: pg
   }
   deployable api {
-    platform: dotnet, contexts: [C], dataSources: [cState, cLog], port: 5000, serves: none
+    platform: dotnet, contexts: [C], resources: [cState, cLog], port: 5000, serves: none
 }
 }`);
     const wf = ctx.workflows[0]!;
@@ -291,7 +291,7 @@ system Sys {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+  deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const a = agg(ctx, "A");
@@ -304,7 +304,7 @@ system Sys {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: document } }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+  deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const a = agg(ctx, "A");
@@ -330,7 +330,7 @@ system Sys {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: relational } }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+  deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const a = agg(ctx, "A");
@@ -343,7 +343,7 @@ system Sys {
   subdomain M { context C has handlers { aggregate A is optimisticallyConcurrent { x: int }  aggregate B is optimisticallyConcurrent { y: int } } }
   storage pg { type: postgres }
   resource cState { for: C, kind: state, use: pg, shape: { A: document } }
-  deployable api { platform: dotnet, contexts: [C], dataSources: [cState], port: 5000, serves: none
+  deployable api { platform: dotnet, contexts: [C], resources: [cState], port: 5000, serves: none
 }
 }`);
     const b = agg(ctx, "B");

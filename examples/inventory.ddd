@@ -45,7 +45,7 @@ system Inventory {
   storage db { type: postgres }
   resource inventoryState { for: Inventory, kind: state, use: db, index: [Warehouse.code] }
   api InventoryApi has routes(of: Inventory)
-  deployable inventory { platform: node, contexts: [Inventory], dataSources: [inventoryState], serves: InventoryApi }
+  deployable inventory { platform: node, contexts: [Inventory], resources: [inventoryState], serves: InventoryApi }
 }
 
 language Domain {

@@ -26,7 +26,7 @@ system O {
   api A has routes(of: S) { route POST "/touch/{rid}" send C.Touch }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg${shape ? `, shape: { Req: ${shape} }` : ""} }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 4000 }
 }
 `;
 

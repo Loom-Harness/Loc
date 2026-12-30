@@ -30,7 +30,7 @@ system S {
   deployable d {
     platform: ${o.platform ?? "node"}
     contexts: [${o.two ? "Other, " : ""}C]
-    dataSources: [${o.two ? "o, " : ""}s]
+    resources: [${o.two ? "o, " : ""}s]
     port: 3000
     serves: A
     auth: required

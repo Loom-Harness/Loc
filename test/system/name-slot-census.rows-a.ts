@@ -15,7 +15,7 @@ const deployed = (members = "", ctx = "", deployableClauses = ""): string =>
   sys(
     `  storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: ${/\bapi (\w+)/.exec(members)?.[1] ?? "none"} port: 3000 ${deployableClauses} }
+  deployable api { platform: node contexts: [C] resources: [st] serves: ${/\bapi (\w+)/.exec(members)?.[1] ?? "none"} port: 3000 ${deployableClauses} }
 ${members}`,
     ctx,
   );

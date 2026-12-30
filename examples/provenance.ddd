@@ -59,7 +59,7 @@ system OrderingSystem {
   deployable api {
     platform: node
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     port: 3000
     serves: OrderingApi
   }

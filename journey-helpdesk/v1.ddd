@@ -124,7 +124,7 @@ system Helpdesk {
   deployable api {
     platform: node,
     contexts: [Ticketing],
-    dataSources: [deskState],
+    resources: [deskState],
     port: 3000
     serves: SupportApi
   }

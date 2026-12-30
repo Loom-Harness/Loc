@@ -63,7 +63,7 @@ ${Object.keys(HANDLERS)
   deployable d {
     platform: __PLATFORM__
     contexts: [Sales]
-    dataSources: [st]
+    resources: [st]
     serves: LateApi
     port: 4000
   }

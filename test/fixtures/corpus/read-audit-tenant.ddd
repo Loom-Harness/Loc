@@ -96,7 +96,7 @@ system ReadAuditTenant {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: ShopApi
     port: 4000
     auth: required

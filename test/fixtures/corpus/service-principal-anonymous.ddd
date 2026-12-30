@@ -92,7 +92,7 @@ system ServicePrincipalAnonymous {
   deployable d {
     platform: __PLATFORM__
     contexts: [Desk, Front]
-    dataSources: [deskState, frontState]
+    resources: [deskState, frontState]
     serves: [DeskApi, FrontApi]
     port: 4000
     auth: required

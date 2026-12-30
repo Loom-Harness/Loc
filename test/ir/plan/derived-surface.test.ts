@@ -30,8 +30,8 @@ system Shop {
   storage pg { type: postgres }
   resource orderState { for: Ordering, kind: state, use: pg }
   resource shipState { for: Shipping, kind: state, use: pg }
-  deployable both { platform: dotnet, contexts: [Ordering, Shipping], dataSources: [orderState, shipState], serves: SalesApi }
-  deployable neither { platform: dotnet, contexts: [Ordering], dataSources: [orderState], serves: none
+  deployable both { platform: dotnet, contexts: [Ordering, Shipping], resources: [orderState, shipState], serves: SalesApi }
+  deployable neither { platform: dotnet, contexts: [Ordering], resources: [orderState], serves: none
 }
 }
 `;

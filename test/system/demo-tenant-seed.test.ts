@@ -34,7 +34,7 @@ system Billing {
     platform: ${platformSource(platform)}
     contexts: [Invoicing]
     serves: MoneyApi
-    dataSources: [invState]
+    resources: [invState]
     port: 4000
     auth: required
     tenant: user.orgId
@@ -146,7 +146,7 @@ system Desk {
   deployable d {
     platform: ${platformSource("node")}
     contexts: [People]
-    dataSources: [state]
+    resources: [state]
     serves: PeopleApi
     port: 4000
     auth: required

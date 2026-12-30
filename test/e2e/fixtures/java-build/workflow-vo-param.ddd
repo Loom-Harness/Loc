@@ -35,7 +35,7 @@ system WalletSys {
   deployable walletApi {
     platform: java
     contexts: [Wallet]
-    dataSources: [walletState]
+    resources: [walletState]
     serves: WalletApi
     port: 8080
   }

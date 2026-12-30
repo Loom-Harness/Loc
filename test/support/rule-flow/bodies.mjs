@@ -319,7 +319,7 @@ export function modelOf(groups, rules = false) {
       tot: int
       pay: int mask unless ${HR}
       pay2: int mask unless ${HR}
-      cap0: int internal = 0
+      internal cap0: int = 0
       opt: int?
       am: Am
       contains lines: Line[]
@@ -362,7 +362,7 @@ ${groups.map((g) => `//#${g.i}\n${g.text}`).join("\n")}
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
   deployable d {
-    platform: node  contexts: [C]  dataSources: [st]  serves: A  port: 4000  auth: required
+    platform: node  contexts: [C]  resources: [st]  serves: A  port: 4000  auth: required
   }
   test e2e "seed" against d {
     as { id: "00000000-0000-0000-0000-000000000001", role: "hr" }

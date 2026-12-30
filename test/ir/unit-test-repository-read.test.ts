@@ -19,7 +19,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] port: 8080 }
+  deployable d { platform: node contexts: [C] resources: [st] port: 8080 }
 }`;
 
 const ID = `"00000000-0000-0000-0000-000000000001"`;

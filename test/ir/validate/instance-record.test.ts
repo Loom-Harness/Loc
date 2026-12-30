@@ -25,7 +25,7 @@ const refused = async (fields: string, platform = "node", observe = "") => {
   api Api { route GET "/ships/{k}" send C.One }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: Api, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: Api, port: 3000, auth: required }
 }
 language Domain { term Order { plural: Orders }  term Ship { plural: Ships }  term Seen { plural: Seens } }`);
   expect(errors).toEqual([]);

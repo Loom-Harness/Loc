@@ -35,7 +35,7 @@ ${opts.ctxTest ?? ""}
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
 ${opts.e2e ?? ""}
 }
 language Domain { term Org { plural: Orgs } term Note { plural: Notes } }

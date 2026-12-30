@@ -47,7 +47,7 @@ system EnvelopeSender {
   deployable d {
     platform: node
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState]
+    resources: [directoryState, salesState]
     channels: [lifecycleBus]
     serves: CoreApi
     port: 4000

@@ -32,7 +32,7 @@ system EsDurableOutbox {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Accounts]
-    dataSources: [accountsLog]
+    resources: [accountsLog]
     serves: LedgerApi
     port: 4000
   }

@@ -55,14 +55,14 @@ system Cover {
   deployable policies {
     platform: python
     contexts: [Policies]
-    dataSources: [polState]
+    resources: [polState]
     serves: PoliciesApi
     port: 4000
   }
   deployable desk {
     platform: python
     contexts: [Claims]
-    dataSources: [clmState]
+    resources: [clmState]
     serves: ClaimsApi
     port: 4001
   }

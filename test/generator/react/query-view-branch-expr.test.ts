@@ -29,7 +29,7 @@ async function pageFor(body: string): Promise<string> {
       }
       storage loomDb { type: postgres }
       resource st { for: C, kind: state, use: loomDb }
-      deployable api { platform: node, contexts: [C], dataSources: [st], serves: Api, port: 3000 }
+      deployable api { platform: node, contexts: [C], resources: [st], serves: Api, port: 3000 }
       deployable web { platform: web, design: shadcn, targets: api, ui: Web, port: 3001 }
     }
   `),

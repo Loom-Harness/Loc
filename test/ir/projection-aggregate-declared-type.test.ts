@@ -43,7 +43,7 @@ ${projection}
   api SalesApi has routes(of: Sales)
   storage pg { type: postgres }
   resource oState { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [oState] serves: SalesApi port: 8080 }
+  deployable api { platform: node contexts: [Orders] resources: [oState] serves: SalesApi port: 8080 }
 }`;
 
 /** Phase ⑦ diagnostics for one projection body. */

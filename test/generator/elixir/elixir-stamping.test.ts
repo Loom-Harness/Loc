@@ -32,7 +32,7 @@ const NON_PRINCIPAL = `system ST {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081 }
+  deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], resources: [st], serves: A, port: 8081 }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -50,7 +50,7 @@ const PRINCIPAL = `system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [st], serves: A, port: 8081, auth: required }
+  deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], resources: [st], serves: A, port: 8081, auth: required }
 }
 language Domain { term Order { plural: Orders } }
 `;
@@ -120,7 +120,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       subdomain D { context Ledger has handlers {
         stamp onCreate { tenantId := currentUser.tenantId }
         aggregate Account is optimisticallyConcurrent {
-          tenantId: string internal
+          internal tenantId: string
           balance: int
           filter this.tenantId == currentUser.tenantId
         }
@@ -128,7 +128,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
       api A has routes(of: D)
       storage primary { type: postgres }
       resource st { for: Ledger, kind: state, use: primary }
-      deployable api1 { platform: elixir design: coreComponents, contexts: [Ledger], dataSources: [st], serves: A, port: 8081, auth: required }
+      deployable api1 { platform: elixir design: coreComponents, contexts: [Ledger], resources: [st], serves: A, port: 8081, auth: required }
     }
 language Domain { term Account { plural: Accounts } }
 `;
@@ -170,7 +170,7 @@ language Domain { term Account { plural: Accounts } }
       api A has routes(of: D)
       storage primary { type: postgres }
       resource el { for: Shop, kind: eventLog, use: primary }
-      deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [el], serves: A, port: 8081 }
+      deployable api1 { platform: elixir design: coreComponents, contexts: [Shop], resources: [el], serves: A, port: 8081 }
     }
 language Domain { term Order { plural: Orders } }
 `;

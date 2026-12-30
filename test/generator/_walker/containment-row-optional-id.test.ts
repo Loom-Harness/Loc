@@ -56,7 +56,7 @@ const containmentSystem = (frontend: string): string =>
     storage primary { type: postgres }
     resource workState { for: Work, kind: state, use: primary }
     deployable api {
-      platform: node, contexts: [Work], dataSources: [workState],
+      platform: node, contexts: [Work], resources: [workState],
       serves: OpsApi, port: 4300
     }
     deployable web { platform: ${isFeliz(frontend) ? "feliz" : "web"}${designClauseFor(frontend)}, targets: api, hosts: Web }

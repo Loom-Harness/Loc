@@ -23,7 +23,7 @@ const system = (design: string, scaffold: string, bind: string) => `
         body: Heading { "Reports" }
       }
     }
-    deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+    deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 3000 }
     deployable web {
       platform: web
       design: ${design}

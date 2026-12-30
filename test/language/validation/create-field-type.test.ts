@@ -21,14 +21,14 @@ system Demo {
         qty: int
         price: money
         status: Status
-        createdAt: datetime managed
+        managed createdAt: datetime
         ${body}
       }
     }
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000  serves: none }
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000  serves: none }
 }`;
 
 async function codes(body: string): Promise<string[]> {
@@ -102,7 +102,7 @@ system Demo {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
 }
 }`,
       { validate: true },

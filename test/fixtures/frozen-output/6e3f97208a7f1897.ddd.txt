@@ -39,7 +39,7 @@ system VoParamInvariant {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Lots]
-    dataSources: [lotState]
+    resources: [lotState]
     serves: ShopApi
     port: 4000
   }

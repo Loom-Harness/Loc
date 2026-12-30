@@ -60,7 +60,7 @@ ${systemTail}
   deployable d {
     platform: ${platformSource(platformClause)}
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
 ${depTail}
     serves: A
     port: 3000

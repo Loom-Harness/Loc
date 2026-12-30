@@ -28,7 +28,7 @@ system Broker {
   deployable api {
     platform: java
     contexts: [Orders]
-    dataSources: [ordersState, salesJobs]
+    resources: [ordersState, salesJobs]
     channels: [ratesBus]
     port: 5002
   serves: none

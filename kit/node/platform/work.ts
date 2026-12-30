@@ -322,7 +322,7 @@ class Work<out Caller> extends Handed<Caller> {
    *  after a rollback.
    *
    *  A nested one cannot change the isolation level, so one that names another is
-   *  refused.  `unlessOpen` is the level of a data source: every command handler on
+   *  refused.  `unlessOpen` is the level of a resource: every command handler on
    *  that source runs at it when it opens the transaction itself.  Sent from a body
    *  whose transaction is open at another level, the handler joins that one, as a
    *  handler on a source without a level does.

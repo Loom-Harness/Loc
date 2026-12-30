@@ -1,8 +1,7 @@
 // What an entry discloses is decided once, in `src/ir/plan/disclosures.ts`.
 //
-//   one source   no other module derives whose data a field is, or which fields
-//                an answer discloses.  A second derivation would record other
-//                people's names than the checks admitted.
+//   one source   no other module derives which fields an answer discloses.  A
+//                second derivation would record others than the checks admitted.
 //   agreement    the fact and the mask points of change C answer the same
 //                question about different properties: which hidden fields an
 //                answer carries.  With every masked field of the corpus tagged,
@@ -51,22 +50,6 @@ const code = (file: string): string =>
 /** What only the fact may do, and who else may name it. */
 const ONLY_HERE: readonly { what: RegExp; allowed: readonly string[] }[] = [
   {
-    // Read off the field: lowering writes it, the fact and its check read it.
-    what: /\bsubjectField\b/,
-    allowed: [
-      "src/ir/contract/frontend-contract.ts",
-      "src/ir/lower/lower-members.ts",
-      "src/ir/plan/disclosures.ts",
-      "src/ir/types/members.ts",
-      "src/ir/validate/checks/read-observe-checks.ts",
-    ],
-  },
-  {
-    // An emitter asks for an entry's disclosures; the subject comes with them.
-    what: /\bdataSubject\b/,
-    allowed: ["src/ir/plan/disclosures.ts", "src/ir/validate/checks/read-observe-checks.ts"],
-  },
-  {
     // The join points of an entry are asked through `firesReads`.
     what: /ENTRY_KINDS\[[^\]]+\]\.reads\b|\{\s*reads\s*\}\s*=\s*ENTRY_KINDS/,
     allowed: ["src/ir/plan/disclosures.ts"],
@@ -103,7 +86,7 @@ const redacted = (plan: WireMaskPlan | undefined, path = ""): string[] =>
     : [];
 
 describe("disclosure census", () => {
-  it("one module says what is disclosed, and whose it is", () => {
+  it("one module says what is disclosed", () => {
     const files = sources("src")
       .filter((f) => !f.startsWith("src/language/generated/"))
       .map((f) => [relative(ROOT, join(ROOT, f)), code(f)] as [string, string]);
@@ -116,11 +99,7 @@ describe("disclosure census", () => {
   });
 
   it("bites on each", () => {
-    const seeded = [
-      "const s = f.subjectField;",
-      "dataSubject(f, agg)",
-      'if (ENTRY_KINDS[k].reads === "none") return;',
-    ];
+    const seeded = ['if (ENTRY_KINDS[k].reads === "none") return;'];
     seeded.forEach((text, i) => {
       const { what, allowed } = ONLY_HERE[i]!;
       expect(offenders(what, allowed, [["src/generator/x.ts", text]]), text).toHaveLength(1);

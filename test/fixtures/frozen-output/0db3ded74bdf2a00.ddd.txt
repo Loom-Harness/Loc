@@ -19,7 +19,7 @@ system EmbOpt {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Shop]
-    dataSources: [shopState]
+    resources: [shopState]
     serves: ShopApi
     port: 4000
   }

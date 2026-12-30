@@ -66,7 +66,7 @@ system RelayGate {
   deployable backend {
     platform: node
     contexts: ${backendContexts}
-    dataSources: [ordersSt, reportsSt]${backendChannels}
+    resources: [ordersSt, reportsSt]${backendChannels}
     serves: ReportsApi
     port: 3000
   }
@@ -108,7 +108,7 @@ describe("relay obligation gate (`loom.relay-target-not-subscribed`)", () => {
 // ─── rooms parity: no residual tenant-broadcast warning ─────────────────────
 
 function tenantSys(backendPlatform: string): string {
-  const dataSources = backendPlatform === "elixir" ? "" : " dataSources: [coreSt, acctSt]";
+  const dataSources = backendPlatform === "elixir" ? "" : " resources: [coreSt, acctSt]";
   return bindUiApis(`
 system TenantRt {
   user { id: guid  tenantId: Organization id }
@@ -201,7 +201,7 @@ system Classify {
   deployable backend {
     platform: node
     contexts: [Billing, Accounts]
-    dataSources: [billingSt, acctSt]
+    resources: [billingSt, acctSt]
     serves: BillingApi
     port: 3000
     auth: required

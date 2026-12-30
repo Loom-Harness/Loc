@@ -146,7 +146,7 @@ system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
   api SalesApi has routes(of: Sales)
-  deployable sales { platform: dotnet, contexts: [Sales], dataSources: [salesState], serves: SalesApi }
+  deployable sales { platform: dotnet, contexts: [Sales], resources: [salesState], serves: SalesApi }
 }
 
 language Domain {

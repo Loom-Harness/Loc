@@ -57,7 +57,7 @@ system L {
       ? "ui W has pages(of: [A]), home { framework: react }"
       : `ui W { framework: ${frontend} page Home { route: "/" body: Heading { "Ledger" } } }`
   }
-  deployable api { platform: node contexts: [Ledger] dataSources: [log] serves: A port: 3000 }
+  deployable api { platform: node contexts: [Ledger] resources: [log] serves: A port: 3000 }
   deployable web { platform: web${designClauseFor(frontend)} targets: api ui: W port: 3001 }
 }`);
 

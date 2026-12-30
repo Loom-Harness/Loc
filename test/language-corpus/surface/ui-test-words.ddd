@@ -10,7 +10,7 @@ system Desk {
   storage pg { type: postgres }
   resource st { for: Work, kind: state, use: pg }
   ui Web has pages(of: [WorkApi]), home { }
-  deployable d { platform: node, contexts: [Work], dataSources: [st], serves: WorkApi, port: 4000 }
+  deployable d { platform: node, contexts: [Work], resources: [st], serves: WorkApi, port: 4000 }
   deployable w { platform: web, design: shadcn, targets: d, ui: Web { WorkApi: d }, port: 3000 }
 
   test e2e "a need is written on its page" against w {

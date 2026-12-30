@@ -28,7 +28,7 @@ system S {
       body: Stack { Text { next }, Text { low ? "low" : "high" } }
     }
   }
-  deployable api { platform: node, contexts: [C], dataSources: [st], serves: A, port: 3000 }
+  deployable api { platform: node, contexts: [C], resources: [st], serves: A, port: 3000 }
   deployable web { platform: web, targets: api, port: 3001, design: shadcn, ui: Web { A: api } }
 }
 language Domain { term Video { plural: Videos } }`);

@@ -47,7 +47,7 @@ system Desk {
     context Sales has handlers, multitenancy {
       aggregate Order is timestamped, attributed, optimisticallyConcurrent has sharing, crud {
         title: string
-        archived: bool immutable = false
+        immutable archived: bool = false
 
         operation archive() requires currentUser.permissions.contains(ordersArchive) {
           archived := true
@@ -104,7 +104,7 @@ system Desk {
   deployable d {
     platform: node
     contexts: [Directory, Sales]
-    dataSources: [directoryState, salesState]
+    resources: [directoryState, salesState]
     serves: ShopApi
     port: 4000
     auth: required

@@ -240,7 +240,7 @@ describe("the composer actually varies with the new axes", () => {
     for (const inheritance of ["tph", "tpc"] as const) {
       const src = composeSource({ ...base, inheritance, shape: "eventLog" });
       expect(src, `${inheritance}`).toContain("resource mainBase { for: Main, kind: state");
-      expect(src).toContain("dataSources: [mainState, mainBase]");
+      expect(src).toContain("resources: [mainState, mainBase]");
     }
     // Without a base there is nothing state-persisted, so no second resource.
     const flat = composeSource({ ...base, shape: "eventLog" });

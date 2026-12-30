@@ -107,7 +107,7 @@ system Shop {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 auth: required }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 3000 auth: required }
 }`);
     const list = [...files].map(([path, content]) => ({ path, content }));
     const setup = oidcSetup(list, ["api"], () => ({ OIDC_ISSUER: ISSUER }))!;

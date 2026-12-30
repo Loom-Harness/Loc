@@ -56,7 +56,7 @@ system RowRulesStream {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Journal, Vault]
-    dataSources: [directoryState, journalLog, vaultLog]
+    resources: [directoryState, journalLog, vaultLog]
     serves: ShopApi
     port: 4000
     auth: required

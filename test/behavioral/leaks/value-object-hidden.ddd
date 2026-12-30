@@ -8,9 +8,9 @@ system LeakValueObjectHidden {
 
   subdomain Core {
     context Work has handlers {
-      valueObject Pin { code: string secret }
-      valueObject Contact { city: string  phone: string secret  pin: Pin  fee: money }
-      valueObject Seal { note: string  serverRef: string internal }
+      valueObject Pin { secret code: string }
+      valueObject Contact { city: string  secret phone: string  pin: Pin  fee: money }
+      valueObject Seal { note: string  internal serverRef: string }
       payload Box { contact: Contact }
       error Refused { why: string }
 
@@ -18,7 +18,7 @@ system LeakValueObjectHidden {
         label: string
         contact: Contact
         other: Contact?
-        seal: Seal managed = Seal { note: "new", serverRef: "none" }
+        managed seal: Seal = Seal { note: "new", serverRef: "none" }
         operation sealIt(x: string) { seal := Seal { note: "sealed", serverRef: x } }
         operation card(): Contact { return contact }
         operation boxed(): Box or Refused { return Box { contact: contact } }
@@ -39,7 +39,7 @@ system LeakValueObjectHidden {
   deployable d {
     platform: node
     contexts: [Work]
-    dataSources: [state]
+    resources: [state]
     serves: WorkApi
     port: 4000
     auth: required

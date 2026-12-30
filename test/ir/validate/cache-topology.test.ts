@@ -33,9 +33,9 @@ async function cacheCodes(source: string): Promise<string[]> {
 }
 
 const api = (ds: string) =>
-  `deployable api { platform: node, contexts: [C], dataSources: [${ds}], serves: A, port: 3000 }`;
+  `deployable api { platform: node, contexts: [C], resources: [${ds}], serves: A, port: 3000 }`;
 const worker = (ds: string) =>
-  `deployable worker { platform: python, contexts: [C], dataSources: [${ds}], port: 3001, serves: none }`;
+  `deployable worker { platform: python, contexts: [C], resources: [${ds}], port: 3001, serves: none }`;
 
 describe("cache topology", () => {
   it("refuses a writer on the cache's database that does not list the cache", async () => {

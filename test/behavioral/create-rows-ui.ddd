@@ -28,7 +28,7 @@ system CreateRows {
   storage primary { type: postgres }
   resource orderingState { for: Ordering, kind: state, use: primary }
 
-  deployable api { platform: node, contexts: [Ordering], dataSources: [orderingState], serves: OrderingApi, port: 3000 }
+  deployable api { platform: node, contexts: [Ordering], resources: [orderingState], serves: OrderingApi, port: 3000 }
   deployable web { platform: web, targets: api, ui: WebApp { OrderingApi: api }, port: 3001, design: shadcn }
 }
 

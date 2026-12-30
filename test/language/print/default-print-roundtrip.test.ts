@@ -63,11 +63,11 @@ describe("property default — printer round-trip", () => {
   it("default sits between the access modifier and check (grammar slot order)", () => {
     const src = `context T {
   aggregate A {
-    qty: int immutable = 1 check qty >= 0
+    immutable qty: int = 1 check qty >= 0
   }
 }`;
     const ctx = (parseRawResult(src).value as Model).members[0]!;
-    expect(printStructural(ctx)).toContain("qty: int immutable = 1 check qty >= 0");
+    expect(printStructural(ctx)).toContain("immutable qty: int = 1 check qty >= 0");
     const back = prop(roundTrip(src), "qty");
     expect(back.default?.$type).toBe("IntLit");
     expect(back.check).toBeDefined();

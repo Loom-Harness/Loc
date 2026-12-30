@@ -40,7 +40,7 @@ system Perms {
 
       aggregate Order is optimisticallyConcurrent has crud {
         title: string
-        open: bool immutable = true
+        immutable open: bool = true
 
         operation close() requires currentUser.permissions.contains(ordersClose) {
           open := false
@@ -59,7 +59,7 @@ system Perms {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Sales]
-    dataSources: [directoryState, state]
+    resources: [directoryState, state]
     serves: PermsApi
     port: 4000
     auth: required

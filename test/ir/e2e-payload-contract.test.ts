@@ -58,7 +58,7 @@ const sys = (body: string, opts: { extra?: string; agg?: string; ctx?: string } 
     deployable d {
       platform: node
       contexts: [Sales]
-      dataSources: [st]
+      resources: [st]
       port: 4000
     serves: SalesApi
     }
@@ -405,7 +405,7 @@ describe("e2e payload — a CREATE result is the { id } envelope", () => {
         api SalesApi has routes(of: D)
         storage pg { type: postgres }
         resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-        deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: SalesApi
+        deployable d { platform: node, contexts: [C], resources: [st], port: 4000, serves: SalesApi
 }
         test e2e "t" against d {
           let c = SalesApi.createCustomer(name: "Acme", creditLimit: 1)
@@ -503,7 +503,7 @@ const readSys = (body: string) =>
     api SalesApi has routes(of: D)
     storage pg { type: postgres }
     resource st { for: C, kind: state, use: pg, inheritanceUsing: { Party: sharedTable } }
-    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000, serves: SalesApi
+    deployable d { platform: node, contexts: [C], resources: [st], port: 4000, serves: SalesApi
 }
     test e2e "t" against d {
       let w = SalesApi.createWidget(code: "W")
@@ -637,7 +637,7 @@ describe("e2e calls — an argument the request never carries", () => {
           ui W has pages(of: [A]), home { }
           storage pg { type: postgres }
           resource st { for: C, kind: state, use: pg }
-          deployable d { platform: node, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+          deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 4000 }
           deployable w { platform: web, design: shadcn, targets: d, ui: W { A: d }, port: 4001 }
           test e2e "t" against w { let b = ui.bins.create({ n: 1 })  ${call} }
         }

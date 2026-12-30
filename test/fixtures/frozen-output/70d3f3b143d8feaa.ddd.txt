@@ -80,7 +80,7 @@ system FulfillmentSaga {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Fulfillment]
-    dataSources: [fulfillmentState]
+    resources: [fulfillmentState]
     serves: FulfillmentApi
     port: 4000
   }

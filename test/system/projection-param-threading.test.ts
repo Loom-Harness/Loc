@@ -50,7 +50,7 @@ const system = (platform: string) => `
     deployable api {
       platform: ${platformSource(platform)}
       contexts: [C]
-      dataSources: [s]
+      resources: [s]
       serves: PApi
       port: 3000
     }

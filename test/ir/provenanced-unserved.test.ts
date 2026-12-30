@@ -13,7 +13,7 @@ system S {
   subdomain M {
     sensitivity { pii }
     context C {
-      valueObject Contact { city: string  rank: int sensitive(pii) of this }
+      valueObject Contact { city: string  rank: int sensitive(pii) }
       aggregate P has crud {
         name: string
         ${fields}
@@ -29,9 +29,9 @@ system S {
 
 describe("a provenanced field written from a value no read serves", () => {
   it.each([
-    ["risk: int internal = 0", "risk * 2", "P.risk"],
-    ["risk: int secret", "risk * 2", "P.risk"],
-    [`contact: Contact internal = Contact { city: "x", rank: 1 }`, "contact.rank * 2", "P.contact"],
+    ["internal risk: int = 0", "risk * 2", "P.risk"],
+    ["secret risk: int", "risk * 2", "P.risk"],
+    [`internal contact: Contact = Contact { city: "x", rank: 1 }`, "contact.rank * 2", "P.contact"],
   ])("refuses `%s` as an input", async (field, value, via) => {
     const found = await leaks(`${field}\n        score: int provenanced = 0`, value);
     expect(found).toHaveLength(1);
@@ -41,7 +41,7 @@ describe("a provenanced field written from a value no read serves", () => {
 
   it("refuses one that arrives through a parameter", async () => {
     const found = await leaks(
-      "risk: int internal = 0\n        score: int provenanced = 0\n        operation set(n: int) { score := n * 2 }\n        operation pass() { set(risk) }",
+      "internal risk: int = 0\n        score: int provenanced = 0\n        operation set(n: int) { score := n * 2 }\n        operation pass() { set(risk) }",
       "1",
     );
     expect(found).toHaveLength(1);
@@ -51,7 +51,7 @@ describe("a provenanced field written from a value no read serves", () => {
   it("accepts it when no read serves the written field either", async () => {
     expect(
       await leaks(
-        "risk: int internal = 0\n        score: int provenanced internal = 0",
+        "internal risk: int = 0\n        internal score: int provenanced = 0",
         "risk * 2",
       ),
     ).toEqual([]);

@@ -46,7 +46,7 @@ export const TASK_TRACKER_DDD = `system TaskTracker {
   deployable api {
     platform: node
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     port: 3000
     serves: WorkApi
   }

@@ -110,8 +110,8 @@ system PokemonWorld {
                 // operations, never supplied on create — `managed` keeps them
                 // out of the create/update wire input while still readable and
                 // mutable server-side.
-                party: Creatures.Pokemon id[] managed
-                caught: Creatures.Pokemon id[] managed
+                managed party: Creatures.Pokemon id[]
+                managed caught: Creatures.Pokemon id[]
 
                 invariant coinsCannotBeNegative: coins >= 0
                 invariant badgesCannotBeNegative: badges >= 0
@@ -249,7 +249,7 @@ system PokemonWorld {
     deployable api {
         platform: node
         contexts: [Creatures, Trainers, Battles, Arenas]
-        dataSources: [creaturesState, trainersState, battlesState, arenasState]
+        resources: [creaturesState, trainersState, battlesState, arenasState]
         serves: [RosterApi, CombatApi]
         port: 8080
     }

@@ -90,7 +90,7 @@ system SeedValues {
   deployable d {
     platform: python
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
   }

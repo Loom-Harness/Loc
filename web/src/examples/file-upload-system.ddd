@@ -73,7 +73,7 @@ system FileUpload {
   deployable api {
     platform: node
     contexts: [Documents]
-    dataSources: [docsState, docsFiles]
+    resources: [docsState, docsFiles]
     port: 3000
     serves: DocsApi
   }

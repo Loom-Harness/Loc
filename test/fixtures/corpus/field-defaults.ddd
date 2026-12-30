@@ -66,7 +66,7 @@ system Defaults {
   deployable d {
     platform: __PLATFORM__
     contexts: [Items]
-    dataSources: [itemsState]
+    resources: [itemsState]
     serves: ItemsApi
     port: 4000
   }

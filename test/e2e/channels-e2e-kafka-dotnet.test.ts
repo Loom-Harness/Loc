@@ -96,9 +96,9 @@ system Acme {
   resource shippingState { for: Shipping, kind: state, use: shipping }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
   api SalesApi has routes(of: Sales)
-  deployable salesApi { platform: dotnet contexts: [Orders] serves: SalesApi dataSources: [ordersState] channels: [lifecycleBus] port: 3000 }
+  deployable salesApi { platform: dotnet contexts: [Orders] serves: SalesApi resources: [ordersState] channels: [lifecycleBus] port: 3000 }
   api FulfilmentApi has routes(of: Fulfilment)
-  deployable shipApi  { platform: dotnet contexts: [Shipping] serves: FulfilmentApi dataSources: [shippingState] channels: [lifecycleBus] port: 3001 }
+  deployable shipApi  { platform: dotnet contexts: [Shipping] serves: FulfilmentApi resources: [shippingState] channels: [lifecycleBus] port: 3001 }
 }
 `;
 

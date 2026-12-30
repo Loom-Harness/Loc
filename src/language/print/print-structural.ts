@@ -78,6 +78,9 @@ import { printTypeAtom, printTypeRef } from "./print-type.js";
 
 const INDENT = "  ";
 
+/** The longest field that keeps its `check` and `mask unless` on its line. */
+const FIELD_WIDTH = 90;
+
 function indent(s: string): string {
   return s
     .split("\n")
@@ -534,7 +537,7 @@ function printDeployable(node: Deployable): string {
     items.push(`contexts: [${node.contextRefs.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.dataSourceRefs.length > 0) {
-    items.push(`dataSources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
+    items.push(`resources: [${node.dataSourceRefs.map((r) => r.$refText).join(", ")}]`);
   }
   if (node.adapters.length > 0) {
     items.push(`adapters: [${node.adapters.map((r) => r.$refText).join(", ")}]`);
@@ -1014,9 +1017,9 @@ function printAdapter(node: import("../generated/ast.js").Adapter): string {
   return `adapter ${node.name}${params} for ${node.port.$refText}${use}`;
 }
 
-/** One adapter setting: `<name>: <type>[ secret]`. */
+/** One adapter setting: `[secret ]<name>: <type>`. */
 function printAdapterParam(node: import("../generated/ast.js").AdapterParam): string {
-  return `${node.name}: ${printTypeRef(node.type)}${node.secret ? " secret" : ""}`;
+  return `${node.secret ? "secret " : ""}${node.name}: ${printTypeRef(node.type)}`;
 }
 
 /** `port <Name> { read … effect … }` — an outside system's operations
@@ -1169,19 +1172,19 @@ function printProperty(node: Property): string {
   const provenanced = `${node.provenanced ? " provenanced" : ""}${node.unchecked ? " unchecked" : ""}`;
   const sensitivity =
     node.sensitivity && node.sensitivity.tags.length > 0
-      ? ` sensitive(${node.sensitivity.tags.join(", ")})${node.sensitivity.subject ? ` of ${node.sensitivity.subject}` : ""}`
+      ? ` sensitive(${node.sensitivity.tags.join(", ")})`
       : "";
-  const access = node.access ? ` ${node.access}` : "";
-  // `= <expr>` default clause — grammar places it after the access modifier
-  // and before `check` (ddd.langium Property rule), so the expression can't
-  // greedily swallow a trailing modifier keyword.
+  const access = node.access ? `${node.access} ` : "";
   const def = node.default ? ` = ${printExpr(node.default)}` : "";
   const check = node.check
     ? ` check ${node.checkName ? `${node.checkName}: ` : ""}${printExpr(node.check)}`
     : "";
   // `mask unless <expr>` — the read mask, grammar-last (after `check`).
   const mask = node.maskUnless ? ` mask unless ${printExpr(node.maskUnless)}` : "";
-  return `${node.name}: ${printTypeRef(node.type)}${provenanced}${sensitivity}${access}${def}${check}${mask}`;
+  const head = `${access}${node.name}: ${printTypeRef(node.type)}${provenanced}${sensitivity}${def}`;
+  if (head.length + check.length + mask.length <= FIELD_WIDTH) return `${head}${check}${mask}`;
+  // A long rule stands on a line of its own, below the field it belongs to.
+  return [head, ...[check, mask].filter(Boolean).map((t) => INDENT + t.trim())].join("\n");
 }
 
 function printContainment(node: Containment): string {

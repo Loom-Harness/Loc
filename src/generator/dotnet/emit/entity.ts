@@ -965,7 +965,7 @@ export function renderEntity(
   });
   // Server-seeded literal defaults (RS-11): fields outside the create-input set
   // (`token`/`managed`/`internal`) whose default is a construction-time
-  // constant — the `versioned` capability's `version: int token = 1` is the
+  // constant — the `versioned` capability's `token version: int = 1` is the
   // canonical case.  Without this the field falls to the CLR zero and the ORM
   // writes it into the INSERT, so a created `versioned` aggregate reads back at
   // version 0 (the DB column `DEFAULT 1` never fires).  Seeding it in the
@@ -982,7 +982,7 @@ export function renderEntity(
           (f) =>
             `        ${pubLocal}.${upperFirst(f.name)} = ${renderCsExpr(f.default, renderCtx)};`,
         ),
-        // A server-owned field with no default (`openedAt: datetime managed`)
+        // A server-owned field with no default (`managed openedAt: datetime`)
         // takes the shared language-defined seed — the value node and python
         // name too.  Left to the CLR default it read back as 0001-01-01, and a
         // `string` / list one went in as NULL (500).

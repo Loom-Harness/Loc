@@ -37,7 +37,7 @@ system MoneyState {
   deployable api {
     platform: node
     contexts: [Cart]
-    dataSources: [cartState]
+    resources: [cartState]
     serves: ShopApi
     port: 3000
   }

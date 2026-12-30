@@ -128,6 +128,8 @@ export const messages = {
   // The aggregate-shape rules the wording catalog never saw: an inert
   // `audited`, the two duplicate-member rules, and the three containment
   // rules.
+  "loom.field-access-line": (p: { word: unknown; marked: unknown }) =>
+    `'${p.word}' stands on another line than '${p.marked}', which it marks. Write '${p.word} ${p.marked}', or put the word in front of the field it belongs to.`,
   "loom.field-default-not-constant": (p: { owner: unknown; name: unknown; found: unknown }) =>
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +

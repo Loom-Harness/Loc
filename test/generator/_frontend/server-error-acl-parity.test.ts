@@ -261,7 +261,7 @@ const system = (t: Target) =>
     }
     storage db { type: postgres }
     resource st { for: Tracker, kind: state, use: db }
-    deployable api { platform: node contexts: [Tracker] dataSources: [st] serves: WorkApi port: 3000 }
+    deployable api { platform: node contexts: [Tracker] resources: [st] serves: WorkApi port: 3000 }
     deployable web {
       platform: web
       design: ${t.design}

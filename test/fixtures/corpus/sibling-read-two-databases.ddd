@@ -149,7 +149,7 @@ system SiblingReadTwoDatabases {
   deployable d {
     platform: __PLATFORM__
     contexts: [Accounts, Customers, Orders]
-    dataSources: [accountsState, customersState, ordersState]
+    resources: [accountsState, customersState, ordersState]
     serves: SalesApi
     port: 4000
     auth: required

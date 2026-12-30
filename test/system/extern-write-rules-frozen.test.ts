@@ -41,7 +41,7 @@ system Post {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Directory, Yard]
-    dataSources: [directoryState, yardState]
+    resources: [directoryState, yardState]
     serves: YardApi
     port: 4000
     auth: required

@@ -123,9 +123,9 @@ two deployables share a table; one reaches another's data through its api.
 storage primary { type: postgres }
 resource catalogState { for: Catalog, kind: state, use: primary }
 resource ordersState  { for: Orders,  kind: state, use: primary }
-deployable admin      { platform: node contexts: [Catalog] dataSources: [catalogState] port: 3000   serves: none
+deployable admin      { platform: node contexts: [Catalog] resources: [catalogState] port: 3000   serves: none
 }
-deployable storefront { platform: node contexts: [Orders]  dataSources: [ordersState]  port: 3002   serves: none
+deployable storefront { platform: node contexts: [Orders]  resources: [ordersState]  port: 3002   serves: none
 }
 ```
 
@@ -201,14 +201,14 @@ Defaults applied at emit time:
 - `normalised:` omitted → defaults to `true` (relational tables).  `normalised: false` marks the `state` / `snapshot` data as one JSON document (D-DOCUMENT-AXIS); the document persistence *emission* is a later slice, so today the knob is parsed and carried but does not yet change generated output.
 
 Backend deployables list which resources they wire up via the
-`dataSources:` clause (see "Backend deployables" below).  The
+`resources:` clause (see "Backend deployables" below).  The
 validators enforce that every
 hosted `(context, persistence-kind)` pair has a matching binding,
 that every listed binding actually routes data, and that knob/kind/
 storage triples are coherent.
 
 A derived view of the resolved routing is emitted to
-`docs/datasources.md` — see [`loom-artifacts.md`](loom-artifacts.md).
+`docs/resources.md` — see [`loom-artifacts.md`](loom-artifacts.md).
 
 
 ## UI consumer
@@ -277,7 +277,7 @@ declaration is self-contained.
 deployable salesApi {
   platform: node                       // runtime
   contexts: [Orders, Customers]        // domain contexts hosted
-  dataSources: [ordersState, customersState, ordersCache]  // routing
+  resources: [ordersState, customersState, ordersCache]  // routing
   serves: SalesApi                     // contract this deployable implements
   port: 3000
 }
@@ -295,7 +295,7 @@ is refused; a hosted context no served api covers mounts no route of that
 surface — its history, projection and workflow routes included.  The
 infrastructure routes (`/realtime/events`, `/files`, health, auth) stay
 automatic.  Every route of an api is tagged with the api's name in the
-OpenAPI document, and declares exactly the statuses its handler can answer.  The `dataSources:` field lists the
+OpenAPI document, and declares exactly the statuses its handler can answer.  The `resources:` field lists the
 system-scope `resource` decls that route those contexts'
 persistence — see "Resource bindings" above.
 
@@ -315,7 +315,7 @@ Multiple contexts hosted by one deployable is the common case:
 deployable monolithApi {
   platform: dotnet
   contexts: [Orders, Marketing]
-  dataSources: [ordersState, marketingState, ordersAuditLog]
+  resources: [ordersState, marketingState, ordersAuditLog]
   serves: [SalesApi, MarketingApi]
   port: 8080
 }
@@ -385,7 +385,7 @@ deployable phoenixApp {
   platform: elixir
   design: coreComponents
   contexts: [Orders]
-  dataSources: [ordersState]
+  resources: [ordersState]
   serves:   SalesApi
   ui:       SalesAdmin
   port:     4000
@@ -434,7 +434,7 @@ system Acme {
   deployable salesApi {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: SalesApi
     port: 3000
   }
@@ -510,7 +510,7 @@ There is **one** codegen path: the walker.
 | `resource X { for: C, kind: objectStore\|queue\|api, use: Y }` | Per-backend client module + dev-compose sidecar; consumed from workflows via the verb vocabulary.  See [`resources.md`](resources.md). |
 | UI `<Api>.<aggregate>.<op>` body refs | Walker hook injection (slices 11.24–11.25) |
 | Deployable `serves:` / `ui: X { ... }` | Validator + composition checks (slice 11.26) |
-| Deployable `contexts:` / `dataSources:` | IR-level coverage validator (every hosted (context, kind) pair must have a matching binding; every listed binding must cover at least one aggregate).  Each backend runs on a database of its own, on the server its `state` bindings' storage names. |
+| Deployable `contexts:` / `resources:` | IR-level coverage validator (every hosted (context, kind) pair must have a matching binding; every listed binding must cover at least one aggregate).  Each backend runs on a database of its own, on the server its `state` bindings' storage names. |
 
 
 ## Slice trail
@@ -525,4 +525,4 @@ testable piece:
 - **11.27** — `storage X { type: T }` + per-module storage map on backend deployable
 - **11.28** — Architecture integration test + acme.ddd migration
 - **11.29** — Button `disabled:` / `loading:` + object literal expressions
-- **D-STORAGE-SPLIT** — replaced 11.27's `modules: M { primary: storage }` block with system-scope `dataSource Name { for: C, kind: K, use: storage, … }` decls + `deployable.contexts: [...] dataSources: [...]`.  Adds the kind/storage compatibility matrix, the (context, kind) coverage validator, and the per-decl knob validator (PRs #698, #699, #701, #702).
+- **D-STORAGE-SPLIT** — replaced 11.27's `modules: M { primary: storage }` block with system-scope `dataSource Name { for: C, kind: K, use: storage, … }` decls + `deployable.contexts: [...] resources: [...]`.  Adds the kind/storage compatibility matrix, the (context, kind) coverage validator, and the per-decl knob validator (PRs #698, #699, #701, #702).

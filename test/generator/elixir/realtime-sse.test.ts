@@ -55,7 +55,7 @@ system RtQueue {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }
@@ -86,7 +86,7 @@ system RtShop {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }
@@ -125,7 +125,7 @@ system RtTenant {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
     auth: required
@@ -159,7 +159,7 @@ system RtAuth {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
     auth: required

@@ -13,7 +13,7 @@ system S {
   ui W { page M(id: Customer id) { route: "/m/:id" state { rows: Customer[] = [] } body: Stack { ${body} } } }
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 }
   deployable w { platform: web targets: d ui: W${/\bA\./.test(body) ? " { A: d }" : ""} design: ${design} port: 3000 }
 }
 language Domain { term Customer { plural: Customers } }`;

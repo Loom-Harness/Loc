@@ -22,7 +22,7 @@ system Acme {
   api OrdersApi has routes(of: Sales)
   storage primary { type: postgres }
   resource ordersState { for: Orders, kind: state, use: primary }
-  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable salesApi { platform: elixir design: coreComponents contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 4000 }
 }
 
 language Domain {

@@ -44,7 +44,7 @@ system W {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }
@@ -125,7 +125,7 @@ system R {
   deployable d {
     platform: node${persistence}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }
@@ -232,7 +232,7 @@ system N {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }
@@ -277,7 +277,7 @@ system O {
   deployable d {
     platform: node
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: A
     port: 4000
   }

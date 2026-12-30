@@ -20,7 +20,7 @@ Disambiguation by "presence of `for:`" is an accident, not a design.
 |---|---|---|
 | `storage` | Physical infrastructure instance | `type`, `instance`, `connection`, `outbox`, `follows` |
 | `resource` | Logical (context, kind) → storage binding | `for: <Context>`, `kind: <state\|eventLog\|cache>`, `use: <storage>`, plus per-`kind` config (`schema`/`ttl`/`keyPrefix`/…) |
-| `deployable` | Process/runtime unit | `contexts: [...]`, `dataSources: [...]`, platform config |
+| `deployable` | Process/runtime unit | `contexts: [...]`, `resources: [...]`, platform config |
 
 Worked example:
 
@@ -36,7 +36,7 @@ resource ordersCache      { for: Orders, kind: cache,    use: redis, ttl: 1m }
 deployable api {
   platform:    node
   contexts:    [Orders]
-  dataSources: [ordersState, ordersEvents, ordersCache]
+  resources: [ordersState, ordersEvents, ordersCache]
   serves: none
 }
 ```
@@ -52,7 +52,7 @@ deployable api {
 - Keeping `storage` for the physical form preserves the most-typed
   surface (every project has physical stores; only some need rich
   per-context data-source config).
-- `deployable.dataSources:` is the new clause; it pairs with the
+- `deployable.resources:` is the new clause; it pairs with the
   existing `contexts:` clause.
 
 **Validator rules implied.**
@@ -64,7 +64,7 @@ deployable api {
   and `kind:`. State-based aggregate → `kind: state` required;
   ES aggregate → `kind: eventLog` required; `cache`-annotated
   aggregate → `kind: cache` required; etc.
-- A deployable's `dataSources:` must include exactly the dataSources
+- A deployable's `resources:` must include exactly the resources
   `for:` the contexts it hosts (one per needed kind) — validator
   rejects under-listing (missing binding for a needed kind) and
   over-listing (a resource `for:` a context the deployable does
@@ -78,11 +78,11 @@ deployable api {
   asserted "no storage homogeneity per BC") conflicts with
   D-GRANULARITY below and needs rewriting; §3.2 ("Logical storage")
   becomes the `dataSource` section; §3.9 ("Module bindings — bare
-  form") replaced by deployable's `dataSources:` clause; §3.8
+  form") replaced by deployable's `resources:` clause; §3.8
   ("Per-deployable `overrides`") deferred under D-ENV-SWAP.
 - `bounded-context-model.md` — the deployable-side
   `storage: { Orders: pg, Subscriptions: pg }` shorthand becomes
-  `dataSources:` instead; framework choice on `context` is
+  `resources:` instead; framework choice on `context` is
   unchanged.
 - `storage-and-platform-config-plan.md` and
   `storage-and-platform-config-micro-plan.md` — F1 sub-PRs that

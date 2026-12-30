@@ -15,7 +15,7 @@ system EmbOpt {
   api ShopApi has routes(of: Core)
   storage pg { type: postgres }
   resource orderState { for: Shop, kind: state, use: pg, shape: { Order: embedded } }
-  deployable d { platform: elixir design: coreComponents, contexts: [Shop], dataSources: [orderState], serves: ShopApi, port: 4000 }
+  deployable d { platform: elixir design: coreComponents, contexts: [Shop], resources: [orderState], serves: ShopApi, port: 4000 }
 }
 
 language Domain {

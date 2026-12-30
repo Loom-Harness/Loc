@@ -35,7 +35,7 @@ const system = (framework: string, pack: string, page: string): string =>
       framework: ${framework}
       ${page}
     }
-    deployable api { platform: node contexts: [Cat] dataSources: [s] serves: ShopApi port: 3000 }
+    deployable api { platform: node contexts: [Cat] resources: [s] serves: ShopApi port: 3000 }
     deployable web {
       platform: ${hostOf(framework)} ${pack ? `design: "${pack}"` : designClauseFor(hostOf(framework))} targets: api
       ui: WebApp port: 3005

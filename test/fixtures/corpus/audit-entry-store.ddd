@@ -31,7 +31,7 @@ system AuditEntryStore {
   deployable d {
     platform: __PLATFORM__
     contexts: [Vault]
-    dataSources: [vaultState]
+    resources: [vaultState]
     serves: OpsApi
     port: 4000
     auth: required

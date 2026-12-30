@@ -46,7 +46,7 @@ const REPORT_ORDER = [
   "coverage.md",
   "gaps.md",
   "traceability-matrix.md",
-  "datasources.md",
+  "resources.md",
 ];
 
 /** Every `docs/diagrams/*.mmd` in this generate, in reading order.  A diagram the

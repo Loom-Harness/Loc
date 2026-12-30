@@ -36,7 +36,7 @@ async function gen(src: string): Promise<Map<string, string>> {
       deployable api {
         platform: node
         contexts: [${name}]
-        dataSources: [st]
+        resources: [st]
         serves: A
         port: 3000
       }
@@ -189,7 +189,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         deployable api {
           platform: node
           contexts: [Crm]
-          dataSources: [crmState]
+          resources: [crmState]
           port: 3000
           serves: none
 }
@@ -227,7 +227,7 @@ describe("Hono ERP-bundle generator regressions", () => {
         deployable api {
           platform: node
           contexts: [Catalog]
-          dataSources: [catalogState]
+          resources: [catalogState]
           port: 3000
         serves: none
         }

@@ -41,7 +41,7 @@ system FoldRow {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff]
-    dataSources: [st]
+    resources: [st]
     serves: StaffApi
     port: 4000
     auth: required

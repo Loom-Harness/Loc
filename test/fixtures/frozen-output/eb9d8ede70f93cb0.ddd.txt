@@ -32,7 +32,7 @@ system Shop {
   api SalesApi has routes(of: Sales)
   storage primary { type: postgres }
   resource sellingState { for: Selling, kind: state, use: primary }
-  deployable vanApi { platform: elixir design: coreComponents contexts: [Selling] dataSources: [sellingState] serves: SalesApi port: 4001 }
+  deployable vanApi { platform: elixir design: coreComponents contexts: [Selling] resources: [sellingState] serves: SalesApi port: 4001 }
 }
 
 language Domain {

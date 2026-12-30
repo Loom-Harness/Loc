@@ -41,7 +41,7 @@ ${pageDecls}
   }
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
-  deployable svc { platform: node contexts: [Ops] dataSources: [opsState] serves: OpsApi port: 4000 }
+  deployable svc { platform: node contexts: [Ops] resources: [opsState] serves: OpsApi port: 4000 }
   deployable web { platform: web design: mantine targets: svc ui: Web port: 3000 }
 }
 `);

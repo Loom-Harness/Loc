@@ -43,7 +43,7 @@ system PrincipalCopy {
       policy { read AuditEntry requires currentUser.role == clerk }
       aggregate Note is changeAudited, timestamped, attributed, optimisticallyConcurrent {
         body: string
-        phone: string? sensitive(pii) of this mask unless currentUser.role == clerk
+        phone: string? sensitive(pii) mask unless currentUser.role == clerk
         create(body: string) {
           body := body
         }
@@ -73,7 +73,7 @@ system PrincipalCopy {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Topics, Notes]
-    dataSources: [directoryState, topicsState, notesState]
+    resources: [directoryState, topicsState, notesState]
     serves: NotesApi
     port: 4000
     auth: required

@@ -574,7 +574,7 @@ aggregate Order is optimisticallyConcurrent {
 // system level:
 //   storage blobs { type: localDisk }
 //   resource ordersFiles { for: Orders, kind: objectStore, use: blobs }
-//   deployable api { … dataSources: [ordersState, ordersFiles] }
+//   deployable api { … resources: [ordersState, ordersFiles] }
 ```
 
 ::: tabs backend

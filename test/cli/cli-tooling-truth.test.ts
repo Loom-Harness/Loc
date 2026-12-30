@@ -77,7 +77,7 @@ const PATCH_DDL = `
     }
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]   serves: none
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]   serves: none
 }
   }
 `;
@@ -151,7 +151,7 @@ const TRACE_DDL = `
     }
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]   serves: none
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]   serves: none
 }
   }
 `;
@@ -302,7 +302,7 @@ const I18N_DDL = `
     }
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]   serves: none
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]   serves: none
 }
     deployable web { platform: web design: mantine  targets: api  ui: Web  port: 3001 }
   }
@@ -376,7 +376,7 @@ const ENTRY_DDL = `
   system Shop {
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]   serves: none
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]   serves: none
 }
   }
 `;
@@ -449,7 +449,7 @@ const MONEY_DDL = `
     }
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]   serves: none
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]   serves: none
 }
   }
 `;
@@ -561,6 +561,6 @@ const VERIFY_JSON_DDL = `
     }
     storage pg { type: postgres }
     resource oState { for: Orders, kind: state, use: pg }
-    deployable api { platform: node  contexts: [Orders]  dataSources: [oState]  serves: none }
+    deployable api { platform: node  contexts: [Orders]  resources: [oState]  serves: none }
   }
 `;

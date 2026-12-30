@@ -81,7 +81,7 @@ system MaskedAudit {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: StaffApi
     port: 4000
     auth: required

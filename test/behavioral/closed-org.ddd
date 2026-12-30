@@ -113,7 +113,7 @@ system ClosedOrg {
   deployable d {
     platform: node
     contexts: [People]
-    dataSources: [state, uploads]
+    resources: [state, uploads]
     serves: PeopleApi
     port: 4000
     auth: required

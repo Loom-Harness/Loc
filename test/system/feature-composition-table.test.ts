@@ -149,7 +149,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg${layout} }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required${tenancy ? ", tenant: user.tenantId" : ""} }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st, es], serves: MainApi, port: 3000, auth: required${tenancy ? ", tenant: user.tenantId" : ""} }
 }
 `;
 }

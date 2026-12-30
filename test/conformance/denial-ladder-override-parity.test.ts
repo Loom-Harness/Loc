@@ -66,7 +66,7 @@ system Denials {
   deployable api {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 8080
     auth: required

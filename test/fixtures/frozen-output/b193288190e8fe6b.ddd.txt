@@ -33,7 +33,7 @@ system DeliveredEventSys {
   deployable d {
     platform: elixir design: coreComponents
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     serves: ShopApi
     port: 4000
   }

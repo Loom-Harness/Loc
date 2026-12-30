@@ -180,7 +180,7 @@ system Lifecycle {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders, Shipping]
-    dataSources: [ordersState, shippingState, shippingFiles]
+    resources: [ordersState, shippingState, shippingFiles]
     channels: [lifecycleBus, pingBus]
     serves: A
     port: ${PORT}
@@ -689,7 +689,7 @@ system Gate {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [C]
-    dataSources: [st]
+    resources: [st]
     serves: GateApi
     port: ${PORT}
     auth: required

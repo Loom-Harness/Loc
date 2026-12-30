@@ -16,6 +16,5 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.observe-mixed-join-points": OBSERVE_READS,
   "loom.observe-tags-misplaced": OBSERVE_READS,
   "loom.observe-read-body": OBSERVE_READS,
-  "loom.disclosure-subject-field": OBSERVE_READS,
   "loom.disclosure-unnamed": OBSERVE_READS,
 };

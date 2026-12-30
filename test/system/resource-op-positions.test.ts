@@ -56,7 +56,7 @@ system RP {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Sales]
-    dataSources: [salesState, salesFiles]
+    resources: [salesState, salesFiles]
     serves: A
     port: 4000
   }
@@ -293,8 +293,8 @@ system AC {
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
-  deployable ordersSvc { platform: node contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: node contexts: [Shipping] dataSources: [shippingState, orders] serves: ShippingApi port: 4001 }
+  deployable ordersSvc { platform: node contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: node contexts: [Shipping] resources: [shippingState, orders] serves: ShippingApi port: 4001 }
 }`;
   const placement = async (body: string, api?: string) =>
     validateLoomModel(await enriched(src(body, api))).filter(
@@ -396,8 +396,8 @@ system AC {
   resource ordersState   { for: Orders,   kind: state, use: pg }
   resource shippingState { for: Shipping, kind: state, use: pg }
   resource orders        { for: Shipping, kind: api,   use: OrdersApi }
-  deployable ordersSvc { platform: elixir design: coreComponents contexts: [Orders] dataSources: [ordersState] serves: OrdersApi port: 4000 }
-  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] dataSources: [shippingState, orders] port: 4001   serves: none
+  deployable ordersSvc { platform: elixir design: coreComponents contexts: [Orders] resources: [ordersState] serves: OrdersApi port: 4000 }
+  deployable shippingSvc { platform: elixir design: coreComponents contexts: [Shipping] resources: [shippingState, orders] port: 4001   serves: none
 }
 }`;
 
@@ -455,7 +455,7 @@ system V {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 4000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 4000 }
 }`;
 
   it.each([

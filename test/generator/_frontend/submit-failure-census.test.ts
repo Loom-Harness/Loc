@@ -71,7 +71,7 @@ system Runtime {
   }
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] dataSources: [st] serves: ItemApi port: 3000 }
+  deployable api { platform: node contexts: [C] resources: [st] serves: ItemApi port: 3000 }
   deployable webApp { platform: web design: ${pack} targets: api ui: WebApp port: 3001 }
 }
 `;

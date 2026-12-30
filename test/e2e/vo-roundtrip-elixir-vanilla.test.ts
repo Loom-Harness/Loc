@@ -134,7 +134,7 @@ const FIXTURE_DDD = `system VoRoundTrip {
     platform: elixir
     design: coreComponents
     contexts: [Sales]
-    dataSources: [salesState]
+    resources: [salesState]
     serves: SalesApi
     port: 4000
   }

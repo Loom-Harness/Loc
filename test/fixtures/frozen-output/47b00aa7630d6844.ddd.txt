@@ -29,7 +29,7 @@ system DeclaredTimestamps {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Carts]
-    dataSources: [cartsState]
+    resources: [cartsState]
     serves: CartsApi
     port: 4000
   }

@@ -6,15 +6,15 @@
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          note: string internal
-          apiKey: string secret
+          internal note: string
+          secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
           contains lines: Line[]
           entity Line {
             sku: string
             qty: int
-            cost: int internal
+            internal cost: int
           }
           create(code: string, amount: decimal, apiKey: string, total: Cost) { code := code }
           operation cancel() { code := "x" }
@@ -24,7 +24,7 @@
     api SalesApi has routes(of: Sales)
     storage pg { type: postgres }
     resource st { for: Ordering, kind: state, use: pg }
-    deployable api { platform: python, contexts: [Ordering], dataSources: [st], serves: SalesApi, port: 5001 }
+    deployable api { platform: python, contexts: [Ordering], resources: [st], serves: SalesApi, port: 5001 }
   }
 
 language Domain {

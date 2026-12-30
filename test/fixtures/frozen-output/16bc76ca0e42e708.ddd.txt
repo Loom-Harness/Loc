@@ -42,7 +42,7 @@
       deployable api {
         platform: dotnet
         contexts: [Fulfillment]
-        dataSources: [fulfillmentState]
+        resources: [fulfillmentState]
         port: 5000
       serves: none
       }

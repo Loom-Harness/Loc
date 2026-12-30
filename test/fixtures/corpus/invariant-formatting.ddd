@@ -49,7 +49,7 @@ system InvariantFormatting {
   deployable d {
     platform: __PLATFORM__
     contexts: [Invoices]
-    dataSources: [invoicesState]
+    resources: [invoicesState]
     serves: InvoicesApi
     port: 4000
   }

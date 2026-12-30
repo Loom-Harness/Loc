@@ -37,7 +37,7 @@ system InheritanceBaseMembers {
   deployable d {
     platform: __PLATFORM__
     contexts: [Staff]
-    dataSources: [staffState]
+    resources: [staffState]
     serves: FleetApi
     port: 4000
   }

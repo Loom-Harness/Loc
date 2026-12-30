@@ -19,7 +19,7 @@ system S {
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable api { platform: node contexts: [Orders] dataSources: [st] serves: none port: 3000 }
+  deployable api { platform: node contexts: [Orders] resources: [st] serves: none port: 3000 }
 }
 `;
 const orders = (field: string) => `context Catalog {

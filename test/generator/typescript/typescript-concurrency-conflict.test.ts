@@ -33,7 +33,7 @@ const nodeSystem = (cap: string) => `
     deployable api {
       platform: node
       contexts: [Ordering]
-      dataSources: [ordState]
+      resources: [ordState]
       serves: SalesApi
       port: 3001
     }

@@ -65,7 +65,7 @@ system WorkflowValueObjectState {
   deployable d {
     platform: __PLATFORM__
     contexts: [Hiring]
-    dataSources: [hiringState]
+    resources: [hiringState]
     serves: HiringApi
     port: 4000
   }

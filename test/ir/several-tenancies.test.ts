@@ -226,16 +226,16 @@ describe("what may not cross", () => {
     const said = await refusal(
       edit(
         BOTH,
-        "contexts: [LabDirectory, Samples]\n    dataSources: [labDirectoryState, samplesState]",
-        "contexts: [LabDirectory, Samples, Visits]\n    dataSources: [labDirectoryState, samplesState, visitsState]",
+        "contexts: [LabDirectory, Samples]\n    resources: [labDirectoryState, samplesState]",
+        "contexts: [LabDirectory, Samples, Visits]\n    resources: [labDirectoryState, samplesState, visitsState]",
       )
         .replace(
           "contexts: [ClinicDirectory, ClinicPeople, Visits]",
           "contexts: [ClinicDirectory, ClinicPeople]",
         )
         .replace(
-          "dataSources: [clinicDirectoryState, clinicPeopleState, visitsState]",
-          "dataSources: [clinicDirectoryState, clinicPeopleState]",
+          "resources: [clinicDirectoryState, clinicPeopleState, visitsState]",
+          "resources: [clinicDirectoryState, clinicPeopleState]",
         ),
     );
     expect(said).toContain("loom.tenancy-deployable-several: deployable 'labs'");

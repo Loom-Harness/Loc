@@ -18,7 +18,7 @@ system TphBaseLines {
   deployable d {
     platform: __PLATFORM__
     contexts: [Parties]
-    dataSources: [partiesState]
+    resources: [partiesState]
     serves: PartiesApi
     port: 4000
   }

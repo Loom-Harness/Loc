@@ -15,7 +15,7 @@
     }
     storage pg { type: postgres }
     resource st { for: Rules, kind: state, use: pg }
-    deployable api { platform: dotnet contexts: [Rules] dataSources: [st] serves: RA port: 5000 }
+    deployable api { platform: dotnet contexts: [Rules] resources: [st] serves: RA port: 5000 }
   }
 
 language Domain {

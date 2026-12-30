@@ -29,7 +29,6 @@ export { checkChannels } from "./channel.js";
 export { checkProjectSingletons, checkTopLevelDomainComposition } from "./composition.js";
 export { checkCreateArgs } from "./create-args.js";
 export { checkCriteria } from "./criterion.js";
-export { checkDataSource, checkStorageType } from "./datasource.js";
 export {
   checkDeployable,
   checkDeployableDataSources,
@@ -43,6 +42,7 @@ export { checkDuplicateNames } from "./duplicates.js";
 export { checkEnumMatches } from "./enum-match.js";
 export { checkEventStreamNames } from "./event-stream.js";
 export { checkFailStatements } from "./fail-statement.js";
+export { checkFieldAccessLines } from "./field-access-line.js";
 export { checkForeignNames } from "./foreign-names.js";
 export { checkFrames } from "./frame.js";
 export { checkAppsPrimitive } from "./gateway.js";
@@ -89,10 +89,10 @@ export { checkRequiresPlacement } from "./requires-placement.js";
 export { checkReservedMemberNames } from "./reserved-member-names.js";
 export { checkReservedAggregateVerbs, checkReservedBuiltinNames } from "./reserved-names.js";
 export { checkReservedTypeNames } from "./reserved-type-names.js";
+export { checkDataSource, checkStorageType } from "./resource.js";
 export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
-export { checkSensitivitySubjects } from "./sensitivity-subject.js";
 export { checkStampFields } from "./stamp-fields.js";
 export {
   checkAssignOrCall,

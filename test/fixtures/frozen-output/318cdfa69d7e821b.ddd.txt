@@ -125,7 +125,7 @@ system WorkflowCreateState {
   deployable d {
     platform: dotnet { persistence: efcore }
     contexts: [Fulfil]
-    dataSources: [fulfilState]
+    resources: [fulfilState]
     serves: FulfilApi
     port: 4000
   }

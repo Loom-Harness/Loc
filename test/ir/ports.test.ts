@@ -35,7 +35,7 @@ system S {
   api A has routes(of: D) { route POST "/pay/{token}" send Billing.Pay }
   storage pg { type: postgres }
   resource st { for: Billing, kind: state, use: pg }
-  deployable d { platform: ${platform}, contexts: [Billing], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platform}, contexts: [Billing], resources: [st], serves: A, port: 4000 }
 }`;
 
 const PAY = `command Pay { token: string }  commandHandler Pay(cmd: Pay): string {
@@ -90,8 +90,8 @@ describe("ports", () => {
     const bound = (adapters: string, extra = "") =>
       sys(PAY)
         .replace("deployable d {", `${extra}\n  deployable d {`)
-        .replace("dataSources: [st],", `dataSources: [st], adapters: [${adapters}],`);
-    const one = "adapter Stripe(apiKey: string secret, region: string?) for Billing.PaymentGateway";
+        .replace("resources: [st],", `resources: [st], adapters: [${adapters}],`);
+    const one = "adapter Stripe(secret apiKey: string, region: string?) for Billing.PaymentGateway";
     const adapterCodes = async (src: string) =>
       (await codes(src)).filter((c) => /^loom\.(port|adapter)-/.test(c ?? ""));
     expect(await adapterCodes(bound("Stripe", one))).toEqual([]);
@@ -166,9 +166,9 @@ describe("ports", () => {
     const src = sys(PAY)
       .replace(
         "deployable d {",
-        "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway\n  deployable d {",
+        "adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway\n  deployable d {",
       )
-      .replace("dataSources: [st],", "dataSources: [st], adapters: [StripeGateway],");
+      .replace("resources: [st],", "resources: [st], adapters: [StripeGateway],");
     const files = await generateSystemFiles(src, { emitKubernetes: true });
     const compose = files.get("docker-compose.yml")!;
     expect(compose).toContain("STRIPE_GATEWAY_API_KEY: ${STRIPE_GATEWAY_API_KEY}");
@@ -179,12 +179,12 @@ describe("ports", () => {
   it("prints an adapter as written", async () => {
     const src = sys(PAY).replace(
       "deployable d {",
-      "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: pg }\n  deployable d {",
+      "adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway { use: pg }\n  deployable d {",
     );
     const { model } = await parseString(src, { validate: false });
     const adapter = AstUtils.streamAllContents(model).find(isAdapter)!;
     expect(printStructural(adapter)).toBe(
-      "adapter StripeGateway(apiKey: string secret, region: string?) for Billing.PaymentGateway { use: pg }",
+      "adapter StripeGateway(secret apiKey: string, region: string?) for Billing.PaymentGateway { use: pg }",
     );
   });
 });

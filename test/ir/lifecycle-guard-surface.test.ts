@@ -73,7 +73,7 @@ ${agg}
   }
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st] port: 3000  serves: none }
+  deployable d { platform: node contexts: [Orders] resources: [st] port: 3000  serves: none }
 }`;
 
 async function codesFor(agg: string): Promise<string[]> {

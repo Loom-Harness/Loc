@@ -44,7 +44,7 @@ system ValueCollectionOpParam {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Matching]
-    dataSources: [matchingState]
+    resources: [matchingState]
     serves: MatchingApi
     port: 4000
   }

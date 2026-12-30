@@ -3,8 +3,8 @@
 // failed record answers nothing.
 import { describe, expect, it } from "vitest";
 import {
-  bySubject,
   type Disclosed,
+  disclosedFields,
   heldRows,
   type ReadsAt,
   type Recorder,
@@ -20,11 +20,7 @@ const row = (id: string, more: Partial<ServedRow> = {}): ServedRow => ({
   disclosed: [],
   ...more,
 });
-const phi = (field: string, id: string): Disclosed => ({
-  field,
-  tags: ["phi"],
-  of: ["Patient", id],
-});
+const phi = (field: string): Disclosed => ({ field, tags: ["phi"] });
 
 // The recorded reads hand it on and look at nothing in it.
 const at = {} as ReadsAt;
@@ -76,15 +72,12 @@ describe("a recorded read", () => {
   it("records a row the answer holds twice once, with all it served", async () => {
     const { calls, write } = recorder();
     await recordingReads(at, "R", async (served) => {
-      served.add(write, row("1", { disclosed: [phi("notes", "p")] }));
-      served.add(
-        write,
-        row("1", { fields: ["fee"], disclosed: [phi("notes", "p"), phi("fee", "p")] }),
-      );
+      served.add(write, row("1", { disclosed: [phi("notes")] }));
+      served.add(write, row("1", { fields: ["fee"], disclosed: [phi("notes"), phi("fee")] }));
       served.add(write, row("1", { shape: "Card" }));
     });
     expect(calls[0]?.rows).toEqual([
-      row("1", { fields: ["notes", "fee"], disclosed: [phi("notes", "p"), phi("fee", "p")] }),
+      row("1", { fields: ["notes", "fee"], disclosed: [phi("notes"), phi("fee")] }),
       row("1", { shape: "Card" }),
     ]);
   });
@@ -120,24 +113,17 @@ describe("rows held until their reader knows whether it answers them", () => {
   });
 });
 
-describe("the values disclosed", () => {
+describe("the fields disclosed", () => {
   const both = row("1", {
-    disclosed: [
-      phi("notes", "p"),
-      phi("fee", "p"),
-      { field: "remark", tags: ["pii"], of: ["Doctor", "d"] },
-    ],
+    disclosed: [phi("notes"), phi("fee"), phi("notes"), { field: "remark", tags: ["pii"] }],
   });
 
-  it("make one group per data subject", () => {
-    expect(bySubject(both)).toEqual([
-      { fields: ["notes", "fee"], subjectType: "Patient", subjectId: "p" },
-      { fields: ["remark"], subjectType: "Doctor", subjectId: "d" },
-    ]);
+  it("are listed once each", () => {
+    expect(disclosedFields(both)).toEqual(["notes", "fee", "remark"]);
   });
 
   it("are picked by tag", () => {
-    expect(bySubject(both, ["pii"]).map((g) => g.fields)).toEqual([["remark"]]);
-    expect(bySubject(both, ["none"])).toEqual([]);
+    expect(disclosedFields(both, ["pii"])).toEqual(["remark"]);
+    expect(disclosedFields(both, ["none"])).toEqual([]);
   });
 });

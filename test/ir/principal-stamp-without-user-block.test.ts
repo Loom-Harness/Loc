@@ -41,7 +41,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: ${platformSource(platform)}, contexts: [C], dataSources: [r], port: 4000, serves: none }
+  deployable api { platform: ${platformSource(platform)}, contexts: [C], resources: [r], port: 4000, serves: none }
 }
 `;
 
@@ -114,7 +114,7 @@ system X {
   }
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: none
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: none
 }
 }
 `;

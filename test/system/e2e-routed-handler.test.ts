@@ -40,7 +40,7 @@ const head = (extra = "") => `
     deployable d {
       platform: node
       contexts: [Sales]
-      dataSources: [s]
+      resources: [s]
       serves: A
       port: 4000
     }
@@ -182,7 +182,7 @@ describe("e2e routed handlers — the refusals", () => {
     storage pg { type: postgres }
     resource s { for: Sales, kind: state, use: pg }
     deployable d {
-      platform: node contexts: [Sales] dataSources: [s] serves: A port: 4000
+      platform: node contexts: [Sales] resources: [s] serves: A port: 4000
     }
     test e2e "query-bound" against d {
       expect(A.quote(sku: "SKU-1")).toBe("SKU-1")

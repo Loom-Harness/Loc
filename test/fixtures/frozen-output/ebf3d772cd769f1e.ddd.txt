@@ -60,7 +60,7 @@ system OrderingSystem {
   deployable d {
     platform: python
     contexts: [Ordering]
-    dataSources: [orderingState]
+    resources: [orderingState]
     serves: OrderingApi
     port: 4000
   }

@@ -22,7 +22,7 @@ const refusals = async (parts: string, shape?: "embedded" | "document" | "eventL
     } }
     storage pg { type: postgres }
     resource st { for: C, kind: ${log ? "eventLog" : "state"}, use: pg ${shape && !log ? `, shape: { A: ${shape} }` : ""} }
-    deployable d { platform: node, contexts: [C], dataSources: [st], port: 4000 }
+    deployable d { platform: node, contexts: [C], resources: [st], port: 4000 }
   } language L { term A { plural: As } }`);
   return validateLoomModel(enrichLoomModel(lowerModel(model)))
     .filter((d) => d.code === "loom.containment-part-repeated-unsupported")

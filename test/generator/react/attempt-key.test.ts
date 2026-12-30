@@ -14,7 +14,7 @@ system S {
   api NotesApi has routes(of: Notes)
   storage db { type: postgres }
   resource st { for: NotesCtx, kind: state, use: db }
-  deployable api { platform: node, contexts: [NotesCtx], dataSources: [st], serves: NotesApi, port: 3000 }
+  deployable api { platform: node, contexts: [NotesCtx], resources: [st], serves: NotesApi, port: 3000 }
   ui Web { framework: react page Home { route: "/" body: Heading { "Notes" } } }
   deployable web { platform: web, design: ${design}, targets: api, ui: Web, port: 3001 }
 }

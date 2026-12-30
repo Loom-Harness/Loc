@@ -23,7 +23,7 @@ system P {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: eventLog, use: pg }
-  deployable d { platform: node contexts: [C] dataSources: [st] serves: A port: 3000 }
+  deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }
 `;
 

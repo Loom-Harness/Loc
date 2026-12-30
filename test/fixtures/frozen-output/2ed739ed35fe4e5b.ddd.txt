@@ -81,7 +81,7 @@ system TenantHierarchy {
   deployable d {
     platform: java
     contexts: [Books]
-    dataSources: [booksState]
+    resources: [booksState]
     serves: BooksApi
     port: 4000
     auth: required

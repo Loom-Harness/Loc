@@ -46,7 +46,7 @@ system Folds {
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
   deployable d {
-    platform: node contexts: [Sales] dataSources: [st] serves: A port: 4000
+    platform: node contexts: [Sales] resources: [st] serves: A port: 4000
     auth: required tenant: user.tenantId
   }
 }

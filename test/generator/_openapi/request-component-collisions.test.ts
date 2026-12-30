@@ -64,7 +64,7 @@ const COLLIDING_SRC = `system Probe {
   storage p { type: postgres }
   resource r { for: Work, kind: state, use: p }
   api OpsApi has routes(of: Ops)
-  deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }
+  deployable api { platform: node, contexts: [Work], resources: [r], port: 3000, serves: OpsApi }
 }`;
 
 // The same model with the workflow renamed so no two owners mint one name —
@@ -214,7 +214,7 @@ describe("phoenix request-component modules (F-026)", () => {
     platform: elixir
     design: coreComponents
     contexts: [Work]
-    dataSources: [workState]
+    resources: [workState]
     serves: WorkApi
     port: 4000
   }
@@ -258,7 +258,7 @@ describe("the create request is an owner too (F-026)", () => {
   storage p { type: postgres }
   resource r { for: C, kind: state, use: p }
   api SApi has routes(of: S)
-  deployable api { platform: node, contexts: [C], dataSources: [r], port: 3000, serves: SApi }
+  deployable api { platform: node, contexts: [C], resources: [r], port: 3000, serves: SApi }
 }`;
 
   it("qualifies Create<Agg>Request against a workflow named create<Agg>", async () => {
@@ -388,8 +388,8 @@ describe("resolveRequestComponentNames", () => {
 // published name, so two colliding records cannot share one required set.
 describe("java request components (F-026)", () => {
   const JAVA_COLLIDES = COLLIDING_SRC.replace(
-    "deployable api { platform: node, contexts: [Work], dataSources: [r], port: 3000, serves: OpsApi }",
-    "deployable api { platform: java, contexts: [Work], dataSources: [r], port: 8080, serves: OpsApi }",
+    "deployable api { platform: node, contexts: [Work], resources: [r], port: 3000, serves: OpsApi }",
+    "deployable api { platform: java, contexts: [Work], resources: [r], port: 8080, serves: OpsApi }",
   );
 
   const SRC_ROOT = "api/src/main/java/com/loom/api";

@@ -60,10 +60,10 @@ import { designClauseFor, platformSource } from "../fixtures/corpus/backends.js"
  *  phoenixLiveView ui is served BY its elixir backend. */
 function uiTopology(framework: string, uiName: string): string {
   if (framework === "phoenixLiveView") {
-    return `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: ${uiName} { SalesApi: app }, port: 4000 }`;
+    return `deployable app { platform: elixir design: coreComponents, contexts: [Orders], resources: [st], serves: SalesApi, ui: ${uiName} { SalesApi: app }, port: 4000 }`;
   }
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
-  return `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  return `deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: ${uiName} { SalesApi: api } }`;
 }
 
@@ -175,8 +175,8 @@ function ownedWitness(framework: string, spec: OwnedSpec): string {
   const lv = framework === "phoenixLiveView";
   const host = framework === "feliz" || framework === "flutter" ? framework : "web";
   const deployables = lv
-    ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], dataSources: [st], serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
-    : `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} }
+    ? `deployable app { platform: elixir design: coreComponents, contexts: [Orders], resources: [st], serves: SalesApi, ui: WebApp { SalesApi: app }, port: 4000${spec.auth ? ", auth: required" : ""} }`
+    : `deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000${spec.auth ? ", auth: required" : ""} }
   deployable web { platform: ${host}${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp { SalesApi: api }${spec.auth ? ", auth: ui" : ""} }`;
   return bindUiApis(`
 system W {
@@ -265,7 +265,7 @@ const OWNED_WITNESSES: Readonly<Record<OwnedUiConstruct, (framework: string) => 
     if (fw !== "phoenixLiveView") return ownedWitness(fw, { auth: true });
     return ownedWitness("phoenixLiveView", { auth: true }).replace(
       /deployable app \{[^\n]*\n?/,
-      `deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000, auth: required }
+      `deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000, auth: required }
   deployable web { platform: elixir design: coreComponents, targets: api, ui: WebApp { SalesApi: api }, port: 3001, auth: ui }
 `,
     );
@@ -290,7 +290,7 @@ system W {
   api MainApi has routes(of: Core) { }
   ${storages}
   ${resources}
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [${listed}], serves: MainApi, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [${listed}], serves: MainApi, port: 3000 }
 }
 `);
 
@@ -335,7 +335,7 @@ system S {
   } }
   storage db { type: postgres }
   resource st { for: C, kind: state, use: db }
-  deployable api { platform: ${platformSource(platform)}  contexts: [C]  dataSources: [st]  serves: none port: 8080  auth: required }
+  deployable api { platform: ${platformSource(platform)}  contexts: [C]  resources: [st]  serves: none port: 8080  auth: required }
 }
 `);
 
@@ -359,7 +359,7 @@ system Bank {
   }
   storage pg { type: postgres }
   resource st { for: Ledger, kind: state, use: pg${layout} }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], dataSources: [st], serves: none port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Ledger], resources: [st], serves: none port: 4000 }
 }
 `);
 
@@ -378,7 +378,7 @@ system W {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Sales, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], dataSources: [st], serves: A, port: 4000${auth ? ", auth: required" : ""} }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Sales], resources: [st], serves: A, port: 4000${auth ? ", auth: required" : ""} }
 }
 `);
 
@@ -407,7 +407,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st, es], serves: MainApi, port: 3000, auth: required }
 }
 `),
   // The issue-#3969 shape: a bulk read feeding a mutation under `deny write`.
@@ -440,7 +440,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   // A shareable state aggregate: its share aggregate, grantee rules and gate.
@@ -462,7 +462,7 @@ system W {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   // An event-sourced aggregate whose stream carries its tenant.
@@ -496,7 +496,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   "capability:tenantOwned@event-sourced": (platform) =>
@@ -522,7 +522,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st, es], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   // The deployable wires the cache, so its by-id read is cached.
@@ -531,7 +531,7 @@ system W {
       platform,
       "storage pg { type: postgres }\n  storage rd { type: redis }",
       "resource st { for: Main, kind: state, use: pg }\n  resource ca { for: Main, kind: cache, use: rd, ttl: 30s }",
-    ).replace("dataSources: [st]", "dataSources: [st, ca]"),
+    ).replace("resources: [st]", "resources: [st, ca]"),
   "knob:readonly@resource": (platform) => knobWitness(platform, "state", "readonly: true"),
   "resource:eventLog-on-kafka@resource": (platform) =>
     resourceWitness(
@@ -562,7 +562,7 @@ system Bk {
   storage bus { type: rabbitmq }
   resource log { for: Bookings, kind: eventLog, use: pg }
   channelSource lifecycleBus { for: Lifecycle, use: bus }
-  deployable d { platform: ${platformSource(platform)} contexts: [Bookings] dataSources: [log] channels: [lifecycleBus] serves: BApi port: 4000 }
+  deployable d { platform: ${platformSource(platform)} contexts: [Bookings] resources: [log] channels: [lifecycleBus] serves: BApi port: 4000 }
 }
 `),
   // A projection on another deployable reading a shareable aggregate's table.
@@ -589,7 +589,7 @@ system W {
   }
   storage pg { type: postgres }
   resource a { for: A, kind: state, use: pg }
-  deployable da { platform: ${platformSource(platform)}, contexts: [A], dataSources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
+  deployable da { platform: ${platformSource(platform)}, contexts: [A], resources: [a], serves: none port: 3000, auth: required, tenant: user.tenantId }
   deployable d { platform: ${platformSource(platform)}, contexts: [B], serves: none port: 3001, auth: required, tenant: user.tenantId }
 }
 `),
@@ -611,8 +611,8 @@ system S {
   resource orgState { for: Orgs, kind: state, use: pg }
   resource saleState { for: Sales, kind: state, use: pg }
   resource orgs { for: Sales, kind: api, use: NetApi }
-  deployable netSvc { platform: ${platformSource(platform)} contexts: [Orgs] dataSources: [orgState] serves: NetApi auth: required port: 3000 }
-  deployable shopSvc { platform: ${platformSource(platform)} contexts: [Sales] dataSources: [saleState, orgs] serves: ShopApi port: 3001 auth: required }
+  deployable netSvc { platform: ${platformSource(platform)} contexts: [Orgs] resources: [orgState] serves: NetApi auth: required port: 3000 }
+  deployable shopSvc { platform: ${platformSource(platform)} contexts: [Sales] resources: [saleState, orgs] serves: ShopApi port: 3001 auth: required }
 }
 `),
   "timer:broker-channel@deployable": (platform) =>
@@ -634,8 +634,8 @@ system T {
   resource billState { for: Billing, kind: state, use: pg }
   channelSource tb { for: Ticks, use: bus }
   timerSource t { for: Tick, every: 30s }
-  deployable up { platform: ${platformSource(platform)} contexts: [Clock] dataSources: [clockState] serves: ClockApi port: 4000 channels: [tb] }
-  deployable down { platform: ${platformSource(platform)} contexts: [Billing] dataSources: [billState] serves: BillApi port: 4001 channels: [tb] }
+  deployable up { platform: ${platformSource(platform)} contexts: [Clock] resources: [clockState] serves: ClockApi port: 4000 channels: [tb] }
+  deployable down { platform: ${platformSource(platform)} contexts: [Billing] resources: [billState] serves: BillApi port: 4001 channels: [tb] }
 }
 `),
   // A relational aggregate persisting a reference to a tenantOwned target.
@@ -657,7 +657,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   // The same reference held in a jsonb document.
@@ -679,7 +679,7 @@ system R {
   api MainApi has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg, shape: { Payment: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st], serves: MainApi, port: 3000, auth: required, tenant: user.tenantId }
 }
 `),
   "derived:reads-masked-field@aggregate": (platform) =>
@@ -701,7 +701,7 @@ system F5 {
   api BooksApi has routes(of: Core)
   storage primary { type: postgres }
   resource booksState { for: Books, kind: state, use: primary }
-  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  dataSources: [booksState]  serves: BooksApi  port: 4000  auth: required }
+  deployable d { platform: ${platformSource(platform)}  contexts: [Books]  resources: [booksState]  serves: BooksApi  port: 4000  auth: required }
 }
 `),
   "criterion:reads-masked-field@context": (platform) =>
@@ -721,7 +721,7 @@ system M {
   api A has routes(of: Core)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)} contexts: [C] dataSources: [st] serves: A port: 4000 auth: required }
+  deployable d { platform: ${platformSource(platform)} contexts: [C] resources: [st] serves: A port: 4000 auth: required }
 }
 `),
   "field:valueobject-collection@entity-part": (platform) =>
@@ -814,7 +814,7 @@ system S {
   } }
   storage pg { type: postgres }
   resource st { for: Shop, kind: state, use: pg }
-  deployable api { platform: ${platformSource(platform)} contexts: [Shop] dataSources: [st] serves: none port: 4000 }
+  deployable api { platform: ${platformSource(platform)} contexts: [Shop] resources: [st] serves: none port: 4000 }
 }`),
   // A sibling-operation call bound with `let` rather than returned whole.
   "call:op-self-non-tail@operation": (platform) =>
@@ -864,7 +864,7 @@ system Shop {
   }
   storage pg { type: postgres }
   resource shopState { for: Shop, kind: state, use: pg, shape: { Cart: document } }
-  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], dataSources: [shopState], serves: none port: 4000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Shop], resources: [shopState], serves: none port: 4000 }
 }`),
   // A document aggregate's stamp computed from its own fields.
   "stamp:reads-aggregate@document": (platform) =>
@@ -873,7 +873,7 @@ system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud {
       qty: int
-      total: int managed
+      managed total: int
       function doubled(): int = qty * 2
       stamp onCreate { total := doubled() }
     }
@@ -881,7 +881,7 @@ system P {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg, shape: { Order: document } }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Orders], resources: [st], serves: A, port: 4000 }
 }`),
   // A value object whose wire-model name is another value object's name.
   "names:python-wire-model@valueobject": (platform) =>
@@ -895,7 +895,7 @@ system P {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }`),
   // An aggregate named like a library type the java units import.
   "names:java-library-type@aggregate": (platform) =>
@@ -907,7 +907,7 @@ system P {
   api A has routes(of: D)
   storage pg { type: postgres }
   resource st { for: C, kind: state, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [C], dataSources: [st], serves: A, port: 4000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [C], resources: [st], serves: A, port: 4000 }
 }`),
   // An event-sourced command that calls a sibling command.
   "stmt:non-event@event-sourced-command": (platform) =>
@@ -931,7 +931,7 @@ system Bank {
   storage pg { type: postgres }
   resource st { for: Main, kind: state, use: pg }
   resource es { for: Main, kind: eventLog, use: pg }
-  deployable d { platform: ${platformSource(platform)}, contexts: [Main], dataSources: [st, es], serves: MainApi, port: 3000 }
+  deployable d { platform: ${platformSource(platform)}, contexts: [Main], resources: [st, es], serves: MainApi, port: 3000 }
 }
 `),
 };

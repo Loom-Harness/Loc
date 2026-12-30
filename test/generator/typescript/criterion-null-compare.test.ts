@@ -43,7 +43,7 @@ ${body}
   storage primary { type: postgres }
   resource opsState { for: Ops, kind: state, use: primary }
   deployable opsSvc {
-    platform: node  contexts: [Ops]  dataSources: [opsState]  serves: OpsApi  port: 3000
+    platform: node  contexts: [Ops]  resources: [opsState]  serves: OpsApi  port: 3000
   }
 }`;
 }

@@ -44,7 +44,7 @@ system ShopJournal {
   deployable d {
     platform: __PLATFORM__
     contexts: [Catalog, Billing]
-    dataSources: [catalogState, billingState]
+    resources: [catalogState, billingState]
     serves: [CatalogApi, BillingApi]
     port: 4000
   }

@@ -48,7 +48,7 @@ system Demo {
   api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
-  deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
+  deployable honoApi    { platform: node           contexts: [Catalog] resources: [catalogState] serves: ShopApi port: 3000 }
 }
 
 language Domain { term Counter { plural: Counters } }
@@ -71,7 +71,7 @@ system Demo {
   api ShopApi has routes(of: Shop)
   storage primarySql { type: postgres }
   resource catalogState { for: Catalog, kind: state, use: primarySql }
-  deployable honoApi    { platform: node           contexts: [Catalog] dataSources: [catalogState] serves: ShopApi port: 3000 }
+  deployable honoApi    { platform: node           contexts: [Catalog] resources: [catalogState] serves: ShopApi port: 3000 }
 }
 
 language Domain { term Counter { plural: Counters } }
@@ -212,7 +212,7 @@ system Flags {
   api SettingsApi has routes(of: D)
   storage primarySql { type: postgres }
   resource settingsState { for: Settings, kind: state, use: primarySql }
-  deployable honoApi   { platform: node   contexts: [Settings] dataSources: [settingsState] serves: SettingsApi port: 3000 }
+  deployable honoApi   { platform: node   contexts: [Settings] resources: [settingsState] serves: SettingsApi port: 3000 }
 }
 
 language Domain { term Toggle { plural: Toggles } }
@@ -269,7 +269,7 @@ system Shop {
   api CartApi has routes(of: D)
   storage primarySql { type: postgres }
   resource cartState { for: Carts, kind: state, use: primarySql }
-  deployable dotnetApi { platform: dotnet contexts: [Carts] dataSources: [cartState] serves: CartApi port: 8080 }
+  deployable dotnetApi { platform: dotnet contexts: [Carts] resources: [cartState] serves: CartApi port: 8080 }
 }
 
 language Domain { term Cart { plural: Carts } }

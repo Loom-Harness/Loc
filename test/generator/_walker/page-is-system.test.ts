@@ -32,7 +32,7 @@ const GATED =
   'page Jobs { route: "/jobs" requires currentUser.isSystem body: Text { "Nightly jobs" } }';
 
 const API =
-  "deployable api { platform: node  contexts: [Sales]  dataSources: [st]  serves: SalesApi  port: 3000  auth: required }";
+  "deployable api { platform: node  contexts: [Sales]  resources: [st]  serves: SalesApi  port: 3000  auth: required }";
 
 const web = (framework: string): Target => ({
   name: framework,
@@ -65,7 +65,7 @@ const TARGETS: Target[] = [
     name: "phoenixLiveView",
     ui: `ui Web { ${GATED} }`,
     deployables:
-      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  dataSources: [st]  serves: SalesApi  ui: Web  port: 3000  auth: required }",
+      "deployable api { platform: elixir design: coreComponents  contexts: [Sales]  resources: [st]  serves: SalesApi  ui: Web  port: 3000  auth: required }",
     prefix: "api/lib/api_web/live/",
   },
 ];

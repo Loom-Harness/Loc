@@ -3202,7 +3202,7 @@ things that generalize past this one gate:
 - **A pairwise differential finds the divergence but cannot name the winner.**
   Slice (a) diffed all five backends against each other and the very first
   finding (RS-11, `versioned` init) had **three backends agreeing on the wrong
-  value** — the capability declares `version: int token = 1`, so the lone
+  value** — the capability declares `token version: int = 1`, so the lone
   outlier was the only correct one. Blind-fixing to the majority would have
   broken the right backend and entrenched the bug ×3. **Lesson:** a differential
   is a *discovery* engine; enforcement needs an **oracle** (the declaration, the

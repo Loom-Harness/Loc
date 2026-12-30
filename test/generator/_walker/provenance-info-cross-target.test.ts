@@ -64,7 +64,7 @@ const provScaffoldSystem = (frontend: string): string =>
     resource orderingState { for: Ordering, kind: state, use: primary }
     api OrderingApi has routes(of: Ordering)
     deployable api {
-      platform: node, contexts: [Ordering], dataSources: [orderingState], port: 3000, serves: OrderingApi
+      platform: node, contexts: [Ordering], resources: [orderingState], port: 3000, serves: OrderingApi
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
   }
@@ -188,7 +188,7 @@ const bareReadSystem = (frontend: string): string =>
     }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable api {
-      platform: node, contexts: [Orders], dataSources: [ordersState],
+      platform: node, contexts: [Orders], resources: [ordersState],
       serves: SalesApi, port: 3000
     }
     deployable web { platform: ${hostFor(frontend)}${designClauseFor(frontend)}, targets: api, ui: Web, port: 3001 }
@@ -214,7 +214,7 @@ const bareReadHeex = `
     ui Web { ${recordMarkup("elixir", "Order", { record: BOTH_READS })} }
     resource ordersState { for: Orders, kind: state, use: primary }
     deployable app {
-      platform: elixir design: coreComponents, contexts: [Orders], dataSources: [ordersState],
+      platform: elixir design: coreComponents, contexts: [Orders], resources: [ordersState],
       serves: SalesApi, ui: Web, port: 4000
     }
   }

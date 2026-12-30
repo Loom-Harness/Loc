@@ -63,7 +63,7 @@ system Sharing {
   deployable d {
     platform: dotnet { persistence: dapper }
     contexts: [Catalog]
-    dataSources: [catalogState]
+    resources: [catalogState]
     serves: CatalogApi
     port: 4000
     auth: required

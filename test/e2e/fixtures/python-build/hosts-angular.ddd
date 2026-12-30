@@ -33,7 +33,7 @@ system PyHostsAngular {
   deployable app {
     platform: python
     contexts: [Shop]
-    dataSources: [st]
+    resources: [st]
     serves: A
     ui: Store
     port: 8000

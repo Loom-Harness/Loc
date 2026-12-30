@@ -49,7 +49,7 @@ const fileSystem = (frontend: string): string =>
     resource docsState { for: Docs, kind: state, use: primary }
     resource docsFiles { for: Docs, kind: objectStore, use: uploads }
     deployable api {
-      platform: node, contexts: [Docs], dataSources: [docsState, docsFiles],
+      platform: node, contexts: [Docs], resources: [docsState, docsFiles],
       serves: DocsApi, port: 4300
     }
     deployable web { platform: web${designClauseFor(frontend)}, targets: api, hosts: Web }
@@ -77,7 +77,7 @@ const phoenixFileSystem = (): string =>
     resource docsState { for: Docs, kind: state, use: primary }
     resource docsFiles { for: Docs, kind: objectStore, use: uploads }
     deployable phoenixApp {
-      platform: elixir design: coreComponents, contexts: [Docs], dataSources: [docsState, docsFiles],
+      platform: elixir design: coreComponents, contexts: [Docs], resources: [docsState, docsFiles],
       serves: DocsApi, ui: Web, port: 4000
     }
   }

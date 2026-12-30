@@ -49,7 +49,7 @@ system ChannelsBrokerProjectionSys {
   deployable salesApi {
     platform: __PLATFORM__
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus]
     serves: OrdersApi
     port: 4000
@@ -57,7 +57,7 @@ system ChannelsBrokerProjectionSys {
   deployable shipApi {
     platform: __PLATFORM__
     contexts: [Shipping]
-    dataSources: [shippingState]
+    resources: [shippingState]
     channels: [lifecycleBus]
     serves: ShippingApi
     port: 4001

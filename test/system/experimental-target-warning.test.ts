@@ -22,7 +22,7 @@ system W {
   storage pg { type: postgres }
   resource st { for: Orders, kind: state, use: pg }
   ${web ? `ui WebApp { framework: ${web.framework}  page X { route: "/x"  title: "X"  body: Text { "x" } } }` : ""}
-  deployable api { platform: ${platformSource(platform)}, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: ${platformSource(platform)}, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   ${web ? `deployable web { platform: web, targets: api, port: 3001, design: ${web.design}, ui: WebApp { SalesApi: api } }` : ""}
 }
 language Domain { term Customer { plural: Customers } }`);

@@ -82,7 +82,7 @@ system NamesakeEvents {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Plans, News, Views]
-    dataSources: [directory, plans, news, views]
+    resources: [directory, plans, news, views]
     serves: DeskApi
     port: 4000
     auth: required

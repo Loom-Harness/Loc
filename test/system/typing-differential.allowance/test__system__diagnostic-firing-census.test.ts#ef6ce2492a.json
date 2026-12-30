@@ -1,0 +1,4 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#ef6ce2492a :: nobody-knows": {"n": 1, "why": "`now().toString()`, a member no type has, which the model names to be refused"},
+  "test/system/diagnostic-firing-census.test.ts#ef6ce2492a :: unknown{unresolved-member}": {"n": 1, "why": "`now().toString()`, a member no type has, which the model names to be refused"}
+}

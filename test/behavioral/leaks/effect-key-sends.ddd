@@ -54,7 +54,7 @@ system EffectKeySends {
   deployable shop {
     platform: node
     contexts: [Directory, Sales, Billing]
-    dataSources: [dirState, salesState, billingState]
+    resources: [dirState, salesState, billingState]
     serves: ShopApi
     port: 4000
     auth: required

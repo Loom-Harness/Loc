@@ -72,7 +72,7 @@ system Collide {
   }
   storage pg { type: postgres }
   resource oState { for: O, kind: state, use: pg }
-  deployable d { platform: java  contexts: [O]  serves: A  dataSources: [oState]  port: 8080 }
+  deployable d { platform: java  contexts: [O]  serves: A  resources: [oState]  port: 8080 }
 }
 
 language Domain {

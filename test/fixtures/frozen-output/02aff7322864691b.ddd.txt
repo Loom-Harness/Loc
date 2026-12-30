@@ -15,7 +15,7 @@ system Ship {
   api FApi has routes(of: F)
   storage pg { type: postgres }
   resource st { for: Fulfillment, kind: state, use: pg }
-  deployable d { platform: dotnet contexts: [Fulfillment] serves: FApi dataSources: [st] port: 4000 }
+  deployable d { platform: dotnet contexts: [Fulfillment] serves: FApi resources: [st] port: 4000 }
 }
 
 language Domain {

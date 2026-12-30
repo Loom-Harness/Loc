@@ -37,7 +37,7 @@ system Flow {
   ui Web has pages(of: [Api]), home { }
   storage fs { type: localDisk } resource fl { for: Orders, kind: objectStore, use: fs }
   storage pg { type: postgres } resource st { for: Orders, kind: state, use: pg }
-  deployable d { platform: node contexts: [Orders] dataSources: [st, fl] serves: Api port: 4000 }
+  deployable d { platform: node contexts: [Orders] resources: [st, fl] serves: Api port: 4000 }
   deployable w { platform: web targets: d ui: Web { Api: d } design: shadcn port: 4001 }
 }
 language Domain { term Order { plural: Orders } term Approval { plural: Approvals } term Restock { plural: Restocks } }

@@ -50,7 +50,7 @@ subdomain Inventory {
       warehouseId: Warehouse id
       onHand: Quantity
       reorderPoint: decimal = 0
-      lastCountedAt: datetime managed
+      managed lastCountedAt: datetime
 
       derived belowReorder: bool = onHand.value <= reorderPoint
       derived display: string = onHand.label
@@ -93,7 +93,7 @@ subdomain Inventory {
       toWarehouse: Warehouse id?
       kind: MovementKind
       quantity: Quantity
-      occurredAt: datetime managed
+      managed occurredAt: datetime
       derived display: string = "Movement " + kind
       invariant movedQuantityMustBePositive: quantity.value > 0
     }

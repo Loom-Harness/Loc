@@ -41,7 +41,7 @@ system S {
   deployable d {
     platform: ${platformSource(platform)}
     contexts: [Orders]
-    dataSources: [s]
+    resources: [s]
     serves: OrdersApi
     port: 4000
   }

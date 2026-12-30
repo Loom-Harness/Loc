@@ -61,7 +61,7 @@ system ProjectionSharedEvents {
   deployable d {
     platform: __PLATFORM__
     contexts: [Directory, Catalogue, Stock]
-    dataSources: [directoryState, catalogueState, stockState]
+    resources: [directoryState, catalogueState, stockState]
     serves: ShopApi
     port: 4000
     auth: required

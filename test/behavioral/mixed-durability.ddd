@@ -41,7 +41,7 @@ system MixedDurabilitySys {
   deployable d {
     platform: node
     contexts: [Orders]
-    dataSources: [ordersState]
+    resources: [ordersState]
     channels: [lifecycleBus, pingBus]
     serves: OrdersApi
     port: 4000

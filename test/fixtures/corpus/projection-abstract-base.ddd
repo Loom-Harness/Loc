@@ -110,7 +110,7 @@ system ProjectionAbstractBase {
   deployable d {
     platform: __PLATFORM__
     contexts: [Estate, Accounts]
-    dataSources: [estateState, accountsState]
+    resources: [estateState, accountsState]
     serves: EstateApi
     port: 4000
     auth: required

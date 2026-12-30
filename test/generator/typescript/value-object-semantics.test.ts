@@ -41,7 +41,7 @@ system PS {
   api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: Shop, kind: state, use: primary }
-  deployable d { platform: node, contexts: [Shop], dataSources: [st], serves: A, port: 3000 }
+  deployable d { platform: node, contexts: [Shop], resources: [st], serves: A, port: 3000 }
 }`;
 
 describe("S9 · Hono value objects carry value semantics", () => {

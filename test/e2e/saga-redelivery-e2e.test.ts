@@ -61,7 +61,7 @@ ${crossContext ? "  api AdminApi has routes(of: Admin)\n" : ""}  storage pg { ty
 ${crossContext ? "  resource adminState { for: AdminFeed, kind: state, use: pg }\n" : ""}  deployable d {
     platform: ${platformSource(platform)}
     contexts: [Catalog${crossContext ? ", AdminFeed" : ""}]
-    dataSources: [catalogState${crossContext ? ", adminState" : ""}]
+    resources: [catalogState${crossContext ? ", adminState" : ""}]
     serves: ${crossContext ? "[CatalogApi, AdminApi]" : "CatalogApi"}
     port: 4000
   }

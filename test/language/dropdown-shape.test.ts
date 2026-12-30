@@ -28,7 +28,7 @@ system W {
     framework: ${framework}
     page Dash { route: "/dash"  title: "Dashboard"  body: ${body} }
   }
-  deployable api { platform: node, contexts: [Orders], dataSources: [st], serves: SalesApi, port: 3000 }
+  deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: web${designClauseFor(framework)}, targets: api, port: 3001, ui: WebApp }
 }
 `);

@@ -59,7 +59,7 @@ system VoEq {
   deployable svc {
     platform: ${platformSource(heex ? "elixir" : "node")}
     contexts: [Ops]
-    dataSources: [opsState]
+    resources: [opsState]
     serves: OpsApi
     ${heex ? "ui: Web" : ""}
     port: 4000
