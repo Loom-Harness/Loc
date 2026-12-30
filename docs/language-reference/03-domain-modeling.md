@@ -847,6 +847,24 @@ public submit(): void {
 An `extern` body is hand-written code, which the compiler does not read: keep the rule there
 yourself.
 
+In a workflow the word means the same: its `create` sets the field, and an `on` that assigns it is
+an error. A projection has no `create`, and any event may be the first one it folds, so the word is
+refused there (`loom.projection-immutable-field`).
+
+```ddd
+workflow Shipping {
+  order: Order id
+  immutable code: string
+  create(e: Opened) by e.order { order := e.order  code := e.code }
+  on(e: Recoded) by e.order { code := e.code }      // error: loom.assign-to-immutable
+}
+projection OrderCodes key: order {
+  order: Order id
+  immutable code: string                            // error: loom.projection-immutable-field
+  on(e: Opened) { code := e.code }
+}
+```
+
 ### `protected` and `stamped` — who changes a field
 
 Clients read both and send neither. The word says who changes the field instead:

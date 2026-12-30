@@ -125,6 +125,9 @@ export const messages = {
   "loom.assign-to-immutable": (p: { path: unknown; field: unknown }) =>
     `Cannot assign '${p.path}': '${p.field}' is 'immutable', so it is set at creation and never changes. ` +
     `Declare it 'protected' if operations change it and no client sends it.`,
+  "loom.assign-to-immutable#workflow": (p: { path: unknown; field: unknown }) =>
+    `Cannot assign '${p.path}': '${p.field}' is 'immutable', so the workflow's 'create' sets it and it never changes. ` +
+    `Assign it in 'create', or remove 'immutable' if a later event should change it.`,
   "loom.assign-to-id": (p: { path: unknown }) =>
     `Cannot assign '${p.path}': an id is given once, when the aggregate or the part is made, and never changes.`,
   "loom.assign-to-local": (p: { name: unknown; what: unknown }) =>
