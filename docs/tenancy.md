@@ -2010,7 +2010,8 @@ no masked field, since no caller's mask applies to a broadcast
 reads every row of the tenant registry with no `ignoring` and no warning, and tenant
 rows with `ignoring tenantOwned` (a warning, `loom.tenancy-filter-bypass`). The
 compiler does not check whether a value read there goes into the shared event it
-raises. Every listener of that event gets it, and with a ui listening every signed-in
+raises. The check looks at where the event is raised; what you put into shared
+state or a shared aggregate is yours to decide. Every listener of that event gets it, and with a ui listening every signed-in
 browser of every tenant. So put in a shared event only what every tenant may know: a
 time, a count over all tenants, the id of a shared row. The name of a tenant, or any
 other field of its registry row, is not such a value. Work for one tenant belongs in
