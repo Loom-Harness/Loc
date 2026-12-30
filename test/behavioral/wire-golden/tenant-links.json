@@ -543,12 +543,65 @@
     {
       "seq": 34,
       "method": "POST",
+      "path": "/api/orgs/{id}/announce",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "news",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "for all",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
+      "method": "POST",
       "path": "/api/ping",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 35,
+      "seq": 38,
       "method": "GET",
       "path": "/api/notices",
       "status": 200,
@@ -580,7 +633,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 39,
       "method": "GET",
       "path": "/api/sightings",
       "status": 200,
@@ -622,7 +675,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 40,
       "method": "POST",
       "path": "/api/bulletins",
       "status": 201,
@@ -631,14 +684,14 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 41,
       "method": "POST",
       "path": "/api/bulletins/{id}/tell",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 39,
+      "seq": 42,
       "method": "GET",
       "path": "/api/heards",
       "status": 200,
@@ -670,7 +723,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 43,
       "method": "PATCH",
       "path": "/api/partners",
       "status": 405,
@@ -684,7 +737,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 44,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -698,7 +751,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 45,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -712,7 +765,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 46,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -729,7 +782,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 47,
       "method": "POST",
       "path": "/api/bulletins/{id}/tell",
       "status": 422,
@@ -750,7 +803,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 48,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -759,7 +812,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 49,
       "method": "POST",
       "path": "/api/partners",
       "status": 403,
@@ -773,7 +826,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 50,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -782,7 +835,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 51,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 403,
@@ -796,7 +849,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 52,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 204,

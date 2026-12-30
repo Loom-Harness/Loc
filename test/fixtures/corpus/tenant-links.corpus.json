@@ -74,6 +74,7 @@
     "explicitHandler POST /api/partners/unlink": "sharedTenancyIdentity",
     "create POST /api/orgs": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/announce": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "create POST /api/notices": "sharedTenancyIdentity",
     "getById GET /api/notices/{id}": "sharedTenancyIdentity",
@@ -114,6 +115,7 @@
     "explicitHandler POST /api/bulletins/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/heards/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/notices/{id}/update": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/announce": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
   "typing": {
