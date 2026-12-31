@@ -146,6 +146,23 @@ root's restrictions plus each concrete's own, root-hosted and guarded by its
 discriminator (`kind <> 'Car' OR <pred>`); under TPC each concrete's full scope,
 unioned or merged in the global order.
 
+A base in the middle of a shared table (`abstract aggregate Company extends Party`) is
+read as the rows of the concretes below it (`baseReadFor`): each concrete's own read
+applies its whole scope, `kind` included, and the reader merges them. A frozen backend
+has no reader for it and refuses an api that routes it (`loom.target-frozen-unsupported`).
+
+```ddd
+abstract aggregate Party { name: string }
+abstract aggregate Company extends Party { size: int }
+aggregate Firm extends Company { vat: string  create(name: string, size: int, vat: string) { … } }
+```
+
+```ts
+// node: company.repository.ts, serving GET /api/companies
+const results = await Promise.all([this.firmRepo.all()]);
+```
+<!-- gate: `test/fixtures/corpus/base-reference.ddd` -->
+
 On the wire the read is `GET /api/<bases>?page=&pageSize=` answering the paged
 envelope (`items`, `page`, `pageSize`, `total`, `totalPages`), each item the
 tagged-union shape of [`payloads.md`](payloads.md): `{ "type": "Car", …Car's own

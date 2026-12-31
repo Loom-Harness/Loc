@@ -36,11 +36,13 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
+import { middleBaseReadBy } from "../../plan/base-reads.js";
 import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
+import { derivedSurfaceOf } from "../../plan/derived-surface.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -84,6 +86,7 @@ import {
   referencePath,
   scopedReferences,
 } from "../../plan/ref-scope.js";
+import { routedPolymorphicRead } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -120,6 +123,7 @@ import { contextDatabase, databasesOf } from "../../util/databases.js";
 import { answersPerArm, type EntryResult, entryResult } from "../../util/entry-result.js";
 import { eventHomes, eventKey, eventsByKey } from "../../util/event-key.js";
 import { requestRecordFor } from "../../util/handler-contracts.js";
+import { isMiddleTphBase } from "../../util/inheritance.js";
 import { chainsJoins } from "../../util/join-read.js";
 import { hasListMembership } from "../../util/list-membership.js";
 import { forEachContextExpr, forEachUiExpr } from "../../util/model-exprs.js";
@@ -1537,6 +1541,28 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: a.origin,
             })),
         ),
+  },
+  "route:middleBaseRead@api": {
+    label: "a route to a base in the middle of a `sharedTable` hierarchy",
+    // A frozen target derives the routes `routes(of:)` writes, so serving the api of the
+    // context is routing every base of it.
+    backend: (ctx, sys, d) => {
+      const all = derivedSurfaceOf(d, sys, ctx.name).mounted;
+      const read = new Set(
+        sys.apis
+          .filter((api) => d.serves.includes(api.name))
+          .flatMap((api) => api.routes.filter((r) => routeContext(r) === ctx.name))
+          .map((r) => middleBaseReadBy(r, ctx)?.name),
+      );
+      return ctx.aggregates
+        .filter((a) => isMiddleTphBase(a, ctx.aggregates))
+        .filter((a) => (all || read.has(a.name)) && routedPolymorphicRead(a, ctx) !== undefined)
+        .map((a) => ({
+          what: `the reads of '${ctx.name}.${a.name}' (\`extends ${a.extendsAggregate}\`)`,
+          source: `${ctx.name}/${a.name}`,
+          origin: a.origin,
+        }));
+    },
   },
   "registry:closable@deployable": {
     label: "a `softDeletable` tenant registry (closing a tenant)",

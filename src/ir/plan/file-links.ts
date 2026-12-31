@@ -11,7 +11,7 @@
 // than the caller's.  Rows that are shared into other tenants are the exception
 // (`addressTenantField`): their reader opens the file from where the row is shared to.
 
-import { polymorphicReadFor } from "../enrich/read-scope.js";
+import { baseReadFor } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, EntityPartIR, TypeIR } from "../types/loom-ir.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { responseWireFor } from "../util/response-wire.js";
@@ -98,7 +98,7 @@ export const callerAskingVariants = (
 ): ReadonlySet<string> => {
   const asking = new Set(ctx.aggregates.filter((a) => wireAsksCaller(a, ctx)).map((a) => a.name));
   return new Set(
-    (polymorphicReadFor(base, ctx.aggregates)?.variants ?? [])
+    (baseReadFor(base, ctx.aggregates)?.variants ?? [])
       .map((v) => v.aggregate)
       .filter((name) => asking.has(name)),
   );

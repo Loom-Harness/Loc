@@ -55,16 +55,10 @@ const KNOWN: Partial<Record<Backend, { issue: string; features: readonly string[
     issue: "#8099",
     features: ["embedded-values", "stored-member-names", "tph-base-value-collection"],
   },
-  // The same, and an abstract aggregate that extends another still has an Ecto
-  // schema (#8214).
+  // The same.
   vanilla: {
     issue: "#8099",
-    features: [
-      "embedded-values",
-      "inheritance-base-members",
-      "stored-member-names",
-      "tph-base-value-collection",
-    ],
+    features: ["embedded-values", "stored-member-names", "tph-base-value-collection"],
   },
 };
 

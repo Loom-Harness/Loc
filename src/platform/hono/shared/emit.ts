@@ -230,7 +230,7 @@ import {
   brokerBoundChannelsCarrying,
   forwardsCallerCredential,
 } from "../../../ir/enrich/hosting-facts.js";
-import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
+import { baseReadFor, polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
@@ -326,6 +326,7 @@ import {
   userClaimIdTypeSources,
 } from "../../../ir/util/foreign-ids.js";
 import {
+  isMiddleTphBase,
   isTpcBase,
   isTphBase,
   tpcConcretesOf,
@@ -2793,11 +2794,15 @@ export function generateTypeScriptForContexts(
     // the read home for the polymorphic `find all <Base>`.  Emit the `<Base>`
     // discriminated union + a read-only `<Base>Repository` that merges each
     // concrete repository's own read in the one global order (findById tries
-    // each), and on drizzle the paged `GET /api/<bases>` route.
+    // each), and on drizzle the paged `GET /api/<bases>` route.  A base in the middle
+    // of a shared table is read the same way: its rows are those of its concretes.
     for (const base of ctx.aggregates) {
-      if (!isTpcBase(base, ctx.aggregates)) continue;
-      const concretes = tpcConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
-      const read = polymorphicReadFor(base, ctx.aggregates);
+      const ownTable = isTpcBase(base, ctx.aggregates);
+      if (!ownTable && !isMiddleTphBase(base, ctx.aggregates)) continue;
+      const concretes = (
+        ownTable ? tpcConcretesOf(base, ctx.aggregates) : tphConcretesOf(base, ctx.aggregates)
+      ) as typeof ctx.aggregates;
+      const read = baseReadFor(base, ctx.aggregates);
       if (!read) continue;
       const masked = callerAskingVariants(base, ctx);
       const baseConstruct = `${ctx.name}.${base.name}`;
@@ -2805,7 +2810,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes, ctx, "ownTable"),
+        buildBaseUnionFile(base, concretes, ctx, read.layout),
         base.origin,
         baseConstruct,
       );

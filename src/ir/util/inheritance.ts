@@ -144,6 +144,16 @@ export function isTphBase(agg: AggregateIR, pool: AggPool): boolean {
   );
 }
 
+/** True when `agg` is an abstract base in the MIDDLE of a TPH hierarchy: its rows are
+ *  some of those in its root's table. */
+export function isMiddleTphBase(agg: AggregateIR, pool: AggPool): boolean {
+  return (
+    !!agg.isAbstract &&
+    effectiveLayout(agg, pool) === "sharedTable" &&
+    rootBaseOf(agg, pool) !== agg
+  );
+}
+
 /** True when `agg` is a TPH base whose shared table carries the `kind`
  *  discriminator — a TPH base with at least one shared-table concrete.
  *
