@@ -203,10 +203,10 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   decimal: (_f, c) => ({ ...base(c), template: "field-input-decimal" }),
   money: (_f, c) => ({ ...base(c), template: "field-input-money" }),
   // A switch has no third state to say "not given" with.
-  bool: (f, c) => ({
-    ...base(c),
-    template: c.live && f.optional ? "field-input-bool-select" : "field-input-bool",
-  }),
+  bool: (f, c) =>
+    c.live && f.optional
+      ? { ...base(c), template: "field-input-bool-select" }
+      : { ...base(c), template: "field-input-bool" },
   // A calendar `date` gets a DATE picker (`<input type="date">`), whose value
   // is already the wire's `YYYY-MM-DD` — no zone conversion on either side.
   date: (_f, c) => ({ ...base(c), template: "field-input-date" }),
