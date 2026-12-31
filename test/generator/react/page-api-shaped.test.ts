@@ -96,7 +96,7 @@ describe("aggregate-shaped calls on a page", () => {
     const forms: [string, string][] = [
       ["CreateForm { of: Order }", "CreateForm { SalesApi.createOrder }"],
       ["DestroyForm { of: Order }", "DestroyForm { SalesApi.destroyOrder }"],
-      ["OperationForm { of: Order, op: confirm }", "OperationForm { SalesApi.confirmOrder }"],
+      ["OperationForm { of: Order, op: confirm }", "OperationForm { SalesApi.confirmOrder(id: id) }"],
       ["WorkflowForm { runs: Ship }", "WorkflowForm { SalesApi.startShip }"],
     ];
     for (const [written, api] of forms) {

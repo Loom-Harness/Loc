@@ -89,7 +89,7 @@ describe("an internal operation", () => {
       "loom.e2e-unknown-operation",
     ],
     "a page's form": [
-      { page: 'page X { route: "/x" body: OperationForm { SalesApi.markPaid } }' },
+      { page: 'page X(id: Order id) { route: "/x/:id" body: OperationForm { SalesApi.markPaid(id: id) } }' },
       "loom.api-call-unknown-operation",
     ],
   };

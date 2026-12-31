@@ -74,7 +74,7 @@ describe("the imports of a view follow from its references", () => {
         route: "/orders/:id"
         state { t: string = "a" }
         body: Stack {
-          Text { "Hello" }, Text { t }, OperationForm { SalesApi.closeOrder }
+          Text { "Hello" }, Text { t }, OperationForm { SalesApi.closeOrder(id: id) }
         }
       }`,
     );

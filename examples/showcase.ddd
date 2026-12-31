@@ -641,7 +641,7 @@ system DevPlatform {
                 Heading { "Edit build", level: 2 },
                 Text { id },
                 Modal {
-                    OperationForm { DeliveryApi.updateBuild, testid: "builds-update" },
+                    OperationForm { DeliveryApi.updateBuild(id: id), testid: "builds-update" },
                     title: "Update build",
                     trigger: Button { "Update" }
                 },

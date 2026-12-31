@@ -190,7 +190,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
   for (const ui of sys.uis) {
     for (const f of formResultSitesOf(ui)) {
       const bad = !f.bareOperand
-        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder, onResult: … }`)"
+        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder(id: id), onResult: … }`)"
         : !f.plan
           ? "`onResult:` is `r => match r { <Variant> v => <effect> }`"
           : [
@@ -326,9 +326,10 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           });
           continue;
         }
-        // A create, a destroy or a workflow start named by its own form, with
-        // nothing given.
-        if (c.resolved.args.length === 0 && op.kind !== "route") continue;
+        // A create or a destroy named by its own form, with nothing given.
+        if (c.resolved.args.length === 0 && (op.kind === "create" || op.kind === "destroy")) {
+          continue;
+        }
       }
       // A link reaches any GET route; a read (`QueryView`, `use`, `match
       // await`) only one that answers a JSON body.  `match await` also sends a
@@ -484,10 +485,10 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       });
       // A form asks for what the call leaves out, but an aggregate's operation
       // is sent to a record's address, which its form has no input for.
-      const unasked = op.kind === "operation" && given.size > 0;
+      const sentTo = op.kind === "operation" ? "id" : undefined;
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
-        if (op.bare && !(unasked && p.name === "id")) continue;
+        if (op.bare && p.name !== sentTo) continue;
         once({
           severity: "error",
           code: "loom.api-call-argument",

@@ -550,10 +550,11 @@ function emitFormOfWrite(
   const id = given.get("id");
   if (api.kind === "operation") {
     const agg = ctx.aggregatesByName.get(api.aggregate);
-    const record = agg && recordOfWrite(ctx, [{ aggregate: agg.name, id: id ?? { kind: "id" } }]);
+    const record = agg && recordOfWrite(ctx, [{ aggregate: agg.name, id }]);
     const home = ctx.model.homeOfAggregate(api.aggregate);
     const op = agg?.operations.find((o) => o.name === api.verb && o.visibility === "public");
-    if (!agg || !home || !op) {
+    // A call that names no record is refused (`loom.api-call-argument`).
+    if (!agg || !home || !op || !id) {
       return giveUp(
         ctx.target,
         "loom.page-ref-unreachable",
@@ -570,7 +571,7 @@ function emitFormOfWrite(
         ...op.formParams,
         ...op.params.filter((p) => !asked.has(p.name) && given.has(p.name)),
       ],
-      idExpr: id ? givenIdExpr(id, ctx) : routeIdExpr(ctx),
+      idExpr: givenIdExpr(id, ctx),
       ...(record ? { record } : {}),
       seeded: true,
       given,
