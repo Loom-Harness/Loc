@@ -53,8 +53,8 @@ const shownOf = (agg: Aggregate): string => {
   const data = () => nameRefExpr("data");
   const parts = agg.members.filter((m) => m.$type === "EntityPart");
   return [
-    ...fieldEntries(agg, data),
-    ...cardEntries(agg, data, (part) => part.name),
+    ...fieldEntries(agg, data, false),
+    ...cardEntries(agg, data, (part) => part.name, false),
     ...parts.flatMap((part) => columnEntries(part, { sorts: false, serverPaged: false })),
   ]
     .map((e) => printExpr(e.value))
