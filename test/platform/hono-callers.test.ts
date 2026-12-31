@@ -900,6 +900,7 @@ describe("the log of a delivery", async () => {
     ["its own tenant", []],
     ["a block of its own tenant", [{ in: "acme" }]],
     ["a block of a cause", [cause]],
+    ["its own tenant, entered again", [{ in: "globex" }, { in: "acme" }]],
     ["a block of a cause in its own tenant", [{ in: "acme" }, cause]],
   ])("is the request's for an event of %s", async (_, blocks) => {
     expect(await logged(await raisedIn(ann, blocks))).toBe("the request's, of ann");
@@ -908,6 +909,7 @@ describe("the log of a delivery", async () => {
   it.each<[string, readonly Block[]]>([
     ["another tenant", [{ in: "globex" }]],
     ["a cause in another tenant", [{ in: "globex" }, cause]],
+    ["another tenant as the cause of a third", [{ in: "globex" }, { in: "initech" }, cause]],
     ["another tenant as the cause", [cause, { in: "globex" }]],
     ["a third tenant", [{ in: "globex" }, { in: "initech" }]],
   ])("is its own for an event of %s", async (_, blocks) => {
@@ -921,6 +923,13 @@ describe("the log of a delivery", async () => {
     expect(await logged(partners.raisedBy(ann.caller, [named])[0], partners)).toBe(own);
     expect(await logged(await raisedIn(tick, [{ in: "globex" }]))).toBe(own);
     expect(await logged(await raisedIn(tick, []))).toBe("the request's, of ann");
+  });
+
+  it("is its own for a row of the tenant in the middle", async () => {
+    const back = await within(m, ann, [{ in: "globex" }, { in: "initech" }], async ({ caller }) =>
+      m.raisedBy(caller, [Paid], "globex"),
+    );
+    expect(await logged(back[0])).toBe("its own, of nobody");
   });
 
   it("names the user for an event every tenant shares", async () => {
