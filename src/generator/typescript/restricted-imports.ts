@@ -230,7 +230,16 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted", "readingAside", "saved", "removed", "loadedTenant", "LostRow"],
+    names: [
+      "asLoaded",
+      "admitted",
+      "readingAside",
+      "saved",
+      "removed",
+      "loadedTenant",
+      "storedTenant",
+      "LostRow",
+    ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
@@ -256,6 +265,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["systemFor"],
     only: ["store", "readRecorder"],
     why: "only a store, or the recorder of a context's reads, creates a row of its own accord",
+  },
+  {
+    // They decide who may enter a tenant, and with which role.
+    from: callersModule,
+    names: ["bindCallerLookups"],
+    only: ["hostApp"],
+    why: "only the host app says what is read before a body runs for another caller",
   },
   {
     from: callersModule,
@@ -336,7 +352,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("keptRows"),
-    names: ["keepLoaded", "keepSaved", "updateKept"],
+    names: ["keptBelow", "keepLoaded", "keepSaved", "updateKept"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
   },

@@ -481,6 +481,8 @@ export function renderHttpIndex(
     /** The statement binding the middleware's registry read to this deployable's
      *  db, where a tenant can be closed or a body enters one. */
     bindTenantStates?: string;
+    /** The statement binding the lookups of `platform/auth/callers.ts`. */
+    bindCallerLookups?: string;
     /** A tenant can be closed: the default dispatcher drops its events. */
     closableTenants?: boolean;
     /** The project ships no migrator module.  Absent → byte-identical. */
@@ -924,6 +926,7 @@ export function renderHttpIndex(
       membershipMount,
       partnerMount,
       options.bindTenantStates ?? null,
+      options.bindCallerLookups ?? null,
       ...(options.opensWork
         ? [
             "  // One `work` for the request: its caller, the connection, and where its events go.",

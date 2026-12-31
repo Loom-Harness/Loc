@@ -1,0 +1,3 @@
+{
+  "test/fixtures/dotnet-sales.ddd :: unknown{unresolved-name}": {"n": 1, "why": "`ByName(needle)`, a retrieval named as the argument of `Customer.all(…)`: it names a declaration, not a value"}
+}

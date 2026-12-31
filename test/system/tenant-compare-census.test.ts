@@ -173,7 +173,7 @@ const REVIEWED: Record<string, Record<string, string>> = {
     "tenant !== work.caller.tenant": "the rows are tenant data: each has a tenant",
   },
   "src/platform/hono/shared/auth-callers.ts": {
-    "!== caller.tenant": "asks for the event's tenant first",
+    "=== caller.tenant": "the named tenant is always one: a caller in none does not equal it",
     "homeTenant !== org": "the tenant asked about is always one",
   },
   "src/platform/hono/shared/auth-emit.ts": {

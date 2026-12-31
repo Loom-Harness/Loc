@@ -112,10 +112,14 @@ const ownerOf = <Row extends object>(
     ? undefined
     : { tenant: () => row[field], takenIn: new Set([tenantOf(work)]), shared };
 
-/** Refuses a row of another tenant than the caller of `work` works in.  A caller without a
- *  tenant, such as the system in a timer's tick, is held to none. */
+/** Refuses a row of another tenant than the caller of `work` works in, and one that has
+ *  been given another tenant since it was loaded.  A caller without a tenant, such as the
+ *  system in a timer's tick, is held to the second alone. */
 function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: string): void {
   const here = tenantOf(work);
+  // The UPDATE leaves the column alone, but the row's events go where the row says it is.
+  if (passed !== "new" && owner?.stored != null && owner.tenant() !== owner.stored)
+    throw new UngatedRow(`${what}: a row stays with its tenant, and this one was given another`);
   if (owner === undefined || here === null) return;
   const named = owner.tenant();
   const fresh = passed === "new" || named == null || named === "";
@@ -211,7 +215,7 @@ export function asLoaded<Row extends object>(
   // What a read under way during a write found may be older than the copy.
   const older = record?.overlapped?.() === true;
   if (older && record?.spent !== undefined)
-    throw new UngatedRow(`a read that began before the last save of this row answers it as it was before: ${record.spent}`);
+    throw new UngatedRow(`a call from before the last save of this row is still running, so this read may have found it as it was then: await that call. ${record.spent}`);
   // A spent one is no longer of use, and "load it again" is the way on.
   if (held !== undefined && record !== undefined && record.spent === undefined) {
     const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");
@@ -434,6 +438,13 @@ export function onceSettled(row: object, body: () => Promise<void>): Promise<voi
  *  name.  Only a store may import it. */
 export function loadedTenant<T = string>(row: object): T {
   return records.get(row)!.owner!.stored as T;
+}
+
+/** The tenant `row` is stored under: the one it was loaded with, or `stamped`, the one the
+ *  insert of a new row gave it.  Hand-written code can make the row itself say another, so
+ *  its events are raised under this one.  Only a store may import it. */
+export function storedTenant<T>(row: object, stamped: T): T {
+  return (records.get(row)?.owner?.stored as T | undefined) ?? stamped;
 }
 
 /** A write matched no row: since `aggregate` was loaded, another request deleted it or

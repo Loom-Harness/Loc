@@ -116,6 +116,9 @@ export interface CallersPlan {
   readonly idField: string | null;
   /** `role` is the caller's membership role in the tenant in use. */
   readonly membership: boolean;
+  /** This deployable keeps the memberships, so it can look that role up.  On one that
+   *  does not, nobody holds a role in a tenant a block enters. */
+  readonly looksUpRole: boolean;
   /** The role's catalogue grants join (or replace) the principal's permissions. */
   readonly grants: "membership" | "token-role" | undefined;
   /** This deployable hosts a registry whose tenants can be closed. */
@@ -125,6 +128,8 @@ export interface CallersPlan {
   readonly asksRegistry: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
+  /** This deployable keeps the partner rows.  One that does not has none to find. */
+  readonly keepsPartners: boolean;
   /** A body runs as another principal, or the system declares one. */
   readonly principals: boolean;
   /** The caller's copy names their home tenant, so a frame that works in another
@@ -144,41 +149,81 @@ export interface CallersPlan {
   readonly causeMembers: readonly ("role" | "permissions")[];
 }
 
+/** The database each store a lookup asks is on, in an app with several. */
+export interface LookupDatabases {
+  readonly registry?: string | undefined;
+  readonly memberships?: string | undefined;
+  readonly partners?: string | undefined;
+}
+
 /** One lookup the module makes, in the terms of the store that answers it. */
 interface Lookup {
   readonly when: boolean;
   readonly doc: string;
   readonly signature: string;
+  /** The member `createApp` binds.  It reads on the `work` it is given, so it sees what
+   *  the body wrote and takes no second connection. */
+  readonly answer: (on: LookupDatabases) => string;
 }
+
+const store = (module: string, name: string): string => ref(tsNamed(module, name));
+
+/** Runs `read`, over `db`, on `work`, or on the part of it that is on `database`. */
+const reading = (database: string | undefined, read: string): string =>
+  `work${database === undefined ? "" : `.on(${JSON.stringify(database)})`}.run((db) => ${read})`;
 
 const lookups = (plan: CallersPlan): Lookup[] =>
   [
     {
-      when: plan.membership,
+      when: plan.looksUpRole,
       doc: "The role of `user`'s active membership in the tenant `work` is in, or null.",
       signature: "roleIn(work: Work<SignedIn>, user: string): Promise<string | null>;",
+      answer: (on: LookupDatabases) =>
+        `roleIn: async (work, user) => work.caller.tenant === null ? null : ${reading(on.memberships, `${store(NODE_MODULES.membershipStore, "activeRole")}(db, work.caller, user, work.caller.tenant!)`)}`,
     },
     {
       when: plan.asksRegistry,
       doc: "Where `org` stands in the registry: its row is there, soft-deleted, or missing.",
       signature:
         'stateOf(work: Work<Anyone>, org: string): Promise<"open" | "closed" | "unknown">;',
+      answer: (on: LookupDatabases) =>
+        `stateOf: (work, org) => ${reading(on.registry, `${T.openOrgs}(db, ${T.systemScope}("may the tenant be entered")).stateOf(org)`)}`,
     },
     {
       when: plan.crossTenant,
       doc: "Does the tenant `work` is in hold a partner row naming `from`?",
       signature: "isPartner(work: Work<SignedIn>, from: string): Promise<boolean>;",
+      answer: (on: LookupDatabases) =>
+        plan.keepsPartners
+          ? `isPartner: (work, from) => ${reading(on.partners, `${store(NODE_MODULES.partnerStore, "isPartner")}(db, work.caller, from)`)}`
+          : "isPartner: async () => false",
     },
     {
-      when: plan.registry && plan.principals && plan.grants === "membership",
+      when: plan.registry && asksCause(plan),
       doc: "Do the registry's read rules admit the caller of `work` to `org`?",
       signature: "admits(work: Work<SignedIn>, org: string): Promise<boolean>;",
+      answer: () => `admits: ${store(NODE_MODULES.orgStore, "orgReadable")}`,
     },
   ].filter((l) => l.when);
 
+/** A cause that holds no role in the tenant is asked for again at the registry's rules. */
+const asksCause = (plan: CallersPlan): boolean =>
+  plan.principals && plan.grants === "membership" && plan.looksUpRole;
+
+/** The statement of `createApp` that binds the lookups, or null when there are none. */
+export function bindCallerLookupsLines(plan: CallersPlan, on: LookupDatabases): string | null {
+  const asked = lookups(plan);
+  if (asked.length === 0) return null;
+  return lines(
+    "  // What `platform/auth/callers.ts` reads before a body runs for another caller.",
+    `  ${store(authModule("callers"), "bindCallerLookups")}({`,
+    ...asked.map((l) => `    ${l.answer(on)},`),
+    "  });",
+  );
+}
+
 export function renderCallers(plan: CallersPlan): string {
   const asked = lookups(plan);
-  const asksCause = plan.principals && plan.grants === "membership";
   return `${lines(
     "// Auto-generated.",
     "// Who a body runs for.  Every function takes the caller it is about; none reads an",
@@ -299,7 +344,7 @@ export function renderCallers(plan: CallersPlan): string {
     "}",
     ...(plan.crossTenant ? renderMayRaise(plan) : []),
     ...renderInTenant(plan),
-    ...(plan.principals ? renderAsPrincipal(plan, asksCause) : []),
+    ...(plan.principals ? renderAsPrincipal(plan) : []),
     "",
     "/** The user of `caller`.  Nobody has none, whatever its type says while the ambient",
     " *  bridge stands in for an entry. */",
@@ -376,15 +421,17 @@ function renderLookups(asked: readonly Lookup[]): string[] {
 function renderMayRaise(plan: CallersPlan): string[] {
   return [
     "",
-    "/** May an event of `type` go from the tenant it is raised on behalf of into `into`",
-    " *  (the caller's own tenant when absent)?  Within one tenant, or from none, yes;",
+    "/** May an event of `type` be raised?  Into `into` it goes from the tenant the caller",
+    " *  works in, which an operation's own block names; without it, into that tenant from the",
+    " *  one the caller entered it from.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
     "export async function mayRaise(work: Work<Anyone>, type: string, into?: unknown): Promise<boolean> {",
     "  const { caller } = work;",
     '  if (caller.kind === "anonymous") return true;',
-    "  const crosses = into !== undefined && String(into) !== caller.tenant;",
+    "  if (into !== undefined && String(into) === caller.tenant) return true;",
+    "  const crosses = into !== undefined;",
     "  const from = crosses ? caller.tenant : (caller.enteredFrom ?? null);",
     "  const to = crosses ? String(into) : caller.tenant;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
@@ -453,9 +500,16 @@ function renderInTenant(plan: CallersPlan): string[] {
       ? [
           `    const id = String(user.${plan.idField});`,
           ...(isMember ? [`    if (${isMember.slice(4)}) {`] : ["    {"]),
-          "      // Asked as the caller there, who has no role yet.",
-          `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, enteredFrom);`,
-          "      const role = await lookups().roleIn(work.as(asking), id);",
+          ...(plan.looksUpRole
+            ? [
+                "      // Asked as the caller there, who has no role yet.",
+                `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, enteredFrom);`,
+                "      const role = await lookups().roleIn(work.as(asking), id);",
+              ]
+            : [
+                "      // The memberships are kept elsewhere: no role can be confirmed.",
+                "      const role = null;",
+              ]),
           `      user = ${plan.grants === "membership" ? `${N.withRole}(user, role)` : "{ ...user, role } as User"};`,
           "    }",
         ]
@@ -490,7 +544,8 @@ function renderInTenant(plan: CallersPlan): string[] {
   ];
 }
 
-function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
+function renderAsPrincipal(plan: CallersPlan): string[] {
+  const rechecked = asksCause(plan);
   const own = [
     ...(plan.idField ? [plan.idField === "id" ? "id" : `${plan.idField}: id`] : []),
     ...(plan.causeMembers.includes("role") || plan.membership || plan.grants ? ["role"] : []),
@@ -502,7 +557,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
       : plan.grants === "token-role"
         ? `${N.withRoleGrants}({ ${next} } as User)`
         : `{ ${next} } as User`;
-  const permissions = asksCause && plan.causeMembers.includes("permissions");
+  const permissions = rechecked && plan.causeMembers.includes("permissions");
   return [
     "",
     "/** `with currentUser = Janitor | cause { … }`: another principal, in the same tenant.",
@@ -522,14 +577,15 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
     `  const nobody: User = { ...${N.systemPrincipalFor}(origin), isSystem: false };`,
     "  let id: string | null = null;",
     "  let role: string | null = null;",
-    ...(asksCause ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
+    ...(rechecked ? ["  let admitted: Record<string, unknown> | null = null;"] : []),
     '  if (principal === "cause") {',
     "    id = origin?.causedBy ?? null;",
-    ...(plan.membership
+    ...(plan.looksUpRole
       ? [
           "    if (origin !== null && id !== null && tenant !== null) {",
-          "      role = await lookups().roleIn(work.as(principalScope(nobody, tenant, enteredFrom)), id);",
-          ...(asksCause
+          "      // The system asks: the cause has no role here to be asked as.",
+          '      role = await lookups().roleIn(work.as(reactionTo(origin, "the role of a cause")), id);',
+          ...(rechecked
             ? ["      if (role === null) admitted = await causeAdmitted(work, origin, tenant);"]
             : []),
           "    }",
@@ -561,7 +617,7 @@ function renderAsPrincipal(plan: CallersPlan, asksCause: boolean): string[] {
       : ["  const inside = (): Promise<T> => body(next);"]),
     "  return logFrame(id, inside);",
     "}",
-    ...(asksCause ? renderCauseAdmitted(plan) : []),
+    ...(rechecked ? renderCauseAdmitted(plan) : []),
   ];
 }
 

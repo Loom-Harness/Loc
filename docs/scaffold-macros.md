@@ -21,7 +21,7 @@ Macros are applied with `has <macro>(<args>)` on the host
 declaration:
 
 ```ddd
-aggregate Order is timestamped, attributed has crud {   // `is`: builtin capability; `has`: macro
+aggregate Note is timestamped, attributed has crud {   // `is`: builtin capability; `has`: macro
   subject: string
 }
 
@@ -666,27 +666,72 @@ an `update(...)` operation, and a `destroy {}` destructor — each with
 one parameter per writable user field, and a body that assigns each
 parameter to the matching field.
 
+### When to use it
+
+`has crud` is for a simple record. It is not the usual way to write an aggregate:
+its `update` changes every plain field, so it goes around any rule an operation keeps.
+
+| The aggregate | Write |
+|---|---|
+| A simple record: plain fields, nothing to protect (a product, a category) | `has crud` |
+| A simple record with one field that only an operation changes | `has crud`, and `protected` on that field |
+| It has a lifecycle (`confirm()`, `debit()`) | no `has crud`: its own `create` and operations |
+
 ```ddd
-aggregate Order is optimisticallyConcurrent, has crud {
-  subject: string
-  total: decimal
+enum OrderStatus { Draft, Confirmed }
+
+aggregate Product is optimisticallyConcurrent, has crud {
+  sku: string
+  price: money
+  protected discontinued: bool = false
+  operation discontinue() { discontinued := true }
+}
+
+aggregate Order is optimisticallyConcurrent {
+  customer: Customer id
+  protected status: OrderStatus = Draft
+  create(customer: Customer id) { }
+  operation confirm() when status == Draft { status := Confirmed }
+}
+```
+
+The generated requests carry only what a client may send:
+
+```ts
+// generated (Hono): no `discontinued`, no `status`, and Order has no update route
+export const UpdateProductRequest = z.object({
+  sku: z.string().refine((s: string) => !s.includes("\u0000")).optional(),
+  price: moneySchema.optional(),
+}).openapi("UpdateProductRequest");
+
+export const CreateOrderRequest = z.object({
+  customer: UuidString,
+}).openapi("CreateOrderRequest");
+```
+
+### What it writes
+
+```ddd
+aggregate Product is optimisticallyConcurrent, has crud {
+  sku: string
+  price: money
 }
 ```
 
 Source-equivalent:
 
 ```ddd
-aggregate Order is optimisticallyConcurrent {
-  subject: string
-  total: decimal
+aggregate Product is optimisticallyConcurrent {
+  sku: string
+  price: money
 
-  create(subject: string, total: decimal) {
-    subject := subject
-    total := total
+  create(sku: string, price: money) {
+    sku := sku
+    price := price
   }
 
-  operation update(subject: string, total: decimal) {
-    patch(subject, total)
+  operation update(sku: string, price: money) {
+    patch(sku, price)
   }
 
   destroy {}
@@ -695,8 +740,8 @@ aggregate Order is optimisticallyConcurrent {
 
 These surface on a backend as the `POST` (create), `POST /{id}/update`,
 and `DELETE` routes — alongside the `GET /{id}` and list reads every
-aggregate has.  An aggregate without `crud` gets only the read side
-(`get` + `all`); `crud` is what adds the write side.
+aggregate has.  An aggregate without `crud` has those reads and the writes you
+declare on it.
 
 Which fields become parameters is decided per-surface (see the access
 modifier matrix in [`language.md`](language.md)):
@@ -712,15 +757,13 @@ modifier matrix in [`language.md`](language.md)):
   `timestamped`, `isDeleted` from `softDeletable`, …) are excluded
   regardless of access modifier.
 
-`has crud` is for simple fields that any admitted caller may change.  `update`
-mass-assigns **every** field left after those rules, so a `requires`-gated
+`update` mass-assigns **every** field left after those rules, so a `requires`-gated
 `approve()` that writes a plain `status` guards only `POST /{id}/approve`, while
 `POST /{id}/update {"status":…}` reaches the same column at whatever gate the
 *update* carries.  Declare such a field `protected` and give it a default: then
-only an operation that assigns it changes it.  Where most fields move by
-operations, leave `has crud` off and write `create` and `update` yourself (see
-[`auth.md`](auth.md) → "Guarded state transitions"); the editor's "Unfold" action
-writes the starting text.
+only an operation that assigns it changes it (see [`auth.md`](auth.md) →
+"Guarded state transitions").  Where most fields move by operations, write the
+`create` and the operations yourself, without `has crud`.
 The same holds for a `when`-gated transition (`operation close() when status ==
 Resolved { status := Closed }`) and for a `precondition` that reads the field it
 assigns (and no operation parameter), directly or through a `function` or
@@ -816,12 +859,12 @@ a declared member replaces the macro's one of the same name, and `crud` still
 adds `create` and `destroy`.
 
 ```ddd
-aggregate Order is optimisticallyConcurrent, has crud {
-  ref: string
-  lines: Line[]
-  entity Line { sku: string  qty: int }
-  operation update(ref: string) { this.ref := ref }
-  operation addLine(sku: string, qty: int) { lines += Line { sku: sku, qty: qty } }
+aggregate Recipe is optimisticallyConcurrent, has crud {
+  name: string
+  steps: Step[]
+  entity Step { text: string  minutes: int }
+  operation update(name: string) { this.name := name }
+  operation addStep(text: string, minutes: int) { steps += Step { text: text, minutes: minutes } }
 }
 ```
 

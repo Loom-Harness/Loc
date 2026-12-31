@@ -1,7 +1,8 @@
 // `platform/auth/callers.ts` (`auth-callers.ts`): who a body runs for, as a value.
 // A request's half runs in every booted app; the rest no generated entry calls yet, so
 // it is compiled here for each shape of model and run against the kit, with lookups that
-// write down which caller they were asked as.
+// write down which caller they were asked as, and beside the ambient functions that a
+// generated entry calls.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -25,8 +26,9 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-/** The node project of a corpus fixture, with the caller module beside it. */
-async function project(fixture: string): Promise<Map<string, string>> {
+/** The node project of a corpus fixture, with the caller module beside it, as a
+ *  deployable of the contexts `hosted` gets it. */
+async function project(fixture: string, hosted?: string[]): Promise<Map<string, string>> {
   const source = readFileSync(join("test/fixtures/corpus", `${fixture}.ddd`), "utf8");
   const { files, loom } = await generateSystemFilesAndLoom(
     source.replaceAll("__PLATFORM__", "node"),
@@ -45,7 +47,7 @@ async function project(fixture: string): Promise<Map<string, string>> {
   emitAuthFiles(
     seen,
     auth,
-    deployable.contextNames,
+    hosted ?? deployable.contextNames,
     [],
     [],
     undefined,
@@ -415,6 +417,15 @@ describe("what a frame looks up", () => {
     await expect(enter()).resolves.toBe("ran");
   });
 
+  it("gives no role in a tenant whose memberships another deployable keeps", async () => {
+    const m = await load(await project("membership-second-database", ["Board"]));
+    m.bindCallerLookups({});
+    const work = workOf(m.callerOf({ id: "ann", tenantId: "acme", role: "admin" }));
+    const role = (enter: (body: (w: Loaded) => Promise<unknown>) => Promise<unknown>) =>
+      enter(async (w) => w.caller.user.role);
+    expect(await role((body) => m.inTenant(work, "globex", at, body))).toBeNull();
+  });
+
   it("is the partner row of the receiving tenant, asked in that tenant", async () => {
     const m = await load(await project("tenant-links"));
     const asked: unknown[] = [];
@@ -478,6 +489,73 @@ describe("what a frame looks up", () => {
     ]);
     admits = false;
     await expect(asCause()).rejects.toThrow("no longer admitted");
+  });
+});
+
+// `createApp` binds the lookups to the stores.
+describe("what the app binds the lookups to", () => {
+  /** The bound lookups of a fixture's app, over stores that write down what they are asked. */
+  const bound = async (fixture: string) => {
+    const app = (await project(fixture)).get("host/app.ts")!;
+    const [, members] = /\n {2}bindCallerLookups\((\{[\s\S]*?\n {2}\})\);/.exec(app)!;
+    const asked: unknown[] = [];
+    const answers =
+      (name: string, answer: unknown) =>
+      (db: unknown, by: Loaded, ...rest: unknown[]) => {
+        asked.push([name, db, by.tenant, ...rest]);
+        return answer;
+      };
+    const text = ts.transpile(`const bound = ${members};`, { target: ts.ScriptTarget.ES2022 });
+    const lookups = new Function(
+      ...["activeRole", "isPartner", "openOrgs", "systemScope", "orgReadable"],
+      `${text}\nreturn bound;`,
+    )(
+      answers("role", "clerk"),
+      answers("partner", true),
+      (db: unknown) => ({
+        stateOf: (org: string) => {
+          asked.push(["state", db, org]);
+          return "open";
+        },
+      }),
+      () => "system",
+      "the registry's read",
+    );
+    return { lookups, asked };
+  };
+  /** A `work` whose handle names the database it is on. */
+  const on = (tenant: string | null, database = "the body's"): Loaded => ({
+    caller: { tenant },
+    on: (name: string) => on(tenant, name),
+    run: async (read: (db: unknown) => unknown) => read(database),
+  });
+
+  it("is the transaction of the body, as its caller", async () => {
+    const { lookups, asked } = await bound("tenant-with-role");
+    expect(await lookups.roleIn(on("globex"), "ann")).toBe("clerk");
+    expect(await lookups.stateOf(on("acme"), "globex")).toBe("open");
+    // Who works in no tenant holds no role: nothing is asked.
+    expect(await lookups.roleIn(on(null), "ann")).toBeNull();
+    expect(asked).toEqual([
+      ["role", "the body's", "globex", "ann", "globex"],
+      ["state", "the body's", "globex"],
+    ]);
+  });
+
+  it("is the database that keeps the rows, in an app with several", async () => {
+    const { lookups, asked } = await bound("membership-second-database");
+    await lookups.roleIn(on("globex"), "ann");
+    await lookups.stateOf(on("acme"), "globex");
+    expect(await lookups.isPartner(on("globex"), "acme")).toBe(true);
+    expect(asked).toEqual([
+      ["role", "d_reg", "globex", "ann", "globex"],
+      ["state", "d_reg", "globex"],
+      ["partner", "d_reg", "globex", "acme"],
+    ]);
+  });
+
+  it("is the registry's own read for a cause without a role", async () => {
+    expect((await bound("support-cause")).lookups.admits).toBe("the registry's read");
   });
 });
 
@@ -685,5 +763,168 @@ describe("the ambient functions and this module agree", async () => {
     const nobody = await m.logFrame(null, async () => work.caller);
     expect(nobody).toEqual({ kind: "anonymous" });
     expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
+  });
+});
+
+// Both read before a block opens.  They must ask the same question as the same caller,
+// and go on from the answer in the same way.
+describe("the ambient functions and this module look up the same", () => {
+  type Block = { in: string } | { as: "cause" | { service: string } };
+  /** Who holds which role where, which tenants may be entered, whom the registry's rules
+   *  admit, and which tenant has which partner. */
+  interface World {
+    readonly roles?: Readonly<Record<string, string>>;
+    readonly closed?: readonly string[];
+    readonly admitted?: readonly string[];
+    readonly partners?: Readonly<Record<string, string>>;
+  }
+  const outcome = (run: Promise<unknown>): Promise<unknown> =>
+    run.then(
+      (answer) => ({ answer }),
+      (err: Loaded) => ({ refused: err.name, says: err.message, params: err.params }),
+    );
+
+  /** What each of the two asked, and what came of it, along `blocks`. */
+  const both = async (m: Loaded, world: World, origin: unknown, blocks: readonly Block[]) => {
+    const { ambient } = m;
+    const role = (user: string, org: string) => world.roles?.[`${user}@${org}`] ?? null;
+    const state = (org: string) => (world.closed?.includes(org) ? "closed" : "open");
+    const admits = (org: string) => world.admitted?.includes(org) ?? false;
+    const partner = (org: string, from: string) => world.partners?.[org] === from;
+    const who = (user: Loaded) => ({ ...user, causeCopy: undefined });
+    const today: unknown[] = [];
+    const here: unknown[] = [];
+    const works = (user: Loaded) => m.callerOf(user).tenant;
+    ambient.bindTenantStates(async (org: string) => {
+      today.push(["state", org]);
+      return state(org);
+    });
+    // Bound by the middleware an app with memberships has.
+    if (ambient.membershipRoleMiddleware !== undefined)
+      ambient.bindOrgRoleLookup(async (asking: Loaded, user: string, org: string) => {
+        today.push(["role", who(asking), works(asking), user]);
+        return role(user, org);
+      });
+    ambient.registerOrgRegistry?.({
+      canRead: async (asking: Loaded, org: string) => {
+        today.push(["admits", who(asking), works(asking), org]);
+        return admits(org);
+      },
+    });
+    ambient.bindPartnerRows?.({
+      names: async (asking: Loaded, from: string) => {
+        today.push(["partner", who(asking), works(asking), from]);
+        return partner(works(asking), from);
+      },
+      reading: (_work: unknown, read: (handle: unknown) => unknown) => read(undefined),
+    });
+    m.bindCallerLookups({
+      stateOf: async (_work: Loaded, org: string) => {
+        here.push(["state", org]);
+        return state(org);
+      },
+      roleIn: async ({ caller }: Loaded, user: string) => {
+        here.push(["role", who(caller.user), caller.tenant, user]);
+        return role(user, caller.tenant);
+      },
+      admits: async ({ caller }: Loaded, org: string) => {
+        here.push(["admits", who(caller.user), caller.tenant, org]);
+        return admits(org);
+      },
+      isPartner: async ({ caller }: Loaded, from: string) => {
+        here.push(["partner", who(caller.user), caller.tenant, from]);
+        return partner(caller.tenant, from);
+      },
+    });
+    /** At the innermost block: who it is, and whether an event may go out from here, or
+     *  be raised by an operation in each of these tenants. */
+    const INTO = ["acme", "globex", "initech"];
+    const now = async ([next, ...rest]: readonly Block[]): Promise<unknown> => {
+      if (next !== undefined)
+        return "in" in next
+          ? ambient.runInOrg(next.in, at, () => now(rest))
+          : ambient.runAsPrincipal(next.as, at, () => now(rest));
+      const user = { ...ambient.requireCurrentUser() };
+      if (ambient.crossOrgAllowed === undefined) return { user };
+      const may = [await ambient.crossOrgAllowed({}, "Paid")];
+      for (const org of INTO)
+        may.push(await ambient.crossOrgRaiseAllowed(ambient.raiseInOrg(org, { ...Paid }), {}));
+      return { user, may };
+    };
+    const then = async (work: Loaded, [next, ...rest]: readonly Block[]): Promise<unknown> => {
+      if (next !== undefined)
+        return "in" in next
+          ? m.inTenant(work, next.in, at, (w: Loaded) => then(w, rest))
+          : m.asPrincipal(work, next.as, at, (w: Loaded) => then(w, rest));
+      const user = { ...work.caller.user };
+      if (ambient.crossOrgAllowed === undefined) return { user };
+      const may = [await m.mayRaise(work, "Paid")];
+      for (const org of INTO) may.push(await m.mayRaise(work, "Paid", org));
+      return { user, may };
+    };
+    const reaction = m.reactionTo(origin, "Paid starts Bill");
+    return {
+      today: [
+        await outcome(ambient.runAsEventOrigin(origin, () => now(blocks))),
+        await outcome(ambient.runAsUser(claims, () => now(blocks))),
+        today,
+      ],
+      here: [
+        await outcome(then(workOf(reaction), blocks)),
+        await outcome(
+          then(
+            workOf(
+              m.callerOf(await ambient.runAsUser(claims, async () => ambient.requireCurrentUser())),
+            ),
+            blocks,
+          ),
+        ),
+        here,
+      ],
+    };
+  };
+
+  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["shop.ordersRead"] };
+  const copy = { id: "sam", homeTenant: "support", permissions: ["shop.ordersArchive"] };
+  const event = { tenant: "acme", causedBy: "sam", actor: null, cause: copy };
+  const cause = { as: "cause" } as const;
+  const paths: readonly (readonly Block[])[] = [
+    [],
+    [{ in: "globex" }],
+    [{ in: "globex" }, { in: "initech" }],
+    [{ in: "globex" }, { in: "acme" }],
+    [cause],
+    [{ in: "globex" }, cause],
+    [cause, { in: "globex" }],
+  ];
+  const worlds: readonly World[] = [
+    {},
+    { roles: { "ann@globex": "clerk", "sam@acme": "clerk", "sam@globex": "admin" } },
+    { admitted: ["acme"] },
+    { closed: ["globex"] },
+    { partners: { globex: "acme" } },
+    { partners: { globex: "acme", initech: "globex", acme: "globex" }, closed: ["initech"] },
+  ];
+
+  it.each([
+    ["roles, a cause and the registry's rules", "support-cause", paths],
+    [
+      "roles in tenants that may be closed",
+      "tenant-with-role",
+      paths.filter((p) => !p.includes(cause)),
+    ],
+    ["partners", "tenant-links", paths.filter((p) => !p.includes(cause))],
+  ])("%s", async (_name, fixture, walked) => {
+    const m = await load(await project(fixture));
+    let asked = 0;
+    for (const world of worlds)
+      for (const origin of [event, { ...event, cause: null }, { ...event, tenant: null }, null])
+        for (const blocks of walked) {
+          const { today, here } = await both(m, world, origin, blocks);
+          expect(here, `${DRIFT}: ${JSON.stringify({ world, origin, blocks })}`).toEqual(today);
+          asked += (here[2] as unknown[]).length;
+        }
+    // A pair that asks nothing agrees on nothing.
+    expect(asked).toBeGreaterThan(50);
   });
 });

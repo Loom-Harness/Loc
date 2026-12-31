@@ -3,7 +3,7 @@
 // `test/behavioral/kept-rows.mjs`.
 
 import { describe, expect, it } from "vitest";
-import { keepLoaded, keepSaved, updateKept } from "~/platform/kept-rows";
+import { keepLoaded, keepSaved, keptBelow, updateKept } from "~/platform/kept-rows";
 import { type Db, principalScope } from "~/platform/store";
 import { type Delivery, type Work, withWork } from "~/platform/work";
 
@@ -31,8 +31,15 @@ async function save(work: Work<unknown>, xmin: string) {
   });
   return { asked, updated, rows };
 }
-const load = (work: Work<unknown>, xmin: string, line: object[]) =>
-  keepLoaded(work, "Order", "1", xmin, () => ({ line }));
+type Below = { line: object[] };
+const below = (work: Work<unknown>, xmin: string) => keptBelow<Below>(work, "Order", "1", xmin);
+/** A load that reads `line` where nothing is kept; answers its lines. */
+const load = (work: Work<unknown>, xmin: string, line: object[]): object[] => {
+  const kept = below(work, xmin);
+  keepLoaded(work, "Order", "1", xmin, kept, () => ({ line }));
+  return kept.rows?.line ?? line;
+};
+const nothing = { entry: undefined, rows: undefined };
 
 describe("the rows a load kept", () => {
   it("are what a save compares with, while the root is the one it read", () =>
@@ -57,8 +64,8 @@ describe("the rows a load kept", () => {
 
   it("are of one aggregate and one row", () =>
     request(async (work) => {
-      keepLoaded(work, "Order", "2", "7", () => ({ line: [] }));
-      keepLoaded(work, "Shop.Order", "1", "7", () => ({ line: [] }));
+      keepLoaded(work, "Order", "2", "7", nothing, () => ({ line: [] }));
+      keepLoaded(work, "Shop.Order", "1", "7", nothing, () => ({ line: [] }));
       expect(await save(work, "7")).toEqual({ asked: [undefined], updated: 1, rows: undefined });
     }));
 
@@ -78,7 +85,7 @@ describe("the rows a load kept", () => {
   it("are not kept, nor listed, in a request that only reads", () =>
     request(async (work) => {
       let listed = false;
-      keepLoaded(work, "Order", "1", "7", () => {
+      keepLoaded(work, "Order", "1", "7", nothing, () => {
         listed = true;
         return { line: [] };
       });
@@ -87,11 +94,10 @@ describe("the rows a load kept", () => {
 });
 
 describe("the rows a save kept", () => {
-  it("need no version, and a load does not replace them", () =>
+  it("need no version", () =>
     request(async (work) => {
       load(work, "7", [{ id: "a" }]);
       keepSaved(work, "Order", "1", { line: [{ id: "b" }] });
-      load(work, "9", [{ id: "stale" }]);
       expect(await save(work, "9")).toEqual({
         asked: [undefined],
         updated: 1,
@@ -116,5 +122,55 @@ describe("the rows a save kept", () => {
       keepSaved(work, "Order", "1", { line: [] });
       const gone = await updateKept(work, "Order", "1", async () => 0);
       expect(gone).toEqual({ updated: 0, rows: undefined });
+    }));
+});
+
+describe("a second load", () => {
+  it("takes the rows from memory, while the root is the one it read", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a" }]);
+      expect(load(work, "7", [{ id: "not read" }])).toEqual([{ id: "a" }]);
+      // Somebody else has saved the root since.
+      expect(load(work, "8", [{ id: "b" }])).toEqual([{ id: "b" }]);
+      expect(load(work, "8", [{ id: "not read" }])).toEqual([{ id: "b" }]);
+    }));
+
+  it("takes them after a save that left them as they were", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a", raw: { at: "x" } }]);
+      keepSaved(work, "Order", "1", { line: [{ id: "a", raw: { at: "x" } }] });
+      expect(load(work, "9", [{ id: "not read" }])).toEqual([{ id: "a", raw: { at: "x" } }]);
+    }));
+
+  it("reads them again after a save that changed one, and keeps what it read", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a", n: "1.50" }]);
+      keepSaved(work, "Order", "1", { line: [{ id: "a", n: "2" }] });
+      expect(load(work, "9", [{ id: "a", n: "2.00" }])).toEqual([{ id: "a", n: "2.00" }]);
+      expect(load(work, "9", [])).toEqual([{ id: "a", n: "2.00" }]);
+    }));
+
+  it("gets a copy of its own", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a", raw: { n: 1 } }]);
+      const [first] = load(work, "7", []) as { raw: { n: number } }[];
+      first!.raw.n = 2;
+      expect(load(work, "7", [])).toEqual([{ id: "a", raw: { n: 1 } }]);
+    }));
+
+  it("keeps nothing it read while a save went on", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a" }]);
+      const kept = below(work, "8");
+      keepSaved(work, "Order", "1", { line: [{ id: "b" }] });
+      keepLoaded(work, "Order", "1", "9", kept, () => ({ line: [{ id: "a" }] }));
+      expect((await save(work, "9")).rows).toEqual({ line: [{ id: "b" }] });
+    }));
+
+  it("reads what a failed update of the root left unproven", () =>
+    request(async (work) => {
+      load(work, "7", [{ id: "a" }]);
+      await updateKept(work, "Order", "1", async () => 0);
+      expect(load(work, "7", [{ id: "read" }])).toEqual([{ id: "read" }]);
     }));
 });
