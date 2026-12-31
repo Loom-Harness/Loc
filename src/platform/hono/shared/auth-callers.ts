@@ -406,8 +406,9 @@ function renderLookups(asked: readonly Lookup[]): string[] {
   if (asked.length === 0) return [];
   return [
     "",
-    "/** What has to be read before a frame opens, answered by the stores `createApp`",
-    " *  binds.  Each runs on the `work` it is given: that transaction, that caller. */",
+    "/** What has to be read before a body runs for another caller, answered by the stores",
+    " *  (`platform/caller-lookups.ts`).  Each runs on the `work` it is given: that",
+    " *  transaction, that caller. */",
     "export interface CallerLookups {",
     ...asked.flatMap((l) => [`  /** ${l.doc} */`, `  ${l.signature}`]),
     "}",
@@ -416,7 +417,7 @@ function renderLookups(asked: readonly Lookup[]): string[] {
     "export function bindCallerLookups(lookups: CallerLookups): void {",
     "  bound = lookups;",
     "}",
-    "/** Unbound, no frame opens: nothing is let through unasked. */",
+    "/** Unbound, no block opens: nothing is let through unasked. */",
     "function lookups(): CallerLookups {",
     '  if (bound === null) throw new Error("the caller lookups are not bound");',
     "  return bound;",
