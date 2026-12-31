@@ -2,7 +2,7 @@
 // registry and the memberships first; there is no app to bind them, so the test does.
 system BlocksInTests {
   roles { admin grants [membersManage] }
-  user { id: string  tenantId: Org id  email: string?  emailVerified: bool?  permissions: string[] }
+  user { id: string  tenantId: Org id?  email: string?  emailVerified: bool?  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
 
   subdomain Core {
@@ -75,6 +75,9 @@ system BlocksInTests {
         expect(n.stamp()).toThrow()
         as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1" }
         n.stamp()
+        // Nobody holds a role without a tenant.
+        as { id: "cy" }
+        expect(n.stamp()).toThrow()
       }
     }
   }
