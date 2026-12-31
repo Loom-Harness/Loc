@@ -48,6 +48,11 @@ describe("node: a request that gets no database connection", () => {
       for (const [path, text] of await sourcesOf(source)) {
         for (const at of text.matchAll(/(?:\.onError\(|return )\(err, c\) => \{\n(.*)\n(.*)\n/g)) {
           handlers++;
+          // The workflow router notes the run that failed, and asks `answerErrors`.
+          if (path.endsWith("host/workflows.ts")) {
+            expect(text, path).toContain("return answerError(err, c);");
+            continue;
+          }
           expect(at[1], path).toContain(
             "const refused = databaseUnavailable(err, c) ?? refusedCommit(err, c);",
           );
@@ -56,7 +61,7 @@ describe("node: a request that gets no database connection", () => {
         expect(
           text.match(/(?:\.onError\((?!answerErrors\()|return \(err, c\) => )/g)?.length ?? 0,
           path,
-        ).toBe(text.match(/ = databaseUnavailable\(err, c\)/g)?.length ?? 0);
+        ).toBe(text.match(/ = databaseUnavailable\(err, c\)|return answerError\(/g)?.length ?? 0);
       }
     }
     expect(handlers).toBeGreaterThan(5);

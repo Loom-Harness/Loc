@@ -100,7 +100,7 @@ describe("the enforcement default on the node leg (`ddd generate system`)", () =
     const r = generate("gated-default", model("requires currentUser.role == agent "));
     expect(r.status, r.out).toBe(0);
     expect(gates(r.dir)).toContain(
-      'if (!(((!work.caller.user.isSystem) && (work.caller.user.role === "agent")) as boolean)) throw new ForbiddenError(',
+      'if (work.caller.user.isSystem || work.caller.user.role !== "agent") throw new ForbiddenError(',
     );
     // …and the generated handler maps that error to a 403 problem response.
     expect(errorAnswers(r.dir)).toContain(

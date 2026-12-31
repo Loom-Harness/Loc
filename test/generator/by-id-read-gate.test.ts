@@ -68,7 +68,7 @@ const BACKENDS = [
     region: (out: string): string =>
       sliceFrom(out, "export async function dispatchGetOrderById(", "\n}\n"),
     guard:
-      'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError("Forbidden: find byId");',
+      'if (currentUser.isSystem || currentUser.role !== "admin") throw new ForbiddenError("Forbidden: find byId");',
     read: "orders.findById(",
   },
   {
@@ -191,7 +191,7 @@ async function refusedFileEndingWith(src: string, suffix: string): Promise<strin
 }
 
 const DENY_GUARD: Record<(typeof BACKENDS)[number]["name"], string> = {
-  node: 'if (!(false)) throw new ForbiddenError("Forbidden: find byId");',
+  node: '  throw new ForbiddenError("Forbidden: find byId");',
   dotnet:
     'if (!(System.Array.Empty<object>().Length != 0)) throw new ForbiddenException("Forbidden: find byId");',
   java: 'if (!(false)) throw new ForbiddenException("Forbidden: find byId");',
@@ -206,7 +206,9 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
       const handler = b.region(out);
       const gateAt = handler.indexOf(DENY_GUARD[b.name]);
       expect(gateAt, `deny gate not on the /{id} route on ${b.name}`).toBeGreaterThan(-1);
-      expect(handler.indexOf(b.read)).toBeGreaterThan(gateAt);
+      // Nothing runs behind the refusal, and node writes no code there.
+      if (b.name === "node") expect(handler).not.toContain(b.read);
+      else expect(handler.indexOf(b.read)).toBeGreaterThan(gateAt);
     });
   }
   for (const b of BACKENDS) {
@@ -220,7 +222,7 @@ describe("denyByDefault: an UNGATED by-id read is refused at runtime (403)", () 
     const model = withAuth(system("node"), "denyByDefault");
     const out = await refusedFileEndingWith(model, "sales-api/routes.ts");
     expect(await refusedFileEndingWith(model, "/dispatch.ts")).toContain(
-      'if (!(false)) throw new ForbiddenError("Forbidden: find all");',
+      '  throw new ForbiddenError("Forbidden: find all");',
     );
     expect(sliceFrom(out, 'operationId: "getOrderById"', "}),")).toContain("403:");
     expect(sliceFrom(out, 'operationId: "listOrders"', "}),")).toContain("403:");

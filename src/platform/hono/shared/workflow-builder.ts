@@ -9,11 +9,8 @@ import {
 } from "../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../generator/_openapi/request-component-names.js";
-import { PG_FOREIGN_KEY_VIOLATION } from "../../../generator/_persistence/pg-sqlstate.js";
 import { DOMAIN_NAMES } from "../../../generator/_symbols/plan.js";
-import { databaseArmLines } from "../../../generator/typescript/database-arms.js";
 import type { OpFragment } from "../../../generator/typescript/emit/aggregate.js";
-import { indexRowTooLargeArm } from "../../../generator/typescript/index-row-arm.js";
 import {
   authModule,
   barrel,
@@ -22,9 +19,7 @@ import {
   obsModule,
   workflowModule,
 } from "../../../generator/typescript/layout.js";
-import { savePreconditionArmLines } from "../../../generator/typescript/save-precondition-arm.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
-import { domainFloorAnswer } from "../../../generator/typescript/value-object-problem.js";
 import { DELIVERY_ENVELOPE, type DeliveryRow } from "../../../ir/plan/delivery.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -40,15 +35,7 @@ import {
   workflowConsumerKey,
 } from "../../../ir/plan/index.js";
 import { eventsLoggedInFull } from "../../../ir/plan/mask-points.js";
-import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
-import { RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { recordsCanRefuseReference } from "../../../ir/plan/ref-scope.js";
-import {
-  referencedDeleteAnswer,
-  workflowsReachDelete,
-} from "../../../ir/plan/referenced-delete.js";
-import { contextsCallUpstream } from "../../../ir/plan/upstream-answer.js";
 import { workflowRequestParams, workflowStartRecord } from "../../../ir/plan/workflow-request.js";
 import { startAnswer, type WorkflowStart } from "../../../ir/plan/workflow-start.js";
 import type {
@@ -59,15 +46,10 @@ import type {
   TypeIR,
   WorkflowIR,
 } from "../../../ir/types/loom-ir.js";
-import {
-  aggregatesHaveUniqueKeys,
-  aggregatesNeedConcurrency,
-} from "../../../ir/util/aggregate-flags.js";
 import { durableEventTypes } from "../../../ir/util/channels.js";
 import { storedEventNames } from "../../../ir/util/event-key.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import { enumPool, valueObjectPool } from "../../../ir/util/reachable-types.js";
-import { wireCode, wireFixedDetail, wireStatus, wireTitle } from "../../../ir/util/wire-policy.js";
 import {
   commandCreateEntryResult,
   commandCreateResult,
@@ -78,13 +60,9 @@ import {
 import { API_BASE_PATH } from "../../../util/api-base.js";
 import { dropUnusedModuleDecls } from "../../../util/ts-scan.js";
 import { commandNameIn } from "./command-entry.js";
-import { writesCanTripDanglingReference } from "./dangling-reference.js";
-import { nodeHasDomainFloorAnswer } from "./domain-floor.js";
-import { rateLimitArmLines } from "./error-ladder.js";
 import { failureSchemas } from "./explicit-handlers/responses.js";
 import { instanceAnswer, servedInstanceReads } from "./instance-answer.js";
 import { recordSchema } from "./record-body.js";
-import { referencedDeleteArmLines } from "./referenced-delete.js";
 import { emitWireSchema, zodFor } from "./routes-builder.js";
 import { enumSchemaDecls, valueObjectSchemaDecls } from "./wire-schema-decls.js";
 import {
@@ -434,153 +412,16 @@ export function buildWorkflowsFile(
     body.push("");
   }
 
-  body.push(`  app.onError((err, c) => {`, ...databaseArmLines());
-  body.push(`    const traceId = c.get("requestId") ?? "";`);
-  // The TERMINAL half of the workflow narrative.  A command route logs
-  // `workflow_started` at entry, and every success path logs
-  // `workflow_completed` — but a run that threw logged NEITHER a terminal
-  // event nor anything else structured: the failure fell through to a bare
-  // `console.error(err)` on raw stderr, outside the pino/OTel pipeline every
-  // other line in this file rides.  So a failed workflow was invisible in the
-  // log stream except as an unexplained `workflow_started` with no partner,
-  // and a started/completed dashboard leaked one row per failure forever.
-  //
-  // The workflow name comes off the context (`c.set("workflow", …)` at the
-  // command route's entry — see `emitWorkflowRoute`) rather than being closed
-  // over here, because ONE `onError` serves every command + instance-read
-  // route in the file.  Absent on the instance reads, which are not workflow
-  // runs and correctly emit nothing.
-  body.push(`    const failedWorkflow = c.get("workflow");`);
+  // The terminal event of a run that did not complete, then the ladder every router
+  // answers with (`error-ladder.ts`).  The name comes off the context, where the start
+  // route put it: one `onError` serves every route of the file, and a read of the
+  // instances is no run.
   body.push(
-    `    if (failedWorkflow !== undefined) {`,
-    `      ${renderHonoLogCall("workflowFailed", "workflow: failedWorkflow, error: err instanceof Error ? err.message : String(err)")}`,
-    `    }`,
-  );
-  // M-T5.20 — the workflow router's denial ladder resolves through the api's
-  // `httpStatus` map, exactly like the aggregate router's. Defaults 422 / 403
-  // (with the reason-phrase titles the literals used) ⇒ byte-identical.
-  const wfDomainStatus = wireStatus("domain-floor", ctx.structuralErrorStatuses);
-  const wfForbiddenStatus = wireStatus("forbidden", ctx.structuralErrorStatuses);
-  // ── the CONFLICT rungs (M-T6.28) ──────────────────────────────────────
-  // A workflow step loads an aggregate, invokes an operation and `save`s it, so
-  // this router raises exactly the conflicts the aggregate router does — and
-  // could not express any of them: the `problem` signature was typed
-  // `400 | 403 | 404 | 422 | 500`, and the file imported neither
-  // `ConcurrencyError` nor `DisallowedError`.  A saga step that lost an
-  // optimistic-lock race, or tripped a `unique (…)` index, therefore answered
-  // `500 / "internal"` on `POST /api/workflows/<wf>` while the same conflict on
-  // `/api/<agg>/…` answered 409.
-  //
-  // Presence-gated exactly as the aggregate router gates them, so a project with
-  // neither a versioned/event-sourced aggregate nor a `unique` key emits a
-  // byte-identical file.
-  const wfNeedsConcurrency = aggregatesNeedConcurrency(ctx.aggregates);
-  const wfHasUniqueKeys = aggregatesHaveUniqueKeys(ctx.aggregates);
-  const wfDisallowedStatus = wireStatus("state-gate", ctx.structuralErrorStatuses);
-  const wfUniquenessStatus = wireStatus("unique-conflict", ctx.structuralErrorStatuses);
-  const wfConcurrencyStatus = wireStatus("version-conflict", ctx.structuralErrorStatuses);
-  // A workflow step's `Repo.getById(...)` miss and an instance-by-id miss are
-  // both the domain `NotFound` rung, so both follow the api's override.
-  const wfNotFoundStatus = wireStatus("not-found", ctx.structuralErrorStatuses);
-  const wfStatuses = new Set<number>([
-    wireStatus("malformed-body"),
-    wfForbiddenStatus,
-    wfNotFoundStatus,
-    wireStatus("field-invalid"),
-    wfDomainStatus,
-    wireStatus("internal"),
-    wfDisallowedStatus,
-  ]);
-  if (wfHasUniqueKeys) wfStatuses.add(wfUniquenessStatus);
-  if (wfNeedsConcurrency) wfStatuses.add(wfConcurrencyStatus);
-  // A command create that sends to a deleting handler answers its
-  // still-referenced refusal, as the handler's own route does.
-  const wfReferenced = workflowsReachDelete([ctx]) ? referencedDeleteAnswer(ctx) : undefined;
-  if (wfReferenced) wfStatuses.add(wfReferenced.status);
-  // A port call or a mail that failed.
-  const wfCallsUpstream = contextsCallUpstream([ctx]);
-  if (wfCallsUpstream) wfStatuses.add(UPSTREAM_FAILED.status);
-  const wfRateLimited = ctx.workflows.some((w) => w.creates.some((c) => c.rateLimit));
-  if (wfRateLimited) wfStatuses.add(RATE_LIMITED_STATUS);
-  const wfProblemUnion = [...wfStatuses].sort((a, b) => a - b).join(" | ");
-  // RFC 7807 responder — application/problem+json + x-request-id header.
-  body.push(
-    `    const problem = (status: ${wfProblemUnion}, title: string, detail: string, code: string, params?: Parameters<typeof ${T.problemParams}>[2]) => ${T.answerProblem}(c, status, { title, detail, code, ...${T.problemParams}(code, c.req.path, params) }, { "x-request-id": traceId });`,
-  );
-  body.push(
-    // Ruling D4 (#20): the gate's source text goes to the `forbidden` log line;
-    // the body carries `err.detail` (the constant `Forbidden`, never the gate source).
-    `    if (err instanceof ${T.ForbiddenError}) { ${renderHonoLogCall("forbidden", `message: err.message, status: ${wfForbiddenStatus}`)} return problem(${wfForbiddenStatus}, ${JSON.stringify(wireTitle("forbidden", ctx.structuralErrorStatuses))}, err.detail, ${JSON.stringify(wireCode("forbidden"))}); }`,
-  );
-  body.push(
-    // The state-gate rung, ordered before `DomainError` as in the aggregate
-    // router.  Reachability: the `when` gate is emitted at the DOMAIN-METHOD
-    // entry (`_expr`-rendered in `typescript/emit/aggregate.ts`) as well as at
-    // the route, so an operation invoked from a workflow step DOES evaluate it
-    // and this arm answers that refusal — plus any `DisallowedError` raised
-    // from user-authored code.  (Before M-T6.38 the gate was route-only and a
-    // workflow-step write landed unrefused; this arm was then unreachable from
-    // generated code.)
-    `    if (err instanceof ${T.DisallowedError}) return problem(${wfDisallowedStatus}, ${JSON.stringify(wireTitle("state-gate"))}, err.message, err.problemCode);`,
-  );
-  body.push(
-    `    if (err instanceof ${T.DomainError}) return ${domainFloorAnswer(nodeHasDomainFloorAnswer(ctx), wfDomainStatus, wireTitle("domain-floor", ctx.structuralErrorStatuses), `problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, err.message, err.problemCode)`)};`,
-  );
-  body.push(
-    `    if (err instanceof ${T.AggregateNotFoundError}) return problem(${wfNotFoundStatus}, ${JSON.stringify(wireTitle("not-found", ctx.structuralErrorStatuses))}, err.message, ${JSON.stringify(wireCode("not-found"))});`,
-  );
-  // PG foreign_key_violation — a write named a reference that does not resolve
-  // (a missing row, or one outside the row's tenant: ref-admission).  Answered
-  // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (writesCanTripDanglingReference([ctx]) || recordsCanRefuseReference([ctx])) {
-    body.push(
-      `    if (${T.sqlState}(err) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
-    );
-  }
-  if (wfHasUniqueKeys) {
-    body.push(
-      // PG unique_violation — SQLSTATE read off `err` AND `err.cause` (drizzle
-      // v5 wraps the driver error), same as the aggregate router.
-      `    if (${T.sqlState}(err) === "23505") return problem(${wfUniquenessStatus}, ${JSON.stringify(wireTitle("unique-conflict"))}, ${JSON.stringify(wireFixedDetail("unique-conflict"))}, ${JSON.stringify(wireCode("unique-conflict"))});`,
-    );
-  }
-  if (wfReferenced) body.push(...referencedDeleteArmLines(wfReferenced));
-  if (wfRateLimited) body.push(...rateLimitArmLines());
-  if (wfNeedsConcurrency) {
-    body.push(
-      `    if (err instanceof ${T.ConcurrencyError}) return problem(${wfConcurrencyStatus}, ${JSON.stringify(wireTitle("version-conflict"))}, err.message, ${JSON.stringify(wireCode("version-conflict"))});`,
-    );
-  }
-  body.push(...savePreconditionArmLines([ctx]));
-  if (wfCallsUpstream) {
-    body.push(
-      `    if (err instanceof ${T.UpstreamFailed}) return problem(${UPSTREAM_FAILED.status}, ${JSON.stringify(UPSTREAM_FAILED.title)}, ${JSON.stringify(UPSTREAM_FAILED.detail)}, ${JSON.stringify(UPSTREAM_FAILED.code)});`,
-    );
-  }
-  body.push(
-    // RS-28 — sanitized; the inner exception reaches the log, not the wire.
-    // The aggregate router logs this arm through the catalog
-    // (`extern_handler_threw`); this one used to `console.error` the whole
-    // exception object to raw stderr instead — same fault class, two different
-    // log surfaces on the same backend.
-    `    if (err instanceof ${T.ExternHandlerError}) { ${renderHonoLogCall("externHandlerThrew", "aggregate: err.aggName, op: err.opName, error: err.message")} return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId }); }`,
-  );
-  body.push(
-    ...indexRowTooLargeArm(),
-    // FRAMEWORK fault, not a domain one — hono raises `HTTPException` for the
-    // faults it detects itself (a malformed JSON body is the common one, at
-    // 400).  Without this arm it falls past every domain check into the
-    // generic 500 below, reporting a CLIENT fault as a server fault.
-    `    if (err instanceof ${T.HTTPException}) { ${renderHonoLogCall("clientError", "error: err.message, status: err.status")} return ${T.answerProblem}(c, err.status, ${T.frameworkProblemFields}(err.status, err.message), { "x-request-id": traceId }); }`,
-  );
-  // The unhandled tail — the same catalog event, at the same level, as the
-  // aggregate router's (`internal_error`), so both routers' 500s land in one
-  // stream with one schema rather than one structured line and one raw dump.
-  body.push(
-    `    ${renderHonoLogCall("internalError", `error: err instanceof Error ? err.message : String(err), status: ${wireStatus("internal")}`)}`,
-  );
-  body.push(
-    `    return problem(${wireStatus("internal")}, ${JSON.stringify(wireTitle("internal"))}, ${JSON.stringify(wireFixedDetail("internal"))}, ${JSON.stringify(wireCode("internal"))}, { requestId: traceId });`,
+    `  const answerError = ${ref(tsNamed(NODE_MODULES.errorAnswers, "answerErrors"))}();`,
+    `  app.onError((err, c) => {`,
+    `    const workflow = c.get("workflow");`,
+    `    if (workflow !== undefined) ${renderHonoLogCall("workflowFailed", "workflow, error: err instanceof Error ? err.message : String(err)")}`,
+    `    return answerError(err, c);`,
   );
   body.push(`  });`);
   body.push("");

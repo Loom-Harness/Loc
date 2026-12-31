@@ -65,7 +65,7 @@ const BACKENDS = [
     name: "node",
     file: "orders/dispatch.ts",
     guard: (): string =>
-      'if (!((!currentUser.isSystem) && (currentUser.role === "admin"))) throw new ForbiddenError(',
+      'if (currentUser.isSystem || currentUser.role !== "admin") throw new ForbiddenError(',
     read: "await orders.",
   },
   {

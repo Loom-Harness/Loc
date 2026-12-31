@@ -35,14 +35,15 @@ function wrapped(items: readonly string[]): string[] {
   return [...out, line];
 }
 
-function valueList(e: NamedEnum): string[] {
+function valueList(e: NamedEnum, exact: boolean): string[] {
   const values = e.values.map((v) => JSON.stringify(v));
-  const oneLine = `export const ${e.valueList} = [${values.join(", ")}];`;
+  const end = exact ? "] as const;" : "];";
+  const oneLine = `export const ${e.valueList} = [${values.join(", ")}${end}`;
   return [
     "",
     ...(oneLine.length <= WIDTH
       ? [oneLine]
-      : [`export const ${e.valueList} = [`, ...wrapped(values), "];"]),
+      : [`export const ${e.valueList} = [`, ...wrapped(values), end]),
   ];
 }
 
@@ -64,22 +65,55 @@ function labelFunction(e: NamedEnum): string[] {
   ];
 }
 
-/** The module, holding what `modules` import from it, or undefined when none does. */
+/** Leaves the names of an enum that take more than a line to the module's value list,
+ *  in the schemas of `src/api`. */
+export function shareValueLists(
+  files: Map<string, string> & { replace(path: string, text: string): unknown },
+  model: WalkerModel,
+): void {
+  const lists = new Map<string, string>();
+  const inPages = (name: string): boolean => [...files.values()].some((t) => t.includes(name));
+  for (const { values, valueList } of namedEnums(model).values()) {
+    const list = `z.enum([${values.map((v) => JSON.stringify(v)).join(", ")}])`;
+    // Two contexts may hold the same enum: the list a page has already serves both.
+    if (list.length > 200 && (!lists.has(list) || !inPages(lists.get(list)!)))
+      lists.set(list, valueList);
+  }
+  for (const [path, text] of [...files]) {
+    if (!path.startsWith("src/api/")) continue;
+    const held = [...lists].filter(([list]) => text.includes(list));
+    if (held.length === 0) continue;
+    const names = held.map(([, name]) => name).sort();
+    files.replace(
+      path,
+      held
+        .reduce((t, [list, name]) => t.replaceAll(list, `z.enum(${name})`), text)
+        .replace(/^import /m, () => `import { ${names.join(", ")} } from "../lib/enums";\nimport `),
+    );
+  }
+}
+
+/** The module, holding what `files` import from it, or undefined when none does. */
 export function renderEnumsModule(
-  modules: Iterable<string>,
+  files: ReadonlyMap<string, string>,
   model: WalkerModel,
 ): string | undefined {
   const used = new Set<string>();
-  for (const text of modules)
+  /** What a schema takes, which reads each name as a type of its own. */
+  const exact = new Set<string>();
+  for (const [path, text] of files)
     for (const [, clause] of text.matchAll(/^import \{ (.*) \} from "[^"]*lib\/enums";$/gm))
-      for (const name of clause!.split(", ")) used.add(name.split(" as ")[0]!);
+      for (const name of clause!.split(", ")) {
+        used.add(name.split(" as ")[0]!);
+        if (path.startsWith("src/api/")) exact.add(name);
+      }
   if (used.size === 0) return undefined;
   const enums = [...namedEnums(model).values()];
   const module = lines(
     "// Auto-generated.  Do not edit by hand.",
     tsImportSlot(I18N),
     enums.flatMap((e) => [
-      ...(used.has(e.valueList) ? valueList(e) : []),
+      ...(used.has(e.valueList) ? valueList(e, exact.has(e.valueList)) : []),
       ...(used.has(e.label) ? labelFunction(e) : []),
     ]),
     "",

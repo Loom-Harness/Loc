@@ -108,9 +108,13 @@ describe("the table", () => {
       line: 'import { systemFor } from "../platform/auth/callers";',
       admits: ["sales/order.repository.ts", "sales/history.store.ts", "sales/read-recorder.ts"],
     },
-    "only a store or a gates module": {
+    "only a store module (`*.store.ts`, `*.repository.ts`) takes the whole": {
       line: 'import { own } from "../platform/work";',
-      admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
+      admits: ["sales/order.repository.ts"],
+    },
+    "only a gates module (`*.gates.ts`) opens a store": {
+      line: 'import { storeWork } from "../platform/work";',
+      admits: ["sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
       line: 'import { keepLoaded, keepSaved, keptBelow, updateKept } from "../platform/kept-rows";',

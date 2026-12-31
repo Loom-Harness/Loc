@@ -88,6 +88,7 @@ import {
   wireProjectionValue,
 } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { gateStatements, tsNot, tsPlain } from "../../../generator/typescript/ts-syntax.js";
 import { sizeOf } from "../../../ir/enrich/codec.js";
 import { servesDerivedRoute } from "../../../ir/plan/derived-surface.js";
 import {
@@ -163,7 +164,12 @@ import {
   wireToDomainExpr,
   zodFor,
 } from "./routes-builder.js";
-import { enumSchemaDecls, valueObjectSchemaDecls, wireSchemaRef } from "./wire-schema-decls.js";
+import {
+  enumSchemaDecls,
+  enumZod,
+  valueObjectSchemaDecls,
+  wireSchemaRef,
+} from "./wire-schema-decls.js";
 
 const N = DOMAIN_NAMES.ts;
 
@@ -856,7 +862,12 @@ function emitQueryProjectionRoute(
     }
     if (gate) {
       out.push(
-        `    if (!(${gateText})) throw new ${TS.ForbiddenError}(${JSON.stringify(`Forbidden: projection ${p.name}`)});`,
+        ...gateStatements([
+          {
+            holds: gateText,
+            refuse: `throw new ${TS.ForbiddenError}(${JSON.stringify(`Forbidden: projection ${p.name}`)});`,
+          },
+        ]).map((l) => `    ${l}`),
       );
     }
     const callArgs = [`${TS.requestWork}(__c)`, ...(params.length > 0 ? ["args"] : [])];
@@ -897,7 +908,10 @@ function emitQueryProjectionRoute(
     setup.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
     setup.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
-    if (fromGate) setup.push(`    if (!(${gateExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+    if (fromGate)
+      setup.push(
+        `    if (${tsNot(tsPlain(gateExpr(fromGate)))}) qb.andWhere({ id: { $in: [] } });`,
+      );
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     setup.push(
@@ -948,7 +962,10 @@ function emitQueryProjectionRoute(
     setup.push(`    const qb = db.createQueryBuilder(${rowClass}, ${JSON.stringify(alias)});`);
     setup.push(`    qb.select([${selects.join(", ")}]);`);
     if (mikro.where) setup.push(`    qb.where(${mikro.where});`);
-    if (fromGate) setup.push(`    if (!(${gateExpr(fromGate)})) qb.andWhere({ id: { $in: [] } });`);
+    if (fromGate)
+      setup.push(
+        `    if (${tsNot(tsPlain(gateExpr(fromGate)))}) qb.andWhere({ id: { $in: [] } });`,
+      );
     if (mikro.scoped)
       setup.push(`    await qb.applyFilters({${mikro.ignoring ? ` ${mikro.ignoring} ` : ""}});`);
     const rowType = aggregateRowType(aggregates, snake, true);
@@ -2058,8 +2075,7 @@ export function zodForRow(t: TypeIR, enumValues: Map<string, string[]>): string 
       return RESPONSE_UUID;
     case "enum": {
       const values = enumValues.get(t.name) ?? [];
-      const lits = values.map((v) => `"${v}"`).join(", ");
-      return values.length > 0 ? `z.enum([${lits}])` : "z.string()";
+      return values.length > 0 ? enumZod({ name: t.name, values }) : "z.string()";
     }
     case "valueobject":
       return wireSchemaRef(t.name);

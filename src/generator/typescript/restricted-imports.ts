@@ -332,8 +332,14 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // The whole `work` behind the narrow one hand-written code holds.
     from: kit("work"),
     names: ["own"],
-    only: ["store", "gates"],
-    why: "only a store or a gates module takes the whole `work` back",
+    only: ["store"],
+    why: "only a store module (`*.store.ts`, `*.repository.ts`) takes the whole `work` back",
+  },
+  {
+    from: kit("work"),
+    names: ["storeWork"],
+    only: ["gates"],
+    why: "only a gates module (`*.gates.ts`) opens a store on the `work` of an act",
   },
   {
     // The rows a write is compared with say nothing of who may see them.

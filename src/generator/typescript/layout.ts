@@ -27,7 +27,7 @@
 
 import type { CodeLayout } from "../../ir/plan/code-layout.js";
 import { BUILTIN_AGGREGATES } from "../../util/builtin-aggregates.js";
-import { lowerFirst, snake } from "../../util/naming.js";
+import { kebabFile, lowerFirst, snake } from "../../util/naming.js";
 import type { EmitCtx, EmittedArtifact } from "../_adapters/index.js";
 
 /** A context or api folder: the name in kebab case (`CustomerMgmt` →
@@ -214,7 +214,7 @@ export const contextFiles = (context: string) => {
     historyQuery: (a: string) => agg(a, ".history.query.ts"),
     baseQuery: (a: string) => agg(a, ".query.ts"),
     /** The bodies of workflow `w`: what an event, a send or a request runs. */
-    workflow: (w: string) => agg(w, ".workflow.ts"),
+    workflow: (w: string) => `${dir}/${kebabFile(snake(w))}.workflow.ts`,
     eventStreamWire: (a: string) => agg(a, `.events${SERIALIZER_SUFFIX}`),
     aggregateGates: (a: string) => agg(a, GATES_SUFFIX),
     recordWires: `${dir}/${RECORD_WIRES}`,

@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useParams, Link as RouterLink } from "react-router";
 import { useNavigate } from "../../lib/page-per-path";
 import { ApiError } from "../../api/client";
-import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct } from "../../api/product";
+import { ProductResponse, UpdateProductRequest, type UpdateProductFormState, useUpdateProduct, useProductById, useDeleteProduct } from "../../api/product";
 import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { CURRENCY_VALUES, currencyLabel } from "../../lib/enums";
@@ -20,8 +20,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useForm } from "react-hook-form";
 import { toast as sonnerToast } from "sonner";
-import { useProductById } from "../../api/product";
-import { useDeleteProduct } from "../../api/product";
 function UpdateProductDialog({ mutation, id, record }: { mutation: ReturnType<typeof useUpdateProduct>; id: string; record: ProductResponse }) {
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();

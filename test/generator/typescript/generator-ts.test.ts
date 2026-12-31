@@ -1313,20 +1313,16 @@ language Domain { term Order { plural: Orders } }
       const wf = workflowText(files);
       expect(wf).toContain("const currentUser = work.caller.user;");
       expect(wf).toMatch(
-        /if \(!\(\(!currentUser\.isSystem\) && \(currentUser\.role === "admin"\)\)\) throw new ForbiddenError\(/,
+        /if \(currentUser\.isSystem \|\| currentUser\.role !== "admin"\) throw new ForbiddenError\(/,
       );
-      expect(wf).toMatch(
-        /if \(err instanceof ForbiddenError\) \{ .*? return problem\(403, "Forbidden", err\.detail, "problem\.forbidden"\); \}/,
-      );
+      // The ladder every router answers with maps it (`platform/error-answers.ts`, below).
+      expect(wf).toContain("return answerError(err, c);");
       // The binding is conditional: only the guarded workflow's handler
       // gets it — `touchOne` never references currentUser.
       expect((wf.match(/work\.caller\.user/g) ?? []).length).toBe(1);
       // The guarded workflow DECLARES 403 in its OpenAPI responses (the
       // unguarded `touchOne` does not) — exactly one 403 across the file.
-      expect(wf).toMatch(
-        /403: \{ description: "Forbidden", content: \{ "application\/problem\+json": \{ schema: ProblemDetails \} \} \}/,
-      );
-      expect((wf.match(/403: \{ description: "Forbidden"/g) ?? []).length).toBe(1);
+      expect((wf.match(/\.\.\.problems\([^)]*\b403\b/g) ?? []).length).toBe(1);
     });
 
     it("a `requires`-guarded operation declares 403 in its route responses; an unguarded one does not", async () => {
@@ -1535,7 +1531,7 @@ language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
     it("a sent command's handler evaluates the gate the op no longer runs itself", async () => {
       const files = await generateBackendFromSource(SRC_WF_CALLS_GATED_OP, "node");
       expect(files.get("orders/dispatch.ts")!).toContain("abandonOrder(work, order, cmd.reason");
-      expect(files.get("orders/order.gates.ts")!).toContain('work.caller.user.role === "manager"');
+      expect(files.get("orders/order.gates.ts")!).toContain('work.caller.user.role !== "manager"');
       // And the entity is out of it entirely.
       expect(nodeFile(files, "domain/order.ts")!).not.toMatch(/ForbiddenError|currentUser/);
     });

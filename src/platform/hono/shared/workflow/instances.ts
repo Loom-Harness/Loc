@@ -15,12 +15,13 @@ import { STORE_WORK } from "../../../../generator/typescript/open-repository.js"
 import { recordedAnswer } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T as TS } from "../../../../generator/typescript/ts-symbols.js";
+import { gateStatements } from "../../../../generator/typescript/ts-syntax.js";
 import { tsNotFoundThrow } from "../../../../generator/typescript/wire-policy-ts.js";
 import { instanceLadder, ladderPredicates } from "../../../../ir/plan/gate-ladder.js";
 import { exprUsesCurrentUser, type WorkflowIR } from "../../../../ir/types/loom-ir.js";
-import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import { snake } from "../../../../util/naming.js";
 import { answerLines } from "../handler-answer.js";
+import { problemResponseLines } from "../problem-responses.js";
 import { responseKeyZod, zodForResponse } from "../routes-builder.js";
 import { openWorkflowInstances, workflowStateType } from "../workflow-store-builder.js";
 
@@ -119,14 +120,15 @@ export function emitInstanceRoutes(
       gl.push(`${pad}const currentUser = ${TS.requestWork}(__c).caller.user;`);
     }
     gl.push(
-      `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
-        `Forbidden: workflow ${wf.name} instances`,
-      )});`,
+      ...gateStatements([
+        {
+          holds: renderModuleExpr(gate),
+          refuse: `throw new ${TS.ForbiddenError}(${JSON.stringify(`Forbidden: workflow ${wf.name} instances`)});`,
+        },
+      ]).map((l) => `${pad}${l}`),
     );
     return gl;
   };
-  const problemLine = (status: number): string =>
-    `      ${status}: { description: ${JSON.stringify(reasonPhrase(status))}, content: { "application/problem+json": { schema: ${TS.ProblemDetails} } } },`;
   const slug = snake(wf.name);
   const kit = (name: string): string => ref(tsNamed(NODE_MODULES.wire, name));
   const answers = (value: string): string[] =>
@@ -144,7 +146,7 @@ export function emitInstanceRoutes(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceListResponse(wf.name)} } } },`,
   );
-  out.push(...statuses.list.map(problemLine));
+  out.push(...problemResponseLines("      ", statuses.list));
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (__c) => {`);
@@ -169,7 +171,7 @@ export function emitInstanceRoutes(
   out.push(
     `      200: { description: "OK", content: { "application/json": { schema: ${SCHEMA_NAMES.instanceResponse(wf.name)} } } },`,
   );
-  out.push(...statuses.byId.map(problemLine));
+  out.push(...problemResponseLines("      ", statuses.byId));
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (__c) => {`);

@@ -1119,7 +1119,7 @@ workflow closeOrder {
 ::: tabs backend
 == node
 ```ts
-// ord/closeOrder.workflow.ts — the reaction binds the principal its sends run as
+// ord/close-order.workflow.ts — the reaction binds the principal its sends run as
 export async function closeOrderStartShipped(work: Work<StoreCaller>, e: Events.Shipped): Promise<void> {
   const currentUser = work.caller.user;           // the system: `reacting` opened the work
   // …

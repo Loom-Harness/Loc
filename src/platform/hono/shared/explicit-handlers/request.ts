@@ -11,6 +11,7 @@ import {
 import type { EnrichedBoundedContextIR, ExprIR, TypeIR } from "../../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../../ir/util/reachable-types.js";
 import { QUERY_BOOL, requiredParam, SORT_DIR_ZOD, zodFor } from "../routes-builder.js";
+import { enumZod } from "../wire-schema-decls.js";
 
 /** Path-param zod for a wire-coerced route segment.  An id is a guid — a
  *  uuid string, the same `UuidString` the workflow-instance `{id}` param uses;
@@ -42,7 +43,7 @@ function paramParse(t: TypeIR, ctx: EnrichedBoundedContextIR): string {
   // const a query enum names lives in the aggregate's own schemas file.
   if (t.kind === "enum") {
     const e = enumPool(ctx).find((x) => x.name === t.name);
-    if (e) return `z.enum([${e.values.map((v) => JSON.stringify(v)).join(", ")}])`;
+    if (e) return enumZod(e);
   }
   return "z.string()";
 }

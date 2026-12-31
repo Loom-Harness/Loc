@@ -27,6 +27,7 @@ import type { TsRenderContext } from "../../../generator/typescript/render-expr.
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
+import { gateStatements } from "../../../generator/typescript/ts-syntax.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { sizeOf } from "../../../ir/enrich/codec.js";
 import { foldTenancyFor } from "../../../ir/enrich/fold-tenancy.js";
@@ -516,9 +517,12 @@ function gateLines(p: ProjectionIR, pad: string): string[] {
     out.push(`${pad}const currentUser = ${WORK}.caller.user;`);
   }
   out.push(
-    `${pad}if (!(${renderModuleExpr(gate)})) throw new ${TS.ForbiddenError}(${JSON.stringify(
-      `Forbidden: projection ${p.name}`,
-    )});`,
+    ...gateStatements([
+      {
+        holds: renderModuleExpr(gate),
+        refuse: `throw new ${TS.ForbiddenError}(${JSON.stringify(`Forbidden: projection ${p.name}`)});`,
+      },
+    ]).map((l) => `${pad}${l}`),
   );
   return out;
 }

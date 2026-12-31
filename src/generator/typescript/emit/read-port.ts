@@ -43,6 +43,7 @@ import {
   repoTableName,
 } from "../repository-find-predicate.js";
 import { T, TT } from "../ts-symbols.js";
+import { tsNot, tsPlain } from "../ts-syntax.js";
 import { eventRowClassOf, rowClassOf } from "./mikroorm-entities.js";
 
 const N = DOMAIN_NAMES.ts;
@@ -233,7 +234,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
     `  async ${admitsMethod(agg)}(${WORK}: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
     `    const wanted = new ${jsGlobal("Set")}(ids);`,
     "    if (wanted.size === 0) return true;",
-    ...(gate ? [PRINCIPAL_LINE, `    if (!(${gate})) return false;`] : []),
+    ...(gate ? [PRINCIPAL_LINE, `    if (${tsNot(tsPlain(gate))}) return false;`] : []),
     // Nobody reads a row whose scope asks who the caller is.
     ...(!a.existsOnly && rows.some((r) => readScopeUsesPrincipal(r, e.ctx))
       ? [`    if (${T.stampedBy}(${WORK}.caller).currentUser === null) return false;`]
