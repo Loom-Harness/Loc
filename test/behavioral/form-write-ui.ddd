@@ -1,0 +1,177 @@
+// The form of a routed write, in a browser: it asks for the fields of the
+// record the route sends, and a value given in the call is sent and not asked
+// (D-FORM-BINDS-ACTION).  Booted by `run-ui.mjs` (`textProbe: "form-write"`).
+system FormWrite {
+  subdomain Core {
+    context Ordering has handlers {
+      enum OrderStatus { Open, Approved, Rejected }
+
+      aggregate Product has crud {
+        name: string
+        price: money
+        derived display: string = name
+      }
+
+      // The form of a generated operation over a member no read answers.
+      valueObject Contact { city: string  secret phone: string }
+      aggregate Depot {
+        contact: Contact
+        create(contact: Contact) { contact := contact }
+        operation move(contact: Contact) { contact := contact }
+      }
+
+      // An update leaves out what it could not show, and a list's rows hold numbers.
+      valueObject Slot { sku: string  qty: int }
+      aggregate Locker has crud {
+        label: string
+        secret pin: string
+        secret alt: string?
+        slots: Slot[]
+      }
+
+      aggregate Order {
+        buyer: string
+        note: string?
+        total: money
+        status: OrderStatus
+        contains lines: Line[]
+        entity Line { product: Product id  qty: int  price: money }
+
+        create(buyer: string) { buyer := buyer  total := 0.00  status := Open }
+        operation addLine(product: Product id, qty: int, price: money) {
+          precondition qtyLimit: qty < 100
+          lines += Line { product: product, qty: qty, price: price }
+          total := total + price * qty
+        }
+        operation decide(status: OrderStatus, note: string) { status := status  note := note }
+      }
+
+      command AddOrderLine { id: Order id, product: Product id, qty: int, price: money }
+      commandHandler AddOrderLine(cmd: AddOrderLine) {
+        let o = Order.get(cmd.id)
+        let p = Product.get(cmd.product)
+        o.addLine(p.id, cmd.qty, cmd.price)
+      }
+
+      command ImportOrder { buyer: string }
+      commandHandler ImportOrder(cmd: ImportOrder): Order id {
+        let o = Order.create(buyer: cmd.buyer)
+        return o.id
+      }
+    }
+    // `has handlers`, unfolded, with one statement more in `ShipCrate`: the
+    // scaffolded page of a crate keeps its form.
+    context Dock {
+      aggregate Crate {
+        label: string
+        carrier: string?
+        moves: int
+        create(label: string) { label := label  moves := 0 }
+        operation ship(carrier: string) { carrier := carrier }
+        operation moved() { moves := moves + 1 }
+      }
+
+      response CrateResponse {
+        label: string,
+        carrier: string?,
+        moves: int
+      }
+
+      query GetCrateById {
+        id: Crate id
+      }
+
+      command CreateCrate {
+        label: string
+      }
+
+      command ShipCrate {
+        id: Crate id,
+        carrier: string
+      }
+
+      command MovedCrate {
+        id: Crate id
+      }
+
+      query ListCrates {}
+
+      queryHandler GetCrateById(query: GetCrateById): CrateResponse {
+        let crate = Crate.get(query.id)
+        return crate
+      }
+
+      commandHandler CreateCrate(cmd: CreateCrate): Crate id {
+        let crate = Crate.create(label: cmd.label)
+        return crate.id
+      }
+
+      commandHandler ShipCrate(cmd: ShipCrate) {
+        let crate = Crate.get(cmd.id)
+        crate.ship(cmd.carrier)
+        crate.moved()
+      }
+
+      commandHandler MovedCrate(cmd: MovedCrate) {
+        let crate = Crate.get(cmd.id)
+        crate.moved()
+      }
+
+      queryHandler ListCrates(query: ListCrates): Crate paged {
+        let result = Crate.all()
+        return result
+      }
+    }
+  }
+  api OrderingApi has routes(of: Core) {
+    route POST "/orders/{id}/add_order_line" send Ordering.AddOrderLine
+    route POST "/orders/import" send Ordering.ImportOrder
+    route GET "/crates" send Dock.ListCrates
+    route GET "/crates/{id}" send Dock.GetCrateById
+    route POST "/crates" send Dock.CreateCrate
+    route POST "/crates/{id}/ship" send Dock.ShipCrate
+    route POST "/crates/{id}/moved" send Dock.MovedCrate
+  }
+
+  ui WebApp has pages(of: [OrderingApi]), home {
+    page Desk(id: Order id) {
+      route: "/desk/:id"
+      body: QueryView {
+        of: OrderingApi.getOrderById(id: id),
+        single: true,
+        data: o => Stack {
+          Text { o.buyer },
+          OperationForm { OrderingApi.decideOrder(id: id, status: Approved), testid: "approve" },
+          OperationForm { OrderingApi.decideOrder(id: id, status: Rejected), testid: "reject" },
+          QueryView { of: OrderingApi.listProducts(), data: rows => For { each: rows, p =>
+            OperationForm { OrderingApi.addOrderLine(id: id, product: p.id, price: p.price), testid: "add-line" }
+          } }
+        }
+      }
+    }
+    page Bench(id: Order id) {
+      route: "/bench/:id"
+      body: Stack {
+        OperationForm { OrderingApi.importOrder },
+        OperationForm { OrderingApi.addOrderLine(id: id) },
+        OperationForm { OrderingApi.addOrderLine(id: id, qty: 100), testid: "too-many" }
+      }
+    }
+  }
+
+  storage primary { type: postgres }
+  resource orderingState { for: Ordering, kind: state, use: primary }
+
+  resource dockState { for: Dock, kind: state, use: primary }
+
+  deployable api { platform: node, contexts: [Ordering, Dock], resources: [orderingState, dockState], serves: OrderingApi, port: 3000 }
+  deployable web { platform: web, targets: api, ui: WebApp { OrderingApi: api }, port: 3001, design: shadcn }
+}
+
+language Domain {
+  term Crate { plural: Crates }
+  term Depot { plural: Depots }
+  term Locker { plural: Lockers }
+  term Order { plural: Orders }
+  term Product { plural: Products }
+}

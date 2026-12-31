@@ -40,7 +40,15 @@ export function awaitedWriteOf(
   sys: Declared,
   op: PageApiCallExpr["pageApiOp"],
 ): E2eOperation | undefined {
-  if (op.bare || op.method.toUpperCase() === "GET") return undefined;
+  return op.bare ? undefined : routedWriteOf(sys, op);
+}
+
+/** The routed write `op` names, sent by the page or by a form over it. */
+export function routedWriteOf(
+  sys: Declared,
+  op: PageApiCallExpr["pageApiOp"],
+): E2eOperation | undefined {
+  if (op.method.toUpperCase() === "GET") return undefined;
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const served = e2eOperations({ serves: [op.apiName] }, sys.apis, contexts);
   return served.find(

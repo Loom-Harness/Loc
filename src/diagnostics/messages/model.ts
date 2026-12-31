@@ -21,7 +21,6 @@ export const segments = [
   "unconstructible",
   "construction",
   "provenanced",
-  "stamp",
   "softdelete",
   "crud",
   "update",
@@ -53,7 +52,7 @@ export const messages = {
     `Declare the record, or write \`has handlers\` on the context.`,
   "loom.create-server-field": (p: { name: unknown; name2: unknown; serverOwned: unknown }) =>
     `'${p.name}.create' can't set '${p.name2}' — it's a server-owned (${p.serverOwned}) field, ` +
-    `populated automatically and absent from the factory input. Remove it.`,
+    `so the factory does not take it. Remove it.`,
   "loom.create-unknown-field": (p: {
     name: unknown;
     name2: unknown;
@@ -265,6 +264,8 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.valueobject-shadows-root": (p: { name: unknown; voName: unknown }) =>
     `context '${p.name}' declares value object '${p.voName}' that shadows the root-level declaration; rename one of them.`,
+  "loom.enum-value-never-set": (p: { field: unknown; values: unknown; noun: unknown }) =>
+    `No operation sets '${p.field}' to ${p.values}, and callers cannot write the field. Add the operation, or remove the ${p.noun}.`,
   "loom.enum-shadows-root": (p: { name: unknown; eName: unknown }) =>
     `context '${p.name}' declares enum '${p.eName}' that shadows the root-level declaration; rename one of them.`,
 
@@ -322,28 +323,13 @@ export const messages = {
   // per-backend symptom, which differs on all five.
   "loom.unconstructible-server-field": (p: { agg: unknown; field: unknown; access: unknown }) =>
     `aggregate '${p.agg}' cannot be created: field '${p.field}' is '${p.access}', so it is not on ` +
-    `the create input, but nothing writes it — it has no '= <default>' and no lifecycle stamp. ` +
+    `the create input, but nothing writes it. ` +
     `Every create would leave it unset (a null into a NOT NULL column). ` +
-    `Give it a default ('${p.field}: … = <expr>'), stamp it ('stamp onCreate { ${p.field} := … }'), ` +
-    `or make it optional ('${p.field}: …?').`,
-  "loom.stamp-read-before-flush#aggregate-create-reads": (p: {
-    name: unknown;
-    cName: unknown;
-    createStampFields: unknown;
-  }) =>
-    `aggregate '${p.name}' create '${p.cName}' reads an audit stamp field ` +
-    `(${p.createStampFields}) that 'is timestamped' / 'is attributed' only populates at persist time. ` +
-    `The value is unset while the create body runs (it lands when the unit of work flushes). ` +
-    `Remove the in-body read, or compute the value explicitly instead of relying on the audit stamp.`,
-  "loom.stamp-read-before-flush#aggregate-operation-reads": (p: {
-    name: unknown;
-    opName: unknown;
-    updateStampFields: unknown;
-  }) =>
-    `aggregate '${p.name}' operation '${p.opName}' reads an audit stamp field ` +
-    `(${p.updateStampFields}) that 'is timestamped' / 'is attributed' updates only at persist time. ` +
-    `The new value is not applied until this operation's unit of work flushes, so the body would ` +
-    `observe the prior value. Remove the in-body read, or compute the value explicitly.`,
+    `Give it a default ('${p.access} ${p.field}: … = <expr>'), set it in the body of the 'create' ('${p.field} := …'), ` +
+    `or make it optional ('${p.access} ${p.field}: …?').` +
+    (p.access === "protected"
+      ? ` If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.`
+      : ""),
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/update-gate-suggestion-checks.ts
@@ -357,9 +343,8 @@ export const messages = {
     hasDefault: boolean;
   }) =>
     `'${p.name}.${p.fName}' is assigned by '${p.opName}', which is gated by ${p.gate === "when" ? `its 'when' state gate` : p.gate === "precondition" ? `a 'precondition' on '${p.fName}'` : `'requires'`}, but 'crud' also takes the field on its generic ${p.onCreate ? "'update' and 'create'" : "'update'"}, so a caller can set it there and skip that gate. ` +
-    `'has crud' is for a record without a lifecycle. Remove it and write the 'create', 'update' and 'destroy' that '${p.name}' needs, without a parameter for '${p.fName}'` +
-    (p.hasDefault ? "" : `; give '${p.fName}' a default, or set it in the body of the 'create'`) +
-    `. The editor's "Unfold" action writes the starting text.`,
+    `Write 'protected ${p.fName}: …': clients still read it, and only an operation that assigns it changes it.` +
+    (p.hasDefault ? "" : ` Give it a default, since no client sends its first value.`),
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/crud-hard-delete-checks.ts
@@ -379,7 +364,7 @@ export const messages = {
     `\`${p.agg}.create(…)\` calls a factory that does not exist: '${p.agg}' is NOT CONSTRUCTIBLE, ` +
     `so every backend deliberately emits no \`create\`.${p.blocking}  ` +
     `An aggregate is constructible only when every invariant can be satisfied from the create input alone; ` +
-    `one that reads containments, managed fields or post-create state cannot be built by a plain create. ` +
+    `one that reads containments, server-set fields or post-create state cannot be built by a plain create. ` +
     `Build it through an explicit \`create(...)\` action (or \`has crud\`), or relax the invariant to the create payload. ` +
     `Left alone this emits \`${p.agg}.create(...)\` against a class that has none — the generated project fails its own compiler.`,
   "loom.create-call-missing-field": (p: {
@@ -404,7 +389,7 @@ export const messages = {
   }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a \`${p.access}\` field, ` +
     `which the server owns — a client cannot supply it at creation.  Drop it from the ` +
-    `parameter list (its declared default initialises it), or remove the \`${p.access}\` modifier.`,
+    `parameter list (${p.access === "stamped" ? "its 'stamp onCreate' sets it" : "its default or the body gives the first value"}), or remove the \`${p.access}\` modifier.`,
   "loom.create-param-not-a-field#containment": (p: { agg: unknown; param: unknown }) =>
     `Aggregate '${p.agg}': \`create\` parameter '${p.param}' names a containment, which a ` +
     `parameter does not fill by itself.  Build the parts in the body from what the parameter ` +
@@ -453,45 +438,6 @@ export const messages = {
     `and Python's pydantic does not treat a dunder annotation as a field at all (the FastAPI ` +
     `project drops it from every request). Rename the ${p.what} field — e.g. ` +
     `'${String(p.name).replace(/^_+|_+$/g, "")}Info'.`,
-  "loom.stamp-field-missing": (p: {
-    ctx: unknown;
-    events: unknown;
-    field: unknown;
-    agg: unknown;
-  }) =>
-    `context '${p.ctx}': \`stamp ${p.events}\` writes '${p.field}' on every aggregate of the context, and '${p.agg}' declares no such field. ` +
-    `Declare '${p.field}' on '${p.agg}', or move the field and the stamp into a \`capability\` and apply it with \`is <Capability>\` where it belongs.`,
-  "loom.stamp-principal-without-auth": (p: {
-    dep: unknown;
-    family: unknown;
-    ctxName: unknown;
-    name: unknown;
-    principalNoun: unknown;
-  }) =>
-    `Deployable '${p.dep}' (platform ${p.family}) hosts aggregate '${p.ctxName}.${p.name}' ` +
-    `with a lifecycle stamp that references currentUser (e.g. \`createdBy := currentUser\` ` +
-    `from \`is attributed\`), but the deployable has no auth — there is no request-scoped ` +
-    `${p.principalNoun} to stamp from. Add 'auth: required' (and a system 'user {}' block), or use ` +
-    `non-principal stamps (e.g. \`stamp onCreate { createdAt := now() }\`).`,
-  "loom.stamp-on-event-sourced-invalid": (p: {
-    dep: unknown;
-    family: unknown;
-    ctxName: unknown;
-    name: unknown;
-  }) =>
-    `Deployable '${p.dep}' (platform ${p.family}) hosts event-sourced aggregate ` +
-    `'${p.ctxName}.${p.name}' with a lifecycle stamp (a \`stamp onCreate\` / \`onUpdate\` ` +
-    `assignment such as \`createdAt := now()\`) — stamps mutate state fields, but an ` +
-    `event-sourced aggregate's state is folded from its event stream. ` +
-    `Record the value in an event instead, or drop 'persistedAs: eventLog' and the 'apply' blocks with it.`,
-  "loom.stamp-reads-aggregate-unsupported": (p: {
-    dep: unknown;
-    family: unknown;
-    ctxName: unknown;
-    name: unknown;
-    field: unknown;
-  }) =>
-    `Deployable '${p.dep}' (platform ${p.family}) hosts document-shaped aggregate '${p.ctxName}.${p.name}' whose lifecycle stamp of '${p.field}' reads the aggregate itself (a field, derived value or function of '${p.name}'). This backend merges a document aggregate's stamps into the request attributes before any record exists, so there is nothing to evaluate the value against. Compute the value in an operation body instead, keep the stamp to values that do not read the aggregate (now(), currentUser, literals), or store the aggregate relationally.`,
   "loom.tph-backend-unsupported": (p: { name: unknown; role: unknown; how: unknown }) =>
     `aggregate '${p.name}' (${p.role}) resolves to sharedTable (TPH) inheritance via ` +
     `${p.how}, but no backend deployable hosts this context, so there is no TPH storage ` +

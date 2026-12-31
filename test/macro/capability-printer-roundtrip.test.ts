@@ -84,7 +84,7 @@ describe("capability source surface roundtrips through structural printer", () =
       context Sales {
         aggregate Order {
           subject: string
-          createdAt: datetime
+          stamped createdAt: datetime
           stamp onCreate {
             createdAt := now()
           }
@@ -119,7 +119,7 @@ describe("capability source surface roundtrips through structural printer", () =
         aggregate Order {
           subject: string
           isDeleted: bool
-          createdAt: datetime
+          stamped createdAt: datetime
         }
       }
     `);

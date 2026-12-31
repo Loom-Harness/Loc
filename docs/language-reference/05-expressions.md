@@ -936,7 +936,7 @@ Outside a query filter — a `.contains(x)` over an in-memory list — the same 
 
 ## Lambdas
 
-`x => expr` (single-expression body, the only form domain-logic backends render) or `x => { stmt* }` (block body — page event-handler territory, and even there an effect belongs in a named `action`, see `loom.effect-in-lambda` in [UI pages](15-ui-pages-structure.md#state--derived--action)). Lambdas are pure; their body renders with the outer `this` still in scope. They appear as the argument to a collection op (`l => l.amount` above) and in page event wiring.
+`x => expr` (single-expression body, the only form domain-logic backends render) or `x => { stmt* }` (block body — page event-handler territory, and even there an effect belongs in a named `action`, see `loom.effect-in-lambda` in [UI pages](15-ui-pages-structure.md#state--derived--action)). A block in a body of a context is refused (`loom.statement-in-lambda`), since no backend renders its statements: write an expression, or put the statements in a `for` loop. Lambdas are pure; their body renders with the outer `this` still in scope. They appear as the argument to a collection op (`l => l.amount` above) and in page event wiring.
 
 ```ddd
 derived grandTotal: money = lines.sum(l => l.amount)
@@ -1148,7 +1148,7 @@ operation rename(n: string) {
 }
 ```
 
-`snapshot(x)` is the wire-shaped record of an aggregate row: the aggregate's declared response record without its `managed` and `token` rows, built through the serializer an entity read uses.  A `sensitive(…)` member is held by value; how it is stored on a record that outlives the request is decided separately.  `changes(a, b)` lists a `{ field, before, after }` per member that differs; a member missing from either snapshot reads as null, so snapshots from before and after a field was added or removed still compare.  `changes(null, snapshot(x))` lists every member of a first snapshot.  An aggregate with no response record has no snapshot (`loom.snapshot-no-response`); the operand rules are `loom.snapshot-operand`.  Node only: a frozen target refuses both with `loom.target-frozen-unsupported`.  Reference: [`stdlib.md`](../stdlib.md).
+`snapshot(x)` is the wire-shaped record of an aggregate row: the aggregate's declared response record without its `stamped` and `token` rows, built through the serializer an entity read uses.  A `sensitive(…)` member is held by value; how it is stored on a record that outlives the request is decided separately.  `changes(a, b)` lists a `{ field, before, after }` per member that differs; a member missing from either snapshot reads as null, so snapshots from before and after a field was added or removed still compare.  `changes(null, snapshot(x))` lists every member of a first snapshot.  An aggregate with no response record has no snapshot (`loom.snapshot-no-response`); the operand rules are `loom.snapshot-operand`.  Node only: a frozen target refuses both with `loom.target-frozen-unsupported`.  Reference: [`stdlib.md`](../stdlib.md).
 
 ## `can` — the permission query
 

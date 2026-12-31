@@ -4,6 +4,7 @@
 
 import { refusesAlways, savePreconditionTokenField } from "../../../ir/plan/index.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../../ir/types/loom-ir.js";
+import { rootUpdate } from "../child-rows.js";
 import {
   deleteReadsWriter,
   EXPECTED_PARAM,
@@ -12,7 +13,7 @@ import {
   writeGuard,
 } from "../save-precondition-repo.js";
 import { mikroPrecondition, storedColumn } from "../save-precondition-sql.js";
-import { mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
+import { mikroRootUpdate, mikroStoredRow, rowLost, tenantOfDelete } from "../stored-row.js";
 import { T } from "../ts-symbols.js";
 import { deleteLines } from "./mikroorm-work.js";
 
@@ -32,7 +33,16 @@ export function mikroPreconditionGuardedWrite(
   const host = { stored: storedColumn, writer: "aggregate" };
   const guard = writeGuard(agg, "update", host);
   const stored = mikroStoredRow(agg, ctx, "aggregate");
-  const where = `{ ${stored}${guard ? `, ${mikroPrecondition(guard)}` : ""} }`;
+  const root = rootUpdate(
+    agg,
+    ctx,
+    "      ",
+    mikroRootUpdate(
+      opts.row,
+      `${stored}${guard ? `, ${mikroPrecondition(guard)}` : ""}`,
+      opts.updateSet,
+    ),
+  );
   return [
     ...expectedLocalLine(agg, "aggregate", "    "),
     `    if (isNew) {`,
@@ -49,8 +59,8 @@ export function mikroPreconditionGuardedWrite(
     // (`renderRuntimeGrants`).
     `      const existing = await em.findOne(${opts.tableRow}, { ${stored} }, { filters: false${refusesAlways(agg, "update") ? "" : `, lockMode: ${T.LockMode}.PESSIMISTIC_WRITE`} });`,
     rowLost("      ", "existing === null", agg, ctx),
-    `      const affected = await em.nativeUpdate(${opts.row}, ${where}, ${opts.updateSet}, { filters: false });`,
-    `      if (affected === 0) {`,
+    ...root.lines,
+    `      if (${root.updated} === 0) {`,
     ...failureLines(
       agg,
       "update",

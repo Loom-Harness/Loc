@@ -873,7 +873,7 @@ system P {
   subdomain D { context Orders has handlers {
     aggregate Order has crud {
       qty: int
-      managed total: int
+      stamped total: int
       function doubled(): int = qty * 2
       stamp onCreate { total := doubled() }
     }

@@ -33,7 +33,7 @@ system SvelteShop {
 
             aggregate Order is optimisticallyConcurrent {
                 customerId: Customer id
-                status: OrderStatus
+                protected status: OrderStatus = Draft
                 placedAt: datetime
                 // The `money` SCALAR — aggregation source for the
                 // `RevenueSnapshot` projection below, and the only thing in the
@@ -44,6 +44,7 @@ system SvelteShop {
                     precondition onlyDraftOrdersCanBeConfirmed: status == OrderStatus.Draft
                     status := OrderStatus.Confirmed
                 }
+                operation cancel() when status != OrderStatus.Cancelled { status := OrderStatus.Cancelled }
                 derived display: string = "Order"
             }
 
@@ -64,15 +65,15 @@ system SvelteShop {
                 select confirmed = count, revenue = sum(o.total)
             }
 
-            command CreateOrder { customerId: Customer id  status: OrderStatus  placedAt: datetime }
+            command CreateOrder { customerId: Customer id  placedAt: datetime }
             commandHandler CreateOrder(cmd: CreateOrder): Order id {
-              let o = Order.create(customerId: cmd.customerId, status: cmd.status, placedAt: cmd.placedAt)
+              let o = Order.create(customerId: cmd.customerId, placedAt: cmd.placedAt)
               return o.id
             }
 
             workflow placeOrder {
                 create(customerId: Customer id) {
-                    send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+                    send CreateOrder { customerId: customerId, placedAt: now() }
                 }
             }
 

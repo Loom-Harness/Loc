@@ -60,7 +60,7 @@ export function classifyForWire(inv: InvariantIR, ctx: ClassifyContext): boolean
  *  moment it touches state that does not exist yet or lives outside the
  *  create payload: a derived getter, a helper function, a bare `this`, the
  *  generated `id`, an ambient resource handle, or a field absent from
- *  `available` (managed/token/internal fields, which `forCreateInput`
+ *  `available` (protected/stamped/token/internal fields, which `forCreateInput`
  *  drops).
  *
  *  This is the constructibility gate's predicate (Stage 4): an aggregate

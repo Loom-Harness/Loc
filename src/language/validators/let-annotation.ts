@@ -37,8 +37,8 @@ export function checkLetAnnotations(model: Model, accept: ValidationAcceptor): v
         "error",
         diagMessage("loom.let-type-mismatch", {
           name: node.name,
-          actual: typeToString(bad.type),
-          declared: typeToString(declared),
+          actual: typeToString(bad.type, declared),
+          declared: typeToString(declared, bad.type),
           branch: bad.branch,
         }),
         { node, property: node.send ? "send" : "expr", code: "loom.let-type-mismatch" },

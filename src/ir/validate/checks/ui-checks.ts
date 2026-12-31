@@ -377,7 +377,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         for (const d of page.derived) checkBody(d.expr, ctx, diags);
         checkActionBodies(page.actions, ctx, diags);
         checkInstanceEffectRouteId(page, aggNames, apiParamNames, diags);
-        checkOpFormRouteId(page, diags);
+        checkOpFormRouteId(page, sys, diags);
         checkDestroyFormOf(page, pageWhere(page), aggByName, diags);
         checkCreateFormOf(page, pageWhere(page), aggByName, payloads, diags);
         checkFrontendCollectionOps(page, pageWhere(page), diags, recordProjections);
@@ -567,7 +567,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgValues(comp, `component '${comp.name}'`, diags);
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
-        if (onReferencePair) checkComponentRecordId(comp, diags);
+        if (onReferencePair) checkComponentRecordId(comp, sys, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(

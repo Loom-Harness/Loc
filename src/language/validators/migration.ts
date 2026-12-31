@@ -28,10 +28,11 @@
 // only its structure is checked here; its target is resolved on the merged IR
 // (`validateTableSteps`, phase ⑦).
 
-import type { ValidationAcceptor } from "langium";
+import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import type { Aggregate, ColumnStep, EnumDecl, Migration, Model } from "../generated/ast.js";
 import {
+  isBoundedContext,
   isEnumDecl,
   isMigration,
   isProjectionFill,
@@ -146,7 +147,8 @@ function checkMigration(
       continue;
     }
     // A column step is scoped to a specific aggregate; key collisions per aggregate.
-    const agg = owner?.name ?? step.owner.$refText;
+    const agg = step.owner.$refText;
+    const declaration = ownerKey(step);
     if (step.value !== undefined) {
       // Backfill (`Agg.field = <expr>`, M-T2.3).  Unlike a rename's dead-side
       // names, the target field must be LIVE — it names the newly-added /
@@ -170,9 +172,9 @@ function checkMigration(
           { node: step, property: "field", code: "loom.backfill-unknown-field" },
         );
       }
-      const key = `${agg}.${step.field}`;
+      const key = `${declaration}.${step.field}`;
       if (seenBackfill.has(key)) {
-        accept("error", diagMessage("loom.backfill-duplicate", { key }), {
+        accept("error", diagMessage("loom.backfill-duplicate", { key: `${agg}.${step.field}` }), {
           node: step,
           property: "field",
           code: "loom.backfill-duplicate",
@@ -191,12 +193,14 @@ function checkMigration(
       });
       continue;
     }
-    const sourceKey = `${agg}.${step.field}`;
-    const targetKey = `${agg}.${stepTo}`;
+    const sourceKey = `${declaration}.${step.field}`;
+    const targetKey = `${declaration}.${stepTo}`;
     if (seenSource.has(sourceKey)) {
       accept(
         "error",
-        diagMessage("loom.rename-duplicate-source#field-is-renamed-more-than", { sourceKey }),
+        diagMessage("loom.rename-duplicate-source#field-is-renamed-more-than", {
+          sourceKey: `${agg}.${step.field}`,
+        }),
         { node: step, property: "field", code: "loom.rename-duplicate-source" },
       );
     } else {
@@ -205,13 +209,24 @@ function checkMigration(
     if (seenTarget.has(targetKey)) {
       accept(
         "error",
-        diagMessage("loom.rename-duplicate-target#two-renames-target-a-column", { targetKey }),
+        diagMessage("loom.rename-duplicate-target#two-renames-target-a-column", {
+          targetKey: `${agg}.${stepTo}`,
+        }),
         { node: step, property: "renamedTo", code: "loom.rename-duplicate-target" },
       );
     } else {
       seenTarget.add(targetKey);
     }
   }
+}
+
+/** What a column step's collisions are counted by: the declaration it names, under
+ *  either spelling (`Kind.a`, `Sales.Kind.a`). */
+function ownerKey(step: ColumnStep): string {
+  const owner = step.owner.ref;
+  if (!owner) return step.owner.$refText;
+  const home = AstUtils.getContainerOfType(owner, isBoundedContext)?.name;
+  return home === undefined ? owner.name : `${home}.${owner.name}`;
 }
 
 /** An enum value rename (`Status.Draft -> Pending`).  `field` is the OLD
@@ -225,7 +240,7 @@ function checkEnumValueRename(
   seenSource: Set<string>,
   accept: ValidationAcceptor,
 ): void {
-  const enumName = owner.name;
+  const enumName = step.owner.$refText;
   if (step.renamedTo === undefined) {
     accept(
       "error",
@@ -254,7 +269,7 @@ function checkEnumValueRename(
       { node: step, property: "renamedTo", code: "loom.migration-enum-value-unknown" },
     );
   }
-  const sourceKey = `enum:${enumName}.${step.field}`;
+  const sourceKey = `enum:${ownerKey(step)}.${step.field}`;
   if (seenSource.has(sourceKey)) {
     accept(
       "error",

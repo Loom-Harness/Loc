@@ -69,3 +69,12 @@ export const endedPartTest = (path: unknown, by: unknown): string => {
     `Do this before '${by}', or test '${path}' again after it.`
   );
 };
+
+/** The tail of a mask refusal whose caller is asked for `currentUser.isSystem`: that gate
+ *  holds nobody to the mask, and one the mask's own text answers would refuse the system. */
+export const maskNamesSystem = (system: boolean | undefined): string =>
+  system
+    ? "  A `requires` that asks for `currentUser.isSystem` is not the mask: let the mask name the system too, " +
+      "`mask unless … or currentUser.isSystem`, and write that whole condition in the `requires` " +
+      "(`requires currentUser.isSystem and (…)` still admits the system alone)."
+    : "";

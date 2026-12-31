@@ -100,6 +100,8 @@ const KINDS = {
   gates: isGatesFile,
   /** `platform/gate.ts`: what each row has passed. */
   gateRecords: (path) => path === NODE_FILES.gate,
+  /** `platform/kept-rows.ts`: the rows below a root, from its load to its save. */
+  keptRows: (path) => path === NODE_FILES.keptRows,
   /** `platform/cache/by-id-cache.ts`: a copy of the rows, kept elsewhere. */
   byIdCache: (path) => path === NODE_FILES.byIdCache,
   /** The tables, their barrels, and the row scopes stores filter by. */
@@ -229,7 +231,16 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   {
     // An act takes a row its own request loaded.
     from: kit("gate"),
-    names: ["asLoaded", "admitted", "readingAside", "saved", "loadedTenant", "LostRow"],
+    names: [
+      "asLoaded",
+      "admitted",
+      "readingAside",
+      "saved",
+      "removed",
+      "loadedTenant",
+      "storedTenant",
+      "LostRow",
+    ],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) loads or stores a row",
   },
@@ -332,8 +343,20 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // The rows a write is compared with say nothing of who may see them.
     from: kit("work"),
     names: ["keep", "kept"],
+    only: ["keptRows"],
+    why: "only `platform/kept-rows.ts` keeps rows for the write of a store",
+  },
+  {
+    from: kit("keptRows"),
+    names: ["keptBelow", "keepLoaded", "keepSaved", "updateKept"],
     only: ["store"],
     why: "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows for its own writes",
+  },
+  {
+    from: kit("work"),
+    names: ["onUndone"],
+    only: ["gateRecords"],
+    why: "only `platform/gate.ts` hears that a savepoint is rolled back",
   },
   {
     // Each puts back what a mask hides, for the viewer it is given.

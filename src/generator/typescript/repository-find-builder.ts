@@ -30,7 +30,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, findUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { defaultSortOrder, sortableFields } from "../../ir/util/sortable-fields.js";
-import { valueCollectionsFor } from "../../ir/util/value-collections.js";
+import { type ValueCollectionIR, valueCollectionsFor } from "../../ir/util/value-collections.js";
 import { targetTypeName } from "../../ir/util/view-names.js";
 import { FIND_ABSENT_DETAIL } from "../../ir/util/wire-policy.js";
 import { indent, lines } from "../../util/code-builder.js";
@@ -53,8 +53,8 @@ import { drizzlePartRows, type PartPlace, placesBelow, rowOwner } from "./part-r
 import { associationMapLines, associationsOf } from "./repository-associations-builder.js";
 import {
   hydrateEntityExpr,
-  hydrateRootExpr,
   hydrateRootForFindAllExpr,
+  loadedRootLines,
   partValueCollectionMap,
   storedLocal,
   valueCollectionElementExpr,
@@ -103,7 +103,11 @@ export function readFilterPred(
 // Re-export the leaf modules' externally-consumed surface so the sibling
 // repository builders (and the queryable-subset-parity test) keep importing
 // from "./repository-find-builder.js" unchanged.
-export { hydrateConcreteFromSharedRow, hydrateRootExpr } from "./repository-find-hydrate.js";
+export {
+  hydrateConcreteFromSharedRow,
+  hydrateRootExpr,
+  loadedRootLines,
+} from "./repository-find-hydrate.js";
 export {
   contextFilterPredicate,
   lowerToDrizzle,
@@ -113,7 +117,16 @@ export {
   repoTableName,
 } from "./repository-find-predicate.js";
 
+import {
+  KEPT_BELOW,
+  keepsRowsBelow,
+  keptBelowLine,
+  listRowsName,
+  partRowsName,
+  ROWS_BELOW_TYPE,
+} from "./child-rows.js";
 import { domainClassType, renderModuleType } from "./render-module-expr.js";
+import { drizzleXmin } from "./stored-row.js";
 
 // ---------------------------------------------------------------------------
 // Reified criteria (Hono).  A `retrieval`/`find` whose `where` is exactly a
@@ -188,12 +201,30 @@ export function kindPredicate(agg: EnrichedAggregateIR, ctx: BoundedContextIR): 
  *  that is the order the parts were made in.  A single part has no order. */
 function partRowsQuery(
   place: PartPlace,
-  dbExpr: string,
+  from: RowSource,
   owner: { id: string } | { ids: string },
 ): string {
+  if (typeof from === "object") return `${from.kept}.${partRowsName(place)}`;
   const table = `${T.schema}.${tsTableConst(place.part.name)}`;
-  const rows = `await ${dbExpr}.select().from(${table}).where(${drizzlePartRows(place, table, owner)})`;
-  return place.containment.collection ? `${rows}.orderBy(${table}.id)` : rows;
+  const rows = `await ${from}.select().from(${table}).where(${drizzlePartRows(place, table, owner)})`;
+  if (place.containment.collection) return `${rows}.orderBy(${table}.id)`;
+  return "id" in owner ? `${rows}.limit(1)` : rows;
+}
+
+/** Where a load takes the rows below a root from: the handle it queries, or the local that
+ *  holds what `rowsBelow` listed. */
+type RowSource = string | { readonly kept: string };
+
+/** The rows of one value-object list whose owners `where` names, in order. */
+function listRowsQuery(
+  vc: ValueCollectionIR,
+  from: RowSource,
+  where: string,
+  place?: PartPlace,
+): string {
+  if (typeof from === "object") return `${from.kept}.${listRowsName(vc, place)}`;
+  const table = `${T.schema}.${vc.tableConst}`;
+  return `await ${from}.select().from(${table}).where(${where}).orderBy(${table}.ordinal)`;
 }
 
 /** Bulk-load every containment (collection + singular) into a per-parent
@@ -217,7 +248,7 @@ function bulkLoadContainmentLines(
 function partMapLoad(
   place: PartPlace,
   ids: string,
-  dbExpr: string,
+  from: RowSource,
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
@@ -227,10 +258,10 @@ function partMapLoad(
   const owner = rowOwner(place, "r");
   const value = hydrateEntityExpr(part, "r", agg, ctx, place);
   return [
-    `${indent}const ${local}Rows = ${partRowsQuery(place, dbExpr, { ids })};`,
+    `${indent}const ${local}Rows = ${partRowsQuery(place, from, { ids })};`,
     // What this part holds comes first, keyed by its row ids: the hydrate below reads
     // those maps.  A leaf part has none.
-    ...nestedContainLoads(place, `${local}Rows`, dbExpr, indent, agg, ctx),
+    ...nestedContainLoads(place, `${local}Rows`, from, indent, agg, ctx),
     ...(containment.collection
       ? [
           `${indent}const ${local}ByParent = new Map<string, ${type}[]>();`,
@@ -255,20 +286,20 @@ function partMapLoad(
  *  value-object collections (per-part-row maps), then — recursively — its
  *  nested containments into per-direct-parent `<name>ByParent` maps (keyed by
  *  the child row's id).  `rowsVar` is the part's already-loaded rows local;
- *  `dbExpr` the db handle (`tx` for findById, `conn` for the array paths).
+ *  `from` the db handle (`tx` for findById, `conn` for the array paths) or the kept rows.
  *  Empty for a leaf part with no value-object collection. */
 function nestedContainLoads(
   place: PartPlace,
   rowsVar: string,
-  dbExpr: string,
+  from: RowSource,
   indent: string,
   agg: EnrichedAggregateIR,
   ctx: BoundedContextIR,
 ): string[] {
   return [
-    ...partValueCollectionLoads(place, rowsVar, dbExpr, indent, ctx),
+    ...partValueCollectionLoads(place, rowsVar, from, indent, ctx),
     ...placesBelow(agg, ctx, place).flatMap((below) =>
-      partMapLoad(below, `${rowsVar}.map((r) => r.id)`, dbExpr, indent, agg, ctx, below.part.name),
+      partMapLoad(below, `${rowsVar}.map((r) => r.id)`, from, indent, agg, ctx, below.part.name),
     ),
   ];
 }
@@ -279,7 +310,7 @@ function nestedContainLoads(
 function partValueCollectionLoads(
   place: PartPlace,
   rowsVar: string,
-  dbExpr: string,
+  from: RowSource,
   indent: string,
   ctx: BoundedContextIR,
 ): string[] {
@@ -290,7 +321,7 @@ function partValueCollectionLoads(
     const map = partValueCollectionMap(place, field);
     const rows = `${vc.tableConst}Rows${suffix}`;
     return [
-      `${indent}const ${rows} = await ${dbExpr}.select().from(${T.schema}.${vc.tableConst}).where(${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${rowsVar}.map((r) => r.id))).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
+      `${indent}const ${rows} = ${listRowsQuery(vc, from, `${T.inArray}(${T.schema}.${vc.tableConst}.parentId, ${rowsVar}.map((r) => r.id))`, place)};`,
       `${indent}const ${map} = new Map<string, ${vc.voName}[]>();`,
       `${indent}for (const r of ${rows}) {`,
       `${indent}  const list = ${map}.get(r.parentId) ?? [];`,
@@ -304,10 +335,15 @@ function partValueCollectionLoads(
 /** Single-row read path (findById, inside the `tx` callback): load each
  *  value-object collection by the owner id, ordered, into a `const
  *  <field>` the root `_create` references by shorthand. */
-function valueCollectionLoadLinesById(agg: EnrichedAggregateIR, ctx: BoundedContextIR): string[] {
+function valueCollectionLoadLinesById(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  from: RowSource,
+  indent: string,
+): string[] {
   return valueCollectionsFor(agg).flatMap((vc) => [
-    `      const ${storedLocal(vc.fieldName)}Rows = await tx.select().from(${T.schema}.${vc.tableConst}).where(${T.eq}(${T.schema}.${vc.tableConst}.parentId, id)).orderBy(${T.schema}.${vc.tableConst}.ordinal);`,
-    `      const ${storedLocal(vc.fieldName)} = ${storedLocal(vc.fieldName)}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
+    `${indent}const ${storedLocal(vc.fieldName)}Rows = ${listRowsQuery(vc, from, `${T.eq}(${T.schema}.${vc.tableConst}.parentId, id)`)};`,
+    `${indent}const ${storedLocal(vc.fieldName)} = ${storedLocal(vc.fieldName)}Rows.map((r) => ${valueCollectionElementExpr(vc, "r", ctx)});`,
   ]);
 }
 
@@ -429,6 +465,105 @@ const readIsScoped = (agg: EnrichedAggregateIR, ctx: EnrichedBoundedContextIR): 
   (contextFilterPredicate(agg, ctx, undefined, OWN_CALLER) ?? null) !==
   (kindPredicate(agg, ctx) ?? null);
 
+/** Bind each `contains` clause of the root (collection or singular) from the rows `from`
+ *  answers for the owner `id`. */
+function partLoads(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  from: RowSource,
+  indent: string,
+): string[] {
+  return placesBelow(agg, ctx).flatMap((place): string[] => {
+    const { part, containment, local } = place;
+    const rows = `${local}Rows`;
+    const one = `${rows}.length > 0 ? ${hydrateEntityExpr(part, `${rows}[0]!`, agg, ctx, place)} : null`;
+    return [
+      `${indent}const ${rows} = ${partRowsQuery(place, from, { id: "id" })};`,
+      // What the part holds, loaded (keyed by its row ids) before the hydrate that reads it.
+      ...nestedContainLoads(place, rows, from, indent, agg, ctx),
+      `${indent}const ${local} = ${containment.collection ? `${rows}.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx, place)})` : one};`,
+    ];
+  });
+}
+
+/** The locals a by-id load binds from the rows below the root.  `lists` leaves out the root's
+ *  value-object lists, which MikroORM reads with the root. */
+const localsBelow = (agg: EnrichedAggregateIR, ctx: BoundedContextIR, lists: boolean): string[] => [
+  ...placesBelow(agg, ctx).map((place) => place.local),
+  ...(lists ? valueCollectionsFor(agg).map((vc) => storedLocal(vc.fieldName)) : []),
+];
+
+const KEPT_ROWS = "__below__0";
+
+/** The function of the store module that makes the parts and lists of an aggregate of the rows
+ *  `rowsBelow` listed. */
+export function partsBelowFunction(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  lists: boolean,
+): string[] {
+  const locals = localsBelow(agg, ctx, lists);
+  if (!keepsRowsBelow(agg) || locals.length === 0) return [];
+  const from = { kept: KEPT_ROWS };
+  return [
+    `/** The parts and lists those rows make. */`,
+    `const partsBelow = (${KEPT_ROWS}: ${ROWS_BELOW_TYPE}) => {`,
+    ...partLoads(agg, ctx, from, "  "),
+    ...(lists ? valueCollectionLoadLinesById(agg, ctx, from, "  ") : []),
+    `  return { ${locals.join(", ")} };`,
+    `};`,
+    "",
+  ];
+}
+
+/** Binds the parts and lists of a by-id load: of the kept rows, or read by the private method
+ *  `partsReadMethod`. */
+export function partsBelowLines(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: { indent: string; work: string; xmin: string; db: string; lists: boolean },
+): string[] {
+  const locals = localsBelow(agg, ctx, at.lists);
+  return [
+    keptBelowLine(agg, ctx, at),
+    ...(locals.length === 0
+      ? []
+      : [
+          `${at.indent}const { ${locals.join(", ")} } = ${KEPT_BELOW}.rows === undefined ? await this.#partsOf(${at.db}, id) : partsBelow(${KEPT_BELOW}.rows);`,
+        ]),
+  ];
+}
+
+/** The private method that reads the parts and lists of one row.  `body` binds them over the
+ *  handle `db` and the `id`. */
+export function partsReadMethod(
+  agg: EnrichedAggregateIR,
+  ctx: BoundedContextIR,
+  at: { db: string; type: string; lists: boolean; body: readonly string[] },
+): string[] {
+  const locals = localsBelow(agg, ctx, at.lists);
+  if (!keepsRowsBelow(agg) || locals.length === 0) return [];
+  return [
+    `  /** Reads the parts and lists of one row. */`,
+    `  async #partsOf(${at.db}: ${at.type}, id: ${TT.Ids}.${agg.name}Id): Promise<ReturnType<typeof partsBelow>> {`,
+    ...at.body,
+    `    return { ${locals.join(", ")} };`,
+    `  }`,
+    "",
+  ];
+}
+
+export const drizzlePartsReadMethod = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string[] =>
+  partsReadMethod(agg, ctx, {
+    db: "tx",
+    type: DB,
+    lists: true,
+    body: [
+      ...partLoads(agg, ctx, "tx", "    "),
+      ...valueCollectionLoadLinesById(agg, ctx, "tx", "    "),
+    ],
+  });
+
 /** Inner body of the findById db.transaction callback at 6-space indent.
  *  Extracted so the trace-on variant can re-indent and wrap it with the
  *  outer try/catch + tx_* logs. */
@@ -440,25 +575,6 @@ function txCallbackBody(
 ): string[] {
   const tableName = repoTableName(agg, ctx);
   const rootWhere = combinePredicate(`${T.eq}(${T.schema}.${tableName}.id, id)`, filterPred);
-  // Eager-load each `contains` child (collection or singular).
-  const childLoads = placesBelow(agg, ctx).flatMap((place): string[] => {
-    const { part, containment, local } = place;
-    const rows = `      const ${local}Rows = ${partRowsQuery(place, "tx", { id: "id" })}`;
-    // What the part holds, loaded (keyed by its row ids) before the hydrate that reads it.
-    const nested = nestedContainLoads(place, `${local}Rows`, "tx", "      ", agg, ctx);
-    if (containment.collection) {
-      return [
-        `${rows};`,
-        ...nested,
-        `      const ${local} = ${local}Rows.map((r) => ${hydrateEntityExpr(part, "r", agg, ctx, place)});`,
-      ];
-    }
-    return [
-      `${rows}.limit(1);`,
-      ...nested,
-      `      const ${local} = ${local}Rows.length > 0 ? ${hydrateEntityExpr(part, `${local}Rows[0]!`, agg, ctx, place)} : null;`,
-    ];
-  });
   // Load reference collections (`T id[]`) from their join tables.
   const assocLoads = associationsOf(agg).flatMap((assoc) => {
     const joinConst = joinTableConstName(assoc);
@@ -469,20 +585,31 @@ function txCallbackBody(
       `      const ${storedLocal(assoc.fieldName)} = ${storedLocal(assoc.fieldName)}Rows.map((r) => ${T.Ids}.${targetTypeName(assoc)}Id(r.id));`,
     ];
   });
+  const table = `${T.schema}.${tableName}`;
+  const columns = keepsRowsBelow(agg)
+    ? `{ ...${T.getTableColumns}(${table}), xmin: ${drizzleXmin(table)} }`
+    : "";
   return [
-    `      const rootRows = ${rootRowsOf(`tx.select().from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
+    `      const rootRows = ${rootRowsOf(`tx.select(${columns}).from(${T.schema}.${tableName}).where(${rootWhere})`, "tx", actorTenant)};`,
     `      if (rootRows.length === 0) {`,
     `        ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: false`)}`,
     `        return null;`,
     `      }`,
     `      const root = rootRows[0]!;`,
-    ...childLoads,
+    ...(keepsRowsBelow(agg)
+      ? partsBelowLines(agg, ctx, {
+          indent: "      ",
+          work: "work",
+          xmin: "root.xmin",
+          db: "tx",
+          lists: true,
+        })
+      : []),
     ...assocLoads,
-    ...valueCollectionLoadLinesById(agg, ctx),
     // Hydrate root.  Bind to a local so the load-success log line can
     // fire BEFORE returning — keeping the debug record adjacent to the
     // row read.
-    `      const loaded = ${hydrateRootExpr(agg, "root", ctx)};`,
+    ...loadedRootLines(agg, ctx, { indent: "      ", row: "root", work: "work" }),
     `      ${renderHonoStoreLogCall("aggregateLoaded", `aggregate: "${agg.name}", id: id as string, found: true`)}`,
     `      return loaded;`,
   ];

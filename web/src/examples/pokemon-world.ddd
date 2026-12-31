@@ -107,11 +107,11 @@ system PokemonWorld {
                 coins: int
                 badges: int
                 // `party` / `caught` are built up through the catch/party
-                // operations, never supplied on create — `managed` keeps them
+                // operations, never supplied on create — `protected` keeps them
                 // out of the create/update wire input while still readable and
                 // mutable server-side.
-                managed party: Creatures.Pokemon id[]
-                managed caught: Creatures.Pokemon id[]
+                protected party: Creatures.Pokemon id[]
+                protected caught: Creatures.Pokemon id[]
 
                 invariant coinsCannotBeNegative: coins >= 0
                 invariant badgesCannotBeNegative: badges >= 0

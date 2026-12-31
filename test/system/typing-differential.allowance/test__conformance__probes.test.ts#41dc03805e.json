@@ -1,0 +1,3 @@
+{
+  "test/conformance/probes.test.ts#41dc03805e :: unknown{unresolved-name}": {"n": 2, "why": "`this.createdByRole` in the body of the `ownerStamped` capability: `this` is whichever aggregate the capability is applied to, so its declaration alone gives it no type"}
+}

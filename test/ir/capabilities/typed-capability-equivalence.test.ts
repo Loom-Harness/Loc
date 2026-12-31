@@ -77,8 +77,8 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
   it("a fields + stamp capability via `with` == hand-written", async () => {
     const viaCapability = await buildHostedModel(`
       capability tracked {
-        createdAt: datetime
-        updatedAt: datetime
+        stamped createdAt: datetime
+        stamped updatedAt: datetime?
         stamp onCreate { createdAt := now() }
         stamp onUpdate { updatedAt := now() }
       }
@@ -90,8 +90,8 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
       system Demo { subdomain M { context C {
         aggregate Order is optimisticallyConcurrent {
           subject: string
-          createdAt: datetime
-          updatedAt: datetime
+          stamped createdAt: datetime
+          stamped updatedAt: datetime?
           stamp onCreate { createdAt := now() }
           stamp onUpdate { updatedAt := now() }
         }
@@ -163,7 +163,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
   it("context-level `with` == applying the capability to each aggregate individually", async () => {
     const viaContext = await buildHostedModel(`
       capability tracked {
-        createdAt: datetime
+        stamped createdAt: datetime
         stamp onCreate { createdAt := now() }
       }
       system Demo { subdomain M {
@@ -174,7 +174,7 @@ describe("typed capability expansion (typed-capabilities.md Phase 2)", () => {
     `);
     const viaAggregate = await buildHostedModel(`
       capability tracked {
-        createdAt: datetime
+        stamped createdAt: datetime
         stamp onCreate { createdAt := now() }
       }
       system Demo { subdomain M {

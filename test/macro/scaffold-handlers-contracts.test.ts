@@ -32,7 +32,7 @@ import { generateSystemFiles } from "../_helpers/generate.js";
 import { parseString } from "../_helpers/parse.js";
 
 // A context whose aggregate exercises the full apiRead access matrix
-// (editable / immutable / managed / token kept; internal / secret dropped),
+// (editable / immutable / protected / token kept; internal / secret dropped),
 // a containment (→ `<Part>Response[]` + a sibling `LineResponse`), a derived
 // getter, plus create / operation / get-by-id / destroy handler targets.
 const SRC = `
@@ -43,7 +43,7 @@ const SRC = `
           code: string
           status: string
           immutable slug: string
-          managed at: datetime
+          protected at: datetime
           token ver: int
           internal note: string
           secret apiKey: string
@@ -56,7 +56,7 @@ const SRC = `
           }
           // The declared params ARE the create input: listing the access-matrix
           // survivors (editable, immutable, secret) is what puts them on the
-          // command record; managed / token / internal can never be listed.
+          // command record; protected / token / internal can never be listed.
           create(code: string, status: string, slug: string, apiKey: string) { code := code }
           operation cancel() { status := "cancelled" }
           destroy { }
@@ -97,7 +97,7 @@ describe("handlers — contract records (M-T5.10 PR1)", () => {
     expect(resp).toBeDefined();
     expect(resp!.kind).toBe("response");
     // Wire order: properties, then containments, then derived.  Kept: editable
-    // (code/status), immutable (slug), managed (at), token (ver), containment
+    // (code/status), immutable (slug), protected (at), token (ver), containment
     // (lines), derived (label).  Dropped: internal (note), secret (apiKey), no id.
     // Default-on `versioned` (M-T3.4): the read contract carries the `version`
     // token in its wire-shape slot (after declared properties, before the
@@ -142,7 +142,7 @@ describe("handlers — contract records (M-T5.10 PR1)", () => {
     expect(create?.kind).toBe("command");
     // Create-input fields (writableCreateFields = forCreateInput matrix): editable
     // (code/status) + immutable (slug, settable on create) + secret (apiKey,
-    // client-supplied).  Dropped: managed (at), token (ver), internal (note).
+    // client-supplied).  Dropped: protected (at), token (ver), internal (note).
     expect(fieldNames(create!)).toEqual(["code", "status", "slug", "apiKey"]);
 
     const cancel = byName(payloads, "CancelOrder");

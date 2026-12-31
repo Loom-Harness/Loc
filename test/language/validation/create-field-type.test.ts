@@ -21,7 +21,7 @@ system Demo {
         qty: int
         price: money
         status: Status
-        managed createdAt: datetime
+        stamped createdAt: datetime
         ${body}
       }
     }

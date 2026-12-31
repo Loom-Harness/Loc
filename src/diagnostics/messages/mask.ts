@@ -5,7 +5,7 @@
 // into `DIAGNOSTIC_MESSAGES`, and `test/system/diagnostic-catalog.test.ts`
 // fails on a key filed under the wrong family.
 
-import { type MessageEntry, misfitBranch } from "./_shared.js";
+import { type MessageEntry, maskNamesSystem, misfitBranch } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = ["mask"] as const;
@@ -21,14 +21,19 @@ export const messages = {
     `'${p.unit}' passes a value computed from the \`mask unless\` field '${p.via}' to an operation ` +
     `or a value object whose rule names it in the \`params\` of its refusal, so a refused call answers it. Hold the ` +
     `caller to the mask with \`requires\`, or check the value before the call.`,
-  "loom.mask-flow#refused": (p: { unit: unknown; via: unknown }) =>
+  "loom.mask-flow#refused": (p: { unit: unknown; via: unknown; system?: boolean }) =>
     `Whether '${p.unit}' is refused depends on the \`mask unless\` field '${p.via}', so a caller who may ` +
     `not read it finds out about its value by trying. Hold the caller to the mask with \`requires\`, ` +
-    `or accept it with \`exposed(…)\` around the field.`,
-  "loom.mask-flow#rule-refuses": (p: { unit: unknown; via: unknown; rule: unknown }) =>
+    `or accept it with \`exposed(…)\` around the field.${maskNamesSystem(p.system)}`,
+  "loom.mask-flow#rule-refuses": (p: {
+    unit: unknown;
+    via: unknown;
+    rule: unknown;
+    system?: boolean;
+  }) =>
     `'${p.unit}' can break the rule \`${p.rule}\`, which compares the \`mask unless\` field '${p.via}', so a ` +
     `caller who may not read it finds out about its value by trying. Hold the caller of '${p.unit}' to ` +
-    `the mask with \`requires\`, or accept it with \`exposed(…)\` around the field in the rule.`,
+    `the mask with \`requires\`, or accept it with \`exposed(…)\` around the field in the rule.${maskNamesSystem(p.system)}`,
   "loom.mask-flow#row-rule": (p: { rule: unknown; aggregate: unknown; vias: unknown }) =>
     `\`${p.rule}\` picks the rows of '${p.aggregate}' by the \`mask unless\` field '${p.vias}', so the ` +
     `rows a caller gets tell its value to one who may not read it. Accept that with \`exposed(…)\` ` +

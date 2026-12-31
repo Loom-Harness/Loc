@@ -11,6 +11,7 @@ import {
   loadedTenant,
   pass,
   readingAside,
+  removed as removeStored,
   saved,
   stored,
   widenedFirst,
@@ -51,6 +52,9 @@ const loaded = new Order() as unknown as Loaded<Row>;
 const changed = new Order() as unknown as Changed<Row>;
 const fresh = new Order() as unknown as New<Row>;
 const removed = new Order() as unknown as Removed<Row>;
+
+/** A write that has succeeded. */
+const done = Promise.resolve();
 
 describe("a marked row", () => {
   it("goes to its own store method and to no other", () => {
@@ -175,8 +179,10 @@ describe("the entry a row was changed in", () => {
     await gatedAsync(work, row, "relabelNote", async () => undefined);
     expect(() => assertPassed(later, row, "changed", "Order")).toThrow(elsewhere);
     // The same request, for another caller and as a hand-written body holds it.
-    for (const same of [work.as(anonymousScope()), handOn(work)])
+    for (const same of [work.as(anonymousScope()), handOn(work)]) {
       expect(() => assertPassed(same, row, "changed", "Order")).not.toThrow();
+      await saved(row, done);
+    }
   });
 
   it("is the only one an act takes it in, changed or not", async () => {
@@ -253,6 +259,7 @@ describe("a row that belongs to a tenant", () => {
     await gatedAsync(home, row, "stampMemo", run);
     expect(() => assertPassed(inGlobex, row, "changed", "Memo")).toThrow(another);
     expect(() => assertPassed(home, row, "changed", "Memo")).not.toThrow();
+    await saved(row, done);
     const upper = home.as(principalScope({ id: "gil" }, acme.toUpperCase()));
     expect(() => assertPassed(upper, row, "changed", "Memo")).not.toThrow();
   });
@@ -291,7 +298,7 @@ describe("a row that belongs to a tenant", () => {
     // A new one is stored in the tenant its insert gave it.
     const made = pass(home, memo(""), "new", "tenantId");
     made.tenantId = globex;
-    stored(made);
+    await stored(made, done);
     made.tenantId = acme;
     expect(loadedTenant(made)).toBe(globex);
   });
@@ -341,13 +348,13 @@ describe("an act whose gate queries", () => {
       expect(() => assertPassed(work, row, as, "Order"), as).toThrow("as it was loaded");
     pass(work, row, "new");
     await gatedAsync(work, row, "relabelNote", async () => undefined);
-    expect(() => assertPassed(work, row, "new", "Order")).not.toThrow();
     expect(() => assertPassed(work, row, "changed", "Order")).toThrow("this one is new");
-    stored(row);
+    expect(() => assertPassed(work, row, "new", "Order")).not.toThrow();
+    await stored(row, done);
     expect(() => assertPassed(work, row, "changed", "Order")).toThrow("as it was loaded");
     await gatedAsync(work, row, "relabelNote", async () => undefined);
-    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
     expect(() => assertPassed(work, row, "removed", "Order")).toThrow("this one is changed");
+    expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
   });
 
   it("keeps a row whose gate refused, and refuses one whose operation failed partway", async () => {
@@ -358,6 +365,7 @@ describe("an act whose gate queries", () => {
     });
     await expect(refused).rejects.toThrow("Forbidden");
     expect(() => assertPassed(work, row, "changed", "Order")).not.toThrow();
+    await saved(row, done);
     const half = gatedAsync(work, row, "bumpNote", async () =>
       change(row, "bumpNote", () => {
         row.status = "bumped";
@@ -365,7 +373,9 @@ describe("an act whose gate queries", () => {
       }),
     );
     await expect(half).rejects.toThrow("Precondition failed");
-    await gatedAsync(work, row, "relabelNote", async () => undefined);
+    expect(() => gatedAsync(work, row, "relabelNote", async () => undefined)).toThrow(
+      "relabelNote: bumpNote failed partway",
+    );
     expect(() => assertPassed(work, row, "changed", "Order")).toThrow("bumpNote failed partway");
   });
 
@@ -467,6 +477,164 @@ describe("a find across tenants in a hand-written body", () => {
   });
 });
 
+describe("a row whose save failed or was undone", () => {
+  const db = {
+    transaction: (body: (tx: Db) => Promise<unknown>) => body(db),
+  } as unknown as Db;
+  const quiet: Delivery = {
+    record: async (raised) => raised,
+    deliver: async () => {},
+    failed: () => {},
+    unwritten: () => {},
+  };
+  const inTransaction = (body: (work: Work<unknown>) => Promise<void>) =>
+    withWork(db, principalScope({ id: "ann" }, "acme"), quiet, (work) => work.transaction(body));
+  class Purse {
+    readonly id = "p";
+    bal = 0;
+  }
+  const put = (work: Work<unknown>, row: Purse, n: number): Promise<void> =>
+    gatedAsync(work, row, "putPurse", async () =>
+      change(row, "putPurse", () => {
+        row.bal += n;
+      }),
+    );
+  const save = async (work: Work<unknown>, row: Purse, write = async () => {}): Promise<void> => {
+    if (assertPassed(work, row, "changed", "Purse")) await saved(row, write());
+  };
+  const failing = async (): Promise<void> => {
+    throw new Error("stale");
+  };
+  const undone = "its write failed or was undone: load it again to change it";
+  const refusal = (run: () => Promise<void>): Promise<string> =>
+    (async () => run())().then(
+      () => "none",
+      (error: Error) => error.message,
+    );
+  /** What an act on `row` and a save of it end in, and what the row holds once it is loaded
+   *  again, changed and saved. */
+  const goingOnWith = async (work: Work<unknown>, row: Purse) => {
+    const act = await refusal(() => put(work, row, 1));
+    const again = await refusal(() => save(work, row));
+    const loaded = asLoaded(work, new Purse());
+    await put(work, loaded, 5);
+    await save(work, loaded);
+    return { act, save: again, bal: loaded.bal };
+  };
+  const spent = {
+    act: expect.stringContaining(undone),
+    save: expect.stringContaining(undone),
+    bal: 5,
+  };
+
+  it("is spent once the savepoint around its save is rolled back", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      await work
+        .transaction(async (outer) => {
+          // The savepoint in it succeeds, and goes with the one around it.
+          await outer.transaction((inner) => save(inner, row));
+          await put(outer, row, 9);
+          throw new Error("the other row is stale");
+        })
+        .catch(() => undefined);
+      expect(await goingOnWith(work, row)).toEqual(spent);
+    }));
+
+  it("is spent once the save itself fails", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      await save(work, row, failing).catch(() => undefined);
+      expect(await goingOnWith(work, row)).toEqual(spent);
+    }));
+
+  it("is what a load answers while it is written, and takes no act until that has ended", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      await save(work, row, async () => {
+        // A read that was under way finds the row as it was before.
+        expect(asLoaded(work, new Purse())).toBe(row);
+        expect(() => put(work, row, 1)).toThrow("still writing");
+        await expect(save(work, row)).rejects.toThrow("still writing");
+      });
+      await put(work, row, 3);
+      await save(work, row);
+      expect(row.bal).toBe(8);
+    }));
+
+  /** A read that has found `row` before `end` lets it answer. */
+  const slowRead = (work: Work<unknown>, row: Purse) => {
+    let end = () => {};
+    const until = new Promise<void>((resolve) => {
+      end = resolve;
+    });
+    const read = work.run(async () => {
+      await until;
+      return asLoaded(work, row);
+    });
+    return { read, end };
+  };
+
+  it("does not take back what a read under way during its save had found", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      const { read, end } = slowRead(work, new Purse());
+      await save(work, row);
+      end();
+      expect(await read).toBe(row);
+      expect(row.bal).toBe(5);
+      // One that starts later answers what the database has now.
+      const stored = Object.assign(new Purse(), { bal: 7 });
+      expect(await work.run(async () => asLoaded(work, stored))).toBe(row);
+      expect(row.bal).toBe(7);
+    }));
+
+  it("is refused to a read that spans a good save and a failed one", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      const { read, end } = slowRead(work, new Purse());
+      await save(work, row);
+      await put(work, row, 1);
+      await save(work, row, failing).catch(() => undefined);
+      end();
+      await expect(read).rejects.toThrow("from before the last save of this row is still running");
+      // One that starts now answers what the good save stored.
+      const stored = Object.assign(new Purse(), { bal: 5 });
+      expect(await work.run(async () => asLoaded(work, stored))).toBe(stored);
+    }));
+
+  it("is spent once its removal fails", () =>
+    inTransaction(async (work) => {
+      const row = pass(work, asLoaded(work, new Purse()), "removed");
+      assertPassed(work, row, "removed", "Purse");
+      await expect(removeStored(row, failing())).rejects.toThrow("stale");
+      expect(asLoaded(work, new Purse())).not.toBe(row);
+    }));
+
+  it("has to be made again when it was new", () =>
+    inTransaction(async (work) => {
+      const row = pass(work, new Purse(), "new");
+      assertPassed(work, row, "new", "Purse");
+      await expect(stored(row, failing())).rejects.toThrow("stale");
+      expect(() => assertPassed(work, row, "new", "Purse")).toThrow("make a new one");
+    }));
+
+  it("goes on when its savepoint succeeds", () =>
+    inTransaction(async (work) => {
+      const row = asLoaded(work, new Purse());
+      await put(work, row, 5);
+      await work.transaction((inner) => save(inner, row));
+      await put(work, row, 1);
+      await save(work, row);
+      expect(row.bal).toBe(6);
+    }));
+});
+
 describe("a row read twice in one entry", () => {
   class Tally {
     tags = ["x"];
@@ -483,10 +651,10 @@ describe("a row read twice in one entry", () => {
   const start = () => open(principalScope({ id: "ana" }, "acme"));
   const bump = (on: Work<unknown>, row: Tally) =>
     gatedAsync(on, row, "bumpTally", async () => change(row, "bumpTally", () => void row.n++));
-  const save = (on: Work<unknown>, row: Tally): boolean => {
+  const save = async (on: Work<unknown>, row: Tally): Promise<boolean> => {
     if (!assertPassed(on, row, "changed", "Tally")) return false;
     row.version++;
-    saved(row);
+    await saved(row, done);
     return true;
   };
 
@@ -499,7 +667,7 @@ describe("a row read twice in one entry", () => {
     // For another caller of the entry as well.
     expect(asLoaded(on.as(anonymousScope()), new Tally("t"))).toBe(first);
     await bump(on, second);
-    expect([first.n, save(on, first), save(on, second)]).toEqual([2, true, false]);
+    expect([first.n, await save(on, first), await save(on, second)]).toEqual([2, true, false]);
   });
 
   it("is another copy for another id, class or entry", () => {
@@ -518,11 +686,11 @@ describe("a row read twice in one entry", () => {
     const on = start();
     const row = asLoaded(on, new Tally("t"));
     await bump(on, row);
-    save(on, row);
+    await save(on, row);
     expect(asLoaded(on, new Tally("t", 7, 2))).toBe(row);
     expect([row.n, row.version]).toEqual([7, 2]);
     const made = pass(on, new Tally("new"), "new");
-    stored(made);
+    await stored(made, done);
     expect(asLoaded(on, new Tally("new", 3))).toBe(made);
     expect(made.n).toBe(3);
   });
@@ -547,7 +715,7 @@ describe("a row read twice in one entry", () => {
     await expect(half).rejects.toThrow("Precondition failed");
     const again = asLoaded(on, new Tally("t"));
     await bump(on, again);
-    expect([again.n, save(on, again)]).toEqual([1, true]);
+    expect([again.n, await save(on, again)]).toEqual([1, true]);
   });
 
   it("is another copy in a handler the body sends to, and is read again as it was stored", async () => {
@@ -561,7 +729,7 @@ describe("a row read twice in one entry", () => {
           const row = asLoaded(inner, new Tally("t"));
           expect(row).not.toBe(before);
           await bump(inner, row);
-          expect(save(inner, row)).toBe(true);
+          expect(await save(inner, row)).toBe(true);
         });
         const after = asLoaded(on, new Tally("t", 1, 2));
         expect([before.n, after.n]).toEqual([0, 1]);
@@ -594,11 +762,11 @@ describe("a row read twice in one entry", () => {
     expect([row.part, row.tags]).toEqual([part, tags]);
     expect(row.part).toBe(part);
     // Nothing changed it, so there is nothing to save.
-    expect(() => save(on, row)).toThrow("as it was loaded");
+    await expect(save(on, row)).rejects.toThrow("as it was loaded");
     // An earlier change stays, and is still to be saved.
     await bump(on, row);
     await refused();
-    expect([row.n, asLoaded(on, row), save(on, row)]).toEqual([1, row, true]);
+    expect([row.n, asLoaded(on, row), await save(on, row)]).toEqual([1, row, true]);
   });
 
   it("is a copy apart for an observer", async () => {

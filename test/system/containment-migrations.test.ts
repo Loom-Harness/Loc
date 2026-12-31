@@ -334,3 +334,73 @@ describe("a changed `contains` clause", () => {
     expect(boxes).toBeLessThan(steps.indexOf(fill!));
   });
 });
+
+describe("a contained list that becomes a single part", () => {
+  const LIST = "contains quotes: Quote[]";
+  /** What `ddd migrate add` announces. */
+  const announced = async (before: string, after: string): Promise<string[]> => {
+    const at = { name: "initial", now: "20260101000000" };
+    const chain = {
+      entries: recordPendingMigrations(await buildLoomModel(before), EMPTY_CHAIN, at),
+    };
+    const warnings: { message: string }[] = [];
+    const change = { name: "change", now: "20270101000000", warnings };
+    recordPendingMigrations(await buildLoomModel(after), chain, change as never);
+    return warnings.map((w) => w.message);
+  };
+  const KEEP_ONE =
+    "DELETE FROM c.quote p USING c.quote kept WHERE kept.job_id = p.job_id AND kept.id < p.id";
+
+  it("is announced, with a statement that keeps one part of each owner", async () => {
+    const [message, ...others] = await announced(model(LIST), model("contains quotes: Quote?"));
+    expect(others).toEqual([]);
+    expect(message).toContain(
+      "'quotes' of table c.quote may hold several stored parts of one owner",
+    );
+    expect(message).toContain(`migration "one-part" { sql before "${KEEP_ONE}" }`);
+  });
+
+  it("is announced under a new name too, and beside a second clause", async () => {
+    const [renamed] = await announced(model(LIST), model(ONE));
+    expect(renamed).toContain("'quote' of table c.quote");
+    expect(renamed).toContain(`"${KEEP_ONE}"`);
+    const [second] = await announced(
+      model(LIST),
+      model("contains quotes: Quote?  contains spare: Quote?"),
+    );
+    expect(second).toContain("'quotes' of table c.quote");
+    expect(second).toContain(`"${KEEP_ONE}"`);
+  });
+
+  it("names the clause where the table does, by the name the rows have", async () => {
+    const both = `${LIST}  contains spare: Quote?`;
+    const [message] = await announced(
+      model(both),
+      model("contains quotes: Quote?  contains spare: Quote?"),
+    );
+    expect(message).toContain("'quotes' of table c.quote");
+    const named = (clause: string) =>
+      `${KEEP_ONE} AND p.contained_as IN ('${clause}') AND kept.contained_as = p.contained_as`;
+    expect(message).toContain(`"${named("quotes")}"`);
+    const [moved] = await announced(
+      model(both),
+      model(
+        "contains price: Quote?  contains spare: Quote?",
+        'migration "r" { Job.quotes -> price }',
+      ),
+    );
+    expect(moved).toContain("'price' of table c.quote");
+    expect(moved).toContain(`"${named("quotes")}"`);
+  });
+
+  it("the statement answers it", async () => {
+    const answered = `migration "one-part" { sql before "${KEEP_ONE}" }`;
+    expect(await announced(model(LIST), model("contains quotes: Quote?", answered))).toEqual([]);
+  });
+
+  it("says nothing of a clause that holds no stored rows, or held one part", async () => {
+    expect(await announced(model(ONE), model(TWO))).toEqual([]);
+    expect(await announced(model(TWO), model(`${TWO}  contains third: Quote?`))).toEqual([]);
+    expect(await announced(model(LIST), model(`${LIST}  contains spare: Quote?`))).toEqual([]);
+  });
+});

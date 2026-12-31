@@ -2,7 +2,7 @@
 // two of them compare.
 //
 // A snapshot is the aggregate's declared wire record (`<Agg>Response`) without
-// the stamp churn (`managed` / `token` rows); a `sensitive(…)` row enters it in
+// the stamp churn (`stamped` / `token` rows); a `sensitive(…)` row enters it in
 // the form `snapshotMemberForm` names.  `internal` and `secret` fields are not
 // rows of the response, so they are absent by construction.  A mask travels with the member, also of a
 // change-audited aggregate, whose history shows its values as recorded.

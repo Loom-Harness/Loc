@@ -2,11 +2,11 @@ system ST {
   subdomain D {
     context Shop has handlers {
       stamp onCreate { createdAt := now() }
-      stamp onUpdate { updatedAt := now() }
+      stamp onCreate, onUpdate { updatedAt := now() }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdAt: datetime
-        updatedAt: datetime
+        stamped createdAt: datetime
+        stamped updatedAt: datetime
       }
     }
   }

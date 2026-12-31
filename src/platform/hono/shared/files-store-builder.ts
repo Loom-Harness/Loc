@@ -360,10 +360,6 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "",
       ...fileKeyDigest("createHash"),
       "",
-      "/** The two shapes a stored key has: minted here, or a bare uuid. */",
-      "const KEY_SHAPE =",
-      "  /^(?:[0-9a-f]{32}~[0-9a-f]{32}~)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;",
-      "",
       "/** Whether `key` was minted for this tenant (and, asked, this uploader). */",
       `function mintedFor(key: string, ${work}: ${STORE_WORK}, uploader: boolean): boolean {`,
       '  const [tenant, owner, uuid, ...rest] = key.split("~");',
@@ -413,7 +409,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "/** How the caller may read `key`: through a row they can read that shows it,",
       " *  or, while no row holds it, as its uploader; null when they may not. */",
       `async function mayRead(work: ${STORE_WORK}, key: string): Promise<"row" | "uploader" | null> {`,
-      "  if (!KEY_SHAPE.test(key)) return null;",
+      `  if (!${T.isFileKey}(key)) return null;`,
       ...(o.authRequired
         ? [`  if (${T.stampedBy}(work.caller).currentUser === null) return null;`]
         : []),
@@ -477,7 +473,7 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       "    if (!facts) {",
       `      throw new ${T.DomainError}("a file must be one you uploaded, or one you may read");`,
       "    }",
-      `    Object.assign(file, { url: ${fileUrlExpr("file", o.contexts[0]!, `${T.stampedBy}(work.caller).currentUser`)}, contentType: facts.contentType, size: facts.size });`,
+      `    Object.assign(file, { url: ${o.contexts[0]!.linksNameTenant ? `${T.savedAddress}(file, ${T.stampedBy}(work.caller).currentUser?.operatingTenant)` : fileUrlExpr("file", o.contexts[0]!, "null")}, contentType: facts.contentType, size: facts.size });`,
       "    const name = shownFileName(own ? own.name : file.name);",
       "    if (name === undefined) delete file.name;",
       "    else file.name = name;",

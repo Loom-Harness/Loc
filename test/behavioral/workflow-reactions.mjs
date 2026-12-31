@@ -47,7 +47,7 @@ import { settleOnPaid } from ${J(join(deplDir, "ledger/settle.workflow.ts"))};
 import { NoopDomainEventDispatcher } from ${J(join(deplDir, "host/events.ts"))};
 import { reacting } from ${J(join(deplDir, "host/reactions.ts"))};
 
-const settle = (db, event) => reacting(db, NoopDomainEventDispatcher, "a check", (work) => settleOnPaid(work, event));
+const settle = (db, event) => reacting(db, NoopDomainEventDispatcher, "a check", null, (work) => settleOnPaid(work, event));
 
 export async function run() {
   const pglite = new PGlite();

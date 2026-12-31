@@ -8,20 +8,31 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { platformOwnsBackend } from "../../../language/validators/data/platform-rules.js";
 import { factsFor } from "../../../platform/metadata.js";
+import { repoOpVerb } from "../../../util/repository-contract.js";
 import type {
   AggregateIR,
   BoundedContextIR,
+  Bypassing,
   DeclaredSystemIR,
+  ExprIR,
   SystemIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../../types/loom-ir.js";
 import { loweredAggregate } from "../../types/lowered.js";
 import type { OriginRef } from "../../types/origin.js";
+import { type Body, type BodyKind, eachContextBody } from "../../util/bodies.js";
+import { concretesOf } from "../../util/inheritance.js";
 import { writtenByMembershipEntry } from "../../util/membership-aggregate.js";
 import { projectionSourceContext } from "../../util/projection-source.js";
 import { TENANCY_SELF_SCOPE_ORIGIN, TENANT_OWNED_CAPABILITY } from "../../util/tenant-stance.js";
-import { walkWorkflowStmtsDeep } from "../../util/walk.js";
+import {
+  walkExprDeep,
+  walkStmtExprsDeep,
+  walkTestStmtExprsDeep,
+  walkWorkflowStmtExprsDeep,
+  walkWorkflowStmtsDeep,
+} from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -157,68 +168,116 @@ interface BypassRead {
 const fromMembership = (n: { origin?: OriginRef }): Pick<BypassRead, "fromMembership"> =>
   writtenByMembershipEntry(n) ? { fromMembership: true } : {};
 
-/** Recursively collect inline `Repo.all(...)` reads that
- *  carry an `ignoring` clause from a workflow-statement body (descends into
- *  `for-each` + `if-let` bodies).  `owner` names the body (`workflow 'x'`,
- *  `queryHandler 'y'`). */
+/** One read inside a body, with the parts that can carry its `ignoring`. */
+interface InlineRead {
+  aggName: string;
+  /** How the message cites it: the `let` it binds, else the call. */
+  what: string;
+  stances: readonly (Bypassing | undefined)[];
+}
 
-function collectBypassRepoRuns(
-  stmts: readonly WorkflowStmtIR[],
-  owner: { label: string; origin?: OriginRef },
-  out: BypassRead[],
-): void {
-  for (const root of stmts)
-    walkWorkflowStmtsDeep(root, (s) => {
-      if (s.kind === "repo-run" && (s.bypassAll || (s.bypassCaps?.length ?? 0) > 0)) {
-        out.push({
-          bypassAll: s.bypassAll,
-          bypassCaps: s.bypassCaps,
-          aggName: s.aggName,
-          site: `${owner.label} inline read '${writtenName(s)}'`,
-          ...fromMembership(owner),
-        });
+/** The read `e` makes: a domain service's, or one of a context test, which reads
+ *  through the aggregate's name. */
+function readOfExpr(e: ExprIR): InlineRead | undefined {
+  if (e.kind === "call" && e.callKind === "repo-read") {
+    const r = e.repoRead;
+    return {
+      aggName: r.aggregate,
+      // A verb the contract lacks (`loom.repo-unknown-read`) is cited as written.
+      what: `read '${r.aggregate}.${r.op === "unknown-read" ? e.name : repoOpVerb(r.op)}(…)'`,
+      stances: [r, r.key, r.bypassRead],
+    };
+  }
+  if (e.kind === "method-call" && e.bypassRead && e.receiver.kind === "ref")
+    return {
+      aggName: e.receiver.name,
+      what: `read '${e.receiver.name}.find(…)'`,
+      stances: [e.bypassRead],
+    };
+  return undefined;
+}
+
+/** The read the workflow statement `s` itself makes. */
+function readOfStmt(s: WorkflowStmtIR): InlineRead | undefined {
+  if (s.kind !== "repo-run" && s.kind !== "repo-let" && s.kind !== "if-let") return undefined;
+  if (s.kind === "if-let" && s.op === "bound") return undefined;
+  return {
+    aggName: s.aggName,
+    what: `inline read '${writtenName(s)}'`,
+    stances: s.kind === "repo-run" ? [s] : [s.key, s.bypassRead],
+  };
+}
+
+/** Every read of a body, at any depth. */
+function readsOf(b: Body): InlineRead[] {
+  const out: (InlineRead | undefined)[] = [];
+  const expr = (e: ExprIR): void => {
+    out.push(readOfExpr(e));
+  };
+  switch (b.form) {
+    case "expr":
+      walkExprDeep(b.expr, expr);
+      break;
+    case "stmts":
+      for (const s of b.stmts) walkStmtExprsDeep(s, expr);
+      break;
+    case "workflow":
+      for (const root of b.stmts) {
+        walkWorkflowStmtsDeep(root, (s) => out.push(readOfStmt(s)));
+        walkWorkflowStmtExprsDeep(root, expr);
       }
-    });
+      break;
+    case "test":
+      for (const s of b.stmts) walkTestStmtExprsDeep(s, expr);
+      break;
+    default: {
+      const _exhaustive: never = b;
+      void _exhaustive;
+    }
+  }
+  return out.filter((r): r is InlineRead => r !== undefined);
+}
+
+const BODY_WORDS: Partial<Record<BodyKind, string>> = {
+  "command-handler": "commandHandler",
+  "query-handler": "queryHandler",
+  "domain-service": "domainService",
+};
+
+/** The body as a message names it (`workflow 'x'`, `domainService 'S.op'`). */
+function bodyLabel(b: Body): string {
+  if (b.workflow) return `workflow '${b.workflow.name}'`;
+  const kind = b.entry ?? b.kind;
+  const path = b.source.split("/").slice(1).join(".");
+  return `${BODY_WORDS[kind] ?? kind.replaceAll("-", " ")} '${path}'`;
 }
 
 /** Every `ignoring`-bearing read in a context, paired with its target
- *  aggregate: the repository methods widened reads synthesise, query-time
- *  projections, and inline repo-runs in workflow and handler bodies. */
+ *  aggregate: those in its bodies, of whatever kind, and its query-time
+ *  projections, whose `ignoring` stands on the declaration.  The repository
+ *  methods and retrievals a widened read runs are derived from the read, so
+ *  they are not listed again. */
 
 function bypassReadsInContext(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): BypassRead[] {
   const out: BypassRead[] = [];
-  for (const repo of ctx.repositories) {
-    for (const f of repo.finds) {
-      if (f.bypassAll || (f.bypassCaps?.length ?? 0) > 0) {
-        out.push({
-          bypassAll: f.bypassAll,
-          bypassCaps: f.bypassCaps,
-          aggName: repo.aggregateName,
-          site: `read '${repo.name}.${f.name}'`,
-        });
-      }
+  // Every kind of body may read, so none is left out.
+  eachContextBody(ctx, {}, (b) => {
+    for (const read of readsOf(b)) {
+      const bypassCaps = read.stances.flatMap((s) => s?.bypassCaps ?? []);
+      const bypassAll = read.stances.some((s) => s?.bypassAll);
+      if (!bypassAll && bypassCaps.length === 0) continue;
+      out.push({
+        bypassAll,
+        bypassCaps,
+        aggName: read.aggName,
+        site: `${bodyLabel(b)} ${read.what}`,
+        ...fromMembership(b.workflow ?? (b.decl as { origin?: OriginRef })),
+      });
     }
-  }
-  for (const wf of ctx.workflows) {
-    const owner = { label: `workflow '${wf.name}'`, origin: wf.origin };
-    for (const c of wf.creates) collectBypassRepoRuns(c.statements, owner, out);
-    for (const on of wf.subscriptions ?? []) collectBypassRepoRuns(on.statements, owner, out);
-  }
-  for (const h of ctx.queryHandlers ?? [])
-    collectBypassRepoRuns(
-      h.statements,
-      { label: `queryHandler '${h.name}'`, origin: h.origin },
-      out,
-    );
-  for (const h of ctx.commandHandlers ?? [])
-    collectBypassRepoRuns(
-      h.statements,
-      { label: `commandHandler '${h.name}'`, origin: h.origin },
-      out,
-    );
+  });
   // A query-time projection's `ignoring` clause bypasses its `from` source
   // aggregate's capability filters — same triage as any other read.
   for (const p of ctx.projections ?? []) {
@@ -245,13 +304,16 @@ function capitalizeSite(s: string): string {
   return s.length === 0 ? s : `${s[0]!.toUpperCase()}${s.slice(1)}`;
 }
 
-/** The aggregate a bypassing read targets, in its declaring context. */
+/** The aggregate a bypassing read targets, in its declaring context, and the
+ *  concrete aggregates its rows are (`rows`): the read of an abstract base runs
+ *  each one's own, with that one's filters. */
 function bypassTarget(
   read: BypassRead,
   host: BoundedContextIR,
-): { agg: AggregateIR | undefined; ctxName: string } {
+): { agg: AggregateIR | undefined; rows: readonly AggregateIR[]; ctxName: string } {
   const home = read.aggContext ?? host;
-  return { agg: home.aggregates.find((a) => a.name === read.aggName), ctxName: home.name };
+  const agg = home.aggregates.find((a) => a.name === read.aggName);
+  return { agg, rows: agg ? concretesOf(agg, home.aggregates) : [], ctxName: home.name };
 }
 
 /** The verdict needs only the read and its target aggregate, so it runs per
@@ -334,27 +396,37 @@ export function validateFilterBypassSupport(
 // ---------------------------------------------------------------------------
 
 /** The tenancy-origin filters a read's `ignoring` clause drops, as
- *  human-readable clause names.  Empty when the bypass touches no tenancy
+ *  human-readable clause names.  They are those of every concrete aggregate the
+ *  read answers: a subtype that adds `tenantOwned` is named when its base, which
+ *  the read names, does not carry it.  Empty when the bypass touches no tenancy
  *  filter — the silent, legitimate case (`ignoring softDeletable`, `ignoring *`
  *  on an untenanted aggregate). */
-function droppedTenancyFilters(read: BypassRead, agg: AggregateIR | undefined): string[] {
-  const origins = new Set(
-    (agg ? loweredAggregate(agg).contextFilterOrigins : []).filter((o): o is string => o != null),
-  );
+function droppedTenancyFilters(
+  read: BypassRead,
+  agg: AggregateIR | undefined,
+  rows: readonly AggregateIR[],
+): string[] {
+  const filtered = (a: AggregateIR, origin: string): boolean =>
+    loweredAggregate(a).contextFilterOrigins.includes(origin);
   const dropped: string[] = [];
   const named = (read.bypassCaps ?? []).includes(TENANT_OWNED_CAPABILITY);
-  if ((named || read.bypassAll) && origins.has(TENANT_OWNED_CAPABILITY)) {
-    dropped.push(`the '${TENANT_OWNED_CAPABILITY}' tenant floor`);
+  const owned = rows.filter((a) => filtered(a, TENANT_OWNED_CAPABILITY));
+  if ((named || read.bypassAll) && agg && owned.length > 0) {
+    const whose = filtered(agg, TENANT_OWNED_CAPABILITY) ? "" : ` of ${quotedNames(owned)}`;
+    dropped.push(`the '${TENANT_OWNED_CAPABILITY}' tenant floor${whose}`);
   }
   // The registry's DERIVED self-scope filter (`this.id == currentUser.<claim>`)
   // carries the `tenancy` origin, which is not a capability name — only
   // `ignoring *` can reach it (a named `ignoring tenancy` is already refused by
   // `loom.filter-bypass-unknown-capability`).
-  if (read.bypassAll && origins.has(TENANCY_SELF_SCOPE_ORIGIN)) {
+  if (read.bypassAll && rows.some((a) => filtered(a, TENANCY_SELF_SCOPE_ORIGIN))) {
     dropped.push("the tenant-registry self-scope filter");
   }
   return dropped;
 }
+
+const quotedNames = (aggs: readonly AggregateIR[]): string =>
+  aggs.map((a) => `'${a.name}'`).join(", ");
 
 /** The frozen backends that host context `name`. */
 function frozenHosts(sys: SystemIR, name: string): string[] {
@@ -364,10 +436,11 @@ function frozenHosts(sys: SystemIR, name: string): string[] {
 }
 
 /** What still narrows a read whose `ignoring` drops the tenant floor. */
-function whatStays(agg: AggregateIR | undefined, frozen: readonly string[]): string {
-  if (!agg?.rowScopeSplit?.read)
+function whatStays(rows: readonly AggregateIR[], frozen: readonly string[]): string {
+  const ruled = rows.filter((a) => a.rowScopeSplit?.read).map((a) => a.name);
+  if (ruled.length === 0)
     return "A 'deny' and the aggregate's own 'filter's still apply, and nothing else narrows it.";
-  const rules = `The 'allow … on ${agg.name}' rules, a 'deny' and the aggregate's own 'filter's still apply`;
+  const rules = `The 'allow … on ${ruled.join(", ")}' rules, a 'deny' and the aggregate's own 'filter's still apply`;
   return frozen.length === 0
     ? `${rules}.`
     : `${rules}, except on ${frozen.map((d) => `'${d}'`).join(", ")}: its frozen backend drops the 'allow' rules too.`;
@@ -385,8 +458,8 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
     for (const ctx of mod.contexts) {
       for (const read of bypassReadsInContext(ctx, contexts)) {
         if (read.fromMembership) continue;
-        const { agg, ctxName: aggCtxName } = bypassTarget(read, ctx);
-        const dropped = droppedTenancyFilters(read, agg);
+        const { agg, rows, ctxName: aggCtxName } = bypassTarget(read, ctx);
+        const dropped = droppedTenancyFilters(read, agg, rows);
         if (dropped.length === 0) continue;
         diags.push({
           severity: "warning",
@@ -397,7 +470,7 @@ export function validateTenancyFilterBypass(sys: SystemIR, diags: LoomDiagnostic
             aggName: read.aggName,
             dropped: dropped.join(" and "),
             clause: read.bypassAll ? "*" : TENANT_OWNED_CAPABILITY,
-            stays: whatStays(agg, frozenHosts(sys, aggCtxName)),
+            stays: whatStays(rows, frozenHosts(sys, aggCtxName)),
           }),
           source: `${sys.name}/${ctx.name}`,
           origin: ctx.origin,

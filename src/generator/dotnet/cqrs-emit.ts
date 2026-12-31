@@ -66,7 +66,7 @@ export function emitCqrs(
   // emitters so every id surface names the inherited key.
   const idClass = `${tableOwnerName(agg, ctx.aggregates)}Id`;
   // Create-request payload: required + access-permitted client input.
-  // `forCreateInput` excludes `managed` / `token` / `internal` (server-
+  // `forCreateInput` excludes `protected` / `stamped` / `token` / `internal` (server-
   // owned or domain-only), keeps `immutable` (settable at creation) and
   // `secret` (client supplies password hashes / API keys).
   // Event sourcing (appliers A2.2b): an event-sourced aggregate is

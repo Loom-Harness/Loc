@@ -48,6 +48,7 @@ import * as behavior from "./messages/behavior.js";
 import * as bytes from "./messages/bytes.js";
 import * as core from "./messages/core.js";
 import * as decimal from "./messages/decimal.js";
+import * as defaults from "./messages/default.js";
 import * as e2e from "./messages/e2e.js";
 import * as eventing from "./messages/eventing.js";
 import * as frame from "./messages/frame.js";
@@ -74,7 +75,9 @@ import * as requirements from "./messages/requirements.js";
 import * as roles from "./messages/roles.js";
 import * as routes from "./messages/routes.js";
 import * as sensitivity from "./messages/sensitivity.js";
+import * as sharing from "./messages/sharing.js";
 import * as snapshot from "./messages/snapshot.js";
+import * as stamp from "./messages/stamp.js";
 import * as store from "./messages/store.js";
 import * as system from "./messages/system.js";
 import * as tenancy from "./messages/tenancy.js";
@@ -90,6 +93,7 @@ import * as workflow from "./messages/workflow.js";
  *  in `test/system/diagnostic-catalog.test.ts` both read this list. */
 export const MESSAGE_FAMILIES = {
   core,
+  default: defaults,
   e2e,
   behavior,
   match,
@@ -120,7 +124,9 @@ export const MESSAGE_FAMILIES = {
   mask,
   migration,
   sensitivity,
+  sharing,
   snapshot,
+  stamp,
   store,
   routes,
   system,
@@ -138,6 +144,7 @@ export const MESSAGE_FAMILIES = {
 
 export const DIAGNOSTIC_MESSAGES = {
   ...core.messages,
+  ...defaults.messages,
   ...e2e.messages,
   ...behavior.messages,
   ...match.messages,
@@ -168,7 +175,9 @@ export const DIAGNOSTIC_MESSAGES = {
   ...mask.messages,
   ...migration.messages,
   ...sensitivity.messages,
+  ...sharing.messages,
   ...snapshot.messages,
+  ...stamp.messages,
   ...store.messages,
   ...routes.messages,
   ...system.messages,

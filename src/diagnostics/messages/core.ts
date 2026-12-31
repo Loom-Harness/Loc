@@ -550,7 +550,7 @@ export const messages = {
     remedy: unknown;
   }) => `'${p.keyword}' declarations belong ${p.where}${p.notHere} — ${p.remedy}.`,
   // An access modifier after the field's default — `status: S = Draft
-  // managed`.  The property ends at the default and the modifier is read as
+  // protected`.  The property ends at the default and the modifier is read as
   // the next field's NAME, so chevrotain reports "Expecting ':'" on the line
   // below.  Say the order (`src/language/parse-errors.ts`).
   "loom.parse-error#bare-condition": (p: { keyword: unknown }) =>

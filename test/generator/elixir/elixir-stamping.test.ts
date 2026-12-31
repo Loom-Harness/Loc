@@ -24,8 +24,8 @@ const NON_PRINCIPAL = `system ST {
       stamp onUpdate { updatedAt := now() }
       aggregate Order is optimisticallyConcurrent, has crud {
         code: string
-        createdAt: datetime
-        updatedAt: datetime
+        stamped createdAt: datetime
+        stamped updatedAt: datetime?
       }
     }
   }
@@ -104,7 +104,7 @@ describe("elixir/vanilla generator — lifecycle stamps", () => {
 
   it("the audit columns are the only timestamps (no Ecto timestamps())", async () => {
     const mig = (await generateSystemFiles(VANILLA_NON_PRINCIPAL)).get(MIGRATION)!;
-    expect(mig).toContain("add :updated_at, :timestamptz, null: false");
+    expect(mig).toContain("add :updated_at, :timestamptz");
     expect(mig).not.toContain("timestamps(");
     expect(mig.match(/:updated_at/g)?.length).toBe(1);
   });

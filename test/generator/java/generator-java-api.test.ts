@@ -152,7 +152,7 @@ language Domain { term Squad { plural: Squads } }
     const dto = out.get(key)!;
     expect(dto).not.toContain("isDeleted");
     expect(dto).not.toContain("apiKey");
-    // managed (deletedAt) and declared fields stay on the wire.
+    // protected (deletedAt) and declared fields stay on the wire.
     expect(dto).toContain("deletedAt");
     expect(dto).toContain("String name");
   });

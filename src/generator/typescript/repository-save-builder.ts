@@ -30,7 +30,14 @@ import { PERSISTED_NAME } from "../../util/save-precondition.js";
 import { numericEncode } from "../_numeric/target.js";
 import { renderHonoStoreLogCall } from "../_obs/render-hono.js";
 import { DOMAIN_NAMES, TS_RUNTIME, tsTableConst } from "../_symbols/plan.js";
-import { type ChildTable, type ChildTableWrites, childTableWrites } from "./child-rows.js";
+import {
+  type ChildTable,
+  type ChildTableWrites,
+  childTableWrites,
+  keptDeclaration,
+  rootUpdate,
+  rowsBelowFunction,
+} from "./child-rows.js";
 import { aggregateIsAudited, stampInsertCall, stampUpdateCall } from "./emit/audit-stamp.js";
 import { appendsMayRaise, observerStep } from "./emit/observe.js";
 import { camelizeSnake } from "./emit/schema.js";
@@ -41,6 +48,7 @@ import { TS_NUMERIC, tsExact } from "./numeric-codec.js";
 import { inWork, raiseLine } from "./open-repository.js";
 import { drizzlePartHeld, partKeyEntries } from "./part-rows.js";
 import { tsProvSibling } from "./prov-names.js";
+import { pulledEvents } from "./raisable.js";
 import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admission.js";
 import { ownValue } from "./render-expr.js";
 import { domainClassType } from "./render-module-expr.js";
@@ -65,7 +73,7 @@ import {
   savedVersionOnInsert,
   savedVersionOnUpdate,
 } from "./saved-version.js";
-import { allOf, drizzleStoredRow, rowLost } from "./stored-row.js";
+import { drizzleRootUpdate, drizzleStoredRow, rowLost } from "./stored-row.js";
 import { DB, T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -124,6 +132,10 @@ function drizzleChildWrites(agg: EnrichedAggregateIR, ctx: BoundedContextIR): Ch
     },
   };
 }
+
+/** `rowsBelow` of a Drizzle store module. */
+export const drizzleRowsBelow = (agg: EnrichedAggregateIR, ctx: BoundedContextIR): string[] =>
+  rowsBelowFunction(agg, ctx, drizzleChildWrites(agg, ctx).partRow);
 
 /** Inner body of the save db.transaction callback at 6-space indent.
  *  Extracted so the trace-on variant can re-indent and wrap it with the
@@ -188,6 +200,7 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
   const stored = drizzleStoredRow(agg, ctx, `${T.schema}.${tableName}`, "aggregate");
   if (hasSavePreconditions(agg)) {
     return [
+      ...keptDeclaration(agg, "      "),
       `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
       ...savePreconditionGuardedWrite(agg, ctx, {
         tableName,
@@ -211,14 +224,25 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
     ]);
     const insertValues = audited ? stampInsertCall(agg, insertRow, STAMP) : insertRow;
     const updateSet = audited ? stampUpdateCall(agg, updateRow, STAMP) : updateRow;
+    const root = rootUpdate(
+      agg,
+      ctx,
+      "        ",
+      drizzleRootUpdate(tableName, updateSet, [
+        ...stored,
+        `${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)`,
+        ...(kindPred ? [kindPred] : []),
+      ]),
+    );
     return [
+      ...keptDeclaration(agg, "      "),
       `      const expected = expectedVersion ?? aggregate.${ROW_VERSION_FIELD};`,
       `      if (isNew) {`,
       `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
       savedVersionOnInsert("        "),
       `      } else {`,
-      `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${T.and}(${stored.join(", ")}, ${T.eq}(${T.schema}.${tableName}.${ROW_VERSION_FIELD}, expected)${kindPred ? `, ${kindPred}` : ""})).returning({ id: ${T.schema}.${tableName}.id });`,
-      `        if (updated.length === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
+      ...root.lines,
+      `        if (${root.updated} === 0) throw new ${T.ConcurrencyError}("${agg.name}", aggregate.id as string);`,
       savedVersionOnUpdate("        "),
       `      }`,
       ...childWrites,
@@ -227,14 +251,20 @@ function saveTxBody(agg: EnrichedAggregateIR, ctx: BoundedContextIR, emitTrace: 
 
   const insertValues = audited ? stampInsertCall(agg, "rootRow", STAMP) : "rootRow";
   const updateSet = audited ? stampUpdateCall(agg, "rootRow", STAMP) : "rootRow";
-  const updatedRow = allOf(kindPred ? [...stored, kindPred] : stored);
+  const root = rootUpdate(
+    agg,
+    ctx,
+    "        ",
+    drizzleRootUpdate(tableName, updateSet, kindPred ? [...stored, kindPred] : stored),
+  );
   return [
+    ...keptDeclaration(agg, "      "),
     `      const rootRow = ${rootProjection(agg, "aggregate", ctx)};`,
     `      if (isNew) {`,
     `        await tx.insert(${T.schema}.${tableName}).values(${insertValues});`,
     `      } else {`,
-    `        const updated = await tx.update(${T.schema}.${tableName}).set(${updateSet}).where(${updatedRow}).returning({ id: ${T.schema}.${tableName}.id });`,
-    rowLost("        ", "updated.length === 0", agg, ctx),
+    ...root.lines,
+    rowLost("        ", `${root.updated} === 0`, agg, ctx),
     `      }`,
     ...childWrites,
   ];
@@ -285,7 +315,7 @@ export function saveMethod(
   // the transaction opens and raised at its end, on its `work`.  The durable ones are
   // recorded with the row, so they commit or roll back together; the others go out
   // once the outermost transaction has committed.
-  const drainLines = [`    const pendingEvents = aggregate.pullEvents();`];
+  const drainLines = [`    const pendingEvents = ${pulledEvents(agg, "aggregate")};`];
   const raise = `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`;
   const versioned = rowVersionGuarded(agg);
   // `observe` (src/ir/plan/observers.ts): the row as stored before the write
@@ -333,7 +363,7 @@ export function saveTransaction(
   inTx: readonly (string | false | null | undefined)[],
 ): (string | false | null | undefined)[] {
   return [
-    `    const pendingEvents = aggregate.pullEvents();`,
+    `    const pendingEvents = ${pulledEvents(agg, "aggregate")};`,
     ...inWork(DB, "    ", "", deeper(inTx, 2), [
       `      ${raiseLine(agg, rowTenantOf(agg), "pendingEvents", "aggregate.id as string")}`,
     ]),
@@ -372,7 +402,7 @@ function saveObserveLines(
           ]
         : []),
       ...call,
-      `      pendingEvents.push(...aggregate.pullEvents());`,
+      `      pendingEvents.push(...${pulledEvents(agg, "aggregate")});`,
     ],
   };
 }

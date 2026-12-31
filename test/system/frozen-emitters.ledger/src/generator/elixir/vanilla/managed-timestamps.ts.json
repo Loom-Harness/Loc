@@ -1,0 +1,6 @@
+{
+  "kind": "flow-through",
+  "why": "the field word 'managed' is 'protected' or 'stamped'; both read as it did",
+  "reviewUntil": "2027-01-29",
+  "hash": "c9fa5862697a061b584a15b66ad3bbd630c967141394bd71ff24b1f53d3878fe"
+}

@@ -12,7 +12,7 @@ tenant). An early draft made it a `platform` aggregate mode.
 **Decision.** The registry is a **system-level fact** named by the
 `tenancy using Organization` block in the subdomain that declares it. It carries an explicit, unfoldable **`implements
 "tenantRegistry"` capability** that **provides** an immutable self-referential
-`parent: Self id?` + a managed `dataKey` path + the path-stamp — fields come from
+`parent: Self id?` + a server-owned `dataKey` path + the path-stamp — fields come from
 the local capability, never injected by the distant `tenancy using` block
 (verify-don't-inject). Loom **verifies** cardinality (exactly one
 `tenantRegistry`) + the `tenancy using …` cross-link + that the claim field

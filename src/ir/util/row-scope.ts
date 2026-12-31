@@ -471,6 +471,77 @@ function systemReading(gate: ExprIR): ExprIR {
   return substituteSystem(authzTruth(gate, "admit"), { isSystem: true, claimsAbsent: true });
 }
 
+/** Who evaluates a value, for {@link absentClaimOf}: the claims it carries (a claim
+ *  outside them reads as empty), and whether it is the system principal. */
+export interface ValueReader {
+  readonly isSystem: boolean;
+  readonly carries: ReadonlySet<string>;
+}
+
+/** The claim whose empty value `e` can answer for `reader`, who does not carry it, or
+ *  undefined.  Only a claim passed on as the value counts: one that is tested
+ *  (`currentUser.role == clerk`) answers a value of its own.  A list claim is honestly
+ *  empty, and an absent optional claim is `null`, which a fallback replaces. */
+export function absentClaimOf(e: ExprIR, reader: ValueReader): string | undefined {
+  const go = (x: ExprIR | undefined) => x && absentClaimOf(x, reader);
+  const holds = (cond: ExprIR): boolean | undefined =>
+    foldConst(
+      substituteSystem(reader.isSystem ? authzTruth(cond, "admit") : cond, {
+        isSystem: reader.isSystem,
+        claimsAbsent: reader.isSystem,
+      }),
+    );
+  switch (e.kind) {
+    case "member":
+      return isClaim(e) && !reader.carries.has(e.member) && e.memberType.kind !== "array"
+        ? e.member
+        : undefined;
+    case "paren":
+      return go(e.inner);
+    case "convert":
+      return go(e.value);
+    case "coalesce":
+      return e.leftType.kind === "optional" ? go(e.fallback) : go(e.left);
+    case "ternary": {
+      const cond = holds(e.cond);
+      return cond === undefined ? (go(e.then) ?? go(e.otherwise)) : go(cond ? e.then : e.otherwise);
+    }
+    case "match": {
+      for (const arm of e.arms) {
+        const cond = holds(arm.cond);
+        if (cond === false) continue;
+        const found = go(arm.value);
+        if (found !== undefined || cond === true) return found;
+      }
+      return go(e.otherwise);
+    }
+    // These make a value of their own.
+    case "literal":
+    case "this":
+    case "id":
+    case "ref":
+    case "action-ref":
+    case "modelText":
+    case "method-call":
+    case "call":
+    case "lambda":
+    case "new":
+    case "object":
+    case "list":
+    case "authz-filter":
+    case "exists":
+    case "unary":
+    case "binary":
+    case "duration":
+    case "i18nFormat":
+      return undefined;
+    default: {
+      const _exhaustive: never = e;
+      return _exhaustive;
+    }
+  }
+}
+
 /** `gate` rewritten so that both principals read it right, for a place the
  *  system principal can reach.  The system principal carries EMPTY claim
  *  values, not missing ones, so a test that is true of an empty claim

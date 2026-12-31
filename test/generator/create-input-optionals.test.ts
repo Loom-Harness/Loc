@@ -2,7 +2,7 @@
 //
 // `createInputFields` is the single source of truth every create surface
 // (wire DTO, domain factory) derives from.  It returns the FULL
-// client-suppliable set (`forCreateInput`: drops managed/token/internal,
+// client-suppliable set (`forCreateInput`: drops protected/stamped/token/internal,
 // keeps immutable/secret) INCLUDING optional fields — equivalent to a
 // crud aggregate's `canonicalCreate.params`.  Optionality rides each
 // field's own type nullability into every backend's optionality

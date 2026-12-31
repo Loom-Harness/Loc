@@ -47,6 +47,21 @@ export interface UnknownColumnRef {
   suggestion?: string;
 }
 
+/** The refusal of a contained part read as a query operand (`spare == null`), in either
+ *  spelling: no storage shape has a column for one that a query could test. */
+function containedPart(
+  name: string,
+  agg: Pick<AggregateIR, "contains">,
+): UnknownColumnRef | undefined {
+  return agg.contains.some((c) => c.name === name)
+    ? {
+        text:
+          `'this.${name}' (a contained part is no column, so a query cannot test it: ` +
+          `keep what the condition asks in a field that the operations set)`,
+      }
+    : undefined;
+}
+
 /** Walk an already-queryable expression and return the first
  * `this.<X>` member access whose `<X>` doesn't correspond to a real
  * aggregate field.  Returns null if every column reference resolves
@@ -76,8 +91,9 @@ export function firstUnknownColumnRef(
     case "literal":
     case "this":
     case "id":
-    case "ref":
       return null;
+    case "ref":
+      return (e.refKind === "this-prop" && containedPart(e.name, agg)) || null;
     case "paren":
       return firstUnknownColumnRef(e.inner, agg, ctx, opts);
     case "unary":
@@ -101,12 +117,8 @@ export function firstUnknownColumnRef(
             text: `'this.${e.member}' (derived properties are computed, not stored as columns)`,
           };
         }
-        const containment = agg.contains.find((c) => c.name === e.member);
-        if (containment) {
-          return {
-            text: `'this.${e.member}' (containments aren't queryable directly — see docs/language.md)`,
-          };
-        }
+        const contained = containedPart(e.member, agg);
+        if (contained) return contained;
         const columns = agg.fields.map((f) => f.name);
         if (opts?.allowSelfId) columns.push("id");
         const near = nearestName(e.member, columns);

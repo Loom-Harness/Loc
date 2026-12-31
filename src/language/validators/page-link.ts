@@ -135,8 +135,8 @@ export function checkPageLinks(model: Model, accept: ValidationAcceptor): void {
           diagMessage("loom.link-arg-type", {
             link: name,
             param: param.name,
-            actual: typeToString(bad.type),
-            declared: typeToString(declared),
+            actual: typeToString(bad.type, declared),
+            declared: typeToString(declared, bad.type),
             branch: bad.branch,
           }),
           { node: arg, code: "loom.link-arg-type" },

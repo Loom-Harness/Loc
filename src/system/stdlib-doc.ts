@@ -247,7 +247,7 @@ export function renderStdlibMarkdown(): string {
     "let first  = changes(null, snapshot(this))        // a first snapshot: every member is new",
     "```",
     "",
-    "- A snapshot is the aggregate's declared response record without its `managed`",
+    "- A snapshot is the aggregate's declared response record without its `stamped`",
     "  and `token` rows (`internal` and `secret` fields are not response rows).  It is",
     "  built through the same serializer an entity read uses, so enum names, value-object",
     "  members and datetimes agree with the wire.  An aggregate with no response record",

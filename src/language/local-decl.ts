@@ -8,6 +8,7 @@
 // where the slot, or the lookup, asks for a value object.
 
 import { type AstNode, AstUtils } from "langium";
+import { projectNodes } from "./composed-roots.js";
 import {
   isAggregate,
   isBoundedContext,
@@ -45,6 +46,16 @@ function isNamedDeclaration(n: AstNode): boolean {
     isRepository(n) ||
     isFunctionDecl(n)
   );
+}
+
+/** The enums `name` the model declares outside every context, which no `Context.Name`
+ *  spells. */
+export function systemEnums(from: AstNode, name: string): AstNode[] {
+  return projectNodes(from)
+    .filter(
+      (n) => isEnumDecl(n) && n.name === name && !AstUtils.getContainerOfType(n, isBoundedContext),
+    )
+    .toArray();
 }
 
 /** What the context around `from` declares under `name`: its own members, plus

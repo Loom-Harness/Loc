@@ -34,12 +34,12 @@ describe.skipIf(!ENABLED)(
   "generated .NET project is `dotnet format`-clean (LOOM_DOTNET_FORMAT=1)",
   () => {
     it.each([
-      "examples/sales.ddd",
+      "test/fixtures/dotnet-sales.ddd",
       "examples/banking.ddd",
       "examples/inventory.ddd",
       "examples/roster.ddd",
       "examples/lifecycle.ddd",
-      "examples/document.ddd",
+      "test/fixtures/dotnet-document.ddd",
       "examples/seeding.ddd",
     ])("%s — `dotnet format --verify-no-changes` exits 0", (example) => {
       const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-dotnet-fmt-"));

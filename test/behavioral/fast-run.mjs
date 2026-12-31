@@ -25,11 +25,13 @@ export const FAST_CASES = new Set([
   "auth-simple",
   "domain-services",
   "event-sourcing",
+  "list-rules-and-bare-events",
   "money-ops",
   "per-tenant-job",
   "sales-system",
   "storefront-system",
   "test-assertions",
+  "timer-each-tenant",
 ]);
 
 export const comparesFast = (name) => process.env.LOOM_BH_FAST === "all" || FAST_CASES.has(name);
