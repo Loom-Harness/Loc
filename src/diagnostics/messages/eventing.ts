@@ -6,7 +6,14 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
+import {
+  assignInApply,
+  DIFFERS_PER_LOAD,
+  didYouMean,
+  firstValueAdvice,
+  type MessageEntry,
+  misfitBranch,
+} from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -40,17 +47,14 @@ export const messages = {
     create: unknown;
     events: unknown;
     perLoad: boolean;
+    token: boolean;
   }) =>
     `field '${p.field}' of event-sourced aggregate '${p.name}' has no first value after '${p.create}': ` +
     (p.events
       ? `no 'apply' of what it emits (${p.events}) assigns the field on every path. `
       : `it emits no event. `) +
-    (p.perLoad
-      ? `Its default reads the clock or the caller, so it would differ on every load of the stream. `
-      : `Give it a default ('${p.field}: … = <expr>'), `) +
-    `${p.perLoad ? "Assign" : "assign"} it in the 'apply' of an event that '${p.create}' always emits ` +
-    `('apply(e: ${String(p.events || "Started").split(", ")[0]}) { ${p.field} := … }'), ` +
-    `or make it optional ('${p.field}: …?').`,
+    (p.perLoad ? DIFFERS_PER_LOAD : "") +
+    firstValueAdvice(p, [assignInApply(p)]),
   "loom.applier-field-no-start#read-early": (p: {
     name: unknown;
     field: unknown;

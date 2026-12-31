@@ -6,6 +6,7 @@
 
 import type { ExprIR, FieldIR } from "../types/loom-ir.js";
 import { exprUsesCurrentUser } from "../types/loom-ir.js";
+import { walkExprDeep } from "../util/walk.js";
 import type { CreateBodyEffect } from "./create-body.js";
 import { isServerSourcedDefault } from "./server-default.js";
 
@@ -17,22 +18,29 @@ export function startDefault(
   stored: "row" | "stream",
 ): ExprIR | undefined {
   if (!f.default) return undefined;
-  const none = stored === "stream" ? isServerSourcedDefault : exprUsesCurrentUser;
-  return none(f.default) ? undefined : f.default;
+  let perLoad = exprUsesCurrentUser(f.default);
+  if (stored === "stream") {
+    // `now() + days(3)` moves with the clock as `now()` does.
+    walkExprDeep(f.default, (e) => {
+      perLoad ||= isServerSourcedDefault(e);
+    });
+  }
+  return perLoad ? undefined : f.default;
 }
 
 /** Why `f` has no first value the model says, given what the starting body does to it:
  *  `unset` where a path leaves it without one, `read-early` where something reads it
  *  before.  Undefined where it has a start: its default (`start`), `T?`, or a list,
- *  which starts empty. */
+ *  which starts empty.  A declared default that is no start (`startDefault`) would be
+ *  dropped without a word, so there `T?` and a list owe the assignment too. */
 export function firstValueGap(
-  f: Pick<FieldIR, "name" | "optional" | "type">,
+  f: Pick<FieldIR, "name" | "optional" | "type" | "default">,
   effect: CreateBodyEffect,
   start: ExprIR | undefined,
 ): "unset" | "read-early" | undefined {
-  if (start || f.optional || f.type.kind === "optional" || f.type.kind === "array") {
-    return undefined;
-  }
+  if (start) return undefined;
+  const absent = f.optional || f.type.kind === "optional" || f.type.kind === "array";
+  if (absent && !f.default) return undefined;
   if (effect.readEarly.has(f.name) && effect.targets.has(f.name)) return "read-early";
   return effect.unassigned.has(f.name) ? "unset" : undefined;
 }

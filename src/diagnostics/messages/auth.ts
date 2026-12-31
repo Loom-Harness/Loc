@@ -133,6 +133,13 @@ export const messages = {
     `default for '${p.owner}.${p.name}' reads ${p.found}, but a field default is evaluated where no instance exists yet — ` +
     `notably the create-request wire schema, which every client sees. ` +
     `Write it as 'derived ${p.name}: … = …' if it is computed from other fields, or give the field an instance-independent default.`,
+  "loom.field-default-not-constant#workflow": (p: {
+    owner: unknown;
+    name: unknown;
+    found: unknown;
+  }) =>
+    `default for state field '${p.owner}.${p.name}' reads ${p.found}, but it is evaluated where no instance exists yet. ` +
+    `Give the field a default that stands alone, or assign it in the 'create'.`,
   "loom.currentuser-not-in-request-scope#anonymous-route": (p: AnonymousRead) =>
     `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): a visitor has no \`currentUser\`, so the read fails.  In a handler body, test it first (\`currentUser != null ? … : …\`); anywhere else, gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.  An \`exists\` reads it too, where the rows it looks at are scoped to a caller or a tenant.`,
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>

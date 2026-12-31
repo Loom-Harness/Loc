@@ -97,6 +97,13 @@ describe("loom.applier-field-no-start", () => {
   });
 });
 
+it("a clock anywhere in the default is no start", async () => {
+  const [message] = await found(
+    sys("since: datetime = now() + days(3)", OPEN, 'apply(e: Opened) { title := "x" }'),
+  );
+  expect(message).toContain("would differ on every load");
+});
+
 describe("a default of an event-sourced aggregate on a frozen backend", () => {
   const onJava = (fold: string) =>
     found(

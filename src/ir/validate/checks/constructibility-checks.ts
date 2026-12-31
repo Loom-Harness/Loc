@@ -156,6 +156,7 @@ export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnos
                   ...at,
                   events: [...effect.raised].join(", "),
                   perLoad: field.default !== undefined,
+                  token: field.access === "token",
                 }),
           source: `${ctx.name}/${agg.name}`,
           origin: field.origin ?? agg.origin,
@@ -198,14 +199,14 @@ export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnos
           });
           continue;
         }
-        const perLoad = field.default !== undefined;
+        const why = { perLoad: field.default !== undefined, token: field.access === "token" };
         const events = [...effect.raised].join(", ");
         diags.push({
           severity: "error",
           code: "loom.state-field-no-start",
           message: wf.eventSourced
-            ? diagMessage("loom.state-field-no-start#stream", { ...at, events, perLoad })
-            : diagMessage("loom.state-field-no-start", { ...at, perLoad }),
+            ? diagMessage("loom.state-field-no-start#stream", { ...at, events, ...why })
+            : diagMessage("loom.state-field-no-start", { ...at, ...why }),
           ...from,
         });
       }

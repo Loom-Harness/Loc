@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/index.js";
+import { parseString } from "../_helpers/parse.js";
 
 const CODE = "loom.state-field-no-start";
 
@@ -160,6 +161,48 @@ describe("loom.state-field-no-start — state stored as a stream", () => {
     ["an optional type", "f: int?", TELL],
   ])("accepts %s", async (_why, field, body) => {
     expect(await found(stream(field, body, BOTH))).toEqual([]);
+  });
+});
+
+describe("a default on workflow state stands alone and fits its field", () => {
+  const NOT_CONSTANT = "loom.field-default-not-constant";
+  const TOLD = "emit Told { order: e.order }";
+
+  it.each([
+    ["another field", "n: int = 5  f: int = n + 1", ""],
+    ["a function of the workflow", "f: int = two()", "function two(): int = 2"],
+  ])("refuses one that reads %s, in a row and in a stream", async (_why, field, member) => {
+    const told = "apply(t: Told) { }";
+    for (const src of [
+      row(field, "").replace("create(e:", `${member} create(e:`),
+      stream(field, TOLD, `${told} ${member}`),
+    ]) {
+      const [message, ...rest] = await found(src, NOT_CONSTANT);
+      expect(rest).toEqual([]);
+      expect(message).toContain("state field 'W.f'");
+    }
+  });
+
+  it.each([
+    ["int", '"x"', true],
+    ["int", "null", true],
+    ["int?", "null", false],
+    ["money", "5", false],
+    ["Phase", "Busy", false],
+  ])("checks the type: %s = %s", async (type, value, refused) => {
+    const { errors } = await parseString(row(`f: ${type} = ${value}`, ""), { validate: true });
+    expect(errors.filter((e) => e.includes("Default for 'f'"))).toHaveLength(refused ? 1 : 0);
+  });
+
+  it.each([
+    ["a clock inside the expression", "f: datetime = now() + days(3)"],
+    ["a clock on an optional field, which would be dropped", "f: datetime? = now()"],
+  ])("refuses %s in a stream, and accepts it in a row", async (_why, field) => {
+    const [message, ...rest] = await found(stream(field, TOLD, "apply(t: Told) { }"));
+    expect(rest).toEqual([]);
+    expect(message).toContain("would differ on every load");
+    expect(message).toContain("remove the default and make it optional");
+    expect(await found(row(field, ""))).toEqual([]);
   });
 });
 

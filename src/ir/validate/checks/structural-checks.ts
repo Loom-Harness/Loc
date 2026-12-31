@@ -1181,11 +1181,13 @@ function instanceDependence(e: ExprIR): string | undefined {
   if (e.kind === "call" && (e.callKind === "function" || e.callKind === "private-operation")) {
     return `this.${e.name}(…)`;
   }
+  // A workflow's function is emitted beside its bodies, out of reach of its state's start.
+  if (e.kind === "call" && e.callKind === "workflow-fn") return `${e.name}(…)`;
   return undefined;
 }
 
 export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
-  const check = (owner: string, fields: readonly FieldIR[]): void => {
+  const check = (owner: string, fields: readonly FieldIR[], workflow = false): void => {
     for (const f of fields) {
       if (f.default === undefined) continue;
       let found: string | undefined;
@@ -1196,7 +1198,9 @@ export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnost
       diags.push({
         severity: "error",
         code: "loom.field-default-not-constant",
-        message: diagMessage("loom.field-default-not-constant", { owner, name: f.name, found }),
+        message: workflow
+          ? diagMessage("loom.field-default-not-constant#workflow", { owner, name: f.name, found })
+          : diagMessage("loom.field-default-not-constant", { owner, name: f.name, found }),
         source: `${ctx.name}/${owner}.${f.name}`,
         origin: f.origin,
       });
@@ -1207,6 +1211,7 @@ export function validateFieldDefaults(ctx: BoundedContextIR, diags: LoomDiagnost
     for (const part of agg.parts) check(part.name, part.fields);
   }
   for (const vo of ctx.valueObjects) check(vo.name, vo.fields);
+  for (const wf of ctx.workflows) check(wf.name, wf.stateFields, true);
 }
 
 /** Walk every expression inside an entity's invariants, derived

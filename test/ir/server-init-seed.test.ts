@@ -97,6 +97,13 @@ describe("loom.unconstructible-server-field", () => {
     expect((await refused(none))[0]!.message).not.toContain("body of the 'create'");
   });
 
+  it("the message does not offer `?` to a token, which is never null", async () => {
+    const message = async (field: string) => (await refused(SYS(field)))[0]!.message;
+    expect(await message("protected revision: int")).toContain("make it optional");
+    expect(await message("token revision: int")).toContain("give it a default".slice(1));
+    expect(await message("token revision: int")).not.toContain("optional");
+  });
+
   describe("ACCEPTED — the model says it", () => {
     it.each([
       ["a datetime with a default", "protected placedAt: datetime = now()"],
