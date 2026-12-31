@@ -116,6 +116,7 @@ const TS_SYM = {
   inTenant: tsNamed(authModule("callers"), "inTenant"),
   asPrincipal: tsNamed(authModule("callers"), "asPrincipal"),
   mayRaise: tsNamed(authModule("callers"), "mayRaise"),
+  bindStoredLookups: tsNamed(NODE_MODULES.callerLookups, "bindStoredLookups"),
   maySend: tsNamed(authModule("callers"), "maySend"),
   raisedIn: tsNamed(authModule("callers"), "raisedIn"),
   raisedInto: tsNamed(authModule("callers"), "raisedInto"),

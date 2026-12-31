@@ -39,6 +39,7 @@ const WIRING: ReadonlySet<string> = new Set([
 
 /** Modules that start work, so they say who it is for. */
 const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.callerLookups,
   NODE_FILES.claimDelivery,
   NODE_FILES.everyTenant,
   NODE_FILES.hostApp,
@@ -120,6 +121,8 @@ const KINDS = {
   dispatcher: (path) => path === NODE_FILES.workflows || path === NODE_FILES.projections,
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
+  /** Asks the stores who may work for whom, and with which role. */
+  callerLookups: (path) => path === NODE_FILES.callerLookups,
   /** The store of the request keys, which reads a stored answer. */
   idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
   /** Opens a `work` for code that is not handed one yet. */
@@ -260,8 +263,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // They decide who may enter a tenant, and with which role.
     from: callersModule,
     names: ["bindCallerLookups"],
-    only: ["hostApp"],
-    why: "only the host app says what is read before a body runs for another caller",
+    only: ["callerLookups"],
+    why: "only `platform/caller-lookups.ts` says what is read before a body runs for another caller",
   },
   {
     from: callersModule,

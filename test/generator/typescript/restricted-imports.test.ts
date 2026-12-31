@@ -104,9 +104,9 @@ describe("the table", () => {
       line: 'import { type Work, withWork } from "../platform/work";',
       admits: ["host/app.ts"],
     },
-    "only the host app says what is read before": {
+    "only `platform/caller-lookups.ts` says": {
       line: 'import { bindCallerLookups } from "../platform/auth/callers";',
-      admits: ["host/app.ts"],
+      admits: ["platform/caller-lookups.ts"],
     },
     "only the bridge for code": {
       line: 'import { unboundedWork } from "../platform/work";',

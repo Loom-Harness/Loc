@@ -161,7 +161,7 @@ interface Lookup {
   readonly when: boolean;
   readonly doc: string;
   readonly signature: string;
-  /** The member `createApp` binds.  It reads on the `work` it is given, so it sees what
+  /** The member that answers it.  It reads on the `work` it is given, so it sees what
    *  the body wrote and takes no second connection. */
   readonly answer: (on: LookupDatabases) => string;
 }
@@ -210,16 +210,22 @@ const lookups = (plan: CallersPlan): Lookup[] =>
 const asksCause = (plan: CallersPlan): boolean =>
   plan.principals && plan.grants === "membership" && plan.looksUpRole;
 
-/** The statement of `createApp` that binds the lookups, or null when there are none. */
-export function bindCallerLookupsLines(plan: CallersPlan, on: LookupDatabases): string | null {
+/** `platform/caller-lookups.ts`: the stores that answer the lookups, or null when the app
+ *  makes none.  `createApp` binds them, and so does a generated test, which has no app. */
+export function renderCallerLookups(plan: CallersPlan, on: LookupDatabases): string | null {
   const asked = lookups(plan);
   if (asked.length === 0) return null;
-  return lines(
-    "  // What `platform/auth/callers.ts` reads before a body runs for another caller.",
+  return `${lines(
+    "// Auto-generated.",
+    "// What `platform/auth/callers.ts` reads before a body runs for another caller.",
+    "",
+    "/** Answer the lookups from the stores. */",
+    "export function bindStoredLookups(): void {",
     `  ${store(authModule("callers"), "bindCallerLookups")}({`,
     ...asked.map((l) => `    ${l.answer(on)},`),
     "  });",
-  );
+    "}",
+  )}\n`;
 }
 
 export function renderCallers(plan: CallersPlan): string {
@@ -395,7 +401,7 @@ export function renderCallers(plan: CallersPlan): string {
   )}\n`;
 }
 
-/** The lookups, bound by the entry to the stores that answer them. */
+/** The lookups, bound to the stores that answer them. */
 function renderLookups(asked: readonly Lookup[]): string[] {
   if (asked.length === 0) return [];
   return [

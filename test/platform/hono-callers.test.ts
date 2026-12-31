@@ -470,11 +470,11 @@ describe("what a frame looks up", () => {
   });
 });
 
-// `createApp` binds the lookups to the stores.
+// `createApp` and a generated test bind the lookups to the stores.
 describe("what the app binds the lookups to", () => {
   /** The bound lookups of a fixture's app, over stores that write down what they are asked. */
   const bound = async (fixture: string) => {
-    const app = (await project(fixture)).get("host/app.ts")!;
+    const app = (await project(fixture)).get("platform/caller-lookups.ts")!;
     const [, members] = /\n {2}bindCallerLookups\((\{[\s\S]*?\n {2}\})\);/.exec(app)!;
     const asked: unknown[] = [];
     const answers =

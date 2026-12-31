@@ -371,7 +371,7 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitWorkFiles } from "./ambient-work.js";
-import { bindCallerLookupsLines } from "./auth-callers.js";
+import { renderCallerLookups } from "./auth-callers.js";
 import { actorIdField, callersPlan, emitAuthFiles } from "./auth-emit.js";
 import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -2159,7 +2159,7 @@ export function generateTypeScriptForContexts(
   const partnerDatabase = databaseOfContext(systemPartnerLink(system.sys)?.context.name);
   const callerLookups =
     authRequired && usesWork
-      ? bindCallerLookupsLines(
+      ? renderCallerLookups(
           callersPlan(
             system.sys,
             system.deployable.contextNames,
@@ -2172,6 +2172,7 @@ export function generateTypeScriptForContexts(
           },
         )
       : null;
+  if (callerLookups !== null) out.set(NODE_FILES.callerLookups, callerLookups);
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -2222,7 +2223,7 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase,
-      ...(callerLookups === null ? {} : { bindCallerLookups: callerLookups }),
+      ...(callerLookups === null ? {} : { callerLookups: true }),
       ...(closable
         ? {
             bindTenantStates: bindTenantStatesLine(databaseOfContext(closable.context.name)),
@@ -2705,6 +2706,7 @@ export function generateTypeScriptForContexts(
       // The project's own runner whenever it ships one (see `hasMigrations`).
       ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      callerLookups: callerLookups !== null,
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
