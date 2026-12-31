@@ -1634,16 +1634,9 @@ export function renderActionHandlers(
     // spelled through `escapeIdent` (a Dart-reserved / F#-keyword name) once,
     // for the declaration and every body ref alike.
     const params = action.params.map((p) => ({ ...p, local: targetIdent(baseCtx, p.name) }));
-    const handlerCtx: WalkContext =
-      params.length > 0
-        ? {
-            ...baseCtx,
-            lambdaParams: new Map([
-              ...baseCtx.lambdaParams,
-              ...params.map((p) => [p.name, p.local] as const),
-            ]),
-          }
-        : baseCtx;
+    const lambdaParams = new Map(baseCtx.lambdaParams);
+    for (const p of params) lambdaParams.set(p.name, p.local);
+    const handlerCtx: WalkContext = params.length > 0 ? { ...baseCtx, lambdaParams } : baseCtx;
     const bodyStmts = action.body.map((s) => emitStmt(s, handlerCtx));
     if (handlerCtx !== baseCtx) propagateChildFlags(baseCtx, handlerCtx);
     // An action whose body awaits a remote effect (a `variant-match` over
