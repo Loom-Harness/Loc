@@ -14,7 +14,7 @@ import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope } from "../shared/row-field-type.js";
 import type { ChildSlot } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
-import { emitExpr, enterScope, propagateChildFlags, targetIdent, walk } from "../walker-core.js";
+import { emitRows, enterScope, propagateChildFlags, targetIdent, walk } from "../walker-core.js";
 import { emitQueryView } from "./controls.js";
 
 /** `For { each: <coll>, empty?: <markup>, <item> => <markup> }`.
@@ -82,7 +82,7 @@ export function emitFor(
     );
   }
 
-  const collExpr = emitExpr(collArg, ctx);
+  const collExpr = emitRows(collArg, ctx);
   // The loop binder is spelled through `escapeIdent` (a Dart-reserved /
   // F#-keyword name); the synthesised index derives from the SOURCE name, so it
   // is never itself a keyword (`classIdx`, not `class_Idx` / ``class``Idx).

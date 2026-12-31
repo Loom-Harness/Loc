@@ -62,7 +62,7 @@ import { viewOverDirectRead } from "../shared/direct-read.js";
 import { cellRowAggregate, extendRowScope, isDecimalLikeField } from "../shared/row-field-type.js";
 import type { DataGridColumn } from "../target.js";
 import type { WalkContext } from "../walker-core.js";
-import { emitExpr, propagateChildFlags, walk } from "../walker-core.js";
+import { emitExpr, emitRows, propagateChildFlags, walk } from "../walker-core.js";
 import { emitQueryView } from "./controls.js";
 import { columnAccessorKey, columnIsFilterable, gridColumns } from "./data-grid-shape.js";
 
@@ -106,7 +106,7 @@ export function emitDataGrid(
   const rowsArg = namedArgValue(call, "rows");
   const view = viewOverDirectRead(call, rowsArg, ctx);
   if (view) return emitQueryView(view, ctx, depth);
-  const rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
+  const rowsExpr = rowsArg ? emitRows(rowsArg, ctx) : "[]";
 
   const multiSort = boolNamed(call, "multiSort");
   const columnVisibility = boolNamed(call, "columnVisibility");
