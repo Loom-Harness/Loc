@@ -1627,15 +1627,18 @@ subdomain Ops {
 
 ### Events between partner tenants
 
-An `emit` inside `with currentTenant = x { … }` raises its event in
-tenant `x` on behalf of the tenant the entry began in: a nested block compares with
-where the request or reaction started, not with the block around it. When the two tenants
-differ, the emit crosses tenants, and it passes only while they are partners:
-`x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. A tenancy with no `partnership using` entry has no partner
-rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
-(403) and the body's work rolls back. An entry that began in no tenant (a timer
-tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
+An `emit` inside `with currentTenant = x { … }` raises its event in tenant `x` on behalf
+of the tenant the acting person belongs to. For a request or a reaction that is the tenant
+it began in, however many blocks lie between; inside `with currentUser = cause { … }` it is
+the tenant the cause worked in, when the cause is known. An aggregate operation's own
+block follows the same rule. When that tenant is not `x`, the emit crosses tenants, and it
+passes only while the two are partners: `x` holds a partner row naming the sending tenant,
+as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
+body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
+shared event) sends from no tenant, so nothing is checked, also as a service principal; no
+person goes along then, except into the tenant they worked in. A tenancy with no
+`partnership using` entry has no partner rows, so there such an emit is an error
+(`loom.cross-tenant-emit-unpartnered`).
 
 The event keeps the tenant it was raised in: its delivery row, its reactions and
 its channel envelope run in `x`, although the block has closed by the time the
@@ -1672,8 +1675,8 @@ tenants are gone.
 An aggregate `operation` raises an event in another tenant the same way. There
 the block holds only `emit` statements (`loom.with-operation`): an operation
 reads and writes its own row, so raising events in the named tenant is all the
-block does. Each event carries the tenant it is raised in and the tenant the
-operation ran in, and the operation's save makes the partner check on its own
+block does. Each event carries the tenant it is raised in and the tenant it
+is sent from, and the operation's save makes the partner check on its own
 transaction: between tenants that are not partners the save is refused (403) and
 writes nothing, the operation's own change included. The save dispatches each
 admitted event in the tenant it was raised in.

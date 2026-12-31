@@ -428,7 +428,8 @@ describe("what a frame looks up", () => {
     expect(asked).toEqual([
       ["globex", "acme"],
       ["globex", "acme"],
-      ["initech", "globex"],
+      // An operation's own block too goes from where the entry began.
+      ["initech", "acme"],
     ]);
     expect(m.lines.at(-1)).toMatchObject({ event: "cross_org_emit", causedBy: "ann" });
     partner = false;
@@ -662,14 +663,94 @@ describe("a body in blocks", async () => {
         "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "*/-[] in globex, of null; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause sam/sam from -; then initech cause -/- from globex",
         "home again": "*/-[] in acme, of null; log -; event acme cause -/- from -; then initech cause -/- from acme",
         "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
-        "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
-        "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "the cause": "sam/-[] in acme, of support; log sam; event acme cause -/- from globex; then initech cause -/- from acme",
+        "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause sam/sam from -; then initech cause -/- from globex",
         "the tenant it is in": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
       }
     `);
+  });
+});
+
+// An entry without a tenant may raise into any.  Who caused it is told only where they worked.
+describe("an event out of an entry that began in no tenant", async () => {
+  const m = await load(await project("service-principal"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  const gus = {
+    id: "gus",
+    tenantId: "globex",
+    operatingTenant: "globex",
+    role: "",
+    permissions: [],
+  };
+  const shared = m.sharedBy(m.callerOf(gus), [Paid])[0].origin;
+  const names = async (caller: Loaded, blocks: readonly Block[]) => {
+    const [{ origin }] = await within(m, workOf(caller), blocks, async (w) =>
+      m.raisedBy(w.caller, [Paid]),
+    );
+    return [origin.tenant, JSON.stringify(origin).includes("gus")];
+  };
+
+  it.each<[string, readonly Block[]]>([
+    ["the cause in between", [{ in: "globex" }, cause, { in: "initech" }]],
+    ["a service principal in between", [{ in: "globex" }, janitor, { in: "initech" }]],
+    ["the cause first", [cause, { in: "initech" }]],
+    ["the cause first, over two tenants", [cause, { in: "globex" }, { in: "initech" }]],
+    ["no other principal", [{ in: "globex" }, { in: "initech" }]],
+  ])("does not name who raised a shared event in a tenant they never worked in: %s", async (_, blocks) => {
+    expect(await names(m.reactionTo(shared, "x"), blocks)).toEqual(["initech", false]);
+  });
+
+  it.each<[string, readonly Block[], string | null]>([
+    ["the cause, from where they worked", [cause, { in: "initech" }], "globex"],
+    ["the cause, inside a block", [{ in: "globex" }, cause, { in: "initech" }], "globex"],
+    ["a service principal, from none", [janitor, { in: "initech" }], null],
+    ["the system, from none", [{ in: "globex" }, { in: "initech" }], null],
+  ])("goes from the tenant of who acts: %s", async (_, blocks, from) => {
+    const caller = await within(
+      m,
+      workOf(m.reactionTo(shared, "x")),
+      blocks,
+      async (w) => w.caller,
+    );
+    expect(caller.beganIn).toBe(from);
+  });
+
+  it("names the service principal, not the user behind it", async () => {
+    const [{ origin }] = await within(
+      m,
+      workOf(m.reactionTo(shared, "x")),
+      [janitor, { in: "initech" }],
+      async (w) => m.raisedBy(w.caller, [Paid]),
+    );
+    expect(origin).toMatchObject({ tenant: "initech", causedBy: null, cause: null });
+    expect(origin.actor.id).toBe("8b168ff8-4aaf-8dfe-847e-83bcb57a0426");
+  });
+
+  it("stays with where the entry began when nobody knows the cause", async () => {
+    const reaction = m.reactionTo({ tenant: "acme", causedBy: null }, "x");
+    const caller = await within(
+      m,
+      workOf(reaction),
+      [cause, { in: "initech" }],
+      async (w) => w.caller,
+    );
+    expect(caller.beganIn).toBe("acme");
+  });
+
+  it("names them in the one they did", async () => {
+    expect(await names(m.reactionTo(shared, "x"), [cause, { in: "globex" }])).toEqual([
+      "globex",
+      true,
+    ]);
+  });
+
+  it("names a user who acts themselves", async () => {
+    const homeless = m.callerOf({ ...gus, tenantId: null, operatingTenant: null });
+    expect(await names(homeless, [{ in: "initech" }])).toEqual(["initech", true]);
+    expect(m.raisedBy(homeless, [Paid], "initech")[0].origin.causedBy).toBe("gus");
   });
 });
 
@@ -836,12 +917,12 @@ describe("what blocks look up", () => {
         ],
         [
           "state of globex",
-          "partner globex as */-[] in acme",
-          false,
+          true,
         ],
         [
           "state of globex",
-          true,
+          "partner acme as ann/admin[shop.ordersRead] in globex",
+          false,
         ],
         [
           "state of globex",

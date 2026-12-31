@@ -759,12 +759,162 @@
     {
       "seq": 45,
       "method": "POST",
+      "path": "/api/partners/link",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/tell-through",
+      "status": 403,
+      "body": {
+        "code": "problem.forbidden",
+        "detail": "Forbidden",
+        "instance": "/api/tell-through",
+        "status": 403,
+        "title": "Forbidden",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/tell-through",
+      "status": 200,
+      "body": 1
+    },
+    {
+      "seq": 48,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "back",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "ann"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 49,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "for all",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/partners/unlink",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/orgs/{id}/pass_on",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/orgs/{id}/pass_on",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "for all",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 54,
+      "method": "GET",
+      "path": "/api/heards",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "back",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "ann"
+          },
+          {
+            "createdAt": "<timestamp>",
+            "createdBy": "<uuid>",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "text": "passed",
+            "updatedAt": "<timestamp>",
+            "updatedBy": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
       "path": "/api/ping",
       "status": 200,
       "body": 1
     },
     {
-      "seq": 46,
+      "seq": 56,
       "method": "GET",
       "path": "/api/notices",
       "status": 200,
@@ -814,7 +964,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 57,
       "method": "GET",
       "path": "/api/sightings",
       "status": 200,
@@ -884,7 +1034,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 58,
       "method": "POST",
       "path": "/api/bulletins",
       "status": 201,
@@ -893,14 +1043,14 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 59,
       "method": "POST",
       "path": "/api/bulletins/{id}/tell",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 50,
+      "seq": 60,
       "method": "GET",
       "path": "/api/heards",
       "status": 200,
@@ -932,7 +1082,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 61,
       "method": "PATCH",
       "path": "/api/partners",
       "status": 405,
@@ -946,7 +1096,7 @@
       }
     },
     {
-      "seq": 52,
+      "seq": 62,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -960,7 +1110,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 63,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -974,7 +1124,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 64,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -991,7 +1141,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 65,
       "method": "POST",
       "path": "/api/bulletins/{id}/tell",
       "status": 422,
@@ -1012,7 +1162,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 66,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -1021,7 +1171,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 67,
       "method": "POST",
       "path": "/api/partners",
       "status": 403,
@@ -1035,7 +1185,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 68,
       "method": "POST",
       "path": "/api/partners",
       "status": 201,
@@ -1044,7 +1194,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 69,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 403,
@@ -1058,7 +1208,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 70,
       "method": "DELETE",
       "path": "/api/partners/{id}",
       "status": 204,
