@@ -517,7 +517,8 @@ commandHandler PlaceBooking(cmd: RequestBooking) requires true {
 ```ts
 // node, desk/dispatch.ts (logging left out)
 if (!(true)) throw new ForbiddenError("Forbidden: true");
-await runAsPrincipal({ service: "Booker" }, { site: "Desk:671" }, async (currentUser) => {
+await asPrincipal(work, { service: "Booker" }, { site: "Desk:671" }, async (work) => {
+  const bookings = new BookingRepository(work);
   const b = await bookings.getById(cmd.id);
   const changedB = await confirmBooking(work, b, cmd.amount); // its gate asks Booker's role
   await bookings.save(changedB);
@@ -880,9 +881,10 @@ system Shop {
 ```ts
 // node: <context>/<workflow>.workflow.ts — the reactor the dispatcher runs on OrgFounded
 if (e.owner !== null) {
-  await runInOrg(e.tenant, { site: "People" }, async (currentUser) => {
-    const invite = Member.create({ email: e.owner, role: "admin" });
-    await members.save(invite);
+  await inTenant(work, e.tenant, { site: "People" }, async (work) => {
+    const members = new MemberRepository(work);
+    const invite = await newMember(work, { email: e.owner, role: "admin" });
+    await members.insert(invite);
   });
 }
 ```
@@ -931,13 +933,13 @@ api Admin {
 == node
 ```ts
 // <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
-const result = await db.transaction(async (tx) => {
-  await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
-    if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
-    const ab = Partner.create({ other: cmd.b });
-    await partners.save(ab);
+await work.join(async (work) => {
+  await inTenant(work, cmd.a, { site: "Directory" }, async (work) => {
+    const partners = new PartnerRepository(work);
+    const ab = await newPartner(work, { other: cmd.b }); // its gate asks for orgsLink
+    await partners.insert(ab);
   });
-  await runInOrg(cmd.b, { site: "Directory" }, async (currentUser) => { /* the row in b naming a */ });
+  await inTenant(work, cmd.b, { site: "Directory" }, async (work) => { /* the row in b naming a */ });
 });
 ```
 ::: end
@@ -1188,12 +1190,10 @@ commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
 ```
 
 ```ts
-await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
-  void currentUser;
+await asPrincipal(work, { service: "Janitor" }, { site: "Sales:1663" }, async (work) => {
+  const orders = new OrderRepository(work);
   const o = await orders.getById(cmd.order);
-  if (!((currentUser.permissions).includes("shop.ordersArchive"))) throw new ForbiddenError("…");
-  o.archive();
-  await orders.save(o);
+  await orders.save(await archiveOrder(work, o)); // refused unless the janitor role may archive
 });
 ```
 
@@ -1266,10 +1266,10 @@ commandHandler RemindOrgHandler(cmd: RemindOrg): int {
 ```
 
 ```ts
-await runInOrg(cmd.tenant, { site: "Billing:1877" }, async (currentUser) => {
-  void currentUser;
-  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
-  await reminders.save(reminder);
+await inTenant(work, cmd.tenant, { site: "Billing:1877" }, async (work) => {
+  const reminders = new ReminderRepository(work);
+  const reminder = await newReminder(work, { invoice: "x", note: cmd.note });
+  await reminders.insert(reminder);
 });
 ```
 
