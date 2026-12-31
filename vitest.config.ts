@@ -50,6 +50,7 @@ const MOCKED = [
   "test/platform/pack-render-reachability.test.ts",
   "test/playground/expr-hints-cache.test.ts",
   "test/system/java-project-ref-census.test.ts",
+  "test/generator/typescript/ts-syntax-trees.test.ts",
 ];
 
 /** Whole-corpus censuses (>30 s each) — their own CI job. */
