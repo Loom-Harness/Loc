@@ -1,0 +1,232 @@
+// A reference to a base type is checked like one to its subtypes: the row it names is one
+// the caller may read, wherever the reference is given (a create, an operation, a part, a
+// list, a value a command carries, a hand-written body, a workflow's state), beside the
+// row's own table, in another context and in another database.  From another context a
+// base is read under the read gate of each subtype, as its own route is.  `Company`
+// is a base in the middle: a `Person` is a `Party` and no `Company`.  The hand-written
+// body is under `hatches/base-reference/node/`.
+system BaseReference {
+  roles { clerk temp }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Crm has handlers {
+      abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned {
+        nick: string
+        create(name: string, nick: string) { name := name  nick := nick }
+      }
+      abstract aggregate Company extends Party { size: int }
+      aggregate Firm extends Company is tenantOwned {
+        vat: string
+        create(name: string, size: int, vat: string) { name := name  size := size  vat := vat }
+      }
+      aggregate Deal is tenantOwned {
+        party: Party id
+        employer: Company id?
+        guests: Party id[]
+        contains lines: Line[]
+        entity Line { payer: Party id }
+        create(party: Party id, employer: Company id?) { party := party  employer := employer }
+        operation move(party: Party id) { party := party }
+        operation invite(guest: Party id) { guests += guest }
+        operation bill(payer: Party id) { lines += Line { payer: payer } }
+        operation hint(firm: Company id, exact: Firm id) {
+          emit Hinted { deal: this.id, firm: firm, exact: exact }
+        }
+      }
+      event Hinted is tenantOwned { deal: Deal id  firm: Company id  exact: Firm id }
+      workflow Follow {
+        deal: Deal id
+        firm: Company id?
+        exact: Firm id?
+        create(e: Hinted) by e.deal { firm := e.firm  exact := e.exact }
+      }
+      policy { read Firm requires currentUser.role == clerk }
+      command OpenDeal { party: Party id  employer: Company id? }
+      commandHandler OpenDeal(cmd: OpenDeal): Deal id {
+        let d = Deal.create(party: cmd.party, employer: cmd.employer)
+        return d.id
+      }
+      command HandDeal { party: Party id }
+      commandHandler HandDeal(cmd: HandDeal): Deal id extern;
+    }
+    // Beside `Crm`, on its database.
+    context Desk has handlers {
+      aggregate Ticket is tenantOwned {
+        who: Crm.Party id
+        firm: Crm.Company id?
+        create(who: Crm.Party id, firm: Crm.Company id?) { who := who  firm := firm }
+      }
+      projection Names { name: string  from Crm.Party as p select name = p.name }
+      workflow Case {
+        who: Crm.Party id
+        firm: Crm.Company id?
+        create(who: Crm.Party id, firm: Crm.Company id?) { firm := firm }
+      }
+    }
+    // On another database, so its saves ask `Crm`'s read port.
+    context Vault has handlers {
+      aggregate Slip is tenantOwned {
+        who: Crm.Party id
+        firm: Crm.Company id?
+        create(who: Crm.Party id, firm: Crm.Company id?) { who := who  firm := firm }
+        operation hint(firm: Crm.Company id, exact: Crm.Firm id) {
+          emit SlipHinted { slip: this.id, firm: firm, exact: exact }
+        }
+      }
+      event SlipHinted is tenantOwned { slip: Slip id  firm: Crm.Company id  exact: Crm.Firm id }
+      workflow Watch {
+        slip: Slip id
+        firm: Crm.Company id?
+        exact: Crm.Firm id?
+        create(e: SlipHinted) by e.slip { firm := e.firm  exact := e.exact }
+      }
+      projection FarNames { name: string  from Crm.Party as p select name = p.name }
+      workflow Audit {
+        who: Crm.Party id
+        firm: Crm.Company id?
+        create(who: Crm.Party id, firm: Crm.Company id?) { firm := firm }
+      }
+    }
+  }
+  api CrmApi has routes(of: Core) {
+    route POST "/open-deal" send Crm.OpenDeal
+    route POST "/hand-deal" send Crm.HandDeal
+  }
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource crmState { for: Crm, kind: state, use: pg }
+  storage far { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource vaultState { for: Vault, kind: state, use: far }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Crm, Desk, Vault]
+    resources: [directoryState, crmState, deskState, vaultState]
+    serves: CrmApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+  test e2e "a reference to a base names a row of the caller's tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", size: 2, vat: "t")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let mine = CrmApi.createPerson(name: "Mine", nick: "m")
+    let firm = CrmApi.createFirm(name: "Mine too", size: 1, vat: "f")
+    let d = CrmApi.createDeal(party: mine.id, employer: firm.id)
+    expect(CrmApi.createDeal(party: theirs.id, employer: null)).toThrow(422)
+    expect(CrmApi.createDeal(party: mine.id, employer: theirs.id)).toThrow(422)
+    expect(CrmApi.moveDeal(id: d.id, party: theirs.id)).toThrow(422)
+    expect(CrmApi.inviteDeal(id: d.id, guest: theirs.id)).toThrow(422)
+    expect(CrmApi.billDeal(id: d.id, payer: theirs.id)).toThrow(422)
+    expect(CrmApi.openDeal(party: theirs.id, employer: null)).toThrow(422)
+    expect(CrmApi.handDeal(party: theirs.id)).toThrow(422)
+    CrmApi.moveDeal(id: d.id, party: firm.id)
+    CrmApi.inviteDeal(id: d.id, guest: mine.id)
+    CrmApi.billDeal(id: d.id, payer: firm.id)
+    let o = CrmApi.openDeal(party: firm.id, employer: firm.id)
+    let h = CrmApi.handDeal(party: mine.id)
+    expect(CrmApi.getDealById(id: d.id).party).toBe(firm.id)
+    expect(CrmApi.getDealById(id: d.id).guests.count).toBe(1)
+    expect(CrmApi.getDealById(id: d.id).lines.count).toBe(1)
+    expect(CrmApi.listDeals().total).toBe(3)
+    expect(CrmApi.listParties().total).toBe(2)
+  }
+
+  test e2e "a reference to a base in the middle names a row below it" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Nobody's firm", nick: "n")
+    expect(CrmApi.createDeal(party: p.id, employer: p.id)).toThrow(422)
+  }
+
+  test e2e "a reference to a base of another context, or another database, names a row of the caller's tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", size: 2, vat: "t")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    let firm = CrmApi.createFirm(name: "Ours", size: 1, vat: "f")
+    expect(CrmApi.createTicket(who: theirs.id, firm: null)).toThrow(422)
+    expect(CrmApi.createSlip(who: theirs.id, firm: null)).toThrow(422)
+    expect(CrmApi.startCase(who: theirs.id, firm: null)).toThrow(422)
+    expect(CrmApi.startAudit(who: theirs.id, firm: null)).toThrow(422)
+    expect(CrmApi.createTicket(who: p.id, firm: theirs.id)).toThrow(422)
+    expect(CrmApi.createSlip(who: p.id, firm: theirs.id)).toThrow(422)
+    expect(CrmApi.startCase(who: p.id, firm: theirs.id)).toThrow(422)
+    expect(CrmApi.startAudit(who: p.id, firm: theirs.id)).toThrow(422)
+    expect(CrmApi.createTicket(who: p.id, firm: p.id)).toThrow(422)
+    expect(CrmApi.createSlip(who: p.id, firm: p.id)).toThrow(422)
+    expect(CrmApi.startCase(who: p.id, firm: p.id)).toThrow(422)
+    expect(CrmApi.startAudit(who: p.id, firm: p.id)).toThrow(422)
+    CrmApi.createTicket(who: p.id, firm: firm.id)
+    CrmApi.createSlip(who: p.id, firm: firm.id)
+    CrmApi.startCase(who: p.id, firm: firm.id)
+    CrmApi.startAudit(who: p.id, firm: firm.id)
+    expect(CrmApi.getCaseInstance(id: p.id).firm).toBe(firm.id)
+    expect(CrmApi.getAuditInstance(id: p.id).firm).toBe(firm.id)
+    expect(CrmApi.listCaseInstances().total).toBe(1)
+    expect(CrmApi.listAuditInstances().total).toBe(1)
+    expect(CrmApi.listTickets().total).toBe(1)
+    expect(CrmApi.listSlips().total).toBe(1)
+    expect(CrmApi.listNames().items.where(x => x.name == "Ours").count).toBe(1)
+    expect(CrmApi.listNames().items.where(x => x.name == "Theirs").count).toBe(0)
+    expect(CrmApi.listFarNames().items.where(x => x.name == "Theirs").count).toBe(0)
+  }
+
+  test e2e "a reaction refuses a row of another type or tenant, and lets a missing one through" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let them = CrmApi.createPerson(name: "Them", nick: "t")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    let firm = CrmApi.createFirm(name: "Ours", size: 1, vat: "f")
+    // Each delivery has its own key: one that is refused holds the later ones of its key back.
+    let d = CrmApi.createDeal(party: p.id, employer: null)
+    let d1 = CrmApi.createDeal(party: p.id, employer: null)
+    let d2 = CrmApi.createDeal(party: p.id, employer: null)
+    CrmApi.hintDeal(id: d.id, firm: firm.id, exact: "00000000-0000-4000-8000-000000000001")
+    CrmApi.hintDeal(id: d1.id, firm: them.id, exact: firm.id)
+    CrmApi.hintDeal(id: d2.id, firm: firm.id, exact: p.id)
+    let s = CrmApi.createSlip(who: p.id, firm: null)
+    let s1 = CrmApi.createSlip(who: p.id, firm: null)
+    let s2 = CrmApi.createSlip(who: p.id, firm: null)
+    CrmApi.hintSlip(id: s.id, firm: firm.id, exact: "00000000-0000-4000-8000-000000000001")
+    CrmApi.hintSlip(id: s1.id, firm: p.id, exact: firm.id)
+    CrmApi.hintSlip(id: s2.id, firm: firm.id, exact: them.id)
+    expect(CrmApi.getFollowInstance(id: d.id).firm).toBe(firm.id)
+    expect(CrmApi.listFollowInstances().total).toBe(1)
+    expect(CrmApi.getWatchInstance(id: s.id).firm).toBe(firm.id)
+    expect(CrmApi.listWatchInstances().total).toBe(1)
+  }
+
+  test e2e "another context reads a base where the caller may read each subtype" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    as { id: "tim", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "temp" }
+    expect(CrmApi.listParties()).toThrow(403)
+    expect(CrmApi.listNames().total).toBe(0)
+    expect(CrmApi.listFarNames().total).toBe(0)
+    expect(CrmApi.createTicket(who: p.id, firm: null)).toThrow(422)
+    expect(CrmApi.createSlip(who: p.id, firm: null)).toThrow(422)
+    expect(CrmApi.startCase(who: p.id, firm: null)).toThrow(422)
+    expect(CrmApi.startAudit(who: p.id, firm: null)).toThrow(422)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Party { plural: Parties }
+  term Company { plural: Companies }
+  term Person { plural: Persons }
+  term Firm { plural: Firms }
+  term Deal { plural: Deals }
+  term Ticket { plural: Tickets }
+  term Slip { plural: Slips }
+}
