@@ -147,8 +147,10 @@ export async function formRecordProbe(open, origin) {
   await move.input("contact-phone").fill("");
   expect("a cleared phone is sent", await move.submit(), null);
   await move.input("contact-phone").fill("2");
+  expect("an unread extension is sent", await move.submit(), null);
+  await move.input("contact-ext-unseen-clear").click();
   expect("the move sends", await move.submit(), {
-    body: { contact: { city: "Bern", phone: "2" } },
+    body: { contact: { city: "Bern", phone: "2", ext: null } },
     status: 204,
   });
   await toast("Moved");
@@ -168,27 +170,20 @@ export async function formRecordProbe(open, origin) {
   expect("the file form answers", (await attach.submit())?.status, 204);
   await attach.closed();
 
-  // The response leaves two stored fields out: the required one is asked for, and
-  // the optional one is emptied only by its own button.
+  // The response leaves a stored field out: the form asks for it.
   const stored = async () => {
     const card = await (await page.request.get(`${api}/people/${ann}/card`)).json();
-    return [card.code, card.note];
+    return card.code;
   };
   const annotate = dialog(page, "annotate");
   await annotate.open();
-  expect("fields no read answers are sent", await annotate.submit(), null);
-  expect("the fields no read answers", await annotate.missing(["name", "code", "note"]), [
-    "code",
-    "note",
-  ]);
+  expect("a field no read answers is sent", await annotate.submit(), null);
+  expect("the field no read answers", await annotate.missing(["name", "code"]), ["code"]);
+  expect("what is stored after the refusal", await stored(), "c-1");
   await annotate.input("code").fill("c-2");
-  expect("an unseen note is sent", await annotate.submit(), null);
-  expect("what is stored after two refusals", await stored(), ["c-1", "kept"]);
-  await annotate.input("note-unseen-clear").click();
-  await annotate.input("note-unseen").waitFor({ state: "detached", timeout: 10_000 });
-  expect("the cleared note answers", (await annotate.submit())?.status, 204);
+  expect("the filled field answers", (await annotate.submit())?.status, 204);
   await annotate.closed();
-  expect("what is stored after the clear", await stored(), ["c-2", null]);
+  expect("what is stored after it", await stored(), "c-2");
 
   // The page shows bob, the form writes to ann: it opens on neither's values.
   const bob = await hire("bob");

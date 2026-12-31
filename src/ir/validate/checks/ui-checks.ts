@@ -82,6 +82,7 @@ import {
   checkComponentRecordId,
   checkCreateFormOf,
   checkDestroyFormOf,
+  checkFormValuesSeen,
   checkInstanceEffectRouteId,
   checkOfReadBinds,
   checkOfReadResolves,
@@ -395,6 +396,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveNamedArgValues(page, pageWhere(page), diags);
         checkPrimitiveArgForms(page, pageWhere(page), diags);
         if (onReferencePair) checkPrimitiveNeeds(page, pageWhere(page), diags);
+        if (onReferencePair) checkFormValuesSeen(page, pageWhere(page), sys, diags);
         checkOfReadResolves(
           page,
           pageWhere(page),
@@ -568,6 +570,7 @@ export function validateUiBodies(loom: EnrichedLoomModel, diags: LoomDiagnostic[
         checkPrimitiveArgForms(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkPrimitiveNeeds(comp, `component '${comp.name}'`, diags);
         if (onReferencePair) checkComponentRecordId(comp, sys, diags);
+        if (onReferencePair) checkFormValuesSeen(comp, `component '${comp.name}'`, sys, diags);
         checkSubPrimitivePlacement(comp, `component '${comp.name}'`, diags);
         checkDataGrid(comp.body, comp.state, `component '${comp.name}'`, diags);
         checkChartArgs(

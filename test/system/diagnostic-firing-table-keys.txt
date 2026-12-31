@@ -310,6 +310,7 @@ loom.operation-self-call
 loom.operator-non-bool-operands
 loom.operator-operand-mismatch
 loom.page-form-locals-unsupported
+loom.page-form-value-unseen
 loom.page-gate-not-client-evaluable
 loom.page-missing-body
 loom.page-primitive-extra-children

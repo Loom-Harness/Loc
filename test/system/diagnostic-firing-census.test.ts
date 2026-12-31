@@ -3364,6 +3364,24 @@ system S {
   deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 }
   deployable web { platform: web design: shadcn targets: api ui: WebApp port: 3001 }
 }`,
+  // The page holds no record of the id the form names, so a blank note would empty
+  // the stored one unseen.
+  "loom.page-form-value-unseen": `
+system S {
+  subdomain Sub { context C has handlers {
+    aggregate Item { name: string  note: string?
+      create(name: string) { name := name }
+      operation remark(note: string?) { note := note } }
+  } }
+  api Api has routes(of: Sub)
+  ui WebApp {
+    page A(id: Item id) { route: "/a/:id"  body: Stack { OperationForm { Api.remarkItem(id: id) } } }
+  }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] resources: [st] serves: Api port: 3000 }
+  deployable web { platform: web design: shadcn targets: api ui: WebApp { Api: api } port: 3001 }
+}`,
   "loom.operation-call-placement": orderOps(
     "private operation p(): int { total := 1\n return 2 }\n" +
       "      operation q() when p() > 1 { total := 3 }",

@@ -52,6 +52,8 @@ export const anchors: Readonly<Record<string, string>> = {
   // reference / expression refusals — the chapter's own gate section lists the
   // sibling `loom.page-primitive-*` codes — and the fifth is a porting gap, so
   // it anchors on the per-target table instead.
+  "loom.page-form-value-unseen":
+    "16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform",
   "loom.page-primitive-arg-missing":
     "16-ui-walker-primitives.md#arity-argument-and-placement-gates",
   "loom.page-primitive-arg-invalid":

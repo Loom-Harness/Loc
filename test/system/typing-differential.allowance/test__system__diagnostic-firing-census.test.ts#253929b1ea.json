@@ -1,0 +1,3 @@
+{
+  "test/system/diagnostic-firing-census.test.ts#253929b1ea :: ir-differs": {"n": 1, "why": "an operation named by a form answers nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

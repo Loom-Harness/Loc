@@ -391,6 +391,12 @@ export const messages = {
     `\`${p.name}\`'s \`style:\` takes an OBJECT LITERAL of CSS declarations ` +
     `(\`style: { padding: "1rem" }\`).  Any other expression is dropped during lowering, so ` +
     `the styling silently never reaches the rendered element on any frontend.`,
+  "loom.page-form-value-unseen": (p: { write: string; aggregate: string; fields: string }) =>
+    `The form of \`${p.write}\` asks for ${p.fields}: optional, and stored on '${p.aggregate}'.  The ` +
+    `page does not hold the stored value, so a blank would empty it unseen.  Put the form where ` +
+    `the page reads the record by the same id (\`QueryView { of: …(id: id), data: r => ` +
+    `OperationForm { … } }\`), add the field to what that read answers, give the value in the ` +
+    `call, or take the field out of the command.`,
   "loom.op-form-needs-route-id#component": (p: {
     name: string;
     what: string;

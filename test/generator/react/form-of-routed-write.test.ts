@@ -20,6 +20,12 @@ system S {
         internal secretNote: string = "n"
         due: datetime
         weight: decimal
+        hint: string?
+        secret pin: string?
+        veil: string? mask unless currentUser.desk == "north"
+        operation tag(hint: string?, reason: string?) requires true { hint := hint }
+        operation lock(pin: string?) requires true { pin := pin }
+        operation cover(veil: string?) requires true { veil := veil }
         operation touch(note: string) requires true { code := note }
       }
       aggregate Memo has crud { text: string }
@@ -34,6 +40,24 @@ system S {
         let o = Order.get(cmd.id)
         o.update(code: cmd.code, salary: cmd.salary, due: cmd.due)
       }
+      command Remark { id: Order id, hint: string?, reason: string? }
+      commandHandler Remark(cmd: Remark) requires true {
+        let o = Order.get(cmd.id)
+        o.tag(cmd.hint, cmd.reason)
+        o.touch("x")
+      }
+      command Seal { id: Order id, pin: string? }
+      commandHandler Seal(cmd: Seal) requires true {
+        let o = Order.get(cmd.id)
+        o.lock(cmd.pin)
+        o.touch("x")
+      }
+      response OrderCode { code: string }
+      query GetCode { id: Order id }
+      queryHandler GetCode(q: GetCode): OrderCode requires true {
+        let o = Order.get(q.id)
+        return OrderCode { code: o.code }
+      }
       query Peek { id: Order id }
       queryHandler Peek(q: Peek): int requires true { return 1 }
     }
@@ -42,6 +66,9 @@ system S {
     route POST "/orders/{id}/adjust" send C.Adjust
     route POST "/orders/{id}/correct" send C.Correct
     route GET "/orders/{id}/peek" send C.Peek
+    route GET "/orders/{id}/code" send C.GetCode
+    route POST "/orders/{id}/remark" send C.Remark
+    route POST "/orders/{id}/seal" send C.Seal
   }
   ui W ${o.framework ? `{ framework: ${o.framework}` : "{"}
     page P(id: Order id, other: Order id) { route: "/o/:id/:other"  body: ${
@@ -119,6 +146,35 @@ describe("a value a form is given", () => {
     expect(await codes({ form: 'OperationForm { A.touchOrder(note: "x") }' })).toEqual([
       "loom.api-call-argument",
     ]);
+  });
+});
+
+describe("an optional field whose stored value the page does not hold", () => {
+  const view = (read: string, form: string) =>
+    `QueryView { of: ${read}, single: true, data: r => OperationForm { ${form} } }`;
+  const order = "A.getOrderById(id: id)";
+  it.each([
+    ["no record is read", "OperationForm { A.remark(id: id) }"],
+    ["an operation, no record is read", "OperationForm { A.tagOrder(id: id) }"],
+    ["another record is read", view("A.getOrderById(id: other)", "A.remark(id: id)")],
+    ["the read leaves it out", view("A.getCode(id: id)", "A.remark(id: id)")],
+    ["it is secret", view(order, "A.seal(id: id)")],
+    ["an operation, it is secret", view(order, "A.lockOrder(id: id)")],
+    ["it is secret, off the record", view(order, "r.lock")],
+    ["it is masked and not read", "OperationForm { A.coverOrder(id: id) }"],
+  ])("is refused: %s", async (_, page) => {
+    expect(await codes({ page })).toEqual(["loom.page-form-value-unseen"]);
+  });
+
+  it.each([
+    ["the record is read", view(order, "A.remark(id: id)")],
+    ["the record names itself", view(order, "A.remark(id: r.id)")],
+    ["the value is given", 'OperationForm { A.remark(id: id, hint: "x") }'],
+    ["it is masked and read", view(order, "A.coverOrder(id: id)")],
+    ["an update leaves it out", view(order, "A.updateOrder(id: id)")],
+    ["an update, no record is read", "OperationForm { A.updateOrder(id: id) }"],
+  ])("is taken: %s", async (_, page) => {
+    expect(await codes({ page })).toEqual([]);
   });
 });
 

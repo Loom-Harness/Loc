@@ -24,6 +24,7 @@ import {
 } from "../../../util/walker-primitive-names.js";
 import { emitsRestDestroy } from "../../enrich/wire-projection.js";
 import { createRequestRecord } from "../../plan/create-request.js";
+import { unseenFormFields } from "../../plan/form-unseen.js";
 import { formWriteOf, takesPageId } from "../../plan/form-write.js";
 import { internalActionOf } from "../../plan/internal-command.js";
 import type {
@@ -372,6 +373,27 @@ export function checkOpFormRouteId(
       });
     });
   }
+}
+
+/** Reject a form that would empty an optional stored field the page does not hold. */
+export function checkFormValuesSeen(
+  host: PageIR | ComponentIR,
+  where: string,
+  sys: Pick<SystemIR, "subdomains" | "apis">,
+  diags: LoomDiagnostic[],
+): void {
+  for (const f of unseenFormFields(sys, host.body))
+    diags.push({
+      severity: "error",
+      code: "loom.page-form-value-unseen",
+      message: diagMessage("loom.page-form-value-unseen", {
+        write: f.write,
+        aggregate: f.aggregate,
+        fields: f.fields.map((n) => `'${n}'`).join(", "),
+      }),
+      source: where,
+      origin: host.origin,
+    });
 }
 
 /** Reject a component body that reads the page's route `id`, itself or through a

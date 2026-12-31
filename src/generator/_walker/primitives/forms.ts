@@ -530,6 +530,9 @@ function emitFormOfOperationByName(
     home,
     fields: op.formParams,
     idExpr: routeIdExpr(ctx),
+    ...(isReferencePair(ctx)
+      ? { record: recordOfWrite(ctx, [{ aggregate: aggName, id: { kind: "id" } }]) }
+      : {}),
     autoGate: true,
   });
 }
@@ -741,7 +744,7 @@ function pushOperationForm(
     testidNamespace,
     seedRecordVar,
     (name) => (agg ? paramLabelOwner(agg, name) : undefined),
-    t.seeded || record !== undefined
+    t.seeded || record !== undefined || isReferencePair(ctx)
       ? formSeedTs(
           spec,
           home,
