@@ -1,7 +1,8 @@
 // `platform/auth/callers.ts` (`auth-callers.ts`): who a body runs for, as a value.
 // A request's half runs in every booted app; the rest no generated entry calls yet, so
 // it is compiled here for each shape of model and run against the kit, with lookups that
-// write down which caller they were asked as.
+// write down which caller they were asked as, and beside the ambient functions that a
+// generated entry calls.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
