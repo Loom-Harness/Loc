@@ -33,18 +33,13 @@ import type { TextEdit } from "vscode-languageserver";
 import type { MacroDefinition, OriginToken } from "../../macros/api/define.js";
 import { _withOrigin, cloneTypeRef } from "../../macros/api/factories.js";
 import { area } from "../../macros/api/ui-factories.js";
-import {
-  asBefore,
-  completeTenantField,
-  macroFacts,
-  resolveMacroArgs,
-  unfoldTargets,
-} from "../../macros/expander.js";
+import { asBefore, macroFacts, resolveMacroArgs, unfoldTargets } from "../../macros/expander.js";
 import { builtinCapabilities } from "../../macros/prelude.js";
 import { lookupMacro } from "../../macros/registry.js";
+import { NAME_BOUND_CAPABILITIES } from "../../util/name-bound-capabilities.js";
 import { inLanguageOf } from "../../util/naming.js";
+import { observesReads } from "../../util/observe-ambient.js";
 import { PRINCIPAL_REF_MARK } from "../../util/principal.js";
-import { projectSystemMembers } from "../composed-roots.js";
 import { renderHeader, wordedCalls } from "../decl-header.js";
 import {
   type Aggregate,
@@ -57,6 +52,7 @@ import {
   isAppliedCapability,
   isBoundedContext,
   isCapability,
+  isObserveDecl,
   isRepository,
   isTypeAtom,
   isTypeRef,
@@ -68,7 +64,6 @@ import {
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
 import { atColumn, joinDecls, printStructural } from "../print/index.js";
-import { tenancyAt, tenancyDecls } from "../tenancy-scope.js";
 
 /** A declaration whose macros unfold. */
 type MacroHost = Aggregate | Ui | BoundedContext;
@@ -86,17 +81,30 @@ export interface UnfoldResult {
   edits: TextEdit[];
 }
 
+/** A call that unfold leaves alone, because the written text would mean something
+ *  else, and why. */
+export interface UnfoldRefusal {
+  title: string;
+  refused: string;
+}
+
 /** Unfold a single MacroCall, returning the workspace edits that
  * realize the expansion.  Returns undefined if the macro can't be
  * unfolded (unknown name, target-kind mismatch, throwing expand,
  * etc.) — the caller should fall back to no action rather than
  * surfacing a broken refactor. */
-export function unfoldMacro(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+export function unfoldMacro(
+  document: LangiumDocument,
+  call: MacroCall,
+): UnfoldResult | UnfoldRefusal | undefined {
   // The macro runs again here, so it names things in the project's dictionary.
   return inLanguageOf(projectLanguage(call), () => unfoldMacroIn(document, call));
 }
 
-function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult | undefined {
+function unfoldMacroIn(
+  document: LangiumDocument,
+  call: MacroCall,
+): UnfoldResult | UnfoldRefusal | undefined {
   const host = findCallHost(call);
   if (!host) return undefined;
   const hostKind = hostKindOf(host);
@@ -108,8 +116,11 @@ function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult
   // collision, capability is the fallback).
   if (!macro) return unfoldCapability(document, call, host, hostKind);
   if (macro.target !== hostKind) return undefined;
-  // `multitenancy(Org)` names its tenancy, which `is tenantOwned` has no word for.
-  if (call.registry) return undefined;
+  if (call.registry)
+    return {
+      title: `Unfold macro '${call.name}'`,
+      refused: `'${call.name}(${call.registry})' names its tenancy, and the 'is tenantOwned' it writes cannot.`,
+    };
 
   const model = document.parseResult?.value as Model | undefined;
   const args = bindArgsForUnfold(document, macro, call);
@@ -271,9 +282,9 @@ function unfoldMacroIn(document: LangiumDocument, call: MacroCall): UnfoldResult
  * diagnostic on the unfolded source.
  *
  * A capability is not a one-shot macro: the aggregate keeps its NAME as a tag,
- * and a read's `ignoring <cap>` clause is keyed on it.  Unfolding drops the tag,
- * so a document that names the capability in an `ignoring` clause is refused —
- * the unfolded source would fail `loom.filter-bypass-unknown-capability`.
+ * which unfolding drops.  So one the compiler asks for by name
+ * (`NAME_BOUND_CAPABILITIES`) is refused, and so is one an `ignoring <cap>` clause
+ * of the document names (`loom.filter-bypass-unknown-capability`).
  * (an `is <cap>` application re-applies the capability, so it cannot stand in
  * for the tag.) */
 function unfoldCapability(
@@ -281,11 +292,22 @@ function unfoldCapability(
   call: MacroCall,
   host: MacroHost,
   hostKind: "aggregate" | "ui" | "context",
-): UnfoldResult | undefined {
+): UnfoldResult | UnfoldRefusal | undefined {
   if (hostKind === "ui") return undefined;
   const cap = resolveCapabilityForUnfold(document, call.name);
   if (!cap) return undefined;
-  if (capabilityNameIsReferenced(document, call.name)) return undefined;
+  const title = `Unfold capability '${call.name}'`;
+  const known = NAME_BOUND_CAPABILITIES[call.name];
+  if (known !== undefined)
+    return {
+      title,
+      refused: `Loom knows ${known} by the name '${call.name}'. Its members written out would not say it.`,
+    };
+  if (capabilityNameIsReferenced(document, call.name))
+    return {
+      title,
+      refused: `An 'ignoring ${call.name}' in this file names the capability, and would name nothing without it.`,
+    };
   const members = [...(cap.members ?? [])];
   if (members.length === 0) return undefined;
   const targets: Aggregate[] =
@@ -293,32 +315,36 @@ function unfoldCapability(
       ? [host as Aggregate]
       : ((host as BoundedContext).members ?? []).filter(isAggregate);
   if (targets.length === 0) return undefined;
-  // `tenantOwned`'s field takes its type from the host's tenancy, as the expander
-  // writes it; the capability itself is declared with none in sight.
-  const tenancies = tenancyDecls(projectSystemMembers(host));
+  // A context keeps an observer of its reads for itself, once, as the expander does.
+  const onContext = (m: AstNode): boolean =>
+    hostKind === "context" && isObserveDecl(m) && observesReads(m.events);
   const model = document.parseResult?.value as Model | undefined;
   const userIdType = model ? macroFacts(host, model).userIdType : undefined;
-  const membersFor = (target: Aggregate) => {
-    const own = members.map((m) =>
+  const written = (of: readonly AstNode[]) => {
+    const own = of.map((m) =>
       AstUtils.copyAstNode(m, (_node, _property, _refNode, $refText) => ({
         $refText,
         ref: undefined,
       })),
     );
     spellPrincipalId(own, userIdType);
-    if (cap.name === "tenantOwned")
-      for (const m of own) completeTenantField(m, target, tenancyAt(target, tenancies));
     return own;
   };
   const edits: TextEdit[] = [];
-  for (const target of targets) {
-    const insertEdit = buildInsertEdit(document, target, membersFor(target));
+  const insert = (target: object, of: readonly AstNode[]): void => {
+    const insertEdit = of.length > 0 && buildInsertEdit(document, target, written(of));
     if (insertEdit) edits.push(insertEdit);
-  }
+  };
+  insert(host, members.filter(onContext));
+  for (const target of targets)
+    insert(
+      target,
+      members.filter((m) => !onContext(m)),
+    );
   if (edits.length === 0) return undefined;
   const clauseEdit = buildHeaderEdit(document, host, call, []);
   if (clauseEdit) edits.push(clauseEdit);
-  return { title: `Unfold capability '${call.name}'`, edits };
+  return { title, edits };
 }
 
 /** Writes the principal's own id type (`user { id: string }`) where a capability says

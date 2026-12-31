@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import type { CodeAction, Position, TextEdit } from "vscode-languageserver";
 import { createDddServices } from "../../src/language/ddd-module.js";
 import type { Model } from "../../src/language/generated/ast.js";
+import { NAME_BOUND_CAPABILITIES } from "../../src/util/name-bound-capabilities.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { toLoomModel } from "../_helpers/ir.js";
 import { parseString } from "../_helpers/parse.js";
@@ -72,16 +73,15 @@ async function unfold(
   if (!action) {
     throw new Error(`no unfold action; got: ${actions.map((a) => a.title).join(", ")}`);
   }
+  if (action.disabled) throw new Error(`unfold refused: ${action.disabled.reason}`);
   const edits = action.edit?.changes?.[document.textDocument.uri] ?? [];
   return applyEdits(source, edits);
 }
 
 describe("unfold code action", () => {
-  // NOTE: `softDeletable`/`auditable`/`tenantOwned` are built-in capabilities
-  // (not macros).  A `with <cap>` clause unfolds through the capability path
-  // (`Unfold capability '<name>'` — see the dedicated describe below), which
-  // splices the capability's member source; `softDelete` (the operations) is
-  // still a macro and unfolds as `Unfold macro`.  Clause order is
+  // NOTE: `softDeletable` is a capability, which unfolds (or refuses to) as
+  // `Unfold capability '<name>'`; `softDelete` (the operations) is a macro and
+  // unfolds as `Unfold macro`.  Clause order is
   // `softDelete, softDeletable` so the marker search lands on the standalone
   // `softDelete` and not the `softDelete` inside `softDeletable`.
 
@@ -231,60 +231,50 @@ language Domain { term Order { plural: Orders } }
     expect(result).toMatch(/is softDeletable/);
   });
 
-  it("unfolds `is tenantOwned` into the tenant field + stamp + filter source", async () => {
-    // Capability unfold (the anti-magic story): `is tenantOwned`
-    // materializes exactly what it attaches.
+  // The name stays behind on the aggregate, and something asks for it: the written
+  // members alone would leave tenant data shared.
+  it.each(
+    Object.keys(NAME_BOUND_CAPABILITIES).filter((c) => c !== "tenantRegistry"),
+  )("refuses `is %s`, which Loom knows by name, and says so", async (name) => {
     const source = `
-system D {
-  roles { manager }
-  user { id: guid  tenantId: Org id }
-  subdomain M {
-    tenancy using Org
-    context Sales {
-      aggregate Invoice is tenantOwned, optimisticallyConcurrent {
-        number: string
-      }
-      aggregate Org is optimisticallyConcurrent { name: string }
-    }
-  }
+context Sales {
+  aggregate Order is ${name} { subject: string }
 }
-
-language Domain { term Invoice { plural: Invoices } term Org { plural: Orgs } }
 `;
-    const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
-    // The clause is gone; the members materialized as source:
-    expect(unfolded).not.toMatch(/is tenantOwned/);
-    expect(unfolded).toMatch(/internal tenant: Org id unchecked/);
-    expect(unfolded).toMatch(/stamp onCreate \{/);
-    expect(unfolded).toMatch(/tenant := currentTenant/);
-    // Absence: rows carry `tenant` only.
-    expect(unfolded).not.toMatch(/dataKey/);
-    expect(unfolded).toMatch(/filter this\.tenant == currentTenant/);
-    // And the unfolded source re-parses cleanly:
-    const reparse = await validate(unfolded);
-    expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
+    await expect(unfold(source, name, "Unfold capability")).rejects.toThrow(
+      `by the name '${name}'`,
+    );
+  });
+
+  it("writes a context's own observer once, beside its aggregates", async () => {
+    const source = `
+context Sales is readAudited {
+  aggregate Order { subject: string }
+  aggregate Bill { subject: string }
+}
+`;
+    const unfolded = await unfold(source, "readAudited", "Unfold capability");
+    expect(unfolded).not.toContain("is readAudited");
+    expect(unfolded).toMatch(/^ {2}observe /m);
+    expect(unfolded).not.toMatch(/^ {4,}observe /m);
   });
 
   it("unfolds a capability carrying save-time preconditions into re-parsing source", async () => {
     const source = `
-capability optimisticallyConcurrent {
+capability lockGuarded {
   token lockVersion: int = 1
   stamp onUpdate { lockVersion := lockVersion + 1 }
   precondition onUpdate persisted.lockVersion == lockVersion else ConcurrencyConflict
   precondition onDelete persisted.lockVersion == lockVersion
 }
 context Sales {
-  aggregate Order is optimisticallyConcurrent {
+  aggregate Order is lockGuarded {
     subject: string
   }
 }
 `;
-    const unfolded = await unfold(
-      source,
-      "optimisticallyConcurrent {\n    subject",
-      "Unfold capability",
-    );
-    expect(unfolded).not.toMatch(/with optimisticallyConcurrent/);
+    const unfolded = await unfold(source, "lockGuarded {\n    subject", "Unfold capability");
+    expect(unfolded).not.toMatch(/is lockGuarded/);
     expect(unfolded).toMatch(
       /precondition onUpdate persisted\.lockVersion == lockVersion else ConcurrencyConflict/,
     );
@@ -293,68 +283,55 @@ context Sales {
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("unfolds `is softDeletable` (capability path) and keeps sibling macro calls", async () => {
+  it("unfolds a capability of the model's own and keeps the header's macros", async () => {
     const source = `
 context Sales {
-  aggregate Order is softDeletable has softDelete {
+  aggregate Order is archivable has crud {
     subject: string
   }
+}
+capability archivable {
+  archived: bool = false
+  filter not this.archived
 }
 
 language Domain { term Order { plural: Orders } }
 `;
-    const unfolded = await unfold(source, "softDeletable", "Unfold capability");
-    expect(unfolded).toMatch(/has softDelete \{/);
-    expect(unfolded).not.toMatch(/softDeletable/);
-    expect(unfolded).toMatch(/internal isDeleted: bool/);
-    expect(unfolded).toMatch(/filter not this\.isDeleted/);
+    const unfolded = await unfold(source, "archivable", "Unfold capability");
+    expect(unfolded).toMatch(/aggregate Order has crud \{/);
+    expect(unfolded.match(/filter not this\.archived/g)).toHaveLength(2);
     const reparse = await validate(unfolded);
     expect(reparse.diagnostics.filter((d) => d.severity === 1)).toEqual([]);
   });
 
-  it("refuses to unfold a capability that an `ignoring` clause names (the tag would be lost)", async () => {
+  it("refuses a capability that an `ignoring` clause names (the tag would be lost)", async () => {
     const source = `
 context Sales {
-  aggregate Order is softDeletable {
+  aggregate Order is archivable {
     subject: string
   }
   criterion OrdersBySubject(s: string) of Order = this.subject == s
   workflow Sweep {
     create(s: string) {
-      let xs = Order.all(OrdersBySubject(s)) ignoring softDeletable
+      let xs = Order.all(OrdersBySubject(s)) ignoring archivable
       for o in xs { }
     }
   }
 }
+capability archivable {
+  archived: bool = false
+  filter not this.archived
+}
 
 language Domain { term Order { plural: Orders } term Sweep { plural: Sweeps } }
 `;
-    await expect(unfold(source, "softDeletable", "Unfold capability")).rejects.toThrow(
-      /no unfold action/,
+    await expect(unfold(source, "archivable", "Unfold capability")).rejects.toThrow(
+      "unfold refused: An 'ignoring archivable' in this file",
     );
-    // The same capability with no `ignoring` reference still unfolds.
-    const plain = source.replace(" ignoring softDeletable", "");
-    await expect(unfold(plain, "softDeletable", "Unfold capability")).resolves.toMatch(
-      /filter not this\.isDeleted/,
+    const plain = source.replace(" ignoring archivable", "");
+    await expect(unfold(plain, "archivable", "Unfold capability")).resolves.not.toContain(
+      "is archivable",
     );
-  });
-
-  it("a user-declared capability wins over the built-in in capability unfold", async () => {
-    // The declaration sits AFTER the usage so the marker search lands on the
-    // `with` clause's MacroCall (positionOf finds the first occurrence).
-    const source = `
-context Sales {
-  aggregate Order is tenantOwned {
-    subject: string
-  }
-}
-capability tenantOwned { archived: bool }
-
-language Domain { term Order { plural: Orders } }
-`;
-    const unfolded = await unfold(source, "tenantOwned", "Unfold capability");
-    expect(unfolded).toMatch(/archived: bool/);
-    expect(unfolded).not.toMatch(/tenantId/);
   });
 
   it("unfolds `pagedHandler(of: <retrieval>, requires: <Policy>)` into the gated handler", async () => {

@@ -1435,7 +1435,7 @@ function resolveSelfTypes(root: AstNode, hostName: string, buildRef: BuildRef): 
  *  project with no tenancy keeps it and is refused
  *  (`loom.tenant-owned-without-tenancy`).  A membership is read by its own user in
  *  every tenant they belong to, so each row names its tenant on the wire. */
-export function completeTenantField(
+function completeTenantField(
   member: AstNode,
   host: Aggregate,
   tenancy: TenancyDecl | undefined,

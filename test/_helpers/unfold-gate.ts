@@ -21,7 +21,9 @@ import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { isMacroCall } from "../../src/language/generated/ast.js";
 import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
 import { withSharedDocument } from "../../src/language/shared-services.js";
+import { builtinCapabilities } from "../../src/macros/prelude.js";
 import { shippedMacros } from "../../src/macros/stdlib/index.js";
+import { NAME_BOUND_CAPABILITIES } from "../../src/util/name-bound-capabilities.js";
 import { dddSourceOf, trackedDddFiles } from "./ddd-corpus.js";
 import { generateSystemFiles } from "./generate.js";
 
@@ -42,8 +44,13 @@ const HOST_KIND: Readonly<Record<string, string>> = {
   BoundedContext: "context",
   Ui: "ui",
 };
-/** `<macro> on <host kind>` of every macro Loom ships. */
-const MACROS: ReadonlySet<string> = new Set(shippedMacros().map((m) => `${m.name} on ${m.target}`));
+/** The capabilities unfold writes out: the built-in ones no code knows by name. */
+const CAPABILITIES = [...builtinCapabilities().keys()].filter((c) => !NAME_BOUND_CAPABILITIES[c]);
+/** `<macro> on <host kind>` of every macro Loom ships, and of those capabilities. */
+const MACROS: ReadonlySet<string> = new Set([
+  ...shippedMacros().map((m) => `${m.name} on ${m.target}`),
+  ...CAPABILITIES.flatMap((c) => [`${c} on aggregate`, `${c} on context`]),
+]);
 
 /** Diagnostics that come or go with the text itself. */
 const EXPECTED: Readonly<Record<string, string>> = {
@@ -99,7 +106,8 @@ const unfolds = (source: string): Promise<{ macro: string; at: string; text?: st
         return {
           macro: call.name,
           at: `${call.name} on ${host.$type} ${host.name}`,
-          ...(result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
+          ...(result &&
+            "edits" in result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
         };
       }),
     { register: true },
@@ -184,9 +192,11 @@ function shapesOf(source: string): Set<string> {
   const out = new Set<string>();
   const beside = Object.keys(SURROUNDINGS).filter((k) => SURROUNDINGS[k]!.test(text));
   for (const [, host, header] of text.matchAll(
-    /\b(context|aggregate|ui) \w+([^{;]*?\bhas\b[^{]*)\{/g,
+    /\b(context|aggregate|ui) \w+([^{;]*?\b(?:is|has)\b[^{]*)\{/g,
   )) {
-    const macros = [...header!.slice(header!.search(/\bhas\b/) + 3).matchAll(/(\w+)(\([^)]*\))?/g)]
+    const macros = [
+      ...header!.slice(header!.search(/\b(?:is|has)\b/) + 2).matchAll(/(\w+)(\([^)]*\))?/g),
+    ]
       .filter(([, name]) => MACROS.has(`${name} on ${host}`))
       .map(([, name, args]) => ({
         name: name!,
@@ -263,8 +273,8 @@ export function unfoldGate(k: number, n: number): void {
   describe("unfold changes no meaning", () => {
     it("reaches every macro unfold offers", () => {
       const covered = new Set(cover.flatMap((m) => [...m.shapes].map(macroOf)));
-      const offered = shippedMacros().filter((m) => !NOT_OFFERED[m.name]);
-      expect(offered.map((m) => m.name).filter((name) => !covered.has(name))).toEqual([]);
+      const offered = [...shippedMacros().map((m) => m.name), ...CAPABILITIES];
+      expect(offered.filter((name) => !NOT_OFFERED[name] && !covered.has(name))).toEqual([]);
       for (const m of shippedMacros())
         if (NOT_OFFERED[m.name] === "api") expect(m.target, m.name).toBe("api");
     });
