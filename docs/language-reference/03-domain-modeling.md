@@ -914,6 +914,9 @@ The word and the rule go together:
 - A `stamped` field that no rule sets at creation is `loom.stamped-without-stamp`; one stamped
   `onUpdate` only may be optional instead. The first value is not computed from the field itself: a
   counter is `stamp onCreate { edits := 0 }  stamp onUpdate { edits := edits + 1 }`.
+- A `protected` field stands on an aggregate, a part of one or a capability
+  (`loom.protected-field-place`). A value object or a command is built whole, also by a client.
+- A seed row names neither (`loom.seed-server-field`); a `raw` row may.
 - A `stamped` field takes no default (`loom.stamped-field-default`), and stands on an aggregate or a
   capability only (`loom.stamped-field-place`). On an event-sourced aggregate `apply` sets every
   field.

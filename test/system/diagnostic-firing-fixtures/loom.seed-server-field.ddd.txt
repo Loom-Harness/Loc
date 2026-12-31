@@ -1,0 +1,4 @@
+system P { subdomain D { context C {
+    aggregate A { name: string  protected status: string = "new" }
+    seed default { A { name: "a", status: "done" } }
+  } } }
