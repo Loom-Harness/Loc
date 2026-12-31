@@ -964,7 +964,16 @@ export function scaffoldDetailsParts(
   const lowerAgg = humanAgg.toLowerCase();
   const cellVar = "data";
 
-  const { card, related } = buildDataCardParts(agg, cellVar);
+  const shown = shownEntries(agg, () => nameRefExpr(cellVar));
+  const card = callExpr("Card", [
+    {
+      value: callExpr(
+        "Stack",
+        shown.filter((e) => e.place === "fields").map(({ value }) => ({ value })),
+      ),
+    },
+  ]);
+  const related = shown.filter((e) => e.place === "cards").map((e) => e.value);
   // Operation modals render INSIDE the `data` lambda (below the record card, only
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
@@ -1057,40 +1066,46 @@ export function scaffoldDetailsParts(
   ];
 }
 
-/** The Detail page's field card + related-entity cards.  Each scalar field is a
- *  `KeyValueRow`; value-object fields flatten into labelled leaf rows
- *  (`valueObjectRows`); each containment becomes a `Card` — a `Table` for a
- *  collection, a labelled `KeyValueRow` stack for a single part.  AST twin of
- *  `buildDataCardParts`. */
-function buildDataCardParts(
-  agg: Aggregate,
-  cellVar: string,
-): { card: Expression; related: Expression[] } {
+/** One thing a Detail page shows of a record. */
+interface ShownEntry {
+  /** The field, derived value or containment it shows. */
+  readonly field: string;
+  /** A line of the record's own card, or a card below it. */
+  readonly place: "fields" | "cards";
+  readonly value: Expression;
+}
+
+/** Everything a Detail page shows of an `agg` record, each member in the one
+ *  place it has there: a value as a `KeyValueRow` (a value object as one per leaf,
+ *  a string list as one), and a part or any other list as a `Card`.  Fields first,
+ *  then derived values, then what the record contains.  The record is what
+ *  `record` reads. */
+function shownEntries(agg: Aggregate, record: () => Expression): ShownEntry[] {
   const slug = routeSegmentFor(agg.name);
-  const rows: Array<{ name?: string; value: Expression }> = [];
-  const collectionCards: Expression[] = [];
+  const out: ShownEntry[] = [];
+  const row = (field: string, value: Expression) => out.push({ field, place: "fields", value });
+  const card = (field: string, value: Expression) => out.push({ field, place: "cards", value });
   for (const f of userFacingProperties(agg)) {
+    const name = String(f.name);
     // A field typed on an entity part (`lines: QuoteLine[]`) is a part on the
     // wire, as `contains lines: QuoteLine[]` is, and shows as the same card.
     const part = entityPartTarget(f.type);
     if (part) {
       const { array, optional } = f.type;
-      const held = { name: String(f.name), collection: !!array, optional: !!optional };
-      collectionCards.push(relatedCard(agg.name, held, part, cellVar, slug));
+      const held = { name, collection: !!array, optional: !!optional };
+      card(name, relatedCard(agg.name, held, part, record, slug));
       continue;
     }
     if (f.type.array) {
-      const shown = collectionDetail(agg.name, f, cellVar, slug);
-      if (shown?.row) rows.push({ value: shown.row });
-      if (shown?.card) collectionCards.push(shown.card);
+      const shown = collectionDetail(agg.name, f, record, slug);
+      if (shown?.row) row(name, shown.row);
+      if (shown?.card) card(name, shown.card);
       continue;
     }
-    const name = String(f.name);
     const vo = valueObjectTarget(f.type);
     if (vo) {
-      rows.push(
-        ...valueObjectRows(() => memberAccess(nameRefExpr(cellVar), name), humanize(name), vo),
-      );
+      for (const leaf of valueObjectRows(() => memberAccess(record(), name), humanize(name), vo))
+        row(name, leaf.value);
       continue;
     }
     const kind = kindForType(f.type, true)!; // non-array, VO handled above ⇒ always a cell
@@ -1100,8 +1115,8 @@ function buildDataCardParts(
     // The cell's own type is still the carried one, so the typed formatting
     // (money / datetime / …) applies to the value, as before.
     const cellAccess = f.provenanced
-      ? () => memberAccess(memberAccess(nameRefExpr(cellVar), name), PROVENANCE_VALUE_FIELD)
-      : () => memberAccess(nameRefExpr(cellVar), name);
+      ? () => memberAccess(memberAccess(record(), name), PROVENANCE_VALUE_FIELD)
+      : () => memberAccess(record(), name);
     const cell = typedCell(cellAccess, kind);
     // A `provenanced` field pairs its value with a "?" disclosure over the
     // value's lineage: `Group(value, ProvenanceInfo)` so the figure and its
@@ -1113,20 +1128,21 @@ function buildDataCardParts(
           { value: cell },
           {
             value: callExpr("ProvenanceInfo", [
-              { name: "of", value: nameRefExpr(cellVar) },
+              { name: "of", value: record() },
               { name: "field", value: stringLit(name) },
               { name: "testid", value: stringLit(`${slug}-detail-${name}-prov`) },
             ]),
           },
         ])
       : cell;
-    rows.push({
-      value: callExpr("KeyValueRow", [
+    row(
+      name,
+      callExpr("KeyValueRow", [
         { value: labelOf(agg.name, name) },
         { value: valueCell },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
-    });
+    );
   }
 
   // Derived values ride the read wire shape after the declared fields
@@ -1138,24 +1154,24 @@ function buildDataCardParts(
     const kind = columnKindForType(d.type);
     if (!kind) continue;
     const name = String(d.name);
-    rows.push({
-      value: callExpr("KeyValueRow", [
+    row(
+      name,
+      callExpr("KeyValueRow", [
         { value: labelOf(agg.name, name) },
-        { value: typedCell(() => memberAccess(nameRefExpr(cellVar), name), kind) },
+        { value: typedCell(() => memberAccess(record(), name), kind) },
         { name: "testid", value: stringLit(`${slug}-detail-${name}`) },
       ]),
-    });
+    );
   }
 
-  const related: Expression[] = [...collectionCards];
   for (const c of agg.members.filter((m): m is Containment => m.$type === "Containment")) {
     const part = c.partType.ref;
     if (!part) continue;
     const held = { name: c.name, collection: !!c.collection, optional: !!c.optional };
-    related.push(relatedCard(agg.name, held, part, cellVar, slug));
+    card(c.name, relatedCard(agg.name, held, part, record, slug));
   }
 
-  return { card: callExpr("Card", [{ value: callExpr("Stack", rows) }]), related };
+  return out;
 }
 
 /** How the Detail page shows an array field.  String items read as one joined
@@ -1167,11 +1183,11 @@ function buildDataCardParts(
 function collectionDetail(
   aggName: string,
   f: Property,
-  cellVar: string,
+  record: () => Expression,
   slug: string,
 ): { row?: Expression; card?: Expression } | undefined {
   const name = String(f.name);
-  const items = (): Expression => memberAccess(nameRefExpr(cellVar), name);
+  const items = (): Expression => memberAccess(record(), name);
   const element = { ...f.type, array: false } as TypeRef;
   const vo = valueObjectTarget(element);
   const kind = vo ? null : kindForType(element, false);
@@ -1287,7 +1303,7 @@ function relatedCard(
   aggName: string,
   c: { name: string; collection: boolean; optional: boolean },
   part: EntityPart,
-  cellVar: string,
+  record: () => Expression,
   slug: string,
 ): Expression {
   const heading = callExpr("Heading", [
@@ -1295,7 +1311,7 @@ function relatedCard(
     { name: "level", value: intLit(4) },
   ]);
   const testid = { name: "testid", value: stringLit(`${slug}-detail-${snake(c.name)}`) };
-  const read = (): Expression => memberAccess(nameRefExpr(cellVar), c.name);
+  const read = (): Expression => memberAccess(record(), c.name);
   const columns = partColumns(part);
   const shown = c.collection ? tableOf(columns, read(), true) : linesOf(columns, read);
   return callExpr("Card", [
