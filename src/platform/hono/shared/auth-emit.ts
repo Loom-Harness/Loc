@@ -5,7 +5,6 @@ import {
   claimShapes,
   UUID_PATTERN,
 } from "../../../generator/_auth/claim-decode.js";
-import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { kitFile } from "../../../generator/_kit/kit.js";
 import { numericEncode } from "../../../generator/_numeric/target.js";
@@ -1477,8 +1476,6 @@ export function callersPlan(
     causeMembers: ([PRINCIPAL_ROLE, "permissions"] as const).filter(named),
   };
 }
-
-const _copyFn = (name: string): string => ref(tsNamed(authModule("principal-copy"), name));
 
 /** The EMPTY value of one claim on the system principal: the zero of its
  *  type, never a value a gate would read as a grant. */

@@ -14,11 +14,7 @@ import {
 } from "../../../../generator/_workflow/stmt-target.js";
 import { historyReaderRef } from "../../../../generator/typescript/emit/history-query.js";
 import { RECORD_OVERRIDE } from "../../../../generator/typescript/emit/history-store.js";
-import {
-  authModule,
-  historyStoreModule,
-  NODE_MODULES,
-} from "../../../../generator/typescript/layout.js";
+import { historyStoreModule, NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { readHeld } from "../../../../generator/typescript/read-record.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";

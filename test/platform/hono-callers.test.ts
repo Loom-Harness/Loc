@@ -1,15 +1,12 @@
 // `platform/auth/callers.ts` (`auth-callers.ts`): who a body runs for, as a value.
-// A request's half runs in every booted app; the rest no generated entry calls yet, so
-// it is compiled here for each shape of model and run against the kit, with lookups that
-// write down which caller they were asked as.
+// It is compiled here for each shape of model and run against the kit, with lookups that
+// write down which caller they were asked as; the corpus runs it over real rows.
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import ts from "typescript";
 import { afterAll, describe, expect, it } from "vitest";
 import { TsOutputMap } from "../../src/generator/typescript/ts-output.js";
-import { systemHasCrossOrgEmits } from "../../src/ir/plan/cross-org-emit.js";
-import { servicePrincipals, usesWithUser } from "../../src/ir/plan/service-principals.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
 import { emitWorkFiles } from "../../src/platform/hono/shared/ambient-work.js";
 import { emitAuthFiles } from "../../src/platform/hono/shared/auth-emit.js";
@@ -60,9 +57,6 @@ async function project(fixture: string, hosted?: string[]): Promise<Map<string, 
     signIn: true,
     several: false,
     reacts: true,
-    crossTenant: systemHasCrossOrgEmits(seen),
-    principals: usesWithUser(seen) || servicePrincipals(seen).length > 0,
-    sentFromMember: "sentFrom",
   });
   for (const [p, text] of auth) app.set(p, text);
   return app;
@@ -99,14 +93,13 @@ async function load(app: Map<string, string>): Promise<Loaded> {
   write(BRIDGE);
   const at = (path: string) => import(/* @vite-ignore */ pathToFileURL(join(dir, path)).href);
   return {
-    // First, because its two `with` blocks have the names of the caller module's.
     ...(await at("platform/ambient-work.mjs")),
     ...(await at("platform/auth/callers.mjs")),
     ...(await at("platform/store.mjs")),
     requestContext: (await at("platform/obs/als.mjs")).requestContext,
     principalCopy: (await at("platform/auth/principal-copy.mjs")).principalCopy,
     systemPrincipalFor: (await at("platform/auth/middleware.mjs")).systemPrincipalFor,
-    /** What generated apps still run: the caller in the ambient frame. */
+    /** The ambient frame, which a generated test and the log still use. */
     ambient: await at("platform/auth/middleware.mjs"),
     lines: (await at("platform/obs/log.mjs")).lines,
   };
@@ -146,11 +139,8 @@ it("the bridge compiles in an app without a sign-in", () => {
   const app = new TsOutputMap("bridge");
   emitWorkFiles(app, {
     signIn: false,
-    crossTenant: false,
     several: false,
-    principals: false,
     reacts: true,
-    sentFromMember: "sentFrom",
   });
   app.set(
     "platform/obs/als.ts",
@@ -160,9 +150,9 @@ it("the bridge compiles in an app without a sign-in", () => {
     "platform/wire.ts",
     "export interface AnswerContext { readonly req: { readonly path: string } }\n",
   );
-  // What a module on the bridge writes, and a repository: the events it raises for nobody.
+  // What a generated test writes, and a repository: the events it raises for nobody.
   app.set(
-    "sales/dispatch.ts",
+    "sales/order.test.ts",
     `import { ambientWork } from "../platform/ambient-work";
 import { raisedBy } from "../platform/auth/callers";
 export async function save(events: { type: "Paid" }[]) {
@@ -171,7 +161,7 @@ export async function save(events: { type: "Paid" }[]) {
 }
 `,
   );
-  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/dispatch.ts"])).toEqual([]);
+  expect(errorsIn(app, [BRIDGE, CALLERS, "sales/order.test.ts"])).toEqual([]);
 });
 
 describe("a caller", async () => {
@@ -346,7 +336,6 @@ describe("a refusal in a block that works as somebody else", async () => {
     throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
   };
   const work = workOf(m.principalScope({ id: "ann", tenantId: "acme" }, "acme"));
-  m.ambient.bindTenantStates(async () => "open");
   m.bindCallerLookups({ stateOf: async () => "open" });
   const params = (run: Promise<unknown>): Promise<unknown> =>
     run.then(
@@ -354,13 +343,8 @@ describe("a refusal in a block that works as somebody else", async () => {
       (err: Loaded) => [err instanceof DomainError, err.message, err.params],
     );
 
-  it("leaves it without the values its rule read, through either entry", async () => {
+  it("leaves it without the values its rule read", async () => {
     expect(await params(m.inTenant(work, "globex", at, refuse))).toEqual([
-      true,
-      "too dear",
-      undefined,
-    ]);
-    expect(await params(m.ambient.runInOrg("globex", at, refuse))).toEqual([
       true,
       "too dear",
       undefined,
@@ -372,22 +356,17 @@ describe("a refusal in a block that works as somebody else", async () => {
     const now = (): never => {
       throw new DomainError("too dear", "invariant", "Sales.dear", "", { price: "5000.00" });
     };
-    for (const enter of [
-      () => m.inTenant(work, "globex", at, now),
-      () => m.ambient.runInOrg("globex", at, now),
-    ])
-      expect(await params(enter())).toEqual([true, "too dear", undefined]);
+    expect(await params(m.inTenant(work, "globex", at, now))).toEqual([
+      true,
+      "too dear",
+      undefined,
+    ]);
   });
 
   it("leaves a block of a service principal without them, and one of the cause with them", async () => {
-    const as = (principal: unknown): Promise<unknown>[] => [
-      params(m.asPrincipal(work, principal, at, refuse)),
-      params(m.ambient.runAsPrincipal(principal, at, refuse)),
-    ];
-    for (const got of as({ service: "Booker" }))
-      expect(await got).toEqual([true, "too dear", undefined]);
-    for (const got of as("cause"))
-      expect(await got).toEqual([true, "too dear", { price: "5000.00" }]);
+    const as = (principal: unknown) => params(m.asPrincipal(work, principal, at, refuse));
+    expect(await as({ service: "Booker" })).toEqual([true, "too dear", undefined]);
+    expect(await as("cause")).toEqual([true, "too dear", { price: "5000.00" }]);
   });
 
   it("is of the one class whose instances carry values", () => {
@@ -558,190 +537,351 @@ describe("what the app binds the lookups to", () => {
   });
 });
 
-// Until an entry opens a `work`, generated apps run the ambient functions of the
-// middleware, and a rule that changes there has to change here.  Both walk the same
-// blocks, and must agree on who runs and on what an event carries.
-const DRIFT =
-  "`platform/auth/middleware.ts` (auth-emit.ts) and `platform/auth/callers.ts` " +
-  "(src/platform/hono/shared/auth-callers.ts) disagree: change the rule in both";
+type Block = { in: string } | { as: "cause" | { service: string } };
+const janitor = { as: { service: "Janitor" } } as const;
+const cause = { as: "cause" } as const;
 
-describe("the ambient functions and this module agree", async () => {
+/** Run `body` in `blocks`, one inside the other. */
+async function within<T>(
+  m: Loaded,
+  work: Loaded,
+  [next, ...rest]: readonly Block[],
+  body: (work: Loaded) => Promise<T>,
+): Promise<T> {
+  if (next === undefined) return body(work);
+  const inner = (w: Loaded) => within(m, w, rest, body);
+  return "in" in next
+    ? m.inTenant(work, next.in, at, inner)
+    : m.asPrincipal(work, next.as, at, inner);
+}
+
+/** `id/role[permissions]`, `*` for the system. */
+const named = (user: Loaded): string =>
+  `${user.isSystem ? "*" : (user.id ?? "nobody")}/${user.role || "-"}[${user.permissions}]`;
+
+// Who a body is, and what its events carry, in every nesting of blocks.
+describe("a body in blocks", async () => {
   const m = await load(await project("service-principal"));
-  const { ambient } = m;
-  type Block = { in: string } | { as: "cause" | { service: string } };
-  type Seen = {
-    user: unknown;
-    copy: unknown;
-    origin: unknown;
-    elsewhere: unknown;
-    logged: unknown;
-  };
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
 
-  /** The user as a body reads it, without the copy a system user carries along. */
-  const seen = (user: Loaded, origin: unknown, elsewhere: unknown): Seen => ({
-    user: { ...user },
-    copy: m.principalCopy(user),
-    origin,
-    elsewhere,
-    logged: m.requestContext()?.actorId,
-  });
+  /** Who it is, where it works and has its home, who the log names, what an event it raises
+   *  carries, and what the reaction to one it raises on a row of `initech` carries on. */
+  const seen = async (work: Loaded, actor: string | null, blocks: readonly Block[]) =>
+    m.logFrame(actor, () =>
+      within(m, work, blocks, async ({ caller }) => {
+        const carried = (o: Loaded) =>
+          `${o.tenant} cause ${o.causedBy ?? "-"}/${o.cause?.id ?? "-"} from ${o.sentFrom ?? "-"}`;
+        const there = m.reactionTo(m.raisedBy(caller, [Paid], "initech")[0].origin, "x");
+        return [
+          `${named(caller.user)} in ${caller.tenant}, of ${m.principalCopy(caller.user).homeTenant}`,
+          `log ${m.requestContext().actorId ?? "-"}`,
+          `event ${carried(m.originOf(caller))}`,
+          `then ${carried(m.originOf(there))}`,
+        ].join("; ");
+      }),
+    );
 
-  const now = async (blocks: readonly Block[]): Promise<Seen> => {
-    const [next, ...rest] = blocks;
-    if (next === undefined) {
-      let elsewhere: unknown;
-      await ambient.runInRowTenant("initech", async () => {
-        const { isSystem, causedBy, sentFrom, causeCopy } = ambient.requireCurrentUser();
-        elsewhere = { isSystem, causedBy, sentFrom, causeCopy };
-      });
-      return seen(ambient.requireCurrentUser(), ambient.currentEventOrigin(), elsewhere);
-    }
-    return "in" in next
-      ? ambient.runInOrg(next.in, at, () => now(rest))
-      : ambient.runAsPrincipal(next.as, at, () => now(rest));
+  const claims = {
+    id: "ann",
+    tenantId: "acme",
+    operatingTenant: "acme",
+    role: "admin",
+    permissions: ["sales.archive"],
   };
-  const here = async (work: Loaded, blocks: readonly Block[]): Promise<Seen> => {
-    const [next, ...rest] = blocks;
-    if (next === undefined) {
-      const [{ origin }] = m.raisedBy(work.caller, [Paid], "initech");
-      const { isSystem, causedBy, sentFrom, causeCopy } = m.reactionTo(origin, "x").user;
-      const elsewhere = { isSystem, causedBy, sentFrom, causeCopy };
-      return seen(work.caller.user, m.originOf(work.caller), elsewhere);
-    }
-    return "in" in next
-      ? m.inTenant(work, next.in, at, (w: Loaded) => here(w, rest))
-      : m.asPrincipal(work, next.as, at, (w: Loaded) => here(w, rest));
-  };
-
-  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["sales.archive"] };
   const event = {
     tenant: "acme",
     causedBy: "sam",
     actor: null,
     cause: { id: "sam", homeTenant: "support" },
   };
-  const janitor = { as: { service: "Janitor" } } as const;
-  const cause = { as: "cause" } as const;
-  const walks: [string, readonly Block[]][] = [
-    ["its own tenant", []],
-    ["another tenant", [{ in: "globex" }]],
-    ["the tenant it is in", [{ in: "acme" }]],
-    ["a third tenant from the second", [{ in: "globex" }, { in: "hooli" }]],
-    ["home again", [{ in: "globex" }, { in: "acme" }]],
-    ["a service principal", [janitor]],
-    ["the cause", [cause]],
-    ["a service principal in another tenant", [{ in: "globex" }, janitor]],
-    ["the cause in another tenant", [{ in: "globex" }, cause]],
-    ["another tenant as a service principal", [janitor, { in: "globex" }]],
-    ["another tenant as the cause", [cause, { in: "globex" }]],
-  ];
-
-  it.each(walks)("a request in %s", async (_name, blocks) => {
-    const user = await ambient.runAsUser(claims, async () => ambient.requireCurrentUser());
-    const work = workOf(m.requestCaller({ get: () => user }));
-    expect(await m.logFrame(user.id, () => here(work, blocks)), DRIFT).toEqual(
-      await ambient.runAsUser(claims, () => now(blocks)),
-    );
-  });
-
-  // The cause's record says where they worked: in the event's tenant, or in another.
-  it.each(walks)("a reaction in %s", async (_name, blocks) => {
-    for (const operatingTenant of [undefined, "acme", "globex"]) {
-      const from = { ...event, cause: { ...event.cause, operatingTenant } };
-      const work = workOf(m.reactionTo(from, "Paid starts Bill"));
-      // The entry opens the log frame, as `runAsEventOrigin` does.
-      expect(await m.logFrame(from.causedBy, () => here(work, blocks)), DRIFT).toEqual(
-        await ambient.runAsEventOrigin(from, () => now(blocks)),
-      );
-    }
-  });
-
-  // Code with no `work` yet opens a converted repository through the bridge.  What the
-  // repository raises has to reach the listeners as today's save sends it.
-  const bridged = async (rowTenant: string | undefined, blocks: readonly Block[]) => {
-    const heard = { today: [] as unknown[], bridge: [] as unknown[] };
-    const carried: unknown[] = [];
-    const listener = (into: unknown[]) => {
-      const note = () => {
-        const { currentUser, actorId, correlationId } = m.requestContext();
-        const { causeCopy, ...user } = currentUser;
-        into.push({
-          user,
-          causeCopy,
-          actorId,
-          correlationId,
-          origin: ambient.currentEventOrigin(),
-        });
-      };
-      return {
-        dispatch: async () => note(),
-        // Stored with the origin it is handed, whatever frame it is written in.
-        recordDurable: async (
-          events: readonly { type: string }[],
-          _tx: unknown,
-          { tenant, causedBy, cause, sentFrom }: Loaded,
-        ) => {
-          into.push({ origin: { tenant, causedBy, cause, sentFrom } });
-          return events.filter((e) => e.type !== "Kept");
-        },
-      };
-    };
-    const events = [Paid, { type: "Kept" }];
-    const leaf = async (): Promise<void> => {
-      const today = listener(heard.today);
-      const row = rowTenant ?? "";
-      const rest = await ambient.runInRowTenant(row, () =>
-        today.recordDurable(events, undefined, ambient.currentEventOrigin()),
-      );
-      for (const _ of rest) await ambient.runInRowTenant(row, () => today.dispatch());
-      const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
-      await m.ambientWork(db, listener(heard.bridge)).transaction(async (work: Loaded) => {
-        const raised = m.raisedBy(work.caller, events, rowTenant);
-        // Today's dispatcher reads the frame, not this value, so it is compared itself.
-        const { tenant, causedBy, cause, sentFrom } = raised[0].origin;
-        carried.push({ tenant, causedBy, cause, sentFrom });
-        const { currentUser, actorId } = m.requestContext();
-        expect(m.stampedBy(work.caller)).toEqual({ currentUser, actorId });
-        await work.raise(raised);
-      });
-    };
-    const walk = ([next, ...rest]: readonly Block[]): Promise<void> => {
-      if (next === undefined) return leaf();
-      return "in" in next
-        ? ambient.runInOrg(next.in, at, () => walk(rest))
-        : ambient.runAsPrincipal(next.as, at, () => walk(rest));
-    };
-    return { heard, carried, walk: () => walk(blocks) };
+  const walks: Readonly<Record<string, readonly Block[]>> = {
+    "its own tenant": [],
+    "another tenant": [{ in: "globex" }],
+    "the tenant it is in": [{ in: "acme" }],
+    "a third tenant from the second": [{ in: "globex" }, { in: "hooli" }],
+    "home again": [{ in: "globex" }, { in: "acme" }],
+    "a service principal": [janitor],
+    "the cause": [cause],
+    "a service principal in another tenant": [{ in: "globex" }, janitor],
+    "the cause in another tenant": [{ in: "globex" }, cause],
+    "another tenant as a service principal": [janitor, { in: "globex" }],
+    "another tenant as the cause": [cause, { in: "globex" }],
+  };
+  const walked = async (work: Loaded, actor: string | null) => {
+    const lines: Record<string, string> = {};
+    for (const [name, blocks] of Object.entries(walks))
+      lines[name] = await seen(work, actor, blocks);
+    return lines;
   };
 
-  it.each(walks)("the bridge delivers in %s as today", async (_name, blocks) => {
-    for (const rowTenant of [undefined, "acme", "globex", "initech"])
-      for (const enter of [
-        (body: () => Promise<void>) => ambient.runAsUser(claims, body),
-        (body: () => Promise<void>) => ambient.runAsEventOrigin(event, body),
-      ]) {
-        const { heard, carried, walk } = await bridged(rowTenant, blocks);
-        await enter(walk);
-        expect(heard.today).toHaveLength(2);
-        const { tenant, causedBy, cause, sentFrom } = (heard.today[0] as Loaded).origin;
-        expect(carried, `row of ${rowTenant ?? "no tenant"}`).toEqual([
-          { tenant, causedBy, cause, sentFrom },
-        ]);
-        // A frame opened for another tenant has a correlation id of its own.
-        const own = heard.today.slice(1).map((h) => (h as { correlationId: string }).correlationId);
-        const got = heard.bridge
-          .slice(1)
-          .map((h) => (h as { correlationId: string }).correlationId);
-        if (new Set([...own, ...got]).size > 1) {
-          for (const h of [...heard.today.slice(1), ...heard.bridge.slice(1)])
-            (h as { correlationId?: string }).correlationId = undefined;
-        }
-        expect(heard.bridge, `row of ${rowTenant ?? "no tenant"}`).toEqual(heard.today);
+  it("of a request", async () => {
+    expect(await walked(workOf(m.callerOf(claims)), "ann")).toMatchInlineSnapshot(`
+      {
+        "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause ann/ann from -; then initech cause -/- from acme",
+        "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "a third tenant from the second": "ann/admin[sales.archive] in hooli, of acme; log ann; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "another tenant": "ann/admin[sales.archive] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as the cause": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
+        "home again": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause -/- from globex; then initech cause -/- from acme",
+        "its own tenant": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
+        "the cause": "ann/-[] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
+        "the cause in another tenant": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
+        "the tenant it is in": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
       }
+    `);
   });
 
-  it("the bridge logs what it delivers, with the row it was raised on", async () => {
-    const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+  it("of a reaction, whose cause worked in the event's tenant", async () => {
+    const from = { ...event, cause: { ...event.cause, operatingTenant: "acme" } };
+    expect(await walked(workOf(m.reactionTo(from, "x")), "sam")).toMatchInlineSnapshot(`
+      {
+        "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "another tenant": "*/-[] in globex, of null; log -; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "the cause in another tenant": "nobody/-[] in globex, of globex; log -; event globex cause -/- from acme; then initech cause -/- from globex",
+        "the tenant it is in": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+      }
+    `);
+  });
+
+  it("of a reaction, whose cause worked in another tenant", async () => {
+    const from = { ...event, cause: { ...event.cause, operatingTenant: "globex" } };
+    expect(await walked(workOf(m.reactionTo(from, "x")), "sam")).toMatchInlineSnapshot(`
+      {
+        "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "another tenant": "*/-[] in globex, of null; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
+        "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+        "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
+        "the tenant it is in": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
+      }
+    `);
+  });
+});
+
+// What a block asks before it opens, as whom, and what it makes of the answer.
+describe("what blocks look up", () => {
+  /** Who holds which role where, which tenant is closed, whom the registry's rules admit,
+   *  and which tenant has which partner. */
+  interface World {
+    readonly roles?: Readonly<Record<string, string>>;
+    readonly closed?: string;
+    readonly admitted?: string;
+    readonly partners?: Readonly<Record<string, string>>;
+  }
+  const claims = {
+    id: "ann",
+    tenantId: "acme",
+    operatingTenant: "acme",
+    role: "admin",
+    permissions: ["shop.ordersRead"],
+  };
+  const copy = { id: "sam", homeTenant: "support", permissions: ["shop.ordersArchive"] };
+  const event = { tenant: "acme", causedBy: "sam", actor: null, cause: copy };
+
+  /** The questions along `blocks`, then the answer. */
+  const asks = async (
+    m: Loaded,
+    world: World,
+    caller: Loaded,
+    blocks: readonly Block[],
+    body: (work: Loaded) => Promise<unknown> = async (w) => `is ${named(w.caller.user)}`,
+  ): Promise<unknown[]> => {
+    const asked: unknown[] = [];
+    const as = (work: Loaded) => `as ${named(work.caller.user)} in ${work.caller.tenant}`;
+    m.bindCallerLookups({
+      stateOf: async (_work: Loaded, org: string) => {
+        asked.push(`state of ${org}`);
+        return world.closed === org ? "closed" : "open";
+      },
+      roleIn: async (work: Loaded, user: string) => {
+        asked.push(`role of ${user} ${as(work)}`);
+        return world.roles?.[`${user}@${work.caller.tenant}`] ?? null;
+      },
+      admits: async (work: Loaded, org: string) => {
+        asked.push(`admitted to ${org} ${as(work)}`);
+        return world.admitted === org;
+      },
+      isPartner: async (work: Loaded, from: string) => {
+        asked.push(`partner ${from} ${as(work)}`);
+        return world.partners?.[work.caller.tenant] === from;
+      },
+    });
+    const answer = await within(m, workOf(caller), blocks, body).catch((e: Error) => e.message);
+    return [...asked, answer];
+  };
+
+  it("is the role in the tenant entered, asked as a caller without one", async () => {
+    const m = await load(await project("support-cause"));
+    const world = { roles: { "ann@globex": "clerk" } };
+    expect([
+      await asks(m, world, m.callerOf(claims), [{ in: "globex" }]),
+      await asks(m, world, m.callerOf(claims), [{ in: "globex" }, { in: "initech" }]),
+      await asks(m, { closed: "globex" }, m.callerOf(claims), [{ in: "globex" }]),
+      await asks(m, world, m.reactionTo(event, "x"), [{ in: "globex" }]),
+    ]).toMatchInlineSnapshot(`
+      [
+        [
+          "state of globex",
+          "role of ann as ann/-[shop.ordersRead] in globex",
+          "is ann/clerk[shop.ordersRead]",
+        ],
+        [
+          "state of globex",
+          "role of ann as ann/-[shop.ordersRead] in globex",
+          "state of initech",
+          "role of ann as ann/-[shop.ordersRead] in initech",
+          "is ann/-[shop.ordersRead]",
+        ],
+        [
+          "state of globex",
+          "Forbidden: the tenant cannot be entered",
+        ],
+        [
+          "state of globex",
+          "is */-[]",
+        ],
+      ]
+    `);
+  });
+
+  it("is a cause's role, asked as the system, then the registry's rules", async () => {
+    const m = await load(await project("support-cause"));
+    const from = (origin: unknown) => m.reactionTo(origin, "x");
+    expect([
+      await asks(m, { roles: { "sam@acme": "clerk" } }, from(event), [cause]),
+      await asks(m, { admitted: "acme" }, from(event), [cause]),
+      await asks(m, {}, from(event), [cause]),
+      // No copy to ask the rules for, nobody, and no tenant.
+      await asks(m, { admitted: "acme" }, from({ ...event, cause: null }), [cause]),
+      await asks(m, {}, from({ ...event, causedBy: null, cause: null }), [cause]),
+      await asks(m, {}, from({ ...event, tenant: null }), [cause]),
+      await asks(m, {}, from(null), [cause]),
+    ]).toMatchInlineSnapshot(`
+      [
+        [
+          "role of sam as */-[] in acme",
+          "is sam/clerk[shop.ordersRead]",
+        ],
+        [
+          "role of sam as */-[] in acme",
+          "admitted to acme as sam/-[shop.ordersArchive] in support",
+          "is sam/-[shop.ordersArchive]",
+        ],
+        [
+          "role of sam as */-[] in acme",
+          "admitted to acme as sam/-[shop.ordersArchive] in support",
+          "the cause sam is no longer admitted to org acme",
+        ],
+        [
+          "role of sam as */-[] in acme",
+          "the cause sam is no longer admitted to org acme",
+        ],
+        [
+          "is nobody/-[]",
+        ],
+        [
+          "is sam/-[]",
+        ],
+        [
+          "is nobody/-[]",
+        ],
+      ]
+    `);
+  });
+
+  it("is the partner row for an event that crosses", async () => {
+    const m = await load(await project("tenant-links"));
+    const partners = { globex: "acme" };
+    const may = (into?: string) => (w: Loaded) => m.mayRaise(w, "Paid", into);
+    const ann = m.callerOf(claims);
+    expect([
+      await asks(m, { partners }, ann, [{ in: "globex" }], may()),
+      await asks(m, { partners }, ann, [{ in: "initech" }], may()),
+      // An operation names the tenant, from the one it runs in.
+      await asks(m, { partners }, ann, [], may("globex")),
+      await asks(m, { partners }, ann, [{ in: "globex" }], may("acme")),
+      await asks(m, {}, ann, [{ in: "globex" }], may("globex")),
+      // From no tenant nothing is sent across.
+      await asks(m, {}, m.reactionTo(null, "tick"), [{ in: "globex" }], may()),
+    ]).toMatchInlineSnapshot(`
+      [
+        [
+          "state of globex",
+          "partner acme as ann/admin[shop.ordersRead] in globex",
+          true,
+        ],
+        [
+          "state of initech",
+          "partner acme as ann/admin[shop.ordersRead] in initech",
+          false,
+        ],
+        [
+          "partner acme as */-[] in globex",
+          true,
+        ],
+        [
+          "state of globex",
+          "partner globex as */-[] in acme",
+          false,
+        ],
+        [
+          "state of globex",
+          true,
+        ],
+        [
+          "state of globex",
+          true,
+        ],
+      ]
+    `);
+  });
+
+  it("keeps the block's origin on an event its body stores later", async () => {
+    const m = await load(await project("tenant-links"));
+    const ann = m.callerOf(claims);
+    const work = workOf(ann);
+    m.bindCallerLookups({ stateOf: async () => "open", isPartner: async () => false });
+    const told = await m.inTenant(work, "globex", at, async (w: Loaded) =>
+      m.raisedIn(w, { type: "Told" }),
+    );
+    const named = m.raisedInto("initech", { type: "Told" });
+    const crossed = { causedBy: null, actor: null, cause: null, sentFrom: "acme" };
+    expect(m.raisedBy(ann, [told, named, Paid]).map((r: Loaded) => r.origin)).toMatchObject([
+      { tenant: "globex", ...crossed },
+      { tenant: "initech", ...crossed },
+      { tenant: "acme", causedBy: "ann" },
+    ]);
+    // A block has asked already; an operation's event is asked for when it is stored.
+    expect([await m.maySend(work, told), await m.maySend(work, named)]).toEqual([true, false]);
+  });
+});
+
+describe("the bridge of a generated test", async () => {
+  const m = await load(await project("service-principal"));
+  const { ambient } = m;
+  const claims = {
+    id: "ann",
+    tenantId: "acme",
+    operatingTenant: "acme",
+    role: "admin",
+    permissions: [],
+  };
+  const db = { transaction: (body: (tx: unknown) => unknown) => body(db) };
+
+  it("logs what it delivers, with the row it was raised on", async () => {
     await ambient.runAsUser(claims, async () => {
       const work = m.ambientWork(db, { dispatch: async () => {} });
       await work.raise(m.raisedBy(work.caller, [Paid], undefined, { aggregate: "Bill", id: "7" }));
@@ -754,176 +894,20 @@ describe("the ambient functions and this module agree", async () => {
     });
   });
 
-  it("the bridge has a caller where there is none", async () => {
-    const db = { transaction: null };
-    const work = m.ambientWork(db, { dispatch: async () => {} });
+  it("works for the user the test runs as", async () => {
+    const caller = await ambient.runAsUser(
+      claims,
+      async () => m.ambientWork(db, { dispatch: async () => {} }).caller,
+    );
+    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", user: { id: "ann" } });
+  });
+
+  it("has a caller where there is none", async () => {
+    const work = m.ambientWork({ transaction: null }, { dispatch: async () => {} });
     expect(work.caller).toEqual({ kind: "anonymous" });
     expect(m.stampedBy(work.caller)).toEqual({ currentUser: null, actorId: null });
     const nobody = await m.logFrame(null, async () => work.caller);
     expect(nobody).toEqual({ kind: "anonymous" });
     expect(() => m.stampedTenant(nobody, "no organization")).toThrow("no organization");
-  });
-});
-
-// Both read before a block opens.  They must ask the same question as the same caller,
-// and go on from the answer in the same way.
-describe("the ambient functions and this module look up the same", () => {
-  type Block = { in: string } | { as: "cause" | { service: string } };
-  /** Who holds which role where, which tenants may be entered, whom the registry's rules
-   *  admit, and which tenant has which partner. */
-  interface World {
-    readonly roles?: Readonly<Record<string, string>>;
-    readonly closed?: readonly string[];
-    readonly admitted?: readonly string[];
-    readonly partners?: Readonly<Record<string, string>>;
-  }
-  const outcome = (run: Promise<unknown>): Promise<unknown> =>
-    run.then(
-      (answer) => ({ answer }),
-      (err: Loaded) => ({ refused: err.name, says: err.message, params: err.params }),
-    );
-
-  /** What each of the two asked, and what came of it, along `blocks`. */
-  const both = async (m: Loaded, world: World, origin: unknown, blocks: readonly Block[]) => {
-    const { ambient } = m;
-    const role = (user: string, org: string) => world.roles?.[`${user}@${org}`] ?? null;
-    const state = (org: string) => (world.closed?.includes(org) ? "closed" : "open");
-    const admits = (org: string) => world.admitted?.includes(org) ?? false;
-    const partner = (org: string, from: string) => world.partners?.[org] === from;
-    const who = (user: Loaded) => ({ ...user, causeCopy: undefined });
-    const today: unknown[] = [];
-    const here: unknown[] = [];
-    const works = (user: Loaded) => m.callerOf(user).tenant;
-    ambient.bindTenantStates(async (org: string) => {
-      today.push(["state", org]);
-      return state(org);
-    });
-    // Bound by the middleware an app with memberships has.
-    if (ambient.membershipRoleMiddleware !== undefined)
-      ambient.bindOrgRoleLookup(async (asking: Loaded, user: string, org: string) => {
-        today.push(["role", who(asking), works(asking), user]);
-        return role(user, org);
-      });
-    ambient.registerOrgRegistry?.({
-      canRead: async (asking: Loaded, org: string) => {
-        today.push(["admits", who(asking), works(asking), org]);
-        return admits(org);
-      },
-    });
-    ambient.bindPartnerRows?.({
-      names: async (asking: Loaded, from: string) => {
-        today.push(["partner", who(asking), works(asking), from]);
-        return partner(works(asking), from);
-      },
-      reading: (_work: unknown, read: (handle: unknown) => unknown) => read(undefined),
-    });
-    m.bindCallerLookups({
-      stateOf: async (_work: Loaded, org: string) => {
-        here.push(["state", org]);
-        return state(org);
-      },
-      roleIn: async ({ caller }: Loaded, user: string) => {
-        here.push(["role", who(caller.user), caller.tenant, user]);
-        return role(user, caller.tenant);
-      },
-      admits: async ({ caller }: Loaded, org: string) => {
-        here.push(["admits", who(caller.user), caller.tenant, org]);
-        return admits(org);
-      },
-      isPartner: async ({ caller }: Loaded, from: string) => {
-        here.push(["partner", who(caller.user), caller.tenant, from]);
-        return partner(caller.tenant, from);
-      },
-    });
-    /** At the innermost block: who it is, and whether an event may go out from here, or
-     *  be raised by an operation in each of these tenants. */
-    const INTO = ["acme", "globex", "initech"];
-    const now = async ([next, ...rest]: readonly Block[]): Promise<unknown> => {
-      if (next !== undefined)
-        return "in" in next
-          ? ambient.runInOrg(next.in, at, () => now(rest))
-          : ambient.runAsPrincipal(next.as, at, () => now(rest));
-      const user = { ...ambient.requireCurrentUser() };
-      if (ambient.crossOrgAllowed === undefined) return { user };
-      const may = [await ambient.crossOrgAllowed({}, "Paid")];
-      for (const org of INTO)
-        may.push(await ambient.crossOrgRaiseAllowed(ambient.raiseInOrg(org, { ...Paid }), {}));
-      return { user, may };
-    };
-    const then = async (work: Loaded, [next, ...rest]: readonly Block[]): Promise<unknown> => {
-      if (next !== undefined)
-        return "in" in next
-          ? m.inTenant(work, next.in, at, (w: Loaded) => then(w, rest))
-          : m.asPrincipal(work, next.as, at, (w: Loaded) => then(w, rest));
-      const user = { ...work.caller.user };
-      if (ambient.crossOrgAllowed === undefined) return { user };
-      const may = [await m.mayRaise(work, "Paid")];
-      for (const org of INTO) may.push(await m.mayRaise(work, "Paid", org));
-      return { user, may };
-    };
-    const reaction = m.reactionTo(origin, "Paid starts Bill");
-    return {
-      today: [
-        await outcome(ambient.runAsEventOrigin(origin, () => now(blocks))),
-        await outcome(ambient.runAsUser(claims, () => now(blocks))),
-        today,
-      ],
-      here: [
-        await outcome(then(workOf(reaction), blocks)),
-        await outcome(
-          then(
-            workOf(
-              m.callerOf(await ambient.runAsUser(claims, async () => ambient.requireCurrentUser())),
-            ),
-            blocks,
-          ),
-        ),
-        here,
-      ],
-    };
-  };
-
-  const claims = { id: "ann", tenantId: "acme", role: "admin", permissions: ["shop.ordersRead"] };
-  const copy = { id: "sam", homeTenant: "support", permissions: ["shop.ordersArchive"] };
-  const event = { tenant: "acme", causedBy: "sam", actor: null, cause: copy };
-  const cause = { as: "cause" } as const;
-  const paths: readonly (readonly Block[])[] = [
-    [],
-    [{ in: "globex" }],
-    [{ in: "globex" }, { in: "initech" }],
-    [{ in: "globex" }, { in: "acme" }],
-    [cause],
-    [{ in: "globex" }, cause],
-    [cause, { in: "globex" }],
-  ];
-  const worlds: readonly World[] = [
-    {},
-    { roles: { "ann@globex": "clerk", "sam@acme": "clerk", "sam@globex": "admin" } },
-    { admitted: ["acme"] },
-    { closed: ["globex"] },
-    { partners: { globex: "acme" } },
-    { partners: { globex: "acme", initech: "globex", acme: "globex" }, closed: ["initech"] },
-  ];
-
-  it.each([
-    ["roles, a cause and the registry's rules", "support-cause", paths],
-    [
-      "roles in tenants that may be closed",
-      "tenant-with-role",
-      paths.filter((p) => !p.includes(cause)),
-    ],
-    ["partners", "tenant-links", paths.filter((p) => !p.includes(cause))],
-  ])("%s", async (_name, fixture, walked) => {
-    const m = await load(await project(fixture));
-    let asked = 0;
-    for (const world of worlds)
-      for (const origin of [event, { ...event, cause: null }, { ...event, tenant: null }, null])
-        for (const blocks of walked) {
-          const { today, here } = await both(m, world, origin, blocks);
-          expect(here, `${DRIFT}: ${JSON.stringify({ world, origin, blocks })}`).toEqual(today);
-          asked += (here[2] as unknown[]).length;
-        }
-    // A pair that asks nothing agrees on nothing.
-    expect(asked).toBeGreaterThan(50);
   });
 });

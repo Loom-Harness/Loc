@@ -7,9 +7,6 @@ import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { eventsCarryRowTenant } from "../../ir/util/tenant-stance.js";
 import { RUNTIME_ROW_TENANT } from "../../util/tenant-names.js";
-import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
-import { authModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
 /** The save's partner check (`aggregateCrossOrgEmits`), inside the save's

@@ -73,7 +73,7 @@ export const INSTEAD: Readonly<Record<string, Instead>> = {
   requestContextStore: "caller",
   requireCurrentUser: "caller",
   currentEventOrigin: "caller",
-  raisedOrigin: "caller",
+  raisedIn: "caller",
   gatedAsync: "act",
   pass: "act",
   change: "act",

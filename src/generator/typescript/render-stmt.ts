@@ -20,7 +20,7 @@ import { type LiveStmtTarget, renderStmtChunksWith, renderStmtsWith } from "../_
 import { tsBackingSlot } from "../_symbols/plan.js";
 import type { ChunkMark } from "../_trace/sourcemap.js";
 import { tsLineageValue } from "./codec-spelling.js";
-import { authModule, obsModule } from "./layout.js";
+import { obsModule } from "./layout.js";
 import { tsProvSibling } from "./prov-names.js";
 import {
   datesOf,

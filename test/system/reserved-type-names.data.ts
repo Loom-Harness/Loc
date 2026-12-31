@@ -52,8 +52,6 @@ export const ADMITTED: Readonly<Record<BoundTarget, readonly string[]>> = {
     "Refused",
     // The operator's job over parked deliveries (`ops-jobs-builder.ts`) binds no model name.
     "Parked",
-    // The partner rows (`platform/auth/middleware.ts`): the module binds no model name.
-    "PartnerRows",
     // Where a `work` sends its events (`platform/delivery.ts`): binds no model name.
     "Dispatcher",
     // The kit's refusal of a late store call (`platform/work.ts`) binds none either.

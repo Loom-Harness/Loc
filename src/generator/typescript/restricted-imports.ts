@@ -270,9 +270,10 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a module that starts work names its caller",
   },
   {
-    // Each runs a body as somebody else: in another tenant, as another principal.
+    // Each runs a body as somebody else: in another tenant, as another principal.  What
+    // such a block raises keeps the block's origin.
     from: callersModule,
-    names: ["inTenant", "asPrincipal"],
+    names: ["inTenant", "asPrincipal", "raisedIn"],
     only: ["withBlocks"],
     why: "only a body with a `with` block runs for another caller",
   },
@@ -288,12 +289,6 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     names: ["requireCurrentUser", "currentEventOrigin"],
     only: ["ambientReader", "bridge"],
     why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
-  },
-  {
-    from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["raisedOrigin"],
-    only: ["callers"],
-    why: "an event carries the origin `raisedBy` gave it (`Raised.origin`)",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),

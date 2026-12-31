@@ -96,10 +96,6 @@ describe("the table", () => {
       line: 'import { inTenant } from "../platform/auth/callers";',
       admits: ["sales/dispatch.ts", "sales/restock.workflow.ts"],
     },
-    "an event carries the origin `raisedBy` gave it": {
-      line: 'import { raisedOrigin } from "../platform/auth/middleware";',
-      admits: ["platform/auth/callers.ts"],
-    },
     "only `platform/auth/callers.ts`, and": {
       line: 'import { systemPrincipalFor } from "../platform/auth/middleware";',
       admits: ["platform/auth/callers.ts", "host/seed.ts"],
@@ -148,9 +144,9 @@ describe("the table", () => {
       line: 'import { onceSettled } from "~/platform/gate";',
       admits: ["platform/cache/by-id-cache.ts"],
     },
-    "a new module takes the `work` of its entry": {
+    "a module takes the `work` of its entry": {
       line: 'import { ambientWork } from "../platform/ambient-work";',
-      admits: ["sales/dispatch.ts", "sales/restock.workflow.ts", "sales/order.test.ts"],
+      admits: ["sales/order.test.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) names": {
       line: 'import { orders } from "../sales/schema";',
@@ -195,8 +191,6 @@ describe("a module that is handed its caller", () => {
       'import { currentEventOrigin } from "~/platform/auth/middleware";',
     ])
       expect(write(file, line), line).toThrow(/only shrinks/);
-    const tagged = 'import { raisedOrigin } from "~/platform/auth/middleware";';
-    expect(write(file, tagged)).toThrow(/the origin `raisedBy` gave it/);
   });
 });
 
