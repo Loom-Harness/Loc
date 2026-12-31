@@ -25,22 +25,25 @@ const FIXTURE = fs.readFileSync(
   "utf8",
 );
 
-/** A frozen backend refuses a reference in the event of an event-sourced aggregate, so
- *  there `Ledger` stores its state; the events and the folds are the same. */
+/** A frozen backend refuses a stream or a folded row that names another aggregate's row, so
+ *  there `Acct` raises both events of `Totals`; the fold is the same. */
 const frozenOn = (platform: string): string =>
-  [
-    ["platform: node", `platform: ${platform}`],
+  (
     [
-      " persistedAs: eventLog is tenantOwned {",
-      " is tenantOwned, optimisticallyConcurrent has crud {",
-    ],
-    ["create open(owner: string) { emit Opened { ledger: id, owner: owner } }", ""],
-    ["emit Deposited", "balance := balance + amount  emit Deposited"],
-    ["apply(e: Opened) { owner := e.owner  balance := 0 }", ""],
-    ["apply(e: Deposited) { balance := balance + e.amount }", ""],
-  ].reduce((text, [from, to]) => {
-    if (!text.includes(from!)) throw new Error(`the fixture has no '${from}'`);
-    return text.replace(from!, to!);
+      ["platform: node", `platform: ${platform}`],
+      [/event Opened .*\n/, ""],
+      ["Deposited is tenantOwned { ledger: Ledger id, ", "Deposited is tenantOwned { "],
+      [
+        "operation pay(",
+        "operation deposit(amount: int) { emit Deposited { acct: id, amount: amount } }\n        operation pay(",
+      ],
+      [/ {6}aggregate Ledger [\s\S]*?\n {6}\}\n/, ""],
+      [/ {6}workflow topUp [\s\S]*?\n {6}\}\n/, ""],
+    ] as const
+  ).reduce((text, [from, to]) => {
+    const replaced = text.replace(from, to);
+    if (replaced === text) throw new Error(`the fixture has no '${from}'`);
+    return replaced;
   }, FIXTURE);
 const on = (platform: string): string => frozenOn(platformSource(platform));
 

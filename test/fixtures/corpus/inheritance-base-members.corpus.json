@@ -38,8 +38,8 @@
   },
   "apiCaller": {
     "uncalled": {
-      "route:GET /api/people": "unwritten",
-      "route:GET /api/people/{id}": "unwritten"
+      "route:GET /api/people": "autoFindAll",
+      "route:GET /api/people/{id}": "getById"
     }
   }
 }

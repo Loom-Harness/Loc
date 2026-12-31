@@ -2877,8 +2877,9 @@ function lossyCast(from: ColumnType, to: ColumnType, column: string): string {
   return `NOT pg_input_is_valid(${column}::text, '${renderPgType(to)}')`;
 }
 
-/** Why a capability column has no automatic backfill (see
- *  `CAPABILITY_BACKFILL`), or undefined for a column no capability owns. */
+/** Why nothing can fill a capability column on a table that holds rows: which
+ *  tenant owns an old row, and its real times and author, are facts Loom does
+ *  not have.  Undefined for a column no such capability owns. */
 function capabilityBackfillRefusal(capability: string | undefined): string | undefined {
   switch (capability) {
     case "tenantOwned":
@@ -6398,28 +6399,7 @@ const CAPABILITY_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   optimisticallyConcurrent: [ROW_VERSION_COLUMN],
 };
 
-/** The value an EXISTING row unambiguously holds for a capability column the
- *  capability adds to a populated table, as a Postgres literal.  Only
- *  `softDeletable`'s flag qualifies: a row that existed before the capability
- *  was never soft-deleted, so it is `false` and nothing else.  Every other
- *  capability column is deliberately absent:
- *    - `tenantOwned.tenant_id` — which tenant owns a pre-tenancy row is a
- *      business fact Loom cannot know (a wrong guess leaks the row to another
- *      tenant), so the gate keeps refusing and says so;
- *    - `timestamped` / `attributed` stamps — the true times and author of an old
- *      row are unknown, and `created_by` has no defensible placeholder;
- *    - `versioned.row_version` — a real `DEFAULT 1` column (`CAPABILITY_DB_DEFAULT`), so the
- *      add is never blocking;
- *    - the nullable `deleted_at` — a nullable add needs none.
- *  Rides `addColumnDefault`, the M-T2.16 path: added WITH the default, which
- *  fills every existing row, then the default is dropped in the same migration,
- *  so the column ends up exactly as a fresh `CREATE TABLE` lays it down. */
-const CAPABILITY_BACKFILL: Readonly<Record<string, string>> = {
-  "softDeletable.is_deleted": "false",
-};
-
-/** A REAL column DEFAULT a capability column carries in every `CREATE` (not
- *  just the add-time backfill above).  `versioned`'s counter seeds new rows at
+/** A REAL column DEFAULT a capability column carries in every `CREATE`.  `versioned`'s counter seeds new rows at
  *  1, so `row_version INTEGER NOT NULL DEFAULT 1` — which also keeps adding the
  *  capability to a populated table non-destructive (a NOT NULL add WITH a
  *  default never trips `isBlockingNotNullAdd`).  sql-pg renders it; the Ecto
@@ -6429,9 +6409,7 @@ const CAPABILITY_DB_DEFAULT: Readonly<Record<string, string>> = {
 };
 
 /** Stamp the columns a built-in capability contributed to `columns` (see
- *  `ColumnShape.capability`), give them their DB default, and lend the
- *  unambiguous ones their backfill.  An author-declared field default
- *  (`addColumnDefault` already set) wins.  Called for a plain / TPC table AND
+ *  `ColumnShape.capability`) and give them their DB default.  Called for a plain / TPC table AND
  *  for the TPH shared table (with the base's capabilities), so every table
  *  layout gets the same treatment — the TPH table used to miss `versioned`'s
  *  `DEFAULT 1`, which made adding `versioned` to a populated TPH table
@@ -6444,10 +6422,6 @@ function stampCapabilityColumns(agg: AggregateIR, columns: ColumnShape[]): void 
       col.capability = cap;
       const dbDefault = CAPABILITY_DB_DEFAULT[`${cap}.${name}`];
       if (dbDefault !== undefined) col.default = dbDefault;
-      const fill = CAPABILITY_BACKFILL[`${cap}.${name}`];
-      if (fill !== undefined && col.addColumnDefault === undefined && !col.nullable) {
-        col.addColumnDefault = fill;
-      }
     }
   }
 }

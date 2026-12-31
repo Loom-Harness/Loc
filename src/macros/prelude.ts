@@ -118,7 +118,7 @@ function buildAttributed(): Capability {
  * capability is a pure mixin); compose them: `is softDeletable has softDelete`. */
 function buildSoftDeletable(): Capability {
   return capability("softDeletable", [
-    field("isDeleted", primType("bool"), { access: "internal" }),
+    field("isDeleted", primType("bool"), { access: "internal", default: boolLit(false) }),
     field("deletedAt", primType("datetime", { optional: true }), { access: "protected" }),
     contextFilter(not(memberAccess(thisRef(), "isDeleted"))),
   ] as CapabilityMember[]);

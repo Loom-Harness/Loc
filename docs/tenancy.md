@@ -726,7 +726,8 @@ no longer exists: an event may be about one that was just deleted.  A reference 
 shared data is stored as given, and `unchecked` opts a field out.  A reference to an
 aggregate the deployable does not host cannot be checked and is
 `loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
-this check.
+this check; a frozen one refuses a model that needs it (`loom.target-frozen-unsupported`),
+but for a key that is always the id of the row that raised the event.
 
 ```ddd
 workflow Review {
@@ -1709,9 +1710,10 @@ block follows the same rule. When that tenant is not `x`, the emit crosses tenan
 passes only while the two are partners: `x` holds a partner row naming the sending tenant,
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
-shared event) sends from no tenant, so nothing is checked, also as a service principal; no
-person goes along then, except into the tenant they worked in. A closed tenant takes no
-event, wherever it is sent from. A tenancy with no
+shared event) sends from no tenant, so no partner row is asked for, also as a service principal; no
+person goes along then, except into the tenant they worked in. A tenant that is
+closed, or has no registry row, takes no event from another tenant or from
+none, whoever sends it. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 

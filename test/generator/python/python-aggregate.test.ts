@@ -122,7 +122,7 @@ describe("python aggregate emission", () => {
         context Ops has handlers {
           aggregate Widget is optimisticallyConcurrent {
             label: string
-            protected createdAt: datetime
+            protected createdAt: datetime = now()
             note: string?
           }
         }
