@@ -244,6 +244,9 @@ export interface SweepFacts {
   /** By field name, the table a reference whose name does not say it points at
    *  (`grantee: Org id`, or `partner: Org id` beside `aggregate Partner`). */
   readonly misleading?: Readonly<Record<string, string>>;
+  /** Each event that belongs to no tenant, as a stream names it, and its fields that
+   *  hold a reference.  Absent without tenancy. */
+  readonly sharedEvents?: Readonly<Record<string, readonly string[]>>;
   readonly entering: readonly EnteringRoute[];
   /** The rows a predicate asks about across a read gate. */
   readonly asks: readonly AskedRow[];
@@ -388,6 +391,7 @@ function factsOf(
       ? {
           tenantField: sys.tenancy.claimField,
           tenantSource: deployable.tenant ?? { kind: "claim", claim: sys.tenancy.claimField },
+          sharedEvents: sharedEvents(sys, contexts),
         }
       : {}),
     ...(sys.tenancy?.bindings?.membership
@@ -407,6 +411,27 @@ function factsOf(
     predicates,
     notJudged,
   };
+}
+
+/** The fields of each event without a tenant that hold references and nothing else.  A
+ *  stream names an event by its bare name, so one a tenant's event has too is left out. */
+function sharedEvents(
+  sys: SystemIR,
+  contexts: readonly BoundedContextIR[],
+): Record<string, string[]> {
+  const refers = (t: TypeIR): boolean =>
+    t.kind === "id" ||
+    (t.kind === "optional" && refers(t.inner)) ||
+    (t.kind === "array" && refers(t.element));
+  const events = contexts.flatMap((c) => c.events);
+  const ofTenant = new Set(events.filter((e) => eventOrg(sys, e) === "org").map((e) => e.name));
+  const fields: Record<string, string[]> = {};
+  for (const e of events.filter((x) => !ofTenant.has(x.name))) {
+    const refs = e.fields.filter((f) => refers(f.type)).map((f) => f.name);
+    // Two shared events of one name: only what is a reference in both.
+    fields[e.name] = fields[e.name]?.filter((f) => refs.includes(f)) ?? refs;
+  }
+  return fields;
 }
 
 /** The references whose name does not say what they point at (`grantee: Org id`, or
