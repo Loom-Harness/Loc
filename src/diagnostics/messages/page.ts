@@ -12,6 +12,7 @@ import { didYouMean, type MessageEntry } from "./_shared.js";
 /** The code first-segments this family owns. */
 export const segments = [
   "page",
+  "pages",
   "modal",
   "toast",
   "datagrid",
@@ -27,6 +28,12 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.pages-no-new-page": (p: { aggregate: string; path: string; reason: string }) =>
+    `'${p.aggregate}' gets no New page and no create button: \`POST ${p.path}\` ${p.reason}, so no form can send it.  ` +
+    `A form sends a command whose fields ride the path, the query string or a JSON body, and which answers JSON or nothing.`,
+  "loom.page-primitive-arg-invalid#then": (p: { form: string }) =>
+    `the \`then:\` of \`${p.form}\` is one effect that runs after the write: ` +
+    `\`navigate(<Page>)\`, \`toast(<text>)\`, or the name of an action of the page.`,
   "loom.page-metadata-misplaced": (p: {
     ui: unknown;
     page: unknown;

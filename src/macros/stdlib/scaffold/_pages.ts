@@ -3,6 +3,7 @@
 // `pages(of:)` and `home` write their pages through these.
 
 import type { AstNode } from "langium";
+import { diagMessage } from "../../../diagnostics/messages.js";
 import { declaredShapeOf } from "../../../language/binding-layout.js";
 import { projectSystemMembers } from "../../../language/composed-roots.js";
 import {
@@ -80,6 +81,8 @@ import { siteLinks } from "./_links.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
 import { ownCommands } from "./_routed-commands.js";
 
+type MacroWarn = (code: `loom.${string}`, message: string) => void;
+
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`
  *  named after its plural (`area Orders { … }` → `src/pages/orders/…`).  The
  *  scaffold returns this instead of loose pages so the generated page tree
@@ -96,8 +99,9 @@ export function areaForAggregate(
    *  offered on the record's page, whichever api the page reads. */
   apis: readonly Api[],
   facts: MacroFacts | undefined,
+  warn?: MacroWarn,
 ): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api, apis, facts));
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, apis, facts, warn));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -162,11 +166,24 @@ export function pagesForAggregate(
   from: Api,
   apis: readonly Api[],
   facts?: MacroFacts,
+  warn?: MacroWarn,
 ): Page[] {
   const api = from.name;
   const replaced = replacedWrites(from, agg);
   const commands = ownCommands(apis, agg, replaced);
-  const creates = !commands.taken.create && ![...replaced].some(isCreate);
+  // The New page sends whatever stands at the create's route.
+  const creates =
+    commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate));
+  if (commands.noCreate) {
+    warn?.(
+      "loom.pages-no-new-page",
+      diagMessage("loom.pages-no-new-page", {
+        aggregate: agg.name,
+        path: `/${routeSegmentFor(agg.name)}`,
+        reason: commands.noCreate,
+      }),
+    );
+  }
   const pagedHistory = historyPages(agg, facts?.servedLive);
   const stepHistory = (name: string, op: "+" | "-") => ({
     name,
@@ -196,7 +213,6 @@ export function pagesForAggregate(
         api,
         paged: aggregateHasPagedFindAll(agg),
         creates,
-        create: commands.create,
         label: list.label,
       }),
       // The interactive-table sort/page state (M-T1.1):
@@ -223,6 +239,7 @@ export function pagesForAggregate(
             route: `/${pluralSnake}/new`,
             body: scaffoldNewForm(aggName, links, {
               api,
+              command: commands.create,
               registry: isTenantRegistry(agg),
             }),
             menu: { hidden: boolLit(true) },

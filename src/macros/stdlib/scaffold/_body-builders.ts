@@ -88,7 +88,7 @@ import {
 } from "./_handlers-shared.js";
 import { crumb, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
-import type { OwnCommands, RoutedCommand } from "./_routed-commands.js";
+import { answersError, type OwnCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -122,6 +122,8 @@ export function scaffoldNewForm(
     /** The api the page writes through: the form names its create operation
      *  (`CreateForm { SalesApi.createOrder }`). */
     api: string;
+    /** The author's command at the create's route, which the form names instead. */
+    command?: RoutedCommand;
     /** The aggregate is the tenant registry: creating one founds a separate
      *  organization the caller can open only as a member, so the page says so
      *  and returns to the list rather than opening a record the caller may not
@@ -161,20 +163,42 @@ export function scaffoldNewForm(
       : []),
     {
       value: callExpr("Card", [
-        {
-          value: callExpr("CreateForm", [
-            { value: memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))) },
-            { name: "testid", value: stringLit(`${slug}-new`) },
-            ...(opts.registry
-              ? [
+        // Only an `OperationForm` says what each answer of `T or E` shows.
+        ...(opts.command && answersError(opts.command)
+          ? [
+              {
+                value: writeModal(
                   {
-                    name: "then",
-                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                    ...commandOffer(opts.command, slug),
+                    creates: true,
+                    after: callExpr("navigate", [
+                      { value: links.to([plural(aggName), "List"]).value },
+                    ]),
                   },
-                ]
-              : []),
-          ]),
-        },
+                  "primary",
+                ),
+              },
+            ]
+          : [
+              {
+                value: callExpr("CreateForm", [
+                  {
+                    value: opts.command
+                      ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
+                      : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
+                  },
+                  { name: "testid", value: stringLit(`${slug}-new`) },
+                  ...(opts.registry
+                    ? [
+                        {
+                          name: "then",
+                          value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+                        },
+                      ]
+                    : []),
+                ]),
+              },
+            ]),
       ]),
     },
     { name: "testid", value: stringLit(`${slug}-new-page`) },
@@ -310,9 +334,13 @@ export function scaffoldOperations(
   );
 }
 
+/** The page's name for a routed command: its handler's. */
+const commandCall = ({ handler }: Pick<RoutedCommand, "handler">): string =>
+  camelId(opHandler(handler.name));
+
 /** A command is labelled by its own name (`Add Order Line`), as its form is. */
 function commandOffer({ api, record, handler }: RoutedCommand, slug: string): OfferedWrite {
-  const call = camelId(opHandler(handler.name));
+  const call = commandCall({ handler });
   return {
     api: api.name,
     call,
@@ -973,26 +1001,30 @@ export function scaffoldDetailsParts(
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
   // aggregate already offers its delete as an operation above, and a second
   // button that destroys the row for good would sit beside it.
+  const authored = opts.commands?.destroy;
+  const asOwn = opts.commands?.destroysAsOwn === true;
   const destroys =
-    hasCanonicalDestroy(agg) && !opts.commands?.taken.destroy && ![...replaced].some(isDestroy);
+    asOwn ||
+    (hasCanonicalDestroy(agg) && !opts.commands?.taken.destroy && ![...replaced].some(isDestroy));
   if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
         {
-          value: memberAccess(nameRefExpr(opts.api), camelId(opDestroy(agg.name)), {
-            call: true,
-            namedArgs: [{ name: "id", value: nameRefExpr("id") }],
-          }),
+          value: memberAccess(
+            nameRefExpr(authored?.api.name ?? opts.api),
+            authored ? commandCall(authored) : camelId(opDestroy(agg.name)),
+            { call: true, namedArgs: [{ name: "id", value: nameRefExpr("id") }] },
+          ),
         },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
     );
   // The author's command in the destroy's place: the record may be gone after it.
-  if (opts.withWrites && opts.commands?.destroy)
+  if (opts.withWrites && authored && !asOwn)
     dataExtras.push(
       writeModal(
         {
-          ...commandOffer(opts.commands.destroy, slug),
+          ...commandOffer(authored, slug),
           after: callExpr("navigate", [{ value: links.to([plural(agg.name), "List"]).value }]),
         },
         "secondary",
@@ -1868,8 +1900,6 @@ export function scaffoldList(
     paged?: boolean;
     /** The ui has the page that creates a row; default yes. */
     creates?: boolean;
-    /** The author's command in the create's place: the list opens its form. */
-    create?: RoutedCommand;
     /** The column that names each row and links to its Detail page, in place
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
@@ -2059,16 +2089,7 @@ export function scaffoldList(
                 ]),
               },
             ]
-          : opts.create
-            ? [
-                {
-                  value: writeModal(
-                    { ...commandOffer(opts.create, slug), creates: true },
-                    "primary",
-                  ),
-                },
-              ]
-            : []),
+          : []),
       ]),
     },
     { value: makeQueryView(listRead, serverPagedAll) },

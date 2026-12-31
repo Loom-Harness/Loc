@@ -26,8 +26,8 @@ function {{opPascal}}{{aggregateName}}Dialog({ mutation{{#if addressed}}, id{{/i
               if (!draft) throw new Error("a closed dialog has nothing to send");
               try {
                 {{#if onResultReadsResponse}}const result = {{/if}}await draft.send(values);
-                {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}sonnerToast.success({{{successMessage}}});
-                setOpen(false);{{/if}}{{#if hasThen}}
+                {{#if onResultSuccessJs}}{{{onResultSuccessJs}}}{{else}}{{#unless hasThen}}sonnerToast.success({{{successMessage}}});
+                {{/unless}}setOpen(false);{{/if}}{{#if hasThen}}
                 onDone();{{/if}}
               } catch (e) {
                 {{#if onResultCatchJs}}{{{onResultCatchJs}}}

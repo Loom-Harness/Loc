@@ -152,6 +152,7 @@ import type {
   LanguageTermIR,
   LoadPlanIR,
   LoadSegmentIR,
+  PageIR,
   PayloadIR,
   PermissionDeclIR,
   PortIR,
@@ -205,6 +206,7 @@ import { seenOutside } from "../util/home-of.js";
 import { classifyPage, type PageKind, type PageNameCtx } from "../util/page-kind.js";
 import { pageRouteOperationsOf, type RouteOperation } from "../util/route-operations.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
+import { walkExprDeep } from "../util/walk.js";
 import { verifyLoweredModel } from "../verify/verify-lowered.js";
 import { lowerAuth } from "./lower-auth.js";
 import type { ContextLevelCapabilities } from "./lower-capabilities.js";
@@ -1091,9 +1093,21 @@ function nameCtxOf(ctx: WalkerExpandContext): PageNameCtx {
   };
 }
 
+/** Whether a form of `page` sends the author's command at the create's route of
+ *  `agg`, which creates one whether the aggregate serves a create or not. */
+function createsByCommand(page: PageIR, agg: string): boolean {
+  let found = false;
+  if (page.body)
+    walkExprDeep(page.body, (e) => {
+      if (e.kind === "call" && e.callKind === "page-api-op" && e.pageApiOp.creates === agg)
+        found = true;
+    });
+  return found;
+}
+
 /** Drop the scaffolded `<Agg>New` page for an aggregate with no REST create
  *  surface (`!emitsRestCreate` — no canonical `create`, or no creation event
- *  for an ES aggregate).  The backends emit no POST route for such an
+ *  for an ES aggregate) and no command of the author's in its place.  The backends emit no POST route for such an
  *  aggregate, so a scaffolded create form would submit to a route that
  *  doesn't exist; the matching list "New" button is suppressed in the list
  *  scaffolder.  Removing the page here (before the origin / expand passes)
@@ -1107,14 +1121,14 @@ function dropNonConstructibleNewPages(sys: DeclaredSystemIR): void {
       const kind = classifyPage(page, nameCtx);
       if (kind.kind !== "aggregate-new") return true;
       const agg = ctx.aggregatesByName.get(kind.aggregateName);
-      return !agg || emitsRestCreate(agg);
+      return !agg || emitsRestCreate(agg) || createsByCommand(page, agg.name);
     });
   }
 }
 
 /** Suppress the list "New <agg>" button for an aggregate with no REST create
- *  surface — the backends emit no POST route, so the create surface must not
- *  appear.  The macro-emitted list body always carries the button, so we
+ *  surface whose ui has no `New` page — the backends emit no POST route, so the
+ *  create surface must not appear.  The macro-emitted list body always carries the button, so we
  *  strip it here, where the create fact (`emitsRestCreate`) is available.
  *  Mirrors `dropNonConstructibleNewPages`, which drops the matching `New`
  *  page. */
@@ -1122,9 +1136,15 @@ function stripNonConstructibleListCreate(sys: DeclaredSystemIR): void {
   for (const ui of sys.uis) {
     const ctx = buildExpandContext(sys, ui);
     const nameCtx = nameCtxOf(ctx);
+    const created = new Set(
+      ui.pages.flatMap((page) => {
+        const kind = classifyPage(page, nameCtx);
+        return kind.kind === "aggregate-new" ? [kind.aggregateName] : [];
+      }),
+    );
     for (const page of ui.pages) {
       const kind = classifyPage(page, nameCtx);
-      if (kind.kind !== "aggregate-list" || !page.body) continue;
+      if (kind.kind !== "aggregate-list" || !page.body || created.has(kind.aggregateName)) continue;
       const agg = ctx.aggregatesByName.get(kind.aggregateName);
       if (!agg || emitsRestCreate(agg)) continue;
       page.body = stripCreateButton(page.body, `${routeSegmentFor(agg.name)}-list-create`);

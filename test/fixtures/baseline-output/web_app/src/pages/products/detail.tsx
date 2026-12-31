@@ -140,7 +140,7 @@ export default function ProductDetail() {
   const navigate = useNavigate();
   const product = useProductById(id);
   const deleteProduct = useDeleteProduct();
-  const update = useUpdateProduct();
+  const updateWrite = useUpdateProduct();
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="products-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -175,7 +175,7 @@ export default function ProductDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <UpdateProductDialog mutation={ update } id={ id ?? "" } record={ product.data! } />
+              <UpdateProductDialog mutation={ updateWrite } id={ id ?? "" } record={ product.data! } />
     
             </div>
             <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Product", "Delete this product?"))) deleteProduct.click({ id: id ?? "" }, undefined, () => { navigate("/products"); }); }} disabled={deleteProduct.isPending} aria-busy={deleteProduct.isPending} data-testid="products-destroy">{t("chrome.deleteEntity.Product", "Delete Product")}</Button>

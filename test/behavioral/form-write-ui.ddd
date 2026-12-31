@@ -69,8 +69,10 @@ system FormWrite {
         return o.id
       }
     }
-    // `has handlers`, unfolded, with one statement more in `ShipCrate` and in
-    // `DestroyCrate`: the scaffolded pages of a crate keep their forms.
+    // `has handlers`, unfolded, with one statement more in `CreateCrate`, in
+    // `ShipCrate` and in `DestroyCrate`: the scaffolded pages of a crate keep
+    // their forms.  `DeleteCrate`, `Navigate` and `Window` are named like what the
+    // page's delete button uses.
     context Dock {
       aggregate Crate {
         label: string
@@ -118,6 +120,7 @@ system FormWrite {
 
       commandHandler CreateCrate(cmd: CreateCrate): Crate id {
         let crate = Crate.create(label: cmd.label)
+        crate.moved()
         return crate.id
       }
 
@@ -138,6 +141,16 @@ system FormWrite {
         crate.moved()
       }
 
+      command DeleteCrate { id: Crate id, reason: string }
+      commandHandler DeleteCrate(cmd: DeleteCrate) {
+        let crate = Crate.get(cmd.id)
+        crate.ship(cmd.reason)
+      }
+      command Navigate { id: Crate id }
+      commandHandler Navigate(cmd: Navigate) { let crate = Crate.get(cmd.id)  crate.moved() }
+      command Window { id: Crate id }
+      commandHandler Window(cmd: Window) { let crate = Crate.get(cmd.id)  crate.moved() }
+
       queryHandler ListCrates(query: ListCrates): Crate paged {
         let result = Crate.all()
         return result
@@ -155,6 +168,9 @@ system FormWrite {
     route POST "/crates" send Dock.CreateCrate
     route POST "/crates/{id}/ship" send Dock.ShipCrate
     route POST "/crates/{id}/moved" send Dock.MovedCrate
+    route POST "/crates/{id}/delete" send Dock.DeleteCrate
+    route POST "/crates/{id}/navigate" send Dock.Navigate
+    route POST "/crates/{id}/window" send Dock.Window
   }
 
   ui WebApp has pages(of: [OrderingApi]), home {

@@ -77,6 +77,9 @@ export interface FrontendAggregate {
   readonly scope: TypeScope<ScopeEnum, SchemaValueObject>;
   /** The aggregate serves a REST create. */
   readonly restCreate: boolean;
+  /** The request schema the New page's form sends in place of the create's own:
+   *  the author's command at the create's route, off the routes module. */
+  readonly authoredCreate?: string;
   /** The fields of its create request. */
   readonly createFields: readonly FrontendField[];
   /** The create fields its form offers as a choice of words (`wordChoices`). */
@@ -102,7 +105,7 @@ export interface FrontendAggregate {
   errorRecord(name: string): { readonly fields: readonly FrontendField[] } | undefined;
 }
 
-const field = (f: {
+export const field = (f: {
   name: string;
   type: TypeIR;
   optional?: boolean;

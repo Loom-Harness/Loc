@@ -4352,6 +4352,8 @@ function routeOpCall(
       kind: "route",
       aggregate: "",
       verb: route.id,
+      ...(route.creates ? { creates: route.creates } : {}),
+      ...(route.destroys ? { destroys: route.destroys } : {}),
       ...(route.responseType ? { responseType: route.responseType } : {}),
     },
   };

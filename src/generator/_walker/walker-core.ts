@@ -970,6 +970,9 @@ export interface AggregateFormState extends FormStateBase {
   /** Non-optional aggregate fields — optional fields are excluded
    *  from the create form, matching the scaffold New-page rule. */
   fields: AggregateIR["fields"];
+  /** The author's command at the create's route, which the form sends in place
+   *  of the aggregate's own create. */
+  write?: { readonly module: string; readonly operationId: string };
 }
 
 export interface WorkflowFormState extends FormStateBase {
@@ -1044,6 +1047,9 @@ export interface OperationFormState extends FormStateBase {
   /** The success statements read the response (`result`). */
   onResultReadsResponse?: boolean;
   onResultCatchJs?: string;
+  /** The page's local for the write's hook, where the page names it apart from
+   *  its other locals (`writeLocal`); a frozen target names it by the write. */
+  local?: string;
   /** `then:`: the page's statement that runs once the write has succeeded and
    *  the dialog has closed. */
   thenJs?: string;

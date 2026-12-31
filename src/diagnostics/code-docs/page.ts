@@ -69,6 +69,7 @@ export const anchors: Readonly<Record<string, string>> = {
   // vocabulary it enforces is the part a reader needs.
   "loom.page-primitive-unknown-arg-value":
     "16-ui-walker-primitives.md#closed-vocabulary-argument-values",
+  "loom.pages-no-new-page": "22-macros.md#pagesof-api-and-home--ui",
   "loom.page-primitive-target-gap": "16-ui-walker-primitives.md#per-target-honest-gates",
   "loom.page-gate-not-client-evaluable": "17-auth.md#requires--the-authorization-gate-http-403",
 };
