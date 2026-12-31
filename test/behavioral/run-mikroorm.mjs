@@ -324,8 +324,9 @@ function installDeps(deplDir) {
   );
   const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
   if (!installed.has(set)) {
-    const dir = join(INSTALLS, String(installed.size));
-    mkdirSync(dir);
+    // Of its own: an install that failed leaves its directory behind, and the next set
+    // must not meet it.
+    const dir = mkdtempSync(join(INSTALLS, "set-"));
     copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     installed.set(set, join(dir, "node_modules"));
@@ -433,12 +434,7 @@ async function runCase(c) {
     // channel owes a delivery (every in-process listener is outbox-delivered
     // on node), so the generated text — not the model's channels — decides
     // whether a request settles.
-    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir)
-      ? async () => {
-          // Each database of the deployable has its own outbox.
-          for (const url of [DATABASE_URL, ...Object.values(extraDbEnv)]) await awaitOutboxDrained(url);
-        }
-      : undefined;
+    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir) ? () => awaitOutboxDrained(DATABASE_URL) : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);

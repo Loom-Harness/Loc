@@ -342,8 +342,8 @@ class Work<out Caller> extends Handed<Caller> {
    *
    *  The events go out before this returns, so what a store does after it, such as
    *  giving the saved object its new version, comes after them.  When delivering
-   *  throws, the caller has that error and an object behind its stored row: saving it
-   *  again is a version conflict. */
+   *  throws, the caller has that error and an object behind its stored row, which no store
+   *  takes any more: it is loaded again. */
   transaction<T>(
     body: (work: Work<Caller>) => Promise<T>,
     at?: string | { readonly unlessOpen: string },

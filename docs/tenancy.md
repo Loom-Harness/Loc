@@ -608,35 +608,14 @@ off the referenced aggregate (D-REF-ADMISSION):
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | shared data, or no tenancy | `global` | the foreign key alone |
-| a base type | its subtypes' | a row of any subtype, each under that subtype's own scope; a base in the middle admits only what is below it |
 | the registry | `global` | the foreign key alone — a row may name another tenant (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
-
-A reference to a base type is checked like one to its subtypes, since it names one of
-their rows. The frozen backends refuse it (`loom.target-frozen-unsupported`) where a
-subtype adds the scope.
-
-```ddd
-abstract aggregate Party { name: string }
-aggregate Person extends Party is tenantOwned { nick: string }
-aggregate Firm extends Party is tenantOwned { vat: string }
-aggregate Deal is tenantOwned { party: Party id }   // probed: a Person or a Firm the caller may read
-```
-
-```ts
-// node: deal.repository.ts, inside save()'s transaction
-const found = await tx.select({ id: schema.party.id }).from(schema.party).where(and(
-  inArray(schema.party.id, fresh),
-  or(personScope({ by: this.#work.caller }), firmScope({ by: this.#work.caller })),
-));
-```
 
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
-scope.  For a base that gate is the one of every subtype, as on the base's own route; a
-projection `from` or `join` of a base in another context asks the same.  A row the caller could not read — another tenant's, one the gate
+scope.  A row the caller could not read — another tenant's, one the gate
 refuses, one that does not exist — is refused alike, with the same 422.  This
 holds for any target, shared and untenanted ones included (existence is
 checked too; where the two contexts share one database the id also gets a
@@ -1538,7 +1517,7 @@ two decisions, and the time between them is the operator's.
 | By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
-| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link, a share that points to it, the address of a file it uploaded) | Kept, and counted in the output |
 | An entry of another tenant's list (`peers: Doc id[]`) that names a row of the tenant | Deleted with that row, and counted under its table |
 | A row of another tenant, or of shared data, whose field refers to a row of the tenant (`doc: Doc id`) | Kept, and it stops the purge |
 
