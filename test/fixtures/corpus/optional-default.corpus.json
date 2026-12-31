@@ -20,7 +20,7 @@
   },
   "typing": {
     "ir-differs": {
-      "n": 3,
+      "n": 4,
       "why": "a bare `null` compared with an optional field (`cmd.slots == null`): the pass types it never?, the IR's untyped null literal carries the string placeholder"
     }
   }

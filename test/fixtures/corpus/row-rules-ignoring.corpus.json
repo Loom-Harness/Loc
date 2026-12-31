@@ -95,5 +95,11 @@
     "find GET /api/passes": "sharedTenancyIdentity",
     "getById GET /api/passes/{id}": "sharedTenancyIdentity",
     "operation POST /api/passes/{id}/update": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{unresolved-name}": {
+      "n": 2,
+      "why": "`expect(settle).toPark()`, counted as the parenthesised expression and the name in it: a statement word, not a value — lowering reads it off the syntax, and the pass finds no `settle` in scope"
+    }
   }
 }
