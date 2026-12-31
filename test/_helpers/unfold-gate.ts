@@ -136,7 +136,7 @@ const unfolds = (source: string): Promise<Unfolded[]> =>
             const result = unfoldPageMacro(doc, site);
             return {
               macro: site.macro,
-              at: `${site.macro} of ${site.declaration.name}`,
+              at: `${site.macro} of ${site.of?.declaration.name ?? "the ui"}`,
               ...(result && { text: TextDocument.applyEdits(doc.textDocument, result.edits) }),
             };
           }),
@@ -250,8 +250,9 @@ function shapesOf(source: string): Set<string> {
       for (const b of beside) out.add(`${m.name} beside ${b}`);
     }
   }
-  for (const [, name, args] of text.matchAll(/\b(columns|fields|cards|actions)\((of:[^)]*)\)/g))
-    out.add(`${name}(${[...args!.matchAll(/(\w+):/g)].map((a) => a[1]).join(",")}) in a page`);
+  for (const [, name, args] of text.matchAll(/\b(columns|fields|cards|actions|menu)\(([^)]*)\)/g))
+    if (name === "menu" || args!.startsWith("of:"))
+      out.add(`${name}(${[...args!.matchAll(/(\w+):/g)].map((a) => a[1]).join(",")}) in a page`);
   return out;
 }
 

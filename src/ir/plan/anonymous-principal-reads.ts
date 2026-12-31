@@ -25,7 +25,7 @@ import type {
   SystemIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
-import { aggregateArg, exprUsesCurrentUser } from "../types/loom-ir.js";
+import { aggregateArg } from "../types/loom-ir.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import {
   leavesPrincipalPresent,
@@ -37,6 +37,7 @@ import { callerStatements } from "../util/run-as.js";
 import { tenantField } from "../util/tenant-field.js";
 import { isTenantData } from "../util/tenant-stance.js";
 import { walkStmtExprsDeep, walkStmtsDeep } from "../util/walk.js";
+import { needsCaller } from "./caller-reads.js";
 import { handlerFor } from "./command-bus.js";
 import {
   anonymousRoutes,
@@ -50,8 +51,6 @@ import { type ReadBypass, rowScopeRestrictions } from "./row-scope.js";
 import { serverDefaultedFields } from "./server-default.js";
 import { workflowBodyReads } from "./tenant-scope.js";
 
-const readsUser = (e: ExprIR | undefined): boolean => e !== undefined && exprUsesCurrentUser(e);
-
 /** Everything one route runs that reads the principal, as named places. */
 class RouteReads {
   readonly sites = new Set<string>();
@@ -64,6 +63,13 @@ class RouteReads {
      *  something. */
     private readonly knowsCallers: boolean,
   ) {}
+
+  /** Needs a caller, for itself or for the rows an `exists` in it looks at. */
+  private asks(e: ExprIR | undefined): boolean {
+    return needsCaller(e, this.ctx, (name) =>
+      this.sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === name),
+    );
+  }
 
   private note(site: string): void {
     this.sites.add(site);
@@ -87,13 +93,14 @@ class RouteReads {
     const scope = rowScopeRestrictions(agg, this.ctx.aggregates, { ignoring });
     const own = [...scope.restrictions, ...scope.subtypeRestrictions.map((g) => g.restriction)];
     for (const r of own) {
-      if (readsUser(r.predicate)) this.note(`the row filter on '${name}'`);
+      if (this.asks(r.predicate)) this.note(`the row filter on '${name}'`);
     }
   }
 
   private statement(site: string, s: StmtIR, agg: AggregateIR | undefined): void {
     walkStmtExprsDeep(s, (e) => {
       if (e.kind === "ref" && e.refKind === "current-user") this.note(site);
+      if (e.kind === "exists" && this.asks(e)) this.note(site);
       if (e.kind === "call" && e.callKind === "private-operation") this.operationNamed(agg, e.name);
       if (e.kind === "call" && e.callKind === "part-operation") {
         const part = agg?.parts.find((p) => p.name === e.part);
@@ -116,7 +123,7 @@ class RouteReads {
   operation(agg: AggregateIR, op: OperationIR, name = op.name): void {
     if (!this.once(op)) return;
     const site = `operation '${agg.name}.${name}'`;
-    if (readsUser(op.when) || readsUser(op.rateLimit?.key)) this.note(site);
+    if (this.asks(op.when) || this.asks(op.rateLimit?.key)) this.note(site);
     for (const s of op.statements) this.statement(site, s, agg);
     this.observers(agg, "update");
   }
@@ -125,7 +132,7 @@ class RouteReads {
     for (const o of observersOf(agg)) {
       if (!o.events.includes(event) || !this.once(o)) continue;
       const site = `the observe block of '${agg.name}'`;
-      if (readsUser(o.guard)) this.note(site);
+      if (this.asks(o.guard)) this.note(site);
       for (const s of o.body) this.statement(site, s, agg);
     }
   }
@@ -141,7 +148,7 @@ class RouteReads {
       for (const a of stamp.assignments) {
         // A bare `currentUser` takes the system actor; a claim is left out of
         // the row, which an id column cannot hold.
-        if (a.value.kind === "ref" || !readsUser(a.value)) continue;
+        if (a.value.kind === "ref" || !this.asks(a.value)) continue;
         const field = agg.fields.find((f) => f.name === a.field);
         if (!field || field.optional || !isIdType(field.type)) continue;
         // `loom.anonymous-route-tenant-data` names the write itself.
@@ -154,7 +161,7 @@ class RouteReads {
   /** The `currentUser` defaults a create request leaves to the server. */
   defaults(owner: string, fields: readonly { name: string; default?: ExprIR }[]): void {
     for (const f of serverDefaultedFields(fields)) {
-      if (readsUser(f.default)) this.note(`the default of '${owner}.${f.name}'`);
+      if (this.asks(f.default)) this.note(`the default of '${owner}.${f.name}'`);
     }
   }
 
@@ -174,7 +181,7 @@ class RouteReads {
       ...q.joins.map((j) => j.idRef),
       ...(q.selects ?? []).flatMap((s) => [s.expr, aggregateArg(s.aggregate)]),
     ];
-    if (exprs.some(readsUser)) this.note(`projection '${p.name}'`);
+    if (exprs.some((e) => this.asks(e))) this.note(`projection '${p.name}'`);
   }
 
   /** A workflow or handler body.  Statements under `with currentUser = …` run
@@ -189,7 +196,7 @@ class RouteReads {
     countedBy?: ExprIR,
   ): void {
     const tests = mayTest && this.knowsCallers;
-    if (tests ? untestedPrincipalReads(countedBy).length > 0 : readsUser(countedBy)) {
+    if (tests ? untestedPrincipalReads(countedBy).length > 0 : this.asks(countedBy)) {
       this.note(site);
     }
     for (const read of workflowBodyReads(callerStatements(statements), this.ctx, [returnValue])) {
@@ -200,7 +207,7 @@ class RouteReads {
       this.bodyStatement(site, s, tests, present);
       present ||= tests && leavesPrincipalPresent(s);
     }
-    if (tests ? untestedPrincipalReads(returnValue, present).length > 0 : readsUser(returnValue)) {
+    if (tests ? untestedPrincipalReads(returnValue, present).length > 0 : this.asks(returnValue)) {
       this.note(site);
     }
   }
@@ -217,7 +224,7 @@ class RouteReads {
       case "repo-run":
       case "if-let": {
         const retrieval = this.ctx.retrievals.find((r) => r.name === s.retrievalName);
-        if (readsUser(retrieval?.where)) this.note(`the criterion read of '${s.aggName}'`);
+        if (this.asks(retrieval?.where)) this.note(`the criterion read of '${s.aggName}'`);
         break;
       }
       case "op-call": {
@@ -325,7 +332,7 @@ class RouteReads {
       if (e.kind === "destroy") this.destroy(agg);
       const op = agg.operations.find((o) => o.name === operation);
       if (op && e.kind === "operation") this.operation(agg, op);
-      if (op && e.kind === "gateProbe" && readsUser(op.when)) {
+      if (op && e.kind === "gateProbe" && this.asks(op.when)) {
         this.note(`operation '${agg.name}.${op.name}'`);
       }
     }

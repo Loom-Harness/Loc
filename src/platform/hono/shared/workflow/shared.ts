@@ -9,6 +9,7 @@ import { NODE_MODULES } from "../../../../generator/typescript/layout.js";
 import { rowsOf, type TsRenderContext } from "../../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../../generator/typescript/render-module-expr.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
+import type { CreateOmissions } from "../../../../ir/plan/create-omissions.js";
 import type { ListenerOrderKey } from "../../../../ir/plan/delivery.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import {
@@ -174,6 +175,18 @@ type ReadScope = Pick<
   TsRenderContext,
   "readRepoArgs" | "queryMethod" | "mayWrite" | "readOnlyRows"
 >;
+
+/** The record as its caller sent it, where a body reads a field left out as
+ *  `null` and also hands it on as absent. */
+export const SENT_RECORD = "__sent";
+
+/** The text of each value a body hands on as it was sent (`createOmissions`), read from
+ *  `record`, which still tells a field left out from `null`. */
+export const asSentFrom = (
+  { handed }: CreateOmissions,
+  record: string,
+): ReadonlyMap<ExprIR, string> =>
+  new Map([...handed].map(([e, field]) => [e, `${record}.${DOMAIN_NAMES.ts.field(field)}`]));
 
 export function renderExprWithParams(
   e: ExprIR,

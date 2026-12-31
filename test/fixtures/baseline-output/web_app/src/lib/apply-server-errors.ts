@@ -121,6 +121,10 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {
   return { kind: "form", message: withoutUnfilled(localizeProblem(code, english, problem.params)) };
 }
 
+/** An error that keeps how its text is made, so that it is read in the locale of
+ *  the render (`fieldErrorText`) and not of the submit. */
+const said = (say: () => string) => ({ type: "server", message: say(), say });
+
 /** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (`FormFailure`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({
@@ -131,26 +135,30 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
 }: ApplyServerErrorsArgs<TPayload, TFormState>): ServerErrorOutcome {
   const failure = classifySubmitFailure(error);
   if (failure.kind === "form") {
-    setError(SUBMIT_FAILURE_ROOT, { type: "server", message: failure.message });
+    setError(SUBMIT_FAILURE_ROOT, said(() => {
+      const shown = classifySubmitFailure(error);
+      return shown.kind === "form" ? shown.message : failure.message;
+    }));
     return { kind: "form" };
   }
   // The generated API client throws an `ApiError` carrying the parsed `body`
   // (an RFC 7807 ProblemDetails whose `errors` the rule found non-empty).
   const problem = (error as { body?: ProblemDetails }).body ?? {};
   let shown = false;
-  let formMessage: string | undefined;
+  let formMessage: (() => string) | undefined;
   for (const { pointer, message, code, params } of problem.errors ?? []) {
     const flatKey = pointerToFlat(pointer);
     const target = (fieldMap as Record<string, string | undefined>)[flatKey] ?? flatKey;
-    const text = localizeProblem(code ?? "field.rule", message, params);
+    const text = () => localizeProblem(code ?? "field.rule", message, params);
     if (fields && !fields.includes(target.split(".")[0] ?? "")) {
       formMessage ??= text;
       continue;
     }
-    setError(target as Path<TFormState>, { type: "server", message: text });
+    // The first refused field takes the focus, as one the form itself refuses does.
+    setError(target as Path<TFormState>, said(text), { shouldFocus: !shown });
     shown = true;
   }
-  if (formMessage !== undefined) setError(SUBMIT_FAILURE_ROOT, { type: "server", message: formMessage });
+  if (formMessage !== undefined) setError(SUBMIT_FAILURE_ROOT, said(formMessage));
   return { kind: shown || formMessage === undefined ? "fields" : "form" };
 }
 

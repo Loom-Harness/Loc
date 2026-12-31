@@ -7,7 +7,6 @@
 // pages do is the behavioural ui fixtures' to prove.
 
 import { describe, expect, it } from "vitest";
-import { unfoldMacro } from "../../src/api/refactor.js";
 import { enrichLoomModel } from "../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../src/ir/lower/lower.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
@@ -15,6 +14,7 @@ import type { Ui } from "../../src/language/generated/ast.js";
 import { printStructural } from "../../src/language/print/index.js";
 import { bindUiApis } from "../_helpers/bind-ui-apis.js";
 import { generateSystemFiles, parseString } from "../_helpers/index.js";
+import { withWrittenHandlers } from "../_helpers/written-handlers.js";
 
 const system = (ui: string, design = "shadcn") =>
   bindUiApis(`
@@ -232,11 +232,7 @@ describe("pages(of: [Api]) over an audited aggregate with handlers", () => {
   it("unfolds `handlers` to the return type the expansion wrote", async () => {
     const paged = "GetOrderHistory(query: GetOrderHistory): AuditEntry paged";
     const list = "GetOrderHistory(query: GetOrderHistory): AuditEntry[]";
-    const unfolded = async (src: string) => {
-      const r = await unfoldMacro(src, "handlers", "Ordering");
-      if (!("edits" in r)) throw new Error(JSON.stringify(r));
-      return r.edits.map((e) => e.newText).join("\n");
-    };
+    const unfolded = (src: string) => withWrittenHandlers(src, "Ordering");
     expect(await unfolded(audited)).toContain(paged);
     // A frozen backend answers the list it was frozen with.
     expect(await unfolded(audited.replace("platform: node", "platform: dotnet"))).toContain(list);
@@ -526,17 +522,7 @@ language Domain { term Crate { plural: Crates } }`;
     route DELETE "/notes/{id}" send Ordering.DestroyNote
   }`,
     );
-    const r = await unfoldMacro(written, "handlers", "Ordering");
-    if (!("edits" in r)) throw new Error(JSON.stringify(r));
-    const lines = written.split("\n");
-    const offset = (p: { line: number; character: number }) =>
-      lines.slice(0, p.line).join("\n").length + (p.line > 0 ? 1 : 0) + p.character;
-    const unfolded = [...r.edits]
-      .sort((a, b) => offset(b.range.start) - offset(a.range.start))
-      .reduce(
-        (s, e) => s.slice(0, offset(e.range.start)) + e.newText + s.slice(offset(e.range.end)),
-        written,
-      );
+    const unfolded = await withWrittenHandlers(written, "Ordering");
     expect(unfolded).toContain("commandHandler DestroyOrder");
     const web = async (src: string) =>
       [...(await generateSystemFiles(src))].filter(([path]) => path.startsWith("fe/"));

@@ -5,9 +5,9 @@
 
 import { describe, expect, it } from "vitest";
 import { validate } from "../../src/api/index.js";
-import { unfoldMacro } from "../../src/api/refactor.js";
 import { generateSystemFiles } from "../_helpers/generate.js";
 import { asRoot } from "../_helpers/versioned.js";
+import { withWrittenHandlers } from "../_helpers/written-handlers.js";
 
 const system = (handlers: string, routes = "", header = ""): string => `system S {
   subdomain Sales { context Ordering ${header} {
@@ -37,19 +37,7 @@ const handler = (name: string, agg: string, op: string): string => `
 
 /** The scaffold's own handlers as source, with `CloseNow` replaced by `closeNow`. */
 async function written(closeNow: string, routes = ""): Promise<string> {
-  const source = asRoot(system("", routes, "has handlers"));
-  const result = await unfoldMacro(source, "handlers", "Ordering");
-  if ("error" in result) throw new Error(result.error);
-  let text = source.split("\n");
-  for (const e of [...result.edits].sort((a, b) => b.range.start.line - a.range.start.line)) {
-    const { start, end } = e.range;
-    const head = text[start.line]!.slice(0, start.character);
-    const tail = text[end.line]!.slice(end.character);
-    text = [...text.slice(0, start.line), head + e.newText + tail, ...text.slice(end.line + 1)]
-      .join("\n")
-      .split("\n");
-  }
-  const all = text.join("\n");
+  const all = await withWrittenHandlers(asRoot(system("", routes, "has handlers")), "Ordering");
   const own = /\n *command CloseNow \{[^}]*\}\n|\n *commandHandler CloseNow\([^{]*\{[^}]*\}\n/g;
   expect(all.match(own)).toHaveLength(2);
   return all.replace(own, "\n").replace("aggregate Box", `${closeNow}\n    aggregate Box`);

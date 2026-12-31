@@ -2177,7 +2177,7 @@ export function isMacroArgName(item: unknown): item is MacroArgName {
 export interface MacroArgRef extends langium.AstNode {
     readonly $container: MacroArg;
     readonly $type: 'MacroArgRef';
-    ref: ContextQualifiedName;
+    ref: 'AuditEntry' | ContextQualifiedName;
 }
 
 export const MacroArgRef = {

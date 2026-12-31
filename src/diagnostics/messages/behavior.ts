@@ -281,8 +281,8 @@ export const messages = {
     `method call '${p.member}(…)' on a receiver is not allowed in a pure block-body ` +
     `'function' — call a pure 'function' instead, or move the logic into an 'operation'.`,
 
-  "loom.unmapped-error-status": (p: { name: unknown; aggName: unknown; opName: unknown }) =>
-    `error '${p.name}' returned by '${p.aggName}.${p.opName}' has no stdlib default HTTP ` +
+  "loom.unmapped-error-status": (p: { name: unknown; by: unknown }) =>
+    `error '${p.name}' returned by '${p.by}' has no stdlib default HTTP ` +
     `status and no api \`httpStatus ${p.name} -> <code>\` mapping, so it defaults to 500. Add ` +
     `a \`httpStatus ${p.name} -> <code>\` line to the api serving this context to set an ` +
     `explicit status.`,

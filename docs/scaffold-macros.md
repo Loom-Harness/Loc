@@ -77,11 +77,7 @@ component SessionMenu() {
 }
 frame: Frame {
   banner: { start: Anchor { "Pet Shop", to: Home() }, end: Group { LocaleSwitcher {}, SessionMenu {} } },
-  nav: Nav {
-    NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order), testid: "nav-orders" } },
-    NavSection { "Pages", NavLink { About(), testid: "nav-about" } },
-    testid: "nav-sidebar"
-  }
+  nav: Nav { menu(), testid: "nav-sidebar" }
 }
 ```
 
@@ -92,7 +88,11 @@ frame: Frame {
   …
 ```
 
-A `frame:` or a `component SessionMenu` you write yourself stands, and the macro writes none. A link to a
+[`menu()`](language-reference/22-macros.md#menu--inside-a-frames-nav) writes the sections and links, so a page added
+after the unfold is linked too; it unfolds in turn.
+
+A `frame:` or a `component SessionMenu` you write yourself stands, and the macro writes none; `menu()` works in
+your frame as well. A link to a
 page that declares `requires` is shown to a caller who passes it, as every `NavLink` is. `OrgSwitch` is
 left out when the backend reads the tenant from the path. A page whose name a primitive or component
 already has is linked by its route; when it is gated it gets no link and `loom.page-unlinked` names it.
@@ -507,8 +507,9 @@ same name wins over the spliced one.
 
 ### What an operation handler answers
 
-`handlers` writes one handler per public operation, and the handler
-answers what the operation answers, so the route reads like the derived one:
+`handlers` writes one handler per public operation (`handlers(of: Order)` those of one
+aggregate), and the handler answers what the operation answers, so the route reads like
+the derived one:
 
 | the operation returns | the handler |
 |---|---|
@@ -675,8 +676,8 @@ it — reach for it when the default is 90% right and you want to tweak,
 not rewrite.  An unfolded page still follows the model: its columns, lines and
 cards are the macros `columns(of: Order)`, `fields(of: Order, from: data)` and
 `cards(of: Order, from: data)`, and its buttons are
-`actions(of: Order, via: [SalesApi], id: id, from: data)`, so a field or an operation
-added later appears by itself
+`actions(of: Order, via: [SalesApi], id: id, from: data)`, and its frame links the pages
+through `menu()`, so a field, an operation or a page added later appears by itself
 ([22-macros.md](language-reference/22-macros.md#columns-fields-and-cards--inside-a-page-body)).
 Its forms read their operation's parameters the same way.  Both rungs, and where they sit on the path from all-scaffold
 to all-custom, are walked in

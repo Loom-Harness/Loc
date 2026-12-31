@@ -55,7 +55,7 @@ The macros ship in [`src/macros/stdlib/`](../../src/macros/stdlib/), registered 
 | `softDelete` | `aggregate` | — | `softDelete()` / `restore()` operations, and `is softDeletable` when missing |
 | `softDelete` | `context` | — | `is softDeletable` + `has softDelete` on every child aggregate |
 | `dashboard` | `context` | — | one singleton query-time `projection` per aggregate (row count + a sum per numeric/money field, and a per-day series when a date field exists) |
-| `handlers` | `context` | — | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
+| `handlers` | `context` | `of: Aggregate \| Workflow \| Projection` (optional) | the contract records (`command`/`query`/`response`) + a `commandHandler`/`queryHandler` per operation, create, find and get-by-id read, a `can<Op><Agg>` permission query per operation whose gates read no parameter, and an unrouted `List<Aggs>` paged handler per single-table relational aggregate |
 | `pagedHandler` | `context` | `of: Criterion \| Retrieval`, `requires?: Policy` | a paged `queryHandler` over the read-only port (`Agg.all(<read>)`), optionally gated |
 | `getHandler` | `context` | `of: Criterion \| Aggregate`, `key?: string`, `requires?: Policy` | a single-row `queryHandler` answering a criterion's first match or a unique key's row, 404 on a miss, optionally gated |
 | `routes` | `api` | `of: Subdomain` | one `route` per handler `handlers` emits for the subdomain |
@@ -254,7 +254,7 @@ The pages carry their bodies as source, so `unfold` ejects real, editable `.ddd`
 
 ## `columns`, `fields` and `cards` — inside a page body
 
-A page body takes three small macros, written as plain calls. Each writes entries of the element it stands in, at its own place, read from the aggregate or entity part `of:` names.
+A page body takes three small macros, written as plain calls. Each writes entries of the element it stands in, at its own place, read from the aggregate, workflow or entity part `of:` names.
 
 ```ddd
 Table {
@@ -283,17 +283,17 @@ Card {
 
 | Macro | Stands in | Writes |
 |---|---|---|
-| `columns(of:, except:)` | `Table`, `DataGrid` | a column per single value of the record; an aggregate's value objects, lists and derived values have none. They sort when the table has a `sortKey:` |
+| `columns(of:, except:)` | `Table`, `DataGrid` | a column per single value of the record; an aggregate's value objects, lists and derived values have none. They sort when the table has a `sortKey:`. Over a workflow: a column per state field its instances answer, which do not sort |
 | `fields(of:, from:, except:)` | `Stack` | a line per value of the record: single values, the members of a value object, a `string[]`, derived values |
 | `cards(of:, from:, except:)` | `Stack` | a card per part the record contains and per other list |
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
-- `of:` names an aggregate, or else an entity part. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
+- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them, and so does [`actions`](#actions--inside-a-page-body). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 
 ## `actions` — inside a page body
 
@@ -328,6 +328,29 @@ DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
 - A command of your own that one of the apis routes to the record (`route POST "/tasks/{id}/rename" send Ordering.Rename`) is offered too.
 - A soft delete is an `Action` that leaves for the list, and it takes the place of the hard delete.
 - After a delete the page leaves for the list of the aggregate. A ui without that page is refused (`loom.page-macro-no-list`), unless `except:` names the delete.
+
+## `menu` — inside a frame's `Nav`
+
+`menu()` stands in a `Nav` and links the pages of the ui around it, the ones you write included. `has pages(…)` writes it in the ui's `frame:`, so a page added after an unfold gets its link by itself.
+
+```ddd
+frame: Frame { nav: Nav { menu(), testid: "nav-sidebar" } }
+```
+```ddd
+// menu(), unfolded
+NavSection { "Ordering", NavLink { Tasks.List(), label: plural(Task), testid: "nav-tasks" } },
+NavSection { "Pages", NavLink { About(), testid: "nav-about" } }
+```
+```tsx
+// src/App.tsx
+<NavSection label={<>Ordering</>}><NavLink to="/tasks" data-testid="nav-tasks">{ "Tasks" }</NavLink></NavSection>
+<NavSection label={<>Pages</>}><NavLink to="/about" data-testid="nav-about">{ "About us" }</NavLink></NavSection>
+```
+
+- A section per context holds its aggregates' lists and its workflows; every other page stands under "Pages".
+- It does not link the landing page, a page that takes parameters, or the New and Detail pages of an aggregate, which its list leads to. A page whose name something else in the ui has gets no link either, and `loom.page-unlinked` names it.
+- `except:` leaves pages out, by the name a link gives them: `menu(except: [About, Reports.Weekly])`. That is for a page you link by hand beside it. Naming a page that `menu()` does not link anyway is an error.
+- A link to a page that declares `requires` shows only to a reader who passes it, as every `NavLink` does.
 
 ## Handler and route macros
 
@@ -374,6 +397,15 @@ commandHandler RenameProduct(cmd: RenameProduct) {
 }
 ```
 ::: end
+
+`has handlers` is for every declaration of the context, and `has handlers(of: …)` for one aggregate, workflow (its instance reads) or projection. An aggregate's history, event-stream and permission reads belong to the aggregate. Unfolding `has handlers` writes one such call each, and unfolding a call writes that one's records and handlers, so you can write out the handlers of `Order` and leave the rest to the macro:
+
+```ddd
+// has handlers, unfolded once
+context Ordering has handlers(of: Order), handlers(of: Memo), handlers(of: Ship), handlers(of: OrderTotals) { … }
+```
+
+A header that names its declarations gives a new one nothing until it names it too. A hosted context is told which aggregate is left out (`loom.hosted-context-without-records`), and `has routes(of: …)` which aggregate, workflow or projection it routes for nothing (`loom.route-send-record`). `handlers` beside `handlers(of: …)`, the same declaration twice, one of another context, and one with nothing to write are refused (`loom.scaffold-handlers-of`).
 
 Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 
@@ -572,8 +604,9 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.macro-non-ast-result` | `expand` returned something that isn't an AST member or capability node |
 | `loom.macro-escapes-host` | an emitted node targets a destination outside the host's subtree — a macro may only modify its host or its descendants |
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
-| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
+| `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or `has handlers(of: X)` beside the ones the header names, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
+| `loom.scaffold-handlers-of` | error — `handlers(of: X)` stands beside `handlers` or another one for `X`, names a declaration of another context, or has nothing to write |
 | `loom.page-macro-place` | `columns`, `fields`, `cards` or `actions` stands anywhere but directly among the entries of its element |
 | `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, an `except:` that is no list of names, or a `via:` that is no list of apis |
 | `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` or `actions` is given a part (`loom.ambiguous-name` when several declarations have the name) |

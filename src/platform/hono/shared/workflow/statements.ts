@@ -173,6 +173,9 @@ export function honoWorkflowStmtTarget(
   /** How a handler's body acts on its rows.  A workflow's body has none: it sends a
    *  command to change one (`loom.workflow-changes-aggregate`). */
   acts?: BodyActs,
+  /** What a value the body hands on as it was sent is read from, where that is not the
+   *  local the rest of the body reads (`asSentFrom`). */
+  asSent: ReadonlyMap<ExprIR, string> = new Map(),
 ): LiveWorkflowStmtTarget & {
   /** The gates the plan runs before the loads of `statements`, for a body that runs
    *  them ahead of its transaction instead (`countedEntryLines`). */
@@ -195,6 +198,9 @@ export function honoWorkflowStmtTarget(
     ...stores.reopen(lines, pad),
   ];
   const renderArg = (e: ExprIR): string => renderExprWithParams(e, paramExprs, thisName, readScope);
+  // A field handed on as it was sent keeps "left out" apart from `null`, which a create
+  // field with a default asks for.
+  const given = (e: ExprIR): string => asSent.get(e) ?? renderArg(e);
   const gateLine = (holds: string, g: { source: string }, indent: string): string[] =>
     gateStatements([
       {
@@ -284,7 +290,7 @@ export function honoWorkflowStmtTarget(
     gatesAhead: (statements, indent) =>
       statements.flatMap((st) => gatesAtLoad(gates.beforeLoad(st), false, indent)),
     indentUnit: "  ",
-    ...(sends ? honoSendLeaf(sends, renderArg) : {}),
+    ...(sends ? honoSendLeaf(sends, given) : {}),
     // A workflow body changes no row; a handler's saves are its announcer's.
     saveBefore: () => [],
     saveRules: LIVE_SAVES,
@@ -325,7 +331,7 @@ export function honoWorkflowStmtTarget(
       ];
     },
     factoryLet: (st, indent) => {
-      const rendered = new Map(st.fields.map((f) => [f.name, renderArg(f.value)] as const));
+      const rendered = new Map(st.fields.map((f) => [f.name, given(f.value)] as const));
       // `ignoring X`: the values X would have stamped ride beside the create
       // input, under `_imported`.
       const createAgg = ctx.aggregates.find((a) => a.name === st.aggName);

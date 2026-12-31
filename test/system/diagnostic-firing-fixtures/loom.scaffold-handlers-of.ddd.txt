@@ -1,0 +1,8 @@
+system Shop {
+  subdomain Core {
+    context Ordering has handlers, handlers(of: Task) {
+      aggregate Task has crud { title: string }
+    }
+  }
+}
+language Domain { term Task { plural: Tasks } }

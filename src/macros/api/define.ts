@@ -90,6 +90,10 @@ export type NamedDeclKind =
   | "Subdomain"
   | "BoundedContext"
   | "Workflow"
+  | "Projection"
+  /** An aggregate Loom declares in the context (`AuditEntry`), which `"Aggregate"` alone
+   *  leaves out. */
+  | "BuiltinAggregate"
   | "ValueObject"
   | "EnumDecl"
   | "Criterion"
@@ -197,9 +201,9 @@ export interface MacroFacts {
   registries?: readonly BoundDecl[];
   /** The project's api declarations, in declaration order. */
   apis?: readonly Api[];
-  /** Whether several contexts declare an aggregate of this name, so that outside them
-   *  it is written with its context. */
-  sharedName?: (aggregate: string) => boolean;
+  /** Whether several contexts declare an aggregate or a workflow of this name, so that
+   *  outside them it is written with its context. */
+  sharedName?: (name: string) => boolean;
 }
 
 /** A macro registered with the compiler.  Stdlib ships these
@@ -234,6 +238,13 @@ export interface MacroDefinition<
    * lost.  A macro whose capability has another name applies it instead
    * (`applyCapability`), as `has sharing` writes `is shareable`. */
   marker?: boolean;
+  /** The arguments of the smaller calls of this macro that write the same together:
+   * `unfold` replaces the call by them.  Absent, or undefined for these arguments:
+   * `unfold` writes the members out. */
+  levels?(ctx: {
+    target: TargetNodeOf[T];
+    args: ParamValues<P>;
+  }): readonly Record<string, unknown>[] | undefined;
   /** The expansion function.  Returns the list of members to
    * splice into the host, plus any siblings marked with `ctx.sibling`.
    * Members MUST be constructed via the factories so they carry origin

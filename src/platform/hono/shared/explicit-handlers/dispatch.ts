@@ -48,6 +48,7 @@ import { answerAsksCaller, answeredArm, REFUSED, refusalType } from "../handler-
 import { handlerAnnouncer } from "../handler-history.js";
 import { rowReads } from "../handler-reads.js";
 import { answersReferencedDelete } from "../referenced-delete.js";
+import { SENT_RECORD } from "../workflow/shared.js";
 import {
   bodySends,
   type CountedEntry,
@@ -64,7 +65,14 @@ import {
 } from "../workflow-builder.js";
 import type { SentRecord } from "../workflow-send-builder.js";
 import { maskBind } from "./responses.js";
-import { answersPage, callerLine, type Handler, handlerEntry } from "./shared.js";
+import {
+  answersPage,
+  callerLine,
+  type Handler,
+  handlerEntry,
+  omissionsOf,
+  sentValues,
+} from "./shared.js";
 
 /** What a concurrency-aware route shares with its dispatch: the request's
  *  `If-Match` going in, the loaded row's version coming back for the `ETag`. */
@@ -219,7 +227,7 @@ interface RecordParam {
   readonly fields: readonly {
     readonly field: string;
     readonly type: TypeIR;
-    readonly patched?: boolean;
+    readonly mayBeAbsent?: boolean;
   }[];
 }
 
@@ -238,11 +246,14 @@ function entryFunction(
   const body = rereadIsSystem(dedented);
   const text = body.join("\n");
   const works = readsLocalName(text, WORK) || readsLocalName(text, "currentUser");
-  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.patched ? "?" : ""}: ${renderModuleType(f.type)}${f.patched ? " | undefined" : ""}`).join("; ")} };`;
+  const recordDecl = `export type ${record} = { ${param.fields.map((f) => `${DOMAIN_NAMES.ts.field(f.field)}${f.mayBeAbsent ? "?" : ""}: ${renderModuleType(f.type)}${f.mayBeAbsent ? " | undefined" : ""}`).join("; ")} };`;
   const recordName = DOMAIN_NAMES.ts.binding(param.name);
+  // The creates read the fields as sent; the rest of the body reads one left
+  // out as `null`.
+  const { fields: asSent, readBeside } = omissionsOf(h, ctx);
   const params = [
     `${works ? WORK : "_work"}: ${STORE_WORK}`,
-    `${readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
+    `${readBeside ? SENT_RECORD : readsLocalName(text, recordName) ? recordName : `_${recordName}`}: ${record}`,
     ...further,
   ];
   const lines = (database?: string): string[] => {
@@ -251,6 +262,11 @@ function entryFunction(
     return [
       `export async function ${fn}(${[given ? work!.replace(WORK, "__given") : work, ...rest].join(", ")}) {`,
       ...(given ? onDatabaseLine("__given", database, "  ") : []),
+      ...(readBeside
+        ? [
+            `  const ${recordName} = { ...${SENT_RECORD}, ${[...asSent].map((n) => `${DOMAIN_NAMES.ts.field(n)}: ${SENT_RECORD}.${DOMAIN_NAMES.ts.field(n)} ?? null`).join(", ")} };`,
+          ]
+        : []),
       ...callerLine(h, passesOn, body, "  "),
       ...withoutUnread(body),
       `}`,
@@ -354,6 +370,7 @@ export function entryHandlerBody(
           answer,
           undefined,
           acts,
+          sentValues(h, ctx),
         ),
       ),
     ),
