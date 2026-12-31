@@ -37,7 +37,7 @@ function uses(code: string, name: string): number {
 
 /** The app shell without the reader of the open page where no menu entry marks it. */
 export const withoutActiveMark = (shell: string): string =>
-  shell.includes("isActive(") ? shell : shell.replace("  const isActive = useIsActive();\n", "");
+  uses(shell, "isActive") > 1 ? shell : shell.replace("  const isActive = useIsActive();\n", "");
 
 /** `code`, the code of a page or component with its references unresolved, without the
  *  locals nothing reads. */
