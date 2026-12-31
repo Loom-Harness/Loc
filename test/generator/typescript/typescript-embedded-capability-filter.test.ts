@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
-import { nodeFile } from "../../_helpers/node-layout.js";
 import { withPlurals } from "../../_helpers/plurals.js";
 
 // ---------------------------------------------------------------------------
