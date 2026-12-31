@@ -4,14 +4,14 @@
 // soft-keyword pattern as `money`.  Without that admission,
 // adding these keywords would silently break user code that
 // happens to use words like `secret`, `token`, `internal`,
-// `managed`, or `immutable` as ordinary identifiers.
+// `protected`, or `immutable` as ordinary identifiers.
 //
 // Parallel to test/language/money-type-system.test.ts.
 
 import { describe, expect, it } from "vitest";
 import { parseString } from "../../_helpers/parse.js";
 
-const MODIFIERS = ["immutable", "managed", "token", "internal", "secret"] as const;
+const MODIFIERS = ["immutable", "protected", "stamped", "token", "internal", "secret"] as const;
 
 async function parseValid(src: string): Promise<void> {
   const { errors } = await parseString(src);
@@ -71,8 +71,9 @@ describe("field-access modifier keywords — hard-keyword position", () => {
     const { model, errors } = await parseString(`
       context T {
         aggregate A {
-          label: string ${modifier === "token" ? "" : ""}
+          label: string
           ${modifier} payload: ${modifier === "token" ? "int" : "string"}
+          ${modifier === "stamped" ? 'stamp onCreate { payload := "x" }' : ""}
         }
       }
     `);

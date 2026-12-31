@@ -12,6 +12,7 @@ import {
   enumPool,
   findValueObjectInScope,
 } from "../../ir/util/reachable-types.js";
+import { sameValueType } from "../../ir/util/same-value-type.js";
 import { clientPrefillDefault } from "./client-prefill.js";
 
 /** The closed set of input shapes a scaffolded form renders.  Optionality is a
@@ -66,7 +67,10 @@ export type FormAbsence = "required" | "null" | "emptyArray";
  *  - `record` — an update / operation form opened on a loaded record seeds the
  *    field from the record's same-named, same-typed field (`field`).  A
  *    `provenanced` record field reads as its wire carrier `{ value, lineage }`,
- *    so `carrier` says the value is the carrier's `value`.
+ *    so `carrier` says the value is the carrier's `value`.  `mayBeAbsent`: the
+ *    form requires the field and the record may answer no value for it (a null
+ *    one, or one this caller may not read); the reference frontend then opens
+ *    it blank and refuses the blank ({@link refusedBlanks}).
  *  - `default` — the declared `= <expr>` default (`expr`), when the target can
  *    evaluate it client-side; otherwise the target falls back to `zero`.
  *  - `client` — a create-request field whose declared default is one the
@@ -79,7 +83,7 @@ export type FormAbsence = "required" | "null" | "emptyArray";
  *    nothing to compute: the input starts on its `zero`.
  *  - `zero` — the field's {@link FormFieldSpec.zero}. */
 export type FormPrefill =
-  | { from: "record"; field: string; carrier?: true }
+  | { from: "record"; field: string; carrier?: true; mayBeAbsent?: true }
   | { from: "default"; expr: ExprIR }
   | { from: "client"; expr: ExprIR }
   | { from: "zero" };
@@ -152,6 +156,12 @@ export interface FormFieldSpec {
   opaque?: true;
   /** A `json` cell: a `string` input whose value is the JSON its text spells. */
   json?: true;
+  /** A member no read answers (a value object's `secret` field): a form filled
+   *  from a record has no value for it. */
+  writeOnly?: true;
+  /** A field of an operation form that changes a stored one whose value the page
+   *  does not hold.  `kept`: left out of the request, the stored value stays. */
+  unseen?: "hidden" | "kept";
 }
 
 export type FormSpecKind = "update" | "operation";
@@ -199,9 +209,15 @@ export interface FormSpecEnv {
   /** The values of a resolvable enum, declaration order. */
   enumValues(name: string): readonly string[] | undefined;
   /** The fields of a resolvable value object. */
-  valueObjectFields(
-    name: string,
-  ): readonly { name: string; type: TypeIR; optional?: boolean; default?: ExprIR }[] | undefined;
+  valueObjectFields(name: string):
+    | readonly {
+        name: string;
+        type: TypeIR;
+        optional?: boolean;
+        default?: ExprIR;
+        writeOnly?: true;
+      }[]
+    | undefined;
   /** The fields of a resolvable `payload` record (not a union). */
   payloadFields(
     name: string,
@@ -347,6 +363,7 @@ interface FieldInput {
    *  fill a default the request leaves out, so only there does the form
    *  compute that default itself (`clientPrefillDefault`). */
   createInput?: boolean;
+  writeOnly?: true;
 }
 
 /** Build one field's spec.  `recordFields` maps a name to the record's field
@@ -384,6 +401,7 @@ export function formFieldSpec(
     ...(f.default ? { default: f.default } : {}),
     ...(isOpaque(kind, inner) ? { opaque: true as const } : {}),
     ...(inner.kind === "primitive" && inner.name === "json" ? { json: true as const } : {}),
+    ...(f.writeOnly ? { writeOnly: true as const } : {}),
   };
   switch (kind) {
     case "enum":
@@ -412,7 +430,13 @@ export function formFieldSpec(
         spec.record = group.record;
         spec.children = group.fields.map((vf) =>
           formFieldSpec(
-            { name: vf.name, type: vf.type, optional: vf.optional, default: vf.default },
+            {
+              name: vf.name,
+              type: vf.type,
+              optional: vf.optional,
+              default: vf.default,
+              ...(vf.writeOnly ? { writeOnly: true as const } : {}),
+            },
             env,
             kind === "objectArray" ? vf.name : `${path}.${vf.name}`,
           ),
@@ -491,6 +515,70 @@ export function formBlankBlocks(f: FormFieldSpec): boolean {
   return f.absence === "required" && (f.kind === "file" || f.kind === "ref");
 }
 
+/** A blank a form over a stored record refuses at its input, by the input's
+ *  path; `unless` names the record field that must hold no value for it. */
+export interface RefusedBlank {
+  readonly path: string;
+  readonly unless?: FormFieldSpec;
+  /** An optional input: only the user's own clear empties it, so it is refused
+   *  while nobody touched it. */
+  readonly untouched?: true;
+}
+
+/** The blanks an operation form refuses, never sending them as `0`, `""` or
+ *  `null`: a required number, and every input whose stored value the form could
+ *  not show.  The value is not shown when the field is `unseen`, when the record
+ *  answers `null` for a required one, and for a member no read answers.  Sent
+ *  blank, it would overwrite that value with nobody having seen it.
+ *
+ *  A path names an input from the form's root; `*` stands for each row of a list,
+ *  and an input inside an absent group is no input. */
+export function refusedBlanks(fields: readonly FormFieldSpec[]): RefusedBlank[] {
+  return fields.flatMap((f) =>
+    formInputs(f).flatMap(({ input, path, inRow }): RefusedBlank[] => {
+      if (f.unseen === "kept" && input === f) return [];
+      if (NUMBERS.has(input.kind) && input.absence === "required") return [{ path }];
+      const { prefill } = f;
+      const hidden = f.unseen !== undefined || (prefill.from === "record" && input.writeOnly);
+      const unless = prefill.from === "record" && prefill.mayBeAbsent ? f : undefined;
+      // A row the user added holds the values its inputs opened on.
+      if (!hidden && !unless) return [];
+      if (inRow && !input.writeOnly) return [];
+      return [
+        {
+          path,
+          ...(hidden || !unless ? {} : { unless }),
+          ...(input.absence === "null" ? { untouched: true as const } : {}),
+        },
+      ];
+    }),
+  );
+}
+
+const NUMBERS: ReadonlySet<FormFieldKind> = new Set(["int", "decimal", "money"]);
+
+/** The inputs of `f`: itself, or a group's, or a list's with those of its rows. */
+function formInputs(
+  f: FormFieldSpec,
+  base = "",
+  inRow = false,
+): { input: FormFieldSpec; path: string; inRow: boolean }[] {
+  const path = `${base}${f.path}`;
+  const own = { input: f, path, inRow };
+  const under = (at: string, row: boolean) =>
+    (f.children ?? []).flatMap((c) => formInputs(c, at, row));
+  switch (f.kind) {
+    case "valueObject":
+      return under(base, inRow);
+    case "optionalValueObject":
+      return [own, ...under(base, inRow)];
+    case "objectArray":
+      return [own, ...under(`${path}.*.`, true)];
+    default:
+      return [own];
+  }
+}
+
 /** Whether a field's single-field rules skip its blank input.  A rule judges a
  *  value: a required field's blank IS a value — its zero, `""` or `0`, the
  *  value the form submits — so its rules run on it; an optional field's blank
@@ -543,36 +631,19 @@ function refTargetOf(t: TypeIR): string | undefined {
   return el.kind === "id" ? el.targetName : undefined;
 }
 
-/** Two types carry the same value, optionality aside — the record field a
- *  same-named operation param prefills from.  A param may be optional where the
- *  field is required (or the reverse); the value still round-trips. */
-function sameValueType(a: TypeIR, b: TypeIR): boolean {
-  const x = peel(a).inner;
-  const y = peel(b).inner;
-  if (x.kind !== y.kind) return false;
-  switch (x.kind) {
-    case "primitive":
-      return x.name === (y as typeof x).name;
-    case "id":
-      return x.targetName === (y as typeof x).targetName;
-    case "enum":
-    case "valueobject":
-      return x.name === (y as typeof x).name;
-    case "array":
-      return sameValueType(x.element, (y as typeof x).element);
-    default:
-      return false;
-  }
-}
-
 /** The record an operation form prefills from: the aggregate's fields. */
 export interface FormRecordOwner {
   readonly name: string;
   readonly fields: readonly {
     readonly name: string;
     readonly type: TypeIR;
+    readonly optional?: boolean;
     readonly provenanced?: boolean;
   }[];
+  /** The params that change a stored field, whether or not `fields` holds it, and
+   *  those of them the request may leave out. */
+  readonly stored?: readonly string[];
+  readonly kept?: readonly string[];
 }
 
 /** An operation as its form renders it: the params the form sends
@@ -597,11 +668,24 @@ export function operationFormSpec(
 ): FormSpec {
   const recordFields = new Map<string, TypeIR>(agg.fields.map((f) => [f.name, f.type]));
   const carriers = new Set(agg.fields.filter((f) => f.provenanced).map((f) => f.name));
+  const blanks = new Set(
+    agg.fields.filter((f) => f.optional || f.type.kind === "optional").map((f) => f.name),
+  );
   const fields = op.formParams.map((p) => {
     const spec = formFieldSpec(p, env, p.name, recordFields);
-    return spec.prefill.from === "record" && carriers.has(p.name)
-      ? { ...spec, prefill: { ...spec.prefill, carrier: true as const } }
-      : spec;
+    if (spec.prefill.from !== "record") {
+      if (!agg.stored?.includes(p.name) || spec.default) return spec;
+      const kept = agg.kept?.includes(p.name) && spec.kind !== "valueObject";
+      return { ...spec, unseen: kept ? ("kept" as const) : ("hidden" as const) };
+    }
+    return {
+      ...spec,
+      prefill: {
+        ...spec.prefill,
+        ...(carriers.has(p.name) ? { carrier: true as const } : {}),
+        ...(blanks.has(p.name) && !spec.optional ? { mayBeAbsent: true as const } : {}),
+      },
+    };
   });
   const fromRecord = fields.filter((f) => f.prefill.from === "record").length;
   return {

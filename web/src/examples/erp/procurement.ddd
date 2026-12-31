@@ -105,7 +105,8 @@ subdomain Procurement {
     aggregate GoodsReceipt is optimisticallyConcurrent, has crud {
       poId: PurchaseOrder id
       warehouseRef: string check warehouseIsRequired: warehouseRef.trim().length > 0
-      managed receivedAt: datetime
+      stamped receivedAt: datetime
+      stamp onCreate { receivedAt := now() }
       notes: string?
       derived display: string = warehouseRef
       invariant notesAreTooLong: notes == null or notes.length <= 2000

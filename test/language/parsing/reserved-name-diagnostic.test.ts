@@ -148,6 +148,37 @@ describe("a hard keyword as a field name says it is a keyword (reserved-keyword 
     });
   }
 
+  const elsewhere: Record<string, (word: string) => string> = {
+    "as the first parameter": (k) => `operation go(\n    ${k}: int) { }`,
+    "as a later parameter": (k) => `operation go(n: int,\n    ${k}: int) { }`,
+    "as the first enum value": (k) => `}\n  enum E {\n    ${k}, Other`,
+    "as a later enum value": (k) => `}\n  enum E { Other,\n    ${k}, Third`,
+    "as an enum value without commas": (k) => `}\n  enum E { Other\n    ${k} Third`,
+  };
+  for (const [where, member] of Object.entries(elsewhere)) {
+    it(`every hard keyword, written ${where}, is named as a keyword on its own line`, async () => {
+      const wrong: string[] = [];
+      // `id` names a parameter.
+      for (const k of hard.filter((h) => !(h === "id" && where.includes("parameter")))) {
+        const source = `context C {\n  aggregate A {\n    ${member(k)}\n  }\n}`;
+        const starts = source.split("\n").map((l) => l.startsWith(`    ${k}`));
+        const line = starts.lastIndexOf(true) + 1;
+        const { errors } = await parseString(source);
+        const hit = errors.find((e) => e.includes(`'${k}' is a Loom keyword`));
+        if (!hit?.startsWith(`${line}:`)) wrong.push(`${k}: ${errors.join(" | ")}`);
+      }
+      expect(wrong).toEqual([]);
+    });
+  }
+
+  it("leaves a missing brace after an enum on the parser's wording", async () => {
+    const { errors } = await parseString(`context C {
+  enum E { A, B
+  aggregate Order { n: int }
+}`);
+    expect(errors.join("\n")).not.toContain("is a Loom keyword");
+  });
+
   it("a SOFT word used the same way still parses (the sweep, not just the message)", async () => {
     const { errors } = await parseString(`
       context Freight {

@@ -14,10 +14,10 @@ system CalledOperationGates {
       aggregate Order is optimisticallyConcurrent {
         name: string
         total: int
-        managed size: int = 0
-        managed seen: long = 0
+        protected size: int = 0
+        protected seen: long = 0
         open: bool
-        managed by: string = ""
+        protected by: string = ""
         log: string[]
 
         create(name: string, total: int) {

@@ -27,7 +27,7 @@ system ObserveGated {
       aggregate Line is appendOnly, attributed, optimisticallyConcurrent {
         note: string
         qty: int
-        managed byRole: string
+        stamped byRole: string
         stamp onCreate { byRole := currentUser.role }
         invariant qty >= 0
         create(note: string, qty: int) requires (currentUser.isSystem and qty <= 1000) or (currentUser.role == agent and qty < 100) {

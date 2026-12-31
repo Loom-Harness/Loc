@@ -7,16 +7,14 @@
 // the audit's `ownerStamped` case).  Two layers enforce the exclusion and this
 // gate pins BOTH per-PR:
 //
-//   - create: enrichment promotes stamp targets to `access: managed`
-//     (`promoteStampTargets`) and every backend derives the create DTO from
-//     the `forCreateInput` contract;
+//   - create: a stamp target is `stamped`, `internal` or a `token`
+//     (`loom.stamp-target-not-stamped`), and every backend derives the create
+//     DTO from the `forCreateInput` contract, which leaves all three out;
 //   - update: the crud `update` op derives its params from
-//     `writableUpdateFields`, which excludes stamp targets at the AST layer
-//     (the update DTO is `op.params`-shaped on every backend, so the IR
-//     promotion alone cannot reach it — the historical leak).
+//     `writableUpdateFields`, which leaves them out too.
 //
 // Anchored to each backend's REQUEST DTO sites.  The RESPONSE keeps the field
-// (managed fields are readable) — that's asserted too, so a regression that
+// (stamped fields are readable) — that's asserted too, so a regression that
 // nukes the field everywhere can't pass vacuously.
 
 import { describe, expect, it } from "vitest";
@@ -37,7 +35,7 @@ system PS {
       stamp onCreate { createdByRole := currentUser.role }
       aggregate Order has crud {
         code: string
-        createdByRole: string
+        stamped createdByRole: string
       }
     }
   }
@@ -57,7 +55,7 @@ type Backend = {
   /** Request-DTO sites: file + an extractor pulling just the request-schema
    *  region (some backends inline requests next to the response schema). */
   requests: { file: string; extract?: RegExp }[];
-  /** A read site that must still carry the field (managed = readable). */
+  /** A read site that must still carry the field (stamped = readable). */
   response: string;
 };
 
@@ -141,7 +139,7 @@ describe("stamp targets stay out of Create/Update request DTOs (static, all back
       expect(resp, `expected ${b.response} in the generated ${name} project`).toBeDefined();
       expect(
         STAMPED.test(resp!),
-        `${name}: managed stamp target should stay READABLE (${b.response})`,
+        `${name}: stamped stamp target should stay READABLE (${b.response})`,
       ).toBe(true);
     });
   }

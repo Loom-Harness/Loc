@@ -81,6 +81,8 @@ interface Unit {
   stored: { any: boolean };
   /** The rows a store keeps for its own writes, by table and id (`keep`). */
   readonly kept: Map<string, Map<string, unknown>>;
+  /** Of a savepoint: what runs when it is rolled back (`onUndone`). */
+  readonly undos: (() => void)[];
   /** The transaction or savepoint this one is nested in. */
   within?: Unit;
   /** Opens the transaction of a request, at its first store call (`Work.request`). */
@@ -137,6 +139,7 @@ const unit = (
     apart: [],
     stored: { any: false },
     kept: new Map(),
+    undos: [],
     spoilt: false,
   };
   return Object.assign(made, { holder: made as Unit });
@@ -167,6 +170,12 @@ function* standing(within: Unit): Generator<Unit> {
 function hold(u: Unit, table: string, id: string, row: unknown): void {
   const rows = u.kept.get(table) ?? new Map<string, unknown>();
   u.kept.set(table, rows.set(id, row));
+}
+
+/** Leaves `undos` to the savepoint around `u`.  Outside one a failure ends the whole
+ *  transaction, and nobody goes on with its rows. */
+function leave(u: Unit, undos: readonly (() => void)[]): void {
+  if (u.holder.within !== undefined) u.holder.undos.push(...undos);
 }
 
 /** `u`, or the transaction that took its place. */
@@ -258,6 +267,10 @@ class Work<out Caller> extends Handed<Caller> {
 
   static hasStored(work: Work<unknown>): boolean {
     return work.#unit.stored.any;
+  }
+
+  static onUndone(work: Work<unknown>, undo: () => void): void {
+    leave(work.#unit, [undo]);
   }
 
   static keep(work: Work<unknown>, table: string, id: string, row: unknown): void {
@@ -410,6 +423,7 @@ class Work<out Caller> extends Handed<Caller> {
       value = await running;
     } catch (err) {
       if (!begins) outer.holder.spoilt = true;
+      for (const undo of inner.undos) undo();
       if (nested) outer.apart.push(...inner.apart);
       else await this.#writeApart(inner.apart, true);
       throw err;
@@ -417,6 +431,7 @@ class Work<out Caller> extends Handed<Caller> {
     if (nested) {
       outer.apart.push(...inner.apart);
       outer.raised.push(...inner.raised);
+      leave(outer, inner.undos);
       for (const [table, rows] of inner.kept) for (const [id, row] of rows) hold(outer, table, id, row);
       return value;
     }
@@ -534,9 +549,10 @@ class Work<out Caller> extends Handed<Caller> {
   }
 
   /** Store `rows` with `save`, one at a time in the order of their ids, in one
-   *  transaction.  What each raises goes out in the order the rows are given: ids are
-   *  random, so events sent in id order would leave in a different order each time.  An
-   *  `undefined` is skipped, and a row given twice is stored once, with all it raised. */
+   *  transaction: the one already open, which a failure ends (`join`).  What each raises
+   *  goes out in the order the rows are given: ids are random, so events sent in id order
+   *  would leave in a different order each time.  An `undefined` is skipped, and a row given
+   *  twice is stored once, with all it raised. */
   async inIdOrder<Row extends { readonly id: unknown }>(
     rows: readonly (Row | undefined)[],
     save: (work: Work<Caller>, row: Row) => Promise<void>,
@@ -545,7 +561,7 @@ class Work<out Caller> extends Handed<Caller> {
     const byId = given
       .map((row) => ({ row, id: String(row.id) }))
       .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    await this.transaction(async (work) => {
+    await this.join(async (work) => {
       const raised = new Map<Row, readonly Raised[]>();
       for (const { row } of byId) {
         const held: Raised[] = [];
@@ -627,9 +643,13 @@ class Work<out Caller> extends Handed<Caller> {
   /** The same work for another caller.  Making a caller is what is restricted:
    *  only the entry modules and the auth module may import the makers. */
   as<Other>(caller: Other): Work<Other> {
-    const same = new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at);
-    same.#caught = this.#caught;
-    return same;
+    return this.#asCaught(new Work(this.#connections, caller, this.#delivery, this.#unit, this.#at));
+  }
+
+  /** `other`, held by the same code, which may catch what a body on it throws. */
+  #asCaught<Other>(other: Work<Other>): Work<Other> {
+    other.#caught = this.#caught;
+    return other;
   }
 
   /** The same work on database `name`: a store, and a body of a context, says
@@ -646,7 +666,8 @@ class Work<out Caller> extends Handed<Caller> {
     if (this.#unit.database === name) return this;
     const at = this.#at;
     for (const u of standing(at))
-      if (u.database === name) return new Work(this.#connections, this.caller, this.#delivery, u, at);
+      if (u.database === name)
+        return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, u, at));
     const db = typeof this.#connections === "function" ? this.#connections(name) : undefined;
     if (db === undefined) throw new Error(`no database '${name}'`);
     let there = at.others.get(name);
@@ -654,7 +675,7 @@ class Work<out Caller> extends Handed<Caller> {
       there = unit(at.entry, name, db, undefined, at);
       at.others.set(name, there);
     }
-    return new Work(this.#connections, this.caller, this.#delivery, there);
+    return this.#asCaught(new Work(this.#connections, this.caller, this.#delivery, there));
   }
 
   /** Write a platform row that must stay when the request is rolled back.  It is
@@ -754,14 +775,18 @@ export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(
  *  `undefined` forgets it.  What a savepoint keeps goes when it is rolled back.  Outside a
  *  transaction nothing is kept.
  *
- *  Only a store's own write may ask for it, as the rows it compares with: it never answers
- *  a read, because it says nothing of who may see the row. */
+ *  It says nothing of who may see the row, so it answers a read only behind one that asked
+ *  the database. */
 export const keep = (work: Handed<unknown>, table: string, id: string, row: unknown): void =>
   Work.keep(own(work), table, id, row);
 
 /** What `keep` kept, or undefined. */
 export const kept = (work: Handed<unknown>, table: string, id: string): unknown =>
   Work.kept(own(work), table, id);
+
+/** Runs `undo` when the savepoint `work` stands in is rolled back, or one around that. */
+export const onUndone = (work: Handed<unknown>, undo: () => void): void =>
+  Work.onUndone(own(work), undo);
 
 /** Whether the transaction of `work` is open.  What a request that only reads finds there
  *  is as old as its snapshot. */
@@ -777,6 +802,14 @@ export const afterwards = (work: Handed<unknown>, body: () => Promise<void>): Pr
 /** The body `work` was handed to: the same object for every `work` it makes for another
  *  caller, one of its own for a handler, which opens a transaction. */
 export const bodyOf = (work: Handed<unknown>): object => Work.body(own(work));
+
+/** Notes the calls that run in `body` (`bodyOf`) now, and answers whether one of them still
+ *  does. */
+export function callsRunning(body: object): () => boolean {
+  const { calls } = body as Unit;
+  const now = [...calls];
+  return () => now.some((call) => calls.has(call));
+}
 
 /** Refuses an event raised after `work` ended: nobody would hear it. */
 export const mayRaiseOn = (work: Handed<unknown>): void => void Work.entry(own(work), "an event was raised after the work of its handler ended");

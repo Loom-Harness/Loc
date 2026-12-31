@@ -9,7 +9,7 @@ export interface Changes<Stored, Row> {
 }
 
 /** `value` as `JSON.stringify` reads it: a date or a decimal is its text. */
-const written = (value: unknown): unknown => {
+export const written = (value: unknown): unknown => {
   if (value === null || typeof value !== "object") return value ?? null;
   return "toJSON" in value && typeof value.toJSON === "function" ? value.toJSON() : value;
 };
@@ -20,7 +20,7 @@ const held = (value: object): [string, unknown][] =>
 
 /** Whether two column values are stored alike.  A value the driver spells another way than
  *  the aggregate counts as different, which costs a write and never loses one. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   const [one, other] = [written(a), written(b)];
   if (one === other) return true;
   if (one === null || other === null || typeof one !== "object" || typeof other !== "object") {
@@ -42,13 +42,14 @@ function same(a: unknown, b: unknown): boolean {
 const holds = (stored: object, row: object): boolean =>
   Object.entries(row).every(([column, value]) => same(Reflect.get(stored, column), value));
 
-/** Compares the rows of one table by their key. */
-export function changes<Stored extends object, Row extends object>(
-  stored: readonly Stored[],
+/** Compares the rows of one table by their key.  The stored ones are a list the driver read, or
+ *  the one a load kept, whose columns may have narrower types. */
+export function changes<Stored extends readonly object[], Row extends object>(
+  stored: Stored,
   rows: readonly Row[],
-  storedKey: (row: Stored) => string,
+  storedKey: (row: Stored[number]) => string,
   key: (row: Row) => string,
-): Changes<Stored, Row> {
+): Changes<Stored[number], Row> {
   const before = new Map(stored.map((row) => [storedKey(row), row]));
   const kept = new Set(rows.map(key));
   const added: Row[] = [];
@@ -77,8 +78,8 @@ const byOwner = <Row extends Element>(rows: readonly Row[]): Map<string, Row[]> 
 
 /** Compares the rows of a table whose elements have no key of their own: a list that differs
  *  is replaced whole.  Both sides are ordered by position. */
-export function changedLists<Stored extends Element, Row extends Element>(
-  stored: readonly Stored[],
+export function changedLists<Row extends Element>(
+  stored: readonly Element[],
   rows: readonly Row[],
 ): { readonly replaced: string[]; readonly added: Row[] } {
   const before = byOwner(stored);

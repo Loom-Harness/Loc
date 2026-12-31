@@ -91,7 +91,7 @@ type AggField = FieldIR;
  *  (see `stampPutChanges`).  Casting it would let a client spoof the actor; a
  *  `validate_required` on it would reject the create before the stamp runs. */
 function isManaged(f: AggField): boolean {
-  return f.access === "managed";
+  return f.access === "protected" || f.access === "stamped";
 }
 
 /** The scalar columns a changeset casts: declared fields minus the id, the
@@ -201,7 +201,7 @@ function updateSourceFields(agg: AggregateIR, ctx: BoundedContextIR): readonly A
 /** Update-editable scalar columns — {@link filterCastableFields} over
  *  {@link updateSourceFields}, minus `token` / `internal` / `immutable`
  *  (mirrors `wire-projection.forUpdateInput`).  A client PATCH may modify
- *  only these; `managed` is already dropped upstream. */
+ *  only these; `protected` is already dropped upstream. */
 const UPDATE_EXCLUDED_ACCESS: ReadonlySet<string> = new Set(["token", "internal", "immutable"]);
 function updateScalarFields(agg: AggregateIR, ctx: BoundedContextIR): AggField[] {
   return filterCastableFields(updateSourceFields(agg, ctx), agg, ctx).filter(
@@ -280,7 +280,7 @@ function renderChangeset(
   // `put_assoc` on the create/update path (repository-emit), so drop them too.
   const vcFieldNames = new Set(valueCollectionsWithVo(agg, ctx).map((v) => v.vc.fieldName));
   // `createdAt`/`updatedAt` stay out of the cast ONLY when they are actually
-  // server-managed (a `stamp` target or `access: managed`); a plain declared
+  // server-managed (a `stamp` target or a `protected` / `stamped` field); a plain declared
   // timestamp field is cast + validated like any column (see managed-timestamps).
   const allFields = castScalarFields(agg, ctx);
   // Required-ness comes from the canonical create-input rule, NOT from type
@@ -322,7 +322,7 @@ function renderChangeset(
       return value === null ? null : `    |> __default(:${snake(f.name)}, ${value})`;
     })
     .filter((l): l is string => l !== null);
-  // A server-owned field (`managed openedAt: datetime`) is off the create input
+  // A server-owned field (`protected openedAt: datetime`) is off the create input
   // and carries no default: it takes the language-defined absent value from the
   // shared seed table, the value every other backend's create factory names.
   // Without it the insert put a NULL into its `null: false` column (500).

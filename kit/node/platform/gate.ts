@@ -28,10 +28,12 @@
 import {
   afterwards,
   bodyOf,
+  callsRunning,
   entryOf,
   type HandedWork,
   hasStored,
   noteStored,
+  onUndone,
   type Work,
 } from "./work";
 
@@ -53,8 +55,15 @@ interface RowRecord {
   passed?: Passed | "saved" | undefined;
   /** Stored since it was read: the database may have filled in columns. */
   behind?: boolean;
-  /** The act that failed partway through changing the row. */
-  partway?: string;
+  /** Why nobody can use the row any more: the act that failed partway through changing it,
+   *  or the store that failed to write it, or whose write was undone. */
+  spent?: string;
+  /** Whether a call that ran when the last good write ended still does.  It may be a read
+   *  that found the row as it was before. */
+  overlapped?: () => boolean;
+  /** A store is writing the row.  A load still answers it: whether it is spent shows when
+   *  the write has ended. */
+  writing?: boolean;
   /** The work a store last took it on (`onceSettled`). */
   takenOn?: HandedWork<unknown>;
   /** The operation of the running act answered an error, and its changes are undone. */
@@ -103,10 +112,14 @@ const ownerOf = <Row extends object>(
     ? undefined
     : { tenant: () => row[field], takenIn: new Set([tenantOf(work)]), shared };
 
-/** Refuses a row of another tenant than the caller of `work` works in.  A caller without a
- *  tenant, such as the system in a timer's tick, is held to none. */
+/** Refuses a row of another tenant than the caller of `work` works in, and one that has
+ *  been given another tenant since it was loaded.  A caller without a tenant, such as the
+ *  system in a timer's tick, is held to the second alone. */
 function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: string): void {
   const here = tenantOf(work);
+  // The UPDATE leaves the column alone, but the row's events go where the row says it is.
+  if (passed !== "new" && owner?.stored != null && owner.tenant() !== owner.stored)
+    throw new UngatedRow(`${what}: a row stays with its tenant, and this one was given another`);
   if (owner === undefined || here === null) return;
   const named = owner.tenant();
   const fresh = passed === "new" || named == null || named === "";
@@ -118,6 +131,12 @@ function ownRow(work: HandedWork<unknown>, { owner, passed }: RowRecord, what: s
   );
 }
 
+/** Refuses a row that is spent, or that a store is writing. */
+function usable({ spent, writing }: RowRecord, what: string): void {
+  if (spent !== undefined) throw new UngatedRow(`${what}: ${spent}`);
+  if (writing) throw new UngatedRow(`${what}: a store is still writing this row, so await that first`);
+}
+
 /** The record of `row` for an act of `work`.  A row of another entry was read, and perhaps
  *  changed, by what somebody else is allowed. */
 function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord {
@@ -125,6 +144,7 @@ function heldBy(work: HandedWork<unknown>, row: object, act: string): RowRecord 
   const record = records.get(row);
   if (record?.entry !== entry) throw elsewhere(act);
   ownRow(work, record, act);
+  usable(record, act);
   return record;
 }
 
@@ -192,14 +212,18 @@ export function asLoaded<Row extends object>(
   const alone = aside.has(work);
   const held = alone ? undefined : copyOf(body, row);
   const record = held && records.get(held);
-  // One an act left half changed is no longer of use, and "load it again" is the way on.
-  if (held !== undefined && record !== undefined && record.partway === undefined) {
+  // What a read under way during a write found may be older than the copy.
+  const older = record?.overlapped?.() === true;
+  if (older && record?.spent !== undefined)
+    throw new UngatedRow(`a call from before the last save of this row is still running, so this read may have found it as it was then: await that call. ${record.spent}`);
+  // A spent one is no longer of use, and "load it again" is the way on.
+  if (held !== undefined && record !== undefined && record.spent === undefined) {
     const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");
-    if (settled && record.behind) {
+    if (settled && record.behind && !older) {
       Object.assign(held, row);
       record.behind = false;
     }
-    if (!settled || same(held, row)) {
+    if (!settled || older || same(held, row)) {
       record.owner?.takenIn.add(tenantOf(work));
       if (record.owner !== undefined && settled) record.owner.stored = record.owner.tenant();
       return held;
@@ -294,7 +318,7 @@ export function change<Result>(
     }
     return result;
   } catch (err) {
-    records.get(row)!.partway = act;
+    records.get(row)!.spent = `${act} failed partway through it: load it again to change it`;
     throw err;
   }
 }
@@ -320,7 +344,7 @@ function undoOf(row: object): () => void {
 }
 
 /** Refuses a row of `aggregate` a store on `work` may not take: an act is still running on it,
- *  one failed partway, none made it what `as` says, or its gates ran in another entry.
+ *  one failed partway, a save of it failed or was undone, none made it what `as` says, or its gates ran in another entry.
  *  Answers whether there is something to store: not on a row that is saved again with no
  *  act since, as where two reads answered one copy and the body saves both. */
 export function assertPassed(
@@ -333,10 +357,7 @@ export function assertPassed(
   const record = records.get(row);
   const act = record?.acts[0];
   if (act !== undefined) throw new UngatedRow(`${act} was not awaited before the row was saved`);
-  if (record?.partway !== undefined)
-    throw new UngatedRow(
-      `${record.partway} failed partway through this ${aggregate}: load it again to change it`,
-    );
+  if (record !== undefined) usable(record, `a store does not take this ${aggregate}`);
   const again = as === "changed" && record?.passed === "saved";
   if (record?.passed !== as && !again)
     throw new UngatedRow(
@@ -345,9 +366,33 @@ export function assertPassed(
   if (record.entry !== entry) throw elsewhere(`a store does not take this ${aggregate}`);
   ownRow(work, record, `a store does not take this ${aggregate}`);
   if (again) return false;
+  record.writing = true;
+  // The write may succeed and be undone all the same, with a savepoint around it.
+  onUndone(work, () => lost(record, as === "new"));
   noteStored(work);
   record.takenOn = work;
   return true;
+}
+
+/** What a row says is not in the database, so nobody goes on with it. */
+function lost(record: RowRecord, fresh: boolean): void {
+  record.spent = `its write failed or was undone: ${fresh ? "make a new one" : "load it again to change it"}`;
+}
+
+/** Waits for the `write` of a row a store took. */
+async function written(row: object, write: Promise<void>): Promise<RowRecord> {
+  const record = records.get(row)!;
+  const fresh = record.passed === "new";
+  try {
+    await write;
+    if (record.body !== undefined) record.overlapped = callsRunning(record.body);
+  } catch (error) {
+    lost(record, fresh);
+    throw error;
+  } finally {
+    record.writing = false;
+  }
+  return record;
 }
 
 /** `repository` for a hand-written body: the finds in `widened` answer the rows of every
@@ -395,6 +440,13 @@ export function loadedTenant<T = string>(row: object): T {
   return records.get(row)!.owner!.stored as T;
 }
 
+/** The tenant `row` is stored under: the one it was loaded with, or `stamped`, the one the
+ *  insert of a new row gave it.  Hand-written code can make the row itself say another, so
+ *  its events are raised under this one.  Only a store may import it. */
+export function storedTenant<T>(row: object, stamped: T): T {
+  return (records.get(row)?.owner?.stored as T | undefined) ?? stamped;
+}
+
 /** A write matched no row: since `aggregate` was loaded, another request deleted it or
  *  moved it to another tenant.  It carries the SQLSTATE of the refusal the database itself
  *  gives a transaction whose row was changed under it, so it is answered as one
@@ -408,18 +460,23 @@ export class LostRow extends Error {
   }
 }
 
-/** The new row is stored: the next act on it makes it a changed one. */
-export function stored(row: object): void {
-  const record = records.get(row)!;
+/** Waits for the `write` of a new row.  The next act on it makes it a changed one. */
+export async function stored(row: object, write: Promise<void>): Promise<void> {
+  const record = await written(row, write);
   record.passed = undefined;
   record.behind = true;
   if (record.owner !== undefined) record.owner.stored = record.owner.tenant();
   keep(record, row);
 }
 
-/** The changed row is stored: until the next act there is nothing to save. */
-export function saved(row: object): void {
-  const record = records.get(row)!;
+/** Waits for the `write` of a changed row.  Until the next act there is nothing to save. */
+export async function saved(row: object, write: Promise<void>): Promise<void> {
+  const record = await written(row, write);
   record.passed = "saved";
   record.behind = true;
+}
+
+/** Waits for the `write` that removes a row. */
+export async function removed(row: object, write: Promise<void>): Promise<void> {
+  await written(row, write);
 }

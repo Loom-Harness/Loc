@@ -160,7 +160,7 @@ const REFUSED: [string, string, string[]][] = [
   ],
   [
     "a claim stamped into an id",
-    sys(OPEN, "who: guid  stamp onCreate { who := currentUser.id }"),
+    sys(OPEN, "stamped who: guid  stamp onCreate { who := currentUser.id }"),
     ["the onCreate stamp of 'Art.who'"],
   ],
   [
@@ -206,13 +206,13 @@ const ACCEPTED: [string, string][] = [
   ["a `mask unless` read", sys(OPEN, `secret: string mask unless currentUser.dept == "a"`)],
   [
     "a claim stamped into a text field",
-    sys(OPEN, "who: string  stamp onCreate { who := currentUser.dept }"),
+    sys(OPEN, "stamped who: string  stamp onCreate { who := currentUser.dept }"),
   ],
   [
     "a claim stamped into an optional id",
-    sys(OPEN, "who: guid?  stamp onCreate { who := currentUser.id }"),
+    sys(OPEN, "stamped who: guid?  stamp onCreate { who := currentUser.id }"),
   ],
-  ["an update stamp", sys(OPEN, "who: guid?  stamp onUpdate { who := currentUser.id }")],
+  ["an update stamp", sys(OPEN, "stamped who: guid?  stamp onUpdate { who := currentUser.id }")],
   [
     "a filter the read drops",
     sys(query("let a = Doc.all(AnyDoc) ignoring byDept  return a.count")),

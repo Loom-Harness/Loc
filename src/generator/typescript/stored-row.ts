@@ -9,6 +9,7 @@
 
 import { tenantWrites } from "../../ir/plan/tenant-writes.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../ir/types/loom-ir.js";
+import type { RootUpdate } from "./child-rows.js";
 import { T } from "./ts-symbols.js";
 import { tsNotFoundThrow } from "./wire-policy-ts.js";
 
@@ -73,6 +74,9 @@ export function drizzleInTenant(
   ];
 }
 
+/** The version Postgres gives the row of a Drizzle `table`, as text. */
+export const drizzleXmin = (table: string): string => `${T.sql}<string>\`\${${table}}.xmin::text\``;
+
 /** Drizzle's `where` argument for `conjuncts`. */
 export const allOf = (conjuncts: readonly string[]): string =>
   conjuncts.length === 1 ? conjuncts[0]! : `${T.and}(${conjuncts.join(", ")})`;
@@ -96,6 +100,34 @@ export function mikroInTenant(
   const field = tenantField(agg, ctx);
   return field === undefined ? [] : [`${field.name}: ${of === "aggregate" ? LOADED : "tenant"}`];
 }
+
+/** The UPDATE of a root on Drizzle. */
+export function drizzleRootUpdate(
+  tableName: string,
+  set: string,
+  conjuncts: readonly string[],
+  db = "tx",
+): RootUpdate {
+  const t = `${T.schema}.${tableName}`;
+  return {
+    local: "updated",
+    statement: (xmin) => {
+      const same =
+        xmin && `${xmin} === undefined ? undefined : ${T.eq}(${drizzleXmin(t)}, ${xmin})`;
+      const where = allOf(same ? [...conjuncts, same] : conjuncts);
+      return `await ${db}.update(${t}).set(${set}).where(${where}).returning({ id: ${t}.id })`;
+    },
+    count: (rows) => `${rows}.length`,
+  };
+}
+
+/** The UPDATE of a root on MikroORM, by the properties of its `where`. */
+export const mikroRootUpdate = (row: string, where: string, set: string): RootUpdate => ({
+  local: "affected",
+  statement: (xmin) =>
+    `await em.nativeUpdate(${row}, { ${where}${xmin ? `, ...(${xmin} === undefined ? {} : { xmin })` : ""} }, ${set}, { filters: false })`,
+  count: (affected) => affected,
+});
 
 /** The refusal of a write that matched no row: another request deleted it or moved it to
  *  another tenant since it was loaded.  A row of a tenant answers 409, as a transaction

@@ -430,3 +430,59 @@ describe("a command a body sends", () => {
     expect((await findings(always)).refused).toContain(refused("Going", "P.cost"));
   });
 });
+
+describe("a body only a listener's command calls", () => {
+  const HELD = "currentUser.role == hr";
+  const WITH_SYSTEM = `${HELD} or currentUser.isSystem`;
+  const messages = async (mask: string, pay: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(`system P {
+      roles { hr }
+      user { id: string role: string }
+      auth { provider: keycloak enforcement: opt }
+      subdomain Core { context Pay has handlers {
+        event Paid { e: Emp id }
+        aggregate Emp is optimisticallyConcurrent {
+          code: string
+          salary: int mask unless ${mask}
+          unique (code, salary)
+          create(code: string, salary: int) requires ${mask} { code := code  salary := salary }
+          ${pay} { precondition salary > 0  salary := 3 }
+        }
+        workflow payroll { on(p: Paid) { send PayEmp { id: p.e } } }
+      } }
+      api A has routes(of: Core)
+      storage pg { type: postgres }
+      resource st { for: Pay, kind: state, use: pg }
+      deployable d { platform: node contexts: [Pay] resources: [st] serves: A port: 4000 auth: required }
+    }`);
+    expect(errors).toEqual([]);
+    return validateLoomModel(toLoomModel(ast))
+      .filter((d) => d.code !== "loom.listener-letters-unlisted")
+      .map((d) => d.message);
+  };
+  const [unit, via] = ["Emp.pay", "Emp.salary"];
+  const said = (system: boolean) => [
+    diagMessage("loom.field-mask-unique-oracle#written", {
+      name: "Emp",
+      field: "salary",
+      writer: unit,
+      system,
+    }),
+    diagMessage("loom.mask-flow#refused", { unit, via, system }),
+  ];
+
+  it("is told that its gate on the system is not the mask, and what is", async () => {
+    const found = await messages(HELD, "operation pay() requires currentUser.isSystem");
+    expect(found.sort()).toEqual(said(true).sort());
+    expect(found[0]).toContain("`mask unless … or currentUser.isSystem`");
+    // Without such a gate there is nothing to say of it.
+    expect((await messages(HELD, "internal operation pay()")).sort()).toEqual(said(false).sort());
+  });
+
+  it.each([
+    `operation pay() requires currentUser.isSystem and (${WITH_SYSTEM})`,
+    `internal operation pay() requires ${WITH_SYSTEM}`,
+  ])("may do what the message says: `%s`", async (pay) => {
+    expect(await messages(WITH_SYSTEM, pay)).toEqual([]);
+  });
+});

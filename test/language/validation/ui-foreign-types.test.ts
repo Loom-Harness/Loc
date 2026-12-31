@@ -7,6 +7,7 @@ import { buildFrontendContract } from "../../../src/ir/contract/frontend-contrac
 import { enrichLoomModel } from "../../../src/ir/enrich/enrichments.js";
 import { lowerModel } from "../../../src/ir/lower/lower.js";
 import { onlyTenancyView } from "../../../src/ir/util/tenancy-view.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
 import { parseString, parseValid } from "../../_helpers/parse.js";
 
 const PLACE = "valueObject Place { row: string  number: int }";
@@ -86,6 +87,19 @@ describe("a type of a context the ui's backend does not host", () => {
     const made = { c: PLACE, two: SHELF, ui: page("n: int = 0", 'Text { Place("a", 1).row }') };
     expect(await codes(made)).toEqual([]);
     expect(await codes({ ...made, together: true })).toEqual(["loom.ambiguous-value-object"]);
+  });
+
+  it.each([
+    [{ c: PLACE, two: SHELF }, "row", []],
+    [{ c: PLACE, two: SHELF, twoFirst: true }, "row", []],
+    [{ c: PLACE, two: SHELF, twoFirst: true }, "shelf", ["loom.unknown-member"]],
+  ])("a bare construction of %j is the hosted one's: `.%s`", async (declared, member, refused) => {
+    const c = { ...declared, ui: page("n: int = 0", `Text { Place("a", 1).${member} }`) };
+    expect(await codes(c)).toEqual(refused);
+    if (refused.length > 0) return;
+    const model = enrichLoomModel(lowerModel(await parseValid(source(c))));
+    const errors = validateLoomModel(model).filter((d) => d.severity === "error");
+    expect(errors.map((d) => d.code)).toEqual([]);
   });
 
   it("is accepted once the backend hosts the context", async () => {

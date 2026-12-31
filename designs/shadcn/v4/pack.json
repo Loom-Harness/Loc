@@ -347,7 +347,7 @@
       },
       {
         "from": "@/components/ui/form",
-        "named": ["FormControl", "FormField", "FormItem", "FormLabel"]
+        "named": ["FormControl", "FormField", "FormItem", "FormLabel", "FormMessage"]
       }
     ],
     "field-input-date": [

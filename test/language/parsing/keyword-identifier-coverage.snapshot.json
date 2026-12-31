@@ -1544,20 +1544,6 @@
     "stateField"
   ],
   "long": [],
-  "managed": [
-    "callArg",
-    "enumValue",
-    "fieldName",
-    "fieldNameAfterField",
-    "functionName",
-    "lValue",
-    "memberAccess",
-    "migrationField",
-    "nameRef",
-    "operationName",
-    "paramName",
-    "stateField"
-  ],
   "mask": [
     "callArg",
     "enumValue",
@@ -2008,6 +1994,20 @@
   "precondition": [],
   "private": [],
   "projection": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "protected": [
     "callArg",
     "enumValue",
     "fieldName",
@@ -2515,6 +2515,20 @@
     "stateField"
   ],
   "stamp": [
+    "callArg",
+    "enumValue",
+    "fieldName",
+    "fieldNameAfterField",
+    "functionName",
+    "lValue",
+    "memberAccess",
+    "migrationField",
+    "nameRef",
+    "operationName",
+    "paramName",
+    "stateField"
+  ],
+  "stamped": [
     "callArg",
     "enumValue",
     "fieldName",

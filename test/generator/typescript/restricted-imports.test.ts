@@ -113,8 +113,12 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { keep, kept } from "../platform/work";',
+      line: 'import { keepLoaded, keepSaved, keptBelow, updateKept } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
+    },
+    "only `platform/kept-rows.ts` keeps rows": {
+      line: 'import { keep, kept } from "~/platform/work";',
+      admits: ["platform/kept-rows.ts"],
     },
     "only a gates module (`*.gates.ts`) says": {
       line: 'import { refusedTo } from "../platform/refused-params";',
@@ -130,6 +134,10 @@ describe("the table", () => {
     },
     "only `platform/gate.ts` runs a step": {
       line: 'import { afterwards } from "../platform/work";',
+      admits: ["platform/gate.ts"],
+    },
+    "only `platform/gate.ts` hears": {
+      line: 'import { onUndone } from "~/platform/work";',
       admits: ["platform/gate.ts"],
     },
     "only the by-id cache": {

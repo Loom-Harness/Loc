@@ -26,7 +26,7 @@ import {
 import { buildFrontendHost } from "../../../src/ir/contract/host.js";
 import { withSharedNames } from "../../../src/ir/plan/shared-names.js";
 import type { AggregateIR, BoundedContextIR, TypeIR } from "../../../src/ir/types/loom-ir.js";
-import { frozenContractOperations } from "../../../src/ir/util/derived-operations.js";
+import { deriveContextOperations } from "../../../src/ir/util/derived-operations.js";
 import { findValueObjectInScope } from "../../../src/ir/util/reachable-types.js";
 import { servedPerContext } from "../../../src/util/builtin-aggregates.js";
 import { expectReach } from "../../_helpers/census-reach.js";
@@ -105,7 +105,7 @@ async function cells(): Promise<Cell[]> {
         // The subject is the two adapters, so both models list the same
         // operations: every one the context declares, as the enriched side does.
         const contract = buildFrontendContract(model, sys, new Set(d.contextNames), (ctx) =>
-          frozenContractOperations(sys, ctx),
+          deriveContextOperations(ctx),
         );
         const serves = buildFrontendHost(sys, d).serves;
         const want = new Set(d.contextNames);

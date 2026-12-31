@@ -512,8 +512,8 @@ export function callModel(groups) {
         a: int
         b: int
         c: int
-        managed w: long = 0
-        managed d: decimal = 0
+        protected w: long = 0
+        protected d: decimal = 0
         contains box: Box
         contains lines: Line[]
         entity Mark { n: int  operation put(k: int) requires n < 6 { n := n + k } }

@@ -19,6 +19,7 @@ import {
   isProperty,
 } from "../../../language/generated/ast.js";
 import { exactDecimalType, MAX_PRECISION } from "../../../util/exact-decimal.js";
+import { isNeverRead } from "../../../util/field-access.js";
 import { declaredProperties } from "../../api/factories.js";
 
 /** Whether this aggregate can carry a dashboard at all — the precondition for
@@ -103,7 +104,8 @@ export const SERIES_COUNT = "rowCount";
  *  still correct (it groups on a real column); only WHICH column can vary.  A
  *  declared `createdAt` is deterministic.
  *
- *  A `mask unless` column is excluded: a projection row is served unredacted,
+ *  A column no client reads (`internal`, `secret`) is excluded, and so is a
+ *  `mask unless` one: a projection row is served unredacted,
  *  so grouping on one would disclose it.  Optional columns are excluded for
  *  the same reason `summableFields` excludes them: NULL rows would vanish from
  *  the series while still counting in the `rowCount` tile beside it. */
@@ -112,7 +114,7 @@ export function seriesDateField(agg: Aggregate): string | null {
   const datetimes: string[] = [];
   for (const m of declaredProperties(agg)) {
     const t = m.type;
-    if (!t || t.array || t.optional || m.maskUnless) continue;
+    if (!t || t.array || t.optional || m.maskUnless || isNeverRead(m.access)) continue;
     const base = t.base;
     if (base?.$type !== "PrimitiveType" || base.name !== "datetime") continue;
     if (m.name === "createdAt") return m.name;
@@ -204,8 +206,9 @@ export function summableFields(agg: Aggregate): SummableField[] {
     // the rows the `rowCount` beside it reports — two numbers on one card that
     // quietly disagree about which rows they cover.
     //
-    // A `mask unless` column's sum would serve the hidden values unredacted.
-    if (!t || t.array || t.optional || m.maskUnless) continue;
+    // A `mask unless` column's sum would serve the hidden values unredacted, and
+    // so would the sum of one no client reads.
+    if (!t || t.array || t.optional || m.maskUnless || isNeverRead(m.access)) continue;
     const base = t.base;
     if (base?.$type !== "PrimitiveType") continue;
     if (!SUMMABLE.has(base.name)) continue;

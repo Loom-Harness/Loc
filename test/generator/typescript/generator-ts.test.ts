@@ -252,10 +252,8 @@ language Domain { term Cart { plural: Carts } }
       // Every call site threads its op label.  Ctor → "<init>" sentinel
       // so the line is distinguishable from in-operation invariants.
       expect(orderDomain).toMatch(/this\._assertInvariants\("<init>"\);/);
-      // Each public operation passes its own name.  At least the model's
-      // first op should appear (defensive: the example may rename
-      // operations, but at minimum one literal label must be threaded).
-      expect(orderDomain).toMatch(/this\._assertInvariants\("[a-zA-Z][a-zA-Z0-9]*"\);/);
+      // Each operation passes its own name.
+      expect(orderDomain).toMatch(/this\._assertInvariants\("confirm"\)/);
       // Invariant body: both outcomes log, the failed one before the throw.
       expect(orderDomain).toMatch(
         /requestLog\(\)\.trace\(\{ event: "invariant_evaluated", aggregate: "Order(Line)?", op: operation, expr: "[^"]+", passed: false \}\);\n\s+throw new DomainError\(.+\n\s+\}\n\s+requestLog\(\)\.trace\(\{ event: "invariant_evaluated", .+ passed: true \}\)/,
@@ -642,7 +640,7 @@ language Domain { term Order { plural: Orders } }
     expect(orderRoutes).toMatch(/createRoute\(\{/);
     expect(orderRoutes).toMatch(/operationId: "createOrder"/);
     expect(orderRoutes).toMatch(/operationId: "getOrderById"/);
-    expect(orderRoutes).toMatch(/operationId: "addLine"/);
+    expect(orderRoutes).toMatch(/operationId: "confirmOrder"/);
     const httpIndex = files.get("host/app.ts")!;
     expect(httpIndex).toMatch(/app\.doc31\("\/openapi\.json"/);
     expect(httpIndex).toMatch(/openapi: "3\.1\.0"/);

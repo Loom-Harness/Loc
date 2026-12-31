@@ -87,7 +87,7 @@ export function renderCreateValidator(
     commandName,
     invariants: agg.invariants,
     // Only create-input fields can be validated on the CreateRequest —
-    // an invariant over an excluded field (e.g. a `managed` collection)
+    // an invariant over an excluded field (e.g. a `protected` collection)
     // is enforced in the domain layer, not here, so it must not reference
     // an absent request property.
     available: new Set(createInputFields(agg).map((f) => f.name)),

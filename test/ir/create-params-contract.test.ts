@@ -110,10 +110,10 @@ describe("the shapes with no honest emission are refused", () => {
 
   it("a param naming a server-owned field", async () => {
     const ds = await codes(
-      sys(`who: string\n      managed tier: int = 7\n      create(who: string, tier: int) { }`),
+      sys(`who: string\n      protected tier: int = 7\n      create(who: string, tier: int) { }`),
     );
     expect(ds.map((d) => d.code)).toEqual(["loom.create-param-not-a-field"]);
-    expect(ds[0]!.message).toContain("`managed` field");
+    expect(ds[0]!.message).toContain("`protected` field");
   });
 
   it("a param whose type differs from its field's (incl. `?`)", async () => {
@@ -266,24 +266,24 @@ describe("a request value the create body replaces", () => {
     ["directly", "who := `n={total}`  total := 5"],
     ["through a local", `let t = total  total := t + 1`],
     ["through a function", `let t = twice()  total := 5`],
-  ])("a managed field read %s before the body sets it is refused", async (_how, body) => {
+  ])("a protected field read %s before the body sets it is refused", async (_how, body) => {
     const src = sys(`who: string
-      managed total: int
+      protected total: int
       function twice(): int = total * 2
       create(title: string) { let t0 = title  ${body.startsWith("who") ? "" : 'who := "w"'}  ${body} }`);
     expect((await codes(src)).map((d) => d.code)).toEqual(["loom.create-param-required-omitted"]);
   });
 
-  it("a managed field the body never sets starts at its type's value", async () => {
+  it("a protected field the body never sets starts at its type's value", async () => {
     const src = sys(`who: string
-      managed total: int
+      protected total: int
       create(title: string) { let t = title  who := \`n={total}\` }`);
     expect(await codes(src)).toEqual([]);
   });
 
   it("a field a stamp writes at the save is not the body's to set", async () => {
     const src = sys(`who: string
-      managed at: string
+      stamped at: string
       stamp onCreate { at := "s" }
       create(who: string) { if who == "a" { at := "b" } }`);
     const ds = await codes(src);

@@ -9,7 +9,7 @@ system BuiltinRecordsTwoContexts {
       aggregate Lead is optimisticallyConcurrent has crud {
         title: string
         price: Money
-        managed state: LeadState = Open
+        protected state: LeadState = Open
         operation close() when state == Open { state := Closed }
       }
       command CountLead { text: string }
@@ -28,7 +28,7 @@ system BuiltinRecordsTwoContexts {
       aggregate Item is optimisticallyConcurrent has crud {
         label: string
         price: Money
-        managed state: ItemState = Fresh
+        protected state: ItemState = Fresh
         operation sell() when state == Fresh { state := Sold }
       }
       command CountItem { text: string }

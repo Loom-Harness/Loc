@@ -19,13 +19,11 @@ system Todo {
       aggregate Project is optimisticallyConcurrent {
         name: string
         description: string?
-        archived: bool = false
-        managed createdAt: datetime
+        protected archived: bool = false
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
 
-        create(name: string, description: string?) {
-          name := name
-          description := description
-        }
+        create(name: string, description: string?) { }
         operation update(name: string, description: string?) { patch(name, description) }
         destroy {}
 
@@ -48,20 +46,15 @@ system Todo {
       aggregate Task is optimisticallyConcurrent {
         project: Project id
         title: string
-        status: Status = Open
+        protected status: Status = Open
         priority: Priority
         due: datetime?
         notes: string?
-        managed createdAt: datetime
-        completedAt: datetime?
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
+        protected completedAt: datetime?
 
-        create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
-          project := project
-          title := title
-          priority := priority
-          due := due
-          notes := notes
-        }
+        create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) { }
         operation update(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
           patch(project, title, priority, due, notes)
         }
@@ -91,10 +84,10 @@ system Todo {
         }
 
         test "complete then reopen round-trips" {
-          // NOTE: `createdAt` is `managed` (server-stamped) so it is NOT a
+          // NOTE: `createdAt` is `stamped` so it is NOT a
           // member of the generated `.create()` input — passing it here
           // compiles the .ddd fine but emits a test that fails `tsc`
-          // (build-journal Friction #4). Omit managed fields from `.create()`.
+          // (build-journal Friction #4). Omit stamped fields from `.create()`.
           let t = Task.create(project: "00000000-0000-0000-0000-000000000001",
                                 title: "ship it", priority: High)
           t.complete()

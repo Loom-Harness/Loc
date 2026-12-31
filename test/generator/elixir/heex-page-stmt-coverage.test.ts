@@ -128,7 +128,9 @@ describe("HEEx page statement coverage (Bucket E2)", () => {
     const body: ExprIR = {
       kind: "new",
       partName: "Line",
-      fields: [{ name: "sku", value: { kind: "literal", lit: "string", value: "abc" } }],
+      fields: [
+        { name: "sku", value: { kind: "literal", lit: "string", value: "abc" }, defaulted: false },
+      ],
     };
     const page = {
       name: "Landing",

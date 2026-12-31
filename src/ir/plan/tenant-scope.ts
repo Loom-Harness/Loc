@@ -19,11 +19,13 @@ import type {
   BoundedContextIR,
   DomainServiceOperationIR,
   ExprIR,
+  StmtIR,
   SystemIR,
   WorkflowIR,
   WorkflowStmtIR,
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
+import { type BodyContent, eachContextBody } from "../util/bodies.js";
 import type { HeardEvent } from "../util/event-key.js";
 import { homeOf } from "../util/home-of.js";
 import { tenancySlot } from "../util/row-scope.js";
@@ -37,6 +39,7 @@ import {
 } from "../util/tenant-stance.js";
 import {
   walkExprDeep,
+  walkExprStmtsDeep,
   walkStmtExprsDeep,
   walkStmtsDeep,
   walkWorkflowStmtChildren,
@@ -44,6 +47,7 @@ import {
   walkWorkflowStmtOwnExprsDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
+import { raisableEvents } from "./raisable-events.js";
 import { sentHandler } from "./route-handler.js";
 
 /** Why a body has no tenant. */
@@ -82,40 +86,100 @@ export function tenantlessBodies(ctx: BoundedContextIR, sys: SystemIR): Tenantle
   return out;
 }
 
-/** Is the command `record` of `ctx`, sent with no tenant, free of tenant work?
- *  Its handler must touch shared aggregates only, raise shared events only
- *  (the operations it calls included), and send only such commands.  What the
- *  walk cannot judge (an extern handler, a workflow `create`, a domain service,
- *  a `with` block, a read of the registry or of a workflow's or projection's
- *  rows) counts as tenant work, so the send needs a tenant scope. */
-export function sendIsTenantFree(
+/** One `emit` of a body. */
+export interface BodyEmit {
+  readonly event: string;
+  /** The event is raised inside a `with currentTenant = … { … }` block. */
+  readonly scoped: boolean;
+}
+
+/** Every `emit` of a body at any depth, those in the block of a lambda
+ *  included. */
+export function emitsOf(content: BodyContent): BodyEmit[] {
+  const out: BodyEmit[] = [];
+  const domain =
+    (scoped: boolean) =>
+    (s: StmtIR): void => {
+      if (s.kind === "emit")
+        out.push({ event: s.eventName, scoped: scoped || s.inOrg !== undefined });
+    };
+  const workflow = (s: WorkflowStmtIR, scoped: boolean): void => {
+    if (s.kind === "emit") out.push({ event: s.eventName, scoped });
+    walkWorkflowStmtChildren(s, {
+      expr: (e) => walkExprStmtsDeep(e, domain(scoped)),
+      workflowStmt: (child) => workflow(child, scoped || s.kind === "with-tenant"),
+    });
+  };
+  switch (content.form) {
+    case "expr":
+      walkExprStmtsDeep(content.expr, domain(false));
+      break;
+    case "stmts":
+      for (const s of content.stmts) walkStmtsDeep(s, domain(false));
+      break;
+    case "workflow":
+      for (const s of content.stmts) workflow(s, false);
+      break;
+    // A test raises an event to drive the model; it is no part of the system.
+    case "test":
+      break;
+    default: {
+      const _exhaustive: never = content;
+      void _exhaustive;
+    }
+  }
+  return out;
+}
+
+/** Why a send does tenant work. */
+export interface TenantWork {
+  /** `Aggregate.operation`: a hand-written operation it calls, which may raise a
+   *  tenant's event, where that is the one reason. */
+  readonly handWritten?: string;
+}
+
+/** The tenant work the command `record` of `ctx` does when it is sent with no tenant, or
+ *  undefined when it does none.  Its handler must touch shared aggregates only, raise
+ *  shared events only (the operations it calls included), and send only such commands.
+ *  What the walk cannot judge (an extern handler, a workflow `create`, a domain service,
+ *  a `with` block, a read of the registry or of a workflow's or projection's rows, a call
+ *  of a hand-written operation that may raise a tenant's event) counts as tenant work, so
+ *  the send needs a tenant scope. */
+export function tenantWorkOfSend(
   record: string,
   ctx: BoundedContextIR,
   sys: SystemIR,
   entered: ReadonlySet<string> = new Set(),
-): boolean {
-  if (entered.has(record)) return true;
+): TenantWork | undefined {
+  if (entered.has(record)) return undefined;
   const sent = sentHandler(ctx, record);
-  if (sent?.kind !== "command" || sent.handler.extern) return false;
+  if (sent?.kind !== "command" || sent.handler.extern) return {};
   const sharedEvent = (name: string): boolean => isCrossTenantEvent({ event: name }, ctx, sys);
   const sharedAggregate = (name: string): boolean => {
     const agg = ctx.aggregates.find((a) => a.name === name);
     if (!agg || classifyTenantStance(agg, ctx.name, sys) !== "crossTenant") return false;
-    // Any operation may run: each raises shared events only.
+    // Any of its bodies may run: each raises shared events only.
     let free = true;
-    for (const op of [...agg.creates, ...agg.operations, ...agg.destroys]) {
-      for (const top of op.statements) {
-        walkStmtsDeep(top, (st) => {
-          if (st.kind === "emit" && !sharedEvent(st.eventName)) free = false;
-        });
-      }
-    }
+    eachContextBody(ctx, { test: "a test is no part of a send" }, (b) => {
+      if (b.aggregate !== agg) return;
+      if (!emitsOf(b).every((e) => sharedEvent(e.event))) free = false;
+      for (const op of agg.operations) if (op.extern && calls(b, op.name)) callsHook(agg, op.name);
+    });
     return free;
+  };
+  let handWritten: string | undefined;
+  // A hand-written operation runs where it is called; what it raises, nothing here sees.
+  const callsHook = (agg: AggregateIR | undefined, name: string): void => {
+    const op = agg?.operations.find((o) => o.name === name);
+    if (agg && op?.extern && !raisableEvents(ctx, sys, agg).every(sharedEvent))
+      handWritten ??= `${agg.name}.${name}`;
   };
   let free = true;
   const need = (ok: boolean): void => {
     if (!ok) free = false;
   };
+  for (const e of emitsOf({ form: "workflow", stmts: sent.handler.statements }))
+    need(sharedEvent(e.event));
   for (const top of sent.handler.statements) {
     walkWorkflowStmtsDeep(top, (st) => {
       switch (st.kind) {
@@ -123,23 +187,29 @@ export function sendIsTenantFree(
         case "repo-let":
         case "repo-run":
         case "repo-delete":
-        case "op-call":
         case "history-let":
         case "event-stream-let":
           need(sharedAggregate(st.aggName));
           return;
+        case "op-call":
+          need(sharedAggregate(st.aggName));
+          callsHook(
+            ctx.aggregates.find((a) => a.name === st.aggName),
+            st.op,
+          );
+          return;
         case "if-let":
           need(st.op === "bound" || sharedAggregate(st.aggName));
           return;
-        case "emit":
-          need(sharedEvent(st.eventName));
+        case "send": {
+          const work =
+            st.context === ctx.name
+              ? tenantWorkOfSend(st.record, ctx, sys, new Set([...entered, record]))
+              : {};
+          need(work === undefined || work.handWritten !== undefined);
+          handWritten ??= work?.handWritten;
           return;
-        case "send":
-          need(
-            st.context === ctx.name &&
-              sendIsTenantFree(st.record, ctx, sys, new Set([...entered, record])),
-          );
-          return;
+        }
         case "domain-service-call":
         case "instance-let":
         case "projection-let":
@@ -157,6 +227,8 @@ export function sendIsTenantFree(
         case "variant-match":
         case "not-found":
         case "fail":
+        // Judged below, with those of a lambda.
+        case "emit":
           return;
         default: {
           const _exhaustive: never = st;
@@ -170,7 +242,23 @@ export function sendIsTenantFree(
       if (e.callKind === "repo-read") need(!!e.repoRead && sharedAggregate(e.repoRead.aggregate));
     });
   }
-  return free;
+  if (!free) return {};
+  return handWritten === undefined ? undefined : { handWritten };
+}
+
+/** Does the body call the sibling operation `name`? */
+function calls(content: BodyContent, name: string): boolean {
+  let found = false;
+  const expr = (e: ExprIR): void => {
+    if (e.kind === "call" && e.callKind === "private-operation" && e.name === name) found = true;
+  };
+  const stmt = (s: StmtIR): void => {
+    if (s.kind === "call" && s.target === "private-operation" && s.name === name) found = true;
+    walkStmtExprsDeep(s, expr);
+  };
+  if (content.form === "stmts") for (const s of content.stmts) walkStmtsDeep(s, stmt);
+  if (content.form === "expr") walkExprDeep(content.expr, expr);
+  return found;
 }
 
 /** True when the event `heard`, named in `ctx`, carries no tenant under `sys`

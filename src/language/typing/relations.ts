@@ -4,9 +4,11 @@
 // else: a second copy over a second type vocabulary is how a union came to be
 // judged as its first variant.
 
+import { type AstNode, AstUtils } from "langium";
 import type { PrimitiveName } from "../../ir/types/loom-ir.js";
 import { exactDecimalText } from "../../util/exact-decimal.js";
 import { instanceRecordName } from "../../util/instance-record.js";
+import { isBoundedContext } from "../generated/ast.js";
 import { type RecordShape, type Ty, tyKey } from "./ty.js";
 
 /** `none` is the unit variant only an `option` builds, so a two-variant union
@@ -19,45 +21,69 @@ function optionArg(t: Ty & { kind: "union" }): Ty | undefined {
   return undefined;
 }
 
-export function typeToString(t: Ty): string {
+/** `t` as a diagnostic prints it.  `beside` is the other type of the same sentence: where
+ *  two declarations of one name would print alike, each is named with its context
+ *  (`Shelf.Org id` and `Directory.Org id`). */
+export function typeToString(t: Ty, beside?: Ty): string {
+  const plain = print(t, (_, name) => name);
+  if (beside === undefined) return plain;
+  const other = print(beside, (_, name) => name);
+  // `Org id` beside `Org id?` reads as a missing value, though the orgs differ too.
+  const bare = (text: string) => text.replace(/\?$/, "");
+  if (bare(plain) !== bare(other)) return plain;
+  // A name that did not resolve has no context to print, so it tells nothing apart.
+  let resolved = true;
+  const inContext: NameOf = (decl, name) => {
+    resolved &&= decl !== undefined;
+    const home = AstUtils.getContainerOfType(decl, isBoundedContext)?.name;
+    return home === undefined ? name : `${home}.${name}`;
+  };
+  const [own, its] = [print(t, inContext), print(beside, inContext)];
+  return resolved && bare(own) !== bare(its) ? own : plain;
+}
+
+type NameOf = (decl: AstNode | undefined, name: string) => string;
+
+function print(t: Ty, named: NameOf): string {
+  const part = (x: Ty): string => print(x, named);
   return ((): string => {
     switch (t.kind) {
       case "primitive":
         return t.name === "money" ? exactDecimalText(t) : t.name;
       case "id":
-        return `${t.name} id`;
+        return `${named(t.target, t.name)} id`;
       case "enum":
       case "valueobject":
-        return t.name;
+        return named(t.ref, t.name);
       case "record":
         switch (t.shape.of) {
           case "principal":
             return "currentUser";
           case "wire":
           case "tagged":
-            return typeToString(t.shape.ref);
+            return part(t.shape.ref);
           case "created":
-            return `{ id } of ${t.shape.ref.name}`;
+            return `{ id } of ${named(t.shape.ref, t.shape.ref.name)}`;
           case "request":
             return "request body";
           case "fields":
             return t.shape.name;
           default:
-            return t.shape.ref.name;
+            return named(t.shape.ref, t.shape.ref.name);
         }
       case "array":
-        return `${typeToString(t.element)}[]`;
+        return `${part(t.element)}[]`;
       case "optional":
         // The type of the `null` literal.
-        return t.inner.kind === "never" ? "null" : `${typeToString(t.inner)}?`;
+        return t.inner.kind === "never" ? "null" : `${part(t.inner)}?`;
       case "union": {
         const arg = optionArg(t);
-        return arg ? `${typeToString(arg)} option` : t.variants.map(typeToString).join(" or ");
+        return arg ? `${part(arg)} option` : t.variants.map(part).join(" or ");
       }
       case "generic":
-        return `${typeToString(t.arg)} ${t.ctor}`;
+        return `${part(t.arg)} ${t.ctor}`;
       case "action":
-        return t.arg ? `action(${typeToString(t.arg)})` : "action";
+        return t.arg ? `action(${part(t.arg)})` : "action";
       case "none":
       case "slot":
       case "any":

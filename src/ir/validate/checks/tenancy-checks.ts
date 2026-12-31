@@ -438,12 +438,20 @@ function validateOrglessTenantRefs(sys: SystemIR, diags: LoomDiagnostic[]): void
         diags.push({
           severity: "error",
           code: "loom.tenancy-tenantless-ref",
-          message: diagMessage("loom.tenancy-tenantless-ref", {
-            kind: r.ownerKind,
-            owner: r.owner,
-            field: r.field,
-            target: r.target,
-          }),
+          message: r.subtypes
+            ? diagMessage("loom.tenancy-tenantless-ref#subtype", {
+                kind: r.ownerKind,
+                owner: r.owner,
+                field: r.field,
+                target: r.target,
+                subtypes: r.subtypes.map((s) => `'${s}'`).join(", "),
+              })
+            : diagMessage("loom.tenancy-tenantless-ref", {
+                kind: r.ownerKind,
+                owner: r.owner,
+                field: r.field,
+                target: r.target,
+              }),
           source: `${ctx.name}/${r.owner}`,
           origin: decl?.origin,
         });

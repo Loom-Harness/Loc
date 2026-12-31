@@ -17,7 +17,8 @@ import { tableNameFor } from "../../../util/storage-names.js";
 import { buildCreateInput } from "../../enrich/wire-projection.js";
 import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
-import { awaitedAnswer, foldedEventNames, writeAnswersNothing } from "../../plan/index.js";
+import { formAnswersNothing } from "../../plan/form-write.js";
+import { awaitedAnswer, foldedEventNames } from "../../plan/index.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -805,7 +806,7 @@ export function validateVariantMatch(loom: EnrichedLoomModel, diags: LoomDiagnos
         if (match?.kind !== "match") continue;
         onResultMatches.add(match);
         if (!f.write) continue;
-        if (!writeAnswersNothing(sys, f.write.aggregate, f.write.verb)) continue;
+        if (!formAnswersNothing(sys, f.write)) continue;
         onResultOfNothing.add(match);
         checkVariantMatchShape(
           {

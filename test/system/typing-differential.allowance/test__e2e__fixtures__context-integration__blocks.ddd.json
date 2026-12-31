@@ -1,0 +1,3 @@
+{
+  "test/e2e/fixtures/context-integration/blocks.ddd :: ir-differs": {"n": 5, "why": "bare `null` literals (one in the model's `Readers` policy, the others the membership macro writes): the pass types them never?, the IR's untyped null literal carries the string placeholder, as in `tenant-with-role`", "issue": "#8478"}
+}

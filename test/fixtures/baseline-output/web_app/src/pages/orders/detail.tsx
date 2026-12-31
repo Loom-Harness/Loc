@@ -12,7 +12,7 @@ import { FormFailure } from "../../lib/form-failure";
 import { DateTimeValue, IdValue, KeyValueRow } from "../../lib/format";
 import { ReadFailure } from "../../lib/read-failure";
 import { RefLabel } from "../../lib/ref-label";
-import { zodResolver } from "../../lib/zod-resolver";
+import { refusingBlanks, zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -107,7 +107,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const products = useProductOptions();
   const form = useForm<AddLineFormState, unknown, AddLineRequest>({
-    resolver: zodResolver(AddLineRequest),
+    resolver: refusingBlanks(zodResolver(AddLineRequest), ["qty"]),
     defaultValues: { productId: "", qty: 0 },
   });
   const setOpen = (opening: boolean) => {

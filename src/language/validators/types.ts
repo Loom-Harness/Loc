@@ -649,9 +649,9 @@ function checkValueObjectEquals(
       diagMessage("loom.intrinsic-arg-type", {
         member: ms.member,
         i: 1,
-        actual: typeToString(bad.type),
+        actual: typeToString(bad.type, vo),
         signature,
-        expected: typeToString(vo),
+        expected: typeToString(vo, bad.type),
         branch: bad.branch,
       }),
       { node: argWrap, property: "value", code: "loom.intrinsic-arg-type" },
@@ -764,9 +764,9 @@ function checkCollectionCall(
       diagMessage("loom.intrinsic-arg-type", {
         member: ms.member,
         i: next,
-        actual: typeToString(bad.type),
+        actual: typeToString(bad.type, expected),
         signature: renderCollectionSignature(op),
-        expected: param.kind === "lambda" ? "a lambda" : typeToString(expected),
+        expected: param.kind === "lambda" ? "a lambda" : typeToString(expected, bad.type),
         branch: bad.branch,
       }),
       arg,
@@ -938,9 +938,9 @@ export function checkIntrinsicCalls(model: Model, accept: ValidationAcceptor): v
                 diagMessage("loom.intrinsic-arg-type", {
                   member: ms.member,
                   i: i + 1,
-                  actual: typeToString(bad.type),
+                  actual: typeToString(bad.type, expected),
                   signature: sig.signature,
-                  expected: typeToString(expected),
+                  expected: typeToString(expected, bad.type),
                   branch: bad.branch,
                 }),
                 { node: argWrap, property: "value", code: "loom.intrinsic-arg-type" },
@@ -1110,8 +1110,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
         accept(
           "error",
           diagMessage("loom.operator-operand-mismatch#coalesce", {
-            left: typeToString(lt),
-            right: typeToString(rt),
+            left: typeToString(lt, rt),
+            right: typeToString(rt, lt),
           }),
           { ...info, code: "loom.operator-operand-mismatch" },
         );
@@ -1126,8 +1126,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
           "error",
           diagMessage("loom.operator-non-bool-operands", {
             op,
-            left: typeToString(lt),
-            right: typeToString(rt),
+            left: typeToString(lt, rt),
+            right: typeToString(rt, lt),
           }),
           { ...info, code: "loom.operator-non-bool-operands" },
         );
@@ -1187,8 +1187,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
             "error",
             diagMessage("loom.compare-type-mismatch#role-shadowed", {
               op,
-              lt: typeToString(lt),
-              rt: typeToString(rt),
+              lt: typeToString(lt, rt),
+              rt: typeToString(rt, lt),
               name: role.name,
               kind: role.kind,
             }),
@@ -1202,16 +1202,16 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
           shadowed
             ? diagMessage("loom.compare-type-mismatch#enum-case-shadowed", {
                 op,
-                lt: typeToString(lt),
-                rt: typeToString(rt),
+                lt: typeToString(lt, rt),
+                rt: typeToString(rt, lt),
                 name: shadowed.name,
                 enumName: shadowed.enumName,
                 kind: shadowingDeclKind(chain, shadowed.name),
               })
             : diagMessage("loom.compare-type-mismatch", {
                 op,
-                lt: typeToString(lt),
-                rt: typeToString(rt),
+                lt: typeToString(lt, rt),
+                rt: typeToString(rt, lt),
               }),
           { ...info, code: "loom.compare-type-mismatch" },
         );
@@ -1224,7 +1224,7 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
     const isList = (t: typeof lt) => (t.kind === "optional" ? t.inner : t).kind === "array";
     const illTyped = result.kind === "unknown";
     if (illTyped && (isList(lt) || isList(rt))) {
-      const p = { op, left: typeToString(lt), right: typeToString(rt) };
+      const p = { op, left: typeToString(lt, rt), right: typeToString(rt, lt) };
       accept(
         "error",
         op === "-" && lt.kind === "array"
@@ -1259,8 +1259,8 @@ export function checkSingleBinaryOperands(chain: BinaryChain, accept: Validation
         "error",
         diagMessage("loom.operator-operand-mismatch", {
           op,
-          left: typeToString(lt),
-          right: typeToString(rt),
+          left: typeToString(lt, rt),
+          right: typeToString(rt, lt),
           hint: moneyHint,
           ended: ended?.path,
           endedBy: ended?.by,
@@ -1316,8 +1316,8 @@ export function checkSingleTernary(node: TernaryExpr, accept: ValidationAcceptor
     accept(
       "error",
       diagMessage("loom.ternary-branches", {
-        thenT: typeToString(thenT),
-        elseT: typeToString(elseT),
+        thenT: typeToString(thenT, elseT),
+        elseT: typeToString(elseT, thenT),
       }),
       { node, property: "elseExpr", code: "loom.ternary-branches" },
     );
@@ -1494,8 +1494,8 @@ export function checkPropertyDefault(p: Property, env: Env, accept: ValidationAc
       "error",
       diagMessage("loom.property-default-type-mismatch", {
         name: p.name,
-        actual: typeToString(bad.type),
-        declared: typeToString(declared),
+        actual: typeToString(bad.type, declared),
+        declared: typeToString(declared, bad.type),
         branch: bad.branch,
       }),
       { node: p, property: "default", code: "loom.property-default-type-mismatch" },
@@ -1519,8 +1519,8 @@ export function checkParameterDefault(p: Parameter, env: Env, accept: Validation
       "error",
       diagMessage("loom.parameter-default-type-mismatch", {
         name: p.name,
-        actual: typeToString(bad.type),
-        declared: typeToString(declared),
+        actual: typeToString(bad.type, declared),
+        declared: typeToString(declared, bad.type),
         branch: bad.branch,
       }),
       { node: p, property: "default", code: "loom.parameter-default-type-mismatch" },
@@ -1773,8 +1773,8 @@ export function checkDerived(d: DerivedProp, env: Env, accept: ValidationAccepto
       "error",
       diagMessage("loom.derived-type-mismatch", {
         name: d.name,
-        actual: typeToString(bad.type),
-        declared: typeToString(declared),
+        actual: typeToString(bad.type, declared),
+        declared: typeToString(declared, bad.type),
         branch: bad.branch,
       }),
       { node: d, property: "expr", code: "loom.derived-type-mismatch" },
@@ -1802,8 +1802,8 @@ export function checkFunction(
         "error",
         diagMessage("loom.function-return-type-mismatch", {
           name: fn.name,
-          actual: typeToString(bad.type),
-          declared: typeToString(declared),
+          actual: typeToString(bad.type, declared),
+          declared: typeToString(declared, bad.type),
           branch: bad.branch,
         }),
         { node: fn, property: "body", code: "loom.function-return-type-mismatch" },
@@ -1927,8 +1927,8 @@ function checkFunctionBlock(
           "error",
           diagMessage("loom.function-return-type-mismatch", {
             name: fn.name,
-            actual: typeToString(bad.type),
-            declared: typeToString(declared),
+            actual: typeToString(bad.type, declared),
+            declared: typeToString(declared, bad.type),
             branch: bad.branch,
           }),
           { node: stmt, property: "value", code: "loom.function-return-type-mismatch" },

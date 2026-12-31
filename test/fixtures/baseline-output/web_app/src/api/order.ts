@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useWrite } from "../lib/write";
 import { api, pathSegment } from "./client";
 
-export const OrderStatusSchema = z.enum(["Draft", "Confirmed", "Shipped", "Cancelled"]);
+export const OrderStatusSchema = z.enum(["Draft", "Confirmed"]);
 
 export const CreateOrderRequest = z.object({
   customerId: z.string(),

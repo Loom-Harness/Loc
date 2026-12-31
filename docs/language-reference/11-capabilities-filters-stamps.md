@@ -16,8 +16,8 @@ system Shop {
 
   capability tenantScoped {
     tenantId: string
-    managed createdAt: datetime
-    managed touchedAt: datetime
+    stamped createdAt: datetime
+    stamped touchedAt: datetime
     filter this.tenantId == currentUser.tenantId   // every read scoped to the caller's tenant
     stamp onCreate { createdAt := now()  touchedAt := now() }   // stamped at persist time
     stamp onUpdate { touchedAt := now() }
@@ -112,7 +112,7 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ## `stamp onCreate|onUpdate { … }` — lifecycle assignments
 
-`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
+`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The target is a [`stamped`](03-domain-modeling.md#protected-and-stamped--who-changes-a-field) or `internal` field (or a `token`), so a reader of the field sees that a rule sets it. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
 
 ::: tabs backend
 == node
@@ -184,7 +184,7 @@ An invariant that reads a field a `stamp onCreate` fills, itself or through a `d
 ```ddd
 aggregate Ticket has crud {
   title: string
-  managed desk: string
+  stamped desk: string
   stamp onCreate { desk := currentUser.desk }
   invariant deskIsKnown: desk == "north" or desk == "south"
 }
@@ -203,7 +203,7 @@ A stamp belongs to its host: one declared on an aggregate (directly or through a
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   priority: Priority
-  managed dueAt: datetime
+  stamped dueAt: datetime
   function slaHours(): int = match { priority == Urgent => 4, else => 72 }
   stamp onCreate { dueAt := now() + hours(slaHours()) }
 }
@@ -629,9 +629,9 @@ Seven capabilities ship in the toolchain prelude (`src/macros/prelude.ts`) — u
 
 | Capability | Fields it contributes | Filter / stamps |
 |---|---|---|
-| **`timestamped`** | `createdAt` / `updatedAt` (`managed datetime`) | `stamp onCreate { createdAt := now()  updatedAt := now() }`, `stamp onUpdate { updatedAt := now() }` |
-| **`attributed`** | `createdBy` / `updatedBy` (`managed User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdBy := currentUser  updatedBy := currentUser }`, `stamp onUpdate { updatedBy := currentUser }`. Needs a principal (`loom.stamp-principal-without-auth`) |
-| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`managed datetime?`) | `filter not this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
+| **`timestamped`** | `createdAt` / `updatedAt` (`stamped datetime`) | `stamp onCreate { createdAt := now()  updatedAt := now() }`, `stamp onUpdate { updatedAt := now() }` |
+| **`attributed`** | `createdBy` / `updatedBy` (`stamped User id` — the principal-id type; prelude-only, a hand-written `User id` does not resolve, and the columns emit as `string`) | `stamp onCreate { createdBy := currentUser  updatedBy := currentUser }`, `stamp onUpdate { updatedBy := currentUser }`. Needs a principal (`loom.stamp-principal-without-auth`) |
+| **`softDeletable`** | `isDeleted` (`internal bool`), `deletedAt` (`protected datetime?`) | `filter not this.isDeleted` — the `softDelete()` / `restore()` **operations** are the separate `softDelete` macro; compose `is softDeletable has softDelete`. A user field named `isDeleted` of another type is `loom.softdelete-field-collision` |
 | **`tenantOwned`** | `tenant: <Registry> id unchecked` (`internal`) — the only field tenancy adds to a row, stored as `tenant_id` | `stamp onCreate { tenant := currentTenant }`, `filter this.tenant == currentTenant`; without a tenancy it is `loom.tenant-owned-without-tenancy` ([`../tenancy.md`](../tenancy.md)) |
 | **`tenantRegistry`** | none | none — marks the registry aggregate named by `tenancy using <Registry>`, a flat list of tenants; the registry is self-scoped, never `tenantOwned`; the block writes it, and an authored `is tenantRegistry` is refused (`loom.tenant-registry-authored`) |
 | **`optimisticallyConcurrent`** | `token rowVersion: int = 1` (column `row_version`) | none — the optimistic-concurrency marker, echoed by the client on update (`If-Match`; a mismatch is a 409). Opt-in: no aggregate has it unless the model applies it. Refused on `persistedAs: eventLog` (`loom.target-unsupported`). `version` is an ordinary field name (plain data, any type); a user `rowVersion: int` is accepted as the counter (it is what `unfold` ejects); a non-`int` `rowVersion`, or another spelling that snake-cases to `row_version`, is `loom.version-field-collision` |
@@ -746,7 +746,7 @@ public restore(): void {
 
 ## Relationship to macros
 
-A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus three sets: fields another macro contributed (origin-tagged), fields a `stamp` assigns (`createdAt`, `touchedAt`), and fields whose access modifier keeps them off the payload (`managed`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenant` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. Audit is the capability [`changeAudited`](#changeaudited--every-row-change-recorded); there is no `audited` modifier on an aggregate, `operation`, `create` or `destroy`. See [`../scaffold-macros.md`](../scaffold-macros.md).
+A `capability` subsumes the field/filter/stamp surface; **operations and structure stay macros** — `softDelete` (the `softDelete()`/`restore()` ops), `softDelete` on a context (context-wide application), `crud` (canonical `create(...)` / `destroy {}` plus an `update(...)`, built from the host's writable fields; `crud(updateOnly: true)` leaves deletion to `softDelete`), and the `scaffold*` family. `crud` builds its parameters from the host's fields minus two sets: fields another macro contributed (origin-tagged), and fields whose access modifier keeps them off the payload (`protected`, `stamped`, `token`, `internal`; `update` also drops `immutable`) — so the `timestamped` / `attributed` columns, `softDeletable`'s `isDeleted`, `tenantOwned`'s `internal tenant` and the default `version` token are all out. A plain field a user capability contributes is **in**: `tenantScoped`'s `tenantId: string` above lands in `create(input: { subject; total; tenantId; … })`. Audit is the capability [`changeAudited`](#changeaudited--every-row-change-recorded); there is no `audited` modifier on an aggregate, `operation`, `create` or `destroy`. See [`../scaffold-macros.md`](../scaffold-macros.md).
 
 ## Validation rules
 

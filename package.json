@@ -113,7 +113,7 @@
     "test:tenancy-org-context-dotnet": "LOOM_TENANCY_E2E_DOTNET=1 vitest run test/e2e/tenancy-org-context.test.ts",
     "test:tenancy-org-context-elixir": "LOOM_TENANCY_E2E_ELIXIR=1 vitest run test/e2e/tenancy-org-context.test.ts",
     "test:schema-load": "LOOM_SCHEMA_LOAD=1 vitest run test/e2e/schema-load.test.ts",
-    "test:pairwise-corpus": "LOOM_PAIRWISE=1 vitest run test/e2e/pairwise-corpus.test.ts",
+    "test:pairwise-corpus": "LOOM_PAIRWISE=1 vitest run test/e2e/pairwise-corpus.test.ts test/pairwise/generation-sweep- --maxWorkers=100%",
     "test:pairwise-corpus-tsc": "LOOM_PAIRWISE=1 LOOM_TS_BUILD=1 vitest run test/e2e/pairwise-corpus-tsc.test.ts && npm run test:compile-sweep",
     "test:compile-sweep": "LOOM_COMPILE_SWEEP=1 NODE_OPTIONS='--max-old-space-size=2048 --max-semi-space-size=64' vitest run --maxWorkers=4 test/e2e/compile-sweep-",
     "test:pairwise-corpus-python": "LOOM_PAIRWISE=1 LOOM_PYTHON_BUILD=1 vitest run test/e2e/pairwise-corpus-python.test.ts",
