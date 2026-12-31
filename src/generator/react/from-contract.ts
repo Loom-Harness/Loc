@@ -799,7 +799,9 @@ function reactProject(
       authUi,
       defaultNavSections(aggregates, workflows, ui.pages, pageCtx, authUi, visitors),
       { nameLabelKeys: true, visitors },
-    ) ?? [];
+    ) ??
+    // A frozen pack keeps its heading over an empty menu.
+    (livePack ? [] : [{ label: "Aggregates", entries: [] }]);
 
   out.set(
     "src/App.tsx",
