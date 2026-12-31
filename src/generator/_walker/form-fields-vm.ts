@@ -16,6 +16,7 @@ import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
   initialValueTs,
+  memberSeedTs,
   type PickerTarget,
   unwrapOpt,
 } from "../_frontend/form-helpers.js";
@@ -201,7 +202,11 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   int: (_f, c) => ({ ...base(c), template: "field-input-int" }),
   decimal: (_f, c) => ({ ...base(c), template: "field-input-decimal" }),
   money: (_f, c) => ({ ...base(c), template: "field-input-money" }),
-  bool: (_f, c) => ({ ...base(c), template: "field-input-bool" }),
+  // A switch has no third state to say "not given" with.
+  bool: (f, c) => ({
+    ...base(c),
+    template: c.live && f.optional ? "field-input-bool-select" : "field-input-bool",
+  }),
   // A calendar `date` gets a DATE picker (`<input type="date">`), whose value
   // is already the wire's `YYYY-MM-DD` — no zone conversion on either side.
   date: (_f, c) => ({ ...base(c), template: "field-input-date" }),
@@ -302,7 +307,7 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   // A fresh row starts as a fresh group does.
   const { payloadFields } = c.model.formSpecEnv(c.ctx);
   const cells = f.children!.map(
-    (vf) => `${vf.name}: ${initialValueTs(vf.type, c.ctx, false, payloadFields, true)}`,
+    (vf) => `${vf.name}: ${memberSeedTs(vf, c.ctx, payloadFields, true)}`,
   );
   const defaultRowJson = c.live ? `{ ${cells.join(", ")} }` : defaultObjectValue(rowFields);
   return {

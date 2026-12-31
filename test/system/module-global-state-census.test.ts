@@ -337,6 +337,10 @@ const PINNED: Record<string, Pin> = {
     discipline: "keyed-cache",
     reason: "WeakMap keyed by LangiumDocument.",
   },
+  "src/language/page-macro-sites.ts:_sites": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by document root.",
+  },
   "src/macros/prelude.ts:_cache": {
     discipline: "build-once-cache",
     reason:

@@ -641,7 +641,7 @@ context Orders {
 }
 ```
 
-The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent.
+The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent. Only a value left out takes it: an explicit `null` for a `T? = <default>` field is a value, so what a user emptied stays empty.
 
 A constant default is also the column's database default, and it stays there permanently. A required field added to a table that has rows needs that default or a `migration` backfill ([Destructive changes](../migrations.md#destructive-changes--the---allow-destructive-gate)).
 

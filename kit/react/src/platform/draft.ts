@@ -97,7 +97,8 @@ const isUnclear = (err: unknown): boolean =>
   (err.status === 403 || err.status === 409) &&
   (codeOf(err) ?? REQUEST_KEY_TAKEN) === REQUEST_KEY_TAKEN;
 
-const isSignedOut = (err: unknown): boolean => err instanceof ApiError && err.status === 401;
+const isSignedOut = (err: unknown): boolean =>
+  err instanceof ApiError && err.status === 401 && !isDeclaredError(err);
 
 /** The version a save of the record at `from` made: the answer's, when it is the
  *  record.  Most writes answer nothing.  Then it is one more, since a request

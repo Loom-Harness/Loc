@@ -120,7 +120,10 @@ function expandCall(
     record({
       severity: "error",
       code: "loom.page-macro-place",
-      message: diagMessage("loom.page-macro-place", { macro, elements: PAGE_MACROS[macro] }),
+      message: diagMessage("loom.page-macro-place", {
+        macro,
+        elements: PAGE_MACROS[macro].map((e) => `\`${e} { … }\``).join(" or "),
+      }),
       node: call,
     });
     if (entry && element) replaceEntry(element, entry, []);
@@ -221,11 +224,16 @@ function readArgs(
   };
   for (const arg of isCallSuffix(suffix) ? suffix.args : []) {
     const name = arg.name;
+    const takes = TAKES[macro].map((t) => `\`${t}:\``).join(", ");
     if (!name || !TAKES[macro].includes(name) || given.has(name))
       return refuse(
         arg,
         "loom.page-macro-argument",
-        diagMessage("loom.page-macro-argument", { macro, takes: TAKES[macro], name }),
+        !name
+          ? diagMessage("loom.page-macro-argument#unnamed", { macro, takes })
+          : given.has(name)
+            ? diagMessage("loom.page-macro-argument#twice", { macro, name })
+            : diagMessage("loom.page-macro-argument", { macro, takes, name }),
       );
     given.set(name, arg.value);
   }
@@ -235,7 +243,9 @@ function readArgs(
     return refuse(
       call,
       "loom.page-macro-argument",
-      diagMessage("loom.page-macro-argument#missing", { macro, name: of ? "from" : "of" }),
+      of
+        ? diagMessage("loom.page-macro-argument#no-from", { macro })
+        : diagMessage("loom.page-macro-argument#no-of", { macro }),
     );
   const written = writtenPath(of);
   const found = written === undefined ? [] : names.resolve(written);
@@ -244,7 +254,9 @@ function readArgs(
     return refuse(
       of,
       "loom.page-macro-of-unknown",
-      diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
+      written === undefined
+        ? diagMessage("loom.page-macro-of-unknown#no-name", { macro })
+        : diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
     );
   if (another)
     return refuse(
@@ -252,7 +264,7 @@ function readArgs(
       "loom.ambiguous-name",
       diagMessage("loom.ambiguous-name#page-macro", {
         name: written,
-        spellings: found.map((d) => `\`${names.spell(d)}\``),
+        spellings: found.map((d) => `\`${names.spell(d)}\``).join(" or "),
       }),
     );
   if (macro === "cards" && isEntityPart(declaration))

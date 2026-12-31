@@ -1,0 +1,13 @@
+// `routes(of:)` finds a handler of the route's name that acts on another aggregate.
+system S {
+  subdomain M { context C {
+    aggregate P { open: bool  operation shut() { open := false } }
+    aggregate Q { open: bool }
+    command ShutP { id: Q id }
+    commandHandler ShutP(cmd: ShutP) { let q = Q.get(cmd.id) }
+  } }
+  api A has routes(of: M)
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable api { platform: node contexts: [C] resources: [st] serves: A port: 8080 }
+}

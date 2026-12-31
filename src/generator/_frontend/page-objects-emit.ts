@@ -154,7 +154,7 @@ export function emitPageObjectsForUi(
         if (!wf) break;
         out.set(
           spellPath(`e2e/pages/workflows/${snake(wf.name)}.ts`),
-          buildWorkflowPageObject(wf, undefined, selectStyle),
+          buildWorkflowPageObject(wf, undefined, selectStyle, options.fillsOptional),
         );
         break;
       }

@@ -204,7 +204,7 @@ describe("scaffold body-builders — AST → printable source", () => {
       'Column { label(Order.blob), row => FileLink { row.blob }, sortable: true, field: "blob" }',
     );
     expect(
-      parseRawResult(withPlurals(inPage(src)))
+      parseRawResult(withPlurals(inPage(`Table { ${src} }`)))
         .parserErrors.map((e) => e.message)
         .join("\n"),
     ).toBe("");

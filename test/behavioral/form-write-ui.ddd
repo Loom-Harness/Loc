@@ -48,21 +48,26 @@ system FormWrite {
 
       // A create that may be refused.
       error UnknownCode { code: string }
-      aggregate Ticket has crud { label: string  note: string? }
-      command IssueTicket { label: string, note: string? }
-      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode {
+      error ManyFaults { errors: string[] }
+      error NoSeat { }
+      aggregate Ticket has crud { label: string  note: string?  seats: int? = 7 }
+      command IssueTicket { label: string, note: string?, seats: int? = 7 }
+      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode or ManyFaults or NoSeat {
         if cmd.label == "bad" { fail UnknownCode { code: cmd.label } }
-        let t = Ticket.create(label: cmd.label, note: cmd.note)
+        if cmd.label == "many" { fail ManyFaults { errors: ["a", "b"] } }
+        if cmd.label == "seat" { fail NoSeat { } }
+        let t = Ticket.create(label: cmd.label, note: cmd.note, seats: cmd.seats)
         return t.id
       }
 
       // Every kind of input that could send a value nobody gave.
       valueObject Cell { grade: OrderStatus?  count: int?  hold: bool?  need: OrderStatus }
+      valueObject Slip { count: int = 4  due: bool = true }
       aggregate Sheet has crud {
         label: string
         operation mark(
           grade: OrderStatus?, hold: bool?, count: int?, due: date?, note: string?,
-          cell: Cell?, cells: Cell[], need: OrderStatus
+          cell: Cell?, cells: Cell[], slips: Slip[], need: OrderStatus
         ) { label := note ?? "marked" }
       }
 
@@ -171,6 +176,16 @@ system FormWrite {
       command Window { id: Crate id }
       commandHandler Window(cmd: Window) { let crate = Crate.get(cmd.id)  crate.moved() }
 
+      // A create that asks for nothing.
+      aggregate Pallet { moves: int  create(moves: int) { moves := moves } }
+      response PalletResponse { moves: int }
+      query GetPalletById { id: Pallet id }
+      queryHandler GetPalletById(q: GetPalletById): PalletResponse { let p = Pallet.get(q.id)  return p }
+      query ListPallets {}
+      queryHandler ListPallets(q: ListPallets): Pallet paged { let r = Pallet.all()  return r }
+      command OpenPallet {}
+      commandHandler OpenPallet(cmd: OpenPallet): Pallet id { let p = Pallet.create(moves: 0)  return p.id }
+
       queryHandler ListCrates(query: ListCrates): Crate paged {
         let result = Crate.all()
         return result
@@ -182,6 +197,8 @@ system FormWrite {
     route POST "/orders/import" send Ordering.ImportOrder
     route POST "/trays" send Ordering.PlaceTray
     route POST "/tickets" send Ordering.IssueTicket
+    httpStatus ManyFaults -> 422
+    httpStatus NoSeat -> 401
     route DELETE "/trays/{id}" send Ordering.ScrapTray
     route GET "/crates" send Dock.ListCrates
     route GET "/crates/{id}" send Dock.GetCrateById
@@ -189,6 +206,9 @@ system FormWrite {
     route POST "/crates" send Dock.CreateCrate
     route POST "/crates/{id}/ship" send Dock.ShipCrate
     route POST "/crates/{id}/moved" send Dock.MovedCrate
+    route GET "/pallets" send Dock.ListPallets
+    route GET "/pallets/{id}" send Dock.GetPalletById
+    route POST "/pallets" send Dock.OpenPallet
     route POST "/crates/{id}/delete" send Dock.DeleteCrate
     route POST "/crates/{id}/navigate" send Dock.Navigate
     route POST "/crates/{id}/window" send Dock.Window
@@ -212,8 +232,11 @@ system FormWrite {
     }
     page Bench(id: Order id) {
       route: "/bench/:id"
+      // Named like the local of the hook of `ImportOrder`.
+      action importOrderWrite() { toast("hi") }
       body: Stack {
         OperationForm { OrderingApi.importOrder },
+        Button { "Greet", onClick: importOrderWrite, testid: "greet" },
         OperationForm { OrderingApi.addOrderLine(id: id) },
         OperationForm { OrderingApi.addOrderLine(id: id, qty: 100), testid: "too-many" }
       }
@@ -248,6 +271,7 @@ language Domain {
   term Order { plural: Orders }
   term Sheet { plural: Sheets }
   term Ticket { plural: Tickets }
+  term Pallet { plural: Pallets }
   term Tray { plural: Trays }
   term Product { plural: Products }
 }

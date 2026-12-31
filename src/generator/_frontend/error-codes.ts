@@ -109,6 +109,12 @@ export function issueCatalogParams(issue: { params?: Record<string, unknown> }):
 }
 `;
 
+/** An `error` the model declares may have a field called `errors`, which is no list
+ *  of refused fields. */
+const DECLARED_ERROR_TS = `  // An \`error\` the model declares carries fields of its own, \`errors\` among them.
+  const declared = typeof problem.type === "string" && problem.type.startsWith("/errors/");
+`;
+
 /** `classifySubmitFailure` — the client half of the submit-failure rule
  *  (`submit-failure.ts`), for every TS runtime that already carries `t` and
  *  `localizeProblem` (`ERROR_CODE_HELPERS_TS`).  The status → code table and
@@ -205,9 +211,9 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {${earlier}
     detail?: unknown;
     title?: unknown;
     params?: Record<string, unknown>;
-    errors?: unknown;
+    errors?: unknown;${drafts ? "\n    type?: unknown;" : ""}
   };
-  if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+${drafts ? DECLARED_ERROR_TS : ""}  if (failure.status === 422 && ${drafts ? "!declared && " : ""}Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
 ${
   outages.length > 0
     ? `  // A proxy answers these for a server it cannot reach; a server that answers

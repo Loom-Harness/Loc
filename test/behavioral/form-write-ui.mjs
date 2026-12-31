@@ -152,6 +152,9 @@ export async function formWriteProbe(browser, origin) {
       .catch(() => why.push(`the page after the new ${slug} is ${page.url()}`));
     return made.id;
   };
+  await page.goto(`${origin}/pallets/new`);
+  expect("a create that asks for nothing", (await submit("pallets-new")).body, {});
+  await at("pallets-detail").waitFor({ timeout: 10_000 });
   const toasts = () => page.locator("[data-sonner-toast]").allInnerTexts();
   await created("trays", "t1");
   await page.reload();
@@ -172,6 +175,7 @@ export async function formWriteProbe(browser, origin) {
   expect("the refused create sent", (await submit("tickets-new")).body, {
     label: "bad",
     note: "by hand",
+    seats: 7,
   });
   await at("tickets-new-error")
     .getByText("Unknown Code")
@@ -179,9 +183,27 @@ export async function formWriteProbe(browser, origin) {
     .catch(() => why.push("the refusal is not shown at the form"));
   expect("the note after the refusal", await at("tickets-new-input-note").inputValue(), "by hand");
   expect("the tickets after the refusal", (await read("/tickets")).items, []);
+  // An `errors` of the refusal's own is no list of refused fields, and a refusal of
+  // any status is an answer: what is corrected goes out.
+  for (const [label, text, status] of [
+    ["many", "Many Faults", 422],
+    ["seat", "No Seat", 401],
+  ]) {
+    await at("tickets-new-input-label").fill(label);
+    const refused = await submit("tickets-new");
+    expect(`the ${label} refusal`, [refused.body.label, refused.status], [label, status]);
+    await at("tickets-new-error")
+      .getByText(text)
+      .waitFor({ timeout: 10_000 })
+      .catch(() => why.push(`the refusal '${text}' is not shown at the form`));
+  }
+  // A field with a default, emptied on purpose, stays empty.
+  expect("the seats offered", await at("tickets-new-input-seats").inputValue(), "7");
+  await at("tickets-new-input-seats").fill("");
   await at("tickets-new-input-label").fill("good");
   await submit("tickets-new");
   const [ticket] = (await read("/tickets")).items;
+  expect("the stored seats", ticket?.seats, null);
   await page
     .waitForURL(`${origin}/tickets/${ticket.id}`, { timeout: 10_000 })
     .catch(() => why.push(`the page after the new ticket is ${page.url()}`));
@@ -262,6 +284,7 @@ export async function formWriteProbe(browser, origin) {
   await at(`${mark}-form`).waitFor({ timeout: 10_000 });
   await at(`${mark}-input-cell-present`).check();
   await at(`${mark}-form`).getByRole("button", { name: "Add Cell" }).click();
+  await at(`${mark}-form`).getByRole("button", { name: "Add Slip" }).click();
   posts = 0;
   await at(`${mark}-submit`).click();
   const asks = at(`${mark}-form`).getByText("Required", { exact: true });
@@ -286,10 +309,28 @@ export async function formWriteProbe(browser, origin) {
       note: null,
       cell,
       cells: [cell],
+      slips: [{ count: 4, due: true }],
       need: "Rejected",
     },
     status: 204,
   });
+  await closed(mark);
+  // An optional flag shows which of its three states it has.
+  await at(mark).click();
+  await at(`${mark}-form`).waitFor({ timeout: 10_000 });
+  const hold = at(`${mark}-input-hold`);
+  const chosen = [];
+  for (const answer of ["true", "false", "none"]) {
+    chosen.push(await hold.innerText());
+    await hold.click();
+    await at(`${mark}-input-hold-option-${answer}`).click();
+  }
+  expect("the flag shows", [...chosen, await hold.innerText()], ["—", "Yes", "No", "—"]);
+  await hold.click();
+  await at(`${mark}-input-hold-option-false`).click();
+  await at(`${mark}-input-need`).click();
+  await page.getByRole("option", { name: "Open" }).click();
+  expect("the flag sent", (await submit(mark)).body.hold, false);
   await closed(mark);
 
   // The update of a record with members no read answers sends none of them, so

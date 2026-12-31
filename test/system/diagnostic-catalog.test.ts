@@ -78,6 +78,8 @@ function catalogedSources(): string[] {
   // A dropped spelling's message is put on the parse error it replaces.
   out.push(path.join("src", "language", "removed-spellings.ts"));
   out.push(path.join("src", "macros", "expander.ts"));
+  // The macros inside page bodies (`loom.page-macro-*`).
+  out.push(path.join("src", "macros", "page-macros.ts"));
   // A stdlib macro's `warn(...)` text (`loom.scaffold-name-taken`) renders from
   // the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));

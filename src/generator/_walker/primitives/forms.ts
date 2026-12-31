@@ -920,7 +920,10 @@ function pushOperationForm(
  *  says what it is and steps aside for a name the author gave. */
 function writeLocal(ctx: WalkContext, op: string, nth: number): string {
   const taken = (name: string): boolean =>
-    ctx.stateNames.has(name) || ctx.paramNames.has(name) || ctx.derivedNames?.has(name) === true;
+    ctx.stateNames.has(name) ||
+    ctx.paramNames.has(name) ||
+    ctx.derivedNames?.has(name) === true ||
+    ctx.awaiting?.has(name) === true;
   let local = `${lowerFirst(op)}${nth > 1 ? nth : ""}Write`;
   while (taken(local)) local += "_";
   return local;
@@ -1165,6 +1168,12 @@ function prepareFormFields(
   // nothing else to translate.
   const fieldChrome = {
     selectPlaceholderAttr: selectPlaceholderAttr(ctx),
+    ...(isReferencePair(ctx)
+      ? {
+          yesText: localizedPageChromeText(ctx, "yes"),
+          noText: localizedPageChromeText(ctx, "no"),
+        }
+      : {}),
     // A dynamic-row field's add button reads as one whole sentence per element
     // type ("Add line"), never an "Add {item}" frame.
     addItemLabelFor: (element: string) =>

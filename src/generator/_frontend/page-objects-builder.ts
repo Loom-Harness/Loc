@@ -131,7 +131,7 @@ export function buildPageObjectModule(
       const testId = `${slug}-new-input-${f.name}`;
       const block = agg.createChoices?.has(f.name)
         ? choiceFill(`input`, f.name, testId)
-        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle);
+        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle, fillsOptional);
       lines.push(...block.map((l) => `    ${l}`));
     }
     for (const f of fillsOptional ? agg.createFields : []) {
@@ -226,7 +226,7 @@ export function buildPageObjectModule(
         const testId = `${slug}-op-${op.name}-input-${p.name}`;
         const block = op.choices?.has(p.name)
           ? choiceFill("input", p.name, testId)
-          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle);
+          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle, fillsOptional);
         lines.push(...block.map((l) => `    ${l}`));
       }
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-submit").click();`);
@@ -320,7 +320,7 @@ function optionalFill(
 ): string[] {
   const inner = unwrapOpt(t);
   if (inner.kind === "array" || (inner.kind === "primitive" && inner.name === "File")) return [];
-  const [, ...rest] = fillBlock(inputVar, path, t, ctx, testId, selectStyle);
+  const [, ...rest] = fillBlock(inputVar, path, t, ctx, testId, selectStyle, true);
   return [
     `if (${inputVar}.${path} != null) {`,
     ...(inner.kind === "valueobject"
@@ -337,6 +337,9 @@ export function fillBlock(
   ctx: AnyTypeScope,
   testId: string,
   selectStyle: SelectStyle = "combobox",
+  /** The live frontend: an optional flag is a choice of three, and a file of a
+   *  record is picked, not typed. */
+  live = false,
 ): string[] {
   const inner = unwrapOpt(t);
   const lines: string[] = [];
@@ -347,6 +350,8 @@ export function fillBlock(
     if (vo) {
       lines.push(`if (${accessor} !== undefined) {`);
       for (const vf of vo.fields) {
+        const type = unwrapOpt(vf.type);
+        if (live && type.kind === "primitive" && type.name === "File") continue;
         const sub = fillBlock(
           `${accessor}!`,
           vf.name,
@@ -354,6 +359,7 @@ export function fillBlock(
           ctx,
           `${testId}-${vf.name}`,
           selectStyle,
+          live,
         );
         for (const l of sub) lines.push(`  ${l}`);
       }
@@ -364,7 +370,12 @@ export function fillBlock(
 
   lines.push(`if (${accessor} !== undefined) {`);
   if (inner.kind === "primitive") {
-    if (inner.name === "bool") {
+    if (live && inner.name === "bool" && t !== inner) {
+      lines.push(`  await this.page.getByTestId("${testId}").click();`);
+      lines.push(
+        `  await this.page.getByTestId(\`${testId}-option-\${${accessor} ?? "none"}\`).click();`,
+      );
+    } else if (inner.name === "bool") {
       lines.push(`  const __cur = await this.page.getByTestId("${testId}").isChecked();`);
       lines.push(`  if (__cur !== ${accessor}) {`);
       lines.push(`    await this.page.getByTestId("${testId}").click();`);
