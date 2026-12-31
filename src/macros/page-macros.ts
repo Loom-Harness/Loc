@@ -1,14 +1,16 @@
-// The small macros inside a page body: `columns`, `fields`, `cards` and `actions`.
+// The small macros inside a page body: `columns`, `fields`, `cards` and `actions`, and
+// `menu` in a frame.
 //
 //   Table { columns(of: Order, except: [notes]), rows: rows.items }
 //   Stack { fields(of: Order, from: data) }
 //   Stack { cards(of: Order, from: data) }
 //   Stack { actions(of: Order, via: [SalesApi], id: id, from: data) }
+//   Nav { menu(except: [Orders.Archive]) }
 //
 // Each writes entries of the element it stands in, in its own place, read from
-// the declaration `of:` names.  So a page keeps showing what the model declares
-// after its `has pages(…)` is unfolded.  They expand after every header macro,
-// because `pages` writes them.
+// the declaration `of:` names, or for `menu` from the pages of the ui around it.  So
+// a page keeps showing what the model declares after its `has pages(…)` is unfolded.
+// They expand after every header macro, because `pages` writes them.
 
 import { type AstNode, AstUtils } from "langium";
 import { diagMessage } from "../diagnostics/messages.js";
@@ -42,14 +44,17 @@ import {
   isTernaryExpr,
   isUi,
   isUiFunction,
+  isWorkflow,
   type Model,
   type PostfixChain,
+  type Workflow,
 } from "../language/generated/ast.js";
 import { originOf } from "../language/macro-origin.js";
 import {
   isPageMacroName,
   PAGE_MACROS,
   type PageMacroName,
+  type PageMacroSite,
   recordPageMacroSite,
 } from "../language/page-macro-sites.js";
 import { printExpr } from "../language/print/print-expr.js";
@@ -64,14 +69,16 @@ import {
   cardEntries,
   columnEntries,
   fieldEntries,
+  keepsInstances,
   type MacroEntry,
   offeredActions,
   scaffoldOperations,
   shownStateOf,
 } from "./stdlib/scaffold/_body-builders.js";
+import { siteMenu } from "./stdlib/scaffold/_frame.js";
 import { listPageOf } from "./stdlib/scaffold/_links.js";
 
-type Declaration = Aggregate | EntityPart;
+type Declaration = Aggregate | EntityPart | Workflow;
 
 export type PageMacroRecorder = (d: {
   severity: "error";
@@ -83,6 +90,7 @@ export type PageMacroRecorder = (d: {
 /** The declarations of the project a page macro names. */
 export interface PageMacroNames {
   readonly Aggregate: ReadonlyMap<string, readonly object[]>;
+  readonly Workflow: ReadonlyMap<string, readonly object[]>;
   readonly Api: ReadonlyMap<string, readonly object[]>;
 }
 
@@ -154,25 +162,30 @@ function expandCall(
     else replaceNode(call, callExpr("Text", [{ value: stringLit("") }]));
     return [];
   }
-  const args = readArgs(macro, call, names, record);
-  if (!args) {
-    replaceEntry(element, entry, []);
-    return [];
-  }
-  const { of, from, declaration } = args;
-  const site = { macro, call, element, declaration, of, except: args.except, reads: args.reads };
+  const refused = (): readonly BuilderEntry[] => replaceEntry(element, entry, []);
+  const given = readGiven(macro, call, record);
+  if (!given) return refused();
   // What a macro wrote keeps pointing at the call the author wrote.
   const origin: OriginToken = originOf(call) ?? {
     _kind: "macro-origin",
     macroName: macro,
     callNode: call,
   };
+  if (macro === "menu") {
+    const menu = menuOf(given, call, record);
+    if (!menu) return refused();
+    const { except, write } = menu;
+    recordPageMacroSite({ macro, call, element, except, reads: [], write });
+    return _withOrigin(origin, () => replaceEntry(element, entry, write()));
+  }
+  const args = readArgs(macro, given, call, names, record);
+  if (!args) return refused();
+  const { from, declaration } = args;
+  const of = { declaration, at: args.of };
+  const site = { macro, call, element, of, except: args.except, reads: args.reads };
   if (macro === "actions") {
     const write = actionsOf(args, call, record);
-    if (!write) {
-      replaceEntry(element, entry, []);
-      return [];
-    }
+    if (!write) return refused();
     recordPageMacroSite({ ...site, write });
     return _withOrigin(origin, () => replaceEntry(element, entry, write()));
   }
@@ -181,7 +194,7 @@ function expandCall(
     if (macro === "columns") return columnEntries(declaration, columnHost(element));
     const read = () => cloneExpr(from!);
     return macro === "fields"
-      ? fieldEntries(declaration, read, absent)
+      ? fieldEntries(declaration as Aggregate | EntityPart, read, absent)
       : cardEntries(declaration as Aggregate, read, names.spell, absent);
   };
   const written = all();
@@ -204,6 +217,45 @@ function expandCall(
       .map((e) => e.value);
   recordPageMacroSite({ ...site, write });
   return _withOrigin(origin, () => replaceEntry(element, entry, write()));
+}
+
+/** What `menu(…)` leaves out and writes; undefined where it is refused. */
+function menuOf(
+  given: ReadonlyMap<string, Expression>,
+  call: PostfixChain,
+  record: PageMacroRecorder,
+): Pick<PageMacroSite, "except" | "write"> | undefined {
+  const refuse = (node: object, code: `loom.${string}`, message: string): void =>
+    record({ severity: "error", code, message, node: at(node, call) });
+  const ui = AstUtils.getContainerOfType(call as AstNode, isUi);
+  if (!ui) {
+    refuse(call, "loom.page-macro-place", diagMessage("loom.page-macro-place#menu-no-ui"));
+    return undefined;
+  }
+  const except = readExcept(given);
+  if (!except) {
+    refuse(
+      given.get("except")!,
+      "loom.page-macro-argument",
+      diagMessage("loom.page-macro-argument#except-menu"),
+    );
+    return undefined;
+  }
+  const { linked, pages, write } = siteMenu(ui);
+  for (const { name, at: node } of except)
+    if (!linked.has(name))
+      refuse(
+        node,
+        "loom.page-macro-except",
+        pages.has(name)
+          ? diagMessage("loom.page-macro-except#no-link", { name })
+          : diagMessage("loom.page-macro-except#unknown-page", {
+              name,
+              suggestion: nearestName(name, linked),
+            }),
+      );
+  const out = new Set(except.map((e) => e.name));
+  return { except, write: () => write(out) };
 }
 
 /** What `actions(…)` writes; undefined where it is refused. */
@@ -450,14 +502,15 @@ const TAKES: Readonly<Record<PageMacroName, readonly string[]>> = {
   fields: ["of", "from", "except"],
   cards: ["of", "from", "except"],
   actions: ["of", "via", "id", "from", "except"],
+  menu: ["except"],
 };
 
-function readArgs(
+/** The arguments `call` gives, by name. */
+function readGiven(
   macro: PageMacroName,
   call: PostfixChain,
-  names: DeclarationNames,
   record: PageMacroRecorder,
-): PageMacroArgs | undefined {
+): ReadonlyMap<string, Expression> | undefined {
   const suffix = call.suffixes[0]!;
   const given = new Map<string, Expression>();
   const refuse = (node: object, code: `loom.${string}`, message: string): undefined => {
@@ -479,6 +532,29 @@ function readArgs(
       );
     given.set(name, arg.value);
   }
+  return given;
+}
+
+/** The names `except:` lists; undefined where it is no list of names. */
+function readExcept(given: ReadonlyMap<string, Expression>): PageMacroArgs["except"] | undefined {
+  const list = given.get("except");
+  if (!list) return [];
+  if (!isListLit(list)) return undefined;
+  const except = list.elements.map((e) => ({ name: writtenPath(e) ?? "", at: e }));
+  return except.some((e) => e.name === "") ? undefined : except;
+}
+
+function readArgs(
+  macro: Exclude<PageMacroName, "menu">,
+  given: ReadonlyMap<string, Expression>,
+  call: PostfixChain,
+  names: DeclarationNames,
+  record: PageMacroRecorder,
+): PageMacroArgs | undefined {
+  const refuse = (node: object, code: `loom.${string}`, message: string): undefined => {
+    record({ severity: "error", code, message, node: at(node, call) });
+    return undefined;
+  };
   const of = given.get("of");
   const from = given.get("from");
   const missing = macro === "actions" && ["of", "via", "id", "from"].find((n) => !given.has(n));
@@ -497,7 +573,7 @@ function readArgs(
         : diagMessage("loom.page-macro-argument#no-of", { macro }),
     );
   const written = writtenPath(of);
-  const found = written === undefined ? [] : names.resolve(written);
+  const found = written === undefined ? [] : names.resolve(written, macro === "columns");
   const [declaration, another] = found;
   if (!declaration)
     return refuse(
@@ -505,7 +581,9 @@ function readArgs(
       "loom.page-macro-of-unknown",
       written === undefined
         ? diagMessage("loom.page-macro-of-unknown#no-name", { macro })
-        : diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
+        : macro === "columns"
+          ? diagMessage("loom.page-macro-of-unknown#columns", { name: written })
+          : diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
     );
   if (another)
     return refuse(
@@ -515,6 +593,12 @@ function readArgs(
         name: written,
         spellings: found.map((d) => `\`${names.spell(d)}\``).join(" or "),
       }),
+    );
+  if (isWorkflow(declaration) && !keepsInstances(declaration))
+    return refuse(
+      of,
+      "loom.page-macro-of-unknown",
+      diagMessage("loom.page-macro-of-unknown#no-instances", { name: declaration.name }),
     );
   if (macro === "cards" && isEntityPart(declaration))
     return refuse(
@@ -548,14 +632,10 @@ function readArgs(
   }
   if (via && apis.length === 0)
     return refuse(via, "loom.page-macro-argument", diagMessage("loom.page-macro-argument#via"));
-  const list = given.get("except");
-  const except = (isListLit(list) ? list.elements : []).map((e) => ({
-    name: writtenPath(e) ?? "",
-    at: e,
-  }));
-  if ((list && !isListLit(list)) || except.some((e) => e.name === "" || e.name.includes(".")))
+  const except = readExcept(given);
+  if (!except || except.some((e) => e.name.includes(".")))
     return refuse(
-      list!,
+      given.get("except")!,
       "loom.page-macro-argument",
       macro === "actions"
         ? diagMessage("loom.page-macro-argument#except-actions")
@@ -630,8 +710,9 @@ function writtenPath(e: Expression): string | undefined {
 }
 
 interface DeclarationNames {
-  /** What the written name may mean: an aggregate, else an entity part. */
-  resolve(written: string): readonly Declaration[];
+  /** What the written name may mean: an aggregate, or a workflow for the macro that
+   *  shows one (`flows`), else an entity part. */
+  resolve(written: string, flows: boolean): readonly Declaration[];
   /** The shortest name that means `d` alone. */
   spell(d: Declaration): string;
   /** The api of that name, and every name there is. */
@@ -641,13 +722,14 @@ interface DeclarationNames {
 
 function declarationNames(project: PageMacroNames): DeclarationNames {
   const aggregates = [...project.Aggregate.values()].flat().filter(isAggregate);
+  const workflows = [...project.Workflow.values()].flat().filter(isWorkflow);
   const parts = aggregates.flatMap((a) => a.members.filter(isEntityPart));
   /** What may qualify the name of `d`, outermost first. */
   const around = (d: Declaration): string[] => [
     AstUtils.getContainerOfType(d, isBoundedContext)?.name ?? "",
     ...(isEntityPart(d) ? [AstUtils.getContainerOfType(d, isAggregate)?.name ?? ""] : []),
   ];
-  const resolve = (written: string): readonly Declaration[] => {
+  const resolve = (written: string, flows: boolean): readonly Declaration[] => {
     const path = written.split(".");
     const name = path.pop();
     const means = (d: Declaration): boolean => {
@@ -662,7 +744,7 @@ function declarationNames(project: PageMacroNames): DeclarationNames {
         })
       );
     };
-    const found = aggregates.filter(means);
+    const found = [...aggregates, ...(flows ? workflows : [])].filter(means);
     return found.length > 0 ? found : parts.filter(means);
   };
   const spell = (d: Declaration): string => {
@@ -671,7 +753,7 @@ function declarationNames(project: PageMacroNames): DeclarationNames {
     const spellings = [d.name, `${own}.${d.name}`, [...outer, d.name].join(".")];
     return (
       spellings.find((s) => {
-        const [first, another] = resolve(s);
+        const [first, another] = resolve(s, true);
         return first === d && !another;
       }) ?? spellings.at(-1)!
     );

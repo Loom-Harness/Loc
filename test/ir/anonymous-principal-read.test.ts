@@ -159,6 +159,17 @@ const REFUSED: [string, string, string[]][] = [
     ["the row filter on 'Ref'"],
   ],
   [
+    "a row filter whose `exists` looks at rows scoped to the caller",
+    sys(OPEN, "filter exists Ref as r where r.name == this.name"),
+    ["the row filter on 'Art'"],
+  ],
+  [
+    "a criterion that asks for such a row",
+    sys(`criterion Held of Art = exists Doc as d where d.name == this.name
+      ${query("let a = Art.all(Held)  return a.count")}`),
+    ["the criterion read of 'Art'"],
+  ],
+  [
     "a claim stamped into an id",
     sys(OPEN, "stamped who: guid  stamp onCreate { who := currentUser.id }"),
     ["the onCreate stamp of 'Art.who'"],
@@ -216,6 +227,13 @@ const ACCEPTED: [string, string][] = [
   [
     "a filter the read drops",
     sys(query("let a = Doc.all(AnyDoc) ignoring byDept  return a.count")),
+  ],
+  [
+    "a row filter whose `exists` looks at rows everybody may read",
+    sys(
+      `aggregate Open { name: string }  ${OPEN}`,
+      "filter exists Open as o where o.name == this.name",
+    ),
   ],
   [
     "a block run as a service principal",

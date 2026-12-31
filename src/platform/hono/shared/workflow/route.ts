@@ -25,6 +25,7 @@ import { renderTsStatements } from "../../../../generator/typescript/render-stmt
 import { T, TT } from "../../../../generator/typescript/ts-symbols.js";
 import { branchAnswer } from "../../../../ir/plan/branch-answer.js";
 import { workflowStartOperation } from "../../../../ir/plan/command-bus.js";
+import type { CreateOmissions } from "../../../../ir/plan/create-omissions.js";
 import { crossOrgEmits } from "../../../../ir/plan/cross-org-emit.js";
 import { apiCallSteps } from "../../../../ir/plan/effect-key.js";
 import { bodyGatePlan } from "../../../../ir/plan/gate-ladder.js";
@@ -53,6 +54,7 @@ import type {
   WorkflowStmtIR,
 } from "../../../../ir/types/loom-ir.js";
 import { commandBodyOptional } from "../../../../ir/util/command-body.js";
+import { requestRecordFor } from "../../../../ir/util/handler-contracts.js";
 import { walkWorkflowStmtsDeep, workflowEmits } from "../../../../ir/util/walk.js";
 import { reasonPhrase } from "../../../../ir/util/wire-policy.js";
 import {
@@ -75,6 +77,7 @@ import {
 } from "../body-frame.js";
 import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
+import { omissionsOf } from "../explicit-handlers/shared.js";
 import { answerEmptyLine, answerLines, answerSchema, refusalAnswers } from "../handler-answer.js";
 import { wireToDomainExpr, zodForResponse } from "../routes-builder.js";
 import {
@@ -95,6 +98,7 @@ import {
 } from "./exits.js";
 import {
   announceInstance,
+  asSentFrom,
   bodySends,
   collectReposForWorkflow,
   homeOf,
@@ -191,6 +195,9 @@ interface RouteFacts extends WorkflowRouteInput {
   readonly streamParam: ReturnType<typeof commandCreateKeyParam>;
   /** What the body's own fields are read from. */
   readonly receiver: "state" | "this";
+  /** The request fields the body hands on as they came: its record says which were
+   *  left out, and its locals read `null` for those. */
+  readonly omissions: CreateOmissions;
   /** Parameter name → domain expression, so every reference in the body
    *  resolves to the record's field, which is in domain values already: the record
    *  itself when the create takes it whole, else one field per parameter. */
@@ -220,6 +227,21 @@ const leavesDatabase = (
   send: SendIR,
 ): boolean => crossesDatabase(records.get(`${send.context}.${send.record}`), database);
 
+/** {@link createOmissions} of a start's body. */
+export const startOmissions = (wf: WorkflowIR, ctx: EnrichedBoundedContextIR): CreateOmissions => {
+  const rateLimit = facadeCreate(wf)?.rateLimit;
+  const answer = commandCreateResult(wf)?.value;
+  return omissionsOf(
+    {
+      params: wf.params,
+      statements: wf.statements,
+      ...(answer ? { returnValue: answer } : {}),
+      ...(rateLimit ? { rateLimit } : {}),
+    },
+    ctx,
+  );
+};
+
 function routeFacts(input: WorkflowRouteInput): RouteFacts {
   const { wf, ctx, dispatch, records, database, sys, durable } = input;
   const result = commandCreateResult(wf);
@@ -241,6 +263,7 @@ function routeFacts(input: WorkflowRouteInput): RouteFacts {
     corrParam,
     streamParam,
     receiver: corrParam || streamParam ? "state" : "this",
+    omissions: startOmissions(wf, ctx),
     paramExprs,
     repos,
     handleOf,
@@ -286,12 +309,23 @@ export function emitWorkflowRoute(input: WorkflowRouteInput, call: string): stri
   // The shared catalog identity (field `workflow`) means a dashboard pivots on
   // one event name across every backend.  It is logged ahead of the parameters, whose
   // conversion may refuse the request.
-  const field = (name: string, type: TypeIR): string =>
-    wireToDomainExpr(dispatch.whole === name ? "body" : `body.${name}`, type, ctx, true);
+  // A field the body tells left out from `null` keeps that.
+  const { fields: absent } = r.omissions;
+  const own = (name: string, type: TypeIR): string => {
+    const value = wireToDomainExpr(`body.${name}`, type, ctx, true);
+    return absent.has(name) ? `body.${name} === undefined ? undefined : ${value}` : value;
+  };
+  const whole = (type: TypeIR): string => {
+    const value = wireToDomainExpr("body", type, ctx, true);
+    const kept = (requestRecordFor(type, ctx)?.fields ?? []).filter((f) => absent.has(f.name));
+    return kept.length === 0
+      ? value
+      : `{ ...${value}, ${kept.map((f) => `${f.name}: ${own(f.name, f.type)}`).join(", ")} }`;
+  };
   const record =
     dispatch.whole === undefined
-      ? `{ ${wf.params.map((p) => `${p.name}: ${field(p.name, p.type)}`).join(", ")} }`
-      : field(dispatch.whole, wf.params[0]!.type);
+      ? `{ ${wf.params.map((p) => `${p.name}: ${own(p.name, p.type)}`).join(", ")} }`
+      : whole(wf.params[0]!.type);
   const started = `${call}(${T.requestWork}(__c), ${wf.params.length === 0 ? "{}" : record})`;
   const run = keysEffects(r)
     ? `${T.runSent}(${requestKeyBase("__c", workflowStartKey(r.sys, ctx, wf.name, r.beside))}, () => ${started})`
@@ -421,8 +455,21 @@ function startEntry(r: RouteFacts): string[] {
   const { wf, ctx, dispatch, result, er } = r;
   const out: string[] = [];
   if (!dispatch.ownRoute) out.push(`    ${storeLog("workflowStarted", `workflow: "${wf.name}"`)}`);
+  const { fields, whole } = r.omissions;
   for (const p of wf.params) {
-    out.push(`    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${r.paramExprs.get(p.name)};`);
+    const handedOnly = whole === undefined && fields.has(p.name) && !r.omissions.readBeside;
+    if (handedOnly) continue;
+    const sent = r.paramExprs.get(p.name);
+    const orNull = [...fields].map(
+      (f) => `${DOMAIN_NAMES.ts.field(f)}: ${sent}.${DOMAIN_NAMES.ts.field(f)} ?? null`,
+    );
+    const read =
+      p.name === whole && r.omissions.readBeside
+        ? `{ ...${sent}, ${orNull.join(", ")} }`
+        : whole === undefined && fields.has(p.name)
+          ? `${sent} ?? null`
+          : sent;
+    out.push(`    const ${DOMAIN_NAMES.ts.binding(p.name)} = ${read};`);
   }
   out.push(...r.counted.lines);
   if (workflowEmits(wf.statements).length > 0) {
@@ -610,6 +657,8 @@ function routeWrites(r: RouteFacts): string[] {
         undefined,
         answer,
         homeOf(wf, ctx, r.sys),
+        undefined,
+        asSentFrom(r.omissions, "__record"),
       ),
       pad,
     ).map((chunk, i) => (i < r.counted.gates ? [] : chunk));

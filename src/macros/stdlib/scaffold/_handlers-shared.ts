@@ -69,6 +69,7 @@ import { lowerFirst, plural, snake, upperFirst } from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { createInputProperties, entityPartNames } from "../../api/index.js";
 import {
+  handlersCalls,
   operationBaseName,
   recordSubject,
   writesHandlers,
@@ -209,10 +210,29 @@ export function handlerTargets(ctx: BoundedContext): HandlerTarget[] {
   return out;
 }
 
+/** The declarations of `ctx` that `has handlers` writes something for, in the order of
+ *  the context: each is what one `has handlers(of: …)` names. */
+export function handledDeclarations(
+  ctx: BoundedContext,
+): readonly (Aggregate | Workflow | Projection)[] {
+  const own = new Set<AstNode>([
+    ...(ctx.members ?? []).filter(isAggregate),
+    ...partitionAggregates(ctx).served.map(({ agg }) => agg),
+    ...instanceReadTargets(ctx).map(({ workflow }) => workflow),
+    ...projectionReadTargets(ctx).map(({ projection }) => projection),
+    ...queryProjectionReadTargets(ctx).map(({ projection }) => projection),
+  ]);
+  return contextMembers(ctx).filter(
+    (m): m is Aggregate | Workflow | Projection => own.has(m) && !!(m as { name?: string }).name,
+  );
+}
+
 /** One name the scaffold would generate that the model's author already holds. */
 export interface ScaffoldNameConflict {
   /** The contested name. */
   readonly name: string;
+  /** The aggregate, workflow or projection the scaffold writes it for. */
+  readonly owner: string;
   /** The authored declaration holding it. */
   readonly authored: ContextMember;
   /** What the scaffold would generate under it, in words: `the handler for
@@ -231,17 +251,17 @@ function authoredMembers(ctx: BoundedContext): Map<string, ContextMember> {
   return out;
 }
 
-/** Whether `ctx` has the scaffold's handler `name`: `has handlers` writes it, or it
+/** Whether `ctx` has the scaffold's handler `name` of its declaration `of`: `has handlers` writes it, or it
  *  stands in the source, which is where `unfold` puts it.  Who wrote it changes
  *  nothing the routes and the pages do. */
-export function hasScaffoldHandler(ctx: BoundedContext, name: string): boolean {
+export function hasScaffoldHandler(ctx: BoundedContext, of: string, name: string): boolean {
   return (
-    writesHandlers(ctx) ||
+    writesHandlers(ctx, of) ||
     (ctx.members ?? []).some((m) => (isCommandHandler(m) || isQueryHandler(m)) && m.name === name)
   );
 }
 
-/** One of the scaffold's routes that a context without `has handlers` cannot take, as
+/** One of the scaffold's routes that a context without its `has handlers` cannot take, as
  *  the route's record. */
 export interface HandlerMismatch {
   readonly record: string;
@@ -252,22 +272,28 @@ export interface HandlerMismatch {
  *  record of the route's name that addresses another aggregate, and two handlers that
  *  could both be the operation's. */
 export function handlerMismatches(ctx: BoundedContext): HandlerMismatch[] {
-  if (writesHandlers(ctx)) return [];
-  const targets = handlerTargets(ctx).filter(targetCarriesId);
+  const inSource = ({ agg }: { readonly agg: Aggregate }) => !writesHandlers(ctx, agg.name);
+  const targets = handlerTargets(ctx).filter((t) => targetCarriesId(t) && inSource(t));
   const addressed = [
     ...targets.map((t) => ({ record: targetRecordName(t), agg: t.agg })),
-    ...permissionQueryTargets(ctx).map(({ agg, op }) => ({
-      record: canRecordName(operationBaseName(op.name, agg)),
-      agg,
-    })),
-    ...historyReadTargets(ctx).map(({ agg }) => ({
-      record: queryRecordName(historyHandlerName(agg.name)),
-      agg,
-    })),
-    ...eventStreamReadTargets(ctx).map(({ agg }) => ({
-      record: queryRecordName(eventStreamHandlerName(agg.name)),
-      agg,
-    })),
+    ...permissionQueryTargets(ctx)
+      .filter(inSource)
+      .map(({ agg, op }) => ({
+        record: canRecordName(operationBaseName(op.name, agg)),
+        agg,
+      })),
+    ...historyReadTargets(ctx)
+      .filter(inSource)
+      .map(({ agg }) => ({
+        record: queryRecordName(historyHandlerName(agg.name)),
+        agg,
+      })),
+    ...eventStreamReadTargets(ctx)
+      .filter(inSource)
+      .map(({ agg }) => ({
+        record: queryRecordName(eventStreamHandlerName(agg.name)),
+        agg,
+      })),
   ];
   const out: HandlerMismatch[] = addressed.flatMap(({ record, agg }) => {
     const subject = recordSubject(ctx, record);
@@ -329,63 +355,80 @@ function describeTarget(t: HandlerTarget | RequestTarget): string {
  *  gets nothing generated, so nothing there is contested: a handler of the
  *  scaffold's name is the one its route reaches. */
 export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict[] {
-  if (!writesHandlers(ctx)) return [];
+  const said = handlersCalls(ctx);
+  if (said.length === 0) return [];
+  const written = ({ name }: { readonly name: string }) =>
+    said.some((of) => of === undefined || of === name);
   const authored = authoredMembers(ctx);
   const out: ScaffoldNameConflict[] = [];
   const seen = new Set<string>();
-  const claim = (name: string, target: string): void => {
+  const claim = (of: { readonly name: string }, name: string, target: string): void => {
     const taken = authored.get(name);
     if (!taken || seen.has(name)) return;
     seen.add(name);
-    out.push({ name, authored: taken, target });
+    out.push({ name, owner: of.name, authored: taken, target });
   };
   for (const { agg, repo } of partitionAggregates(ctx).served) {
+    if (!written(agg)) continue;
     for (const t of selectedTargets(ctx, agg, repo)) {
-      claim(targetHandlerName(t), `the handler for ${describeTarget(t)}`);
+      claim(agg, targetHandlerName(t), `the handler for ${describeTarget(t)}`);
     }
   }
   for (const t of requestTargets(ctx)) {
-    claim(targetRecordName(t), `the request record for ${describeTarget(t)}`);
+    if (!written(t.agg)) continue;
+    claim(t.agg, targetRecordName(t), `the request record for ${describeTarget(t)}`);
   }
+  // A part's name two aggregates have is the first one's record, whoever writes it.
+  const parts = new Set<string>();
   for (const agg of (ctx.members ?? []).filter(isAggregate)) {
-    claim(`${agg.name}Response`, `the response record of ${agg.name}`);
-    for (const part of entityPartNames(agg))
-      claim(`${part}Response`, `the response record of ${part}`);
+    if (written(agg)) claim(agg, `${agg.name}Response`, `the response record of ${agg.name}`);
+    for (const part of entityPartNames(agg)) {
+      if (written(agg) && !parts.has(part))
+        claim(agg, `${part}Response`, `the response record of ${part}`);
+      parts.add(part);
+    }
   }
   for (const { agg } of listReadTargets(ctx)) {
-    claim(listHandlerName(agg, ctx), `the list read of ${agg.name}`);
+    if (!written(agg)) continue;
+    claim(agg, listHandlerName(agg, ctx), `the list read of ${agg.name}`);
   }
   const queries = permissionQueryTargets(ctx);
   for (const { agg, op } of queries) {
+    if (!written(agg)) continue;
     const target = `the permission query for '${op.name}' of ${agg.name}`;
-    claim(canHandlerName(operationBaseName(op.name, agg)), target);
-    claim(canRecordName(operationBaseName(op.name, agg)), target);
+    claim(agg, canHandlerName(operationBaseName(op.name, agg)), target);
+    claim(agg, canRecordName(operationBaseName(op.name, agg)), target);
   }
   for (const { agg } of historyReadTargets(ctx)) {
+    if (!written(agg)) continue;
     const target = `the history read of ${agg.name}`;
-    claim(historyHandlerName(agg.name), target);
-    claim(queryRecordName(historyHandlerName(agg.name)), target);
+    claim(agg, historyHandlerName(agg.name), target);
+    claim(agg, queryRecordName(historyHandlerName(agg.name)), target);
   }
   for (const { agg } of eventStreamReadTargets(ctx)) {
-    claim(eventStreamHandlerName(agg.name), `the event-stream read of ${agg.name}`);
+    if (!written(agg)) continue;
+    claim(agg, eventStreamHandlerName(agg.name), `the event-stream read of ${agg.name}`);
   }
   for (const { projection } of projectionReadTargets(ctx)) {
+    if (!written(projection)) continue;
     const target = `the reads of projection ${projection.name}`;
-    claim(projectionListHandlerName(projection.name), target);
-    claim(projectionGetHandlerName(projection.name), target);
-    claim(queryRecordName(projectionGetHandlerName(projection.name)), target);
+    claim(projection, projectionListHandlerName(projection.name), target);
+    claim(projection, projectionGetHandlerName(projection.name), target);
+    claim(projection, queryRecordName(projectionGetHandlerName(projection.name)), target);
   }
   for (const { projection, handler, params } of queryProjectionReadTargets(ctx)) {
+    if (!written(projection)) continue;
     const target = `the read of projection ${projection.name}`;
-    claim(handler, target);
-    if (params.length > 0) claim(queryRecordName(handler), target);
+    claim(projection, handler, target);
+    if (params.length > 0) claim(projection, queryRecordName(handler), target);
   }
   for (const { workflow } of instanceReadTargets(ctx)) {
+    if (!written(workflow)) continue;
     const target = `the instance reads of workflow ${workflow.name}`;
-    claim(instanceRecordName(workflow.name), target);
-    claim(instanceListHandlerName(workflow.name), target);
-    claim(instanceGetHandlerName(workflow.name), target);
-    claim(queryRecordName(instanceGetHandlerName(workflow.name)), target);
+    claim(workflow, instanceRecordName(workflow.name), target);
+    claim(workflow, instanceListHandlerName(workflow.name), target);
+    claim(workflow, instanceGetHandlerName(workflow.name), target);
+    claim(workflow, queryRecordName(instanceGetHandlerName(workflow.name)), target);
   }
   return out;
 }
@@ -394,9 +437,10 @@ export function scaffoldNameConflicts(ctx: BoundedContext): ScaffoldNameConflict
  *  the name it is raised for. */
 export function scaffoldNameTakenMessages(
   ctx: BoundedContext,
-): { readonly name: string; readonly message: string }[] {
+): { readonly name: string; readonly owner: string; readonly message: string }[] {
   return scaffoldNameConflicts(ctx).map((c) => ({
     name: c.name,
+    owner: c.owner,
     message: diagMessage("loom.scaffold-name-taken", {
       context: ctx.name,
       name: c.name,

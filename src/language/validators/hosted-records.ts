@@ -7,10 +7,12 @@
 import type { ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { contractRecords } from "../../macros/stdlib/scaffold/_contracts-shared.js";
+import { handlersCalls } from "../../macros/stdlib/scaffold/_operation-names.js";
 import { composedFor } from "../composed-roots.js";
-import { headerCalls } from "../decl-header.js";
 import {
+  type Aggregate,
   type BoundedContext,
+  isAggregate,
   isBoundedContext,
   isDeployable,
   isPayloadDecl,
@@ -32,18 +34,34 @@ function hostsOf(model: Model): Map<string, string> {
   return hosts;
 }
 
-/** The response records `ctx` needs and does not declare. */
-function missingRecords(ctx: BoundedContext): string[] {
+/** The response records `ctx` needs of its aggregates, or of one, and does not declare. */
+function missingRecords(ctx: BoundedContext, of?: Aggregate): string[] {
   const declared = new Set(ctx.members.filter(isPayloadDecl).map((p) => p.name));
-  return contractRecords(ctx)
+  return contractRecords(ctx, undefined, (agg) => of === undefined || agg === of)
     .filter((r) => r.kind === "response" && !declared.has(r.name))
     .map((r) => r.name);
 }
 
+/** The aggregates of `ctx` that lack a response record. */
+const aggregatesWithoutRecords = (ctx: BoundedContext): string[] =>
+  ctx.members
+    .filter(isAggregate)
+    .filter((agg) => missingRecords(ctx, agg).length > 0)
+    .map((agg) => agg.name);
+
+/** Whether the header of `ctx` names its declarations one by one. */
+export const namesItsHandlers = (ctx: BoundedContext): boolean => handlersCalls(ctx).length > 0;
+
+/** What the header of `ctx` lacks: `handlers(of: Memo), handlers(of: Bill)`. */
+export const handlersFor = (ctx: BoundedContext): string =>
+  aggregatesWithoutRecords(ctx)
+    .map((name) => `handlers(of: ${name})`)
+    .join(", ");
+
 export function checkHostedRecords(model: Model, accept: ValidationAcceptor): void {
   const contexts = modelContents(model)
     .filter(isBoundedContext)
-    .filter((c) => !headerCalls(c.header).some((call) => call.name === "handlers"));
+    .filter((c) => !handlersCalls(c).includes(undefined));
   let hosts: Map<string, string> | undefined;
   for (const ctx of contexts) {
     hosts ??= hostsOf(model);
@@ -51,13 +69,21 @@ export function checkHostedRecords(model: Model, accept: ValidationAcceptor): vo
     if (deployable === undefined) continue;
     const missing = missingRecords(ctx);
     if (missing.length === 0) continue;
+    const records = missing.map((name) => `'${name}'`).join(", ");
     accept(
       "error",
-      diagMessage("loom.hosted-context-without-records", {
-        deployable,
-        context: ctx.name,
-        records: missing.map((name) => `'${name}'`).join(", "),
-      }),
+      namesItsHandlers(ctx)
+        ? diagMessage("loom.hosted-context-without-records#by-name", {
+            deployable,
+            context: ctx.name,
+            records,
+            calls: handlersFor(ctx),
+          })
+        : diagMessage("loom.hosted-context-without-records", {
+            deployable,
+            context: ctx.name,
+            records,
+          }),
       { node: ctx, property: "name", code: "loom.hosted-context-without-records" },
     );
   }

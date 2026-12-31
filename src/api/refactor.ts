@@ -119,12 +119,13 @@ export async function quickfix(source: string, code: string, at?: string): Promi
   };
 }
 
-/** The macro call applied to `on` whose name is `macro`, or `undefined`. */
+/** The macro call applied to `on` whose name, or whole text (`handlers(of: Order)`),
+ *  is `macro`, or `undefined`. */
 function findMacroCall(host: AstNode, macro: string): MacroCall | undefined {
   for (const node of AstUtils.streamAllContents(host)) {
     if (
       isMacroCall(node) &&
-      node.name === macro &&
+      (node.name === macro || node.$cstNode?.text === macro) &&
       node.$container.$container.$container === host
     ) {
       return node;

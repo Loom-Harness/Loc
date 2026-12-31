@@ -558,7 +558,7 @@ describe("scaffoldDetails — aggregate read view + related cards", () => {
 });
 
 describe("scaffold instance builders — observable workflow pages", () => {
-  it("scaffoldInstanceList: correlation column links to detail, rest dispatch by type", async () => {
+  it("scaffoldInstanceList: correlation column links to detail, `columns` writes the rest by type", async () => {
     const { model, errors } = await parseString(withPlurals(observable));
     expect(errors).toEqual([]);
     const wf = findNode(model, "Workflow", "Fulfillment");
@@ -566,7 +566,11 @@ describe("scaffold instance builders — observable workflow pages", () => {
     expect(flat(src)).toContain(
       "Column { label(Fulfillment.orderId), i => Anchor { i.orderId, to: FulfillmentInstanceDetail(i.orderId) } }",
     );
-    expect(src).toContain("Column { label(Fulfillment.status), i => EnumBadge { i.status } }");
+    expect(src).toContain("columns(of: Fulfillment, except: [orderId])");
+    const written = columnEntries(wf, { sorts: false, serverPaged: false });
+    expect(written.map((e) => printExpr(e.value))).toContain(
+      "Column { label(Fulfillment.status), i => EnumBadge { i.status } }",
+    );
     expect(src).toContain('rowTestid: row => "fulfillment-instances-row-" + row.orderId');
     expect(src).toContain("of: SalesApi.listFulfillmentInstances(),");
     expect(src).toContain('Heading { "Fulfillment instances", level: 2 }');

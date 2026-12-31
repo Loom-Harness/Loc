@@ -84,6 +84,8 @@ function catalogedSources(): string[] {
   // the catalog at the macro, not from the expander.
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_handlers-shared.ts"));
   out.push(path.join("src", "macros", "stdlib", "scaffold", "_pages.ts"));
+  out.push(path.join("src", "macros", "stdlib", "scaffold", "handlers.macro.ts"));
+  out.push(path.join("src", "macros", "stdlib", "scaffold", "routes.macro.ts"));
   // `sharing`'s `error(...)` refusal (`loom.shareable-no-tenancy`) likewise.
   out.push(path.join("src", "macros", "stdlib", "sharing", "sharing.ts"));
   // `tenantMembership`'s refusals (`loom.tenant-membership-*`) render from the catalog at the macro.

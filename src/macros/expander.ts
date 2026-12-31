@@ -31,7 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
-import { redecideBuiltins } from "../language/builtin-libraries.js";
+import { contextMembers, redecideBuiltins } from "../language/builtin-libraries.js";
 import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
@@ -56,6 +56,7 @@ import {
   isObserveDecl,
   isPolicyDecl,
   isPostfixChain,
+  isProjection,
   isProperty,
   isRetrieval,
   isSubdomain,
@@ -316,6 +317,7 @@ interface Inventory {
   Subdomain: Declared;
   BoundedContext: Declared;
   Workflow: Declared;
+  Projection: Declared;
   ValueObject: Declared;
   EnumDecl: Declared;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
@@ -362,6 +364,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Subdomain: new Map(),
     BoundedContext: new Map(),
     Workflow: new Map(),
+    Projection: new Map(),
     ValueObject: new Map(),
     EnumDecl: new Map(),
     Criterion: new Map(),
@@ -391,6 +394,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (isSubdomain(node)) declare(inv.Subdomain, named.name, node);
       else if (isBoundedContext(node)) declare(inv.BoundedContext, named.name, node);
       else if (isWorkflow(node)) declare(inv.Workflow, named.name, node);
+      else if (isProjection(node)) declare(inv.Projection, named.name, node);
       else if (node.$type === "ValueObject") declare(inv.ValueObject, named.name, node);
       else if (node.$type === "EnumDecl") declare(inv.EnumDecl, named.name, node);
       else if (isCriterion(node)) declare(inv.Criterion, named.name, node);
@@ -2076,7 +2080,9 @@ export function collectUnresolvedMacroRefs(
         });
     }
     if (target) {
-      providers.add(AstUtils.getDocument(target).uri.toString());
+      // A built-in declaration is in no document of the workspace.
+      const { $document } = AstUtils.findRootNode(target);
+      if ($document) providers.add($document.uri.toString());
       return;
     }
     unresolved = true;
@@ -2114,7 +2120,8 @@ function factsOf(host: AstNode, inv: Inventory): MacroFacts {
     roles: [...inv.Role.keys()],
     apis: [...inv.Api.values()].flat().filter(isApi),
     servedLive: (context: string) => servedLive(inv, context),
-    sharedName: (aggregate: string) => (inv.Aggregate.get(aggregate) ?? []).length > 1,
+    sharedName: (name: string) =>
+      (inv.Aggregate.get(name) ?? []).length + (inv.Workflow.get(name) ?? []).length > 1,
   });
 }
 
@@ -2149,10 +2156,21 @@ function resolveRef(
   const [name, qualifier] = written.split(".").reverse();
   const homeOf = (n: AstNode) => AstUtils.getContainerOfType(n, isBoundedContext)?.name;
   const byKind = (typeof kinds === "string" ? [kinds] : kinds).map((kind) =>
-    (inv[kind].get(name!) ?? []).filter((n) => qualifier === undefined || homeOf(n) === qualifier),
+    (kind === "BuiltinAggregate" ? [] : (inv[kind].get(name!) ?? [])).filter(
+      (n) => qualifier === undefined || homeOf(n) === qualifier,
+    ),
   );
   const own = byKind.flat().find((n) => context !== undefined && homeOf(n) === context);
   if (own) return [own];
+  // One the context has from elsewhere: a macro wrote it, or it is built in
+  // (`AuditEntry`), which only a macro that serves built-ins takes.
+  const wanted: readonly string[] = [kinds].flat();
+  const holders = (context !== undefined && inv.BoundedContext.get(context)) || [];
+  const held = holders
+    .filter(isBoundedContext)
+    .flatMap((c) => (wanted.includes("BuiltinAggregate") ? contextMembers(c) : c.members))
+    .find((m) => written === (m as { name?: string }).name && wanted.includes(m.$type));
+  if (held) return [held];
   const found = byKind.find((nodes) => nodes.length > 0) ?? [];
   const homes = new Set(found.map(homeOf));
   return homes.size > 1 ? found : found.slice(-1);
@@ -2161,7 +2179,10 @@ function resolveRef(
 /** A ref argument's kind(s) as the diagnostic names them (`Criterion or
  *  Retrieval`). */
 function describeRefKinds(kinds: RefKinds): string {
-  return typeof kinds === "string" ? kinds : kinds.join(" or ");
+  return [kinds]
+    .flat()
+    .filter((kind) => kind !== "BuiltinAggregate")
+    .join(" or ");
 }
 
 function listMacroNames(): string {

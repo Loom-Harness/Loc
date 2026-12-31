@@ -134,7 +134,7 @@ export const messages = {
     `notably the create-request wire schema, which every client sees. ` +
     `Write it as 'derived ${p.name}: … = …' if it is computed from other fields, or give the field an instance-independent default.`,
   "loom.currentuser-not-in-request-scope#anonymous-route": (p: AnonymousRead) =>
-    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): a visitor has no \`currentUser\`, so the read fails.  In a handler body, test it first (\`currentUser != null ? … : …\`); anywhere else, gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.`,
+    `${p.site} reads \`currentUser\` and runs on ${p.routes}, answered without sign-in (\`requires true\`): a visitor has no \`currentUser\`, so the read fails.  In a handler body, test it first (\`currentUser != null ? … : …\`); anywhere else, gate the route on the caller (\`requires currentUser.…\`), or stop reading \`currentUser\` there.  An \`exists\` reads it too, where the rows it looks at are scoped to a caller or a tenant.`,
   "loom.currentuser-not-in-request-scope": (p: { location: unknown }) =>
     `currentUser is only available in per-request handlers (operations, workflows, handlers). ` +
     `Found in ${p.location}; remove the reference or move the logic into a per-request body.`,

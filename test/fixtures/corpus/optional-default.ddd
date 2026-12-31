@@ -1,0 +1,157 @@
+// An optional field with a default has three states on a create: left out takes
+// the default, `null` stores `null`, a value stores itself.
+//
+// Every way to a create keeps them apart: the generated command, a command
+// written with the default on its own field (what `unfold` writes), and a
+// command whose field has no default, where only the aggregate's field knows
+// what "left out" means.  That last handler also reads the field elsewhere,
+// and there a field left out is `null`.
+system OptionalDefault {
+  subdomain Work {
+    context Stock has handlers {
+      aggregate Shelf has crud {
+        label: string
+        slots: int? = 7
+      }
+      aggregate Entry has crud {
+        label: string
+        empty: bool
+      }
+      event ShelfPut { label: string  slots: int? }
+      event ShelfAsked { label: string }
+      command AskShelf { label: string }
+      commandHandler AskShelfNow(cmd: AskShelf) { emit ShelfAsked { label: cmd.label } }
+      command BuildShelf { label: string  slots: int? = 7 }
+      commandHandler BuildShelfNow(cmd: BuildShelf): Shelf id {
+        let shelf = Shelf.create(label: cmd.label, slots: cmd.slots)
+        return shelf.id
+      }
+      command PutShelf { label: string  slots: int? }
+      commandHandler PutShelfNow(cmd: PutShelf): Shelf id {
+        precondition cmd.slots == null or cmd.slots > 0
+        let shelf = Shelf.create(label: cmd.label, slots: cmd.slots)
+        emit ShelfPut { label: cmd.label, slots: cmd.slots }
+        return shelf.id
+      }
+      command Note { label: string  empty: bool }
+      commandHandler NoteNow(cmd: Note): Entry id {
+        let entry = Entry.create(label: cmd.label, empty: cmd.empty)
+        return entry.id
+      }
+      // A `send` that leaves the field out is a request that leaves it out.
+      workflow Follow {
+        on(e: ShelfPut) { send Note { label: e.label, empty: e.slots == null } }
+      }
+      // Handed on twice: a workflow's request, a `send`, the create.  Once as the record,
+      // once as the fields.
+      command OrderShelf { label: string  slots: int? }
+      workflow Ordering {
+        create(cmd: OrderShelf) { send PutShelf { label: cmd.label, slots: (cmd.slots) } }
+      }
+      workflow Asking {
+        create(label: string, slots: int?) { send PutShelf { label: label, slots: slots } }
+      }
+      // It reads the field itself too, and there one left out is `null`.
+      workflow Noting {
+        create(label: string, slots: int?) {
+          send PutShelf { label: label, slots: slots }
+          send Note { label: label + " seen", empty: slots == null }
+        }
+      }
+      workflow Restock {
+        on(e: ShelfAsked) { send PutShelf { label: e.label } }
+      }
+    }
+  }
+  api StockApi has routes(of: Work) {
+    route POST "/built" send Stock.BuildShelf
+    route POST "/put" send Stock.PutShelf
+    route POST "/ask" send Stock.AskShelf
+  }
+  storage pg { type: postgres }
+  resource stockState { for: Stock, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Stock]
+    resources: [stockState]
+    serves: StockApi
+    port: 4000
+  }
+
+  test e2e "a generated create keeps null apart from left out" against d {
+    let out = StockApi.createShelf(label: "out")
+    expect(StockApi.getShelfById(id: out.id).slots).toBe(7)
+    let none = StockApi.createShelf(label: "none", slots: null)
+    expect(StockApi.getShelfById(id: none.id).slots).toBeNull()
+    let three = StockApi.createShelf(label: "three", slots: 3)
+    expect(StockApi.getShelfById(id: three.id).slots).toBe(3)
+  }
+
+  test e2e "so does a command with the default on its own field" against d {
+    let out = StockApi.buildShelfNow(label: "out")
+    expect(StockApi.getShelfById(id: out.id).slots).toBe(7)
+    let none = StockApi.buildShelfNow(label: "none", slots: null)
+    expect(StockApi.getShelfById(id: none.id).slots).toBeNull()
+    let three = StockApi.buildShelfNow(label: "three", slots: 3)
+    expect(StockApi.getShelfById(id: three.id).slots).toBe(3)
+  }
+
+  test e2e "so does a command whose field has no default" against d {
+    let out = StockApi.putShelfNow(label: "put out")
+    expect(StockApi.getShelfById(id: out.id).slots).toBe(7)
+    let none = StockApi.putShelfNow(label: "put none", slots: null)
+    expect(StockApi.getShelfById(id: none.id).slots).toBeNull()
+    let three = StockApi.putShelfNow(label: "put three", slots: 3)
+    expect(StockApi.getShelfById(id: three.id).slots).toBe(3)
+    expect(StockApi.putShelfNow(label: "put zero", slots: 0)).toThrow(422)
+    settle
+    // The rest of the body reads a field left out as `null`.
+    let noted = StockApi.listEntries().items
+    expect(noted.where(e => e.label == "put out").first.empty).toBe(true)
+    expect(noted.where(e => e.label == "put none").first.empty).toBe(true)
+    expect(noted.where(e => e.label == "put three").first.empty).toBe(false)
+  }
+
+  test e2e "so does a workflow that hands the field on" against d {
+    // One at a time, so that the notes the deliveries write have an order.
+    StockApi.orderShelf(label: "ordered out")
+    settle
+    StockApi.orderShelf(label: "ordered none", slots: null)
+    settle
+    StockApi.orderShelf(label: "ordered three", slots: 3)
+    settle
+    StockApi.startAsking(label: "asked out")
+    settle
+    StockApi.startAsking(label: "asked none", slots: null)
+    settle
+    StockApi.startAsking(label: "asked three", slots: 3)
+    settle
+    StockApi.startNoting(label: "noted out")
+    settle
+    StockApi.startNoting(label: "noted none", slots: null)
+    settle
+    let shelves = StockApi.listShelves(pageSize: 100).items
+    expect(shelves.where(s => s.label == "ordered out").first.slots).toBe(7)
+    expect(shelves.where(s => s.label == "ordered none").first.slots).toBeNull()
+    expect(shelves.where(s => s.label == "ordered three").first.slots).toBe(3)
+    expect(shelves.where(s => s.label == "asked out").first.slots).toBe(7)
+    expect(shelves.where(s => s.label == "asked none").first.slots).toBeNull()
+    expect(shelves.where(s => s.label == "asked three").first.slots).toBe(3)
+    expect(shelves.where(s => s.label == "noted out").first.slots).toBe(7)
+    expect(shelves.where(s => s.label == "noted none").first.slots).toBeNull()
+    let noted = StockApi.listEntries(pageSize: 100).items
+    expect(noted.where(e => e.label == "noted out seen").first.empty).toBe(true)
+    expect(noted.where(e => e.label == "noted none seen").first.empty).toBe(true)
+  }
+
+  test e2e "a send that leaves the field out takes the default" against d {
+    StockApi.askShelfNow(label: "asked")
+    settle
+    expect(StockApi.listShelves().items.where(s => s.label == "asked").first.slots).toBe(7)
+  }
+}
+
+language Domain {
+  term Shelf { plural: Shelves }
+  term Entry { plural: Entries }
+}

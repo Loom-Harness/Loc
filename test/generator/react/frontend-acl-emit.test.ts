@@ -182,8 +182,18 @@ import ts from "typescript";
 
 interface SetErrorCall {
   field: string;
-  options: { type: string; message: string };
+  options: { type: string; message: string; say?: () => string };
 }
+
+/** The calls, with what each error says when it is rendered: a server's refusal
+ *  carries its text and the function that makes it again in the active locale. */
+const said = (calls: readonly SetErrorCall[]) =>
+  calls.map(({ field, options: { say, ...rest } }) => ({
+    field,
+    options: { ...rest, says: say?.() },
+  }));
+
+const server = (message: string) => ({ type: "server", message, says: message });
 
 /** Transpile the emitted apply-server-errors.ts to JS (strip types,
  *  drop type-only imports) and return the live applyServerErrors
@@ -259,9 +269,9 @@ describe("applyServerErrors — runtime behaviour against synthetic inputs", () 
     });
 
     expect(outcome).toEqual({ kind: "fields" });
-    expect(calls).toEqual([
-      { field: "price.amount", options: { type: "server", message: "must be positive" } },
-      { field: "name", options: { type: "server", message: "too short" } },
+    expect(said(calls)).toEqual([
+      { field: "price.amount", options: server("must be positive") },
+      { field: "name", options: server("too short") },
     ]);
   });
 
@@ -287,9 +297,7 @@ describe("applyServerErrors — runtime behaviour against synthetic inputs", () 
       fieldMap: { "price.amount": "priceAmountFlat" },
     });
 
-    expect(calls).toEqual([
-      { field: "priceAmountFlat", options: { type: "server", message: "bad" } },
-    ]);
+    expect(said(calls)).toEqual([{ field: "priceAmountFlat", options: server("bad") }]);
   });
 
   it("puts a 422 with a title but no errors[] on the form (root.submit)", async () => {
@@ -307,10 +315,10 @@ describe("applyServerErrors — runtime behaviour against synthetic inputs", () 
     });
 
     expect(outcome).toEqual({ kind: "form" });
-    expect(calls).toEqual([
+    expect(said(calls)).toEqual([
       {
         field: "root.submit",
-        options: { type: "server", message: "Inventory conflict — please retry" },
+        options: server("Inventory conflict — please retry"),
       },
     ]);
   });
@@ -327,10 +335,10 @@ describe("applyServerErrors — runtime behaviour against synthetic inputs", () 
     });
 
     expect(outcome).toEqual({ kind: "form" });
-    expect(calls).toEqual([
+    expect(said(calls)).toEqual([
       {
         field: "root.submit",
-        options: { type: "server", message: "Internal Server Error" },
+        options: server("Internal Server Error"),
       },
     ]);
   });
@@ -347,10 +355,10 @@ describe("applyServerErrors — runtime behaviour against synthetic inputs", () 
     });
 
     expect(outcome).toEqual({ kind: "form" });
-    expect(calls).toEqual([
+    expect(said(calls)).toEqual([
       {
         field: "root.submit",
-        options: { type: "server", message: "Could not reach the server. Try again." },
+        options: server("Could not reach the server. Try again."),
       },
     ]);
   });

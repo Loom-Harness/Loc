@@ -13,7 +13,9 @@
 //   - with other values first repeats the OLD request.  If that succeeds, the
 //     old values are saved, and the new ones are not sent: `EarlierSave` says so
 //     and the form keeps them.  If the server refuses it, nothing was saved, and
-//     the new values go out.
+//     the new values go out.  If it fails with a 5xx again, it may do so for ever,
+//     and nobody can tell whether the first one was saved: the submit says so, and
+//     the one after it is a new write.
 //
 // A server that keeps no keys would run a repeat again, so nothing is repeated
 // there (`REPEATS_FOR_MS` is 0): the next submit says that the write may have been
@@ -84,9 +86,11 @@ const isDeclaredError = (err: ApiError): boolean => {
  *  that names no declared error (a proxy's says nothing about the server behind
  *  it), or the server's word that the first request still runs. */
 const leavesOpen = (err: unknown): boolean =>
-  !(err instanceof ApiError) ||
-  (err.status >= 500 && !isDeclaredError(err)) ||
-  isStillRunning(err);
+  !(err instanceof ApiError) || isFault(err) || isStillRunning(err);
+
+/** Something answered, and all it says is that the request failed. */
+const isFault = (err: unknown): boolean =>
+  err instanceof ApiError && err.status >= 500 && !isDeclaredError(err);
 
 /** Does the refusal of a repeat say nothing about the first request?  The key
  *  belongs to another caller (the user has signed in again, as someone else or
@@ -162,6 +166,7 @@ export function openDraft<I, O>(
       try {
         saved = await request(open);
       } catch (err) {
+        if (isFault(err)) return unknown();
         if (err instanceof EarlierSave || unanswered !== undefined) throw err;
         refused = true;
       }
