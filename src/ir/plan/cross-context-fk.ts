@@ -9,7 +9,8 @@
 // "the same database" means.  A reference the deployable cannot reach has no
 // FK, nor has one whose target has no table of its own (an event stream), nor
 // one written by a frozen target: a frozen backend takes no
-// new rendering, so its schema keeps the id-only column.
+// new rendering, so its schema keeps the id-only column.  Neither has one inside
+// a list of value objects: a list's child table keys only the row that holds it.
 //
 // The constraint is a plain FK on the target's primary key.  Ids are globally
 // unique, and admission already confines a tenant-scoped reference to the
@@ -22,7 +23,12 @@
 import { aggregateTableName, tableNameFor } from "../enrich/storage-names.js";
 import type { AggregateIR, BoundedContextIR, DeployableIR, SystemIR } from "../types/loom-ir.js";
 import { isTphBase } from "../util/inheritance.js";
-import { type ForeignReference, foreignReferences } from "./ref-scope.js";
+import {
+  type ForeignReference,
+  foreignReferences,
+  inValueList,
+  type ReferenceScope,
+} from "./ref-scope.js";
 
 /** A persisted reference that carries a foreign key into another context. */
 export type CrossContextForeignKey = ForeignReference;
@@ -31,7 +37,7 @@ export type CrossContextForeignKey = ForeignReference;
  *  foreign key when `dep` writes them. */
 export function crossContextForeignKeys(
   agg: AggregateIR,
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  ctx: ReferenceScope,
   contexts: readonly BoundedContextIR[],
   deployment: {
     sys: Pick<SystemIR, "dataSources">;
@@ -44,7 +50,12 @@ export function crossContextForeignKeys(
   return foreignReferences(agg, ctx, contexts, deployment).filter((r) => {
     const producer = contexts.find((c) => c.name === r.context);
     const target = producer?.aggregates.find((a) => a.name === r.target);
-    return r.reach === "checked" && !!target && hasOwnTable(target, producer!.aggregates);
+    return (
+      r.reach === "checked" &&
+      !inValueList(r) &&
+      !!target &&
+      hasOwnTable(target, producer!.aggregates)
+    );
   });
 }
 

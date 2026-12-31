@@ -34,7 +34,7 @@ describe("a form that names an operation its api does not route", () => {
   it.each([
     ["CreateForm", "creatCustomer", "createCustomer", ""],
     ["OperationForm", "activatCustomer", "activateCustomer", "(id: id)"],
-    ["DestroyForm", "destroyCustmer", "destroyCustomer", ""],
+    ["DestroyForm", "destroyCustmer", "destroyCustomer", "(id: id)"],
     ["WorkflowForm", "startimport", "startImport", ""],
   ])("%s { %s } names the nearest one", async (form, operation, nearest, given) => {
     expect(await errors(form, `${operation}${given}`)).toEqual(

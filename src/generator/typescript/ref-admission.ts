@@ -15,6 +15,9 @@
 // caller who cannot read what it already points at.  The stored values are read
 // inside the save, scoped to this aggregate's own rows (its root row, its pivot
 // rows, or the part rows that chain up to its id), never taken from the caller.
+// A reference inside a value object is read off the value object, and its stored
+// value off the column `storedReference` names: the row's own, or one of the child
+// table a list of value objects has.
 //
 // A reference into another context the deployable reaches on the same storage
 // (`foreignReferences`) is probed the same way, as the producer's by-id read
@@ -29,8 +32,12 @@ import { admitsByExistence } from "../../ir/plan/read-port.js";
 import {
   admittedReferences,
   type ForeignReference,
+  inValueObject,
+  type ReferenceStep,
+  referencePath,
   type ScopedReference,
-  subtypeReferences,
+  storedReference,
+  unkeyedReferences,
 } from "../../ir/plan/ref-scope.js";
 import type {
   AggregateIR,
@@ -43,11 +50,17 @@ import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { hasTenantRegistry } from "../../ir/util/tenant-stance.js";
 import { wireFixedDetail } from "../../ir/util/wire-policy.js";
+import { nestedKey } from "../../util/naming.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { jsGlobal } from "../_imports/ts.js";
 import { PG_FOREIGN_KEY_VIOLATION } from "../_persistence/pg-sqlstate.js";
 import { tsTableConst } from "../_symbols/plan.js";
-import { joinRowClassOf, partRowClassOf, rowClassOf } from "./emit/mikroorm-entities.js";
+import {
+  joinRowClassOf,
+  partRowClassOf,
+  rowClassOf,
+  valueCollectionRowClassOf,
+} from "./emit/mikroorm-entities.js";
 import { rowRef } from "./emit/mikroorm-shared.js";
 import {
   admitsMethod,
@@ -83,15 +96,15 @@ export interface ForeignProbe {
 export const REFUSE = "danglingReferenceError";
 
 /** A same-context reference the save probes.  `kindOnly`: the target is global,
- *  so only its subtype is asked, not the scope its reads carry. */
+ *  so only the row and its subtype are asked, not the scope its reads carry. */
 interface OwnProbe {
   ref: ScopedReference;
   kindOnly: boolean;
 }
 
 const ownProbes = (agg: AggregateIR, ctx: BoundedContextIR): OwnProbe[] => [
-  ...admittedReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: false })),
-  ...subtypeReferences(agg, ctx.aggregates).map((ref) => ({ ref, kindOnly: true })),
+  ...admittedReferences(agg, ctx).map((ref) => ({ ref, kindOnly: false })),
+  ...unkeyedReferences(agg, ctx).map((ref) => ({ ref, kindOnly: true })),
 ];
 
 /** True when `agg`'s save probes at least one reference. */
@@ -137,7 +150,7 @@ export function refAdmissionLines(
   const out: string[] = [];
   ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
-    const values = referencedIdsLocal(r.field, i);
+    const values = referencedIdsLocal(r, i);
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
     if (throughRepository(target)) {
@@ -151,6 +164,8 @@ export function refAdmissionLines(
     const scope = kindOnly
       ? anyScope(rows.map((row) => drizzleKindPredicate(row, ctx)))
       : drizzleRowsScope(rows, ctx, OWN_CALLER);
+    const named = `${T.inArray}(${table}.id, ${fresh})`;
+    const where = scope ? `${T.and}(${named}, ${scope})` : named;
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
@@ -158,7 +173,7 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...(kindOnly ? [] : nobodyLines(target, ctx, undefined, OWN_CALLER, "          ")),
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope}));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${where});`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -166,7 +181,7 @@ export function refAdmissionLines(
   });
   probedHere(foreign).forEach((probe, i) => {
     const { ref, target, producer } = probe;
-    const values = referencedIdsLocal(ref.field, i, true);
+    const values = referencedIdsLocal(ref, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
     if (throughRepository(target)) {
@@ -228,10 +243,7 @@ function drizzleHeldLines(
 ): string[] {
   const set = `new ${jsGlobal("Set")}`;
   const out: string[] = [];
-  const assoc =
-    r.via.length === 0 && r.collection
-      ? associationsOf(agg).find((a) => a.fieldName === r.field)
-      : undefined;
+  const assoc = refListOf(r, agg);
   if (assoc) {
     const join = `${T.schema}.${joinTableConstName(assoc)}`;
     out.push(
@@ -239,18 +251,24 @@ function drizzleHeldLines(
     );
     return out;
   }
+  const chain = partChain(r, agg, ctx);
+  const { list, prop } = storedReference(r, chain.at(-1)?.part ?? agg, ctx);
+  const refs = (table: string, where: string): string =>
+    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${table}.${prop} }).from(${table}).where(${where})).map((row) => row.ref as string));`;
+  const listed = list && `${T.schema}.${list.tableConst}`;
   if (r.via.length === 0) {
-    const own = `${T.schema}.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
-    out.push(
-      `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${own}.${r.field} }).from(${own}).where(${T.eq}(${own}.id, aggregate.id as string))).map((row) => row.ref as string));`,
-    );
+    if (listed) out.push(refs(listed, `${T.eq}(${listed}.parentId, aggregate.id as string)`));
+    else {
+      const own = `${T.schema}.${tsTableConst(tableOwnerName(agg, ctx.aggregates))}`;
+      out.push(refs(own, `${T.eq}(${own}.id, aggregate.id as string)`));
+    }
     return out;
   }
-  const chain = partChain(r, agg, ctx);
   const tableOf = (p: PartPlace): string => `${T.schema}.${tsTableConst(p.part.name)}`;
   const rowsIn = (p: PartPlace, ids: string): string => drizzlePartRows(p, tableOf(p), { ids });
   let parents = "[aggregate.id as string]";
-  chain.slice(0, -1).forEach((place, depth) => {
+  // The rows of the last part are what is asked, unless they own the list that is.
+  (listed ? chain : chain.slice(0, -1)).forEach((place, depth) => {
     const ids = `__parentIds__${depth}`;
     const table = tableOf(place);
     out.push(
@@ -259,12 +277,19 @@ function drizzleHeldLines(
     parents = ids;
   });
   const last = chain[chain.length - 1]!;
-  const leaf = tableOf(last);
   out.push(
-    `${pad}const ${held} = ${set}((await ${db}.select({ ref: ${leaf}.${r.field} }).from(${leaf}).where(${rowsIn(last, parents)})).map((row) => row.ref as string));`,
+    listed
+      ? refs(listed, `${T.inArray}(${listed}.parentId, ${parents})`)
+      : refs(tableOf(last), rowsIn(last, parents)),
   );
   return out;
 }
+
+/** The pivot table of a root's own `X id[]`. */
+const refListOf = (r: Omit<ScopedReference, "scope">, agg: EnrichedAggregateIR) =>
+  r.via.length === 0 && r.collection && !inValueObject(r)
+    ? associationsOf(agg).find((a) => a.fieldName === referencePath(r))
+    : undefined;
 
 /** The MikroORM twin of {@link drizzleHeldLines}.  The read ignores the row
  *  filters and runs on its own fork, so it sees the stored values and leaves
@@ -281,10 +306,7 @@ function mikroHeldLines(
   const read = (cls: string, where: string): string =>
     `(await ${em}.find(${cls}, ${where}, { filters: false }))`;
   const out = [`${pad}const ${em} = em.fork({ keepTransactionContext: true });`];
-  const assoc =
-    r.via.length === 0 && r.collection
-      ? associationsOf(agg as EnrichedAggregateIR).find((a) => a.fieldName === r.field)
-      : undefined;
+  const assoc = refListOf(r, agg as EnrichedAggregateIR);
   if (assoc) {
     const rows = read(
       rowRef(joinRowClassOf(assoc)),
@@ -295,22 +317,36 @@ function mikroHeldLines(
     );
     return out;
   }
+  const chain = partChain(r, agg, ctx);
+  const { list, prop } = storedReference(r, chain.at(-1)?.part ?? agg, ctx);
+  const refs = (rows: string): string =>
+    `${pad}const ${held} = ${set}(${rows}.map((row) => row.${prop} as string));`;
+  const listed = list && rowRef(valueCollectionRowClassOf(list));
   if (r.via.length === 0) {
-    const rows = read(rowRef(rowClassOf(agg.name)), "{ id: aggregate.id as string }");
-    out.push(`${pad}const ${held} = ${set}(${rows}.map((row) => row.${r.field} as string));`);
+    out.push(
+      refs(
+        listed
+          ? read(listed, "{ parentId: aggregate.id as string }")
+          : read(rowRef(rowClassOf(agg.name)), "{ id: aggregate.id as string }"),
+      ),
+    );
     return out;
   }
-  const chain = partChain(r, agg, ctx);
   const rowsIn = (p: PartPlace, ids: string): string =>
     read(rowRef(partRowClassOf(p.part.name)), mikroPartRows(p, `{ $in: ${ids} }`));
   let parents = "[aggregate.id as string]";
-  chain.slice(0, -1).forEach((place, depth) => {
+  (listed ? chain : chain.slice(0, -1)).forEach((place, depth) => {
     const ids = `__parentIds__${depth}`;
     out.push(`${pad}const ${ids} = ${rowsIn(place, parents)}.map((row) => row.id);`);
     parents = ids;
   });
-  const rows = rowsIn(chain[chain.length - 1]!, parents);
-  out.push(`${pad}const ${held} = ${set}(${rows}.map((row) => row.${r.field} as string));`);
+  out.push(
+    refs(
+      listed
+        ? read(listed, `{ parentId: { $in: ${parents} } }`)
+        : rowsIn(chain[chain.length - 1]!, parents),
+    ),
+  );
   return out;
 }
 
@@ -331,7 +367,7 @@ export function refPortLines(
     .filter((f) => f.ref.reach === "port")
     .flatMap(({ ref, target, producer }, i) => {
       const held = `__heldPort__${i}`;
-      const values = `__${ref.field.replace(/Ids?$/, "")}PortIds__${i}`;
+      const values = `__${localStem(ref)}PortIds__${i}`;
       const fresh = `__freshPort__${i}`;
       return [
         `    const ${values} = ${valuesExpr(ref)};`,
@@ -419,19 +455,30 @@ function foreignGateLines({ ref, target, producer }: ForeignProbe, pad: string):
 /** The local holding the ids a save probes, after the field that carries them
  *  (`customerId`, `customerIds` → `customerIds`).  Reserved spelling, numbered
  *  by probe: two parts may each carry a `productId`. */
-function referencedIdsLocal(field: string, probe: number, foreign = false): string {
+function referencedIdsLocal(
+  r: Pick<ScopedReference, "path">,
+  probe: number,
+  foreign = false,
+): string {
   // `__00`, `__01`: a foreign probe's number is never an own one's.
-  return `__${field.replace(/Ids?$/, "")}Ids__${foreign ? "0" : ""}${probe}`;
+  return `__${localStem(r)}Ids__${foreign ? "0" : ""}${probe}`;
 }
+
+const localStem = (r: Pick<ScopedReference, "path">): string =>
+  r.path
+    .map((s) => s.name)
+    .reduce(nestedKey)
+    .replace(/Ids?$/, "");
 
 /** The reference values the row holds, as a `string[]` with absent ones
  *  dropped. */
 function valuesExpr(r: Omit<ScopedReference, "scope">): string {
   const member = (n: string): string => escapeTargetFieldMember("ts", n);
-  if (r.via.length === 0) {
+  if (r.via.length === 0 && !inValueObject(r)) {
+    const field = `aggregate.${member(referencePath(r))}`;
     return r.collection
-      ? `(aggregate.${member(r.field)} ?? []).map((v) => v as string)`
-      : `[aggregate.${member(r.field)}].filter((v) => v != null).map((v) => v as string)`;
+      ? `(${field} ?? []).map((v) => v as string)`
+      : `[${field}].filter((v) => v != null).map((v) => v as string)`;
   }
   let expr = "[aggregate]";
   for (const step of r.via) {
@@ -440,9 +487,20 @@ function valuesExpr(r: Omit<ScopedReference, "scope">): string {
       ? `.flatMap((o) => o.${m})`
       : `.flatMap((o) => (o.${m} == null ? [] : [o.${m}]))`;
   }
-  const f = member(r.field);
-  expr += r.collection ? `.flatMap((o) => o.${f} ?? [])` : `.map((o) => o.${f})`;
-  return `${expr}.filter((v) => v != null).map((v) => v as string)`;
+  return `${expr}${idsBelow(r.path)}.filter((v) => v != null).map((v) => v as string)`;
+}
+
+/** What follows a list of records to answer the ids at `path` below each. */
+export function idsBelow(path: readonly ReferenceStep[]): string {
+  return path
+    .map((step, i) => {
+      const m = `o.${escapeTargetFieldMember("ts", step.name)}`;
+      if (step.collection) return `.flatMap((o) => ${m}${step.optional ? " ?? []" : ""})`;
+      return i === path.length - 1 || !step.optional
+        ? `.map((o) => ${m})`
+        : `.flatMap((o) => (${m} == null ? [] : [${m}]))`;
+    })
+    .join("");
 }
 
 /** The MikroORM twin of {@link refAdmissionLines}, at the head of the save
@@ -455,7 +513,7 @@ export function mikroRefAdmissionLines(
 ): string[] {
   const out: string[] = [];
   ownProbes(agg, ctx).forEach(({ ref: r, kindOnly }, i) => {
-    const values = referencedIdsLocal(r.field, i);
+    const values = referencedIdsLocal(r, i);
     const held = `__held__${i}`;
     const fresh = `__fresh__${i}`;
     const own = ctx.aggregates.find((a) => a.name === r.target)!;
@@ -480,7 +538,7 @@ export function mikroRefAdmissionLines(
   });
   probedHere(foreign).forEach((probe, i) => {
     const { ref, target } = probe;
-    const values = referencedIdsLocal(ref.field, i, true);
+    const values = referencedIdsLocal(ref, i, true);
     const held = `__held__0${i}`;
     const fresh = `__fresh__0${i}`;
     if (throughRepository(target)) {

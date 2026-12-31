@@ -430,3 +430,121 @@ system S {
     );
   });
 });
+
+describe("loom.sensitive-served-unmasked on a value computed from an internal field", () => {
+  const src = (
+    p: { access?: string; members?: string; ctx?: string; route?: string } = {},
+  ): string => `
+system S {
+  roles { hr }
+  user { id: guid  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    sensitivity { pii }
+    context C has handlers {
+      valueObject Addr { zip: string sensitive(pii)  derived short: string = zip }
+      aggregate P is optimisticallyConcurrent has crud {
+        name: string
+        ${p.access ?? "internal ssn: string? sensitive(pii)"}
+        ${p.members ?? ""}
+      }
+      ${p.ctx ?? ""}
+    }
+  }
+  api A has routes(of: D) { ${p.route ?? ""} }
+  storage pg { type: postgres }
+  resource st { for: C, kind: state, use: pg }
+  deployable d { platform: node, contexts: [C], resources: [st], serves: A, port: 3000, auth: required }
+}
+language Domain { term P { plural: Ps } term T { plural: Ts } }`;
+
+  const errorsOf = async (p: Parameters<typeof src>[0]) => {
+    const { model, errors } = await parseString(src(p));
+    if (errors.length) throw new Error(`unexpected parse errors:\n${errors.join("\n")}`);
+    return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.severity === "error" && /sensitive|mask/.test(d.code ?? ""),
+    );
+  };
+  const G = { route: 'route GET "/g" send C.G' };
+  const answer = (type: string, value: string) => ({
+    ...G,
+    ctx: `response R { v: string }
+      query G { p: P id }
+      queryHandler G(q: G): ${type} { let p = P.get(q.p)  return ${value} }`,
+  });
+
+  it.each<[string, Parameters<typeof src>[0], RegExp]>([
+    ["a derived", { members: 'derived t: string = ssn ?? "x"' }, /`derived` 'P.t' is served/],
+    ["a comparison", { members: 'derived t: bool = ssn == "x"' }, /'P.t' is served/],
+    [
+      "a derived through a function",
+      { members: 'function f(): string = ssn ?? "x"\n derived t: string = f()' },
+      /'P.t' is served/,
+    ],
+    [
+      "a derived over the inside of an internal value object",
+      { members: 'internal home: Addr = Addr { zip: "1" }\n derived t: string = home.zip' },
+      /'P.t' is served.*'Addr.zip'/,
+    ],
+    ["an answer", answer("string", 'p.ssn ?? "x"'), /'G' answers a value/],
+    ["a record in an answer", answer("R", 'R { v: p.ssn ?? "x" }'), /'G' answers a value/],
+    [
+      "a projection column",
+      { ctx: 'projection V { b: bool  from P as p  select b = p.ssn == "x" }' },
+      /projection 'V' selects a value/,
+    ],
+    [
+      "a copy in a served field",
+      { members: "note: string?\n operation cp() { note := ssn }" },
+      /to 'P.note', which a read serves/,
+    ],
+    [
+      "a fold of an event that carries it",
+      {
+        members: 'operation cp() { emit E { p: id, v: ssn ?? "x" } }',
+        ctx: `event E { p: P id  internal v: string sensitive(pii) }
+      projection T key: p { p: P id  s: string?  on(e: E) by e.p { s := e.v } }`,
+      },
+      /'E.v' to 'T.s'/,
+    ],
+  ])("refuses %s", async (_name, model, message) => {
+    const found = await errorsOf(model);
+    expect(found.map((d) => d.code)).toContain(CODE);
+    expect(found.map((d) => d.message).join("\n")).toMatch(message);
+  });
+
+  it.each<[string, Parameters<typeof src>[0]]>([
+    ["a function no read serves", { members: 'function f(): string = ssn ?? "x"' }],
+    [
+      "a copy in a field that is not served",
+      { members: "internal n: string?\n operation cp() { n := ssn }" },
+    ],
+    [
+      "a copy in a masked field",
+      { members: "n: string? mask unless currentUser.role == hr\n operation cp() { n := ssn }" },
+    ],
+    [
+      "an event nobody is shown",
+      { members: 'operation cp() { emit E { v: ssn ?? "x" } }', ctx: "event E { v: string }" },
+    ],
+    [
+      "a filter",
+      { ctx: 'projection V { n: string  from P as p  where p.ssn == "x"  select n = p.name }' },
+    ],
+    ["the row itself", answer("P", "p")],
+    ["a value written `exposed(…)`", { members: 'derived t: string = exposed(ssn ?? "x")' }],
+    [
+      "a derived of a masked field, which follows the mask",
+      {
+        access: "ssn: string? sensitive(pii) mask unless currentUser.role == hr",
+        members: 'derived t: string = ssn ?? "x"',
+      },
+    ],
+    [
+      "a derived of an untagged internal field",
+      { access: "internal ssn: string?", members: 'derived t: string = ssn ?? "x"' },
+    ],
+  ])("accepts %s", async (_name, model) => {
+    expect((await errorsOf(model)).map((d) => d.message)).toEqual([]);
+  });
+});

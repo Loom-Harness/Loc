@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { crossContextForeignKeys } from "../../../src/ir/plan/cross-context-fk.js";
+import { referencePath } from "../../../src/ir/plan/ref-scope.js";
 import { generateSystemFiles } from "../../_helpers/generate.js";
 import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
 import { withPlurals } from "../../_helpers/plurals.js";
@@ -46,7 +47,7 @@ describe("cross-context foreign keys", () => {
   it("every reference to a context in the writer's database carries one", async () => {
     const { sys, ctxs, ordering, order, dep } = await setup();
     const fks = crossContextForeignKeys(order, ordering, ctxs, { sys, dep, frozen: false });
-    expect(fks.map((r) => [r.part ?? "", r.field, r.context, r.collection])).toEqual([
+    expect(fks.map((r) => [r.part ?? "", referencePath(r), r.context, r.collection])).toEqual([
       ["", "product", "Catalog", false],
       ["", "spare", "Catalog", false],
       ["", "picks", "Catalog", true],

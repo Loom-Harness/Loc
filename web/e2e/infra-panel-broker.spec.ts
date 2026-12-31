@@ -9,7 +9,7 @@
 
 import { expect, type Page, test } from "./_test";
 import { openInfraTab } from "./_infra-panel";
-import { browserCanReachNetwork, recordAndGenerate, startFromExample, waitForBundle } from "./_helpers";
+import { browserCanReachNetwork, deadLetterQueue, recordAndGenerate, startFromExample, waitForBundle } from "./_helpers";
 
 interface Dispatched {
   ok: boolean;
@@ -104,18 +104,28 @@ test("infra panel — Broker tab shows and manages the emulated brokers", async 
   await test.step("dead letters are listed and re-driven onto their address", async () => {
     await launch(page, "POISON");
     const tab = page.getByTestId("infra-broker");
-    const dlq = tab.locator('[data-testid="infra-broker-queue"][data-name="broker_channels.dlq.broker_channels.Catalog.Listings"]');
-    await expect(dlq.getByTestId("infra-broker-queue-counts")).toContainText("2 ready", { timeout: 30_000 });
+    const dlqOf = (deployable: string) =>
+      tab.locator(
+        `[data-testid="infra-broker-queue"][data-name="${deadLetterQueue(deployable, "broker_channels.Catalog.Listings")}"]`,
+      );
+    const journal = (kind: string) => tab.locator(`[data-testid="infra-broker-journal"][data-kind="${kind}"]`);
+    // Each backend parks its own copy.
+    const dlq = dlqOf("admin");
+    for (const parked of [dlq, dlqOf("storefront")]) {
+      await expect(parked.getByTestId("infra-broker-queue-counts")).toContainText("1 ready", { timeout: 30_000 });
+    }
+    await expect(journal("dead-lettered")).toHaveCount(2);
     await dlq.getByTestId("infra-broker-queue-toggle").click();
-    await expect(dlq.getByTestId("infra-broker-message")).toHaveCount(2);
+    await expect(dlq.getByTestId("infra-broker-message")).toHaveCount(1);
     await expect(dlq.getByTestId("infra-broker-message").first()).toContainText('"sku":"POISON"');
     await dlq.getByTestId("infra-broker-redrive").click();
-    await expect(tab.locator('[data-testid="infra-broker-journal"][data-kind="redriven"]')).toHaveCount(2);
-    // A re-drive republishes to the address's exchange, so both groups' queues
-    // receive each of the two messages again; still poison, each copy is
-    // retried and parked once more: four dead letters.
-    await expect(tab.locator('[data-testid="infra-broker-journal"][data-kind="retried"]').first()).toBeVisible();
-    await expect(dlq.getByTestId("infra-broker-queue-counts")).toContainText("4 ready", { timeout: 30_000 });
+    await expect(journal("redriven")).toHaveCount(1);
+    // A re-drive goes back to the queue of the backend that parked it, and to no other.
+    // Still poison, it is retried and parked once more.
+    await expect(journal("dead-lettered")).toHaveCount(3, { timeout: 30_000 });
+    for (const parked of [dlq, dlqOf("storefront")]) {
+      await expect(parked.getByTestId("infra-broker-queue-counts")).toContainText("1 ready");
+    }
   });
 
   await test.step("a seek replays a kafka group from the start", async () => {

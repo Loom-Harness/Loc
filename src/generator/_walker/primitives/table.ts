@@ -39,6 +39,7 @@ import type { ClientPagingResult, ClientPagingSpec, PagerChrome, StateRef } from
 import type { WalkContext } from "../walker-core.js";
 import {
   emitExpr,
+  emitRows,
   emitStmt,
   extendLambdaParams,
   handlerLocal,
@@ -100,7 +101,7 @@ export function emitTable(
   const rowsArg = namedArgValue(call, "rows");
   const view = viewOverDirectRead(call, rowsArg, ctx);
   if (view) return emitQueryView(view, ctx, depth);
-  let rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
+  let rowsExpr = rowsArg ? emitRows(rowsArg, ctx) : "[]";
   // The bound rows expression before any sort/slice wrapping.  Sort and slice
   // both preserve nothing about it except count (sort reorders, slice narrows),
   // so the pager reads the pre-slice total off this base expression.

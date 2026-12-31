@@ -480,7 +480,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           }
           break;
         }
-        const record = absentRecordMember(recvType, ms.member);
+        const record = absentRecordMember(recvType, ms.member, inFrontendDecl(ms));
         if (record) {
           accept("error", diagMessage("loom.unknown-member", { member: ms.member, record }), {
             node: ms,

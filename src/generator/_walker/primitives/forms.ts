@@ -241,7 +241,7 @@ const aggregateRecord = (name: string, agg: WalkerAggregate): FormRecord => ({
  *  confirmation form for the aggregate's CANONICAL destroy
  *  (loom-forms.md).  Confirmation-only v1 (the canonical destroy takes
  *  no params): a destructive button that `window.confirm()`s, then
- *  dispatches `useDelete<Agg>` with the route id and navigates —
+ *  dispatches `useDelete<Agg>` with the record's id and navigates —
  *  default: the aggregate's list route; override via `then:
  *  navigate(<Page>)`.  Named destroys (`for: <inst>.<name>`) are a
  *  follow-up. */
@@ -287,12 +287,15 @@ export function emitDestroyForm(
     // `ActionMutationState.idExpr`) — the id is passed to `mutateAsync`.
     ctx.actionMutations.push({ localVar, hookName, aggCamel: lowerFirst(agg.name) });
   }
-  // The confirm handler reads the route `id` — mark it used AND flag the route
-  // id so the shell both imports `useParams` and types the `<{ id: string }>`
-  // destructure (same param the detail pages bind). Marking it used without
-  // `usesRouteId` emitted `const { id } = useParams()` with no import / no type.
-  ctx.usedParams.add("id");
-  ctx.usesRouteId = true;
+  // The record the call names (`DestroyForm { SalesApi.destroyOrder(id: o.id) }`);
+  // the `of:` shape of the frozen frameworks names none and deletes the one at
+  // the route's `id`.
+  const operand = positionalArgs(call)[0];
+  const given =
+    operand?.kind === "call" && operand.callKind === "page-api-op"
+      ? operand.args.find((_, i) => operand.argNames?.[i] === "id")
+      : undefined;
+  const idExpr = given ? givenIdExpr(given, ctx) : routeIdExpr(ctx);
   // After a successful delete the record is gone, so the default `then:`
   // navigates to the aggregate's list route (loom-forms.md §submission).
   const thenArg = namedArgValue(call, "then");
@@ -313,8 +316,8 @@ export function emitDestroyForm(
   // A refused delete leaves the page as it was and shows the refusal in a toast.
   const drafts = isReferencePair(ctx);
   const onClick = drafts
-    ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, 'id ?? ""', "undefined", thenJs)}; }`
-    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(id ?? "").then(() => { ${thenJs}; }, ${refusalToast(ctx)}); }`;
+    ? `() => { if (window.confirm(${confirmMsg})) ${clickedWrite(localVar, idExpr, "undefined", thenJs)}; }`
+    : `() => { if (window.confirm(${confirmMsg})) void ${localVar}.mutateAsync(${idExpr}).then(() => { ${thenJs}; }, ${refusalToast(ctx)}); }`;
   const testidNamespace = stringNamed(call, "testid") ?? `${routeSegmentFor(agg.name)}-destroy`;
   ctx.collectedTestids.add(testidNamespace);
   // A caller the destroy's `requires` refuses does not see the button, as with
@@ -1584,13 +1587,16 @@ function emitFormOfOperation(
       `Form(${instanceName}.${opName}): no public operation '${opName}' on ${agg.name}`,
     );
   }
-  // The mutation hook is declared at function-top.  When the instance
-  // is a function-top param (a component prop), target `<instance>.id`;
-  // when it's a render-lambda binding (a Detail page's `data`, not in
-  // scope at function-top), fall back to the route `id`.
+  // The form writes to the record it names, whichever id that was read by.  A
+  // render-lambda binding (a `QueryView`'s `data`) is the query's answer, absent
+  // until it arrives, where the hooks at function top read it.  The frozen
+  // frameworks bind the mutation itself there, to the route's `id`.
+  const instance = emitExpr(receiver, ctx);
   const idExpr = ctx.paramNames.has(instanceName)
-    ? `${emitExpr(receiver, ctx)}.id`
-    : routeIdExpr(ctx);
+    ? `${instance}.id`
+    : isReferencePair(ctx)
+      ? `${instance}?.id ?? ""`
+      : routeIdExpr(ctx);
   return pushOperationForm(call, ctx, {
     agg,
     op,

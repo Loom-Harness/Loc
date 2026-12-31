@@ -228,6 +228,50 @@ language Domain { term Order { plural: Orders } }
     ]);
   });
 
+  it("refuses a destroy that names no record, and takes one that does", async () => {
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder } }")).toEqual([
+      "loom.api-call-argument",
+    ]);
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder(id: id) } }")).toEqual([]);
+  });
+
+  it.each([
+    [
+      "names the form that was written",
+      "OperationForm { SalesApi.destroyOrder }",
+      /`OperationForm \{ SalesApi\.destroyOrder\(id: id\) \}` for the record at the page's `:id`/,
+    ],
+    [
+      "says once that an id has no name",
+      "DestroyForm { SalesApi.destroyOrder(id) }",
+      /with a positional argument/,
+    ],
+  ])("%s", async (_, body, text) => {
+    const found = validateLoomModel(await lowered(form(`Stack { ${body} }`)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatch(text);
+  });
+
+  it("tells a component to take the id as a parameter", async () => {
+    const component = (params: string, id: string) =>
+      form(
+        "QueryView { of: SalesApi.getOrderById(id: id), single: true, data: o => Text { o.status } }",
+      ).replace(
+        "    page Board",
+        `    component Tools(${params}) { body: DestroyForm { SalesApi.destroyOrder${id} } }\n    page Board`,
+      );
+    const errors = async (src: string) =>
+      validateLoomModel(await lowered(src))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    const found = await errors(component("note: string", ""));
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain("an `id: Order id` the component takes as a parameter");
+    expect(await errors(component("id: Order id", "(id: id)"))).toEqual([]);
+  });
+
   it("refuses the page's id on a page whose route has none", async () => {
     const src = form("Stack { OperationForm { SalesApi.shipOrder(id: id) } }")
       .replace("page Board(id: Order id)", "page Board")

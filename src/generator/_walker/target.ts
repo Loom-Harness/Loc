@@ -1394,6 +1394,11 @@ export interface WalkerTarget {
    *  which a masked field sends as `null`. */
   renderOptionalHop?(spec: { receiver: string; member: string; memberOptional: boolean }): string;
 
+  /** OPTIONAL — `list`, which the record may answer without (a masked one), as a
+   *  list that is always there: empty when absent.  A target without it reads the
+   *  list as it is. */
+  renderMaybeAbsentList?(list: string): string;
+
   /** OPTIONAL — the two tests a three-way display of an optional `bool` needs:
    *  is it absent, and is it present and true.  The default is JavaScript's
    *  `== null` / `=== true`. */

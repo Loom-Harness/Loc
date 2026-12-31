@@ -234,6 +234,9 @@ function mikroColumn(c: StoredColumn, ctx: EnrichedBoundedContextIR): MikroColum
       }
       if (element.kind === "primitive") {
         const { mikro, ts, columnType } = primTypes(element);
+        // A `File` or `json` element is a document: `ArrayType` writes text elements.
+        if (mikro === "json")
+          return { ...base, mikroType: mikro, tsType: `${ts}[]`, jsonArray: true };
         return {
           ...base,
           mikroType: mikro,

@@ -1,0 +1,3 @@
+{
+  "test/behavioral/form-write-ui.ddd :: ir-differs": {"n": 1, "why": "a form over an operation of a record (`p.update`), which answers nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

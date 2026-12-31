@@ -64,6 +64,7 @@ import { declaredReadObservers, readObserverAppendTargets } from "../../plan/rea
 import {
   type ForeignReference,
   foreignReferences,
+  referencePath,
   writtenReferences,
 } from "../../plan/ref-scope.js";
 import { sentBody } from "../../plan/route-handler.js";
@@ -318,7 +319,7 @@ export function refusedReferences(
   return writtenReferences(s, agg, reach.gatedReferences(agg, saver))
     .filter((r) => r.gate !== undefined && refuses(r.gate))
     .map((r) => ({
-      field: `${agg.name}.${r.field}`,
+      field: `${agg.name}.${referencePath(r)}`,
       target: `${r.context}.${r.target}`,
       gate: readGateSource(reach.contextOf(r.context), r.target) ?? `read ${r.target}`,
     }));
