@@ -13,7 +13,7 @@ system Clinic {
       aggregate Visit is optimisticallyConcurrent, has crud {
         patient: Patient id
         doctor: Patient id
-        internal notes: string sensitive(phi)
+        internal notes: string sensitive(phi) = ""
         observe onRead { emit RowServed { shape: served.shape } }
         observe onDisclose(phi) { emit NoteDisclosed { about: served.id } }
       }

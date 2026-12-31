@@ -46,7 +46,7 @@ provenanced by appending the keyword at the end just works:
 ```ddd
 total: int sensitive(pii) provenanced   // ✓
 total: int provenanced sensitive(pii)   // ✓ — same meaning, either order
-protected total: int provenanced          // ✓
+protected total: int provenanced = 0      // ✓
 ```
 
 `= default` and `check ...` still must come **after** all three flags

@@ -1,7 +1,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { forCreateInput, isConstructible } from "../../enrich/wire-projection.js";
 import { createBodyEffect } from "../../plan/create-body.js";
-import type { BoundedContextIR, EnrichedAggregateIR, FieldIR } from "../../types/loom-ir.js";
+import type { BoundedContextIR, EnrichedAggregateIR } from "../../types/loom-ir.js";
 import { serverInitSeed } from "../../util/server-init-seed.js";
 import { stampedFields } from "../../util/stamped-fields.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -32,16 +32,13 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // | elixir  | never casts it — `nil` against `null: false`, the insert raises |
 // | python  | `None` into a `NOT NULL` column |
 //
-// Seeding a value in the emitters would make the model compile while leaving
-// the VALUE fabricated — a silently-wrong `0` is worse than a refusal.  The
-// honest outcome is to say the aggregate is unconstructible and name the three
-// ways to make it constructible (`= <default>`, the `create` body, or `T?`).
+// A value seeded by the emitters compiles, but the VALUE is fabricated, and a
+// silently-wrong `0` or "now" is worse than a refusal.  So the rule is the same
+// for every type, a counter and a flag included: the model says the first value, in one of the three ways that make it constructible
+// (`= <default>`, the `create` body, or `T?`).
 //
-// What is deliberately NOT flagged — each has a language-defined value for an
-// absent field, so "unwritten" is well-defined rather than missing:
+// What is deliberately NOT flagged:
 //
-//   * `bool`        — absent is `false` (`createOmissionValue`'s own rule, the
-//                     one the create-input required-set already applies).
 //   * a COLLECTION  — absent is the empty collection.  `protected party:
 //                     Pokemon id[]` built up by later operations is ordinary
 //                     modelling, and every backend already lands `[]` there.
@@ -54,26 +51,10 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //
 // The capability prelude is the false-positive hazard this check is shaped
 // around: `timestamped` / `attributed` (createdAt/updatedAt/createdBy/updatedBy), `tenantOwned`
-// (tenantId), `versioned` (version) and `softDeletable` (deletedAt) all
-// put `stamped` or `protected` fields on an aggregate — and all of them either STAMP the field
-// or declare it optional, which is exactly what the two exemptions below read.
+// (tenantId), `versioned` (version) and `softDeletable` (isDeleted, deletedAt) all
+// put server-owned fields on an aggregate — and each of them STAMPS the field, gives it a
+// default or declares it optional, which is exactly what the exemptions below read.
 // ---------------------------------------------------------------------------
-
-/** Whether an absent value for this field is language-DEFINED rather than
- *  missing.  Delegates to the ONE table every backend's create factory seeds
- *  from (`src/ir/util/server-init-seed.ts`) — the gate and the emission cannot
- *  disagree about which types have a value, which is the whole point of
- *  keeping the table at the IR layer rather than in one emitter.
- *
- *  It is deliberately NOT `bool`-and-collections only.  Refusing every other
- *  type would reject `protected placedAt: datetime`,
- *  `protected loginCount: int` (a counter) and `internal adminNotes: string` —
- *  all three of which node and python already construct correctly today. The
- *  shape that genuinely cannot be created is the one with NO seed: `money`
- *  emits `null` into a non-nullable `Decimal` on every backend. */
-function hasLanguageDefinedAbsence(f: FieldIR): boolean {
-  return serverInitSeed(f.type) !== null;
-}
 
 /** Fields that are server-owned but that nothing writes — see the module
  *  header.  One diagnostic per offending field. */
@@ -115,7 +96,7 @@ export function validateServerInitialisedFields(
         continue;
       }
       if (!body.unassigned.has(f.name)) continue;
-      if (hasLanguageDefinedAbsence(f)) continue;
+      if (serverInitSeed(f.type) === "empty-collection") continue;
       diags.push({
         severity: "error",
         code: "loom.unconstructible-server-field",

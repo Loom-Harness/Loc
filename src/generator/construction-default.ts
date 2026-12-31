@@ -65,16 +65,15 @@ export function constructionSeededFields<T extends WithAccess & FieldWithDefault
 }
 
 /**
- * Fields the `create` factory seeds with their LANGUAGE-DEFINED absent value
+ * Fields the `create` factory names with a placeholder
  * (`src/ir/util/server-init-seed.ts`): outside the create input, not optional,
- * and carrying no construction-seedable default — `protected openedAt: datetime`
- * is created at now, `protected hits: int` at 0, `protected labels: string[]` at
- * `[]`.
+ * and carrying no construction-seedable default.  `protected labels: string[]`
+ * starts at `[]`; `protected hits: int` holds 0 only until the `create` body
+ * assigns it, since `loom.unconstructible-server-field` refuses a field nothing
+ * writes.
  *
- * The seed table decides WHICH types have a value; this decides WHICH fields
- * take one; each backend only spells the seed in its own language.  A field the
- * table has no seed for is not returned — `loom.unconstructible-server-field`
- * has already refused it.
+ * The seed table decides WHICH types have a placeholder; this decides WHICH
+ * fields take one; each backend only spells it in its own language.
  */
 export function serverSeededFields<
   T extends WithAccess & FieldWithDefault & { optional: boolean; type: TypeIR },

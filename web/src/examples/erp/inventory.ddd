@@ -50,7 +50,7 @@ subdomain Inventory {
       warehouseId: Warehouse id
       onHand: Quantity
       reorderPoint: decimal = 0
-      protected lastCountedAt: datetime
+      protected lastCountedAt: datetime?
 
       derived belowReorder: bool = onHand.value <= reorderPoint
       derived display: string = onHand.label

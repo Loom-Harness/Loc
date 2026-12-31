@@ -39,7 +39,7 @@ system Helpdesk {
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
-        internal ssn: string sensitive(pii)
+        internal ssn: string? sensitive(pii)
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -1350,7 +1350,7 @@ subdomain Support {
   context Desk has handlers {
     aggregate Ticket is optimisticallyConcurrent {
       subject: string
-      internal ssn: string sensitive(pii)
+      internal ssn: string? sensitive(pii)
     }
   }
 }

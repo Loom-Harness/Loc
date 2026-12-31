@@ -491,20 +491,17 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
  *  interfaces).  Mirrors the route's `z.discriminatedUnion` field-for-field
  *  (both derive from `unionMembers`): a record variant flattens its wire fields
  *  beside `type`, a scalar wraps a `value`, `none` is the bare unit. */
-/** Type-correct seed value for a non-optional, non-input field the create
+/** Type-correct placeholder for a non-optional, non-input field the create
  *  factory must name in its all-fields state literal but the server owns
  *  (`protected`/`stamped`/`token`/`internal`).
  *
- *  WHICH types have a seed is not this emitter's call — it is
- *  `src/ir/util/server-init-seed.ts`, the same table
- *  `loom.unconstructible-server-field` refuses from.  This function only
- *  SPELLS the answer in TypeScript.  Keeping the two in one place is what
- *  stops the gate refusing a shape the emitter could seed, or the emitter
- *  fabricating one the gate believes has no value.
+ *  WHICH types have one is not this emitter's call: it is
+ *  `src/ir/util/server-init-seed.ts`, and this function only SPELLS the answer
+ *  in TypeScript.  `loom.unconstructible-server-field` refuses a field that
+ *  nothing writes, so the value a row is saved with is the model's, or the
+ *  empty collection.
  *
- *  `null` here is reached only for a type the table has no seed for, which
- *  the gate has already refused — it is the unreachable-by-valid-input arm,
- *  kept because the emitter must still return a string. */
+ *  `null` stands for a type the table has no placeholder for. */
 function serverInitSeedExpr(t: TypeIR): string {
   switch (serverInitSeed(t)) {
     case "now":

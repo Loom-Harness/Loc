@@ -945,11 +945,11 @@ context Orders {
   aggregate Order is optimisticallyConcurrent has crud {
     reference: string                  // editable (default)
     immutable slug: string             // set once at creation
-    protected reviews: int             // an operation changes it; clients only read
+    protected reviews: int = 0         // an operation changes it; clients only read
     stamped createdAt: datetime        // the stamp below sets it; clients only read
     token revision: int                // server-owned; on reads only
     secret couponCode: string          // accepted on write; never sent back
-    internal internalScore: int        // hidden from clients
+    internal internalScore: int = 0    // hidden from clients
     status: Status = Open
     stamp onCreate { createdAt := now() }
     operation review() { reviews += 1 }
@@ -1045,50 +1045,48 @@ class OrderResponse(BaseModel):
 
 ### A server-owned field must have a value
 
-`protected` / `internal` / `token` take a field off the create input, so something on the server has to write it. (A `stamped` field has its rule.) A non-optional server-owned field is constructible when its type has a language-defined **seed**, or when the model supplies a value:
+`protected` / `internal` take a field off the create input, so the model has to say its first value. (A `stamped` field has its rule, and a `token` is the server's own counter.) There are three ways:
 
-| Type | Seed |
+| Write | A new row holds |
 |---|---|
-| `datetime` | now (UTC) |
-| `int` / `long` / `decimal` | `0` |
-| `bool` | `false` |
-| `string` | `""` |
-| `T[]` | `[]` |
+| a default: `protected hits: int = 0` | the default |
+| the body of the `create`: `create(title: string) { hits := 0 }` | the assigned value |
+| an optional type: `protected closedAt: datetime?` | `null` |
 
-The other two sources are a `= <default>` (materialised at construction) and the body of the `create`; an `internal` field may also take a `stamp onCreate`. A `T?` field is simply `null`. The table is `src/ir/util/server-init-seed.ts`, which every backend reads.
+An `internal` field may also take a `stamp onCreate`. A list needs none of these: it starts empty.
 
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   title: string
-  protected openedAt: datetime       // no default: created at now
-  protected hits: int                // created at 0
+  protected openedAt: datetime = now()
+  protected hits: int = 0
+  protected labels: string[]         // a list starts empty
   create(title: string) { }
 }
 ```
 
 ```java
 // Java — Ticket.create(...)
-e.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-e.hits = 0;
+ticket.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+ticket.hits = 0;
 ```
 
-Every other type has no honest seed — `money` has no currency, an enum has no privileged member, a value object or `X id` has no value to invent, and a `guid` has no "absent" (`""` is not a uuid and the nil uuid is a real value). Such a field is refused as `loom.unconstructible-server-field`:
+A field with no first value is refused as `loom.unconstructible-server-field`, whatever its type:
 
 ```ddd
 context Billing {
   aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
-    protected total: money    // refused — no client param, no default, no stamp
+    protected total: money    // refused — nothing says its first value
   }
 }
 ```
 
 ```
 loom.unconstructible-server-field: aggregate 'Invoice' cannot be created: field 'total' is 'protected',
-so it is not on the create input, but nothing writes it. Every create would leave it unset (a null
-into a NOT NULL column). Give it a default ('protected total: … = <expr>'), set it in the body of the
-'create' ('total := …'), or make it optional ('protected total: …?'). If a rule sets it, declare it
-'stamped' with its 'stamp onCreate'.
+so it is not on the create input, and nothing in the model says its first value. Give it a default
+('protected total: … = <expr>'), set it in the body of the 'create' ('total := …'), or make it optional
+('protected total: …?'). If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.
 ```
 
 ## `unique (…)` — the set-level invariant
