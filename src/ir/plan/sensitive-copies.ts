@@ -10,8 +10,9 @@
 // function, an operation, and the fields of a command into the body that handles
 // it.  Only what the written value was computed from counts, a comparison and a
 // choice between two values included: not the `if` around the write, nor the key a
-// row was found by, which a hidden value would carry too.  A value object's tagged field keeps the tag
-// wherever the value object goes.  What leaves the model (a resource, a port,
+// row was found by, which a hidden value would carry too.  How many parts a test of one
+// picks is computed from it.  A value object's tagged field keeps the tag wherever the
+// value object goes.  What leaves the model (a resource, a port,
 // another system's api) is stored in no field and is not judged here, and
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
 

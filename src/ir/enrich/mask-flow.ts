@@ -386,6 +386,9 @@ interface Flow {
   /** What is hidden inside it that is not seen where it is answered or stored as it is,
    *  but is by whatever compares or prints it: the fields of a value object. */
   inside?: Label;
+  /** What decided which rows of a list it holds, where that is not counted in `own`
+   *  (`valuesOnly`): a field of one says nothing of it, how many there are does. */
+  picked?: Label;
   /** The new row it is, or was read out of. */
   row?: NewRow;
   fields?: ReadonlyMap<string, Flow>;
@@ -415,8 +418,11 @@ const insideOf = (v: Flow): Label =>
   union(v.inside ?? NONE, ...[...(v.fields?.values() ?? [])].map(insideOf));
 
 /** Everything a computation on the value itself reads: what it carries and what is hidden
- *  inside it. */
-const readWhole = (v: Flow): Label => union(whole(v), insideOf(v));
+ *  inside it, and which rows it holds. */
+const readWhole = (v: Flow): Label => union(whole(v), insideOf(v), v.picked ?? NONE);
+
+/** What a test for null reads: whether there is such a value. */
+const present = (v: Flow): Label => union(whole(v), v.picked ?? NONE);
 
 /** `v` with what is hidden inside `from` hidden inside it too. */
 function withInside(v: Flow, ...from: readonly Flow[]): Flow {
@@ -446,9 +452,11 @@ function either(a: Flow, b: Flow): Flow {
   if (a === b) return a;
   if (a === CLEAN || b === CLEAN) return { ...(a === CLEAN ? b : a), row: undefined };
   const inside = union(a.inside ?? NONE, b.inside ?? NONE);
+  const picked = union(a.picked ?? NONE, b.picked ?? NONE);
   const v: Flow = {
     own: union(a.own, b.own),
     ...(inside.size > 0 ? { inside } : {}),
+    ...(picked.size > 0 ? { picked } : {}),
     ...(a.row && a.row === b.row ? { row: a.row } : {}),
     ...(a.rows && a.rows === b.rows ? { rows: a.rows } : {}),
   };
@@ -586,7 +594,7 @@ function withLocal(f: Frame, name: string, v: Flow): Frame {
 const inBranch = (f: Frame, selects: Label): Frame =>
   selects.size > 0 && !f.scope.valuesOnly ? { ...f, decidedBy: union(f.decidedBy, selects) } : f;
 
-/** What a row found by `key` carries of it. */
+/** What the row a read found by `key` carries of it. */
 const foundBy = (f: Frame, key: Flow): Flow => (f.scope.valuesOnly ? CLEAN : key);
 
 /** `f` for the branches of a statement, and what decided that one of them ended the
@@ -1284,7 +1292,14 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       // An operator written without parentheses (`xs.distinct`).
       const looks =
         e.receiverType.kind === "array" && !LEAVES_ROWS.has(e.member) ? insideOf(receiver) : NONE;
-      const own = union(whole(read), whole(receiver), looks, f.callerSent && sent ? SENT : NONE);
+      // A field of a record the body knows field by field that was given nothing holds
+      // nothing; a derived one reads the others.
+      const names = f.scope.derivedOf;
+      const ungiven = f.scope.valuesOnly && receiver.fields && names && !names(owner, e.member);
+      const of = ungiven ? receiver.own : whole(receiver);
+      // `xs.count`: how many were picked.
+      const rowsOf = e.receiverType.kind === "array" ? (receiver.picked ?? NONE) : NONE;
+      const own = union(whole(read), of, looks, rowsOf, f.callerSent && sent ? SENT : NONE);
       // Only a part, or a list of them, holds parts of its own.
       const holds = e.memberType.kind === "array" || entityNameOf(e.memberType) !== undefined;
       const v: Flow = {
@@ -1304,21 +1319,28 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         // An item goes into the list as it is; what else is given is compared or counted.
         const picks = answersElements(e.member) || e.member === PART_GET;
         const given = mixed(args);
+        // What picks the elements is told by how many there are, not by a field of one.
+        const picked = f.scope.valuesOnly
+          ? union(receiver.picked ?? NONE, picks ? given.own : NONE)
+          : NONE;
         const by =
           e.member === LIST_PLUS_ITEM
             ? union(...args.map(whole))
-            : (picks ? foundBy(f, given) : given).own;
+            : picks && f.scope.valuesOnly
+              ? NONE
+              : given.own;
+        const kept = picked.size > 0 ? { picked } : {};
         // The first of no rows is no value: the call is refused.
         if (collectionOp(e.member)?.partial) refusal(f, receiver.own);
         // Nor is there a part to go on with where none has the id.
         if (e.member === PART_GET) found(f, given.own);
         if ((e.member === "map" || e.member === COPY_WITH) && args[0])
-          return plus(args[0], receiver.own);
+          return { ...plus(args[0], receiver.own), ...kept };
         const looks = LEAVES_ROWS.has(e.member) ? NONE : insideOf(receiver);
         const added = e.member === LIST_PLUS_ITEM ? args : [];
         const answer = answersElements(e.member)
-          ? withInside(plus(receiver, union(by, looks)), ...added)
-          : { own: union(whole(receiver), by, looks) };
+          ? { ...withInside(plus(receiver, union(by, looks)), ...added), ...kept }
+          : { own: union(whole(receiver), by, looks, picked) };
         // A sum or a count holds none of the parts it was computed from.
         return holdsRecord(e.resultType) ? withBuilt(answer, receiver, ...args) : answer;
       }
@@ -1504,7 +1526,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
     case "new":
       return { own: NONE, built: build(f, e.partName, e.fields) };
     case "binary": {
-      const taken = isNull(e.left) || isNull(e.right) ? whole : readWhole;
+      const taken = isNull(e.left) || isNull(e.right) ? present : readWhole;
       const left = taken(flowOf(e.left, f));
       const lazy = e.op === "&&" || e.op === "||";
       const reached = e.op === "&&" ? holding(f, e.left) : f;

@@ -75,6 +75,25 @@ const store = (value: string, type = "string?", more = ""): Model => ({
 const PEEK = "domainService Peek { operation take(x: P): string? { return x.ssn } }";
 const POST = { route: 'route POST "/g" send C.G' };
 
+/** An operation that stores `value`, asked of the parts `lines` and the list `codes`. */
+const ofLines = (value: string, type = "int"): Model => ({
+  members: `contains lines: Line[]
+        entity Line { t: string  k: int  internal s: string? sensitive(pii) }
+        codes: string[]
+        internal n: ${type}?
+        operation cp() { n := ${value} }`,
+});
+const PICKED = 'lines.where(l => l.s == "a")';
+
+/** A command the workflow of an event sends on, whose handler stores `value` of it. */
+const relayed = (fields: string, value: string, given: string): Model => ({
+  members: 'operation cp() { emit E { p: id, v: ssn ?? "", u: name } }',
+  ctx: `event E { p: P id  u: string  internal v: string sensitive(pii) }
+      workflow W { p: P id  create(e: E) by e.p { send Far.Put { ${given} } } }`,
+  other: `published command Put { ${fields} }
+      commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
+});
+
 describe(CODE, () => {
   it.each<[string, Model, string]>([
     ["an assignment", store("ssn"), "Write `internal n: string? sensitive(pii)`"],
@@ -209,6 +228,26 @@ describe(CODE, () => {
       "'Copy.label'",
     ],
     [
+      "a command's field beside a clean one",
+      relayed("v: string  u: string", "c.v", "v: e.v, u: e.u"),
+      "'Copy.label'",
+    ],
+    ["how many parts a test of one picks", ofLines(`${PICKED}.count`), "'P.n'"],
+    ["whether it picks any", ofLines(`${PICKED}.count > 0`, "bool"), "'P.n'"],
+    ["whether there is a first", ofLines(`${PICKED}.firstOrNull() != null`, "bool"), "'P.n'"],
+    ["a sum over them", ofLines(`${PICKED}.sum(l => 1)`), "'P.n'"],
+    ["how many are left after another step", ofLines(`${PICKED}.take(3).count`), "'P.n'"],
+    ["how many are left once mapped", ofLines(`${PICKED}.map(l => l.k).count`), "'P.n'"],
+    ["how many items equal it", ofLines("codes.where(c => c == ssn).count"), "'P.n'"],
+    [
+      "a projection column that counts them",
+      {
+        members: "contains lines: Line[]\n entity Line { internal s: string? sensitive(pii) }",
+        ctx: `projection V { n: int  from P as p  select n = p.${PICKED}.count }`,
+      },
+      "'V.n'",
+    ],
+    [
       "a migration",
       { members: "internal n: string?", after: 'migration "m" { C.P.n := ssn }' },
       "'migration/m' stores",
@@ -244,6 +283,15 @@ describe(CODE, () => {
         operation cp() { n := lines.where(l => l.s == ssn).first().t }`,
       },
     ],
+    [
+      "a command's field beside a tagged one",
+      relayed("v: string sensitive(pii)  u: string", "c.u", "v: e.v, u: e.u"),
+    ],
+    [
+      "a command's field left out beside a tagged one",
+      relayed("v: string sensitive(pii)  u: string?", 'c.u ?? ""', "v: e.v"),
+    ],
+    ["how many parts a clean test picks", ofLines('lines.where(l => l.t == "a").count')],
     ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
     [
       "a count of parts that hold one",
