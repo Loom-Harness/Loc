@@ -72,6 +72,19 @@ const PINNED: Record<string, Pin> = {
     reason:
       "WeakSet of the AST root nodes the expander has written into; a re-parse produces a fresh root, which expands afresh.",
   },
+  "src/macros/expander.ts:_clock": {
+    discipline: "monotonic-counter",
+    reason:
+      "Numbers each macro call as it runs.  `asBefore` compares only the order of two numbers of one project, which no earlier run changes.",
+  },
+  "src/macros/expander.ts:_ranAt": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the MacroCall node; a re-parse produces fresh nodes.",
+  },
+  "src/macros/expander.ts:_writtenAt": {
+    discipline: "keyed-cache",
+    reason: "WeakMap keyed by the spliced AST node; a re-parse produces fresh nodes.",
+  },
   "src/ir/contract/allowlist.ts:DENIED": {
     discipline: "build-once-cache",
     reason:

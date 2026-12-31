@@ -21,6 +21,7 @@ import {
 import { exactDecimalType, MAX_PRECISION } from "../../../util/exact-decimal.js";
 import { isNeverRead } from "../../../util/field-access.js";
 import { declaredProperties } from "../../api/factories.js";
+import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 
 /** Whether this aggregate can carry a dashboard at all — the precondition for
  *  every tile, since all of them are direct-table aggregations computed in SQL.
@@ -114,6 +115,10 @@ export function seriesDateField(agg: Aggregate): string | null {
   const datetimes: string[] = [];
   for (const m of declaredProperties(agg)) {
     const t = m.type;
+    //
+    // Nor is the row version a quantity, whether `is optimisticallyConcurrent` or
+    // the author's source declares it.
+    if (m.name === VERSIONED_TOKEN_FIELD) continue;
     if (!t || t.array || t.optional || m.maskUnless || isNeverRead(m.access)) continue;
     const base = t.base;
     if (base?.$type !== "PrimitiveType" || base.name !== "datetime") continue;

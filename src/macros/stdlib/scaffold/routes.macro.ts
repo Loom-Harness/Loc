@@ -19,6 +19,7 @@ import {
   eventStreamHandlerName,
   eventStreamReadTargets,
   eventStreamRoutePath,
+  handlerMismatches,
   handlerTargets,
   historyHandlerName,
   historyReadTargets,
@@ -111,7 +112,7 @@ export default defineMacro({
   params: {
     of: { kind: "ref", of: "Subdomain" },
   },
-  expand({ args, target, facts }) {
+  expand({ args, target, error, facts }) {
     const sub = args.of as Subdomain;
     const out: (Route | ApiStatus)[] = [];
     // A route the api's author wrote owns its slot (D-EXPLICIT-ROUTE-WINS), so
@@ -123,6 +124,14 @@ export default defineMacro({
       // A name an authored declaration holds is refused by `handlers`,
       // which emits nothing under it; the route to it is not emitted either.
       const taken = new Set(scaffoldNameConflicts(ctx).map((c) => c.name));
+      // A handler of the source is the route's only when it acts on the route's
+      // aggregate; any other would run on a row the path does not name.
+      const mismatches = new Map(handlerMismatches(ctx).map((m) => [m.record, m.message]));
+      const refused = (record: string): boolean => {
+        const message = mismatches.get(record);
+        if (message !== undefined) error?.("loom.route-handler-mismatch", message);
+        return message !== undefined;
+      };
       // The registry search, before the registry's `/{id}` read so `search` is
       // never taken for an id.  The tenancy block writes its handler.
       const search = registrySearchOf(ctx, facts?.registries);
@@ -137,6 +146,7 @@ export default defineMacro({
         const action = targetAction(t);
         if (action && !isServedOperation(action)) continue;
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
+        if (refused(targetRecordName(t))) continue;
         out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
         // A create answers `201 { id }`; the status is declared on the api, not
         // read off the handler body.
@@ -148,6 +158,7 @@ export default defineMacro({
         if (taken.has(canHandlerName(operationBaseName(op.name, agg)))) continue;
         if (taken.has(canRecordName(operationBaseName(op.name, agg)))) continue;
         if (authored.has(routeSlotOf("GET", canRoutePath(agg.name, op.name)))) continue;
+        if (refused(canRecordName(operationBaseName(op.name, agg)))) continue;
         out.push(
           sendRoute(
             "GET",
@@ -209,6 +220,7 @@ export default defineMacro({
       for (const { path, handler } of reads) {
         if (taken.has(handler) || taken.has(queryRecordName(handler))) continue;
         if (authored.has(routeSlotOf("GET", path))) continue;
+        if (refused(queryRecordName(handler))) continue;
         out.push(sendRoute("GET", path, ctx.name, queryRecordName(handler)));
       }
       // The tenancy's membership feed, tenant-less: the tenant switcher's "your

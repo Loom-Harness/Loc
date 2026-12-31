@@ -170,6 +170,7 @@ await accounts.save(dst);
 | A **write** (`save`/`insert`/`update`/`delete`/`add`/`remove`/`commit`) | `loom.domain-service-no-repo-write` |
 | Start a workflow in the same context | `loom.domain-service-no-workflow-start` |
 | A read of `currentUser` / `currentTenant` | `loom.domain-service-no-principal` |
+| A parameter or return type that is a **row** of another context's aggregate (`of: Customers.Customer`) — take its values, or its id | `loom.domain-service-foreign-aggregate` |
 | Read an aggregate of **another context** — the reading tier is scoped to the service's own context | `loom.domain-service-cross-context-read` |
 | A read used as a member **receiver** (`Account.getBy(n: n).n`) — bind it first (`let x = …`) | `loom.domain-service-read-unsupported` |
 | A resource op (`files.put(…)`, `mail.send(…)`) — outbound I/O belongs to the orchestrator | `loom.resource-op-outside-workflow` |

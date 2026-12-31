@@ -106,9 +106,7 @@ when it keeps any; an api with explicit routes gives only the ones it lists. `ho
 totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
 starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
 ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
-"not found" page. A create, operation or destroy whose route
-the api's author gave to a command of their own gets no form, since the api no longer serves it: write a page for
-that command. The reads are the api's operations, so `unfold` prints
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
@@ -145,6 +143,43 @@ OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
 }, testid: "orders-op-ship" }
 ```
 
+A command of the author's own stands on the Detail page too, when its record has the `id: X id` of the page's
+aggregate and its route fills that from `{id}`. Its record and its route decide it, never its handler's body:
+
+```ddd
+command AddOrderLine { id: Order id, product: Product id, qty: int }
+route POST "/orders/{id}/add_line" send Orders.AddOrderLine
+```
+
+```ddd
+Modal {
+  OperationForm { SalesApi.addOrderLine(id: id), testid: "orders-op-addOrderLine" },
+  title: "Add Order Line",
+  trigger: Button { "Add Order Line", emphasis: "secondary", testid: "orders-op-addOrderLine" }
+}
+```
+
+A command you wrote at the route of the create or the destroy stands in that write's place, whatever its handler
+does, so unfolding `has handlers` and changing a handler leaves the pages as they were:
+
+- `POST /orders`: the New page's form sends it (`CreateForm { SalesApi.placeOrder }`) and opens the new record when
+  the command answers its id, else the list. One that answers `T or E` stands there as an `OperationForm` with a toast
+  per answer.
+- `DELETE /orders/{id}`: the record's page has it. `DestroyOrder` with only an `id` keeps the delete button
+  (`DestroyForm`); any other command opens its form, which then returns to the list
+  (`then: navigate(Orders.List())`).
+
+These get no form; write a page for them where one can send them:
+
+- a command whose route reads a field from a header, a form part or a raw body, or answers a raw body or a redirect.
+  At the create's route that leaves no page that creates the record, and the ui says so
+  (`loom.pages-no-new-page`);
+- a create at another path than `POST /orders`;
+- a command that names its record by another field than `id`, such as `POST /orders/{order}/hold` with
+  `order: Order id`;
+- a command a workflow takes: the workflow's own page starts it, where it has one;
+- a command only an api outside `pages(of: …)` routes.
+
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
 `OperationForm { data.ship }` does. The trigger stays disabled until the probe answers.
 
@@ -172,7 +207,9 @@ policy { read Ticket requires currentUser.role == agent }
   Detail, so there is no raw-id column (an aggregate with no `display` keeps
   one).  The fields `display` reads (`number`, `subject`) and `timestamped` / `attributed`'s
   `updatedAt` / `createdBy` / `updatedBy` get no column, and at most six data
-  columns follow in declaration order.  Detail still shows every field.
+  columns follow in declaration order.  Detail still shows every field: a list
+  has its own card, a list or a part inside a part its own cell, and an absent
+  optional one reads "—".
 
   ```ddd
   Column { "Ticket", o => Anchor { o.display, to: Tickets.Detail(o.id) } },

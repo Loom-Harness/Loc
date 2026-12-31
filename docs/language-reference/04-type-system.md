@@ -15,6 +15,7 @@ A bare name in type position resolves to one of these; `X id` is the only way to
 | an enum | an enum value |
 | a value object | an embedded value, copied by value into the wire shape |
 | an entity part of the *same* aggregate | a child of this aggregate, held as the loaded object |
+| an entity part, in a record of the *same* context | the part's fields as a wire object (`command CreateOrder { lines: Line[] }`) |
 | an event or payload record | a wire record, at a transport boundary only ([Where a type form may appear](#where-a-type-form-may-appear)) |
 
 A bare aggregate name is refused with `loom.bare-aggregate-in-type`, and a part declared in another aggregate does not resolve:
@@ -642,7 +643,7 @@ export async function measureAttachmentImpl(request: { blob: Uint8Array }, ctx: 
 
 ## `X id` — cross-aggregate references
 
-A reference to another aggregate is spelled `Target id` (`IdType`), never the bare aggregate name. The structural validator rejects a bare cross-aggregate type with `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*) — a bare `NamedType` resolves only to enums, value objects, and entity parts in the *same* aggregate. Only stored and wire positions are refused: a `domainService` operation's parameters and return may name an aggregate. `X id` lowers to the target's primary-key value type (always `guid`) and produces a real foreign key, an index, and, on the typed backends, a strongly-typed id wrapper.
+A reference to another aggregate is spelled `Target id` (`IdType`), never the bare aggregate name. The structural validator rejects a bare cross-aggregate type with `loom.bare-aggregate-in-type` (*References across aggregate boundaries need an id link — write 'Customer id' (or 'Customer id[]' for many-to-many)*) — a bare `NamedType` resolves only to enums, value objects, and entity parts in the *same* aggregate (in a record, those of the same context). Only stored and wire positions are refused: a `domainService` operation's parameters and return may name an aggregate. `X id` lowers to the target's primary-key value type (always `guid`) and produces a real foreign key, an index, and, on the typed backends, a strongly-typed id wrapper.
 
 Because of that wrapper, an `X id` value is not a `guid`: passing one where a `guid` (or a `Speciality id[]` where a `guid[]`) is declared — a call argument, a domain-service argument, a `create` field — is an error (`loom.call-arg-type`, `loom.create-field-id-target`). Declare the parameter or field as the id type it holds — below, `has: Speciality id[]` instead of `guid[]`:
 

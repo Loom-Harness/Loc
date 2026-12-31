@@ -14,6 +14,7 @@ import type {
   TypeIR,
   UiIR,
 } from "../types/loom-ir.js";
+import { formOperandOf } from "../util/api-forms.js";
 import { storedParams } from "../util/same-value-type.js";
 import { walkExprDeep } from "../util/walk.js";
 import { routedWriteOf, writeAnswersNothing } from "./awaited-result.js";
@@ -33,6 +34,8 @@ export interface FormWrite {
   readonly subjects: readonly PageApiFormSubject[];
   /** The fields that change a stored field of that record, by name and type. */
   readonly stored: readonly string[];
+  /** The request record the route sends. */
+  readonly record?: string;
 }
 
 /** The form write `op` names; undefined when it is no routed write. */
@@ -51,7 +54,13 @@ export function formWriteOf(
   );
   const named = new Set(subjects.map((s) => s.aggregate));
   const fields = write.context.aggregates.flatMap((a) => (named.has(a.name) ? a.fields : []));
-  return { write, subjects, stored: storedParams(fields, write.params) };
+  const binding = write.routed?.route.binding;
+  return {
+    write,
+    subjects,
+    stored: storedParams(fields, write.params),
+    ...(binding?.kind === "send" ? { record: binding.record } : {}),
+  };
 }
 
 /** Whether the write a form sends answers nothing, so its `onResult:` matches
@@ -64,10 +73,11 @@ export function formAnswersNothing(
   return routedWriteOf(sys, op)?.answer.body === "none";
 }
 
-/** One `OperationForm { <Api>.<write> }` whose write answers `T or E` and that
+/** One form of an api's write whose write answers `T or E` and that
  *  carries no `onResult:`: the error variants would be dropped. */
 export interface UnmatchedFormSite {
   readonly site: string;
+  readonly form: string;
   readonly api: string;
   readonly operation: string;
   /** The written result union (`Order or Rejected`). */
@@ -85,11 +95,9 @@ export function unmatchedApiFormsOf(
   const scan = (site: string, body: ExprIR | undefined): void => {
     if (!body) return;
     walkExprDeep(body, (e) => {
-      if (e.kind !== "call" || e.name !== "OperationForm") return;
+      if (e.kind !== "call" || !formOperandOf(e)) return;
       if ((e.argNames?.indexOf("onResult") ?? -1) >= 0) return;
-      const operand = e.args.find((_, i) => !e.argNames?.[i]);
-      if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
-      const op = operand.pageApiOp;
+      const op = formOperandOf(e)!.pageApiOp;
       if (op.bare !== true) return;
       const result =
         op.kind === "operation"
@@ -101,6 +109,7 @@ export function unmatchedApiFormsOf(
       if (errors.length === 0) return;
       out.push({
         site,
+        form: e.name,
         api: op.apiName,
         operation: op.operationId,
         result: names.join(" or "),

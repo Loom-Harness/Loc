@@ -196,6 +196,8 @@ export interface WalkerModel {
   readonly listShapedProjections: ReadonlySet<string>;
   /** The fields `aggregate`'s create request carries (`createRequestFields`). */
   createRequestFields(home: WalkerHome, aggregate: { readonly name: string }): readonly FieldIR[];
+  /** The fields of the request record `name` that a route of `home` sends. */
+  requestFields(home: WalkerHome, name: string): readonly FieldIR[];
   /** The rules `aggregate`'s create request is validated against before
    *  sending (`createWireInvariants`). */
   createInvariants(
@@ -237,6 +239,7 @@ export function emptyWalkerModel(): WalkerModel {
     readableProjectionSet: readableProjectionNames([]),
     listShapedProjections: listShapedProjectionNames([]),
     createRequestFields: () => [],
+    requestFields: () => [],
     createInvariants: () => [],
     isErrorRecord: () => false,
     errors: [],
@@ -419,6 +422,10 @@ export function walkerModelOfContract(
       const record = name && w.records.find((r) => r.name === name);
       return record ? record.fields.map(asField) : [];
     },
+    requestFields: (home, name) =>
+      w.records
+        .find((r) => r.name === name && r.kind === "command" && r.context === home.name)
+        ?.fields.map(asField) ?? [],
     createInvariants: (_home, aggregate) =>
       w.operations.find((o) => o.aggregate === aggregate.name && o.kind === "create")?.invariants ??
       [],

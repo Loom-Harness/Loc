@@ -6,11 +6,13 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
+import { snake } from "../../util/naming.js";
 import { didYouMean, type MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
   "page",
+  "pages",
   "modal",
   "toast",
   "datagrid",
@@ -26,6 +28,12 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  "loom.pages-no-new-page": (p: { aggregate: string; path: string; reason: string }) =>
+    `'${p.aggregate}' gets no New page and no create button: \`POST ${p.path}\` ${p.reason}, so no form can send it.  ` +
+    `A form sends a command whose fields ride the path, the query string or a JSON body, and which answers JSON or nothing.`,
+  "loom.page-primitive-arg-invalid#then": (p: { form: string }) =>
+    `the \`then:\` of \`${p.form}\` is one effect that runs after the write: ` +
+    `\`navigate(<Page>)\`, \`toast(<text>)\`, or the name of an action of the page.`,
   "loom.page-metadata-misplaced": (p: {
     ui: unknown;
     page: unknown;
@@ -357,6 +365,8 @@ export const messages = {
       : "A page route starts with `/` and writes a parameter as a whole part, `/:id`."),
   "loom.page-missing-body": (p: { page: unknown }) =>
     `Page '${p.page}' has no 'body:', so there is nothing to show and no page is generated. Write one: \`body: Heading { "${p.page}" }\`.`,
+  "loom.page-missing-route": (p: { page: unknown; params: unknown }) =>
+    `Page '${p.page}' has no 'route:', so nothing can open it. Write one: \`route: "/${snake(String(p.page))}${p.params}"\`.`,
   "loom.page-route-params#unset": (p: { page: unknown; route: unknown; names: unknown }) =>
     `Page '${p.page}' takes ${p.names}, which its route "${p.route}" never sets. Put each in the route, written \`:name\`, or remove the parameter.`,
   "loom.page-route-params#undeclared": (

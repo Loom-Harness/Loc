@@ -1,10 +1,10 @@
 // The read conversion of a stored event's `jsonb` payload, shared by the two
 // node ORMs' mappings of a built-in aggregate over the outbox table.
 
-import { letterEvents } from "../../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../../ir/plan/mask-points.js";
 import type { BoundedContextIR, FieldIR, TypeIR } from "../../../ir/types/loom-ir.js";
 import { eventKey } from "../../../ir/util/event-key.js";
+import { letterEvents } from "../../../ir/util/letter-events.js";
 import { findValueObjectInScope } from "../../../ir/util/reachable-types.js";
 import { forApiRead } from "../../../ir/util/wire-access.js";
 import { ref } from "../../_imports/symbol.js";

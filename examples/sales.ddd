@@ -54,7 +54,7 @@ context Sales has handlers {
       precondition orderMustBeDraft: isMutable()
     }
 
-    // Only `addProduct` below calls this: a customer must not choose the price.
+    // Only `AddProduct` below calls this: a customer must not choose the price.
     internal operation addLine(productId: Product id, qty: int, price: Money) {
       precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
       precondition quantityMustBePositive: qty > 0
@@ -140,11 +140,11 @@ context Sales has handlers {
 
   // The caller sends the product and the quantity.  The price comes from the
   // product, and the line keeps a copy, so a later price change leaves it alone.
-  workflow addProduct {
-    create(order: Order id, product: Product id, qty: int) {
-      let p = Product.get(product)
-      send AddLine { id: order, productId: product, qty: qty, price: p.price }
-    }
+  command AddProduct { id: Order id, product: Product id, qty: int }
+  commandHandler AddProduct(cmd: AddProduct) {
+    let product = Product.get(cmd.product)
+    let order = Order.get(cmd.id)
+    order.addLine(cmd.product, cmd.qty, product.price)
   }
 }
 }
@@ -153,7 +153,9 @@ context Sales has handlers {
 system Sales {
   storage db { type: postgres }
   resource salesState { for: Sales, kind: state, use: db, index: [Customer.name, Order.status] }
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route POST "/orders/{id}/add_product" send Sales.AddProduct
+  }
   deployable sales { platform: node, contexts: [Sales], resources: [salesState], serves: SalesApi }
 }
 
@@ -164,5 +166,4 @@ language Domain {
   term OrderLine { plural: OrderLines }
   term verifyByName { plural: verifyByNames }
   term placeOrder { plural: placeOrders }
-  term addProduct { plural: addProducts }
 }

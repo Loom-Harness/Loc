@@ -321,6 +321,16 @@ type IrNode = Readonly<Record<string, unknown>>;
 /** Whether any object under `node` answers `test`.  Types and expressions sit in every
  *  slot of a declaration, so the search follows the data, not a list of slots; the
  *  model is a tree of plain values. */
+/** The forms `primitive` of `ui` that say what the page does after the write. */
+function thenOf(ui: UiIR, primitive: string): ConstructUse[] {
+  const uses: ConstructUse[] = [];
+  forEachUiExpr(ui, ({ expr, source }) => {
+    if (expr.kind === "call" && expr.name === primitive && expr.argNames?.includes("then"))
+      uses.push({ what: source, source, origin: expr.origin });
+  });
+  return uses;
+}
+
 function holds(node: unknown, test: (n: IrNode) => boolean): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, test));
   if (typeof node !== "object" || node === null) return false;
@@ -427,14 +437,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "arg:createFormThen@ui": {
     label: "`CreateForm`'s `then:`",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      forEachUiExpr(ui, ({ expr, source }) => {
-        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
+    ui: (ui) => thenOf(ui, "CreateForm"),
   },
   "arg:fileLinkLabel@ui": {
     label: "`FileLink`'s `label:`",
@@ -446,6 +449,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "arg:operationFormThen@ui": {
+    label: "`OperationForm`'s `then:`",
+    ui: (ui) => thenOf(ui, "OperationForm"),
   },
   "arm:forbidden@QueryView": {
     label: "a `forbidden:` arm on `QueryView`",
@@ -1344,11 +1351,12 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
     label: "a projection over a masked aggregate",
     backend: (ctx, sys) => {
       const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
-      return (ctx.projections ?? []).flatMap((p) =>
-        p.query?.rowMasks !== undefined ||
-        gatheredRead(p, ctx, { contexts }).some(
-          (r) => r.role === "from" && carriesFieldMask(r.aggregate),
-        )
+      return (ctx.projections ?? []).flatMap((p) => {
+        const read = gatheredRead(p, ctx, { contexts });
+        const masked = (role: "from" | "join") =>
+          read.some((r) => r.role === role && carriesFieldMask(r.aggregate));
+        // A masked aggregate it joins is `read:producerPolicy`'s to refuse.
+        return masked("from") || (p.query?.rowMasks !== undefined && !masked("join"))
           ? [
               {
                 what: `projection '${ctx.name}.${p.name}'`,
@@ -1356,8 +1364,8 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
                 origin: p.origin,
               },
             ]
-          : [],
-      );
+          : [];
+      });
     },
   },
   "read:membershipRole@principal": {

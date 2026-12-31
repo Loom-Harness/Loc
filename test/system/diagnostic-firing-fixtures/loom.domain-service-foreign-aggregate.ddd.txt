@@ -1,0 +1,9 @@
+system S {
+  subdomain Sub {
+    context Billing has handlers { aggregate Customer { name: string } }
+    context Ordering has handlers {
+      aggregate Order { ref: string }
+      domainService Naming { operation nameOf(of: Billing.Customer): string { return of.name } }
+    }
+  }
+}

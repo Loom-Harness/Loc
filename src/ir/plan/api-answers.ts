@@ -100,6 +100,12 @@ export function answerUsesOf(
   return { uses, tested };
 }
 
+/** The reads whose answer `body` takes through a `use` handle (`order.data`), once each. */
+export function handleReadsOf(body: ExprIR): ApiRead[] {
+  const reads = answerUsesOf([body]).uses.filter((u) => u.node !== u.read);
+  return [...new Map(reads.map((u) => [readKey(u.read), u.read])).values()];
+}
+
 /** The expressions `s` itself evaluates, but for a read it only sends: the
  *  subject of a `match await`, and a call that is a whole statement
  *  (`loom.api-call-unmatched`). */

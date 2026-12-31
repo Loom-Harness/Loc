@@ -14,15 +14,21 @@
 // objects key on testids, not on the rendering framework, so this module
 // stays framework-neutral and every frontend shares it.
 
-import type { ComponentIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
+import type { ComponentIR, PageApiOpIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
+import { authoredOperandOf } from "../../ir/util/api-forms.js";
 import { classifyPage, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
+import { walkExprDeep } from "../../ir/util/walk.js";
 import { emissionSink } from "../../util/emission-sink.js";
-import { lowerFirst, snake } from "../../util/naming.js";
+import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
 import type { LoadedPack } from "../_packs/loader.js";
 import type { WalkerTarget } from "../_walker/target.js";
 import { isWalkableLayoutBody, walkBody } from "../_walker/walker-core.js";
 import type { WalkerModel } from "../_walker/walker-model.js";
-import type { FrontendAggregateResolver } from "./aggregate-model.js";
+import {
+  type FrontendAggregate,
+  type FrontendAggregateResolver,
+  field,
+} from "./aggregate-model.js";
 import { pageFileBase } from "./page-identity.js";
 import { buildPageObjectModule, type SelectStyle } from "./page-objects-builder.js";
 import { buildWalkerPageObject } from "./walker-page-objects.js";
@@ -74,6 +80,32 @@ export interface PageObjectEmitOptions {
   fillsOptional?: boolean;
 }
 
+/** `agg` with the create its New page sends, when that is the author's command
+ *  at the create's route and opens the new record. */
+function withAuthoredCreate(
+  agg: FrontendAggregate,
+  ui: UiIR,
+  ctx: PageObjectEmitContext,
+): FrontendAggregate {
+  const page = ui.pages.find((p) => {
+    const kind = classifyPage(p, ctx.pageNames);
+    return kind.kind === "aggregate-new" && kind.aggregateName === agg.name;
+  });
+  let form: PageApiOpIR | undefined;
+  walkExprDeep(page?.body, (e) => {
+    if (e.kind === "call" && e.name === "CreateForm") form ??= authoredOperandOf(e)?.pageApiOp;
+  });
+  const sent = form?.sent;
+  const home = ctx.walkerModel.homes.find((h) => h.name === sent?.context);
+  if (!form || !home || !sent?.form?.record || !sent.idObject) return agg;
+  return {
+    ...agg,
+    restCreate: true,
+    authoredCreate: `${upperFirst(form.operationId)}Request`,
+    createFields: ctx.walkerModel.requestFields(home, sent.form.record).map(field),
+  };
+}
+
 export function emitPageObjectsForUi(
   ui: UiIR,
   ctx: PageObjectEmitContext,
@@ -99,8 +131,9 @@ export function emitPageObjectsForUi(
         // appear — `buildPageObjectModule` covers all three classes.
         if (seenAggregates.has(origin.aggregateName)) break;
         seenAggregates.add(origin.aggregateName);
-        const model = ctx.frontendAggregate(origin.aggregateName, origin.contextName);
-        if (!model) break;
+        const served = ctx.frontendAggregate(origin.aggregateName, origin.contextName);
+        if (!served) break;
+        const model = options.fillsOptional ? withAuthoredCreate(served, ui, ctx) : served;
         out.set(
           `e2e/pages/${lowerFirst(model.name)}.ts`,
           buildPageObjectModule(

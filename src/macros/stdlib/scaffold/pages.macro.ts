@@ -38,7 +38,7 @@ export default defineMacro({
   params: {
     of: { kind: "refList", of: "Api" },
   },
-  expand({ target, args, facts }) {
+  expand({ target, args, facts, warn }) {
     const ui = target as Ui;
     const out: unknown[] = [];
     const all = new Set<Aggregate | Workflow>();
@@ -48,7 +48,7 @@ export default defineMacro({
           // An abstract base serves no routes of its own; its subtypes get pages.
           if (agg.isAbstract || all.has(agg)) continue;
           all.add(agg);
-          out.push(areaForAggregate(agg, ui, api, facts));
+          out.push(areaForAggregate(agg, ui, api, args.of as readonly Api[], facts, warn));
         }
         for (const wf of workflowsIn(ctx)) {
           if (all.has(wf)) continue;
