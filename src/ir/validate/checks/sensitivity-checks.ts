@@ -130,7 +130,7 @@ function servedFields(contexts: readonly BoundedContextIR[]): ReadonlyMap<FieldI
 }
 
 function refuseCopy(
-  { unit, via, target, tags, field }: UntaggedCopy,
+  { unit, via, target, tags, field, counts }: UntaggedCopy,
   source: string,
   served: ReadonlyMap<FieldIR, boolean>,
   diags: LoomDiagnostic[],
@@ -146,7 +146,8 @@ function refuseCopy(
       origin: field.origin,
     });
   };
-  if (column === undefined)
+  if (counts) untagged(diagMessage("loom.sensitive-copy-untagged#counted", { unit, via, target }));
+  else if (column === undefined)
     untagged(diagMessage("loom.sensitive-copy-untagged", { unit, via, target, tag }));
   else if (column)
     untagged(diagMessage("loom.sensitive-copy-untagged#column", { unit, via, target, tag }));

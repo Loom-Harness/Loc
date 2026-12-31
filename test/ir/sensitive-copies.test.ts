@@ -447,6 +447,17 @@ describe(CODE, () => {
     expect(ds.map((d) => d.code)).toContain("loom.mask-exposed");
   });
 
+  it("names the `where` for a column counted over what it picks", async () => {
+    const counted = (field: string) =>
+      judged({
+        ctx: `projection V { n: int  from P as p  where ${field} == "x"  select n = count() }`,
+      });
+    const [refused] = (await counted("p.ssn")).filter((d) => d.code === CODE);
+    expect(refused?.message).toContain("`exposed(…)` around the field in the `where`");
+    const accepted = await counted("exposed(p.ssn)");
+    expect(accepted.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+  });
+
   it("tells of one store once, whatever the value carries", async () => {
     const m = relayed("v: string sensitive(phi)  u: string", "c.v", "v: exposed(e.v), u: e.u");
     expect(await copies(m)).toHaveLength(1);

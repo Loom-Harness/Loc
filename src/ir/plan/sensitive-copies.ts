@@ -50,6 +50,8 @@ export interface UntaggedCopy {
   /** Every tag the field needs: the ones it has and the ones it lacks. */
   readonly tags: readonly string[];
   readonly field: FieldIR;
+  /** The target is a column computed over the rows a test of `via` picks. */
+  readonly counts?: true;
   readonly origin?: OriginRef;
 }
 
@@ -226,21 +228,24 @@ function columnCopies(
   return (p.query?.selects ?? []).flatMap((s) => {
     const field = p.stateFields.find((f) => f.name === s.field);
     if (!field) return [];
-    const from = [
-      selectedValue(s),
-      // What is counted over the rows the filter picks answers it.
-      ...(s.aggregate && p.query?.filter ? [p.query.filter] : []),
+    const accepted = (x: ExprIR, l: Label): void => accept(x, l.keys());
+    const copiesIn = (e: ExprIR, how: Pick<UntaggedCopy, "counts">): UntaggedCopy[] =>
+      [...read(e, accepted)]
+        .filter(([, m]) => lacks(field, m.unless))
+        .map(([via, m]) => ({
+          unit: p.name,
+          via,
+          target: `${p.name}.${field.name}`,
+          tags: [...new Set([...tagsOf(field), ...tagsIn(m.unless)])],
+          field,
+          ...how,
+        }));
+    // What is counted over the rows the filter picks answers it.
+    const { filter } = p.query ?? {};
+    return [
+      ...copiesIn(selectedValue(s), {}),
+      ...(s.aggregate && filter ? copiesIn(filter, { counts: true }) : []),
     ];
-    const carried = new Map(from.flatMap((e) => [...read(e, (x, l) => accept(x, l.keys()))]));
-    return [...carried]
-      .filter(([, m]) => lacks(field, m.unless))
-      .map(([via, m]) => ({
-        unit: p.name,
-        via,
-        target: `${p.name}.${field.name}`,
-        tags: [...new Set([...tagsOf(field), ...tagsIn(m.unless)])],
-        field,
-      }));
   });
 }
 

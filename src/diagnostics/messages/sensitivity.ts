@@ -88,6 +88,9 @@ export const messages = {
     `'${p.unit}' stores a value computed from the \`sensitive\` field '${p.via}' in '${p.target}', which does not declare its tag.  ` +
     `Add \`${p.tag}\` to '${p.target}' and, since a read serves it, \`mask unless <condition on currentUser>\` or \`internal\`.  ` +
     `\`exposed(…)\` around the value accepts this one store.`,
+  "loom.sensitive-copy-untagged#counted": (p: { unit: unknown; via: unknown; target: unknown }) =>
+    `'${p.target}' is computed over the rows that the \`where\` of projection '${p.unit}' picks by the \`sensitive\` field '${p.via}', so it answers that test.  ` +
+    `Leave the column out, or write \`exposed(…)\` around the field in the \`where\` to accept it.`,
   "loom.sensitive-copy-untagged#column": (p: {
     unit: unknown;
     via: unknown;
