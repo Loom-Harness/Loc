@@ -102,7 +102,7 @@ function withAuthoredCreate(
   return {
     ...agg,
     restCreate: true,
-    authoredCreate: `${upperFirst(form.operationId)}Request`,
+    authoredCreate: upperFirst(form.operationId),
     createFields: ctx.walkerModel.requestFields(home, sent.form.record).map(field),
   };
 }

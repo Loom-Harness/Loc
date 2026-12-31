@@ -199,7 +199,7 @@ describe("react generator", () => {
     expect(orderPo).toMatch(/Partial<CreateOrderRequest>/);
     expect(orderPo).toMatch(/AddLineRequest/);
     // One method per public op.
-    expect(orderPo).toMatch(/async addLine\(input: AddLineRequest\)/);
+    expect(orderPo).toMatch(/async addLine\(input: AddLineFormState\)/);
     expect(orderPo).toMatch(/async confirm\(\): Promise<this>/);
     // Locator helper for the contained collection's rows (assert via
     // toHaveCount).
@@ -694,7 +694,7 @@ describe("react generator", () => {
       // Submit waits for navigation back to /workflows.
       expect(po).toMatch(/this\.page\.waitForURL\(\/\\\/workflows\$\/\)/);
       // Convenience `run` wraps goto + fill + submit.
-      expect(po).toMatch(/async run\(input: PlaceOrderRequest\): Promise<void>/);
+      expect(po).toMatch(/async run\(input: PlaceOrderFormState\): Promise<void>/);
     });
 
     it("UI spec lowers ui.workflows.<name>(...) to the generated page object's run()", async () => {

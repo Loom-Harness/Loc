@@ -3,7 +3,8 @@ import { type AnyTypeScope, findValueObjectInScope } from "../../ir/util/reachab
 import { lowerFirst, upperFirst } from "../../util/naming.js";
 import { routeSegmentFor } from "../../util/storage-names.js";
 import { finalizeTsModule, refType, tsImportSlot, tsNamed } from "../_imports/ts.js";
-import type { FrontendAggregate } from "./aggregate-model.js";
+import type { FrontendAggregate, FrontendOperation } from "./aggregate-model.js";
+import { formStateDiffers } from "./api-module.js";
 import { unwrapOpt } from "./form-helpers.js";
 // ---------------------------------------------------------------------------
 // Page-object builder — emits Playwright page-object classes per
@@ -19,6 +20,19 @@ import { unwrapOpt } from "./form-helpers.js";
 // so the test layer is end-to-end type-safe — `await detail.field("status")`
 // returns `OrderResponse["status"]`.
 // ---------------------------------------------------------------------------
+
+/** The type of what a test hands the page object of form `base`: the text and values
+ *  the form holds, which its schema then parses (`<base>FormState`), where the two
+ *  differ, else the request. */
+export function filledType(
+  base: string,
+  fields: readonly { readonly type: TypeIR }[],
+  scope: AnyTypeScope,
+): string {
+  return fields.some((f) => formStateDiffers(f.type, scope))
+    ? `${base}FormState`
+    : `${base}Request`;
+}
 
 export function buildPageObjectModule(
   agg: FrontendAggregate,
@@ -51,14 +65,14 @@ export function buildPageObjectModule(
   // and dead `import type {}` lines fail the generated-code Biome gate.
   const module = `${apiImportRoot}/${lowerFirst(agg.name)}`;
   const wire = (type: string): string => refType(tsNamed(module, type));
-  const createRequest = agg.authoredCreate
-    ? refType(tsNamed(`${apiImportRoot}/routes`, agg.authoredCreate))
-    : wire(`Create${agg.name}Request`);
-  const wireOrder = [
-    `Create${agg.name}Request`,
-    ...ops.map((op) => `${op.baseName}Request`),
-    `${agg.name}Response`,
-  ];
+  const filled = (base: string, fields: readonly { type: TypeIR }[]): string =>
+    fillsOptional ? filledType(base, fields, ctx) : `${base}Request`;
+  const createType = filled(agg.authoredCreate ?? `Create${agg.name}`, agg.createFields);
+  const createInput = agg.authoredCreate
+    ? refType(tsNamed(`${apiImportRoot}/routes`, createType))
+    : wire(createType);
+  const opType = (op: FrontendOperation): string => filled(op.baseName, op.formParams);
+  const wireOrder = [createType, ...ops.map(opType), `${agg.name}Response`];
 
   const lines: string[] = [];
 
@@ -126,7 +140,7 @@ export function buildPageObjectModule(
     lines.push(`    return this;`);
     lines.push(`  }`);
     lines.push("");
-    lines.push(`  async fill(input: Partial<${createRequest}>): Promise<this> {`);
+    lines.push(`  async fill(input: Partial<${createInput}>): Promise<this> {`);
     for (const f of required) {
       const testId = `${slug}-new-input-${f.name}`;
       const block = agg.createChoices?.has(f.name)
@@ -216,9 +230,7 @@ export function buildPageObjectModule(
       lines.push("");
     } else {
       lines.push(`  /** ${op.name} — opens the modal, fills the form, submits. */`);
-      lines.push(
-        `  async ${lowerFirst(op.name)}(input: ${wire(`${op.baseName}Request`)}): Promise<this> {`,
-      );
+      lines.push(`  async ${lowerFirst(op.name)}(input: ${wire(opType(op))}): Promise<this> {`);
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}").click();`);
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-form").waitFor();`);
       // The form leaves the masked merge-patch keys out.

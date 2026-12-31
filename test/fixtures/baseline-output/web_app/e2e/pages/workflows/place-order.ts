@@ -1,6 +1,6 @@
 // Auto-generated.  Do not edit by hand.
 import type { Page } from "@playwright/test";
-import type { PlaceOrderRequest } from "../../../src/api/workflows";
+import type { PlaceOrderFormState } from "../../../src/api/workflows";
 
 export class PlaceOrderWorkflowPage {
   static readonly url = "/workflows/place_order";
@@ -15,7 +15,7 @@ export class PlaceOrderWorkflowPage {
     return this;
   }
 
-  async fill(input: Partial<PlaceOrderRequest>): Promise<this> {
+  async fill(input: Partial<PlaceOrderFormState>): Promise<this> {
     if (input.customerId !== undefined) {
       {
         const field = this.page.getByTestId("workflow-place_order-input-customerId");
@@ -46,7 +46,7 @@ export class PlaceOrderWorkflowPage {
     await this.page.waitForURL(/\/workflows$/);
   }
 
-  async run(input: PlaceOrderRequest): Promise<void> {
+  async run(input: PlaceOrderFormState): Promise<void> {
     await this.goto();
     await this.fill(input);
     await this.submit();

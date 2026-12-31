@@ -1,7 +1,7 @@
 // Auto-generated.  Do not edit by hand.
 import type { Page, Locator } from "@playwright/test";
 import { expect } from "@playwright/test";
-import type { CreateProductRequest, UpdateProductRequest, ProductResponse } from "../../src/api/product";
+import type { CreateProductFormState, UpdateProductFormState, ProductResponse } from "../../src/api/product";
 
 export class ProductListPage {
   static readonly url = "/products";
@@ -49,7 +49,7 @@ export class ProductNewPage {
     return this;
   }
 
-  async fill(input: Partial<CreateProductRequest>): Promise<this> {
+  async fill(input: Partial<CreateProductFormState>): Promise<this> {
     if (input.sku !== undefined) {
       {
         const field = this.page.getByTestId("products-new-input-sku");
@@ -108,7 +108,7 @@ export class ProductDetailPage {
   }
 
   /** update — opens the modal, fills the form, submits. */
-  async update(input: UpdateProductRequest): Promise<this> {
+  async update(input: UpdateProductFormState): Promise<this> {
     await this.page.getByTestId("products-op-update").click();
     await this.page.getByTestId("products-op-update-form").waitFor();
     if (input.sku !== undefined) {
