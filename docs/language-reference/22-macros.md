@@ -288,12 +288,46 @@ Card {
 | `cards(of:, from:, except:)` | `Stack` | a card per part the record contains and per other list |
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
-- A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself.
+- A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
 - `of:` names an aggregate, or else an entity part. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them. The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so does [`actions`](#actions--inside-a-page-body). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+
+## `actions` — inside a page body
+
+`actions` stands in a `Stack` and writes what a reader may do with one record: a button with its form per operation, and the delete.
+
+```ddd
+data: data => Stack {
+  Card { Stack { fields(of: Task, from: data) } },
+  actions(of: Task, via: [CoreApi], id: id, from: data)
+}
+```
+```ddd
+// actions(…), unfolded
+Group {
+  Modal {
+    OperationForm { CoreApi.finishTask(id: id), testid: "tasks-op-finish" },
+    title: label(Task.finish),
+    trigger: Button { label(Task.finish), emphasis: "primary", testid: "tasks-op-finish", disabled: not can CoreApi.finishTask(id: id) }
+  }
+},
+DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
+```
+
+| Argument | Takes |
+|---|---|
+| `of:` | the aggregate |
+| `via:` | the apis the writes go through, as a list. Each goes through the first that routes it, and one that none routes is not offered |
+| `id:` | the record's id, as the page has it when it opens: its parameter. `data.id` comes too late there for the question whether a gated operation is allowed. A component that is given the record writes `id: t.id`, so that its forms open on the record's values; another id is refused there |
+| `from:` | the record, which a soft delete reads |
+| `except:` | operations and commands by name, and `destroy`. Naming one that is not offered is an error, also one that is `internal` or `private`: a page never offers those |
+
+- A command of your own that one of the apis routes to the record (`route POST "/tasks/{id}/rename" send Ordering.Rename`) is offered too.
+- A soft delete is an `Action` that leaves for the list, and it takes the place of the hard delete.
+- After a delete the page leaves for the list of the aggregate. A ui without that page is refused (`loom.page-macro-no-list`), unless `except:` names the delete.
 
 ## Handler and route macros
 
@@ -540,11 +574,12 @@ Every macro diagnostic is raised by the expander in phase ②, so it points at y
 | `loom.capability-host-invalid` | a capability name in an `is` item on a `ui` or `api` host |
 | `loom.hosted-context-without-records` | error — a deployable hosts the context, and an aggregate or part of it has no `response` record; write `has handlers`, or the records |
 | `loom.scaffold-name-taken` | error — an authored declaration (a `command` / `query` / `payload` record or a handler) holds a name `handlers` would generate (`ShipOrder`, `OrderResponse`, `ListOrders`, `canShipOrder`, …); the message names both declarations. The scaffold emits nothing under that name and `routes` emits no route to it, so rename the authored declaration |
-| `loom.page-macro-place` | `columns`, `fields` or `cards` stands anywhere but directly among the entries of its element |
-| `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, or an `except:` that is no list of field names |
-| `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` is given a part (`loom.ambiguous-name` when several declarations have the name) |
-| `loom.page-macro-except` | its `except:` names a field that does not exist, or one it would not show anyway |
-| `loom.page-macro-name-taken` | a function, component or action of a ui is called `columns`, `fields` or `cards` |
+| `loom.page-macro-place` | `columns`, `fields`, `cards` or `actions` stands anywhere but directly among the entries of its element |
+| `loom.page-macro-argument` | one of them has an argument it does not take, lacks one it needs, an `except:` that is no list of names, or a `via:` that is no list of apis |
+| `loom.page-macro-of-unknown` | its `of:` names no aggregate or entity part, or `cards` or `actions` is given a part (`loom.ambiguous-name` when several declarations have the name) |
+| `loom.page-macro-except` | its `except:` names a field or an action that does not exist, or one it would not write anyway |
+| `loom.page-macro-no-list` | `actions` offers a delete, and the ui has no page that lists the aggregate |
+| `loom.page-macro-name-taken` | a function, component or action of a ui is called `columns`, `fields`, `cards` or `actions` |
 | `loom.scaffold-unexpanded` | an unresolved scaffold primitive survives into IR validation |
 
 ```ddd

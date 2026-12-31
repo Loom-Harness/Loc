@@ -674,10 +674,11 @@ materialises the scaffolded body as real `.ddd` source so you can *edit*
 it — reach for it when the default is 90% right and you want to tweak,
 not rewrite.  An unfolded page still follows the model: its columns, lines and
 cards are the macros `columns(of: Order)`, `fields(of: Order, from: data)` and
-`cards(of: Order, from: data)`, so a field added later appears by itself
+`cards(of: Order, from: data)`, and its buttons are
+`actions(of: Order, via: [SalesApi], id: id, from: data)`, so a field or an operation
+added later appears by itself
 ([22-macros.md](language-reference/22-macros.md#columns-fields-and-cards--inside-a-page-body)).
-Its forms read their operation's parameters the same way; its buttons do not, so a
-new operation needs one of its own.  Both rungs, and where they sit on the path from all-scaffold
+Its forms read their operation's parameters the same way.  Both rungs, and where they sit on the path from all-scaffold
 to all-custom, are walked in
 [`customization-gradient.md`](customization-gradient.md).
 

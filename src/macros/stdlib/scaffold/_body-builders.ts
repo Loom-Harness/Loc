@@ -16,8 +16,10 @@
 // is no sentinel layer and no later expansion pass.
 
 import { type AstNode, AstUtils } from "langium";
+import { apiContexts } from "../../../language/api-subdomain.js";
 import type {
   Aggregate,
+  Api,
   BoundedContext,
   BuilderCall,
   CommandHandler,
@@ -36,6 +38,7 @@ import {
   isDestroy,
   isEntityPart,
   isEnumDecl,
+  isOperation,
   isPayloadDecl,
   isValueObject,
 } from "../../../language/generated/ast.js";
@@ -84,15 +87,19 @@ import {
 import { VERSIONED_TOKEN_FIELD } from "../../prelude.js";
 import { ROW_COUNT } from "./_dashboard-shared.js";
 import {
+  canRecordName,
+  destroySlotOf,
   hasScaffoldHandler,
   historyHandlerName,
   instanceGetHandlerName,
   instanceListHandlerName,
   isCorrelationCandidate,
+  replacedWrites,
+  routeSlotOf,
 } from "./_handlers-shared.js";
-import { crumb, type SiteLinks } from "./_links.js";
+import { crumb, pageLink, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
-import type { OwnCommands, RoutedCommand } from "./_routed-commands.js";
+import { destroyRecordName, ownCommands, type RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -227,13 +234,6 @@ function softDeletes(agg: Aggregate): boolean {
   return agg.members.some((m) => m.$type === "Operation" && removesRecordFromReads(m));
 }
 
-/** The operations a Detail page offers a form for. */
-function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operation[] {
-  return agg.members.filter(
-    (m): m is Operation => m.$type === "Operation" && isServedOperation(m) && !replaced.has(m),
-  );
-}
-
 /** One write the Detail page offers a form for. */
 interface OfferedWrite {
   /** The api that routes it. */
@@ -248,74 +248,169 @@ interface OfferedWrite {
   readonly returnType?: TypeRef;
   /** The context the names of `returnType` are read in. */
   readonly home: Aggregate | CommandHandler;
-  /** The api answers whether the record's state allows it. */
-  readonly probed?: boolean;
+  /** The api that answers whether the record's state allows it. */
+  readonly probe?: string;
   /** What the page does after it. */
   readonly after?: Expression;
 }
 
-/** `scaffoldOperations` — scaffolds the Detail page's operation surface:
- *  `Group(Modal × N)`, one Modal per public operation and per routed command of
- *  the author's own on this record, each holding an
- *  `OperationForm { <Api>.<write>(id: id) }` and triggered by a button (the
- *  first button is primary, the rest secondary).  Nothing to offer ⇒ an empty
- *  `Group()`.
- *  public = the aggregate's served operations (`isServedOperation`) that the api routes.
+/** What `actions(of: Task, via: [CoreApi], id: id, from: data)` is given. */
+export interface ActionsHost {
+  /** The apis the writes go through: each through the first that routes it. */
+  readonly via: readonly Api[];
+  readonly id: () => Expression;
+  readonly record: () => Expression;
+  /** The page that lists the aggregate, left for once the record is gone. */
+  readonly list: readonly string[] | undefined;
+}
+
+/** One thing a page lets its reader do with a record. */
+export interface OfferedAction {
+  /** What `except:` names it by: an operation, a command, or `destroy`. */
+  readonly name: string;
+  /** The record is gone from the page after it. */
+  readonly removes: boolean;
+  /** It stands in the row of buttons; the others stand below it. */
+  readonly inRow: boolean;
+  readonly write: (emphasis: "primary" | "secondary") => Expression;
+}
+
+/** What the apis route on one `agg` record: every served operation, every command of
+ *  the author's own on that record, and the hard delete.
  *
- *  ONE operation shape breaks out of the modal: a soft delete.  Once it
- *  succeeds the row is behind the capability's read filter, so the Detail page
- *  it was invoked from re-reads its own record and gets a 404 — the user is left
- *  staring at stale fields under "Couldn't load &lt;entity&gt;".  Those ops render
- *  as an `Action` with `then: navigate("/<plural>")` instead, which is the same
- *  shape `DestroyForm` already uses for the hard delete: do the thing, then
- *  leave the page that no longer has anything to show. */
-export function scaffoldOperations(
-  agg: Aggregate,
-  /** The loaded record's binding in the Detail QueryView's `data` lambda. */
-  record: string,
-  /** The api the page writes through (`pages(of: [SalesApi])`): each form names
-   *  the api's write on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
-  api: string,
-  /** Writes the api routes to a record of the author's: they get no form. */
-  replaced: ReadonlySet<AstNode> = new Set(),
-  /** The author's own commands the api routes to this record. */
-  commands: readonly RoutedCommand[] = [],
-): Expression {
+ *  A write is a `Modal` that holds its `OperationForm`, behind a button.  A soft delete
+ *  is none: the row is then behind the capability's read filter, so the page would read
+ *  a record that answers 404.  It is an `Action` that leaves for the list, as
+ *  `DestroyForm` does for the hard delete. */
+export function offeredActions(agg: Aggregate, host: ActionsHost): OfferedAction[] {
   const slug = routeSegmentFor(agg.name);
-  // The leave-the-page shape: `Action` reads the id off the in-scope record.
-  const removalAction = (op: Operation): Expression =>
-    callExpr("Action", [
-      { value: memberAccess(nameRefExpr(record), op.name) },
-      {
-        name: "then",
-        value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
-      },
-      { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-    ]);
-  const offers: readonly (Operation | OfferedWrite)[] = [
-    ...formOperations(agg, replaced).map((op) =>
-      removesRecordFromReads(op)
-        ? op
-        : {
-            api,
-            call: apiCallName(agg, op),
-            testid: `${slug}-op-${op.name}`,
-            label: () => labelOf(agg.name, op.name),
-            human: humanize(op.name),
-            returnType: op.returnType,
-            home: agg,
-            // A `when`-gated write is offered while the api's probe allows it.
-            probed: hasWrittenPermissionQuery(op),
+  const ctx = agg.$container as BoundedContext;
+  /** The first api that routes `record`, at `slot` where one is given. */
+  const routedBy = (record: string, slot?: string): string | undefined =>
+    host.via.find((api) =>
+      (api.routes ?? []).some(
+        (r) =>
+          r.sends?.record === record &&
+          r.sends.context.$refText === ctx.name &&
+          (slot === undefined || routeSlotOf(r.method, r.path) === slot),
+      ),
+    )?.name;
+  const from = host.via.find((api) => apiContexts(api).includes(ctx));
+  const replaced = from ? replacedWrites(from, agg) : new Set<AstNode>();
+  const commands = ownCommands(host.via, agg, replaced);
+
+  const operations = agg.members
+    .filter(isOperation)
+    .filter((op) => isServedOperation(op) && !replaced.has(op))
+    .flatMap((op): OfferedAction[] => {
+      const api = routedBy(operationBaseName(op.name, agg));
+      if (api === undefined) return [];
+      const testid = `${slug}-op-${op.name}`;
+      const removes = removesRecordFromReads(op);
+      const write = removes
+        ? () =>
+            callExpr("Action", [
+              { value: memberAccess(host.record(), op.name) },
+              {
+                name: "then",
+                value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
+              },
+              { name: "testid", value: stringLit(testid) },
+            ])
+        : (emphasis: string) =>
+            writeModal(
+              {
+                api,
+                call: apiCallName(agg, op),
+                testid,
+                label: () => labelOf(agg.name, op.name),
+                human: humanize(op.name),
+                returnType: op.returnType,
+                home: agg,
+                // A `when`-gated write is offered while the probe an api routes allows it.
+                probe: hasWrittenPermissionQuery(op)
+                  ? routedBy(canRecordName(operationBaseName(op.name, agg)))
+                  : undefined,
+              },
+              host.id,
+              emphasis,
+            );
+      return [{ name: op.name, removes, inRow: true, write }];
+    });
+
+  const authored = commands.destroy;
+  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
+  // aggregate already offers its delete as an operation, and a second button that
+  // destroys the row for good would stand beside it.
+  const destroyApi = softDeletes(agg)
+    ? undefined
+    : authored && commands.destroysAsOwn
+      ? authored.api.name
+      : hasCanonicalDestroy(agg) && !commands.taken.destroy && ![...replaced].some(isDestroy)
+        ? routedBy(destroyRecordName(agg), destroySlotOf(agg))
+        : undefined;
+  const destroys: OfferedAction[] =
+    destroyApi === undefined
+      ? []
+      : [
+          {
+            name: "destroy",
+            removes: true,
+            inRow: false,
+            write: () =>
+              callExpr("DestroyForm", [
+                {
+                  value: memberAccess(
+                    nameRefExpr(destroyApi),
+                    authored ? commandCall(authored) : camelId(opDestroy(agg.name)),
+                    { call: true, namedArgs: [{ name: "id", value: host.id() }] },
+                  ),
+                },
+                { name: "testid", value: stringLit(`${slug}-destroy`) },
+              ]),
           },
-    ),
-    ...commands.map((c) => commandOffer(c, slug)),
+        ];
+
+  const ofCommand = (c: RoutedCommand, removes: boolean): OfferedAction => ({
+    name: c.record.name,
+    removes,
+    inRow: !removes,
+    write: (emphasis) =>
+      writeModal(
+        {
+          ...commandOffer(c, slug),
+          ...(removes && host.list
+            ? { after: callExpr("navigate", [{ value: pageLink(host.list) }]) }
+            : {}),
+        },
+        host.id,
+        emphasis,
+      ),
+  });
+  return [
+    ...operations,
+    ...commands.onRecord.map((c) => ofCommand(c, false)),
+    ...destroys,
+    // The author's command in the destroy's place: the record may be gone after it.
+    ...(authored && !commands.destroysAsOwn ? [ofCommand(authored, true)] : []),
   ];
-  return callExpr(
-    "Group",
-    offers.map((o, i) => ({
-      value: "$type" in o ? removalAction(o) : writeModal(o, i === 0 ? "primary" : "secondary"),
-    })),
-  );
+}
+
+/** `scaffoldOperations` — the entries `actions(…)` writes: a `Group` with a button per
+ *  offered write, the first one primary, then the deletes. */
+export function scaffoldOperations(offers: readonly OfferedAction[]): Expression[] {
+  const row = offers.filter((o) => o.inRow);
+  return [
+    ...(row.length > 0
+      ? [
+          callExpr(
+            "Group",
+            row.map((o, i) => ({ value: o.write(i === 0 ? "primary" : "secondary") })),
+          ),
+        ]
+      : []),
+    ...offers.filter((o) => !o.inRow).map((o) => o.write("secondary")),
+  ];
 }
 
 /** The page's name for a routed command: its handler's. */
@@ -337,8 +432,8 @@ function commandOffer({ api, record, handler }: RoutedCommand, slug: string): Of
 }
 
 /** The dialog of a write, behind its button. */
-function writeModal(w: OfferedWrite, emphasis: string): Expression {
-  const onRecord = () => ({ name: "id", value: nameRefExpr("id") });
+function writeModal(w: OfferedWrite, id: () => Expression, emphasis: string): Expression {
+  const onRecord = () => ({ name: "id", value: id() });
   const write = memberAccess(nameRefExpr(w.api), w.call, { call: true, namedArgs: [onRecord()] });
   return callExpr("Modal", [
     {
@@ -356,8 +451,8 @@ function writeModal(w: OfferedWrite, emphasis: string): Expression {
         { value: w.label() },
         { name: "emphasis", value: stringLit(emphasis) },
         { name: "testid", value: stringLit(w.testid) },
-        ...(w.probed
-          ? [{ name: "disabled", value: not(canExpr(w.api, w.call, [onRecord()])) }]
+        ...(w.probe !== undefined
+          ? [{ name: "disabled", value: not(canExpr(w.probe, w.call, [onRecord()])) }]
           : []),
       ]),
     },
@@ -954,18 +1049,13 @@ export function scaffoldDetailsParts(
     api: string;
     /** How the page names the aggregate (`Sales.Order` where two contexts have one). */
     of?: string;
-    /** Offer the aggregate's operations and its hard delete. */
-    withWrites?: boolean;
-    /** The writes whose route the api's author gave away (`replacedWrites`). */
-    replaced?: ReadonlySet<AstNode>;
-    /** The author's own commands the api routes for the aggregate. */
-    commands?: OwnCommands;
+    /** Offer what these apis route on the record. */
+    via?: readonly string[];
     /** The api's history route answers a page (`historyPages`): the History
      *  section reads one page and steps through them. */
     pagedHistory?: boolean;
   },
 ): Array<{ name?: string; value: Expression }> {
-  const slug = routeSegmentFor(agg.name);
   const humanAgg = humanize(agg.name);
   const lowerAgg = humanAgg.toLowerCase();
   const cellVar = "data";
@@ -980,46 +1070,17 @@ export function scaffoldDetailsParts(
       value: callExpr("Stack", [{ value: ofRecord("fields") }]),
     },
   ]);
-  // Operation modals render INSIDE the `data` lambda (below the record card, only
-  // once the record loads) so their instance-qualified op forms seed a
-  // `this.<field>` param default from the in-scope loaded record (`data`).
-  const replaced = opts.replaced ?? new Set<AstNode>();
-  const commands = opts.commands?.onRecord ?? [];
-  const offersWrites = formOperations(agg, replaced).length + commands.length > 0;
+  // The actions stand INSIDE the `data` lambda (below the record card, only once the
+  // record loads), so their forms seed from the loaded record.
   const dataExtras: Expression[] = [ofRecord("cards")];
-  if (opts.withWrites && offersWrites)
-    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced, commands));
-  // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
-  // aggregate already offers its delete as an operation above, and a second
-  // button that destroys the row for good would sit beside it.
-  const authored = opts.commands?.destroy;
-  const asOwn = opts.commands?.destroysAsOwn === true;
-  const destroys =
-    asOwn ||
-    (hasCanonicalDestroy(agg) && !opts.commands?.taken.destroy && ![...replaced].some(isDestroy));
-  if (opts.withWrites && destroys && !softDeletes(agg))
+  if (opts.via)
     dataExtras.push(
-      callExpr("DestroyForm", [
-        {
-          value: memberAccess(
-            nameRefExpr(authored?.api.name ?? opts.api),
-            authored ? commandCall(authored) : camelId(opDestroy(agg.name)),
-            { call: true, namedArgs: [{ name: "id", value: nameRefExpr("id") }] },
-          ),
-        },
-        { name: "testid", value: stringLit(`${slug}-destroy`) },
+      callExpr("actions", [
+        { name: "of", value: nameRefExpr(opts.of ?? agg.name) },
+        { name: "via", value: listLit(opts.via.map((api) => nameRefExpr(api))) },
+        { name: "id", value: nameRefExpr("id") },
+        { name: "from", value: nameRefExpr(cellVar) },
       ]),
-    );
-  // The author's command in the destroy's place: the record may be gone after it.
-  if (opts.withWrites && authored && !asOwn)
-    dataExtras.push(
-      writeModal(
-        {
-          ...commandOffer(authored, slug),
-          after: callExpr("navigate", [{ value: links.to([plural(agg.name), "List"]).value }]),
-        },
-        "secondary",
-      ),
     );
   const dataBody = callExpr(
     "Stack",

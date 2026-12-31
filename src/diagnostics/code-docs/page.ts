@@ -74,6 +74,7 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.page-macro-argument": "22-macros.md#columns-fields-and-cards--inside-a-page-body",
   "loom.page-macro-of-unknown": "22-macros.md#columns-fields-and-cards--inside-a-page-body",
   "loom.page-macro-except": "22-macros.md#columns-fields-and-cards--inside-a-page-body",
+  "loom.page-macro-no-list": "22-macros.md#actions--inside-a-page-body",
   "loom.pages-no-new-page": "22-macros.md#pagesof-api-and-home--ui",
   "loom.page-primitive-target-gap": "16-ui-walker-primitives.md#per-target-honest-gates",
   "loom.page-gate-not-client-evaluable": "17-auth.md#requires--the-authorization-gate-http-403",
