@@ -15,6 +15,10 @@ toolchain does today.
 | Keep a rule true across rows that share a key, such as no two bookings of one room on one day | Make the key an aggregate and hold the entries as its parts, so the rule is an `invariant` inside one aggregate; or check and write in a `transactional: serializable` workflow | [`capabilities.md`](capabilities.md), [`workflow.md`](workflow.md) |
 | Stop two people overwriting each other | `is optimisticallyConcurrent`: a write checks the version it read, and a stale write is refused | [`capabilities.md`](capabilities.md) |
 | Change two aggregates together or not at all | A `transactional` workflow | [`workflow.md`](workflow.md) |
+| Let clients create, change and delete a simple record | `has crud`: every plain field is the client's to change. Not for an aggregate with a lifecycle | [`scaffold-macros.md`](scaffold-macros.md#when-to-use-it) |
+| Move a record through states (`confirm()`, `debit()`) | No `has crud`: its own `create` and operations | [`scaffold-macros.md`](scaffold-macros.md#when-to-use-it) |
+| Keep one field of a simple record out of a client's hands | `protected` on the field, and the operation that changes it | [`03-domain-modeling.md`](language-reference/03-domain-modeling.md) |
+| Copy a value the caller must not choose, such as a price | An `internal operation` that takes it, and a `workflow` that looks it up and sends it | [`06-behavior-and-statements.md`](language-reference/06-behavior-and-statements.md) |
 | Return an expected failure without an exception | An `error` record and a result of `T or E` | [`payloads.md`](payloads.md) |
 
 ## Behaviour over time

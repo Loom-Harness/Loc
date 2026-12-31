@@ -122,7 +122,7 @@ describe.skipIf(!ENABLED)(
   "generated .NET project compiles under `dotnet build /warnaserror` (LOOM_DOTNET_BUILD=1)",
   () => {
     it.each([
-      "examples/sales.ddd",
+      "test/fixtures/dotnet-sales.ddd",
       "examples/banking.ddd",
       "examples/inventory.ddd",
       "examples/roster.ddd",
@@ -216,7 +216,7 @@ describe.skipIf(!ENABLED)(
           : [];
         expect(builtDlls.length, "expected at least one built .dll").toBeGreaterThan(0);
         // The emitted xUnit project, when the example declares `test` blocks
-        // (`examples/sales.ddd` does): the build above never compiles it.
+        // (`test/fixtures/dotnet-sales.ddd` does): the build above never compiles it.
         runEmittedUnitTests(outDir);
       } finally {
         try {

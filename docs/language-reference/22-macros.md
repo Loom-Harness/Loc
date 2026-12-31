@@ -93,7 +93,15 @@ Five capabilities ship built in ([`src/macros/prelude.ts`](../../src/macros/prel
 
 ## `crud`
 
-`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body assigning each to its field), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `protected` / `stamped` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) are skipped regardless of access.
+`has crud` is for a simple record. It is not the usual way to write an aggregate: its `update` changes every plain field, so it goes around any rule an operation keeps.
+
+| The aggregate | Write |
+|---|---|
+| A simple record: plain fields, nothing to protect (a product, a category) | `has crud` |
+| A simple record with one field that only an operation changes | `has crud`, and `protected` on that field |
+| It has a lifecycle (`confirm()`, `debit()`) | no `has crud`: its own `create` and operations |
+
+`has crud` on an aggregate inspects the host's field list and emits a generated `update(...)` operation (one parameter per **writable update field**, body patching them), plus a canonical `create(...)` factory and a `destroy {}` terminator. "Writable update field" = a property whose access modifier admits external writes — `protected` / `stamped` / `token` / `internal` are dropped, `immutable` is dropped from `update` but kept by `create` (settable once, at creation), `secret` stays on both. Fields contributed by another capability/macro (e.g. `createdAt` from `timestamped`) are skipped regardless of access.
 
 Pass `updateOnly: true` to suppress `create`/`destroy` — for composing with a macro or capability that owns the create/delete lifecycle.
 
@@ -116,8 +124,7 @@ aggregate Product is optimisticallyConcurrent {
   protected sold: int = 0
 
   operation update(name: string, price: decimal) {   // sku, sold absent
-    name := name
-    price := price
+    patch(name, price)
   }
 
   create(name: string, price: decimal, sku: string) {  // immutable sku kept
@@ -573,8 +580,7 @@ aggregate Product is optimisticallyConcurrent {
   price: decimal
 
   operation update(name: string, price: decimal) {
-    name := name
-    price := price
+    patch(name, price)
   }
 
   create(name: string, price: decimal) {

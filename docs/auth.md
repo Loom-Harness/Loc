@@ -810,6 +810,9 @@ aggregate Claim is optimisticallyConcurrent, has crud {
 }
 ```
 
+Where most fields move by operations, leave `has crud` off and write the `create` and the
+operations ([when to use it](scaffold-macros.md#when-to-use-it)).
+
 See [Domain modeling § `protected` and `stamped`](language-reference/03-domain-modeling.md#protected-and-stamped--who-changes-a-field).
 Loom flags the shape for you: a field that a gated operation assigns AND
 `crud`'s update mass-assigns raises the warning `loom.update-gate-suggestion`
