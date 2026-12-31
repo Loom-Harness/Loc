@@ -21,6 +21,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import {
   isCommandHandler,
+  isCreate,
   isIdType,
   isOperation,
   isPayloadDecl,
@@ -95,7 +96,11 @@ export function ownCommands(
   const onRecord = offered.filter((c) => changes(c, agg));
   return {
     create: create && offered.includes(create) ? create : undefined,
-    noCreate: create ? unsendable(create) : elsewhere(apis, agg),
+    noCreate: create
+      ? unsendable(create)
+      : [...replaced].some(isCreate)
+        ? elsewhere(apis, agg)
+        : undefined,
     destroy: destroy && onRecord.includes(destroy) ? destroy : undefined,
     destroysAsOwn:
       destroy?.record.name === destroyRecordName(agg) &&

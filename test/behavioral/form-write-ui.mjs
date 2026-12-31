@@ -152,6 +152,9 @@ export async function formWriteProbe(browser, origin) {
       .catch(() => why.push(`the page after the new ${slug} is ${page.url()}`));
     return made.id;
   };
+  await page.goto(`${origin}/pallets/new`);
+  expect("a create that asks for nothing", (await submit("pallets-new")).body, {});
+  await at("pallets-detail").waitFor({ timeout: 10_000 });
   const toasts = () => page.locator("[data-sonner-toast]").allInnerTexts();
   await created("trays", "t1");
   await page.reload();
