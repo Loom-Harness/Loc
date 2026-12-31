@@ -39,6 +39,11 @@ commits it before the answer goes out.
 - **What a store keeps for its own writes** (`keep` in `platform/work.ts`) lives as long as
   the transaction and goes with a savepoint that is rolled back.  It never answers a read:
   one transaction can hold several callers.
+- **A save compares with the rows its load kept** (`platform/kept-rows.ts`), as long as the
+  root still has the version (`xmin`) it was loaded with; otherwise it reads the stored rows
+  again, and the last write wins.  A reference list is always read again: deleting its target
+  shortens it and leaves the root as it is.  A statement run by hand on a part's table alone
+  is not seen either, and the save then leaves that row as it is.
 
 **Rationale.** A page and its total read in two transactions can disagree, and a request that
 fails halfway through several bodies must keep nothing.  A savepoint per repository call
@@ -48,4 +53,4 @@ costs two round trips and protects nobody when no one catches the error.
 transaction*: `D-FAILURE-MODEL` leaves that to the caller.  *One transaction over two
 databases*: PostgreSQL has none without a coordinator.
 
-**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
+**Enforced by:** `test/kit/node-work.test.ts`, `test/kit/node-request-transaction.test.ts`, `test/kit/node-kept-rows.test.ts`, `test/system/node-transaction-census.test.ts`, `test/ir/plan/outside-calls.test.ts`, `test/system/node-outside-call-census.test.ts`, `test/generator/typescript/by-id-cache-store.test.ts`
