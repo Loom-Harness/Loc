@@ -1,3 +1,5 @@
+// Gate for D-SENSITIVE-INSPECT-ONLY (docs/decisions).
+//
 // `loom.sensitive-copy-untagged` — the tag follows a copied value: a field that
 // takes a `sensitive(…)` value, or one computed from it, declares the tag
 // (docs/language-reference/03-domain-modeling.md, "A value computed from a
