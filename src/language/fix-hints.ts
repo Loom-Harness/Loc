@@ -55,6 +55,7 @@ import { applyPagedForm, pagedFormEdits, unpagedTable } from "./paged-table.js";
 import { addressOf, isAddressable } from "./print/outline.js";
 import { pagesReplacement, replacePageCalls } from "./scaffold-api.js";
 import { uiClauseFor } from "./ui-apis.js";
+import { handlersFor, namesItsHandlers } from "./validators/hosted-records.js";
 
 /** The tightest ADDRESSABLE declaration enclosing `node` — the unit a
  *  member-level patch replaces.
@@ -445,7 +446,7 @@ const PROVIDERS: Record<string, FixHintProvider> = {
   // provideable when the address space grows a page/ui arm — not before.
 
   // A hosted context with no response records → `has handlers` on its header,
-  // which writes them.
+  // which writes them, or `has handlers(of: X)` beside the ones it names.
   "loom.hosted-context-without-records": (_d, _doc, node) => {
     const cst = node.$cstNode;
     if (!isBoundedContext(node) || !cst) return undefined;
@@ -457,9 +458,10 @@ const PROVIDERS: Record<string, FixHintProvider> = {
       end !== undefined
         ? end - cst.offset
         : cst.text.slice(0, cst.text.indexOf("{")).trimEnd().length;
-    const clause = !last ? " has handlers" : word === "has" ? ", handlers" : ", has handlers";
+    const calls = namesItsHandlers(node) ? handlersFor(node) : "handlers";
+    const clause = !last ? ` has ${calls}` : word === "has" ? `, ${calls}` : `, has ${calls}`;
     const source = cst.text.slice(0, at) + clause + cst.text.slice(at);
-    return replaceNode(node, source, "Write the records and their handlers: `has handlers`.");
+    return replaceNode(node, source, `Write the records and their handlers: \`has ${calls}\`.`);
   },
 
   // `Field { value: draft }` → `Field { bind: draft }`.  A bindable input binds

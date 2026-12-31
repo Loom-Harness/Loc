@@ -16,6 +16,7 @@ import {
   isCommandHandler,
   isCreate,
   isIdType,
+  isMacroArgRef,
   isModel,
   isOperation,
   isPayloadDecl,
@@ -82,9 +83,21 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
   return true;
 }
 
-/** Whether `ctx` says `has handlers`. */
-export function writesHandlers(ctx: BoundedContext): boolean {
-  return headerCalls(ctx.header).some((c) => c.name === "handlers");
+/** The declaration each `handlers` of `ctx`'s header is for, by name; `undefined` stands
+ *  for `has handlers` with no `of:`, which is for all of them. */
+export function handlersCalls(ctx: BoundedContext): (string | undefined)[] {
+  return headerCalls(ctx.header)
+    .filter((c) => c.name === "handlers")
+    .map((c) => {
+      const of = c.args.find((a) => a.name === "of")?.value;
+      return of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
+    });
+}
+
+/** Whether `ctx` says `has handlers` for its aggregate, workflow or projection `name`:
+ *  `has handlers` for the whole context, or `has handlers(of: <name>)`. */
+export function writesHandlers(ctx: BoundedContext, name: string): boolean {
+  return handlersCalls(ctx).some((of) => of === undefined || of === name);
 }
 
 /** The aggregate whose id the record `name` of `ctx` carries as `id`, when the author
@@ -99,13 +112,13 @@ export function recordSubject(ctx: BoundedContext, name: string): string | undef
 }
 
 /** The names the source of `agg`'s context gives a handler of the operation, where the
- *  context does not say `has handlers`: an unfolded handler keeps the name it was
+ *  context does not say `has handlers` for it: an unfolded handler keeps the name it was
  *  written under, though the short name now has a declaration of the author's.  Only a
  *  handler whose record carries an id of `agg` acts on one.  Of two, one that a route of
  *  the author's sends has its place already. */
 export function writtenNames(opName: string, agg: Aggregate): readonly string[] {
   const ctx = agg.$container;
-  if (!isMultiWord(opName) || !isBoundedContext(ctx) || writesHandlers(ctx)) return [];
+  if (!isMultiWord(opName) || !isBoundedContext(ctx) || writesHandlers(ctx, agg.name)) return [];
   const short = upperFirst(opName);
   const names = [`${short}${upperFirst(agg.name)}`, short].filter(
     (name) =>

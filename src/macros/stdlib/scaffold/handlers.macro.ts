@@ -1,3 +1,6 @@
+import { diagMessage } from "../../../diagnostics/messages.js";
+import { contextMembers } from "../../../language/builtin-libraries.js";
+import type { Aggregate, Projection, Workflow } from "../../../language/generated/ast.js";
 import { isPatchOperation } from "../../../language/patch-stmt.js";
 import { builtinAggregate } from "../../../util/builtin-aggregates.js";
 import { CAN_RESULT } from "../../../util/builtin-type-names.js";
@@ -40,6 +43,7 @@ import {
   eventStreamHandlerName,
   eventStreamReadTargets,
   type HandlerTarget,
+  handledDeclarations,
   handlerTargets,
   historyHandlerName,
   historyReadTargets,
@@ -65,7 +69,7 @@ import {
   targetRecordName,
   unpagedListTargets,
 } from "./_handlers-shared.js";
-import { operationBaseName } from "./_operation-names.js";
+import { handlersCalls, operationBaseName } from "./_operation-names.js";
 
 /** Emit an application-layer `commandHandler` / `queryHandler` for every
  * eligible source of every aggregate in the host context
@@ -114,6 +118,9 @@ import { operationBaseName } from "./_operation-names.js";
  * return — the wire is already that shape (transport projects the entity), so
  * the declaration only aligns with reality.
  *
+ * `has handlers(of: Order)` writes what belongs to one aggregate, workflow (its instance
+ * reads) or projection, and `unfold` opens `has handlers` into one such call each.
+ *
  * Host-local: the handlers splice into the context's own `members[]`, so the
  * subtree-splice invariant is untouched.  Pairs with `routes`, which emits
  * the matching `route`s from the same `handlerTargets` selection — a route can
@@ -127,15 +134,27 @@ export default defineMacro({
     "Emits a commandHandler/queryHandler for every operation, create, find, and " +
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
-  expand({ target, error, facts }) {
+  params: {
+    of: { kind: "ref", of: ["Aggregate", "Workflow", "Projection"], optional: true },
+  },
+  levels: ({ target, args }) =>
+    args.of === undefined
+      ? handledDeclarations(target as BoundedContext).map((of) => ({ of }))
+      : undefined,
+  expand({ target, args, error, facts }) {
     const ctx = target as BoundedContext;
+    const of = args.of as Handled | undefined;
+    if (of && !mayWrite(ctx, of, error)) return [];
+    const mine = (decl: Handled): boolean => of === undefined || of === decl;
+    const ofMine = ({ agg }: { readonly agg: Aggregate }): boolean => mine(agg);
     // A name an authored declaration holds is never taken over silently: the
     // scaffold refuses it, leaves that declaration its name and emits nothing
     // else under it.
     const taken = new Set<string>();
-    for (const { name, message } of scaffoldNameTakenMessages(ctx)) {
+    for (const { name, owner, message } of scaffoldNameTakenMessages(ctx)) {
       taken.add(name);
-      error?.("loom.scaffold-name-taken", message);
+      // Each call answers for what it writes itself.
+      if (of === undefined || of.name === owner) error?.("loom.scaffold-name-taken", message);
     }
     // Contract records first, then the handlers: `unfold` prints the API
     // contract before the code that realises it.
@@ -147,9 +166,11 @@ export default defineMacro({
       emptyRecords.push(query(queryRecordName(handler), []));
       return [param(QUERY, namedType(queryRecordName(handler)))];
     };
-    const handlers = handlerTargets(ctx).map((t) => buildHandler(t, errors));
+    const handlers = handlerTargets(ctx)
+      .filter(ofMine)
+      .map((t) => buildHandler(t, errors));
     const lists = listReadTargets(ctx)
-      .filter(({ agg }) => !taken.has(listHandlerName(agg, ctx)))
+      .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
         queryHandler(
           listHandlerName(agg, ctx),
@@ -170,7 +191,7 @@ export default defineMacro({
         ),
       );
     const unpagedLists = unpagedListTargets(ctx)
-      .filter(({ agg }) => !taken.has(listHandlerName(agg, ctx)))
+      .filter(({ agg }) => mine(agg) && !taken.has(listHandlerName(agg, ctx)))
       .map(({ agg, repo }) =>
         queryHandler(
           listHandlerName(agg, ctx),
@@ -190,6 +211,7 @@ export default defineMacro({
       );
     const canTargets = permissionQueryTargets(ctx).filter(
       ({ agg, op }) =>
+        mine(agg) &&
         !taken.has(canHandlerName(operationBaseName(op.name, agg))) &&
         !taken.has(canRecordName(operationBaseName(op.name, agg))),
     );
@@ -218,6 +240,7 @@ export default defineMacro({
     // The history read: `GetOrderHistory(query) { let h = Orders.history(query.id) }`.
     const histories = historyReadTargets(ctx).filter(
       ({ agg }) =>
+        mine(agg) &&
         !taken.has(historyHandlerName(agg.name)) &&
         !taken.has(queryRecordName(historyHandlerName(agg.name))),
     );
@@ -243,7 +266,7 @@ export default defineMacro({
     );
     // The event-stream read: `AccountEvents(query): AccountEvent paged`.
     const streams = eventStreamReadTargets(ctx).filter(
-      ({ agg }) => !taken.has(eventStreamHandlerName(agg.name)),
+      ({ agg }) => mine(agg) && !taken.has(eventStreamHandlerName(agg.name)),
     );
     const streamRecords = streams.map(({ agg }) =>
       query(queryRecordName(eventStreamHandlerName(agg.name)), [idField(agg.name)]),
@@ -269,6 +292,7 @@ export default defineMacro({
     // `GetTotals(query) { let result = Totals.get(query.key) }`.
     const projections = projectionReadTargets(ctx).filter(
       ({ projection: p }) =>
+        mine(p) &&
         !taken.has(projectionListHandlerName(p.name)) &&
         !taken.has(projectionGetHandlerName(p.name)) &&
         !taken.has(queryRecordName(projectionGetHandlerName(p.name))),
@@ -308,8 +332,10 @@ export default defineMacro({
     // `GetStats(query) { let result = Stats.get() }`, and with parameters
     // `ListUnder(query) { let result = Under(query.max).all() }`.
     const queryTimeReads = queryProjectionReadTargets(ctx).filter(
-      ({ handler, params }) =>
-        !taken.has(handler) && (params.length === 0 || !taken.has(queryRecordName(handler))),
+      ({ projection: p, handler, params }) =>
+        mine(p) &&
+        !taken.has(handler) &&
+        (params.length === 0 || !taken.has(queryRecordName(handler))),
     );
     const queryTimeRecords = queryTimeReads
       .filter(({ params }) => params.length > 0)
@@ -342,6 +368,7 @@ export default defineMacro({
     // `GetShipInstance(query) { let instance = Ship.instance(query.id) }`.
     const instances = instanceReadTargets(ctx).filter(
       ({ workflow: w }) =>
+        mine(w) &&
         !taken.has(instanceRecordName(w.name)) &&
         !taken.has(instanceListHandlerName(w.name)) &&
         !taken.has(instanceGetHandlerName(w.name)) &&
@@ -383,7 +410,7 @@ export default defineMacro({
       ),
     ]);
     return [
-      ...contractRecords(ctx, taken),
+      ...contractRecords(ctx, taken, mine),
       ...canRecords,
       ...historyRecords,
       ...streamRecords,
@@ -403,6 +430,32 @@ export default defineMacro({
     ];
   },
 });
+
+/** What a `has handlers(of: …)` names. */
+type Handled = Aggregate | Workflow | Projection;
+
+/** Whether `handlers(of: <of>)` stands: beside no other `handlers` for it, on the context
+ *  that declares it, and with something to write. */
+function mayWrite(
+  ctx: BoundedContext,
+  of: Handled,
+  error: ((code: `loom.${string}`, message: string) => void) | undefined,
+): boolean {
+  const { name } = of;
+  const context = ctx.name;
+  const said = handlersCalls(ctx);
+  const refusal = !contextMembers(ctx).includes(of)
+    ? diagMessage("loom.scaffold-handlers-of", { name, context })
+    : said.includes(undefined)
+      ? diagMessage("loom.scaffold-handlers-of#beside-all", { name, context })
+      : said.filter((s) => s === name).length > 1
+        ? diagMessage("loom.scaffold-handlers-of#twice", { name, context })
+        : !handledDeclarations(ctx).includes(of)
+          ? diagMessage("loom.scaffold-handlers-of#nothing", { name, context })
+          : undefined;
+  if (refusal !== undefined) error?.("loom.scaffold-handlers-of", refusal);
+  return refusal === undefined;
+}
 
 /** Build the `commandHandler` / `queryHandler` AST for one target.  Each
  * handler takes a SINGLE `command`/`query` record param (the contract record

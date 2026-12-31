@@ -31,7 +31,7 @@ import type { AstNode, LangiumDocument } from "langium";
 import { AstUtils, DocumentState } from "langium";
 import type { LangiumSharedServices } from "langium/lsp";
 import { diagMessage } from "../diagnostics/messages.js";
-import { redecideBuiltins } from "../language/builtin-libraries.js";
+import { contextMembers, redecideBuiltins } from "../language/builtin-libraries.js";
 import { composedFor } from "../language/composed-roots.js";
 import { callWord, headerCalls, hostHeader, wordedCalls } from "../language/decl-header.js";
 import {
@@ -56,6 +56,7 @@ import {
   isObserveDecl,
   isPolicyDecl,
   isPostfixChain,
+  isProjection,
   isProperty,
   isRetrieval,
   isSubdomain,
@@ -316,6 +317,7 @@ interface Inventory {
   Subdomain: Declared;
   BoundedContext: Declared;
   Workflow: Declared;
+  Projection: Declared;
   ValueObject: Declared;
   EnumDecl: Declared;
   /** Reusable predicate specifications (`criterion X(...) of T = …`) keyed by
@@ -362,6 +364,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
     Subdomain: new Map(),
     BoundedContext: new Map(),
     Workflow: new Map(),
+    Projection: new Map(),
     ValueObject: new Map(),
     EnumDecl: new Map(),
     Criterion: new Map(),
@@ -391,6 +394,7 @@ function buildInventory(model: Model, shared?: LangiumSharedServices): Inventory
       else if (isSubdomain(node)) declare(inv.Subdomain, named.name, node);
       else if (isBoundedContext(node)) declare(inv.BoundedContext, named.name, node);
       else if (isWorkflow(node)) declare(inv.Workflow, named.name, node);
+      else if (isProjection(node)) declare(inv.Projection, named.name, node);
       else if (node.$type === "ValueObject") declare(inv.ValueObject, named.name, node);
       else if (node.$type === "EnumDecl") declare(inv.EnumDecl, named.name, node);
       else if (isCriterion(node)) declare(inv.Criterion, named.name, node);
@@ -2076,7 +2080,9 @@ export function collectUnresolvedMacroRefs(
         });
     }
     if (target) {
-      providers.add(AstUtils.getDocument(target).uri.toString());
+      // A built-in declaration is in no document of the workspace.
+      const { $document } = AstUtils.findRootNode(target);
+      if ($document) providers.add($document.uri.toString());
       return;
     }
     unresolved = true;
@@ -2153,6 +2159,16 @@ function resolveRef(
   );
   const own = byKind.flat().find((n) => context !== undefined && homeOf(n) === context);
   if (own) return [own];
+  // One the context has from elsewhere: a macro wrote it, or it is built in
+  // (`AuditEntry`).
+  const holders = (context !== undefined && inv.BoundedContext.get(context)) || [];
+  const held = holders
+    .filter(isBoundedContext)
+    .flatMap((c) => contextMembers(c))
+    .find(
+      (m) => written === (m as { name?: string }).name && [kinds].flat().some((k) => k === m.$type),
+    );
+  if (held) return [held];
   const found = byKind.find((nodes) => nodes.length > 0) ?? [];
   const homes = new Set(found.map(homeOf));
   return homes.size > 1 ? found : found.slice(-1);

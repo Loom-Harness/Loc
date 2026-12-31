@@ -1333,7 +1333,7 @@ MacroArgValue:
     {infer MacroArgString} string=STRING
     | {infer MacroArgBool} bool=('true' | 'false')
     | {infer MacroArgInt} int=INT
-    | {infer MacroArgRef} ref=ContextQualifiedName
+    | {infer MacroArgRef} ref=(ContextQualifiedName | 'AuditEntry')
     | {infer MacroArgRefList} '[' (refs+=ContextQualifiedName (',' refs+=ContextQualifiedName)* ','?)? ']';
 
 type AggregateMember =

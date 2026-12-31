@@ -507,8 +507,9 @@ same name wins over the spliced one.
 
 ### What an operation handler answers
 
-`handlers` writes one handler per public operation, and the handler
-answers what the operation answers, so the route reads like the derived one:
+`handlers` writes one handler per public operation (`handlers(of: Order)` those of one
+aggregate), and the handler answers what the operation answers, so the route reads like
+the derived one:
 
 | the operation returns | the handler |
 |---|---|

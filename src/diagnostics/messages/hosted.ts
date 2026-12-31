@@ -18,6 +18,14 @@ export const messages = {
   }) =>
     `deployable '${p.deployable}' hosts context '${p.context}', which declares no response record ${p.records}. ` +
     `Write \`context ${p.context} has handlers\`, which writes the request and response records and the handlers that take them, or declare the records by hand.`,
+  "loom.hosted-context-without-records#by-name": (p: {
+    deployable: unknown;
+    context: unknown;
+    records: unknown;
+    calls: string;
+  }) =>
+    `deployable '${p.deployable}' hosts context '${p.context}', whose header names its handlers one by one and leaves out response record ${p.records}. ` +
+    `Add \`${p.calls}\` to it, or declare the records by hand.`,
   "loom.hosted-type-name-collision": (p: {
     kind: unknown;
     name: unknown;
