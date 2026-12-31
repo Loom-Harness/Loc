@@ -747,12 +747,46 @@
     {
       "seq": 55,
       "method": "POST",
+      "path": "/api/loans/{id}/update",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Loan {id} not found",
+        "instance": "/api/loans/{id}/update",
+        "params": {
+          "type": "Sales.Loan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "DELETE",
+      "path": "/api/loans/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Loan {id} not found",
+        "instance": "/api/loans/{id}",
+        "params": {
+          "type": "Sales.Loan"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
       "path": "/api/loans/{id}/renew",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 56,
+      "seq": 58,
       "method": "GET",
       "path": "/api/loans/{id}",
       "status": 200,
@@ -765,7 +799,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 59,
       "method": "GET",
       "path": "/api/loans/{id}",
       "status": 200,
@@ -778,7 +812,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 60,
       "method": "POST",
       "path": "/api/loans/{id}/renew",
       "status": 404,
@@ -795,7 +829,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 61,
       "method": "GET",
       "path": "/api/loans",
       "status": 200,
@@ -808,39 +842,89 @@
       }
     },
     {
-      "seq": 60,
-      "method": "POST",
-      "path": "/api/memos",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
-    },
-    {
-      "seq": 61,
-      "method": "POST",
-      "path": "/api/workflows/watch",
-      "status": 422,
-      "body": {
-        "code": "problem.dangling-reference",
-        "detail": "The request references a record that does not exist.",
-        "instance": "/api/workflows/watch",
-        "status": 422,
-        "title": "Unprocessable Entity",
-        "type": "about:blank"
-      }
-    },
-    {
       "seq": 62,
       "method": "POST",
-      "path": "/api/memos",
-      "status": 201,
-      "body": {
-        "id": "<volatile:key>"
-      }
+      "path": "/api/loans/{id}/update",
+      "status": 204,
+      "body": ""
     },
     {
       "seq": 63,
+      "method": "DELETE",
+      "path": "/api/loans/{id}",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/members/{id}",
+      "status": 200,
+      "body": {
+        "account": "ann",
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "suspended": false
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/members",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "account": "ann",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "suspended": false
+          },
+          {
+            "account": "bob",
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "suspended": true
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/loans",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "borrower": "<uuid>",
+            "id": "<volatile:key>",
+            "renewed": true,
+            "rowVersion": 2,
+            "title": "Emma"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 68,
       "method": "POST",
       "path": "/api/workflows/watch",
       "status": 422,
@@ -854,14 +938,37 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/workflows/watch",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/watch",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 71,
       "method": "POST",
       "path": "/api/workflows/watch",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 65,
+      "seq": 72,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 200,
@@ -870,7 +977,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 73,
       "method": "GET",
       "path": "/api/workflows/watch/instances",
       "status": 200,
@@ -887,7 +994,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 74,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -901,7 +1008,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 75,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -915,7 +1022,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 76,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -929,7 +1036,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 77,
       "method": "GET",
       "path": "/api/workflows/follow/instances/{id}",
       "status": 404,
@@ -943,7 +1050,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 78,
       "method": "GET",
       "path": "/api/workflows/watch/instances/{id}",
       "status": 404,
@@ -957,7 +1064,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 79,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -971,7 +1078,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 80,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -981,7 +1088,7 @@
       }
     },
     {
-      "seq": 74,
+      "seq": 81,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,
@@ -998,7 +1105,7 @@
       }
     },
     {
-      "seq": 75,
+      "seq": 82,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,
@@ -1015,7 +1122,7 @@
       }
     },
     {
-      "seq": 76,
+      "seq": 83,
       "method": "POST",
       "path": "/api/orders/{id}/settle",
       "status": 404,
