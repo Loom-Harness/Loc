@@ -433,7 +433,12 @@ async function runCase(c) {
     // channel owes a delivery (every in-process listener is outbox-delivered
     // on node), so the generated text — not the model's channels — decides
     // whether a request settles.
-    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir) ? () => awaitOutboxDrained(DATABASE_URL) : undefined;
+    globalThis.__loomSettle = !EXTERNAL_BASE && startsOutboxRelay(deplDir)
+      ? async () => {
+          // Each database of the deployable has its own outbox.
+          for (const url of [DATABASE_URL, ...Object.values(extraDbEnv)]) await awaitOutboxDrained(url);
+        }
+      : undefined;
     const { run } = await import(pathToFileURL(bundle).href);
     const api = await run();
     const indexProbe = EXTERNAL_BASE ? [] : await outboxIndexProbe(deplDir);
