@@ -449,11 +449,11 @@ Phoenix/HEEx server render: **React** (`<details>` + JSX), **Vue**
 
 ```ddd
 // A scaffolded aggregate with a provenanced field (examples/provenance.ddd):
-aggregate Order is optimisticallyConcurrent, has crud {
-  quantity: int
-  unitPrice: int
-  discount: int
-  total: int provenanced          // ← the scaffold detail page adds a "?" here
+aggregate Order is optimisticallyConcurrent {
+  protected quantity: int = 0
+  protected unitPrice: int = 0
+  protected discount: int = 0
+  protected total: int provenanced = 0   // ← the scaffold detail page adds a "?" here
 
   operation reprice(qty: int, price: int) {
     total := qty * price - discount
