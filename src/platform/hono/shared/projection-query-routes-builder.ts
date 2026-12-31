@@ -1663,7 +1663,7 @@ function projectionBypass(p: ProjectionIR): FilterBypass {
 function scopeCallFor(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string | null {
   const agg = projectionSourceAggregate(p, ctx);
   if (!agg) return null;
-  return drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p), by: `${WORK}.caller` });
+  return drizzleScopeCall(agg, ctx, `${WORK}.caller`, projectionBypass(p));
 }
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it

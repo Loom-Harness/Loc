@@ -391,7 +391,11 @@ function markFormWrites(sys: EnrichedSystemIR, hosts: readonly { readonly body?:
       markSent(
         sys,
         call.pageApiOp,
-        sentOf(form.write, { subjects: form.subjects, stored: form.stored }),
+        sentOf(form.write, {
+          ...(form.record ? { record: form.record } : {}),
+          subjects: form.subjects,
+          stored: form.stored,
+        }),
       );
     });
   }

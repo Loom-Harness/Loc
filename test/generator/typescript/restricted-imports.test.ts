@@ -1,6 +1,6 @@
 // The one table of who may import what (`restricted-imports.ts`): every rule
 // refuses and admits, a restricted name has no other spelling, and no module
-// hands one on.
+// hands one on. Holds D-NODE-WORK.
 import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";

@@ -4,7 +4,7 @@
 //
 //   redis     broadcast reaches both backends; a backend that is down misses it
 //   rabbitmq  each consumer group (one per backend) gets a message once; a
-//             reaction that keeps failing lands in broker_channels.dlq.<address>
+//             reaction that keeps failing lands in the backend's own dead-letter queue
 //   kafka     each group gets every record once; a backend that was down
 //             replays what it missed from the retained log
 //
@@ -15,6 +15,7 @@
 import { expect, type Page, test } from "./_test";
 import {
   browserCanReachNetwork,
+  deadLetterQueue,
   recordAndGenerate,
   startFromExample,
   waitForBundle,
@@ -146,14 +147,18 @@ test("channels: redis broadcast, rabbitmq queue + DLQ, kafka log replay across t
 
   await test.step("rabbitmq: a reaction that keeps failing is dead-lettered", async () => {
     await launch(page, "POISON");
-    // Each backend's group fails its copy five times, then parks it.
+    // Each backend's group fails its copy five times, then parks it in the backend's own queue.
     await expect
       .poll(
-        async () =>
-          (await broker(page)).rabbitmq.queues.find((q) => q.name === "broker_channels.dlq.broker_channels.Catalog.Listings")?.ready,
+        async () => {
+          const { queues } = (await broker(page)).rabbitmq;
+          return ["admin", "storefront"].map(
+            (d) => queues.find((q) => q.name === deadLetterQueue(d, "broker_channels.Catalog.Listings"))?.ready,
+          );
+        },
         { timeout: 30_000 },
       )
-      .toBe(2);
+      .toEqual([1, 1]);
     const { journal, rabbitmq } = await broker(page);
     for (const client of ["admin", "storefront"]) {
       const poisoned = journal.filter(

@@ -1,9 +1,14 @@
 import { type Locator, type Page, expect } from "@playwright/test";
+import { brokerTopology } from "../../src/util/channels";
 import { LANGUAGE_VERSION } from "../../src/util/toolchain-version";
 
 /** A spec's inline model as a model root: it opens with the current `version`
  *  line, on its own first line, so its line numbers stay as written. */
 export const asRoot = (source: string): string => `version ${LANGUAGE_VERSION}; ${source}`;
+
+/** The RabbitMQ queue `deployable` parks the dead letters of `address` in. */
+export const deadLetterQueue = (deployable: string, address: string): string =>
+  brokerTopology(address.split(".")[0]!, deployable).deadLetterQueuePrefix + address;
 
 // Probe the npm registry from the page context so the test can decide
 // whether to exercise the network-dependent bundle/boot stages.  The

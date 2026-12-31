@@ -275,8 +275,11 @@ test("a page reads the response record a route answers: one, a list, a page and 
   const id = await seat(page, "Balcony", 12);
   await page.goto(`/seat-records/${id}`);
   await expect(page.getByTestId("record-one")).toHaveText("Balcony");
-  await expect(page.getByTestId("record-list")).toHaveText("Balcony");
-  await expect(page.getByTestId("record-page")).toContainText("Balcony");
+  // The record leaves the row's id out; the route answers it all the same.
+  await expect(page.getByTestId("record-list")).toHaveText(id);
+  await expect(page.getByTestId("record-page").locator(`a[href="/seat-records/${id}"]`)).toHaveText(
+    "Balcony",
+  );
   await expect(page.getByTestId("note-label")).toHaveText("Balcony");
   // Each value element carries the test id the page gives it, an empty one too.
   await expect(page.getByTestId("note-price")).toHaveText(/12\.50/);

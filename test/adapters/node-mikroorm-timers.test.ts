@@ -89,7 +89,7 @@ describe("MikroORM timerSource scheduling", () => {
 
   it("claims the period on the EntityManager connection and maps the claim table", async () => {
     expect(await store("every: 30s")).toContain(
-      '(await conn.execute(CLAIMS[timer].replace("__NOW_MS__", String(Date.now())))) as unknown[]',
+      '(await conn.execute(CLAIMS[timer].replace("__NOW_MS__", String(at.getTime())))) as unknown[]',
     );
     const files = await emit(sys("mikroorm", "every: 30s"));
     expect(nodeFile(files, "d/db/entities.ts") as string).toContain('tableName: "__timer",');

@@ -1167,8 +1167,7 @@ them concurrently.
 
 **A pool of one.** `LOOM_BH_MIKRO_POOL=1 node run-mikroorm.mjs` gives each booted app one
 connection: a request that waits for a second while it holds the first fails its case. The
-app then starts without the boot lock, which needs a second connection. The default node
-tier has that already, since PGlite is one connection.
+default node tier has that already, since PGlite is one connection.
 
 **The DATABASE collides too, and it fails differently.** `run-java.mjs` and
 `run-dotnet.mjs` both default to the **`app`** database, and each resets it

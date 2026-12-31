@@ -53,11 +53,7 @@ import { type ForeignProbe, refAdmissionLines, refPortLines } from "./ref-admiss
 import { ownValue } from "./render-expr.js";
 import { domainClassType } from "./render-module-expr.js";
 import { storedRowRead } from "./repository-find-builder.js";
-import {
-  drizzleKindPredicate,
-  drizzleScopeCall,
-  repoTableName,
-} from "./repository-find-predicate.js";
+import { drizzleKindPredicate, repoTableName } from "./repository-find-predicate.js";
 import { savePreconditionGuardedWrite } from "./repository-guarded-write.js";
 import {
   childTenantProjection,
@@ -607,7 +603,7 @@ function builtinSaveMethod(agg: EnrichedAggregateIR, ctx: EnrichedBoundedContext
   const b = builtinDescriptor(agg.name);
   const own = `${T.schema}.${repoTableName(agg, ctx)}`;
   const runtime = `${T.schema}.${TS_RUNTIME.outboxTable}`;
-  const scope = drizzleScopeCall(agg, ctx, { write: true });
+  const scope = drizzleKindPredicate(agg, ctx);
   const where = `${T.and}(${T.eq}(${own}.id, aggregate.id as string)${scope ? `, ${scope}` : ""})`;
   const arms = b.operations.map((op, i) => {
     const head = `${i === 0 ? "    if" : " else if"} (effect === ${JSON.stringify(op.name)}) {`;

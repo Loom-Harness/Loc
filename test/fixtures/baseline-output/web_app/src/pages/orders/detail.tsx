@@ -142,7 +142,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
           name="productId"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Product</FormLabel>
+              <FormLabel>{ t("Orders.Order.addLine.picker.productId", "Product") }</FormLabel>
               <Select onValueChange={field.onChange} value={(field.value as string) ?? ""}>
                 <FormControl>
                   <SelectTrigger data-testid="orders-op-addLine-input-productId">
@@ -168,7 +168,7 @@ function AddLineDialog({ mutation, id }: { mutation: ReturnType<typeof useAddLin
           name="qty"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Qty</FormLabel>
+              <FormLabel>{ t("Orders.Order.addLine.field.qty", "Qty") }</FormLabel>
               <FormControl>
                 <Input
                   type="text"
@@ -251,9 +251,9 @@ export default function OrderDetail() {
   const navigate = useNavigate();
   const order = useOrderById(id);
   const deleteOrder = useDeleteOrder();
-  const update = useUpdateOrder();
-  const addLine = useAddLine();
-  const confirm = useConfirmOrder();
+  const updateWrite = useUpdateOrder();
+  const addLineWrite = useAddLine();
+  const confirmWrite = useConfirmOrder();
   return (
     <div className="flex flex-col gap-4 [&>button]:self-start" data-testid="orders-detail">
       <nav aria-label={t("pack.shadcn.breadcrumbsLandmark.dfc3fw", "Breadcrumb")} className="app-breadcrumbs flex items-center gap-2 text-sm text-muted-foreground">
@@ -309,11 +309,11 @@ export default function OrderDetail() {
               </div></CardContent>
             </Card>
             <div className="flex flex-row items-center gap-2">
-              <UpdateOrderDialog mutation={ update } id={ id ?? "" } record={ order.data! } />
+              <UpdateOrderDialog mutation={ updateWrite } id={ id ?? "" } record={ order.data! } />
     
-              <AddLineDialog mutation={ addLine } id={ id ?? "" } />
+              <AddLineDialog mutation={ addLineWrite } id={ id ?? "" } />
     
-              <ConfirmOrderDialog mutation={ confirm } id={ id ?? "" } />
+              <ConfirmOrderDialog mutation={ confirmWrite } id={ id ?? "" } />
     
             </div>
             <Button onClick={() => { if (window.confirm(t("chrome.deleteConfirm.Order", "Delete this order?"))) deleteOrder.click({ id: id ?? "" }, undefined, () => { navigate("/orders"); }); }} disabled={deleteOrder.isPending} aria-busy={deleteOrder.isPending} data-testid="orders-destroy">{t("chrome.deleteEntity.Order", "Delete Order")}</Button>

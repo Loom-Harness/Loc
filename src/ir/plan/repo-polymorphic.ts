@@ -1,11 +1,12 @@
 // The routed polymorphic base read — `GET /api/<bases>`.
 
 import { carriesFieldMask } from "../enrich/mask-members.js";
-import { type PolymorphicRead, polymorphicReadFor } from "../enrich/read-scope.js";
+import { baseReadFor, type PolymorphicRead } from "../enrich/read-scope.js";
 import type { AggregateIR, BoundedContextIR, FindIR, RouteIR } from "../types/loom-ir.js";
 import { type LoweredFindIR, loweredFind } from "../types/lowered.js";
 import { type ApiOperationIR, apiStatusContext, servedOperations } from "../util/api-surface.js";
 import { deriveContextOperations } from "../util/derived-operations.js";
+import { isMiddleTphBase } from "../util/inheritance.js";
 import { derivePolymorphicReadOperations } from "../util/operation-shape.js";
 import { routedApiOperations } from "../util/routed-api-operations.js";
 import { servesDerivedRoute } from "./derived-surface.js";
@@ -29,7 +30,7 @@ export function polymorphicReadGates(
   base: AggregateIR,
   ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
 ): PolymorphicReadGate[] {
-  const read = polymorphicReadFor(base, ctx.aggregates);
+  const read = baseReadFor(base, ctx.aggregates);
   if (!read) return [];
   const out: PolymorphicReadGate[] = [];
   for (const v of read.variants) {
@@ -49,7 +50,7 @@ export function polymorphicReadMasked(
   base: AggregateIR,
   ctx: Pick<BoundedContextIR, "aggregates">,
 ): string[] {
-  const read = polymorphicReadFor(base, ctx.aggregates);
+  const read = baseReadFor(base, ctx.aggregates);
   if (!read) return [];
   return read.variants
     .map((v) => ctx.aggregates.find((a) => a.name === v.aggregate))
@@ -60,16 +61,22 @@ export function polymorphicReadMasked(
 /** `base`'s polymorphic read when it is routed, else `undefined`.  It is
  *  routed whenever every concrete serves its own list read: each concrete's
  *  gate and mask ride the base route (`polymorphicReadGates`,
- *  `polymorphicReadMasked`). */
+ *  `polymorphicReadMasked`).  A frozen deployable's view of the context has none for a
+ *  base in the middle of a shared table. */
 export function routedPolymorphicRead(
   base: AggregateIR,
-  ctx: Pick<BoundedContextIR, "aggregates" | "repositories">,
+  ctx: Pick<BoundedContextIR, "aggregates" | "repositories" | "derivedSurface">,
 ): PolymorphicRead | undefined {
   if (base.derivedSurface === "unmounted") return undefined;
-  const read = polymorphicReadFor(base, ctx.aggregates);
+  if (isMiddleTphBase(base, ctx.aggregates) && !writtenRoutesView(ctx)) return undefined;
+  const read = baseReadFor(base, ctx.aggregates);
   if (!read) return undefined;
   return read.variants.every((v) => concreteAll(v.aggregate, ctx)) ? read : undefined;
 }
+
+/** Whether `ctx` is the model's own context or a live deployable's view of it. */
+const writtenRoutesView = (ctx: Pick<BoundedContextIR, "derivedSurface">): boolean =>
+  typeof ctx.derivedSurface !== "object" || ctx.derivedSurface.writtenRoutes !== undefined;
 
 function concreteAll(
   aggregate: string,
@@ -95,6 +102,16 @@ export function polymorphicReadOperations(
   return read
     ? derivePolymorphicReadOperations(base, read.layout, apiStatusContext(ctx), guarded)
     : [];
+}
+
+/** The names a call uses for the reads of the bases in the middle of a shared table, which
+ *  no frozen target answers. */
+export function middleBaseReadNames(ctx: BoundedContextIR): Set<string> {
+  return new Set(
+    ctx.aggregates
+      .filter((a) => isMiddleTphBase(a, ctx.aggregates))
+      .flatMap((a) => polymorphicReadOperations(a, ctx).map((op) => op.callName ?? op.id)),
+  );
 }
 
 /** Every HTTP operation a context serves: each aggregate's own operations,

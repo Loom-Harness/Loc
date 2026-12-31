@@ -1,30 +1,23 @@
-// A SERVER-OWNED field with no default — `protected openedAt: datetime` — takes
-// the language-defined absent value on create (`src/ir/util/server-init-seed.ts`):
-// a datetime is created at now, a number at 0, a bool at false, a string at
-// "", a collection at []. `protected` keeps the field off the create input and
-// the field declares no `= <default>`, so the create factory is the only
-// place its value can come from.
+// A SERVER-OWNED field takes its first value from the model: `protected
+// openedAt: datetime = now()` is created at now, `protected hits: int = 0` at 0.
+// `protected` keeps the field off the create input, so the create factory has to
+// apply the default itself. Only a list may leave it out: `labels` starts empty.
 //
-// The split this fixture exists for: node and python seeded every row below.
-// .NET left the CLR default (`openedAt` read back as 0001-01-01; the string
-// and list went in as NULL and the create answered 500); java left the field
-// unassigned (NULL into the NOT NULL column for datetime / decimal / string /
-// list — 500); elixir set none of them (500 on all six).
-//
-// `internal seenAt: datetime` is the same rule under the other server-owned
-// modifier: never readable, so the row only proves the create succeeds.
+// `internal seenAt: datetime = now()` is the same rule under the other
+// server-owned modifier: never readable, so the row only proves the create
+// succeeds.
 system ManagedSeeds {
   subdomain Work {
     context Desk has handlers {
       aggregate Ticket is optimisticallyConcurrent {
         title: string
-        protected openedAt: datetime
-        protected hits: int
-        protected weight: decimal
-        protected escalated: bool
-        protected note: string
+        protected openedAt: datetime = now()
+        protected hits: int = 0
+        protected weight: decimal = 0
+        protected escalated: bool = false
+        protected note: string = ""
         protected labels: string[]
-        internal seenAt: datetime
+        internal seenAt: datetime = now()
         create(title: string) { }
       }
     }
@@ -40,7 +33,7 @@ system ManagedSeeds {
     port: 4000
   }
 
-  test e2e "a server-owned field with no default reads back at its language-defined seed" against d {
+  test e2e "a server-owned field reads back at the first value the model gives it" against d {
     let t = DeskApi.createTicket(title: "Seeded")
     let read = DeskApi.getTicketById(id: t.id)
     expect(read.title).toBe("Seeded")

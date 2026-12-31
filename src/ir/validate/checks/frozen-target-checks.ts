@@ -36,11 +36,13 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
+import { middleBaseReadBy } from "../../plan/base-reads.js";
 import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
+import { e2eTestsCalling } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -77,7 +79,15 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
-import { baseReferences, scopedReferences } from "../../plan/ref-scope.js";
+import {
+  admittedReferences,
+  askedStateReferences,
+  baseReferences,
+  inValueObject,
+  referencePath,
+  scopedReferences,
+} from "../../plan/ref-scope.js";
+import { middleBaseReadNames } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -311,6 +321,16 @@ type IrNode = Readonly<Record<string, unknown>>;
 /** Whether any object under `node` answers `test`.  Types and expressions sit in every
  *  slot of a declaration, so the search follows the data, not a list of slots; the
  *  model is a tree of plain values. */
+/** The forms `primitive` of `ui` that say what the page does after the write. */
+function thenOf(ui: UiIR, primitive: string): ConstructUse[] {
+  const uses: ConstructUse[] = [];
+  forEachUiExpr(ui, ({ expr, source }) => {
+    if (expr.kind === "call" && expr.name === primitive && expr.argNames?.includes("then"))
+      uses.push({ what: source, source, origin: expr.origin });
+  });
+  return uses;
+}
+
 function holds(node: unknown, test: (n: IrNode) => boolean): boolean {
   if (Array.isArray(node)) return node.some((n) => holds(n, test));
   if (typeof node !== "object" || node === null) return false;
@@ -417,14 +437,7 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
   },
   "arg:createFormThen@ui": {
     label: "`CreateForm`'s `then:`",
-    ui: (ui) => {
-      const uses: ConstructUse[] = [];
-      forEachUiExpr(ui, ({ expr, source }) => {
-        if (expr.kind === "call" && expr.name === "CreateForm" && expr.argNames?.includes("then"))
-          uses.push({ what: source, source, origin: expr.origin });
-      });
-      return uses;
-    },
+    ui: (ui) => thenOf(ui, "CreateForm"),
   },
   "arg:fileLinkLabel@ui": {
     label: "`FileLink`'s `label:`",
@@ -436,6 +449,10 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       });
       return uses;
     },
+  },
+  "arg:operationFormThen@ui": {
+    label: "`OperationForm`'s `then:`",
+    ui: (ui) => thenOf(ui, "OperationForm"),
   },
   "arm:forbidden@QueryView": {
     label: "a `forbidden:` arm on `QueryView`",
@@ -1369,6 +1386,44 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:middleBase@api": {
+    label: "a read of a base in the middle of a `sharedTable` hierarchy",
+    // A frozen target derives the routes `routes(of:)` writes and derives none for such a
+    // base, so what asks for one is refused: a written route, a test's call, a page's.
+    backend: (ctx, sys, d) => {
+      const served = sys.apis.filter((api) => d.serves.includes(api.name));
+      const reads = middleBaseReadNames(ctx);
+      if (reads.size === 0) return [];
+      const asks = (c: { api: string; operation: string }): boolean =>
+        served.some((api) => api.name === c.api) && reads.has(c.operation);
+      return [
+        ...served.flatMap((api) =>
+          api.routes
+            .filter((r) => routeContext(r) === ctx.name && middleBaseReadBy(r, ctx) !== undefined)
+            .map((r) => ({
+              what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+              source: api.name,
+              origin: r.origin,
+            })),
+        ),
+        ...e2eTestsCalling(sys, d, served, asks).map((t) => ({
+          what: `test e2e '${t.name}'`,
+          source: `${sys.name}/${t.name}`,
+        })),
+        ...sys.deployables
+          .filter((f) => f.name === d.name || f.targetName === d.name)
+          .flatMap((f) => mountedUis(sys, f))
+          .flatMap(({ ui }) =>
+            pageCallsOf(ui, sys)
+              .filter(asks)
+              .map((c) => ({
+                what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
+                source: ui.name,
+              })),
+          ),
+      ];
+    },
+  },
   "read:pagedHistory@queryHandler": {
     label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
     backend: (ctx) =>
@@ -1498,25 +1553,48 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       ctx.aggregates
         .filter((a) => !a.isAbstract)
         .flatMap((a) =>
-          baseReferences(a, ctx.aggregates).map((r) => ({
-            what: `'${ctx.name}.${a.name}.${r.field}' (\`${r.target} id\`)`,
+          baseReferences(a, ctx).map((r) => ({
+            what: `'${ctx.name}.${a.name}.${referencePath(r)}' (\`${r.target} id\`)`,
             source: `${ctx.name}/${a.name}`,
             origin: a.origin,
           })),
         ),
   },
+  "ref:state@workflow": {
+    label: "a checked reference in a workflow's state or a folded row",
+    backend: (ctx, sys) =>
+      askedStateReferences(ctx, contextsOf(sys, ctx)).map(({ owner, holder, ref }) => ({
+        what: `'${ctx.name}.${owner.name === holder ? "" : `${owner.name}.`}${holder}.${referencePath(ref)}' (\`${ref.target} id\`)`,
+        source: `${ctx.name}/${owner.name}`,
+      })),
+  },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
     backend: (ctx) =>
       ctx.aggregates.flatMap((a) =>
-        scopedReferences(a, ctx.aggregates)
+        scopedReferences(a, ctx)
           .filter((r) => r.unchecked)
           .map((r) => ({
-            what: `'${ctx.name}.${a.name}.${r.field}'`,
+            what: `'${ctx.name}.${a.name}.${referencePath(r)}'`,
             source: `${ctx.name}/${a.name}`,
             origin: a.origin,
           })),
       ),
+  },
+  "ref:valueObject@aggregate": {
+    label: "a checked reference inside a value object",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => !a.isAbstract)
+        .flatMap((a) =>
+          admittedReferences(a, ctx)
+            .filter(inValueObject)
+            .map((r) => ({
+              what: `'${ctx.name}.${a.name}.${referencePath(r)}' (\`${r.target} id\`)`,
+              source: `${ctx.name}/${a.name}`,
+              origin: a.origin,
+            })),
+        ),
   },
   "registry:closable@deployable": {
     label: "a `softDeletable` tenant registry (closing a tenant)",

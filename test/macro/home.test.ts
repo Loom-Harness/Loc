@@ -68,7 +68,9 @@ describe("has home", () => {
       "ui Web has pages(of: [SalesApi]), home { framework: react }",
     ).then((r) => ({ ...r, doc: r.ui.$cstNode!.root.astNode.$document! }));
     const call = headerCalls(ui.header).find((c) => c.name === "pages")!;
-    const edits = [...unfoldMacro(doc, call)!.edits].sort(
+    const unfolded = unfoldMacro(doc, call)!;
+    if ("refused" in unfolded) throw new Error(unfolded.refused);
+    const edits = [...unfolded.edits].sort(
       (a, b) => doc.textDocument.offsetAt(b.range.start) - doc.textDocument.offsetAt(a.range.start),
     );
     let text = src;

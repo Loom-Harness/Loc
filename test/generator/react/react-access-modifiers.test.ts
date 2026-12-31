@@ -18,14 +18,14 @@ system Demo {
         handle: string
         immutable slug: string
         secret passwordHash: string
-        protected loginCount: int
+        protected loginCount: int = 0
         token version: int
-        internal adminNotes: string
+        internal adminNotes: string = ""
       }
     }
   }
   ui Web {
-    page Home { body: Text { "hi" } }
+    page Home { route: "/" body: Text { "hi" } }
   }
   api AccountsApi has routes(of: M)
   storage loomDb { type: postgres }

@@ -213,9 +213,7 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
         `    return (${mikroCount("db", rows, "[...wanted]", !!a.existsOnly)}) === wanted.size;`,
       ]);
     const table = `${T.schema}.${repoTableName(rows[0]!, e.ctx)}`;
-    const scope = a.existsOnly
-      ? undefined
-      : drizzleRowsScope(rows, e.ctx, { by: `${WORK}.caller` });
+    const scope = a.existsOnly ? undefined : drizzleRowsScope(rows, e.ctx, `${WORK}.caller`);
     const among = `${drizzleOp("inArray")}(${table}.id, [...wanted])`;
     return onOwnDatabase(e, [
       `    const found = await db.select({ id: ${table}.id }).from(${table}).where(${scope ? `${T.and}(${among}, ${scope})` : among});`,

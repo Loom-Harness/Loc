@@ -31,7 +31,6 @@ const FIXTURES = [
 /** The files that open a transaction on a database handle of their own, and when. */
 const OUTSIDE_A_REQUEST: Record<string, string> = {
   "platform/migrate.ts": "the migrations of a start",
-  "host/index.ts": "the lock of a start",
   "host/seed.ts": "the seeds of a start",
   "platform/org.store.ts": "the access record, written before the route runs",
 };
@@ -116,6 +115,6 @@ describe("node transaction census", () => {
   it("reaches each kind", () => {
     expectReach("bodies that join", seen.join, 60);
     expectReach("bodies with a savepoint", seen.savepoint, 8);
-    expectReach("transactions outside a request", seen.own, 30);
+    expectReach("transactions outside a request", seen.own, 22);
   });
 });

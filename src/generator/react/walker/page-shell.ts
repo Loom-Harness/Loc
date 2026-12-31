@@ -17,7 +17,14 @@ import type {
 } from "../../../ir/types/loom-ir.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { walkExprDeep } from "../../../ir/util/walk.js";
-import { humanize, kebabFile, lowerFirst, plural, snake } from "../../../util/naming.js";
+import {
+  humanize,
+  kebabFile,
+  lowerFirst,
+  plural,
+  snake,
+  upperFirst,
+} from "../../../util/naming.js";
 import { routeSegmentFor } from "../../../util/storage-names.js";
 import { forbiddenTexts } from "../../_frontend/auth-ui.js";
 import {
@@ -135,7 +142,7 @@ function renderActionMutations(actionMutations: readonly ActionMutationState[]):
   imports: string[];
   decls: string;
 } {
-  const from = (m: ActionMutationState): string => `../api/${m.aggCamel}`;
+  const from = (m: ActionMutationState): string => m.module ?? `../api/${m.aggCamel}`;
   return {
     imports: hookSlots(actionMutations.map((m) => ({ from: from(m), name: m.hookName }))),
     decls: actionMutations
@@ -915,10 +922,15 @@ function renderFormOfWiring(
   }
   const { agg, idTargets, useController, defaultValuesTs, fieldArrays, onSubmitJs } = state;
   const tplCtx = {
-    ...formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
-      requestSchema: `Create${agg.name}Request`,
-      mutationHook: `useCreate${agg.name}`,
-    }),
+    ...(state.write
+      ? formNames(pack, state.write.module, state, {
+          requestSchema: `${upperFirst(state.write.operationId)}Request`,
+          mutationHook: routeWriteHookName(state.write.operationId),
+        })
+      : formNames(pack, `../api/${lowerFirst(agg.name)}`, state, {
+          requestSchema: `Create${agg.name}Request`,
+          mutationHook: `useCreate${agg.name}`,
+        })),
     aggregateName: agg.name,
     aggregateNameCamel: lowerFirst(agg.name),
     pluralAggregateName: plural(agg.name),
@@ -1006,6 +1018,7 @@ function renderFormOpWiring(
     onResultSuccessJs: state.onResultSuccessJs,
     onResultReadsResponse: state.onResultReadsResponse,
     onResultCatchJs: state.onResultCatchJs,
+    hasThen: state.thenJs !== undefined,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
     closeLabelExpr:
       state.closeLabelExpr ??

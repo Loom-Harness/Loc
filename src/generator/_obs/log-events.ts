@@ -212,6 +212,13 @@ export const LogEvents = {
     level: "warn",
     fields: ["id", "type", "attempts", "error"],
   },
+  /** The relay deleted the dead letters older than `DEAD_LETTER_RETENTION_DAYS`:
+   *  how many, and how many of each event (node). */
+  deadLettersExpired: {
+    event: "dead_letters_expired",
+    level: "warn",
+    fields: ["count", "events"],
+  },
   // Outbox relay lifecycle (docs/channels.md).  The background
   // relay that drains _outbox announces its start, and logs a recoverable
   // error (warn) when a drain pass throws — the relay keeps running.

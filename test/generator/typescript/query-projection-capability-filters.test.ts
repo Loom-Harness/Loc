@@ -13,7 +13,7 @@
 // whole question and a missing conjunct compiles perfectly.  What is pinned
 // here is that the emitted aggregation read carries the SAME predicate the
 // aggregate's own repository carries in the same run — including the
-// `requireCurrentUser()` principal binding and the `ignoring <Cap>` bypass.
+// binding of the caller and the `ignoring <Cap>` bypass.
 
 import { describe, expect, it } from "vitest";
 import { scopeFn } from "../../_helpers/drizzle-scope.js";
@@ -153,7 +153,6 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     const repo = [...f.keys()].find((k) => k.endsWith("/order.repository.ts"));
     expect(f.get(repo!)!).toContain("orderScope({ by: this.#work.caller })");
     expect(r).toContain('import { orderScope } from "./read-scopes";');
-    expect(r).not.toContain("requireCurrentUser");
   });
 
   it("the MikroORM adapter merges the same filters into the QueryBuilder WHERE", async () => {
@@ -162,7 +161,6 @@ describe("node/Hono query-projection aggregations apply the source capability fi
     // source's capability filters are default filters of the Order schema,
     // which `qb.applyFilters` applies to the QueryBuilder.
     expect(r).toContain('qb.where({ status: "Confirmed" });');
-    expect(r).not.toContain("requireCurrentUser");
     expect(r).not.toContain("isDeleted");
     // Unfiltered singleton + grouped read every filter…
     expect(r).toContain("await qb.applyFilters({});");

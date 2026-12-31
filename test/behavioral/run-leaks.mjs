@@ -230,7 +230,9 @@ function inWorker(bundle, env) {
   return new Promise((done, fail) => {
     const child = fork(join(HERE, "case-worker.mjs"), [bundle], {
       cwd: dirname(bundle), stdio: ["ignore", "ignore", "pipe", "ipc"], serialization: "advanced",
-      env: { ...process.env, ...env },
+      // A delivery that keeps failing parks after a few tries, within the wait for it
+      // (`settled` in leak-host.mjs).
+      env: { OUTBOX_MAX_ATTEMPTS: "3", ...process.env, ...env },
     });
     let err = "";
     child.stderr.on("data", (b) => { err = (err + b).slice(-2000); });

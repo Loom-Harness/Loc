@@ -49,15 +49,18 @@ describe("scaffolded tenant-registry create page", () => {
     expect(plan).toContain("navigate(`/plans/${created.id}`)");
   });
 
-  it("refuses a hand-written `then:` on a frozen target", async () => {
+  it.each([
+    ["CreateForm", "CoreApi.createPlan"],
+    ["OperationForm", "of: Plan, op: update"],
+  ])("refuses a hand-written `then:` of a %s on a frozen target", async (form, operand) => {
     const src = SRC("mantine").replace(
       "ui Web has pages(of: [CoreApi]), home {",
-      'ui Web { page Add { route: "/add" body: CreateForm { CoreApi.createPlan, then: navigate("/") } }',
+      `ui Web { page Add(id: Plan id) { route: "/add/:id" body: Stack { CreateForm { CoreApi.createPlan }, ${form} { ${operand}, then: navigate("/") } } }`,
     );
     const refused = validateLoomModel(await buildLoomModel(src))
       .filter((d) => d.code === "loom.target-frozen-unsupported")
       .map((d) => d.message);
-    expect(refused.join("\n")).toContain("Web/Add uses `CreateForm`'s `then:`");
+    expect(refused.join("\n")).toContain(`Web/Add uses \`${form}\`'s \`then:\``);
   });
 });
 

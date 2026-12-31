@@ -12,7 +12,7 @@ system Clinic {
   subdomain Care { context Visits has handlers {
     aggregate Visit has crud {
       ward: string
-      internal hidden: string
+      internal hidden: string = ""
       contains notes: Remark[]
       entity Remark { text: string  internal draft: string }
       derived loud: string = ward + "!"

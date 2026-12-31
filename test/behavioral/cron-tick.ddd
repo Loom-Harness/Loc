@@ -1,4 +1,5 @@
-// Runtime fixture for cron-tick.mjs: a `cron:` tick on a durable channel.
+// Runtime fixture for cron-tick.mjs: a `cron:` tick on a durable channel, and an
+// `every:` tick whose event carries its time.
 system CronTick {
   user { id: string }
   auth { provider: keycloak  enforcement: opt }
@@ -7,6 +8,11 @@ system CronTick {
       aggregate Run has crud { scheduled: datetime }
       event Swept { at: datetime }
       channel Sweeps { carries: Swept  delivery: queue  retention: log }
+      aggregate Beat has crud { at: datetime }
+      event Beaten { at: datetime }
+      workflow beating {
+        on(e: Beaten) { send CreateBeat { at: e.at } }
+      }
       command Note { scheduled: datetime }
       commandHandler DoNote(cmd: Note) { let r = Run.create(scheduled: cmd.scheduled) }
       workflow sweeping {
@@ -18,9 +24,11 @@ system CronTick {
   storage pg { type: postgres }
   resource choresState { for: Chores, kind: state, use: pg }
   timerSource hourly { for: Swept, cron: "0 * * * *" }
+  timerSource pulse { for: Beaten, every: 2s }
   deployable d { platform: node contexts: [Chores] resources: [choresState] serves: ChoresApi auth: required port: 4000 }
 }
 
 language Domain {
+  term Beat { plural: Beats }
   term Run { plural: Runs }
 }

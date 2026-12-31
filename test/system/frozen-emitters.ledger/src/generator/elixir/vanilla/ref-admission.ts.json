@@ -1,0 +1,6 @@
+{
+  "kind": "byte-identical",
+  "why": "Reads admittedFieldReferences, the references that are fields of the row or part: one inside a value object is refused for a frozen target.",
+  "reviewUntil": "2027-01-30",
+  "hash": "660865a8a58a44aca2d9cea23e63838e8cd658b6a71c3cb6e34743007d89bda0"
+}

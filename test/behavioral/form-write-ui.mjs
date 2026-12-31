@@ -125,9 +125,51 @@ export async function formWriteProbe(browser, origin) {
     .waitFor({ timeout: 10_000 })
     .catch(() => why.push("the refused given quantity is not shown in the form"));
 
-  // The scaffolded page of a record whose handler does more than one thing.
-  const crate = (await post("/crates", { label: "c1" })).id;
-  await page.goto(`${origin}/crates/${crate}`);
+  // The scaffold offers a command on the page of the record its `id` names.
+  await page.goto(`${origin}/orders/${order}`);
+  await at(line).click();
+  expect("the scaffolded line form asks", await asked(line), ["product", "qty", "price"]);
+  await pick(line);
+  await at(`${line}-input-qty`).fill("1");
+  await at(`${line}-input-price`).fill("2.50");
+  expect("the scaffolded line form answers", (await submit(line)).status, 204);
+  await closed(line);
+  expect("the total after it", (await read(`/orders/${order}`)).total, "10.0000");
+
+  // Commands at the route of a create and of a destroy.  The New page stays: its
+  // form sends the author's command and opens the new record.  The command on the
+  // record returns to the list.
+  const created = async (slug, label) => {
+    await page.goto(`${origin}/${slug}`);
+    await at(`${slug}-list-create`).click();
+    await page.waitForURL(`${origin}/${slug}/new`, { timeout: 10_000 });
+    await at(`${slug}-new-input-label`).fill(label);
+    const { path, body } = await submit(`${slug}-new`);
+    expect(`the new form of ${slug} sent`, [path, body], [`/api/${slug}`, { label }]);
+    const [made] = (await read(`/${slug}`)).items;
+    await page
+      .waitForURL(`${origin}/${slug}/${made.id}`, { timeout: 10_000 })
+      .catch(() => why.push(`the page after the new ${slug} is ${page.url()}`));
+    return made.id;
+  };
+  await page.goto(`${origin}/pallets/new`);
+  expect("a create that asks for nothing", (await submit("pallets-new")).body, {});
+  await at("pallets-detail").waitFor({ timeout: 10_000 });
+  const toasts = () => page.locator("[data-sonner-toast]").allInnerTexts();
+  await created("trays", "t1");
+  await page.reload();
+  await at("trays-op-scrapTray").click();
+  await asked("trays-op-scrapTray");
+  await at("trays-op-scrapTray-submit").click();
+  await page
+    .waitForURL(`${origin}/trays`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the scrap is ${page.url()}`));
+  expect("the trays left", (await read("/trays")).items, []);
+  expect("the toasts of a form with a `then:`", await toasts(), []);
+
+  // The scaffolded pages over handlers the author wrote out, of which some do
+  // more than one thing.
+  const crate = await created("crates", "c1");
   await at("crates-op-ship").click();
   expect("the ship form asks", await asked("crates-op-ship"), ["carrier"]);
   await at("crates-op-ship-input-carrier").fill("post");
@@ -138,7 +180,31 @@ export async function formWriteProbe(browser, origin) {
   });
   await closed("crates-op-ship");
   const shipped = await read(`/crates/${crate}`);
-  expect("the stored crate", [shipped.carrier, shipped.moves], ["post", 1]);
+  expect("the stored crate", [shipped.carrier, shipped.moves], ["post", 2]);
+  // Commands named like the page's own `deleteCrate`, `navigate` and `window`,
+  // beside the delete button that uses all three.
+  await at("crates-op-deleteCrate").click();
+  expect("the command's form asks", await asked("crates-op-deleteCrate"), ["reason"]);
+  await at("crates-op-deleteCrate-input-reason").fill("lost");
+  expect("its path", (await submit("crates-op-deleteCrate")).path, `/api/crates/${crate}/delete`);
+  await closed("crates-op-deleteCrate");
+  for (const name of ["navigate", "window"]) {
+    await at(`crates-op-${name}`).click();
+    await asked(`crates-op-${name}`);
+    expect(`the ${name} form answers`, (await submit(`crates-op-${name}`)).status, 204);
+    await closed(`crates-op-${name}`);
+  }
+  let question;
+  page.once("dialog", (d) => {
+    question = d.message();
+    void d.accept();
+  });
+  await at("crates-destroy").click();
+  await page
+    .waitForURL(`${origin}/crates`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the crate's destroy is ${page.url()}`));
+  expect("the question of the delete button", question, "Delete this crate?");
+  expect("the crates left", (await read("/crates")).items, []);
 
   // A generated operation over a value object with a `secret` member: no read
   // answers it, so the form asks, and an untouched submit is held at the input.

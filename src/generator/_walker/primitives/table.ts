@@ -39,6 +39,7 @@ import type { ClientPagingResult, ClientPagingSpec, PagerChrome, StateRef } from
 import type { WalkContext } from "../walker-core.js";
 import {
   emitExpr,
+  emitRows,
   emitStmt,
   extendLambdaParams,
   handlerLocal,
@@ -74,6 +75,14 @@ function refArgName(call: ExprIR & { kind: "call" }, name: string): string | und
   return v && v.kind === "ref" ? v.name : undefined;
 }
 
+/** A list of values: only an entity's row carries an `id`. */
+function hasNoId(type: TypeIR | undefined): boolean {
+  const list = type?.kind === "optional" ? type.inner : type;
+  return (
+    list?.kind === "array" && ["primitive", "valueobject", "enum", "id"].includes(list.element.kind)
+  );
+}
+
 /** Do these rows key on their position?  Those with no `id` do. */
 function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
   const ofProjection = (e: ExprIR): boolean =>
@@ -87,7 +96,7 @@ function keysOnIndex(rowsArg: ExprIR | undefined, ctx: WalkContext): boolean {
   if (rowsArg.receiverType.kind === "genericInstance") return ofProjection(rowsArg.receiver);
   if (readsPlainArray(rowsArg, ctx)) return true;
   const live = ctx.target.framework === "react" && !isBuiltinFrozenPack(ctx.pack.manifest.name);
-  return !live && containmentRowKey(rowsArg, ctx) !== undefined;
+  return live ? hasNoId(rowsArg.memberType) : containmentRowKey(rowsArg, ctx) !== undefined;
 }
 
 export function emitTable(
@@ -100,7 +109,7 @@ export function emitTable(
   const rowsArg = namedArgValue(call, "rows");
   const view = viewOverDirectRead(call, rowsArg, ctx);
   if (view) return emitQueryView(view, ctx, depth);
-  let rowsExpr = rowsArg ? emitExpr(rowsArg, ctx) : "[]";
+  let rowsExpr = rowsArg ? emitRows(rowsArg, ctx) : "[]";
   // The bound rows expression before any sort/slice wrapping.  Sort and slice
   // both preserve nothing about it except count (sort reorders, slice narrows),
   // so the pager reads the pre-slice total off this base expression.

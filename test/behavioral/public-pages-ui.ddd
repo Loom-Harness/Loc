@@ -7,6 +7,8 @@
 //
 //   - `Home` and the scaffolded list of `Notice` (`read Notice requires true`,
 //     whose gate the scaffold puts on the page) are public;
+//   - a `Notice` keeps two lists that only an agent reads;
+//   - `Tally` reads those lists, and an optional field, behind null tests;
 //   - `Desk` has no gate and `Boss` has one: both need sign-in;
 //   - the scaffolded frame wraps all of them, so its menu and its session button
 //     are on screen for a visitor too; `area Kiosk` has a frame of its own;
@@ -24,6 +26,9 @@ system PublicPagesUi {
     context Board has handlers {
       aggregate Notice is optimisticallyConcurrent, has crud {
         title: string
+        marks: string[] mask unless currentUser.roles.contains(agent)
+        votes: int[] mask unless currentUser.roles.contains(agent)
+        note: string?
         derived display: string = title
       }
       aggregate Task is optimisticallyConcurrent, has crud {
@@ -60,6 +65,14 @@ system PublicPagesUi {
       }
     }
     page Desk { route: "/desk" title: "Desk" body: Text { `desk of {currentUser.id}` } }
+    page Tally(id: Notice id) { route: "/tally/:id" title: "Tally" body: QueryView {
+      of: BoardApi.getNoticeById(id: id),
+      data: n => Stack {
+        Text { n.marks != null ? "marks shown" : "marks hidden" },
+        Text { n.votes != null ? (n.votes.count > 0 ? "votes in" : "no votes") : "votes hidden" },
+        Text { n.note != null ? n.note.toUpper() : "no note" }
+      }
+    } }
     page Boss { route: "/boss" title: "Boss" requires currentUser.roles.contains(agent) body: Text { "boss room" } }
     area Kiosk {
       frame: Frame { banner: { start: Text { currentUser != null ? "kiosk staff" : "kiosk open" } } }

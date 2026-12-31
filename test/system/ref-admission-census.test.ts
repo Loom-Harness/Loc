@@ -7,9 +7,9 @@
 // persists such a reference without consuming that decision: over every corpus
 // fixture whose model carries one, on every backend, the generated repository
 // of each relational aggregate with an admitted reference spells that backend's
-// probe.  A non-relational save (event-sourced, document, embedded) is refused
-// before generation by `loom.target-unsupported#reference-admission-unrealized`,
-// so it has no row here.
+// probe.  A document or embedded save, and a frozen backend's event-sourced one, is
+// refused before generation by `loom.target-unsupported#reference-admission-unrealized`,
+// so it has no row here; node's event-sourced save is in the third block.
 //
 // A reference into another context the deployable reaches (`foreignReferences`)
 // is probed on the live backend only; a frozen one keeps the context-local
@@ -31,6 +31,7 @@ import {
   admittedReferences,
   foreignReferences,
   stateReferences,
+  streamHolders,
   workflowHolders,
 } from "../../src/ir/plan/ref-scope.js";
 import { aggregateIsEventSourced } from "../../src/ir/util/resolve-datasource.js";
@@ -61,6 +62,7 @@ const FIXTURES = [
   "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
+  "value-object-reference",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -110,7 +112,7 @@ async function admittingAggregates(fixture: string): Promise<string[]> {
     ctx.aggregates
       .filter((a) => !a.isAbstract && !aggregateIsEventSourced(a))
       .filter((a) => (a.savingShape ?? "relational") === "relational")
-      .filter((a) => admittedReferences(a, ctx.aggregates).length > 0)
+      .filter((a) => admittedReferences(a, ctx).length > 0)
       .map((a) => a.name),
   );
 }
@@ -188,6 +190,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-owned",
   "tenant-links",
   "namesake-contexts",
+  "value-object-reference",
 ] as const;
 
 /** The lines of `files` that ask who the caller of a reference check is, ahead of a line
@@ -213,6 +216,7 @@ const PORT_FIXTURES = [
   "base-reference",
   "foreign-id-two-databases",
   "sibling-read-two-databases",
+  "value-object-reference",
 ] as const;
 
 async function foreignCheckingAggregates(
@@ -238,7 +242,7 @@ async function foreignCheckingAggregates(
 }
 
 /** The corpus fixtures whose node deployable checks a reference of a workflow's
- *  state or of a folded row, and the store files that do. */
+ *  state, of an aggregate's stored event or of a folded row, and the files that do. */
 const STATE_FIXTURES = [
   "base-reference",
   "es-tenant-mixed-log",
@@ -252,11 +256,14 @@ const STATE_FIXTURES = [
   "row-rules-ignoring",
   "row-rules-without-tenant",
   "shareable",
+  "stream-references",
+  "stream-references-by-level",
   "system-gate",
   "tenant-source",
   "workflow-create-gate",
   "workflow-instance-tenancy",
   "workflow-state-references",
+  "value-object-reference",
 ] as const;
 
 /** `<store file>: <Target>` for each reference a save of `fixture` checks. */
@@ -269,12 +276,14 @@ async function stateChecks(fixture: string): Promise<string[]> {
       for (const ctx of ctxs.filter((c) => dep.contextNames.includes(c.name))) {
         const of = (h: Parameters<typeof stateReferences>[0], file: string): void => {
           for (const r of stateReferences(h, ctx, ctxs, { sys, dep }))
-            out.add(`${dep.name}/host/${file}: ${r.target}`);
+            out.add(`${file}: ${r.target}`);
         };
+        for (const agg of ctx.aggregates)
+          for (const h of streamHolders(agg, ctx)) of(h, `${lowerFirst(agg.name)}.repository.ts`);
         for (const wf of ctx.workflows)
-          for (const h of workflowHolders(wf, ctx)) of(h, "workflows.store.ts");
+          for (const h of workflowHolders(wf, ctx)) of(h, `${dep.name}/host/workflows.store.ts`);
         for (const p of ctx.projections.filter((x) => foldTenancyFor(x) !== undefined))
-          of({ name: p.name, fields: p.stateFields }, "projections.store.ts");
+          of({ name: p.name, fields: p.stateFields }, `${dep.name}/host/projections.store.ts`);
       }
   return [...out].sort();
 }
@@ -286,7 +295,7 @@ describe("reference admission census — a workflow's state and a folded row che
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".ddd"))) {
       const text = fs.readFileSync(path.join(dir, f), "utf8");
       if (!text.includes("__PLATFORM__") || !/tenantOwned|multitenancy|policy/.test(text)) continue;
-      if (!/\b(workflow|projection|has registration)\b/.test(text)) continue;
+      if (!/\b(workflow|projection|has registration|eventLog)\b/.test(text)) continue;
       if ((await stateChecks(f.replace(/\.ddd$/, ""))).length > 0)
         found.push(f.replace(/\.ddd$/, ""));
     }

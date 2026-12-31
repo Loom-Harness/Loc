@@ -126,6 +126,15 @@ system FormRecord {
         }
       }
     }
+    // A `use` handle holds the record.
+    page Held(id: Person id) {
+      route: "/held/:id"
+      use person = StaffApi.findPerson(id: id)
+      body: Stack {
+        Heading { person.data.name },
+        OperationForm { StaffApi.revise(id: id), testid: "held" }
+      }
+    }
     // The record on this page is another one than the forms write to, and the
     // card holds one field of the four.
     page Pair(id: Person id, other: Person id) {

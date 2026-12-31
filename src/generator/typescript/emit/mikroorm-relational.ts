@@ -842,8 +842,7 @@ export function renderMikroRepository(
       bypassCaps: f.bypassCaps,
     });
     // The find's OWN predicate reads the declared `currentUser` parameter; the
-    // schema filters keep the ambient accessor, because they ride reads that
-    // have no such parameter.  A clause-less find still filters — by its
+    // schema filters compare with the caller the manager carries (`managerFor`).  A clause-less find still filters — by its
     // implicit key match.
     const own = f.filter;
     const filter = own

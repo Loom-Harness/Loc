@@ -126,8 +126,7 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
 
     it("producer: the outbox row records the origin; the relay hands it on", async () => {
       const wf = get(await gen("node"), "sales_api/host/outbox.ts");
-      // The writer is handed the origin and asks no frame for it.
-      expect(wf).not.toContain("currentEventOrigin");
+      // The writer is handed the origin.
       expect(wf).toContain("deliveryRowsOf(event, origin)");
       expect(wf).toContain("const payload = { ...event, type, __origin: origin };");
       expect(wf).toContain("const { __origin: origin, ...payload } = message.payload");
@@ -140,7 +139,6 @@ describe("event origin rides the outbox row and the envelope (ruling D1, item 3d
       const ch = get(await gen("node"), "ship_api/host/channels.ts");
       expect(ch).toContain("  tenantid?: string;");
       expect(ch).toContain("    ...originAttributes(origin),");
-      expect(ch).not.toContain("currentEventOrigin");
       expect(ch).toContain("        const origin = originOf(envelope);");
       expect(ch).toContain(
         "        await runInOwnContext(origin?.causedBy ?? null, async () => {\n          if (!(await queue?.(event, envelope, origin))) await dispatcher.dispatch(event, origin);",

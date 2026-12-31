@@ -96,7 +96,7 @@ import {
   typeOf,
   typeToString,
 } from "../type-system.js";
-import { moneyOperand } from "../typing/elaborate.js";
+import { moneyOperand, readsMaskedMember } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import {
   canPromoteLiteralTo,
@@ -480,7 +480,7 @@ export function checkUnknownMemberAccess(model: Model, accept: ValidationAccepto
           }
           break;
         }
-        const record = absentRecordMember(recvType, ms.member);
+        const record = absentRecordMember(recvType, ms.member, inFrontendDecl(ms));
         if (record) {
           accept("error", diagMessage("loom.unknown-member", { member: ms.member, record }), {
             node: ms,
@@ -1301,7 +1301,12 @@ export function checkTernaryExprs(model: Model, accept: ValidationAcceptor): voi
 export function checkSingleTernary(node: TernaryExpr, accept: ValidationAcceptor): void {
   const env = envForNode(node);
   const condT = typeOf(node.cond, env);
-  if (condT.kind !== "unknown" && !(condT.kind === "primitive" && condT.name === "bool")) {
+  // A page shows a dash for a masked `bool` the caller may not see.
+  const tested =
+    condT.kind === "optional" && readsMaskedMember(node.cond, typingFor(node))
+      ? condT.inner
+      : condT;
+  if (tested.kind !== "unknown" && !(tested.kind === "primitive" && tested.name === "bool")) {
     accept("error", diagMessage("loom.ternary-condition", { condT: typeToString(condT) }), {
       node,
       property: "cond",

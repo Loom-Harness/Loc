@@ -49,9 +49,10 @@ export async function publicPagesProbe(browser, origin) {
   const created = await fetch(`${origin}/api/notices`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ title: "fair on sunday" }),
+    body: JSON.stringify({ title: "fair on sunday", marks: ["kept"], votes: [7], note: "bring a chair" }),
   });
   if (created.status >= 300) why.push(`a visitor's create of a public row answers ${created.status}`);
+  const { id } = await created.json();
 
   // ---- signed out ---------------------------------------------------------
   await check("signed out: the public page shows, with its data and its frame", async () => {
@@ -143,6 +144,21 @@ export async function publicPagesProbe(browser, origin) {
     await page.reload();
     await page.getByText(/^hello (?!visitor)./).waitFor();
     await shown(page, "memo jotted").waitFor();
+  });
+  await check("signed in: the detail page shows a list the user may not read as empty", async () => {
+    await page.goto(`${origin}/notices/${id}`);
+    await page.getByTestId("notices-detail-title").getByText("fair on sunday", { exact: true }).waitFor();
+    // Its value is empty, so it has no box to be visible in.
+    await page.getByTestId("notices-detail-marks").waitFor({ state: "attached" });
+    await page.getByTestId("notices-detail-votes").waitFor();
+    await gone(page, "kept");
+    await gone(page, "7");
+  });
+  await check("signed in: a null test on a page finds a hidden list, and an optional field", async () => {
+    await page.goto(`${origin}/tally/${id}`);
+    await shown(page, "marks hidden").waitFor();
+    await shown(page, "votes hidden").waitFor();
+    await shown(page, "BRING A CHAIR").waitFor();
   });
   await check("signed in: the area's frame knows the user", async () => {
     await page.goto(`${origin}/kiosk`);

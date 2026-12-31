@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { entryRules, tenantContextDeclared } from "../../../src/ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../../../src/ir/plan/entry-surface.js";
+import { referencePath } from "../../../src/ir/plan/ref-scope.js";
 import { IF_MATCH_ANY, IF_MATCH_PATTERN } from "../../../src/ir/plan/version-rung.js";
 import type { BoundedContextIR, SystemIR } from "../../../src/ir/types/loom-ir.js";
 import { buildLoomModel } from "../../_helpers/index.js";
@@ -50,7 +51,7 @@ describe("entryRules on the exit fixture", () => {
   it("admits a payment's invoice in the row's tenant and its plan globally", async () => {
     const m = await load("tenancy-gated");
     const refs = m.rules(m.at("post", "/api/payments")).saves[0]!.references;
-    expect(refs.map((r) => [r.field, r.target, r.scope])).toEqual([
+    expect(refs.map((r) => [referencePath(r), r.target, r.scope])).toEqual([
       ["invoice", "Invoice", "row-tenant"],
       ["plan", "Plan", "global"],
     ]);

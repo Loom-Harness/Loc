@@ -254,6 +254,39 @@ language Domain { term Order { plural: Orders } }
     expect(found[0]).toMatch(text);
   });
 
+  it.each([
+    ["DestroyForm", "SalesApi.shipOrder(id: id)"],
+    ["CreateForm", "SalesApi.shipOrder(id: id)"],
+    ["WorkflowForm", "SalesApi.shipOrder(id: id)"],
+  ])("a %s over another write is refused once, with the form that takes it", async (name, call) => {
+    const messages = async (body: string) =>
+      validateLoomModel(await lowered(form(`Stack { ${body} }`)))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    const found = await messages(`${name} { ${call} }`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`Write \`OperationForm { ${call} }\``);
+    expect(await messages(`OperationForm { ${call} }`)).toEqual([]);
+  });
+
+  it.each([
+    "CreateForm { SalesApi.createOrder, then: THEN }",
+    "OperationForm { SalesApi.shipOrder(id: id), then: THEN }",
+    "DestroyForm { SalesApi.destroyOrder(id: id), then: THEN }",
+  ])("takes one effect after the write: %s", async (written) => {
+    const found = async (then: string) =>
+      validateLoomModel(await lowered(form(`Stack { ${written.replace("THEN", then)} }`)))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    expect(await found('toast("done")')).toEqual([]);
+    expect(await found('navigate("/")')).toEqual([]);
+    for (const other of ['Text { "x" }', '"x"', "id"]) {
+      expect(await found(other)).toEqual([
+        expect.stringContaining("`navigate(<Page>)`, `toast(<text>)`"),
+      ]);
+    }
+  });
+
   it("tells a component to take the id as a parameter", async () => {
     const component = (params: string, id: string) =>
       form(

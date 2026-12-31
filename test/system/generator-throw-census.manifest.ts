@@ -1783,10 +1783,6 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "`eq` / `ne` over two Money values never reach `renderMoneyOp`: the money-op plan routes them to the value-object equality plan. (src/generator/typescript/render-expr.ts:714)",
   },
-  "src/generator/typescript/repository-find-predicate.ts#drizzleScopeCall": {
-    invariant:
-      "Every caller of a read scope passes `by`; a write scope passes none and returns ahead of the check, since it asks for the row's kind alone. A site added without it is a compiler bug, which this stops ahead of a read that no caller narrows.",
-  },
 
   "src/generator/typescript/repository-find-predicate.ts#lowerExpr": {
     invariant:

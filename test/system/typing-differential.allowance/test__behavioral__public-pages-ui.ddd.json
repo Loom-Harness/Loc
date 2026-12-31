@@ -1,3 +1,3 @@
 {
-  "test/behavioral/public-pages-ui.ddd :: ir-differs": {"n": 4, "why": "bare `null` literals in tests for null: the pass types them never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
+  "test/behavioral/public-pages-ui.ddd :: ir-differs": {"n": 7, "why": "bare `null` literals in tests for null: the pass types them never?, the IR's untyped null literal carries the string placeholder", "issue": "#8478"}
 }

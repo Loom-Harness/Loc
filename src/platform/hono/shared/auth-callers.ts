@@ -17,6 +17,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { refType, tsImportSlot, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
+import { readingOnWork } from "../../../generator/typescript/emit/database-handle.js";
 import { authModule, NODE_MODULES, obsModule } from "../../../generator/typescript/layout.js";
 import { T } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemSlots } from "../../../ir/plan/principal-copy.js";
@@ -125,7 +126,8 @@ export interface CallersPlan {
   /** This deployable hosts a registry whose tenants can be closed. */
   readonly closable: boolean;
   /** This deployable asks its registry whether a tenant may be entered
-   *  (`hostedAskedRegistry`): a tenant can be closed, or a hosted body enters one. */
+   *  (`hostedAskedRegistry`): a tenant can be closed, or a hosted body enters one or raises
+   *  an event in one. */
   readonly asksRegistry: boolean;
   /** An event may be raised in another tenant, for a partner. */
   readonly crossTenant: boolean;
@@ -169,10 +171,6 @@ interface Lookup {
 
 const store = (module: string, name: string): string => ref(tsNamed(module, name));
 
-/** Runs `read`, over `db`, on `work`, or on the part of it that is on `database`. */
-const reading = (database: string | undefined, read: string): string =>
-  `work${database === undefined ? "" : `.on(${JSON.stringify(database)})`}.run((db) => ${read})`;
-
 const lookups = (plan: CallersPlan): Lookup[] =>
   [
     {
@@ -180,7 +178,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       doc: "The role of `user`'s active membership in the tenant `work` is in, or null.",
       signature: "roleIn(work: Work<SignedIn>, user: string): Promise<string | null>;",
       answer: (on: LookupDatabases) =>
-        `roleIn: async (work, user) => work.caller.tenant === null ? null : ${reading(on.memberships, `${store(NODE_MODULES.membershipStore, "activeRole")}(db, work.caller, user, work.caller.tenant!)`)}`,
+        `roleIn: async (work, user) => work.caller.tenant === null ? null : ${readingOnWork(on.memberships, `${store(NODE_MODULES.membershipStore, "activeRole")}(db, work.caller, user, work.caller.tenant!)`)}`,
     },
     {
       when: plan.asksRegistry,
@@ -188,7 +186,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       signature:
         'stateOf(work: Work<Anyone>, org: string): Promise<"open" | "closed" | "unknown">;',
       answer: (on: LookupDatabases) =>
-        `stateOf: (work, org) => ${reading(on.registry, `${T.openOrgs}(db, ${T.systemScope}("may the tenant be entered")).stateOf(org)`)}`,
+        `stateOf: (work, org) => ${readingOnWork(on.registry, `${T.openOrgs}(db, ${T.systemScope}("may the tenant be entered")).stateOf(org)`)}`,
     },
     {
       when: plan.crossTenant,
@@ -196,7 +194,7 @@ const lookups = (plan: CallersPlan): Lookup[] =>
       signature: "isPartner(work: Work<SignedIn>, from: string): Promise<boolean>;",
       answer: (on: LookupDatabases) =>
         plan.keepsPartners
-          ? `isPartner: (work, from) => ${reading(on.partners, `${store(NODE_MODULES.partnerStore, "isPartner")}(db, work.caller, from)`)}`
+          ? `isPartner: (work, from) => ${readingOnWork(on.partners, `${store(NODE_MODULES.partnerStore, "isPartner")}(db, work.caller, from)`)}`
           : "isPartner: async () => false",
     },
     {
@@ -497,23 +495,25 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "",
     "/** May an event of `type` be raised, into the tenant the caller works in, or into",
     " *  `into`, which an operation's own block names?  It goes from the tenant the caller",
-    " *  acts from, however many blocks lie between.  A closed tenant takes none.  Within one tenant, or from none, yes;",
+    " *  acts from, however many blocks lie between.  A tenant that is closed, or has no",
+    " *  registry row, takes none, whoever sends it.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
     "export async function mayRaise(work: Work<Anyone>, type: string, into?: unknown): Promise<boolean> {",
     "  const { caller } = work;",
-    '  if (caller.kind === "anonymous") return true;',
-    "  const from = beganIn(caller);",
-    "  const to = into !== undefined ? String(into) : caller.tenant;",
+    '  const at = caller.kind === "anonymous" ? null : caller.tenant;',
+    "  const to = into !== undefined ? String(into) : at;",
     "  if (to === null) return true;",
-    "  const here = to === caller.tenant;",
-    ...(plan.closable
+    "  const here = to === at;",
+    ...(plan.asksRegistry
       ? [
           "  // A tenant block has asked already.",
-          '  if (!here && (await lookups().stateOf(work, to)) === "closed") return false;',
+          '  if (!here && (await lookups().stateOf(work, to)) !== "open") return false;',
         ]
       : []),
+    '  if (caller.kind === "anonymous") return true;',
+    "  const from = beganIn(caller);",
     '  if (from === null || from === "" || to === from) return true;',
     "  const there = !here",
     '    ? work.as(reactionTo(delivered(null, from, to), "the partner check of an event"))',

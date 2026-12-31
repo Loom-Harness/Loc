@@ -31,7 +31,8 @@ system ForeignValueHomeIds {
         item: Catalog.Item id
         grade: Catalog.Grade
         sku: Catalog.Sku
-        buyer: Crm.Customer id
+        // Nothing hosts `Crm`, so no save could check it.
+        buyer: Crm.Customer id unchecked
         units: int
       }
     }
@@ -64,6 +65,9 @@ system ForeignValueHomeIds {
     expect(read.line.sku.code.text).toBe("AP")
     expect(read.line.buyer).toBe("00000000-0000-4000-8000-000000000001")
     expect(read.line.units).toBe(3)
+    // The value object holds the only references: `item` is checked, `buyer` is not.
+    expect(ShopApi.createShelf(label: "A2",
+      line: { item: "00000000-0000-4000-8000-000000000001", grade: "Aged", sku: { code: { text: "AP" }, pack: 6 }, buyer: "00000000-0000-4000-8000-000000000001", units: 3 })).toThrow(422)
   }
 }
 

@@ -39,7 +39,7 @@ system Helpdesk {
 
       aggregate Ticket is tenantOwned, optimisticallyConcurrent has crud {
         subject: string
-        internal ssn: string sensitive(pii)
+        internal ssn: string? sensitive(pii)
         salary: int mask unless currentUser.permissions.contains(permissions.salaryUnmask)
         status: TicketStatus
         assignee: string
@@ -577,15 +577,15 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 == node
 ```ts
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
-export function ticketScope(use: ScopeUse = {}): SQL | undefined {
+export function ticketScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, whose(use).operatingTenant),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
-export function secretScope(use: ScopeUse = {}): SQL | undefined {
+export function secretScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, whose(use).operatingTenant),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -1012,6 +1012,8 @@ aggregate Ticket is optimisticallyConcurrent {
 
 Redaction lands at the **response boundary** — every read route and explicit query handler routes the aggregate through a masked serializer — and is **fail-closed**: an unauthenticated request always redacts. Internal audit/provenance snapshots keep the real value.
 
+A page reads a masked field, and a `derived` computed from one, as a value that may be absent, so a call on it needs a null test: `n.code.toUpper()` is refused (`loom.nullable-receiver`), `n.code != null ? n.code.toUpper() : ""` is not. A masked list shows as an empty one in `For`, `Table`, `DataGrid` and `join`, and a masked `bool` as a dash in `n.paid ? "yes" : "no"`.
+
 ::: tabs backend
 == node
 ```ts
@@ -1061,7 +1063,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ```ts
 // <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
-  const ticketRows = await this.db.select().from(schema.tickets)
+  const ticketRows = await conn.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
   // …
 }
@@ -1350,7 +1352,7 @@ subdomain Support {
   context Desk has handlers {
     aggregate Ticket is optimisticallyConcurrent {
       subject: string
-      internal ssn: string sensitive(pii)
+      internal ssn: string? sensitive(pii)
     }
   }
 }

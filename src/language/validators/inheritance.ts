@@ -23,6 +23,7 @@ import {
   isDestroy,
   isIdType,
   isOperation,
+  isPayloadDecl,
   isProperty,
 } from "../generated/ast.js";
 import { modelContents } from "./model-contents.js";
@@ -55,6 +56,11 @@ function basesOf(agg: Aggregate): Aggregate[] {
   return bases;
 }
 
+function inRequestRecord(node: IdType): boolean {
+  const record = AstUtils.getContainerOfType(node, isPayloadDecl);
+  return record?.kind === "query" || record?.kind === "command";
+}
+
 /** The layout `agg` is stored by: its own, else its root's, else the default.  A layout
  *  written on the root reaches every base and concrete below it (`effectiveLayout`,
  *  `src/ir/util/inheritance.ts`). */
@@ -81,7 +87,9 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   const idTypes: IdType[] = [];
   for (const node of modelContents(model)) {
     if (isAggregate(node)) aggregates.push(node);
-    else if (isIdType(node)) idTypes.push(node);
+    // A request names the row it means and stores nothing: `query GetCrewById { id: Crew id }`
+    // reads through the base.
+    else if (isIdType(node) && !inRequestRecord(node)) idTypes.push(node);
   }
 
   for (const agg of aggregates) {
@@ -250,6 +258,21 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
           { node: site.node, property: site.property, code: "loom.tph-own-override-unsupported" },
         );
       }
+    }
+    // Rule 4c — the reverse: the one shared table is the ROOT's, and a root stored
+    // `ownTable` has none, so a participant below it has no table to share.
+    const root = basesOf(agg).at(-1);
+    if (
+      root &&
+      declaredLayoutOf(agg).inheritanceUsing === "sharedTable" &&
+      storedLayoutOf(root) === "ownTable"
+    ) {
+      const site = layoutSite(agg);
+      accept(
+        "error",
+        diagMessage("loom.inheritance-shared-below-own", { name: agg.name, rootName: root.name }),
+        { node: site.node, property: site.property, code: "loom.inheritance-shared-below-own" },
+      );
     }
     // (A `contains` part on a TPH concrete is NOT gated: the part emits its
     // own table FK'd to the shared base table (Pattern 4, TPT-via-`contains`),

@@ -48,7 +48,7 @@ Drizzle has no global query filter, so the repository builder AND-s the predicat
 import { userOf } from "../platform/auth/callers";
 
 const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId)));          // findById
-const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId));            // all()
+const countRows = await conn.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId));            // all()
 ```
 == dotnet
 EF Core **named query filters** — one `HasQueryFilter("<Name>", …)` per filter. The name is derived from the column the predicate touches (`tenantId` → `"TenantIdFilter"`), so multiple capability filters are additive and `ignoring` can bypass just one (`IgnoreQueryFilters(["TenantIdFilter"])`). A principal filter is registered on the `DbContext` (it needs the DI-scoped principal); a non-principal one lives in the entity configuration:
@@ -116,21 +116,19 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ::: tabs backend
 == node
-Persist-time, in the Drizzle write: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. An insert stamps the create fields; an update overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the ambient actor id. A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
+Persist-time, in the Drizzle write: `platform/audit-stamp.ts` holds one `stampInsert<Agg>` / `stampUpdate<Agg>` pair per stamping aggregate, so each save applies only its own aggregate's stamps. An insert stamps the create fields; an update overlays only the update fields (create-only columns stay immutable). A bare `currentUser` becomes the id of the caller who saves (`by`). A save with no signed-in user (seed, timer, reactor) takes the user whose request caused the work, else the all-zero system id:
 ```ts
 // platform/audit-stamp.ts
-export function stampInsertOrder<T extends Record<string, unknown>>(row: T): T {
-  const ctx = requestContext();
-  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
+export function stampInsertOrder<T extends Record<string, unknown>>(row: T, by: StampedBy): T {
+  const actorId = by.actorId ?? "00000000-0000-0000-0000-000000000000";
   return { ...row, createdAt: new Date(), touchedAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 }
-export function stampUpdateOrder<T extends Record<string, unknown>>(row: T): Partial<T> {
-  const ctx = requestContext();
-  const actorId = ctx?.actorId ?? "00000000-0000-0000-0000-000000000000";
+export function stampUpdateOrder<T extends Record<string, unknown>>(row: T, by: StampedBy): Partial<T> {
+  const actorId = by.actorId ?? "00000000-0000-0000-0000-000000000000";
   const { createdAt: _createdAt, createdBy: _createdBy, ...rest } = row;
   return { ...rest, touchedAt: new Date(), updatedAt: new Date(), updatedBy: actorId } as unknown as Partial<T>;
 }
-// <context>/order.repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }))
+// <context>/order.repository.ts:  tx.insert(schema.orders).values(stampInsertOrder({ … }, stampedBy(work.caller)))  /  tx.update(schema.orders).set(stampUpdateOrder({ … }, stampedBy(work.caller)))
 ```
 == dotnet
 A `SaveChangesInterceptor` (`AuditableInterceptor`) on the `DbContext`, one switch arm per stamping aggregate, keyed on `entry.State` (`onCreate` fires on `Added`, `onUpdate` on `Modified`). `now()` → `DateTime.UtcNow`:
@@ -192,7 +190,7 @@ aggregate Ticket has crud {
 
 ```ts
 // node — <context>/ticket.ts: the factory seeds the field, the constructor asserts
-const currentUser = (requestContext()?.currentUser ?? null) as User | null;
+const { currentUser } = by;   // `stampedBy(work.caller)`, handed in by the gated create
 return new Ticket({ …, desk: (currentUser ? currentUser.desk : undefined) ?? "" });
 ```
 
@@ -211,9 +209,7 @@ aggregate Ticket is optimisticallyConcurrent {
 
 ```ts
 // node — platform/audit-stamp.ts: the save site passes the domain instance
-export function stampInsertTicket<T extends Record<string, unknown>>(row: T, aggregate: Ticket): T {
-  const ctx = requestContext();
-  if (!ctx) return row;
+export function stampInsertTicket<T extends Record<string, unknown>>(row: T, aggregate: Ticket, by: StampedBy): T {
   return { ...row, dueAt: new Date((new Date()).getTime() + (((aggregate.slaHours()) * 3600000))) };
 }
 ```
@@ -655,7 +651,7 @@ The `softDeletable` `filter not this.isDeleted` is **non-principal**, so no auth
 == node
 ```ts
 // <context>/item.repository.ts — !isDeleted AND-ed into every read
-const itemRows = await this.db.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
+const itemRows = await conn.select().from(schema.items).where(not(eq(schema.items.isDeleted, true)));
 ```
 == dotnet
 ```csharp
@@ -685,7 +681,7 @@ The `attributed` stamps thread `currentUser` — each backend through its own st
 ::: tabs backend
 == node
 ```ts
-// platform/audit-stamp.ts — createdBy / updatedBy from the ambient actor id
+// platform/audit-stamp.ts — createdBy / updatedBy from the caller who saves
 return { ...row, createdAt: new Date(), createdBy: actorId, updatedAt: new Date(), updatedBy: actorId };
 ```
 == dotnet

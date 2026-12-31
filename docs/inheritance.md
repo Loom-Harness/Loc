@@ -146,6 +146,26 @@ root's restrictions plus each concrete's own, root-hosted and guarded by its
 discriminator (`kind <> 'Car' OR <pred>`); under TPC each concrete's full scope,
 unioned or merged in the global order.
 
+A base in the middle of a shared table (`abstract aggregate Company extends Party`) is
+read as the rows of the concretes below it (`baseReadFor`): each concrete's own read
+applies its whole scope, `kind` included, and the reader merges them. A frozen backend
+has no reader for it: it derives no route, and a written one, or a test or page that
+calls one, is refused (`loom.target-frozen-unsupported`).
+
+```ddd
+abstract aggregate Party { name: string }
+abstract aggregate Company extends Party { size: int }
+aggregate Firm extends Company { vat: string  create(name: string, size: int, vat: string) { … } }
+```
+
+```ts
+// node: company.repository.ts, findPage(), serving GET /api/companies
+const found = await Promise.all([
+  this.#query(async (conn) => ({ total: …, ids: (await conn.select({ id: schema.parties.id }).from(schema.parties).where(firmScope({ by: this.#work.caller }))…).map((r) => r.id) })),
+]);
+```
+<!-- gate: `test/fixtures/corpus/base-reference.ddd` -->
+
 On the wire the read is `GET /api/<bases>?page=&pageSize=` answering the paged
 envelope (`items`, `page`, `pageSize`, `total`, `totalPages`), each item the
 tagged-union shape of [`payloads.md`](payloads.md): `{ "type": "Car", …Car's own
@@ -191,10 +211,11 @@ those reads in the global order before it pages.
 an inheritance mapping, so the `kind` scope and every capability / tenancy / deny
 predicate must be applied by every read *and* write statement. Both adapters render
 the read-scope fact once per aggregate into a generated helper and every statement
-calls it: drizzle's `<ctx>/read-scopes.ts` exports `<agg>Scope({ ignoring?, write? })`
+calls it: drizzle's `<ctx>/read-scopes.ts` exports `<agg>Scope({ ignoring?, write?, by })`
 (`forkliftScope()` for a read, `forkliftScope({ ignoring: ["softDeletable"] })` for an
 `ignoring` read, `forkliftScope({ write: true })` for the `kind` scope alone on a
-save / delete); Dapper emits an `internal static class <Agg>Scope` beside each
+save / delete; a scope that compares with the user requires `by`, the caller of the
+repository's `work`); Dapper emits an `internal static class <Agg>Scope` beside each
 repository (`"… WHERE id = @id AND " + ForkliftScope.Where`, a `Where…Ignoring_<cap>`
 constant per `ignoring` clause, `Runtime(FilterBypass)` for a retrieval whose clause
 arrives at runtime). Only a capability-contributed restriction is droppable by
@@ -264,8 +285,8 @@ em.findOne(CarRow, { plate: p }, { filters: { "softDeletable": false } })   // i
   lacks, so the guarded condition joins the filter only for a query of the root
   or of that concrete (the `entity` argument of the `cond`).
 - **Fail closed.** A principal predicate is a function `cond`: it reads the
-  request principal through the ambient accessor when the query *runs*, so a query
-  with no principal throws instead of reading unscoped.
+  caller the query's manager was given (`managerFor(em, work.caller)`), so a query
+  that names no caller throws instead of reading unscoped.
 - **Writes.** Filters also apply to `nativeUpdate` / `nativeDelete` and to the
   versioned save's existence probe. Those statements are scoped by id (and
   version) alone — the caller already loaded the row through the read scope — so
@@ -385,6 +406,7 @@ the 409 and the cross-concrete 201 on all five SQL backends.
 | `loom.polymorphic-id-ref-unsupported` | a `<Base> id` reference to an `ownTable` (TPC) base |
 | `loom.unique-tpc-not-hierarchy-wide` | **warning** — an `ownTable` (TPC) base with two or more concretes declares `unique (…)`. Each concrete table enforces the key on its own, but nothing spans the sibling tables (see [below](#unique-keys-on-a-tpc-base--loomunique-tpc-not-hierarchy-wide)) |
 | `loom.es-tph-forced-own-table` | a document / embedded concrete under a TPH base must carry an `ownTable` entry (D-EMBEDDED-TPH); an event-sourced concrete is `ownTable` by derivation |
+| `loom.inheritance-shared-below-own` | a `sharedTable` entry below an `ownTable` root: the shared table of a hierarchy is its root's, and this root has none |
 | (storage gate) | a `sharedTable` (TPH) hierarchy whose context has no node/Hono, .NET, Phoenix, Python, or Java host |
 
 ## Capabilities and inheritance — a base's capabilities apply to every subtype

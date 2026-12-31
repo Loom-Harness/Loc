@@ -8,6 +8,7 @@ system Desk {
   auth { provider: keycloak  enforcement: opt }
   subdomain Money {
     context Till has handlers {
+      error Short { missing: money }
       aggregate Slip is attributed, optimisticallyConcurrent {
         label: string
         sum: money
@@ -16,6 +17,11 @@ system Desk {
         operation pay(n: money): money requires currentUser.role == chief and label != "held" {
           sum := sum - n
           return sum
+        }
+        operation spend(n: money): bool or Short {
+          if n > sum { fail Short { missing: n - sum } }
+          sum := sum - n
+          return true
         }
         function short(): string = label
       }
@@ -52,9 +58,51 @@ system Desk {
         let left = work.pay(3.00)
         expect(left).toBe(7.00)
       }
+      // Only a store stamps `updatedBy`: the copy a test holds shows the new sum either way.
+      test "a call whose answer is used is stored" as { id: "carl", role: "clerk" } {
+        let bound = Slip.create(label: "tea", sum: 10.00)
+        let expected = Slip.create(label: "tea", sum: 10.00)
+        as { id: "ada", role: "chief" }
+        let left = bound.pay(3.00)
+        expect(expected.pay(4.00)).toBe(6.00)
+        let first = Slip.get(bound.id)
+        let second = Slip.get(expected.id)
+        expect(left).toBe(7.00)
+        expect(first.updatedBy).toBe("ada")
+        expect(second.updatedBy).toBe("ada")
+        expect(second.createdBy).toBe("carl")
+      }
+      test "a row that was read is acted on" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "tea", sum: 10.00)
+        let f = Slip.get(s.id)
+        f.relabel("cake")
+        let left = f.pay(1.00)
+        s.pay(2.00)
+        let all = Slip.all()
+        expect(all.first().pay(1.00)).toBe(6.00)
+        let found = Slip.get(s.id)
+        expect(found.label).toBe("cake")
+        expect(found.sum).toBe(6.00)
+      }
+      test "a declared error leaves the row as it was" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "tea", sum: 10.00)
+        s.spend(11.00)
+        let short = s.spend(12.00)
+        let unchanged = Slip.get(s.id)
+        expect(unchanged.sum).toBe(10.00)
+        s.spend(4.00)
+        let left = s.spend(5.00)
+        let found = Slip.get(s.id)
+        expect(found.sum).toBe(1.00)
+      }
+      test "a create inside an expectation is stored" as { id: "ada", role: "chief" } {
+        expect(Slip.create(label: "tea", sum: 1.00).label).toBe("tea")
+        let all = Slip.all()
+        expect(all.length).toBe(1)
+      }
     }
   }
-  api DeskApi has routes(of: Money)
+  api DeskApi has routes(of: Money) { httpStatus Short -> 409 }
   storage db { type: postgres }
   resource st { for: Till, kind: state, use: db }
   deployable api { platform: node contexts: [Till] serves: DeskApi resources: [st] port: 8080 auth: required }

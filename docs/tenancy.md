@@ -139,10 +139,9 @@ system Billder {
 
   ```ts
   // audit-stamp.ts (generated)
-  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T, by?: StampedBy): T {
-    const ctx = by ?? requestContext();
+  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T, by: StampedBy): T {
     // … no user and no tenant on the row: ForbiddenError
-    const currentUser = (ctx?.currentUser ?? null) as User | null;
+    const currentUser = by.currentUser as User | null;
     if (!currentUser) return { ...row };
     if (currentUser.operatingTenant == null) {
       throw new ForbiddenError("Forbidden: this request has no operating tenant, which this system stamps into tenant on every write. Obtain a token that carries the tenancy claim.");
@@ -238,7 +237,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const tenantRows = await this.db.select().from(schema.tenants)
+  const tenantRows = await conn.select().from(schema.tenants)
     .where(eq(schema.organizations.id, userOf(this.#work.caller).tenantId));
   ...
 }
@@ -326,6 +325,10 @@ reads — the flat user attribute, or realm roles when it is mapped onto
 seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
+
+An `exists` over a tenant-owned aggregate sees the caller's tenant alone. Where there is no
+tenant, as in a reaction to an event without one, `filter exists …` admits no row and
+`filter not (exists …)` admits every row.
 
 ## `ignoring` and the tenant filter
 
@@ -474,8 +477,9 @@ In a tenant system (one with a `tenancy using` block), each aggregate is one of 
 - **shared data** — every other aggregate. Every tenant reads it.
 
 The tenant fields only ever come from a capability the model names: a context's
-`has multitenancy` or an aggregate's `is tenantOwned`, both unfoldable to the
-`tenant` field, stamp and filter they carry. The diagnostics:
+`has multitenancy`, which unfolds to `is tenantOwned`, or an aggregate's own
+`is tenantOwned`: the `tenant` field, its stamp and its filter. `is tenantOwned`
+itself does not unfold, because Loom knows tenant data by that name. The diagnostics:
 
 | Code | Fires when | Severity |
 |---|---|---|
@@ -507,7 +511,7 @@ reads by it — with no marker of its own. A subtype of a shared base is shared
 unless it carries `tenantOwned` itself.
 
 Nothing is ever injected by the distant `tenancy using` block: the capability the
-context or the aggregate *wrote* carries the fields (unfoldable, reviewable).
+context or the aggregate *wrote* carries the fields.
 
 ## What each backend emits
 
@@ -631,6 +635,30 @@ const found = await tx.select({ id: schema.party.id }).from(schema.party).where(
 ));
 ```
 
+A reference inside a **value object** is a reference of the row that stores the value
+object, at any depth: a field, an optional one, a value object in another, a list, on an
+aggregate, a part, a workflow's state, a stored event or a fold's row. It is checked by
+the same rules, and one the row holds already in the same place stays. The child table of
+a list of value objects has no foreign key to the rows its elements name, so the save
+asks for a shared row too. The frozen backends refuse a reference inside a value object
+(`loom.target-frozen-unsupported`) where it is probed.
+
+```ddd
+valueObject Terms { party: Party id  note: string }
+aggregate Deal is tenantOwned {
+  terms: Terms        // probed: Party's read scope
+  earlier: Terms[]    // each element probed
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const earlierPartyIds = [deal].flatMap((o) => o.earlier).map((o) => o.party)…;
+const held = new Set((await tx.select({ ref: schema.dealEarlier.party }).from(schema.dealEarlier)
+  .where(eq(schema.dealEarlier.parentId, deal.id))).map((row) => row.ref as string));
+```
+<!-- gate: `test/fixtures/corpus/value-object-reference.ddd` -->
+
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
@@ -661,13 +689,17 @@ producer's gate and read scope inside itself:
 
 ```ts
 // customers/read-port.store.ts
-async admitsVault(ids: readonly string[]): Promise<boolean> {
+async admitsVault(work: Work<StoreCaller>, ids: readonly string[]): Promise<boolean> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return true;
-  if (!(userOf(this.#work.caller).role === "manager")) return false;
-  const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
-    .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
-  return found.length === wanted.size;
+  if (stampedBy(work.caller).currentUser === null) return false;
+  if (!(userOf(work.caller).role === "manager")) return false;
+  return work.on("d_crm").run(async (handle) => {
+    const db = sqlOf<NodePgDatabase<typeof schema>>(handle);
+    const found = await db.select({ id: schema.vaults.id })
+      .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope({ by: work.caller })));
+    return found.length === wanted.size;
+  });
 }
 
 // orders/order.repository.ts
@@ -702,7 +734,8 @@ no longer exists: an event may be about one that was just deleted.  A reference 
 shared data is stored as given, and `unchecked` opts a field out.  A reference to an
 aggregate the deployable does not host cannot be checked and is
 `loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
-this check.
+this check; a frozen one refuses a model that needs it (`loom.target-frozen-unsupported`),
+but for a key that is always the id of the row that raised the event.
 
 ```ddd
 workflow Review {
@@ -729,14 +762,37 @@ refusal:
 
 | Backend | Probe | Refusal |
 |---|---|---|
-| node (Drizzle / MikroORM) | `tx.select(…).where(and(inArray(t.id, ids), <target>Scope()))` / `em.count(<Target>Row, { id: { $in: ids } })` under the Row's schema filters | an error carrying SQLSTATE 23503, answered by the 23503 arm of every router |
+| node (Drizzle / MikroORM) | `tx.select(…).where(and(inArray(t.id, ids), <target>Scope({ by: work.caller })))` / `em.count(<Target>Row, { id: { $in: ids } })` under the Row's schema filters | an error carrying SQLSTATE 23503, answered by the 23503 arm of every router |
 | .NET (EF Core / Dapper) | `_db.<Targets>.CountAsync(x => keys.Contains(x.Id))` under the named query filters / the target's `<Target>Scope.Where` | `Npgsql.PostgresException` 23503, answered by `DomainExceptionFilter` |
 | java (JPA) | JPQL `select count(e) from <Target> e where e.id in :ids` with the entity's auto-enabled `@Filter`s | `DataIntegrityViolationException` caused by 23503, answered by the integrity advice |
 | python (SQLAlchemy) | `select(<Target>Row.id).where(id.in_(…))`, narrowed by the read-scope hook | `IntegrityError` with SQLSTATE 23503, answered by the integrity handler |
 | elixir (Ecto) | `Repo.aggregate(where id in ^ids)` through `Repo.prepare_query/3` | the changeset's `foreign_key_constraint` error: 422 `problem.field-invalid`, its field entry `problem.dangling-reference` |
 
-A reference persisted by an event-sourced, `shape: document` or `shape:
-embedded` aggregate has no probe: the model
+An **event-sourced aggregate** stores its references in its events, so its save checks
+the ones each new event names, whether or not a state field keeps them. A reference an
+event of the stream holds already is not asked for again, and neither is the aggregate's
+own id. In a reaction the rule is the one for a workflow's stream: another tenant's row
+is refused, one that no longer exists is admitted.
+
+```ddd
+event Opened is tenantOwned { deal: Deal id  party: Party id }
+aggregate Deal persistedAs: eventLog is tenantOwned {
+  n: int
+  create open(party: Party id) { emit Opened { deal: id, party: party } }  // probed: party
+  apply(e: Opened) { n := 1 }
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const prior = deal._streamVersion === 0 ? [] : (await tx.select(…)…).map(rowToEvent);
+const named = (evs) => evs.flatMap((ev) => ev.type === "Opened" ? [ev.party] : []);
+await admitsParty(work, added(named(pending), named(prior)));
+```
+<!-- gate: `test/fixtures/corpus/stream-references.ddd` -->
+
+A reference persisted by a `shape: document` or `shape: embedded` aggregate, or on a
+frozen backend by an event-sourced one, has no probe: the model
 is refused with `loom.target-unsupported#reference-admission-unrealized`
 unless the field is `unchecked`.
 
@@ -785,14 +841,14 @@ as:
 
 ```ts
 // <ctx>/read-scopes.ts
-export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
+export function ledgerStreamScope(use: ReadBy): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.invoicingEvents.tenant, whose(use).operatingTenant),
   );
 }
 
 // <context>/ledger.repository.ts — findById
-.where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope()))
+.where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope({ by: this.#work.caller })))
 
 // save — a new stream is stamped, an append carries the stream's tenant
 const meta = aggregate._streamVersion === 0
@@ -1491,14 +1547,15 @@ subdomain Core {
 
 ```ts
 // platform/orgs.store.ts (generated): the one read of the fact
-async isClosed(tenant: string): Promise<boolean> {
-  if (!ORG_ID.test(tenant)) return false;
-  const found = (await conn.execute(sql`select 1 from "accounts"."tenants" where "id" = ${tenant} and "is_deleted" limit 1`)).rows as unknown[];
-  return found.length > 0;
+async stateOf(org: string): Promise<"open" | "closed" | "unknown"> {
+  if (!ORG_ID.test(org)) return "unknown";
+  const [row] = (await conn.execute(sql`select "is_deleted" as "closed" from "accounts"."tenants" where "id" = ${org} limit 1`)).rows as unknown as { closed: boolean }[];
+  if (row === undefined) return "unknown";
+  return row.closed ? "closed" : "open";
 }
 
 // platform/auth/middleware.ts: asked once the request's tenant is known
-if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(operatingTenant))) {
+if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(operatingTenant))) {
   return orgClosedForbidden(c, operatingTenant);
 }
 ```
@@ -1535,7 +1592,7 @@ two decisions, and the time between them is the operator's.
 | By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
-| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link, a share that points to it, the address of a file it uploaded) | Kept, and counted in the output |
 | An entry of another tenant's list (`peers: Doc id[]`) that names a row of the tenant | Deleted with that row, and counted under its table |
 | A row of another tenant, or of shared data, whose field refers to a row of the tenant (`doc: Doc id`) | Kept, and it stops the purge |
 
@@ -1602,8 +1659,8 @@ api PeopleApi has routes(of: Core)
 ```ts
 // node: people/tenant.repository.ts — the match ANDs with the registry's read scope
 const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.tenants.name})`}, ${q.toLowerCase()}) > 0`;
-const tenantRows = await this.db.select().from(schema.tenants)
-  .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
+const tenantRows = await conn.select().from(schema.tenants)
+  .where(and(searchOrgsMatchCriterion(q), tenantScope({ by: this.#work.caller }))).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
 ```
 
 ## Partnership between tenants
@@ -1662,9 +1719,10 @@ block follows the same rule. When that tenant is not `x`, the emit crosses tenan
 passes only while the two are partners: `x` holds a partner row naming the sending tenant,
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
-shared event) sends from no tenant, so nothing is checked, also as a service principal; no
-person goes along then, except into the tenant they worked in. A closed tenant takes no
-event, wherever it is sent from. A tenancy with no
+shared event) sends from no tenant, so no partner row is asked for, also as a service principal; no
+person goes along then, except into the tenant they worked in. A tenant that is
+closed, or has no registry row, takes no event from another tenant or from
+none, whoever sends it. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 
@@ -1956,16 +2014,16 @@ filter, which `ignoring tenantOwned` drops whole.
 
 ```ts
 // <ctx>/read-scopes.ts
-export function productScope(use: ScopeUse = {}): SQL | undefined {
+export function productScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, userOf(caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, userOf(caller).tenantId)), or(eq(schema.categoryShares.tenant, userOf(caller).operatingTenant), eq(schema.categoryShares.grantee, userOf(caller).tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, whose(use).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, whose(use).tenantId)), or(eq(schema.categoryShares.tenant, whose(use).operatingTenant), eq(schema.categoryShares.grantee, whose(use).tenantId)))})`),
   );
 }
 
-export function noteScope(use: ScopeUse = {}): SQL | undefined {
+export function noteScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, userOf(caller).operatingTenant),
-    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(or((userOf(caller).role === "manager" ? sql`true` : sql`false`), (userOf(caller).role === "agent" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, userOf(caller).id))), and((userOf(caller).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, whose(use).operatingTenant),
+    or((whose(use).isSystem === true ? sql`true` : sql`false`), or(or(or((whose(use).role === "manager" ? sql`true` : sql`false`), (whose(use).role === "agent" ? sql`true` : sql`false`)), and((whose(use).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, whose(use).id))), and((whose(use).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
 ```
@@ -1981,7 +2039,7 @@ floor on reads and makes the mutation load find nothing:
 
 ```ts
 // <ctx>/read-scopes.ts — reads: the floor
-export function noteScope(use: ScopeUse = {}): SQL | undefined {
+export function noteScope(use: ReadBy): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, whose(use).operatingTenant),
   );
@@ -1989,7 +2047,7 @@ export function noteScope(use: ScopeUse = {}): SQL | undefined {
 
 // <context>/note.repository.ts — the load every mutation runs first
 async getById(id: Ids.NoteId): Promise<Note> {
-  const inScope = await this.db.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
+  const inScope = await conn.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
   if (inScope.length === 0) throw new AggregateNotFoundError(`Note ${id} not found`);
   …
 }

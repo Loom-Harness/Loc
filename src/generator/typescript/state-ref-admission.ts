@@ -1,5 +1,6 @@
 // Reference admission on the save of a record that is no aggregate: a workflow's
-// state row, the events its stream stores, a folded projection's row
+// state row, the events a stream stores (a workflow's or an aggregate's), a folded
+// projection's row
 // (docs/tenancy.md → "Reference admission"; the decision is `stateReferences` in
 // `src/ir/plan/ref-scope.ts`).
 //
@@ -13,12 +14,13 @@
 // one, which an event may name.  The refusal is an aggregate's, so a request answers
 // it as a dangling reference and a delivery fails.
 
-import type { StateReference } from "../../ir/plan/ref-scope.js";
-import type {
-  EnrichedAggregateIR,
-  EnrichedBoundedContextIR,
-  FieldIR,
-} from "../../ir/types/loom-ir.js";
+import {
+  inValueObject,
+  referencedRows,
+  referencePath,
+  type StateReference,
+} from "../../ir/plan/ref-scope.js";
+import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { ref as symbolRef } from "../_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../_imports/ts.js";
@@ -34,7 +36,7 @@ import {
 } from "./emit/read-port.js";
 import { NODE_MODULES } from "./layout.js";
 import { openOnWork, STORE_WORK } from "./open-repository.js";
-import { danglingReferenceErrorLines, nobodyLines, REFUSE } from "./ref-admission.js";
+import { danglingReferenceErrorLines, idsBelow, nobodyLines, REFUSE } from "./ref-admission.js";
 import { probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { drizzleRowsScope, repoTableName } from "./repository-find-predicate.js";
@@ -45,6 +47,15 @@ export interface StateProbe {
   readonly ref: StateReference;
   readonly target: EnrichedAggregateIR;
   readonly producer: EnrichedBoundedContextIR;
+  /** The property of the record's row that stores the reference.  A stored event
+   *  has none: it is read whole. */
+  readonly stored: () => string;
+}
+
+/** The references a stored event of an aggregate's stream holds. */
+export interface StreamProbes {
+  readonly event: string;
+  readonly probes: readonly StateProbe[];
 }
 
 const admitsFn = (target: { name: string }): string => `admits${target.name}`;
@@ -77,7 +88,7 @@ function foundLines(probe: StateProbe, usingMikro: boolean): string[] {
       "  });",
     ];
   const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
-  const scope = drizzleRowsScope(rows, producer, { by: "work.caller" });
+  const scope = drizzleRowsScope(rows, producer, "work.caller");
   return [
     "  const found = await work.run(async (handle) => {",
     `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`,
@@ -186,22 +197,40 @@ const member = (record: string, field: string): string =>
 /** The references `record` holds, as the elements of an array literal. */
 function heldBy(record: string, refs: readonly StateReference[]): string {
   return refs
-    .map((r) => (r.collection ? `...(${member(record, r.field)} ?? [])` : member(record, r.field)))
+    .map((r) => {
+      if (inValueObject(r))
+        return r.path.some((s) => s.collection)
+          ? `...[${record}]${idsBelow(r.path)}`
+          : [record, ...r.path.map((s) => escapeTargetFieldMember("ts", s.name))]
+              .join("?.")
+              .replace("?.", ".");
+      const field = member(record, referencePath(r));
+      return r.path[0]!.collection ? `...(${field} ?? [])` : field;
+    })
     .join(", ");
 }
 
 /** One statement per reference of a state: `state`'s fields against those of the
- *  stored `held` (an expression that may be undefined). */
+ *  stored `held` (an expression that may be undefined).  `flat`: `state` is a row
+ *  itself, which holds a value object as its columns. */
 export function admitStateLines(
   probes: readonly StateProbe[],
-  a: { work: string; state: string; held: string; pad: string },
+  a: { work: string; state: string; held: string; flat: boolean; pad: string },
 ): string[] {
-  return probes.map(({ ref, target }) => {
-    const old = ref.collection
-      ? `${member(`${a.held}?`, ref.field)} ?? []`
-      : `[${member(`${a.held}?`, ref.field)}]`;
-    return `${a.pad}await ${admitsFn(target)}(${a.work}, added([${heldBy(a.state, [ref])}], ${old}));`;
+  return probes.map(({ ref, target, stored }) => {
+    const nested = inValueObject(ref);
+    const held = member(`${a.held}?`, stored());
+    const old = !nested && ref.path[0]!.collection ? `${held} ?? []` : `[${held}]`;
+    const now = nested && a.flat ? member(a.state, stored()) : heldBy(a.state, [ref]);
+    return `${a.pad}await ${admitsFn(target)}(${a.work}, added([${now}], ${old}));`;
   });
+}
+
+/** The aggregate whose stream it is: a reference to itself needs no asking, and before
+ *  the first append there is no row to find.  `names`: whether a reference can name it. */
+interface OwnRow {
+  readonly id: string;
+  readonly names: (probe: StateProbe) => boolean;
 }
 
 /** One statement per aggregate the stored events of a stream name: those of `events`
@@ -209,11 +238,12 @@ export function admitStateLines(
 export function admitEventLines(
   key: readonly StateProbe[],
   events: readonly { event: string; probes: readonly StateProbe[] }[],
-  a: { work: string; events: string; prior: string; pad: string },
+  a: { work: string; events: string; prior: string; pad: string; own?: OwnRow },
 ): string[] {
   const all = [...key, ...events.flatMap((e) => e.probes)];
-  const targets = new Map(all.map((p) => [p.target.name, p.target]));
-  return [...targets.values()].flatMap((target, i) => {
+  const targets = new Map(all.map((p) => [p.target.name, p]));
+  return [...targets.values()].flatMap((probe, i) => {
+    const { target } = probe;
     const arms = events.flatMap(({ event, probes }) => {
       const refs = probes.filter((p) => p.target.name === target.name).map((p) => p.ref);
       return refs.length > 0
@@ -224,12 +254,38 @@ export function admitEventLines(
     const names = `named${i}`;
     return [
       `${a.pad}const ${names} = (evs: ${TT.Events}.DomainEvent[]): unknown[] => evs.flatMap((ev): unknown[] => ${arms.join("")}[]);`,
-      `${a.pad}await ${admitsFn(target)}(${a.work}, added([${keyed ? "key, " : ""}...${names}(${a.events})], [${keyed ? `...(${a.prior}.length > 0 ? [key] : []), ` : ""}...${names}(${a.prior})]));`,
+      `${a.pad}await ${admitsFn(target)}(${a.work}, added([${keyed ? "key, " : ""}...${names}(${a.events})], [${keyed ? `...(${a.prior}.length > 0 ? [key] : []), ` : ""}${a.own?.names(probe) ? `${a.own.id}, ` : ""}...${names}(${a.prior})]));`,
     ];
   });
 }
 
-/** The fields a store's save reads back to tell a new reference from a held one. */
-export const probedFields = (probes: readonly StateProbe[]): FieldIR["name"][] => [
-  ...new Set(probes.map((p) => p.ref.field)),
+/** The row properties a store's save reads back to tell a new reference from a held one. */
+export const probedFields = (probes: readonly StateProbe[]): string[] => [
+  ...new Set(probes.map((p) => p.stored())),
 ];
+
+/** The check ahead of an event-sourced aggregate's append, over its `pending` events.
+ *  `load`: the stream's stored events.  A new stream has none. */
+export function admitStreamLines(
+  agg: EnrichedAggregateIR,
+  ctx: EnrichedBoundedContextIR,
+  events: readonly StreamProbes[],
+  a: { pending: string; load: string; pad: string },
+): string[] {
+  if (events.every((e) => e.probes.length === 0)) return [];
+  return [
+    `${a.pad}const prior = aggregate._streamVersion === 0 ? [] : ${a.load};`,
+    ...admitEventLines([], events, {
+      work: "work",
+      events: a.pending,
+      prior: "prior",
+      pad: a.pad,
+      own: {
+        id: "aggregate.id",
+        names: ({ target, producer }) =>
+          producer.name === ctx.name &&
+          referencedRows(target, ctx.aggregates).some((x) => x.name === agg.name),
+      },
+    }),
+  ];
+}

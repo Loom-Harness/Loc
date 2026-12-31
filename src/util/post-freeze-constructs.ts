@@ -18,6 +18,9 @@ const SORTED = [
   /** `FileLink { …, label: … }`: the link's text, in place of the file's own
    *  name. */
   "arg:fileLinkLabel@ui",
+  /** `OperationForm { …, then: … }`: what the page does after the write, once
+   *  the dialog has closed. */
+  "arg:operationFormThen@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",
@@ -254,6 +257,9 @@ const SORTED = [
    *  caller's active membership there, and `currentUser.role` is that
    *  membership's role, not a token claim (`src/ir/plan/membership-role.ts`). */
   "read:membershipRole@principal",
+  /** A read of a base in the middle of a `sharedTable` hierarchy, from a written route,
+   *  a test or a page (`baseReadFor`, `src/ir/enrich/read-scope.ts`). */
+  "read:middleBase@api",
   /** A queryHandler that returns `AuditEntry paged` over `X.history(id)`: one
    *  row's audit trail, a page at a time (`pagedRowRead`,
    *  `src/ir/util/paged-run.ts`). */
@@ -291,10 +297,16 @@ const SORTED = [
   /** A reference to a base type whose subtypes' read scope the save asks
    *  (`referencedRows`, `src/ir/plan/ref-scope.ts`). */
   "ref:base@aggregate",
+  /** An `X id` in a workflow's state, its stream's events or a folded row, whose target's
+   *  read scope the save asks (`stateReferences`, `src/ir/plan/ref-scope.ts`). */
+  "ref:state@workflow",
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
   "ref:unchecked@aggregate",
+  /** An `X id` inside a value object an aggregate or part stores, whose target
+   *  is scoped by tenant: the save checks the row it names. */
+  "ref:valueObject@aggregate",
   /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
    *  refused on every entry and dropped by delivery (`closableRegistry`,
    *  `src/ir/plan/closed-tenant.ts`). */

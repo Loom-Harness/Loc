@@ -54,6 +54,7 @@ import {
   isValueObject,
 } from "./generated/ast.js";
 import { type AnyOperation, isAnyOperation } from "./operation-decl.js";
+import { answeredEntity } from "./response-entity.js";
 import { stdFunction } from "./stdlib.js";
 import { PRIMITIVE_FIELDS } from "./typing/primitive-fields.js";
 import { type OutOfScopePolicy, policyInOtherContext } from "./typing/qualified-policy.js";
@@ -429,8 +430,13 @@ export function absentPrimitiveMember(
  *  lookups: those map a function/operation member to `T.unknown` (no useful
  *  type without a call), which is indistinguishable from "absent" and would
  *  flag a legitimate `this.someOperation()`.  `id` is always valid on an
- *  aggregate / entity / id receiver (the implicit identity accessor). */
-export function absentRecordMember(recvType: Ty, name: string): string | undefined {
+ *  aggregate / entity / id receiver (the implicit identity accessor), and
+ *  `inFrontend` on the response record of one, which the api sends with it. */
+export function absentRecordMember(
+  recvType: Ty,
+  name: string,
+  inFrontend = false,
+): string | undefined {
   // Member access transparently unwraps a single optional level.
   const t = recvType.kind === "optional" ? recvType.inner : recvType;
   switch (t.kind) {
@@ -479,6 +485,9 @@ export function absentRecordMember(recvType: Ty, name: string): string | undefin
         }
         case "event":
         case "payload":
+          if (inFrontend && r.of === "payload" && name === "id" && answeredEntity(r.ref)) {
+            return undefined;
+          }
           return r.ref.fields.some((f) => f.name === name) ? undefined : r.ref.name;
         default:
           return undefined;

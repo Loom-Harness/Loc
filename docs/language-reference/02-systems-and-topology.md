@@ -968,7 +968,8 @@ A create of the registry founds a new tenant, so it must be gated, by its own `r
 
 ### Reference admission
 
-An `X id` a row stores from a request resolves in the target's scope: an id of
+An `X id` a row stores from a request, in a field of its own or inside a value
+object, resolves in the target's scope: an id of
 another tenant's `tenantOwned` row is refused exactly like an id of no row
 (422 — the backend's answer to a dangling reference); shared and registry targets are
 checked by the foreign key alone.  An id of another context's aggregate is

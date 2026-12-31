@@ -54,7 +54,7 @@ const SCAFFOLD = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          internal note: string
+          internal note: string = ""
           secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
@@ -86,7 +86,7 @@ const BASELINE = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          internal note: string
+          internal note: string = ""
           secret apiKey: string
           amount: decimal provenanced
           derived label: string = code
@@ -122,7 +122,7 @@ const DIVERGENT = `
         aggregate Order is optimisticallyConcurrent {
           code: string
           total: Cost
-          internal note: string
+          internal note: string = ""
           secret apiKey: string
           amount: decimal provenanced
           derived label: string = code

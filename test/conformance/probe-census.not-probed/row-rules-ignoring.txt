@@ -1,3 +1,11 @@
+d: concurrency on DELETE /api/docs/{id} :: no values found that keep Doc's invariants
+d: concurrency on GET /api/docs/{id} :: no values found that keep Doc's invariants
+d: concurrency on POST /api/docs/{id}/update :: no values found that keep Doc's invariants
 d: leak-scan on GET /api/memos/anywhere :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
 d: leak-scan on GET /api/orders/anywhere :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
 d: leak-scan on GET /api/orders/unfiltered :: the body reads `ignoring` the tenant floor: whom it may answer is the body's own rule
+d: merge-patch on POST /api/docs/{id}/update :: no values found that keep Doc's invariants
+d: tenancy-floor on DELETE /api/docs/{id} :: no values found that keep Doc's invariants
+d: tenancy-floor on GET /api/docs :: no values found that keep Doc's invariants
+d: tenancy-floor on GET /api/docs/{id} :: no values found that keep Doc's invariants
+d: tenancy-floor on POST /api/docs/{id}/update :: no values found that keep Doc's invariants

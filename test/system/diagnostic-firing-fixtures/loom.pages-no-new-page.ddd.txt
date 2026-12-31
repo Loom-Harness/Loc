@@ -1,0 +1,21 @@
+system Shop {
+  subdomain Sales {
+    context Ordering has handlers {
+      aggregate Order has crud { code: string }
+      command PlaceOrder { code: string, key: string }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id {
+        let o = Order.create(code: cmd.code)
+        return o.id
+      }
+    }
+  }
+  api SalesApi has routes(of: Sales) {
+    route POST "/orders" send Ordering.PlaceOrder { key: header "Idempotency-Key" }
+  }
+  storage primary { type: postgres }
+  resource orderState { for: Ordering, kind: state, use: primary }
+  deployable svc { platform: node, contexts: [Ordering], resources: [orderState], serves: SalesApi, port: 3000 }
+  ui Web has pages(of: [SalesApi]) { }
+  deployable fe { platform: web, design: shadcn, targets: svc, ui: Web { SalesApi: svc }, port: 3001 }
+}
+language Domain { term Order { plural: Orders } }
