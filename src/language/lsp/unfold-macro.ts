@@ -765,20 +765,28 @@ export function unfoldPageMacro(
     },
     newText,
   });
-  const trivia = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/.exec(text.slice(cst.end))![0].length;
-  const comma = cst.end + trivia;
-  if (text[comma] === ",") {
+  // A line comment ends with its line, whatever follows.
+  const kept = said.trimEnd() + (/\/\/[^\n]*$/.test(said.trimEnd()) ? `\n${pad}` : "");
+  const comma = commaAfter(text, cst.end);
+  if (comma === cst.end) {
     const space = /^\s*/.exec(text.slice(comma + 1))![0].length;
-    return trivia === 0
-      ? { title, edits: [edit(cst.offset, comma + 1 + space, indentRest(said, pad))] }
-      : { title, edits: [edit(cst.offset, cst.end, said.trimEnd()), edit(comma, comma + 1)] };
+    return { title, edits: [edit(cst.offset, comma + 1 + space, indentRest(said, pad))] };
   }
+  if (comma !== undefined)
+    return { title, edits: [edit(cst.offset, cst.end, kept), edit(comma, comma + 1)] };
   const before = /,\s*$/.exec(text.slice(0, cst.offset))?.[0].length ?? 0;
   const previous = cst.offset - before;
   const shared = pageMacroSites(document.parseResult.value).some(
-    (other) => other.call.$cstNode?.end === previous,
+    ({ call }) => call.$cstNode && commaAfter(text, call.$cstNode.end) === previous,
   );
-  return { title, edits: [edit(shared ? cst.offset : previous, cst.end, said.trimEnd())] };
+  return { title, edits: [edit(shared ? cst.offset : previous, cst.end, kept)] };
+}
+
+/** Where the comma after `offset` stands, past blanks and comments; undefined when
+ *  something else comes first. */
+function commaAfter(text: string, offset: number): number | undefined {
+  const trivia = /^(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\n]*)*/.exec(text.slice(offset))![0].length;
+  return text[offset + trivia] === "," ? offset + trivia : undefined;
 }
 
 // ---------------------------------------------------------------------------

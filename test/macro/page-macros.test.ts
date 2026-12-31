@@ -17,7 +17,7 @@ const BASE = `title: string
         notes: string?
         done: bool
         secret pin: string
-        internal hint: string
+        internal hint: string = "x"
         salary: int mask unless currentUser.desk == "north"
         derived display: string = title`;
 
@@ -125,7 +125,7 @@ describe("an unfolded page follows the model", () => {
     const field =
       word === "mask"
         ? 'extra: string mask unless currentUser.desk == "north"'
-        : `${word} extra: string${word === "protected" ? ' = "a"' : ""}`;
+        : `${word} extra: string${word === "protected" || word === "internal" ? ' = "a"' : ""}`;
     const stamp = word === "stamped" ? '\n        stamp onCreate { extra := "b" }' : "";
     const source = system({ members: `${field}${stamp}\n        ${BASE}` });
     let written = await unfold(source, "pages", "Web");
@@ -197,6 +197,22 @@ describe("a page macro written by hand", () => {
       'data.lead != null ? Stack { fields(of: Phase, from: data.lead) } : Text { "none" }',
     );
     expect(asked.match(/data\.lead != null \?/g)).toHaveLength(1);
+    // A part of an absent part is absent, and so is an unset page state.
+    const inner = system({
+      members: members.replace(
+        "tags: string[] }",
+        "tags: string[]  contains site: Site }\n        entity Site { town: string }",
+      ),
+      ui: record("fields(of: Site, from: data.lead.site)"),
+    });
+    expect(await unfold(inner, "fields", "Board")).toContain("data.lead.site != null ?");
+    const state = system({
+      ui: record("fields(of: Task, from: picked)").replace(
+        "pageNum: int = 1",
+        "pageNum: int = 1, picked: Task?",
+      ),
+    });
+    expect(await unfold(state, "fields", "Board")).toContain("picked != null ?");
   });
 
   it("keeps the comments beside and inside a call that writes nothing", async () => {
@@ -210,6 +226,8 @@ describe("a page macro written by hand", () => {
     expect(await written(`cards(of: Task, /* b */ from: data), Text { "x" }`)).toContain("/* b */");
     await written(`Text { "x" }, ${cards}, ${cards}`);
     await written(`${cards}, ${cards}, Text { "x" }`);
+    await written(`Text { "x" }, ${cards} /* c */, ${cards}`);
+    await written('Text { "x" }, cards(of: Task, // why\n from: data)');
   });
 
   it("follows a rename of the aggregate, of a field and of what `from:` reads", async () => {
