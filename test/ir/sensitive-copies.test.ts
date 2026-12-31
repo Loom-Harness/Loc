@@ -94,6 +94,13 @@ const relayed = (fields: string, value: string, given: string): Model => ({
       commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
 });
 
+/** An operation that stores `value`, of type `type`, made of the parts `lines`. */
+const wrapped = (type: string, value: string): string => `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        internal n: ${type}
+        operation cp() { n := ${value} }`;
+const inWrap = { ctx: "valueObject Wrap { xs: string[]  z: string }" };
+
 /** A handler of `Far` that stores `value` of a command sent beside a tagged value. */
 const nested = (value: string): Model => ({
   members: 'operation cp() { emit E { p: id, v: ssn ?? "", u: name } }',
@@ -308,6 +315,59 @@ describe(CODE, () => {
       },
       "'V.n'",
     ],
+    ...[
+      'lines.sortBy(l => l.s ?? "").count',
+      'lines.map(l => l.s ?? "").count',
+      'lines.map(l => l.s ?? "").distinct().count()',
+      'lines.map(l => l.s ?? "").distinct.count',
+      "lines.map(l => lines.where(x => x.s == ssn)).first().count",
+      "lines.map(l => lines.where(x => x.s == ssn)).map(q => q.count).sum()",
+      'lines.sortBy(l => l.s ?? "").take(1).where(l => l.t == name).count',
+    ].map((value): [string, Model, string] => [`\`${value}\``, ofLines(value), "'P.n'"]),
+    ...[
+      'lines.sortBy(l => l.s ?? "").take(1).any(l => l.t == name)',
+      'lines.sortBy(l => l.s ?? "").skip(1).any(l => l.t == name)',
+    ].map((value): [string, Model, string] => [`\`${value}\``, ofLines(value, "bool"), "'P.n'"]),
+    ...[
+      'lines.sortBy(l => l.s ?? "").map(l => l.t)',
+      "Wrap { xs: lines.where(l => l.s == ssn).map(l => l.t), z: name }.xs",
+    ].map((value): [string, Model, string] => [
+      `the list \`${value}\``,
+      { ...inWrap, members: wrapped("string[]", value) },
+      "'P.n'",
+    ]),
+    [
+      "a picked list inside a value object",
+      {
+        ...inWrap,
+        members: wrapped(
+          "Wrap?",
+          "Wrap { xs: lines.where(l => l.s == ssn).map(l => l.t), z: name }",
+        ),
+      },
+      "'P.n'",
+    ],
+    [
+      "a picked list inside a value object an event carries",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        operation cp() { emit E { p: id, w: Wrap { xs: lines.where(l => l.s == ssn).map(l => l.t), z: name } } }`,
+        ctx: `${inWrap.ctx}  event E { p: P id  internal w: Wrap }`,
+      },
+      "'E.w'",
+    ],
+    [
+      "a field of one of two lists of value objects",
+      {
+        ctx: "valueObject Pair { a: string  b: string }",
+        members: `contains lines: Line[]
+        entity Line { t: string  internal two: Pair sensitive(pii) }
+        internal n: string = "a"
+        operation cp() { n := (name == "a" ? lines.map(l => Pair { a: l.t, b: l.t }) : lines.map(l => l.two)).first().a }`,
+      },
+      "'P.n'",
+    ],
     ["how many items equal it", ofLines("codes.where(c => c == ssn).count"), "'P.n'"],
     [
       "a projection column that counts them",
@@ -409,10 +469,7 @@ describe(CODE, () => {
         ctx: 'projection V { name: string  from P as p  where p.ssn == "x"  select name = p.name }',
       },
     ],
-    ["a clean field beside a tagged one in a sent value object", nested("c.t.b")],
     ["a clean field beside a list sent on", sentList("c.n")],
-    ["how many there are in an order it gives", ofLines('lines.sortBy(l => l.s ?? "").count')],
-    ["how many values were computed from it", ofLines('lines.map(l => l.s ?? "").count')],
     ["the first of them, of a clean field", ofLines(`${PICKED}.map(l => l.t).first()`, "string")],
     ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
     [

@@ -220,8 +220,6 @@ export interface MaskStore {
   carried: Label;
   /** For a `send`, the context whose record it is. */
   context?: string;
-  /** For a `send` followed into the handler (`valuesOnly`), the value itself. */
-  sent?: SentValue;
   /** The value is a whole row, `snapshot(row)`. */
   snapshot?: true;
   /** For an assignment, the hidden values among its recorded inputs
@@ -395,9 +393,6 @@ interface Flow {
   /** What decided which rows of a list it holds, where that is not counted in `own`
    *  (`valuesOnly`): a field of one says nothing of it, how many there are does. */
   picked?: Label;
-  /** What each item of a list was computed from, where how many there are was not
-   *  (`valuesOnly`). */
-  each?: Label;
   /** The new row it is, or was read out of. */
   row?: NewRow;
   fields?: ReadonlyMap<string, Flow>;
@@ -408,22 +403,6 @@ interface Flow {
 }
 
 type Fields = ReadonlyMap<string, Flow>;
-
-/** A value on its way to the body that handles the record it was sent in. */
-export type SentValue = Flow;
-
-/** `had` with what `more` brings, or undefined where that is nothing new. */
-export function joinSent(had: SentValue | undefined, more: SentValue): SentValue | undefined {
-  const { row: _row, rows: _rows, built: _built, ...value } = shallow(more);
-  if (had === undefined) return value;
-  const joined = either(had, value);
-  return extent(joined) > extent(had) ? joined : undefined;
-}
-
-/** How much a value carries, wherever in it. */
-const extent = (v: Flow): number =>
-  [v.own, v.inside, v.picked, v.each].reduce((n, l) => n + (l?.size ?? 0), 0) +
-  [...(v.fields?.values() ?? [])].reduce((n, x) => n + 1 + extent(x), 0);
 
 const NONE: Label = new Map();
 const CLEAN: Flow = { own: NONE };
@@ -437,19 +416,22 @@ function union(...labels: Label[]): Label {
 }
 
 /** Everything the value carries, whichever field holds it. */
-const whole = (v: Flow): Label =>
-  union(v.own, v.each ?? NONE, ...[...(v.fields?.values() ?? [])].map(whole));
+const whole = (v: Flow): Label => union(v.own, ...[...(v.fields?.values() ?? [])].map(whole));
 
 const insideOf = (v: Flow): Label =>
   union(v.inside ?? NONE, ...[...(v.fields?.values() ?? [])].map(insideOf));
 
 /** Everything a computation on the value itself reads: what it carries and what is hidden
  *  inside it, and which rows it holds. */
-const readWhole = (v: Flow): Label => union(whole(v), insideOf(v), v.picked ?? NONE);
+const readWhole = (v: Flow): Label => union(present(v), insideOf(v));
 
 /** What a test for null reads, and whoever is handed the value: what it carries, and
  *  whether there is one, or how many. */
-const present = (v: Flow): Label => union(whole(v), v.picked ?? NONE);
+const present = (v: Flow): Label => union(whole(v), pickedIn(v));
+
+/** What picked the rows of any list in it. */
+const pickedIn = (v: Flow): Label =>
+  union(v.picked ?? NONE, ...[...(v.fields?.values() ?? [])].map(pickedIn));
 
 /** `v` with what is hidden inside `from` hidden inside it too. */
 function withInside(v: Flow, ...from: readonly Flow[]): Flow {
@@ -480,12 +462,10 @@ function either(a: Flow, b: Flow): Flow {
   if (a === CLEAN || b === CLEAN) return { ...(a === CLEAN ? b : a), row: undefined };
   const inside = union(a.inside ?? NONE, b.inside ?? NONE);
   const picked = union(a.picked ?? NONE, b.picked ?? NONE);
-  const each = union(a.each ?? NONE, b.each ?? NONE);
   const v: Flow = {
     own: union(a.own, b.own),
     ...(inside.size > 0 ? { inside } : {}),
     ...(picked.size > 0 ? { picked } : {}),
-    ...(each.size > 0 ? { each } : {}),
     ...(a.row && a.row === b.row ? { row: a.row } : {}),
     ...(a.rows && a.rows === b.rows ? { rows: a.rows } : {}),
   };
@@ -674,7 +654,6 @@ function store(f: Frame, to: Omit<MaskStore, "carried" | "at">, v: Flow, taken?:
       ...(f.at ? { at: f.at } : {}),
       carried,
       ...built,
-      ...(to.exit === "send" && f.scope.valuesOnly ? { sent: v } : {}),
       ...(f.row || f.onFresh ? { fresh: true } : {}),
       ...(f.callerSent && f.held ? { held: heldWhere(f, to.owner, to.field) } : {}),
       ...(f.block ? { block: f.block } : {}),
@@ -777,7 +756,6 @@ const hiddenFlow = (f: Frame, v: Flow): Flow => ({
   own: hidden(f, v.own),
   ...(v.inside ? { inside: hidden(f, v.inside) } : {}),
   ...(v.picked ? { picked: hidden(f, v.picked) } : {}),
-  ...(v.each ? { each: hidden(f, v.each) } : {}),
   ...(v.row ? { row: v.row } : {}),
   ...(v.fields
     ? { fields: new Map([...v.fields].map(([k, x]) => [k, hiddenFlow(f, x)] as const)) }
@@ -1209,15 +1187,6 @@ function matchFlow(e: MatchIR, f: Frame, tags: readonly (ReturnTag | undefined)[
 
 /** The operators no spelling of the catalogue names that answer elements of the
  *  receiver as they are. */
-/** What puts items in an order: each stays, and stays what it is. */
-const SORT_BY = "sortBy";
-
-/** What tells how many items there are and nothing of one. */
-const COUNT = "count";
-
-/** What the number of items in `v` was computed from. */
-const counted = (v: Flow): Label => (v.each ? v.own : whole(v));
-
 const KEEPS_ELEMENTS: ReadonlySet<string> = new Set([LIST_PLUS_ITEM, PART_GET]);
 
 /** What a collection operator does with the rows of its receiver, as its catalogue row
@@ -1347,7 +1316,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       // nothing; a derived one reads the others.
       const names = f.scope.derivedOf;
       const ungiven = f.scope.valuesOnly && receiver.fields && names && !names(owner, e.member);
-      const of = ungiven ? receiver.own : e.member === COUNT ? counted(receiver) : whole(receiver);
+      const of = ungiven ? receiver.own : whole(receiver);
       // `xs.count`, a page's `total`: how many were picked.  `page.items` is them.
       const same = e.memberType.kind === "array" || answersElements(e.member);
       const picked = owner === undefined ? (receiver.picked ?? NONE) : NONE;
@@ -1372,7 +1341,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       if (e.isCollectionOp) {
         // An item goes into the list as it is; what else is given is compared or counted.
         const picks = answersElements(e.member) || e.member === PART_GET;
-        const given = f.scope.valuesOnly && e.member === SORT_BY ? CLEAN : mixed(args);
+        const given = mixed(args);
         // What picks the rows is told by how many there are, not by a field of one.  An
         // item that is no row is what it was compared with.
         const list = e.receiverType;
@@ -1384,28 +1353,26 @@ function flowOf(e: ExprIR, f: Frame): Flow {
             : rows && picks
               ? NONE
               : given.own;
-        // The first of none is refused, so whoever has it is told nothing by it.
-        const told = picked.size === 0 || collectionOp(e.member)?.partial;
-        const kept = { picked: told ? undefined : picked };
+        // The first of none is refused, so whoever has it is told nothing by it; where it is
+        // a list, it may be one a search picked.
+        const told =
+          collectionOp(e.member)?.partial && list.kind === "array" && list.element.kind !== "array";
+        const kept = { picked: told || picked.size === 0 ? undefined : picked };
         // The first of no rows is no value: the call is refused.
         if (collectionOp(e.member)?.partial) refusal(f, receiver.own);
         // Nor is there a part to go on with where none has the id.
         if (e.member === PART_GET) found(f, given.own);
         if ((e.member === "map" || e.member === COPY_WITH) && args[0])
-          return e.member === "map" && f.scope.valuesOnly && !args[0].fields
-            ? { ...args[0], own: receiver.own, each: whole(args[0]), ...kept }
-            : { ...plus(args[0], receiver.own), ...kept };
+          return {
+            ...plus(args[0], receiver.own),
+            picked: union(args[0].picked ?? NONE, picked),
+          };
         const looks = LEAVES_ROWS.has(e.member) ? NONE : insideOf(receiver);
         const added = e.member === LIST_PLUS_ITEM ? args : [];
         const answer = answersElements(e.member)
           ? { ...withInside(plus(receiver, union(by, looks)), ...added), ...kept }
           : {
-              own: union(
-                e.member === COUNT ? counted(receiver) : whole(receiver),
-                by,
-                looks,
-                picked,
-              ),
+              own: union(whole(receiver), by, looks, picked),
             };
         // A sum or a count holds none of the parts it was computed from.
         return holdsRecord(e.resultType) ? withBuilt(answer, receiver, ...args) : answer;
@@ -2471,14 +2438,15 @@ export function followStores(
   return body.answers ? whole(flowOf(body.answers, after)) : NONE;
 }
 
-/** `followStores` for the handler of a record that was sent, with the value each of its
+/** `followStores` for the handler of a record that was sent, with what each of its
  *  fields arrives with. */
 export function followSent(
   unit: AnsweringUnit,
-  fields: ReadonlyMap<string, SentValue>,
+  arrives: ReadonlyMap<string, Label>,
   scope: BodyScope,
   sinks: MaskSinks,
 ): void {
+  const fields = new Map([...arrives].map(([name, own]) => [name, { own }] as const));
   const params = (unit.params ?? []).map((p) => [p.name, received(p, fields)] as const);
   unitFlow(unit, { ...storing(scope, undefined, sinks), locals: new Map(params) });
 }

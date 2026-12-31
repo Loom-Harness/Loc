@@ -16,14 +16,7 @@
 // another system's api) is stored in no field and is not judged here, and
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
 
-import {
-  type AnsweringUnit,
-  followSent,
-  followStores,
-  joinSent,
-  type Label,
-  type SentValue,
-} from "../enrich/mask-flow.js";
+import { type AnsweringUnit, followSent, followStores, type Label } from "../enrich/mask-flow.js";
 import { rowsRead } from "../enrich/mask-gates.js";
 import { projectionReads } from "../enrich/projection-read-masks.js";
 import type {
@@ -92,7 +85,7 @@ interface Sent {
   readonly record: string;
   readonly unit: AnsweringUnit;
   readonly scope: MaskScope;
-  readonly fields: Map<string, SentValue>;
+  readonly fields: Map<string, Label>;
 }
 
 /** Every store of a tagged value in `contexts`, and in the bodies that handle a
@@ -129,9 +122,9 @@ function storesOf(contexts: readonly BoundedContextIR[]): {
       };
       sent.set(key, to);
     }
-    const value = joinSent(to.fields.get(store.field), store.sent ?? { own: store.carried });
-    if (value === undefined) return;
-    to.fields.set(store.field, value);
+    const had = to.fields.get(store.field);
+    if (had && [...store.carried.keys()].every((k) => had.has(k))) return;
+    to.fields.set(store.field, new Map([...(had ?? []), ...store.carried]));
     due.add(key);
   };
   for (const ctx of contexts) {
