@@ -22,8 +22,8 @@ import { isMacroCall } from "../../src/language/generated/ast.js";
 import { unfoldMacro } from "../../src/language/lsp/unfold-macro.js";
 import { withSharedDocument } from "../../src/language/shared-services.js";
 import { shippedMacros } from "../../src/macros/stdlib/index.js";
-import { generateSystems } from "../../src/system/index.js";
 import { dddSourceOf, trackedDddFiles } from "./ddd-corpus.js";
+import { generateSystemFiles } from "./generate.js";
 
 /** The macros `unfold` does not offer.  An api's covering routes are derived from
  *  the `routes(of: …)` it says, so its routes cannot be written out one for one. */
@@ -60,8 +60,8 @@ interface Outcome {
   readonly files?: ReadonlyMap<string, string>;
 }
 
-const outcomeOf = (source: string): Promise<Outcome> =>
-  withParsed(source, ({ doc, model }) => {
+async function outcomeOf(source: string): Promise<Outcome> {
+  const { errors, warnings } = await withParsed(source, ({ doc, model }) => {
     const { lexerErrors, parserErrors } = doc.parseResult;
     if (!model || lexerErrors.length + parserErrors.length > 0)
       return {
@@ -77,12 +77,14 @@ const outcomeOf = (source: string): Promise<Outcome> =>
       for (const d of validateLoomModel(loom))
         found.push({ error: d.severity === "error", text: `${d.code}: ${d.message}` });
     }
-    const errors = found.filter((d) => d.error).map((d) => d.text);
-    const warnings = found.filter((d) => !d.error).map((d) => d.text);
-    return errors.length > 0
-      ? { errors, warnings }
-      : { errors, warnings, files: generateSystems(model, {}).files };
+    return {
+      errors: found.filter((d) => d.error).map((d) => d.text),
+      warnings: found.filter((d) => !d.error).map((d) => d.text),
+    };
   });
+  if (errors.length > 0) return { errors, warnings };
+  return { errors, warnings, files: await generateSystemFiles(source) };
+}
 
 /** Every macro call of `source` with the text its unfold leaves; `text` is absent
  *  where unfold offers nothing. */
