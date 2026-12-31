@@ -20,7 +20,17 @@ const HOST: Record<string, readonly string[]> = {
   // `useForm`'s, which `form-of-decls` and its siblings bind in the page.
   ...Object.fromEntries(
     [
-      ...["array", "bool", "date", "datetime", "decimal", "enum-select", "file", "id-select"],
+      ...[
+        "array",
+        "bool",
+        "bool-select",
+        "date",
+        "datetime",
+        "decimal",
+        "enum-select",
+        "file",
+        "id-select",
+      ],
       ...["id-text", "int", "json", "money", "string"],
     ].map((kind) => [`field-input-${kind}`, ["form"]]),
   ),
