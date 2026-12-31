@@ -103,8 +103,11 @@ export function classifySubmitFailure(error: unknown): SubmitFailure {
     title?: unknown;
     params?: Record<string, unknown>;
     errors?: unknown;
+    type?: unknown;
   };
-  if (failure.status === 422 && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
+  // An `error` the model declares carries fields of its own, `errors` among them.
+  const declared = typeof problem.type === "string" && problem.type.startsWith("/errors/");
+  if (failure.status === 422 && !declared && Array.isArray(problem.errors) && problem.errors.length > 0) return { kind: "fields" };
   // A proxy answers these for a server it cannot reach; a server that answers
   // one itself names its problem.
   if ([502,504].includes(failure.status) && !problem.code) {

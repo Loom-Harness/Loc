@@ -233,8 +233,27 @@ function actionsOf(
     );
     return undefined;
   }
+  // An api is known by its name inside a ui, and so is the list page.
   const ui = AstUtils.getContainerOfType(call as AstNode, isUi);
-  const list = ui && listPageOf(ui, agg.name);
+  if (!ui) {
+    refuse(call, "loom.page-macro-place", diagMessage("loom.page-macro-place#no-ui"));
+    return undefined;
+  }
+  // A form opens on the values of the record whose id it is given.
+  const own = `${printExpr(from!)}.id`;
+  if (printExpr(id!) !== own && isGivenRecord(from!)) {
+    refuse(
+      id!,
+      "loom.page-macro-argument",
+      diagMessage("loom.page-macro-argument#id-of-record", {
+        id: printExpr(id!),
+        from: printExpr(from!),
+        own,
+      }),
+    );
+    return undefined;
+  }
+  const list = listPageOf(ui, agg.name);
   const offers = () =>
     offeredActions(agg, {
       via: via!,
@@ -288,6 +307,20 @@ function actionsOf(
   return () => scaffoldOperations(offers().filter((o) => !out.has(o.name)));
 }
 
+/** Whether `from` reads a parameter of the component, or a state field: a record that no
+ *  read by an id brought there. */
+function isGivenRecord(from: Expression): boolean {
+  const head = writtenPath(from)?.split(".")[0];
+  const scope =
+    AstUtils.getContainerOfType(from, isComponent) ?? AstUtils.getContainerOfType(from, isPage);
+  return (
+    !!scope &&
+    AstUtils.streamAllContents(scope).some(
+      (n) => (isParameter(n) || isStateField(n)) && n.name === head,
+    )
+  );
+}
+
 /** Whether the name `from` starts with is one the page, the component or the ui
  *  around it declares. */
 function namesSomething(from: Expression): boolean {
@@ -314,9 +347,9 @@ const USES_A_NAME: ReadonlySet<string> = new Set(["NameRef", "CallArg", "Builder
 function replaceNode(node: AstNode, by: Expression): void {
   const { $container: at, $containerProperty: key, $containerIndex: index } = node;
   if (!at || !key) return;
-  const slots = at as unknown as Record<string, unknown>;
-  if (index === undefined) slots[key] = by;
-  else (slots[key] as unknown[])[index] = by;
+  const list: unknown = index === undefined ? undefined : Reflect.get(at, key);
+  if (index !== undefined && Array.isArray(list)) list[index] = by;
+  else Reflect.set(at, key, by);
   _setContainer(by, at, key, index);
 }
 

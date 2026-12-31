@@ -14,7 +14,7 @@
 // objects key on testids, not on the rendering framework, so this module
 // stays framework-neutral and every frontend shares it.
 
-import { createdIdOf } from "../../ir/plan/form-write.js";
+import { createdIdOf } from "../../ir/plan/created-id.js";
 import type { ComponentIR, PageApiOpIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../ir/util/api-forms.js";
 import { classifyPage, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";

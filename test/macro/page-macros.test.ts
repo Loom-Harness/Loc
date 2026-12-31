@@ -356,6 +356,32 @@ describe("`actions`", () => {
     ).toEqual([expect.stringContaining("OperationForm { Desk.finishTask(id: id)")]);
   });
 
+  it("asks no probe and writes no delete that an api with written routes does not serve", async () => {
+    const written = (routes: string) =>
+      model({ ui: board() })
+        .replace(
+          "api CoreApi has routes(of: Core)",
+          `api CoreApi {
+    route GET "/tasks/{id}" send Ordering.GetTaskById
+    route POST "/tasks/{id}/close" send Ordering.CloseTask
+    ${routes}
+  }`,
+        )
+        .replace("has pages(of: [CoreApi]), home", "")
+        .replace("page Board", 'page All { route: "/tasks"  body: Text { "all" } }\n page Board');
+    const elsewhere = written('route DELETE "/old/{id}" send Ordering.DestroyTask');
+    expect(await errorsOf(elsewhere)).toEqual([]);
+    const bare = await unfold(elsewhere, "actions", "Board");
+    expect(bare).toContain("CoreApi.closeTask(id: id)");
+    expect(bare).not.toMatch(/disabled:|DestroyForm/);
+    const served = written(`route DELETE "/tasks/{id}" send Ordering.DestroyTask
+    route GET "/tasks/{id}/can_close" send Ordering.CanCloseTask`);
+    expect(await errorsOf(served)).toEqual([]);
+    const full = await unfold(served, "actions", "Board");
+    expect(full).toContain("disabled: not can CoreApi.closeTask(id: id)");
+    expect(full).toContain("DestroyForm { CoreApi.destroyTask(id: id)");
+  });
+
   it("reads the record and the id under the names the page gives them", async () => {
     const ui = board()
       .replaceAll("id: id", "id: key")
@@ -467,6 +493,33 @@ describe("`actions`", () => {
     ],
   ])("refuses %s, once", async (_what, ui, message) => {
     expect(await errorsOf(model({ ui }))).toEqual([expect.stringContaining(message)]);
+  });
+
+  it("opens its forms on the record a component is given, and refuses another id there", async () => {
+    const bar = (id: string) =>
+      model({
+        ui: `component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: ${id}, from: t) } }
+    page Glance(id: Task id) {
+      route: "/glance/:id"
+      body: QueryView { of: CoreApi.getTaskById(id: id), single: true, data: d => Bar { t: d, k: d.id } }
+    }`,
+      });
+    expect(await errorsOf(bar("k"))).toEqual([
+      expect.stringContaining("loom.page-macro-argument: `actions(id: k, from: t)`: 't' is given"),
+    ]);
+    expect(await errorsOf(bar("t.id"))).toEqual([]);
+    const app = await web(bar("t.id"));
+    const component = Object.entries(app).find(([path]) => path.endsWith("components/Bar.tsx"));
+    // Wiring no booted fixture reaches: the prop is what fills the form.
+    expect(component?.[1]).toMatch(/<UpdateTaskDialog [^>]*record=\{/);
+  }, 60_000);
+
+  it("refuses a component that is in no ui, once", async () => {
+    const source = `${model()}
+component Bar(t: Task, k: Task id) { body: Stack { actions(of: Task, via: [CoreApi], id: t.id, from: t) } }`;
+    expect(await errorsOf(source)).toEqual([
+      expect.stringContaining("loom.page-macro-place: `actions(…)` calls the apis of a ui"),
+    ]);
   });
 
   it("refuses an entity part, and a delete the page does not offer", async () => {

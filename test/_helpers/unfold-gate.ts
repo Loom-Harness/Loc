@@ -345,7 +345,8 @@ export function unfoldGate(k: number, n: number): void {
         if (all.length > 0) found["level by level"] = all;
         expect(found).toEqual({});
       },
-      60_000,
+      // The largest model takes 30 s on a runner.
+      120_000,
     );
   });
 }

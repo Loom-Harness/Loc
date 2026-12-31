@@ -51,6 +51,18 @@ describe("a repository read in a unit test", () => {
     expect(got).toHaveLength(1);
   });
 
+  it("refuses a domain service that reads one, and admits one that does not", async () => {
+    const services = `domainService Stock {
+      operation held(): int { let all = Item.all()  return all.count }
+      operation twice(n: int): int { return n * 2 }
+      test "own" { expect(Stock.held()).toBe(0) }
+    }`;
+    const got = await refusals(sys(inTest("expect(Stock.held()).toBe(0)"), services));
+    expect(got).toHaveLength(2);
+    expect(got[0]).toContain("'Stock.held' reads a repository");
+    expect(await refusals(sys(inTest("expect(Stock.twice(2)).toBe(4)"), services))).toHaveLength(1);
+  });
+
   it("admits the factory", async () => {
     expect(await refusals(sys(inTest(`let x = Item.create({ name: "a", sku: "b" })`)))).toEqual([]);
   });

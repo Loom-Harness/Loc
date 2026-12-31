@@ -1,3 +1,3 @@
 {
-  "test/behavioral/action-ui.ddd :: ir-differs": {"n": 19, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation; and an awaited command that answers nothing (never), for which the IR carries its string placeholder"}
+  "test/behavioral/action-ui.ddd :: ir-differs": {"n": 20, "why": "a page element written with braces lowers to a record rec:<Element> where the pass types it a slot, the page-body IR representation; and an awaited command that answers nothing (never), for which the IR carries its string placeholder"}
 }

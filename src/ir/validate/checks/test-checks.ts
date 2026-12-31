@@ -5,6 +5,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { intrinsicMatcherSig } from "../../../util/intrinsic-matchers.js";
 import { isRepoVerbAt } from "../../../util/repository-contract.js";
+import { serviceOpReadRepos } from "../../plan/service-read-repos.js";
 import type {
   BoundedContextIR,
   DeployableIR,
@@ -112,6 +113,10 @@ function checkOneUnitTest(
   const reads = new Set<string>();
   const visit = (e: ExprIR): void => {
     if (e.kind === "call" && e.callKind === "repo-read") reads.add(e.name);
+    if (e.kind === "call" && e.callKind === "domain-service" && e.serviceRef) {
+      const { service, op } = e.serviceRef;
+      if (serviceOpReadRepos(ctx, service, op).length > 0) reads.add(`${service}.${op}`);
+    }
     if (e.kind !== "method-call" && e.kind !== "member") return;
     const { receiver, member } = e;
     if (receiver.kind !== "ref" || receiver.refKind === "let") return;

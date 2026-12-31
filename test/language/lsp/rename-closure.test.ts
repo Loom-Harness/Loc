@@ -22,8 +22,8 @@ const MODEL = `system Shop {
   api SalesApi has routes(of: Core)
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
-    component Glance(shown: Item, key: Item id) {
-      body: Stack { actions(of: Item, via: [SalesApi], id: key, from: shown, except: [waive]) }
+    component Glance(shown: Item) {
+      body: Stack { actions(of: Item, via: [SalesApi], id: shown.id, from: shown, except: [waive]) }
     }
   }
   subdomain Core {

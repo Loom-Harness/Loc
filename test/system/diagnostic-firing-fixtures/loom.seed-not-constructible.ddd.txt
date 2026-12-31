@@ -1,0 +1,16 @@
+system Seeds {
+  subdomain Core {
+    context Shop has handlers {
+      aggregate T is optimisticallyConcurrent {
+        name: string
+        protected n: int = 0
+        invariant n >= 0
+      }
+      seed default { T { name: "a" } }
+    }
+  }
+  api ShopApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource st { for: Shop, kind: state, use: pg }
+  deployable api { platform: node contexts: [Shop] resources: [st] serves: ShopApi port: 3000 }
+}

@@ -125,7 +125,7 @@ function serialize(
           name: f.name,
           type: f.type,
           optional: !!f.optional,
-          default: f.default ?? null,
+          default: sourceFree(f.default ?? null),
         })) ?? null,
       ]),
     ),
