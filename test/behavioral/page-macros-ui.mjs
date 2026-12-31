@@ -53,6 +53,9 @@ export async function pageMacrosProbe(browser, origin) {
   // The page written by hand.
   await page.goto(`${origin}/board`);
   await page.getByRole("link", { name: "roof" }).waitFor({ timeout: 10_000 });
+  await at("board-totals").getByText("Total estimate").waitFor({ timeout: 10_000 });
+  const figures = (await at("board-totals").innerText()).split(/\s*\n\s*/).filter(Boolean);
+  expect("the figures of the board", figures, ["Tasks", "1", "Total estimate", "5"]);
   expect("the columns of the board", await heads(page.locator("table")), ["Task", "Estimate"]);
   await page.getByRole("link", { name: "roof" }).click();
   await at("glance").getByText("tiles").waitFor({ timeout: 10_000 });

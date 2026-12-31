@@ -250,7 +250,9 @@ function shapesOf(source: string): Set<string> {
       for (const b of beside) out.add(`${m.name} beside ${b}`);
     }
   }
-  for (const [, name, args] of text.matchAll(/\b(columns|fields|cards|actions|menu)\(([^)]*)\)/g))
+  for (const [, name, args] of text.matchAll(
+    /\b(columns|fields|cards|actions|stats|menu)\(([^)]*)\)/g,
+  ))
     if (name === "menu" || args!.startsWith("of:"))
       out.add(`${name}(${[...args!.matchAll(/(\w+):/g)].map((a) => a[1]).join(",")}) in a page`);
   return out;

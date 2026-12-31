@@ -28,6 +28,7 @@ import type {
   EntityPart,
   Expression,
   Operation,
+  Projection,
   Property,
   TypeAtom,
   TypeRef,
@@ -534,17 +535,7 @@ export function scaffoldHome(
    *  whose context carries a dashboard projection (`_dashboard-shared.ts`).
    *  Empty ⇒ the welcome page is byte-identical to before, so a system that
    *  never opted into `dashboard` is unchanged. */
-  kpis: readonly {
-    aggregate: string;
-    /** The api operation reading the projection (`SalesApi.getOrderTotals()`). */
-    route: { api: string; operationId: string };
-    projection: string;
-    fields: string[];
-    /** Which of `fields` hold money, so their tiles render through `Money`.
-     *  Declared here rather than left to structural typing: the behaviour
-     *  depends on it, and an undeclared field would drop silently. */
-    moneyFields?: readonly string[];
-  }[] = [],
+  kpis: readonly KpiRow[] = [],
   /** The sidebar's own entries, so the landing page is a LAUNCHER for the
    *  links the shell actually renders (finding C4).  Before this, Home
    *  described the model in metamodel vocabulary — "2 aggregates", "Manage
@@ -610,50 +601,81 @@ export function scaffoldHome(
   return callExpr("Stack", children);
 }
 
+/** The figures of one aggregate on the landing page. */
+export interface KpiRow {
+  readonly aggregate: string;
+  /** The api operation reading the projection (`SalesApi.getOrderTotals()`). */
+  readonly route: { readonly api: string; readonly operationId: string };
+  /** How the page names the projection (`Sales.OrderTotals` where two contexts have one). */
+  readonly of: string;
+  readonly fields: readonly string[];
+}
+
 /** One aggregate's KPI row: a `QueryView` over its dashboard projection whose
- *  `data:` lambda renders a `Stat` per field.
+ *  `data:` lambda holds `stats(of: …)`, a `Stat` per figure.
  *
  *  The read is single-record by construction (a singleton projection returns
  *  one object), which `QueryView` derives from the query itself — the body
- *  never spells `single:`.  A `money` field goes through `Money`, because a
- *  money value deserialises client-side to a decimal.js `Decimal` and a bare
- *  React child would be a type error; the walker can't know the field's type
- *  from the projection row, so the SUFFIX is the signal: `dashboard`
- *  names every summed money column `<field>Sum`, and the source field's type
- *  decides. */
-function kpiRow(k: {
-  aggregate: string;
-  route: { api: string; operationId: string };
-  projection: string;
-  fields: string[];
-  moneyFields?: readonly string[];
-}): Expression {
-  const money = new Set(k.moneyFields ?? []);
+ *  never spells `single:`. */
+function kpiRow(k: KpiRow): Expression {
   const row = "t";
-  const source = memberAccess(nameRefExpr(k.route.api), k.route.operationId, {
-    call: true,
-    args: [],
-  });
-  const tiles: Array<{ name?: string; value: Expression }> = k.fields.map((f) => {
-    const read = memberAccess(nameRefExpr(row), f);
-    return {
-      value: callExpr("Stat", [
-        { value: f === ROW_COUNT ? otherNameOf(k.aggregate) : stringLit(kpiLabel(f)) },
-        { value: money.has(f) ? callExpr("Money", [{ value: read }]) : read },
-      ]),
-    };
-  });
-  tiles.push({ name: "testid", value: stringLit(`${snake(k.aggregate)}-totals`) });
   return callExpr("QueryView", [
-    { name: "of", value: source },
+    {
+      name: "of",
+      value: memberAccess(nameRefExpr(k.route.api), k.route.operationId, { call: true, args: [] }),
+    },
     // One skeleton per tile, so the row reserves its space instead of popping
     // in — the tiles sit above the fold on the landing page.
     {
       name: "loading",
       value: callExpr("Skeleton", [{ name: "count", value: intLit(k.fields.length) }]),
     },
-    { name: "data", value: lambda(row, callExpr("Group", tiles)) },
+    {
+      name: "data",
+      value: lambda(
+        row,
+        callExpr("Group", [
+          {
+            value: callExpr("stats", [
+              { name: "of", value: nameRefExpr(k.of) },
+              { name: "from", value: nameRefExpr(row) },
+            ]),
+          },
+          { name: "testid", value: stringLit(`${snake(k.aggregate)}-totals`) },
+        ]),
+      ),
+    },
   ]);
+}
+
+/** What `stats(of: …, from: …)` writes: a `Stat` per single value of the projection's
+ *  row, "—" in each where the row may be `absent` and is.  The row count is headed by
+ *  the plural of the aggregate it counts.  A money value goes through `Money`: it is a
+ *  decimal.js `Decimal` on the client, and no React child. */
+export function statEntries(
+  of: Projection,
+  /** The aggregate whose rows it counts, by name. */
+  counted: string | undefined,
+  record: () => Expression,
+  absent: boolean,
+): readonly MacroEntry[] {
+  return apiVisible(propertiesOf(of.members)).flatMap((p) => {
+    const kind = columnKindForType(p.type);
+    if (!kind) return [];
+    const name = String(p.name);
+    const read = memberAccess(record(), name);
+    const money = kind.tag === "money" || kind.tag === "moneyValue";
+    const shown = money ? callExpr("Money", [{ value: read }]) : read;
+    return {
+      field: name,
+      value: callExpr("Stat", [
+        {
+          value: name === ROW_COUNT && counted ? otherNameOf(counted) : stringLit(kpiLabel(name)),
+        },
+        { value: present(record, absent, shown) },
+      ]),
+    };
+  });
 }
 
 /** Human label for a summed KPI tile: a `<field>Sum` reads "Total <field>" (the
@@ -2056,7 +2078,7 @@ export function cardEntries(
 /** What `of` has under `name`: nothing, a member no response carries, or one a page
  *  may show. */
 export function shownStateOf(
-  of: Aggregate | EntityPart | Workflow,
+  of: Aggregate | EntityPart | Workflow | Projection,
   name: string,
 ): "unknown" | "hidden" | "visible" {
   const props = isAggregate(of) ? declaredProperties(of) : propertiesOf(of.members);

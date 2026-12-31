@@ -4,7 +4,7 @@
 // Booted by `run-ui.mjs` (`textProbe: "page-macros"`).
 system PageMacros {
   subdomain Core {
-    context Planning has handlers {
+    context Planning has handlers, dashboard {
       aggregate Task has crud {
         title: string
         done: bool
@@ -34,14 +34,20 @@ system PageMacros {
     // record and of a part it may not have.
     page Board {
       route: "/board"
-      body: QueryView {
-        of: CoreApi.listTasks(),
-        paged: true,
-        data: rows => Table {
-          Column { "Task", row => Anchor { row.title, to: Glance(row.id) } },
-          columns(of: Task, except: [title, done]),
-          rows: rows.items,
-          testid: "board"
+      body: Stack {
+        QueryView {
+          of: CoreApi.getTaskTotals(),
+          data: sums => Group { stats(of: TaskTotals, from: sums), testid: "board-totals" }
+        },
+        QueryView {
+          of: CoreApi.listTasks(),
+          paged: true,
+          data: rows => Table {
+            Column { "Task", row => Anchor { row.title, to: Glance(row.id) } },
+            columns(of: Task, except: [title, done]),
+            rows: rows.items,
+            testid: "board"
+          }
         }
       }
     }

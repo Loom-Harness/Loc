@@ -293,7 +293,7 @@ Card {
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body), [`stats`](#stats--inside-a-group) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 
 ## `actions` — inside a page body
 
@@ -328,6 +328,26 @@ DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
 - A command of your own that one of the apis routes to the record (`route POST "/tasks/{id}/rename" send Ordering.Rename`) is offered too.
 - A soft delete is an `Action` that leaves for the list, and it takes the place of the hard delete.
 - After a delete the page leaves for the list of the aggregate. A ui without that page is refused (`loom.page-macro-no-list`), unless `except:` names the delete.
+
+## `stats` — inside a `Group`
+
+`stats` stands in a `Group` and writes a `Stat` per figure of a projection's row. `home` writes it for the totals of `has dashboard`.
+
+```ddd
+QueryView { of: CoreApi.getTaskTotals(), data: t => Group { stats(of: TaskTotals, from: t) } }
+```
+```ddd
+// stats(…), unfolded
+Stat { plural(Task), t.rowCount },
+Stat { "Total cost", Money { t.costSum } }
+```
+```tsx
+<Stat label={"Total cost"} value={<MoneyValue value={ getTaskTotals.data.costSum } />} />
+```
+
+- `of:` names a projection (`Sales.OrderTotals` where two contexts have the name), and `from:` reads its row.
+- A figure is a single value of the row. Lists and value objects other than `Money` have none, and neither has a field the api never sends.
+- `except:` leaves figures out by name; naming one it does not show is an error.
 
 ## `menu` — inside a frame's `Nav`
 

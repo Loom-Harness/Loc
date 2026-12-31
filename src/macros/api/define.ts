@@ -201,8 +201,8 @@ export interface MacroFacts {
   registries?: readonly BoundDecl[];
   /** The project's api declarations, in declaration order. */
   apis?: readonly Api[];
-  /** Whether several contexts declare an aggregate or a workflow of this name, so that
-   *  outside them it is written with its context. */
+  /** Whether several contexts declare an aggregate, a workflow or a projection of this
+   *  name, so that outside them it is written with its context. */
   sharedName?: (name: string) => boolean;
 }
 
