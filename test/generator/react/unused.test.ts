@@ -197,7 +197,7 @@ describe("the census of unused code", () => {
       new Map(
         Object.entries({
           "package.json": '{ "scripts": { "dev": "tsx host/index.ts" } }',
-          "host/index.ts": 'import "../platform/log";\n',
+          "host/index.ts": 'import { log } from "../platform/log";\nlog;\n',
           "platform/log.ts": "export const log = 1;\n",
           ...more,
         }).map(([p, t]) => [`api/${p}`, t]),
@@ -220,6 +220,8 @@ describe("the census of unused code", () => {
     expect(node({ "platform/spare.ts": "export const spare = 1;\n" }).unused).toEqual([
       "api/platform/spare.ts",
     ]);
+    const log = "export const log = 1;\nexport const spare = 2;\n";
+    expect(node({ "platform/log.ts": log }).unused).toEqual(["api/platform/log.ts spare"]);
   });
 
   it("names a package no file imports, unless a hand-written file may", () => {

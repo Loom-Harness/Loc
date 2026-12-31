@@ -170,9 +170,11 @@ one module, `src/generator/typescript/layout.ts`.
 Everything the model declares has its file, used or not.  Of the generator's own
 helper files a project holds only those something in it reaches, from its
 `package.json` scripts, its tool configs, its tests and its hand-written files
-(`src/generator/typescript/unreached.ts`).  A project with a hand-written file
-([`extern.md`](extern.md)) also keeps every module such a file may import, used or not,
-unless the module exports nothing.  A generated file you pinned in `.loomignore` is not
+(`src/generator/typescript/unreached.ts`).  A file under `platform/` holds only the
+functions and types something reads; `platform/obs/metrics.ts` holds every metric, since
+each is served whether or not something counts in it.  A project with a hand-written file
+([`extern.md`](extern.md)) also keeps every module such a file may import, whole, used or
+not, unless the module exports nothing.  A generated file you pinned in `.loomignore` is not
 a hand-written file to this step: what only it imports is left out.
 
 - `insert(row)` and `save(row)` — insert the root of a new row, or update that of a

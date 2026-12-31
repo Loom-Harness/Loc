@@ -1,5 +1,6 @@
 import { containsHatchTag } from "../../util/hatch.js";
-import { resourceFile } from "./layout.js";
+import { dropUnreachedCode } from "../_imports/unused.js";
+import { obsFile, resourceFile } from "./layout.js";
 import type { TsOutputMap } from "./ts-output.js";
 
 // ---------------------------------------------------------------------------
@@ -55,15 +56,15 @@ function target(from: string, specifier: string): string {
   return `${at.join("/")}.ts`;
 }
 
-/** The modules nothing in the project reaches, in the order they were written. */
-export function unreachedModules(files: ReadonlyMap<string, string>): string[] {
+/** What starts the project `files` holds, or stays in it for its own sake. */
+function rootsOf(files: ReadonlyMap<string, string>): Set<string> {
   const modules = [...files.keys()].filter((p) => p.endsWith(".ts"));
   const isConfig = (p: string): boolean => p.endsWith(".config.ts");
   const handWritten = modules.some((p) => containsHatchTag(files.get(p)!));
   const named = [...files]
     .filter(([p]) => p === "package.json" || isConfig(p))
     .flatMap(([, text]) => [...text.matchAll(NAMED_FILE)].map((m) => m[0].replace(/^\.\//, "")));
-  const reached = new Set([
+  return new Set([
     ...named.filter((p) => files.has(p)),
     ...modules.filter(
       (p) =>
@@ -74,18 +75,35 @@ export function unreachedModules(files: ReadonlyMap<string, string>): string[] {
         (handWritten && offeredToHandWritten(p) && exportsName(files.get(p)!)),
     ),
   ]);
+}
+
+/** The modules nothing in the project reaches, in the order they were written. */
+export function unreachedModules(files: ReadonlyMap<string, string>): string[] {
+  const reached = rootsOf(files);
   // A set visits what is added to it while it is walked.
   for (const path of reached)
     for (const [, specifier] of files.get(path)!.matchAll(IMPORT)) {
       const to = target(path, specifier!);
       if (files.has(to)) reached.add(to);
     }
-  return modules.filter((p) => !reached.has(p));
+  return [...files.keys()].filter((p) => p.endsWith(".ts") && !reached.has(p));
 }
 
-/** Leaves out every module nothing reaches, and says which. */
+/** The generator's own helpers, which a project takes one by one. */
+const HELPERS = /^platform\//;
+/** Its metrics: each is served by being there, whoever counts in it. */
+const METRICS = obsFile("metrics");
+
+/** Leaves out every module nothing reaches, and of the generator's own helpers every
+ *  declaration nothing reads.  Says which modules. */
 export function dropUnreached(out: TsOutputMap): string[] {
-  const dropped = unreachedModules(out);
-  for (const path of dropped) out.delete(path);
-  return dropped;
+  const before = [...out.keys()];
+  for (const path of unreachedModules(out)) out.delete(path);
+  const roots = rootsOf(out);
+  dropUnreachedCode(out, (path) => {
+    if (!path.endsWith(".ts")) return undefined;
+    if (!HELPERS.test(path) || path === METRICS) return "entry";
+    return roots.has(path) ? "entry" : "declarations";
+  });
+  return before.filter((path) => !out.has(path));
 }
