@@ -5,20 +5,20 @@
 //   frame: Frame {
 //     banner: { start: Anchor { "Shop", to: Home() },
 //               end: Group { OrgSwitch { … }, LocaleSwitcher {}, SessionMenu {} } },
-//     nav: Nav { NavSection { "Ordering", NavLink { Orders.List(), label: plural(Order) } } }
+//     nav: Nav { menu(), testid: "nav-sidebar" }
 //   }
 //
 // An author's own `frame:`
 // stands, and nothing is written.
 //
-// The menu lists the pages the generated shell lists, a section per context (its
-// aggregates' lists and workflows), then every page the author wrote that a link
-// can open.  Its links
+// The page macro `menu()` (`src/macros/page-macros.ts`) writes the menu over the
+// finished pages of the ui: a section per context (its aggregates' lists and
+// workflows), then every other page that a link can open.  Its links
 // carry the generated shell's test ids, so an end-to-end suite finds the same
 // menu.  A link's gate is its page's own `requires` (`src/ir/plan/nav-link-gate.ts`),
 // so none is spelled here.
 
-import type { AstNode } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { apiContexts } from "../../../language/api-subdomain.js";
 import { projectNodes } from "../../../language/composed-roots.js";
 import { headerCalls } from "../../../language/decl-header.js";
@@ -33,6 +33,7 @@ import {
   isComponent,
   isFrameClause,
   isMacroArgRef,
+  isNameRef,
   isPage,
   isPageMenuMeta,
   isRequiresProp,
@@ -46,7 +47,7 @@ import {
 } from "../../../language/generated/ast.js";
 import { constantPageTitle, pageRoute } from "../../../language/page-link.js";
 import { type BoundDecl, isBoundDecl } from "../../../language/tenancy-scope.js";
-import { apisInScope } from "../../../language/ui-apis.js";
+import { apisInScope, apisOfUi } from "../../../language/ui-apis.js";
 import { uiHosts } from "../../../language/ui-hosts.js";
 import { humanize, plural, snake, upperFirst } from "../../../util/naming.js";
 import { camelId, opHandler } from "../../../util/openapi-ids.js";
@@ -56,6 +57,7 @@ import type { Expression, MacroFacts, Ui } from "../../api/index.js";
 import {
   binaryExpr,
   builderCall,
+  callExpr,
   callStmt,
   component,
   frameClause,
@@ -95,7 +97,7 @@ export function defaultFrame(
   const home = headerCalls(ui.header).some((c) => c.name === "home");
   const pages = sitePages([own, home ? homePages(ui, own, opts.facts) : []]);
   const signsOut = uiHosts(ui).every((d) => d.auth === "ui");
-  const sections = navSections(ui, pages, opts.apis);
+  const links = menuOver(ui, pages).linked.size > 0;
   const end = [
     ...orgSwitch(ui, opts),
     builderCall("LocaleSwitcher", []),
@@ -110,12 +112,12 @@ export function defaultFrame(
           { name: "end", value: builderCall("Group", end.map(child)) },
         ]),
       },
-      ...(sections.length > 0
+      ...(links
         ? [
             {
               name: "nav",
               value: builderCall("Nav", [
-                ...sections.map(child),
+                child(callExpr("menu", [])),
                 { name: "testid", value: stringLit("nav-sidebar") },
               ]),
             },
@@ -266,95 +268,146 @@ function sitePages(lists: readonly (readonly unknown[])[]): SitePage[] {
   return [...byPath.values()];
 }
 
-function navSections(ui: Ui, pages: readonly SitePage[], apis: readonly Api[]): Expression[] {
+/** A section of the menu: its heading, and a link per page by the page's dotted path. */
+interface MenuSection {
+  readonly heading: () => Expression;
+  readonly links: readonly { readonly path: string; readonly link: () => Expression }[];
+}
+
+/** What `menu()` can say of the pages of `ui`: the links it writes, and every page
+ *  there is. */
+export interface SiteMenu {
+  readonly linked: ReadonlySet<string>;
+  readonly pages: ReadonlySet<string>;
+  /** A `NavSection` per context and one for the other pages, without the pages
+   *  `except` names and without a section they leave empty. */
+  write(except: ReadonlySet<string>): Expression[];
+}
+
+/** The menu over the finished pages of `ui`. */
+export const siteMenu = (ui: Ui): SiteMenu => menuOver(ui, sitePages([ui.members]));
+
+function menuOver(ui: Ui, pages: readonly SitePage[]): SiteMenu {
+  const sections = menuSections(ui, pages);
+  return {
+    linked: new Set(sections.flatMap((s) => s.links.map((l) => l.path))),
+    pages: new Set(pages.map((p) => p.path.join("."))),
+    write: (except) =>
+      sections.flatMap(({ heading, links }) => {
+        const kept = links.filter((l) => !except.has(l.path));
+        return kept.length > 0
+          ? [builderCall("NavSection", [{ value: heading() }, ...kept.map((l) => child(l.link()))])]
+          : [];
+      }),
+  };
+}
+
+/** The contexts behind `page`: those of the apis it reads, else of the apis its ui
+ *  names. */
+function contextsBehind(ui: Ui, page: Page | undefined): ReadonlySet<AstNode> {
+  const named = new Set(
+    page
+      ? AstUtils.streamAllContents(page)
+          .filter(isNameRef)
+          .map((r) => r.name)
+      : [],
+  );
+  const read = apisInScope(ui).filter((a) => named.has(a.name));
+  return new Set((read.length > 0 ? read : apisOfUi(ui)).flatMap(apiContexts));
+}
+
+function menuSections(ui: Ui, pages: readonly SitePage[]): MenuSection[] {
   const left = new Map(
     pages.filter((p) => opens(p) && pageRoute(p.page) !== "/").map((p) => [p.path.join("."), p]),
   );
-  const take = (path: string, label: Expression | undefined, testid: string): Expression[] => {
+  type Link = MenuSection["links"][number];
+  const take = (path: string, label: (() => Expression) | undefined, testid: string): Link[] => {
     const p = left.get(path);
     if (!p) return [];
     left.delete(path);
     // `loom.page-unlinked` reports a page no typed link can name.
     if (!nameable(ui, p)) return [];
-    return [
+    const link = (): Expression =>
       builderCall("NavLink", [
         { value: pageLink(p.path) },
-        ...(label ? [{ name: "label", value: label }] : []),
+        ...(label ? [{ name: "label", value: label() }] : []),
         { name: "testid", value: stringLit(testid) },
-      ]),
-    ];
+      ]);
+    return [{ path, link }];
   };
   const all = projectNodes(ui).toArray();
-  // Of two declarations of one name, the pages are of the one the ui's apis serve.
-  const served = new Set<AstNode>(apis.flatMap(apiContexts));
-  const servedNames = new Set(
-    all.flatMap((n) =>
-      (isAggregate(n) || isWorkflow(n)) && served.has(n.$container) ? [n.name] : [],
-    ),
+  // Of two declarations of one name, the pages are of the one they read.
+  const shown = <T extends Aggregate | Workflow>(
+    declared: readonly T[],
+    pagesOf: (d: T) => readonly string[],
+  ): T[] =>
+    declared.filter((d) => {
+      const namesakes = declared.filter((o) => o.name === d.name);
+      if (namesakes.length === 1) return true;
+      const page = pagesOf(d).flatMap((path) => left.get(path) ?? [])[0]?.page;
+      const behind = contextsBehind(ui, page);
+      return behind.has(d.$container) || !namesakes.some((o) => behind.has(o.$container));
+    });
+  const listPage = (a: Aggregate): string => `${plural(a.name)}.List`;
+  const flowPages = (w: Workflow): [start: string, instances: string] => {
+    const base = upperFirst(w.name);
+    return [`${base}Workflow`, `${base}InstancesList`];
+  };
+  const listed = shown(
+    all.filter((n): n is Aggregate => isAggregate(n) && !n.isAbstract),
+    (a) => [listPage(a)],
   );
-  const declared = all.filter(
-    (n) =>
-      !(isAggregate(n) || isWorkflow(n)) || !servedNames.has(n.name) || served.has(n.$container),
+  const flows = shown(
+    all.filter((n): n is Workflow => isWorkflow(n) && isBoundedContext(n.$container)),
+    flowPages,
   );
-  const listed = declared.filter((n): n is Aggregate => isAggregate(n) && !n.isAbstract);
   // An aggregate's other pages, the author's included, are reached from its list.
   for (const a of listed)
     for (const role of ["New", "Detail"]) left.delete(`${plural(a.name)}.${role}`);
   // One section per context: its aggregates' lists, then its workflows.  The
   // index of every workflow sits with them when they are all one context's.
-  const sections = new Map<string, Expression[]>();
-  const put = (label: string, links: readonly Expression[]): void => {
+  const sections = new Map<string, Link[]>();
+  const put = (label: string, links: readonly Link[]): void => {
     if (links.length > 0) sections.set(label, [...(sections.get(label) ?? []), ...links]);
   };
   for (const a of listed)
     put(
       contextHeading(a),
-      take(
-        `${plural(a.name)}.List`,
-        modelTextExpr("plural", [a.name]),
-        `nav-${routeSegmentFor(a.name)}`,
-      ),
+      take(listPage(a), () => modelTextExpr("plural", [a.name]), `nav-${routeSegmentFor(a.name)}`),
     );
-  const flows = declared.filter(
-    (n): n is Workflow => isWorkflow(n) && isBoundedContext(n.$container),
-  );
   // The declaration a context's heading is written from.
   const headed = new Map([...listed, ...flows].map((n) => [contextHeading(n), n]));
   const headings = new Set(flows.map(contextHeading));
   put(
     headings.size === 1 ? [...headings][0]! : "Workflows",
-    take("WorkflowsIndex", stringLit("All workflows"), "nav-workflows"),
+    take("WorkflowsIndex", () => stringLit("All workflows"), "nav-workflows"),
   );
   for (const w of flows) {
-    const base = w.name.charAt(0).toUpperCase() + w.name.slice(1);
+    const [start, instances] = flowPages(w);
     const slug = `nav-workflow-${snake(w.name)}`;
     put(contextHeading(w), [
-      ...take(`${base}Workflow`, modelTextExpr("label", [w.name]), slug),
-      ...take(
-        `${base}InstancesList`,
-        stringLit(`${humanize(w.name)} instances`),
-        `${slug}-instances`,
-      ),
+      ...take(start, () => modelTextExpr("label", [w.name]), slug),
+      ...take(instances, () => stringLit(`${humanize(w.name)} instances`), `${slug}-instances`),
     ]);
   }
-  const own = [...left.values()]
-    .filter((p) => !originOf(p.page))
-    .flatMap((p) =>
+  for (const p of [...left.values()])
+    put(
+      "Pages",
       take(
         p.path.join("."),
         constantPageTitle(p.page) === undefined
-          ? stringLit(humanize(p.path[p.path.length - 1]!))
+          ? () => stringLit(humanize(p.path[p.path.length - 1]!))
           : undefined,
-        `nav-${snake(p.path.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(""))}`,
+        `nav-${snake(p.path.map(upperFirst).join(""))}`,
       ),
     );
-  put("Pages", own);
-  return [...sections].map(([label, links]) =>
-    builderCall("NavSection", [
-      { value: headed.has(label) ? menuSection(headed.get(label)!) : stringLit(label) },
-      ...links.map(child),
-    ]),
-  );
+  return [...sections].map(([label, links]) => ({
+    heading: () => {
+      const of = headed.get(label);
+      return of ? menuSection(of) : stringLit(label);
+    },
+    links,
+  }));
 }
 
 /** A menu link opens a page with a route and no parameters. */

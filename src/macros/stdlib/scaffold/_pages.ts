@@ -355,7 +355,7 @@ export function pagesForWorkflowInstances(
       name: `${upperFirst(wfName)}InstancesList`,
       route: `/workflows/${slug}/instances`,
       requires: gate(),
-      body: scaffoldInstanceList(wf, links, api, paged),
+      body: scaffoldInstanceList(wf, links, api, paged, outside(wf.name, ctx, facts)),
       ...(paged ? { state: [{ name: "pageNum", type: "int", init: 1 } as const] } : {}),
       menu: {
         section: menuSection(wf),

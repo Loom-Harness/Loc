@@ -1,6 +1,6 @@
 // The pages of an unfolded `has pages(…)` follow the model: `estimate`, `marks`,
-// `steps`, `lead` and the operations `plan` and `finish` were added after the unfold, and
-// no page was touched.
+// `steps`, `lead`, the operations `plan` and `finish` and the page `Board` were added after
+// the unfold, and no other page and no frame was touched.
 // Booted by `run-ui.mjs` (`textProbe: "page-macros"`).
 system PageMacros {
   subdomain Core {
@@ -147,14 +147,7 @@ system PageMacros {
 
     frame: Frame {
       banner: { start: Anchor { "Page Macros", to: Home() }, end: Group { LocaleSwitcher {} } },
-      nav: Nav {
-        NavSection {
-          "Planning",
-          NavLink { Tasks.List(), label: plural(Task), testid: "nav-tasks" }
-        },
-        NavSection { "Pages", NavLink { Board(), label: "Board", testid: "nav-board" } },
-        testid: "nav-sidebar"
-      }
+      nav: Nav { menu(), testid: "nav-sidebar" }
     }
   }
 

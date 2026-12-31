@@ -254,7 +254,7 @@ The pages carry their bodies as source, so `unfold` ejects real, editable `.ddd`
 
 ## `columns`, `fields` and `cards` — inside a page body
 
-A page body takes three small macros, written as plain calls. Each writes entries of the element it stands in, at its own place, read from the aggregate or entity part `of:` names.
+A page body takes three small macros, written as plain calls. Each writes entries of the element it stands in, at its own place, read from the aggregate, workflow or entity part `of:` names.
 
 ```ddd
 Table {
@@ -283,17 +283,17 @@ Card {
 
 | Macro | Stands in | Writes |
 |---|---|---|
-| `columns(of:, except:)` | `Table`, `DataGrid` | a column per single value of the record; an aggregate's value objects, lists and derived values have none. They sort when the table has a `sortKey:` |
+| `columns(of:, except:)` | `Table`, `DataGrid` | a column per single value of the record; an aggregate's value objects, lists and derived values have none. They sort when the table has a `sortKey:`. Over a workflow: a column per state field its instances answer, which do not sort |
 | `fields(of:, from:, except:)` | `Stack` | a line per value of the record: single values, the members of a value object, a `string[]`, derived values |
 | `cards(of:, from:, except:)` | `Stack` | a card per part the record contains and per other list |
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
-- `of:` names an aggregate, or else an entity part. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
+- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
-They expand after every `has` macro, since `pages` writes them, and so does [`actions`](#actions--inside-a-page-body). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
+They expand after every `has` macro, since `pages` writes them, and so do [`actions`](#actions--inside-a-page-body) and [`menu`](#menu--inside-a-frames-nav). The rules they check are `loom.page-macro-*` ([gates](#validation-gates)). There is no macro where a list of fields is a contract (parameters, records, routes): a new field there is a change you make on purpose.
 
 ## `actions` — inside a page body
 
@@ -328,6 +328,29 @@ DestroyForm { CoreApi.destroyTask(id: id), testid: "tasks-destroy" }
 - A command of your own that one of the apis routes to the record (`route POST "/tasks/{id}/rename" send Ordering.Rename`) is offered too.
 - A soft delete is an `Action` that leaves for the list, and it takes the place of the hard delete.
 - After a delete the page leaves for the list of the aggregate. A ui without that page is refused (`loom.page-macro-no-list`), unless `except:` names the delete.
+
+## `menu` — inside a frame's `Nav`
+
+`menu()` stands in a `Nav` and links the pages of the ui around it, the ones you write included. `has pages(…)` writes it in the ui's `frame:`, so a page added after an unfold gets its link by itself.
+
+```ddd
+frame: Frame { nav: Nav { menu(), testid: "nav-sidebar" } }
+```
+```ddd
+// menu(), unfolded
+NavSection { "Ordering", NavLink { Tasks.List(), label: plural(Task), testid: "nav-tasks" } },
+NavSection { "Pages", NavLink { About(), testid: "nav-about" } }
+```
+```tsx
+// src/App.tsx
+<NavSection label={<>Ordering</>}><NavLink to="/tasks" data-testid="nav-tasks">{ "Tasks" }</NavLink></NavSection>
+<NavSection label={<>Pages</>}><NavLink to="/about" data-testid="nav-about">{ "About us" }</NavLink></NavSection>
+```
+
+- A section per context holds its aggregates' lists and its workflows; every other page stands under "Pages".
+- It does not link the landing page, a page that takes parameters, or the New and Detail pages of an aggregate, which its list leads to. A page whose name something else in the ui has gets no link either, and `loom.page-unlinked` names it.
+- `except:` leaves pages out, by the name a link gives them: `menu(except: [About, Reports.Weekly])`. That is for a page you link by hand beside it. Naming a page that `menu()` does not link anyway is an error.
+- A link to a page that declares `requires` shows only to a reader who passes it, as every `NavLink` does.
 
 ## Handler and route macros
 
