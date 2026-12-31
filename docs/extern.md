@@ -230,6 +230,8 @@ newly-added `extern` op fails the build until its hook is written.  There is no
 handler registry, no `register*` call, and no boot-time verify.  S10 is fixed by
 construction: fields are `protected` (writable only inside the aggregate's own
 class hierarchy), so `order.status = …` never type-checks elsewhere in the app.
+Your class is inside it: it can write a field the model marks `stamped`, and the
+compiler does not read your code, so leave those to their `stamp` rule.
 
 The route (and any workflow) runs the operation exactly like a non-extern one, through
 its gated function:

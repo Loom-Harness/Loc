@@ -130,7 +130,7 @@ system Storybook {
       // ---------------------------------------------------------
       aggregate Task is optimisticallyConcurrent, has crud {
         name: string check nameIsRequired: name.trim().length > 0
-        status: TaskStatus
+        protected status: TaskStatus = Draft   // only an operation changes it
 
         operation start() {
           status := Active

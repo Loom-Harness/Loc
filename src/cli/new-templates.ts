@@ -175,6 +175,8 @@ function blankDomain(): DomainBlock {
     api: { name: "NotesApi", source: `  api NotesApi has routes(of: Core) { }` },
     source: `  subdomain Core {
     context Notes has handlers {
+      // \`has crud\` is for a simple record: every plain field is the client's to
+      // change.  An aggregate with a lifecycle writes its own create and operations.
       aggregate Note is optimisticallyConcurrent, has crud {
         title: string
         body: string
@@ -200,6 +202,8 @@ function crudDomain(): DomainBlock {
     // \`pagedHandler\` exposes the named read below as a paged queryHandler,
     // ordered by the retrieval's \`sort:\` (unfold it to see the source).
     context Projects has handlers, pagedHandler(of: TasksInProject) {
+      // \`has crud\` is for a simple record: every plain field is the client's to
+      // change.  An aggregate with a lifecycle writes its own create and operations.
       aggregate Project is optimisticallyConcurrent, has crud {
         name: string
         invariant name.length > 0

@@ -37,14 +37,10 @@ system Todo {
       aggregate Task is optimisticallyConcurrent {
         project: Project id
         title: string
-        status: Status = Open
+        protected status: Status = Open
         priority: Priority
 
-        create(project: Project id, title: string, priority: Priority) {
-          project := project
-          title := title
-          priority := priority
-        }
+        create(project: Project id, title: string, priority: Priority) { }
         operation update(project: Project id, title: string, priority: Priority) {
           patch(project, title, priority)
         }

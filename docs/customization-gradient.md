@@ -31,7 +31,9 @@ ui WebApp has pages(of: [CoreApi]), home { }
 `has pages(of: [CoreApi]), home` synthesises the whole UI — a home dashboard,
 and a List / New / Detail page per aggregate the api routes — with no page
 bodies written by hand.
-`has crud` gives you `create` / `update` / `destroy` + `findAll` for free.
+`has crud` gives you `create` / `update` / `destroy` + `findAll` for free. It is
+for a simple record like this one; an aggregate with a lifecycle writes its own
+`create` and operations ([when to use it](scaffold-macros.md#when-to-use-it)).
 This is the no-code rung: describe shape, get an app. See
 [`scaffold-macros.md`](scaffold-macros.md).
 

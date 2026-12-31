@@ -61,6 +61,7 @@ system SubformShowcase {
       }
       aggregate Order is optimisticallyConcurrent, has crud {
         reference: string
+        // The buyer types each line's price: this shop has no product list to read it from.
         items: LineItem[]
         // An OPTIONAL value object and a scalar collection are inputs the
         // generator renders itself (not through a pack's `field-input-*`

@@ -20,7 +20,7 @@ const held = (value: object): [string, unknown][] =>
 
 /** Whether two column values are stored alike.  A value the driver spells another way than
  *  the aggregate counts as different, which costs a write and never loses one. */
-function same(a: unknown, b: unknown): boolean {
+export function same(a: unknown, b: unknown): boolean {
   const [one, other] = [written(a), written(b)];
   if (one === other) return true;
   if (one === null || other === null || typeof one !== "object" || typeof other !== "object") {

@@ -73,16 +73,13 @@ system Acme {
 
             aggregate Order is optimisticallyConcurrent {
                 customerId: string check customerIdIsRequired: customerId.trim().length > 0
-                status: OrderStatus = Draft
+                protected status: OrderStatus = Draft
                 placedAt: datetime
                 contains lines: OrderLine[]
 
-                // Only `confirm` moves the status, so an order writes its own create and
-                // update, which leave it out, instead of `has crud`.
-                create(customerId: string, placedAt: datetime) {
-                    customerId := customerId
-                    placedAt := placedAt
-                }
+                // An order has a lifecycle, so it writes its own create and operations
+                // instead of `has crud`.
+                create(customerId: string, placedAt: datetime) { }
                 operation update(customerId: string, placedAt: datetime) { patch(customerId, placedAt) }
                 destroy {}
 

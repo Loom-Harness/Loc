@@ -4,6 +4,7 @@
 // `test/behavioral/caller-copy-rename.mjs`.
 
 import { describe, expect, it } from "vitest";
+import type { PrincipalCopyRename } from "../../src/ir/plan/principal-copy.js";
 import type { SchemaSnapshot } from "../../src/ir/types/migrations-ir.js";
 import { buildMigrations, type MigrationDelta } from "../../src/system/migrations-builder.js";
 import { canonicalSnapshot, memorySnapshotStore } from "../../src/system/snapshot.js";
@@ -11,15 +12,21 @@ import { buildLoomModel } from "../_helpers/index.js";
 import { theSystem } from "../_helpers/system-view.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
-const KEY = "caller-copy:homeOrg->homeTenant";
+// The compiler's own list names what its versions renamed; the mechanism is
+// proven with a rename of the test's.
+const RENAMES: readonly PrincipalCopyRename[] = [{ from: "ownTenant", to: "homeTenant" }];
+const KEY = "caller-copy:ownTenant->homeTenant";
 
 async function build(
   feature: string,
   heads: Record<string, SchemaSnapshot> = {},
   platform: "node" | "java" = "node",
+  renames: readonly PrincipalCopyRename[] = RENAMES,
 ): Promise<MigrationDelta[]> {
   const loom = await buildLoomModel(corpusSourceFor(feature, platform));
-  return buildMigrations(theSystem(loom), memorySnapshotStore(heads));
+  return buildMigrations(theSystem(loom), memorySnapshotStore(heads), {
+    callerCopyRenames: renames,
+  });
 }
 
 /** The heads a deployment recorded, `applied` left as it was before the rename. */
@@ -49,7 +56,7 @@ describe("a renamed field of the caller's copy", () => {
 
     const second = await build(feature, headsOf(first, false));
     const targets = sqlOf(second).map((q) =>
-      /^UPDATE \S+ SET ("\w+") = .*'\{([^}]*)homeOrg\}'\)/.exec(q),
+      /^UPDATE \S+ SET ("\w+") = .*'\{([^}]*)ownTenant\}'\)/.exec(q),
     );
     expect([...new Set(targets.map((m) => `${m?.[1]} ${m?.[2]}`))].sort()).toEqual([
       '"actor" ',
@@ -60,6 +67,12 @@ describe("a renamed field of the caller's copy", () => {
     ]);
 
     expect(sqlOf(await build(feature, headsOf(second, true)))).toEqual([]);
+  });
+
+  it("records nothing for a chain when no field was renamed", async () => {
+    const first = await build("change-audited", {}, "node", []);
+    expect(first.some((d) => d.next.appliedDataMigrations !== undefined)).toBe(false);
+    expect(sqlOf(await build("change-audited", headsOf(first, true), "node", []))).toEqual([]);
   });
 
   it("asks nothing of a frozen backend, which stores the declared claims", async () => {

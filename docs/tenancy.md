@@ -415,16 +415,23 @@ stays, as the standing record that this read crosses the boundary.
 ## A row stays with its tenant
 
 The create stamps `tenant`, and nothing changes it afterwards: the rows below the
-row and the references to it carry the same tenant. An operation that assigns another
-one is refused, `loom.tenant-moved`:
+row and the references to it carry the same tenant. A body that assigns another one is
+refused, `loom.tenant-moved`: an operation, a `destroy`, an `apply`, and a `stamp`,
+whether `onCreate` or `onUpdate`, of the aggregate, its context or a capability. That
+includes `tenant := currentTenant`, which only a `stamp onCreate` may say: whoever writes a
+shared row later may work in another tenant.
 
 ```ddd
 operation move(to: Org id) { tenant := to }   // error: loom.tenant-moved
+stamp onUpdate { tenant := owner }            // error: loom.tenant-moved
 ```
 
 To hand data to another tenant, a handler creates a new row there
-([`with tenant`](#the-with-statement)). The assignment in a `create` is refused too
+([`with currentTenant = …`](#the-with-statement)). The assignment in a `create` is refused too
 (`loom.create-param-overwritten`), since the stamp replaces it.
+
+On node, a [hand-written operation](extern.md) that sets the row's `_tenant` is refused when the
+row is saved: the transaction rolls back and the request answers 500.
 
 ## Unique keys are per tenant
 
@@ -601,14 +608,35 @@ off the referenced aggregate (D-REF-ADMISSION):
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | shared data, or no tenancy | `global` | the foreign key alone |
+| a base type | its subtypes' | a row of any subtype, each under that subtype's own scope; a base in the middle admits only what is below it |
 | the registry | `global` | the foreign key alone — a row may name another tenant (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
+
+A reference to a base type is checked like one to its subtypes, since it names one of
+their rows. The frozen backends refuse it (`loom.target-frozen-unsupported`) where a
+subtype adds the scope.
+
+```ddd
+abstract aggregate Party { name: string }
+aggregate Person extends Party is tenantOwned { nick: string }
+aggregate Firm extends Party is tenantOwned { vat: string }
+aggregate Deal is tenantOwned { party: Party id }   // probed: a Person or a Firm the caller may read
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const found = await tx.select({ id: schema.party.id }).from(schema.party).where(and(
+  inArray(schema.party.id, fresh),
+  or(personScope({ by: this.#work.caller }), firmScope({ by: this.#work.caller })),
+));
+```
 
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
-scope.  A row the caller could not read — another tenant's, one the gate
+scope.  For a base that gate is the one of every subtype, as on the base's own route; a
+projection `from` or `join` of a base in another context asks the same.  A row the caller could not read — another tenant's, one the gate
 refuses, one that does not exist — is refused alike, with the same 422.  This
 holds for any target, shared and untenanted ones included (existence is
 checked too; where the two contexts share one database the id also gets a
@@ -2059,8 +2087,7 @@ and enters each one:
 
 ```ddd
 workflow Nightly {
-  run: Run id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     for o in Org.all() {
       with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }

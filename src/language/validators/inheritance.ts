@@ -61,6 +61,27 @@ function inRequestRecord(node: IdType): boolean {
   return record?.kind === "query" || record?.kind === "command";
 }
 
+/** The layout `agg` is stored by: its own, else its root's, else the default.  A layout
+ *  written on the root reaches every base and concrete below it (`effectiveLayout`,
+ *  `src/ir/util/inheritance.ts`). */
+function storedLayoutOf(agg: Aggregate): string {
+  const root = basesOf(agg).at(-1) ?? agg;
+  return (
+    declaredLayoutOf(agg).inheritanceUsing ??
+    declaredLayoutOf(root).inheritanceUsing ??
+    DEFAULT_LAYOUT
+  );
+}
+
+/** The concrete aggregates below `base`, at any depth.  A subtype is declared in its
+ *  base's context (`loom.extends-cross-context`), which may be in another file than a
+ *  reference to it. */
+function concretesBelow(base: Aggregate): Aggregate[] {
+  return base.$container.members.filter(
+    (a): a is Aggregate => isAggregate(a) && !a.isAbstract && basesOf(a).includes(base),
+  );
+}
+
 export function checkInheritance(model: Model, accept: ValidationAcceptor): void {
   const aggregates: Aggregate[] = [];
   const idTypes: IdType[] = [];
@@ -189,7 +210,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     //                             backend that implements `embedded` puts them
     //                             on the TPH owner's table (D-EMBEDDED-TPH).
     if (base?.isAbstract) {
-      const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
+      const baseLayout = storedLayoutOf(base);
       const shape = declaredShapeOf(agg);
       const forcesOwn = shape === "document" || shape === "embedded";
       if (
@@ -221,7 +242,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
     // opt-out, not a free choice, and an ES/document/embedded concrete is never
     // a polymorphic read target — so it stays allowed.
     if (base?.isAbstract) {
-      const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
+      const baseLayout = storedLayoutOf(base);
       const shape = declaredShapeOf(agg);
       const forcesOwn =
         agg.persistedAs === "eventLog" || shape === "document" || shape === "embedded";
@@ -297,6 +318,8 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   //   - `ownTable` (TPC) base → no single table to key against; the FK target
   //     is ambiguous across the per-concrete tables.  Rejected outright
   //     (`loom.polymorphic-id-ref-unsupported`).
+  //   - a base with no concrete below it → no row it could name.  Rejected
+  //     (`loom.polymorphic-id-ref-no-subtype`).
   //   - `sharedTable` (TPH) base whose concretes are *all* shared → one table,
   //     unambiguous FK; allowed (resolved by the Hono base reader).
   //   - `sharedTable` base with an `ownTable`-override concrete (mixed
@@ -310,7 +333,7 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
   for (const idType of idTypes) {
     const base = idType.target?.ref;
     if (!isAggregate(base) || !base.isAbstract) continue;
-    const baseLayout = declaredLayoutOf(base).inheritanceUsing ?? DEFAULT_LAYOUT;
+    const baseLayout = storedLayoutOf(base);
     if (baseLayout === "ownTable") {
       accept("error", diagMessage("loom.polymorphic-id-ref-unsupported", { name: base.name }), {
         node: idType,
@@ -319,15 +342,19 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
       });
       continue;
     }
-    // sharedTable base: reject if any concrete overrides to `ownTable`.  The
-    // effective layout of a concrete is its own modifier, else the base's.
-    const ownSiblings = aggregates.filter(
-      (a) =>
-        a.superType?.ref === base &&
-        (declaredLayoutOf(a).inheritanceUsing ??
-          declaredLayoutOf(base).inheritanceUsing ??
-          DEFAULT_LAYOUT) === "ownTable",
-    );
+    const concretes = concretesBelow(base);
+    // No row is of this type: a base in the middle shares its root's table, so the
+    // foreign key alone would admit a row of any other branch.
+    if (concretes.length === 0) {
+      accept("error", diagMessage("loom.polymorphic-id-ref-no-subtype", { name: base.name }), {
+        node: idType,
+        property: "target",
+        code: "loom.polymorphic-id-ref-no-subtype",
+      });
+      continue;
+    }
+    // sharedTable base: reject if any concrete below it is stored elsewhere.
+    const ownSiblings = concretes.filter((a) => storedLayoutOf(a) === "ownTable");
     if (ownSiblings.length > 0) {
       const names = ownSiblings.map((a) => `'${a.name}'`).join(", ");
       accept(

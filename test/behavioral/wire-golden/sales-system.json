@@ -152,7 +152,7 @@
     {
       "seq": 12,
       "method": "POST",
-      "path": "/api/orders/{id}/update",
+      "path": "/api/orders/{id}/cancel",
       "status": 204,
       "body": ""
     },
@@ -350,6 +350,51 @@
     },
     {
       "seq": 28,
+      "method": "GET",
+      "path": "/api/orders/{id}/can_ship",
+      "status": 200,
+      "body": {
+        "allowed": true
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/orders/{id}/ship",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/orders/{id}/can_cancel",
+      "status": 200,
+      "body": {
+        "allowed": false
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/orders/{id}",
+      "status": 200,
+      "body": {
+        "customerId": "<volatile:key>",
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "productId": "<volatile:key>",
+            "quantity": 3
+          }
+        ],
+        "placedAt": "<timestamp>",
+        "rowVersion": 4,
+        "status": "Shipped"
+      }
+    },
+    {
+      "seq": 32,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -363,7 +408,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 33,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -377,7 +422,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 34,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -391,14 +436,14 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 35,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },
@@ -408,14 +453,14 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 36,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },
@@ -425,14 +470,14 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 37,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },

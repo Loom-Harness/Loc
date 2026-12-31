@@ -108,6 +108,10 @@ describe("the table", () => {
       line: 'import { type Work, withWork } from "../platform/work";',
       admits: ["host/app.ts"],
     },
+    "only the host app says what is read before": {
+      line: 'import { bindCallerLookups } from "../platform/auth/callers";',
+      admits: ["host/app.ts"],
+    },
     "only the bridge for code": {
       line: 'import { unboundedWork } from "../platform/work";',
       admits: ["platform/ambient-work.ts"],
@@ -121,7 +125,7 @@ describe("the table", () => {
       admits: ["sales/order.repository.ts", "sales/order.gates.ts"],
     },
     "only a store module (`*.store.ts`, `*.repository.ts`) keeps rows": {
-      line: 'import { keepLoaded, keepSaved, updateKept } from "../platform/kept-rows";',
+      line: 'import { keepLoaded, keepSaved, keptBelow, updateKept } from "../platform/kept-rows";',
       admits: ["sales/order.repository.ts"],
     },
     "only `platform/kept-rows.ts` keeps rows": {

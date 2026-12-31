@@ -151,7 +151,8 @@ if (argv[0] === "--diff") {
   }
   diff(argv[1], argv[2]);
 } else {
-  if (argv.length !== 1) {
+  // A flag is no output path: `--help` would be written as a file of that name.
+  if (argv.length !== 1 || argv[0].startsWith("-")) {
     console.error("usage: capture-corpus-snapshot.mjs <out.json>");
     process.exit(2);
   }
