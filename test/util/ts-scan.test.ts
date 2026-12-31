@@ -27,4 +27,9 @@ describe("blankTsLiterals", () => {
     expect(out).not.toContain("Name");
     expect(out.split("\n").length).toBe(4);
   });
+
+  it("a regex is the body of an arrow, and no `>` alone opens one", () => {
+    expect(blankTsLiterals('(t) => /"(/.test(t) && a')).toBe("(t) => //.test(t) && a");
+    expect(blankTsLiterals("<b>/</b>")).toBe("<b>/</b>");
+  });
 });
