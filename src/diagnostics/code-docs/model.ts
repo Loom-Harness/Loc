@@ -43,6 +43,8 @@ export const anchors: Readonly<Record<string, string>> = {
     "06-behavior-and-statements.md#create--destroy--lifecycle-actions",
   "loom.abstract-aggregate-behavior":
     "08-inheritance-and-polymorphism.md#abstract-aggregate--the-base",
+  "loom.polymorphic-id-ref-no-subtype":
+    "08-inheritance-and-polymorphism.md#base-id-references--tph-only",
   "loom.polymorphic-id-ref-unsupported":
     "08-inheritance-and-polymorphism.md#base-id-references--tph-only",
   "loom.extends-cross-context": "08-inheritance-and-polymorphism.md#extends--a-concrete-subtype",

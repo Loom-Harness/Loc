@@ -190,6 +190,9 @@ export const messages = {
     `foreign-key target is ambiguous across the per-concrete tables. Reference a concrete ` +
     `subtype's id (e.g. 'Customer id'), or change '${p.name}' to ` +
     `sharedTable (TPH) in the binding's \`inheritanceUsing:\` map to allow polymorphic references.`,
+  "loom.polymorphic-id-ref-no-subtype": (p: { name: unknown }) =>
+    `'${p.name} id' references the abstract base '${p.name}', which no concrete aggregate extends, so ` +
+    `no row can be referenced. Declare a concrete subtype of '${p.name}', or remove the reference.`,
   "loom.polymorphic-id-ref-mixed-strategy": (p: { name: unknown; names: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', but its hierarchy mixes ` +
     `storage strategies: ${p.names} override(s) to \`ownTable\` in the binding's \`inheritanceUsing:\` map and live in a ` +

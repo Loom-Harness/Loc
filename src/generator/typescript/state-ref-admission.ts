@@ -91,11 +91,11 @@ const handleLine = (usingMikro: boolean): string =>
     ? `    const db = ${T.sqlOf}<${TT.EntityManager}>(handle).fork({ keepTransactionContext: true });`
     : `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`;
 
-/** Whether some id names a row of another tenant: read without the caller's scope, and
+/** Whether some id names a row of another tenant, or of another type: read without the caller's scope, and
  *  answered as a yes or no. */
 function rivalLines({ target, producer }: StateProbe, usingMikro: boolean): string[] {
   return [
-    `/** Whether some id names a ${target.name} of another tenant. */`,
+    `/** Whether some id names a ${target.name} of another tenant, or a row of another type. */`,
     `async function ${rivalMethod(target)}(work: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
     "  const tenants = await work.run(async (handle) => {",
     handleLine(usingMikro),

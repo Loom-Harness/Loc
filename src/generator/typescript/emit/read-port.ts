@@ -22,6 +22,7 @@ import type {
   ExprIR,
   TypeIR,
 } from "../../../ir/types/loom-ir.js";
+import { isTphConcrete, rootBaseOf, tphConcretesOf } from "../../../ir/util/inheritance.js";
 import { tenantFieldName } from "../../../ir/util/tenant-field.js";
 import { isTenantData } from "../../../ir/util/tenant-stance.js";
 import { lines } from "../../../util/code-builder.js";
@@ -255,16 +256,22 @@ function admitsLines(a: PortAggregate, e: PortEmission): string[] {
   ];
 }
 
-/** The rows of `ids` in the variable `ids`, as `{ id, tenant }`, whoever they belong
- *  to; `db` is a handle on the target's database. */
+/** The tenant of every row the variable `ids` names, whoever it belongs to; `db` is a
+ *  handle on the target's database.  A row of the same table that is no `target` counts
+ *  as nobody's (`undefined`), so it is refused and does not pass for a missing one. */
 export function rowTenantsExpr(
   target: EnrichedAggregateIR,
   producer: EnrichedBoundedContextIR,
   ids: string,
   usingMikro: boolean,
 ): string {
-  // A base's subtypes share its table, but each has its row class.
   const rows = probedRows(target, producer).filter((a) => isTenantData(a));
+  // Every type the table holds: `target` may be one of several.
+  const pool = producer.aggregates;
+  const named = new Set(rows.map((r) => r.name));
+  const siblings = isTphConcrete(rows[0]!, pool)
+    ? tphConcretesOf(rootBaseOf(rows[0]!, pool), pool).filter((a) => !named.has(a.name))
+    : [];
   const field = tenantFieldName(rows[0]!);
   if (target.persistedAs === "eventLog") {
     const stream = JSON.stringify(target.name);
@@ -278,14 +285,18 @@ export function rowTenantsExpr(
   const document = target.savingShape === "document";
   const held = document ? `(row.data as Record<string, unknown>).${field}` : `row.${field}`;
   if (usingMikro) {
-    const found = rows.map(
-      (r) =>
-        `(await db.find(${rowClass(r.name)}, { id: { $in: ${ids} } }, { filters: false })).map((row) => ${held})`,
-    );
+    // Each type of a shared table has its own row class.
+    const read = (r: { name: string }, answer: string): string =>
+      `(await db.find(${rowClass(r.name)}, { id: { $in: ${ids} } }, { filters: false })).map((${answer === "undefined" ? "" : "row"}) => ${answer})`;
+    const found = [...rows.map((r) => read(r, held)), ...siblings.map((r) => read(r, "undefined"))];
     return found.length === 1 ? found[0]! : `[${found.map((f) => `...${f}`).join(", ")}]`;
   }
   const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
   const column = document ? "data" : field;
+  if (siblings.length > 0) {
+    const isNamed = [...named].map((n) => `row.kind === ${JSON.stringify(n)}`).join(" || ");
+    return `(await db.select({ ${column}: ${table}.${column}, kind: ${table}.kind }).from(${table}).where(${T.inArray}(${table}.id, ${ids}))).map((row) => (${isNamed} ? ${held} : undefined))`;
+  }
   return `(await db.select({ ${column}: ${table}.${column} }).from(${table}).where(${T.inArray}(${table}.id, ${ids}))).map((row) => ${held})`;
 }
 
@@ -294,8 +305,8 @@ function rivalLines(a: PortAggregate, e: PortEmission): string[] {
   const rows = probedRows(agg, e.ctx);
   const visible = `${T.Ids}.${rows[0]!.name}Id(id)`;
   return [
-    `  /** Whether some id names a ${agg.name} of another tenant that the caller may not read.  A`,
-    "   *  row that does not exist is nobody's. */",
+    `  /** Whether some id names a ${agg.name} of another tenant that the caller may not read,`,
+    "   *  or a row of another type.  An id that names no row is neither. */",
     `  async ${rivalMethod(agg)}(${WORK}: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
     ...(rows.length === 1
       ? [

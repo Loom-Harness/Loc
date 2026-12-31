@@ -782,6 +782,189 @@
     },
     {
       "seq": 52,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 53,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/deals/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/deals/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/deals/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 61,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 63,
+      "method": "POST",
+      "path": "/api/slips/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/slips/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/slips/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances/{id}",
+      "status": 200,
+      "body": {
+        "deal": "<uuid>",
+        "exact": "<uuid>",
+        "firm": "<uuid>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deal": "<uuid>",
+            "exact": "<uuid>",
+            "firm": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 68,
+      "method": "GET",
+      "path": "/api/workflows/watch/instances/{id}",
+      "status": 200,
+      "body": {
+        "exact": "<uuid>",
+        "firm": "<uuid>",
+        "slip": "<uuid>"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "GET",
+      "path": "/api/workflows/watch/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "exact": "<uuid>",
+            "firm": "<uuid>",
+            "slip": "<uuid>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 71,
       "method": "GET",
       "path": "/api/parties",
       "status": 403,
@@ -795,7 +978,7 @@
       }
     },
     {
-      "seq": 53,
+      "seq": 72,
       "method": "GET",
       "path": "/api/projections/names",
       "status": 200,
@@ -808,7 +991,7 @@
       }
     },
     {
-      "seq": 54,
+      "seq": 73,
       "method": "GET",
       "path": "/api/projections/far_names",
       "status": 200,
@@ -821,7 +1004,7 @@
       }
     },
     {
-      "seq": 55,
+      "seq": 74,
       "method": "POST",
       "path": "/api/tickets",
       "status": 422,
@@ -838,7 +1021,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 75,
       "method": "POST",
       "path": "/api/slips",
       "status": 422,
@@ -855,7 +1038,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 76,
       "method": "POST",
       "path": "/api/workflows/case",
       "status": 422,
@@ -869,7 +1052,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 77,
       "method": "POST",
       "path": "/api/workflows/audit",
       "status": 422,
@@ -883,7 +1066,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 78,
       "method": "PATCH",
       "path": "/api/firms",
       "status": 405,
@@ -897,7 +1080,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 79,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -911,7 +1094,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 80,
       "method": "POST",
       "path": "/api/firms",
       "status": 400,
@@ -925,7 +1108,7 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 81,
       "method": "GET",
       "path": "/api/workflows/case/instances/{id}",
       "status": 404,
@@ -939,7 +1122,7 @@
       }
     },
     {
-      "seq": 63,
+      "seq": 82,
       "method": "GET",
       "path": "/api/workflows/audit/instances/{id}",
       "status": 404,
@@ -953,7 +1136,35 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 83,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Follow {id} not found",
+        "instance": "/api/workflows/follow/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "GET",
+      "path": "/api/workflows/watch/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Watch {id} not found",
+        "instance": "/api/workflows/watch/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -967,7 +1178,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 86,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -978,7 +1189,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 87,
       "method": "POST",
       "path": "/api/deals/{id}/move",
       "status": 422,

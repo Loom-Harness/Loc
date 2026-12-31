@@ -1,0 +1,5 @@
+context T {
+  abstract aggregate Party { name: string }
+  aggregate Order { buyer: Party id }
+}
+language Domain { term Party { plural: Parties } term Order { plural: Orders } }
