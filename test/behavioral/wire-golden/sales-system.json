@@ -152,7 +152,7 @@
     {
       "seq": 12,
       "method": "POST",
-      "path": "/api/orders/{id}/update",
+      "path": "/api/orders/{id}/cancel",
       "status": 204,
       "body": ""
     },
@@ -393,12 +393,12 @@
     {
       "seq": 31,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },
@@ -410,12 +410,12 @@
     {
       "seq": 32,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },
@@ -427,12 +427,12 @@
     {
       "seq": 33,
       "method": "POST",
-      "path": "/api/orders/{id}/confirm",
+      "path": "/api/orders/{id}/cancel",
       "status": 404,
       "body": {
         "code": "problem.not-found",
         "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
+        "instance": "/api/orders/{id}/cancel",
         "params": {
           "type": "Sales.Order"
         },

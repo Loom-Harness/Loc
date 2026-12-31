@@ -312,7 +312,7 @@
     {
       "seq": 25,
       "method": "POST",
-      "path": "/api/wallets/{id}/update",
+      "path": "/api/wallets/{id}/top_up",
       "status": 204,
       "body": ""
     },
@@ -475,7 +475,7 @@
     {
       "seq": 36,
       "method": "POST",
-      "path": "/api/orders/{id}/add_line",
+      "path": "/api/workflows/add_product",
       "status": 204,
       "body": ""
     },
@@ -514,7 +514,7 @@
     {
       "seq": 39,
       "method": "POST",
-      "path": "/api/orders/{id}/update",
+      "path": "/api/orders/{id}/ship",
       "status": 204,
       "body": ""
     },
@@ -744,12 +744,19 @@
     {
       "seq": 53,
       "method": "POST",
-      "path": "/api/workflows/checkout",
+      "path": "/api/wallets/{id}/top_up",
       "status": 204,
       "body": ""
     },
     {
       "seq": 54,
+      "method": "POST",
+      "path": "/api/workflows/checkout",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 55,
       "method": "GET",
       "path": "/api/wallets/{id}",
       "status": 200,
@@ -764,12 +771,12 @@
         "name": "Everyday",
         "openedAt": "<timestamp>",
         "ownerId": "<volatile:key>",
-        "rowVersion": 2,
+        "rowVersion": 3,
         "status": "Open"
       }
     },
     {
-      "seq": 55,
+      "seq": 56,
       "method": "PATCH",
       "path": "/api/products",
       "status": 405,
@@ -783,7 +790,7 @@
       }
     },
     {
-      "seq": 56,
+      "seq": 57,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -797,7 +804,7 @@
       }
     },
     {
-      "seq": 57,
+      "seq": 58,
       "method": "POST",
       "path": "/api/products",
       "status": 400,
@@ -807,23 +814,6 @@
         "instance": "/api/products",
         "status": 400,
         "title": "Bad Request",
-        "type": "about:blank"
-      }
-    },
-    {
-      "seq": 58,
-      "method": "POST",
-      "path": "/api/orders/{id}/confirm",
-      "status": 404,
-      "body": {
-        "code": "problem.not-found",
-        "detail": "Order {id} not found",
-        "instance": "/api/orders/{id}/confirm",
-        "params": {
-          "type": "Storefront.Order"
-        },
-        "status": 404,
-        "title": "Not Found",
         "type": "about:blank"
       }
     },
@@ -863,6 +853,23 @@
     },
     {
       "seq": 61,
+      "method": "POST",
+      "path": "/api/orders/{id}/confirm",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Order {id} not found",
+        "instance": "/api/orders/{id}/confirm",
+        "params": {
+          "type": "Storefront.Order"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 62,
       "method": "POST",
       "path": "/api/wallets/{id}/top_up",
       "status": 422,
