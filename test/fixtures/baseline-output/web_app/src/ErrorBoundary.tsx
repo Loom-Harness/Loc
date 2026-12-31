@@ -10,6 +10,7 @@ const log = getLogger("react");
 interface Props {
   children: ReactNode;
 }
+
 interface State {
   error: Error | null;
 }

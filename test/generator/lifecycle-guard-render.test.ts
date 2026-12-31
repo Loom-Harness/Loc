@@ -89,7 +89,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function newShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      gate: 'if (work.caller.user.isSystem || !work.caller.user.permissions.includes("ops.manage")) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: ["Shipment.create("],
     },
     destroy: {
@@ -98,7 +98,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function destroyShipment(",
         to: "\n}\n",
       },
-      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage") && shipment.quantity === 0)) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0");',
+      gate: 'if (work.caller.user.isSystem || !work.caller.user.permissions.includes("ops.manage") || shipment.quantity !== 0) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage) and quantity == 0");',
       before: ["await onAllowed?.();", 'pass(work, shipment, "removed")'],
     },
     ungatedCreate: {
@@ -112,7 +112,7 @@ const SPECS: Record<Exclude<Backend, "java" | "python">, BackendSpec> = {
         from: "export async function mayDestroyCrate(",
         to: "\n}\n",
       },
-      gate: 'if (!(((!work.caller.user.isSystem) && ((work.caller.user.permissions).includes("ops.manage"))) as boolean)) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
+      gate: 'if (work.caller.user.isSystem || !work.caller.user.permissions.includes("ops.manage")) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.manage)");',
       before: [],
     },
     extra: (files) => {

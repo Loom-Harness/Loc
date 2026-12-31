@@ -52,7 +52,7 @@ describe("the imports of a view follow from its references", () => {
     expect(home).toContain('import { signOut as endSession } from "../auth/session";');
     expect(home).toContain("showToast(t(");
     expect(home).toContain("endSession()");
-    expect(home).toContain("const [toast, setToast] = useState");
+    expect(home).toContain("const [toast] = useState");
   });
 
   it("an action named like an effect is called under its own name", async () => {

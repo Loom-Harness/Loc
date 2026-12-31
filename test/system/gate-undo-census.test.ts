@@ -229,7 +229,7 @@ const actOf = (fn: string): RegExp =>
 const DESTROYED = /await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
 const REMOVED = /remove\(await destroyOrder\(work, order[\s\S]*?\n {6}\}\)/;
 /** The guard a gated function opens with. */
-const OWN_GUARD = /\n *if \(!\(.*throw new ForbiddenError\(.*/;
+const OWN_GUARD = /\n *if \(.*throw new ForbiddenError\(.*/;
 
 const ROWS: readonly Row[] = [
   // Gates: the call taken out of a body.
@@ -374,14 +374,14 @@ const ROWS: readonly Row[] = [
   {
     undo: "a guard that never refuses",
     on: "node",
-    edits: [gates("function shipOrder", /if \(!\(.*\) throw/, "if (!(true)) throw")],
+    edits: [gates("function shipOrder", /if \(.*\) throw/, "if (!(true)) throw")],
     refusedBy: ["census"],
   },
   {
     undo: "the guard after the act",
     on: "node",
     edits: [
-      gates("function reopenOrder", /\n *if \(!\(.*lead.*/, ""),
+      gates("function reopenOrder", /\n *if \(.*lead.*/, ""),
       gates(
         "function reopenOrder",
         'change(order, "reopenOrder", () => writable(order).reopen());',

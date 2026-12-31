@@ -956,7 +956,7 @@ aggregate Order {
 
 ```ts
 // node — domain/order.gates.ts, in destroyOrder
-if (!((order.name === "") as boolean)) throw new ForbiddenError("Forbidden: this.name == \"\"");
+if (order.name !== "") throw new ForbiddenError("Forbidden: this.name == \"\"");
 ```
 
 ```ddd

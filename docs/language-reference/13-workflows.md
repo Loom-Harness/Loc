@@ -136,7 +136,7 @@ async (c) => {
   return answerEmpty(c, 204);
 }
 
-// <context>/placeOrder.workflow.ts — the body, on the caller's `work`
+// <context>/place-order.workflow.ts — the body, on the caller's `work`
 export async function startPlaceOrder(work: Work<StoreCaller>, record: { customerId: Ids.CustomerId; placedAt: Date }) {
   const customerId = record.customerId;
   const placedAt = record.placedAt;
@@ -256,7 +256,7 @@ async (c) => {
   return answer(c, result, 200);
 }
 
-// <context>/openAccount.workflow.ts
+// <context>/open-account.workflow.ts
 export async function startOpenAccount(work: Work<StoreCaller>, record: { owner: Ids.CustomerId; number: string }) {
   …
   let workflowResult!: string;
@@ -1219,7 +1219,7 @@ On node the second form records every event in the tick's own transaction and de
 ```ts
 // sales/expiry.workflow.ts
 workflowEvents.push({ type: "OrderDue", order: o.id });
-// sales/expireOne.workflow.ts — one delivery, one transaction
+// sales/expire-one.workflow.ts — one delivery, one transaction
 export async function expireOneOnOrderDue(work: Work<StoreCaller>, d: Events.OrderDue): Promise<void> {
 ```
 

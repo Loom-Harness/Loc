@@ -48,6 +48,7 @@ import { CALLER_PARAM } from "../../../generator/typescript/record-wire.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { fileUrlExpr } from "../../../generator/typescript/repository-wire-builder.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { tsNot, tsPlain } from "../../../generator/typescript/ts-syntax.js";
 import { partTableName } from "../../../ir/enrich/storage-names.js";
 import {
   derivedFileTables,
@@ -321,6 +322,8 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       ? `(await ${conn}(db).execute(${JSON.stringify(union)}, [${[...union.matchAll(/\?::text/g)].map(() => "key").join(", ")}])) as { id: string }[]`
       : `(await ${conn}(db).execute(${T.sql}\`${union}\`)).rows as { id: string }[]`;
     const idType = `${T.Ids}.${agg.name}Id`;
+    // A gate that never holds lets nobody see the row.
+    const holds = gate && tsPlain(renderModuleExpr(gate));
     return [
       "  {",
       `    paths: ${JSON.stringify(memberNames(paths))},`,
@@ -328,10 +331,16 @@ export function buildFilesStore(o: FilesStoreOptions): string {
       `      ${there}.run(async (db) => (${query}).map((r) => String(r.id))),`,
       `    visible: async (work: ${STORE_WORK}, id: string) => {`,
       ...(usesUser ? [`      const currentUser = ${T.userOf}(work.caller);`] : []),
-      ...(gate === undefined ? [] : [`      if (!(${renderModuleExpr(gate)})) return null;`]),
-      `      const repo = ${openAside(repo)};`,
-      `      const row = await repo.findById(${idType}(id));`,
-      `      return row ? ${wire} : null;`,
+      ...(holds === undefined || holds === "true" || holds === "false"
+        ? []
+        : [`      if (${tsNot(holds)}) return null;`]),
+      ...(holds === "false"
+        ? ["      return null;"]
+        : [
+            `      const repo = ${openAside(repo)};`,
+            `      const row = await repo.findById(${idType}(id));`,
+            `      return row ? ${wire} : null;`,
+          ]),
       "    },",
       "  },",
     ].join("\n");

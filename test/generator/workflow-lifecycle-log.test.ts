@@ -118,14 +118,17 @@ describe("workflow_failed — the terminal event of a FAILED run", () => {
     expect(wf).toContain('c.set("workflow", "shipOrder");');
     // ...and the ONE onError serving every route in the file reads it back, so
     // the failure is attributed without closing over a single workflow.
-    expect(wf).toContain('const failedWorkflow = c.get("workflow");');
+    expect(wf).toContain('const workflow = c.get("workflow");');
     expect(wf).toContain(
-      'c.get("log").error({ event: "workflow_failed", workflow: failedWorkflow, error: err instanceof Error ? err.message : String(err) });',
+      'c.get("log").error({ event: "workflow_failed", workflow, error: err instanceof Error ? err.message : String(err) });',
     );
+    // The answer and its own log line are the ladder of every other router.
+    expect(wf).toContain("return answerError(err, c);");
+    const ladder = await fileEndingWith("platform: node", "platform/error-answers.ts");
     // And the whole ladder is on the structured pipeline now — no arm of it
     // dumps the raw exception to stderr behind pino's back.
-    expect(wf).not.toContain("console.error");
-    expect(wf).toContain('c.get("log").error({ event: "internal_error"');
+    expect(wf + ladder).not.toContain("console.error");
+    expect(ladder).toContain('c.get("log").error({ event: "internal_error"');
   });
 
   it("Java logs it from a catch on the child-frame try, then re-throws", async () => {

@@ -101,8 +101,9 @@ as a derived route does, decided by the statements alone
 (`src/ir/plan/handler-observation.ts`): `let o = Agg.create(…)` logs
 `aggregate_created` and counts `op="create"` once the aggregate exists, and
 `o.op(…)` logs `operation_invoked` and counts that operation before it runs.  A
-destroy and a read announce nothing.  Every handler router answers, logs and
-counts a fault through the same ladder as a derived router
+destroy and a read announce nothing.  Every handler router, and the
+router of the workflows, answers, logs and counts a fault through the same ladder as
+a derived router
 (`src/platform/hono/shared/error-ladder.ts`).
 
 **Workflow failure** (error): `workflow_failed` — the terminal event of a run

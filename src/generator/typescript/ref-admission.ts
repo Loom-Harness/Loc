@@ -82,6 +82,7 @@ import {
   repoTableName,
 } from "./repository-find-predicate.js";
 import { DB, T } from "./ts-symbols.js";
+import { tsNot, tsPlain } from "./ts-syntax.js";
 
 /** A reference into another context the save checks, with the producer's
  *  context (its tables and read scope, or its read port). */
@@ -449,7 +450,7 @@ function foreignGateLines({ ref, target, producer }: ForeignProbe, pad: string):
   const nobody = nobodyLines(target, producer, ref.gate, OWN_CALLER, pad);
   if (!ref.gate) return nobody;
   const gate = renderModuleExpr(ref.gate, { thisName: "this", principalExpr: WORK_USER });
-  return [...nobody, `${pad}if (!(${gate})) throw ${REFUSE}();`];
+  return [...nobody, `${pad}if (${tsNot(tsPlain(gate))}) throw ${REFUSE}();`];
 }
 
 /** The local holding the ids a save probes, after the field that carries them

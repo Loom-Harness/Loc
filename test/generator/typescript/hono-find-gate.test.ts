@@ -53,7 +53,7 @@ describe("Hono single-row read requires gate", () => {
   it("emits the 403 gate before the query", async () => {
     const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain(
-      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
+      'if (currentUser.isSystem || currentUser.role !== "agent") throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
     const queryIdx = rf.indexOf("await tickets.findBySubject(query.s, { limit: 1 })");
@@ -69,7 +69,7 @@ describe("Hono single-row read requires gate", () => {
     const rf = await routesFile("requires currentUser.role == agent ");
     expect(rf).toContain("const currentUser = work.caller.user;");
     expect(rf).toContain(
-      'if (!((!currentUser.isSystem) && (currentUser.role === "agent"))) throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
+      'if (currentUser.isSystem || currentUser.role !== "agent") throw new ForbiddenError("Forbidden: read Ticket requires currentUser.role == \\"agent\\"");',
     );
     const gateIdx = rf.indexOf("throw new ForbiddenError");
     const queryIdx = rf.indexOf("await tickets.findBySubject(query.s, { limit: 1 })");
@@ -83,8 +83,9 @@ describe("Hono single-row read requires gate", () => {
     expect(rf).not.toContain("throw new ForbiddenError");
   });
 
-  it("`requires true` emits an always-pass gate without reading currentUser", async () => {
+  it("asks nothing for `requires true`", async () => {
     const rf = await routesFile("requires true ");
-    expect(rf).toContain("if (!(true)) throw new ForbiddenError");
+    expect(rf).toContain("await tickets.findBySubject(query.s, { limit: 1 })");
+    expect(rf).not.toContain("throw new ForbiddenError");
   });
 });

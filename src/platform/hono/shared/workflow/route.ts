@@ -79,6 +79,7 @@ import { commandMiddlewareLines } from "../command-entry.js";
 import { requestKeyBase } from "../effect-key-builder.js";
 import { omissionsOf } from "../explicit-handlers/shared.js";
 import { answerEmptyLine, answerLines, answerSchema, refusalAnswers } from "../handler-answer.js";
+import { problemResponseLines, refusalLine } from "../problem-responses.js";
 import { wireToDomainExpr, zodForResponse } from "../routes-builder.js";
 import {
   crossesDatabase,
@@ -414,9 +415,9 @@ function routeHead(r: RouteFacts): string[] {
       `      200: { description: "OK", content: { "application/json": { schema: ${answerSchema(ref(tsLocal(split.successName)), result.type, ctx)} } } },`,
     );
     for (const s of split.errorStatuses) {
-      out.push(
-        `      ${s.status}: { description: ${JSON.stringify(reasonPhrase(s.status))}, content: { "application/problem+json": { schema: z.union([${T.ProblemDetails}, ${s.arms.map((a) => ref(tsLocal(a.problemName))).join(", ")}]) } } },`,
-      );
+      const arms = s.arms.map((a) => ref(tsLocal(a.problemName)));
+      const schema = `z.union([${[T.ProblemDetails, ...arms].join(", ")}])`;
+      out.push(refusalLine("      ", s.status, reasonPhrase(s.status), schema));
     }
   } else if (result) {
     const schema = commandCreateReturnsSelf(wf)
@@ -432,12 +433,8 @@ function routeHead(r: RouteFacts): string[] {
   // status an error arm answers is declared once, above, with the arm's
   // problem body.  Only the line idiom is Hono's.
   const armStatuses = new Set(split?.errorStatuses.map((s) => s.status) ?? []);
-  for (const s of workflowRouteErrorStatuses(wf, ctx)) {
-    if (armStatuses.has(s)) continue;
-    out.push(
-      `      ${s}: { description: ${JSON.stringify(reasonPhrase(s))}, content: { "application/problem+json": { schema: ${T.ProblemDetails} } } },`,
-    );
-  }
+  const refusals = workflowRouteErrorStatuses(wf, ctx).filter((s) => !armStatuses.has(s));
+  out.push(...problemResponseLines("      ", refusals));
   out.push(`    },`);
   out.push(`  }),`);
   out.push(`  async (__c) => {`);

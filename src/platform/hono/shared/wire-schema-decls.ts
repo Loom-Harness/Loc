@@ -10,6 +10,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { type TsDeclaration, tsLocal, tsNamed } from "../../../generator/_imports/ts.js";
 import { NODE_MODULES } from "../../../generator/typescript/layout.js";
+import { domainTypeRef } from "../../../generator/typescript/render-module-expr.js";
 import type { RefineDecimalMode } from "../../../generator/zod-refine.js";
 import type { EnumIR, InvariantIR, ValueObjectIR } from "../../../ir/types/loom-ir.js";
 import { isWriteOnly, valueObjectSchemaMembers } from "../../../ir/util/wire-access.js";
@@ -30,13 +31,18 @@ function byName<T extends { name: string }>(types: readonly T[]): T[] {
   return [...seen.values()];
 }
 
+/** `z.enum(…)` of the names of `e`: spelled out, or taken from the enum where they are
+ *  more than a line holds, as the codes of `Currency` are. */
+export function enumZod(e: Pick<EnumIR, "name" | "values">): string {
+  const values = e.values.map((v) => JSON.stringify(v)).join(", ");
+  return `z.enum(${values.length > 200 ? domainTypeRef(e.name) : `[${values}]`})`;
+}
+
 /** The schema declarations of `enums`: an enum travels as one of its names. */
 export function enumSchemaDecls(enums: readonly EnumIR[]): TsDeclaration[] {
   return byName(enums).map((e) => ({
     name: schemaName(e.name),
-    lines: [
-      `const ${schemaName(e.name)} = z.enum([${e.values.map((v) => `"${v}"`).join(", ")}]).openapi("${e.name}");`,
-    ],
+    lines: [`const ${schemaName(e.name)} = ${enumZod(e)}.openapi("${e.name}");`],
   }));
 }
 

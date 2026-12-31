@@ -41,6 +41,7 @@ import { probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { drizzleRowsScope, repoTableName } from "./repository-find-predicate.js";
 import { T, TT } from "./ts-symbols.js";
+import { tsNot, tsPlain } from "./ts-syntax.js";
 
 /** A reference a store's save checks, with its target. */
 export interface StateProbe {
@@ -157,7 +158,7 @@ function admitsLines(probe: StateProbe, usingMikro: boolean): string[] {
     // compare the narrowed kind once more.
     ...(gate
       ? [
-          `  if (${owned ? 'work.caller.kind !== "reaction" && ' : ""}!(${gate})) throw ${REFUSE}();`,
+          `  if (${owned ? 'work.caller.kind !== "reaction" && ' : ""}${tsNot(tsPlain(gate))}) throw ${REFUSE}();`,
         ]
       : []),
     ...foundLines(probe, usingMikro),
