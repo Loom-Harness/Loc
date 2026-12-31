@@ -218,6 +218,9 @@ export const messages = {
     `'${p.op}(…)' produces '${p.result}'. The DECLARED type is what the response ` +
     `schema and every backend's numeric coercion are built from, so the mismatch ` +
     `would silently re-code the value. Declare '${p.field}: ${p.result}'${p.hint}.`,
+  "loom.projection-select-reads": (p: { name: unknown; field: unknown; call: unknown }) =>
+    `projection '${p.name}': 'select ${p.field} = …' calls domain service '${p.call}(…)', which ` +
+    `reads a repository. 'join' the aggregate it reads and select its field instead.`,
   "loom.projection-select-duration": (p: { name: unknown; field: unknown }) =>
     `projection '${p.name}' select '${p.field}' is a 'duration' (a 'datetime - datetime' ` +
     `span), and a duration is expression-only: it has no column and no wire form on any ` +

@@ -23,6 +23,7 @@ import { nearestName } from "../../../util/edit-distance.js";
 import { foldSplitProblems } from "../../plan/fold-parts.js";
 import { assignsFoldKey, foldRowUnseeded } from "../../plan/index.js";
 import { isMoneyType } from "../../plan/money-ops.js";
+import { serviceOpReadRepos } from "../../plan/service-read-repos.js";
 import type {
   BoundedContextIR,
   ExprIR,
@@ -51,8 +52,8 @@ import {
   isSummable,
   sameGroupKey,
 } from "../../util/projection-aggregate.js";
-import { isQueryStringType } from "../../util/query-string-type.js";
 import { sourceMemberChain } from "../../util/projection-column.js";
+import { isQueryStringType } from "../../util/query-string-type.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -445,6 +446,7 @@ function validateQueryComprehension(
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
     });
+    return;
   }
   // The `where` is a SELECTION position, exactly like a `find … where` and a
   // `retrieval` `where` — so it carries the SAME queryable-subset contract, and
@@ -663,6 +665,23 @@ function validateQueryComprehension(
       }
       continue;
     }
+    // A row is built from what the query read, by a function that is handed no
+    // repository, so a service that reads one has no place in it.
+    const reading = readingServiceCall(s.expr, ctx);
+    if (reading) {
+      diags.push({
+        severity: "error",
+        code: "loom.projection-select-reads",
+        message: diagMessage("loom.projection-select-reads", {
+          name: proj.name,
+          field: s.field,
+          call: `${reading.service}.${reading.op}`,
+        }),
+        source: `${ctx.name}/${proj.name}`,
+        origin: proj.origin,
+      });
+      continue;
+    }
     // A select-only row takes each field's type from its expression, and
     // `datetime - datetime` is a `duration` — a type with no column and no
     // wire form on any backend (it has no field syntax for the same reason).
@@ -757,6 +776,21 @@ function validateQueryComprehension(
       origin: proj.origin,
     });
   }
+}
+
+/** The first call in `e` to a domain service operation that reads a repository,
+ *  itself or through another service. */
+function readingServiceCall(
+  e: ExprIR,
+  ctx: BoundedContextIR,
+): { service: string; op: string } | undefined {
+  let found: { service: string; op: string } | undefined;
+  walkExprDeep(e, (n) => {
+    if (found || n.kind !== "call" || n.callKind !== "domain-service" || !n.serviceRef) return;
+    const { service, op } = n.serviceRef;
+    if (serviceOpReadRepos(ctx, service, op).length > 0) found = { service, op };
+  });
+  return found;
 }
 
 /** A required row field cannot hold an aggregate that may have no value: SQL
