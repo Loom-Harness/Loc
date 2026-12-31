@@ -28,6 +28,8 @@
 //   - A shared event belongs to no tenant, and so does its reaction: raised by
 //     initech, `Announced` is told on into globex, which is no partner of initech's.
 //     A reaction that still stood in initech would be refused.
+//   - An event goes only to an open tenant of the registry, also from a sender that
+//     stands in none: `Forwarded` is told on into a tenant that is not there.
 //
 // `Partner` sits in a multitenant context of its own: its `other: Org id` is a
 // reference into the registry's context, which is checked for existence only
@@ -45,6 +47,7 @@ system TenantLinks {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
         operation announce(to: Org id, text: string) { emit Announced { to: to, text: text } }
+        operation forward(by: Org id, to: Org id, text: string) { emit Forwarded { by: by, to: to, text: text } }
         operation passOn(to: Org id, text: string) { emit PassedOn { to: to, text: text } }
       }
       seed default raw {
@@ -53,9 +56,11 @@ system TenantLinks {
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
       }
       published event Announced { to: Org id  text: string }
+      published event Forwarded { by: Org id  to: Org id  text: string }
       published event PassedOn { to: Org id  text: string }
       // Ephemeral, so the reaction is started in the app at once, not by the relay.
       channel Announcements { carries: Announced  delivery: broadcast  retention: ephemeral }
+      channel Forwarding { carries: Forwarded  delivery: broadcast  retention: ephemeral }
       channel Passing { carries: PassedOn  delivery: broadcast  retention: ephemeral }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
@@ -130,6 +135,12 @@ system TenantLinks {
           b.tell(cmd.to)
         }
         return 1
+      }
+      // From no tenant, through one: the operation's own block names where it goes.
+      workflow Forward {
+        on(e: Orgs.Forwarded) {
+          with currentTenant = e.by { send TellThrough { by: e.by, to: e.to, text: e.text } }
+        }
       }
       workflow PassOn {
         on(e: Orgs.PassedOn) {
@@ -294,6 +305,21 @@ system TenantLinks {
     expect(OpsApi.listHeards().items.where(h => h.text == "round").count).toBe(0)
     as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
     OpsApi.unlinkPartnerHandler(a: "a0000000-0000-4000-8000-000000000003", b: "a0000000-0000-4000-8000-000000000002")
+  }
+
+  test e2e "an event goes only to a tenant the registry holds, from no tenant too" against d {
+    as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
+    OpsApi.forwardOrg(id: "a0000000-0000-4000-8000-000000000003", by: "a0000000-0000-4000-8000-000000000001", to: "a0000000-0000-4000-8000-0000000000ff", text: "nowhere")
+    OpsApi.forwardOrg(id: "a0000000-0000-4000-8000-000000000003", by: "a0000000-0000-4000-8000-000000000001", to: "a0000000-0000-4000-8000-000000000002", text: "from none")
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    expect(OpsApi.listHeards().items.where(h => h.text == "from none").count).toBe(1)
+    as { id: "ned", tenantId: "a0000000-0000-4000-8000-0000000000ff", role: "clerk", permissions: [] }
+    expect(OpsApi.listHeards().total).toBe(0)
+    as { id: "ann", tenantId: "a0000000-0000-4000-8000-000000000001", role: "clerk", permissions: [] }
+    // The save that raised it wrote nothing either.
+    expect(OpsApi.listBulletins().items.where(b => b.text == "nowhere").count).toBe(0)
+    expect(OpsApi.listBulletins().items.where(b => b.text == "from none").count).toBe(1)
+    expect(OpsApi.pingHandler(to: "a0000000-0000-4000-8000-0000000000ff", text: "nowhere")).toThrow(403)
   }
 
   test e2e "the cause of a shared event raises from their own tenant" against d {

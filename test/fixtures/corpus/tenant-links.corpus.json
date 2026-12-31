@@ -75,6 +75,7 @@
     "create POST /api/orgs": "sharedTenancyIdentity",
     "destroy DELETE /api/orgs/{id}": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/announce": "sharedTenancyIdentity",
+    "operation POST /api/orgs/{id}/forward": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/pass_on": "sharedTenancyIdentity",
     "operation POST /api/orgs/{id}/update": "sharedTenancyIdentity",
     "create POST /api/notices": "sharedTenancyIdentity",
@@ -117,6 +118,7 @@
     "explicitHandler POST /api/heards/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/notices/{id}/update": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/announce": "sharedTenancyIdentity",
+    "explicitHandler POST /api/orgs/{id}/forward": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/pass_on": "sharedTenancyIdentity",
     "explicitHandler POST /api/orgs/{id}/update": "sharedTenancyIdentity"
   },
