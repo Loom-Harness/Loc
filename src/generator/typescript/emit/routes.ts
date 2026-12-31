@@ -3,7 +3,6 @@ import {
   DEFAULT_UPLOAD_LIMIT,
   LARGEST_UPLOAD_LIMIT,
 } from "../../../ir/plan/body-limit.js";
-import type { PartnerLinkPlan } from "../../../ir/plan/cross-org-emit.js";
 import { INFO_PATH, SCRAPE_PATHS } from "../../../ir/plan/entry-surface.js";
 import {
   hasDurableEvents,
@@ -71,7 +70,7 @@ import { savePreconditionArmLines } from "../save-precondition-arm.js";
 import { T, TT } from "../ts-symbols.js";
 import { tsNotFoundThrow, tsSentence } from "../wire-policy-ts.js";
 import { BUILD_HASH_FILE } from "./build-info.js";
-import { connectionOf, partnerRowsOn, readingBeside } from "./database-handle.js";
+import { connectionOf } from "./database-handle.js";
 import { MIGRATIONS_DIR } from "./migrations.js";
 // The per-aggregate routes file is built procedurally in
 // `routes-builder.ts` because the OpenAPI annotations push it past
@@ -386,8 +385,8 @@ function renderTestResetRoute(
   ];
 }
 
-/** The memberships as `membershipRoleMiddleware` asks them.  A lookup inside a
- *  body reads through the body's transaction. */
+/** The memberships as `membershipRoleMiddleware` asks them, before a request has its
+ *  `work`. */
 function renderMembershipRoleLookup(
   /** The membership's database, on a deployable with several. */
   database: string | undefined,
@@ -396,7 +395,7 @@ function renderMembershipRoleLookup(
   const callerOf = ref(tsNamed(authModule("callers"), "callerOf"));
   return [
     "{",
-    `    roleOf: (asking, userId, org, handle) => ${store("activeRole")}(${readingBeside(database)}, ${callerOf}(asking), userId, org),`,
+    `    roleOf: (asking, userId, org) => ${store("activeRole")}(${connectionOf(database)}, ${callerOf}(asking), userId, org),`,
     `    bind: (userId, email, name) => ${store("openMemberships")}(${connectionOf(database)}, ${T.systemScope}("bind invites")).bind(userId, email, name),`,
     "  }",
   ].join("\n");
@@ -473,13 +472,8 @@ export function renderHttpIndex(
     membershipRole?: MembershipRolePlan;
     /** The database its rows are in, on a deployable with several. */
     membershipDatabase?: string;
-    /** The partner rows a cross-tenant emit's check reads (`hostedPartnerLink`),
-     *  bound to this deployable's db.  Absent → byte-identical output. */
-    partnerLink?: PartnerLinkPlan;
-    /** The partner rows' database, on a deployable with several. */
-    partnerDatabase?: string;
     /** The statement binding the middleware's registry read to this deployable's
-     *  db, where a tenant can be closed or a body enters one. */
+     *  db, where a tenant can be closed. */
     bindTenantStates?: string;
     /** The statement binding the lookups of `platform/auth/callers.ts`. */
     bindCallerLookups?: string;
@@ -631,15 +625,6 @@ export function renderHttpIndex(
   const membershipMount =
     authRequired && options.membershipRole
       ? `  app.use("*", ${T.membershipRoleMiddleware}(${renderMembershipRoleLookup(options.membershipDatabase)}));`
-      : null;
-  const isPartner = ref(tsNamed(NODE_MODULES.partnerStore, "isPartner"));
-  const partnerMount =
-    authRequired && options.partnerLink
-      ? [
-          `  ${ref(tsNamed(authModule("middleware"), "bindPartnerRows"))}({`,
-          ...partnerRowsOn(options.partnerDatabase, isPartner).map((m) => `    ${m},`),
-          "  });",
-        ].join("\n")
       : null;
   // The dev-only reset re-applies seed data after truncating (it takes the
   // `_seed` marker with it), so it needs `runSeeds` when — and only
@@ -924,7 +909,6 @@ export function renderHttpIndex(
       '  app.use("*", emptyBodyAsEmptyObject);',
       authMount,
       membershipMount,
-      partnerMount,
       options.bindTenantStates ?? null,
       options.bindCallerLookups ?? null,
       ...(options.opensWork

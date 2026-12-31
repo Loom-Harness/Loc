@@ -31,8 +31,6 @@ const N = {
   reactionScope: ref(tsNamed(NODE_MODULES.store, "reactionScope")),
   Db: refType(tsNamed(NODE_MODULES.store, "Db")),
   currentEventOrigin: ref(tsNamed(authModule("middleware"), "currentEventOrigin")),
-  runInOrg: ref(tsNamed(authModule("middleware"), "runInOrg")),
-  runAsPrincipal: ref(tsNamed(authModule("middleware"), "runAsPrincipal")),
   User: refType(tsNamed(authModule("user-types"), "User")),
   requestContext: T.requestContext,
 } as const;
@@ -54,19 +52,10 @@ export function emitWorkFiles(
 export interface WorkPlan {
   /** The deployable has a sign-in, so a frame may name a caller. */
   readonly signIn: boolean;
-  /** An event may be raised in another tenant, for a partner. */
-  readonly crossTenant: boolean;
-  /** A body runs as another principal, or the system declares one. */
-  readonly principals: boolean;
   /** An event starts a body. */
   readonly reacts: boolean;
   /** It keeps state in several databases. */
   readonly several: boolean;
-  /** The principal's name for the tenant a delivery was sent from. */
-  readonly sentFromMember: string;
-  /** Then the databases a `with` block reads as it opens: the registry's, and the
-   *  memberships'. */
-  readonly doorReads?: readonly string[];
 }
 
 function renderAmbientWork(plan: WorkPlan): string {
@@ -87,12 +76,8 @@ function renderAmbientWork(plan: WorkPlan): string {
           `function ambientCaller(): ${N.SignedIn} {`,
           `  const user = (${N.requestContext}()?.currentUser ?? undefined) as ${N.User} | undefined;`,
           `  if (user === undefined) return ${N.anonymousScope}() as never;`,
-          "  // The origin says which tenant this one was entered from, which the user does not:",
-          "  // without it, what the caller raises here would carry them across.",
-          `  const { tenant, sentFrom = null } = ${N.currentEventOrigin}()!;`,
-          `  if (!user.isSystem) return ${N.principalScope}(user, tenant, sentFrom);`,
-          `  const enteredFrom = sentFrom === (user.${plan.sentFromMember} ?? null) ? null : sentFrom;`,
-          `  return ${N.reactionScope}(user, tenant, "the ambient caller", enteredFrom);`,
+          `  const { tenant } = ${N.currentEventOrigin}()!;`,
+          `  return user.isSystem ? ${N.reactionScope}(user, tenant, "the ambient caller") : ${N.principalScope}(user, tenant);`,
           "}",
           "",
         ]
@@ -111,50 +96,4 @@ function renderAmbientWork(plan: WorkPlan): string {
     `  return { dispatch: (event) => work.raise([{ event, origin: ${plan.signIn ? `${N.currentEventOrigin}()` : "null"} }]) };`,
     "}",
   )}\n`;
-}
-
-/** The frame's body, with what the block's own reads run on: the open transaction, or
- *  that of each database they are on. */
-function opening({ several, doorReads = [] }: WorkPlan, call: string): string[] {
-  if (!several) return [`  return work.run((db) => ${call} db));`];
-  const names = [...new Set(doorReads)];
-  const handles = names.map((name, i) => `[${JSON.stringify(name)}, db${i + 1}]`).join(", ");
-  const open = names.reduceRight(
-    (inner, name, i) => `work.on(${JSON.stringify(name)}).run((db${i + 1}) => ${inner})`,
-    `${call} new ${T.OpenHandles}([${handles}]))`,
-  );
-  return [`  return ${open};`];
-}
-
-/** The two `with` blocks as `callers.ts` has them, for as long as something a block
- *  calls still reads the ambient frame: they open that frame too. */
-function renderFrames(plan: WorkPlan): string[] {
-  const frame = (name: string, doc: string, first: string, run: string): string[] => [
-    "",
-    `/** ${doc}, in its ambient frame. */`,
-    `export function ${name}<T>(`,
-    `  work: Work<${N.SignedIn}>,`,
-    `  ${first},`,
-    "  entry: { site: string },",
-    `  body: (work: Work<${N.SignedIn}>) => Promise<T>,`,
-    "): Promise<T> {",
-    ...opening(plan, `${run}, entry, () => body(work.as(ambientCaller())),`),
-    "}",
-  ];
-  return [
-    ...frame(
-      "inTenant",
-      "`with currentTenant = org { … }`: the same caller, working in `org`",
-      "org: unknown",
-      `${N.runInOrg}(org`,
-    ),
-    ...(plan.principals
-      ? frame(
-          "asPrincipal",
-          "`with currentUser = Janitor | cause { … }`: another principal",
-          'principal: { service: string } | "cause"',
-          `${N.runAsPrincipal}(principal`,
-        )
-      : []),
-  ];
 }
