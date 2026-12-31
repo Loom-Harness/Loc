@@ -7,7 +7,13 @@
 // depending on each other.
 
 import { type AstNode, AstUtils, type Stream, stream } from "langium";
-import { isSystem, type Model } from "./generated/ast.js";
+import {
+  type BoundedContext,
+  isBoundedContext,
+  isSubdomain,
+  isSystem,
+  type Model,
+} from "./generated/ast.js";
 
 /** How to find the other documents of a root's import closure, keyed by the
  *  root itself (`registerTypingRoot`, called by `createDddServices` as each
@@ -42,6 +48,27 @@ export function composedFor(root: Model): Model[] {
 export function projectNodes(node: AstNode): Stream<AstNode> {
   const root = AstUtils.findRootNode(node) as Model;
   return stream([root, ...composedFor(root)]).flatMap((r) => AstUtils.streamAllContents(r));
+}
+
+/** The contexts among `decls`, and in the systems and subdomains there, in document
+ *  order.  A context stands nowhere else, so nothing below one is looked at: this is
+ *  asked per call expression and per page. */
+export function contextsAmong(decls: readonly AstNode[]): BoundedContext[] {
+  return decls.flatMap((d) =>
+    isBoundedContext(d)
+      ? [d]
+      : isSystem(d)
+        ? contextsAmong(d.members)
+        : isSubdomain(d)
+          ? [...d.contexts]
+          : [],
+  );
+}
+
+/** The contexts of the project `node` belongs to, its own document's first. */
+export function projectContexts(node: AstNode): BoundedContext[] {
+  const root = AstUtils.findRootNode(node) as Model;
+  return [root, ...composedFor(root)].flatMap((r) => contextsAmong(r.members));
 }
 
 /** The members of the project's single system, as seen from `node`: what every

@@ -130,6 +130,7 @@ import {
 import { binaryExpr, stringLit } from "./api/ui-factories.js";
 import { expandPageMacros } from "./page-macros.js";
 import { builtinCapabilities } from "./prelude.js";
+import { registerReexpansion } from "./reexpand.js";
 import { allMacros, lookupMacro } from "./registry.js";
 import { aggregateRepositories, rewriteAggregateReads } from "./stdlib/aggregate-repositories.js";
 import { eventStreamUnions } from "./stdlib/event-stream-union.js";
@@ -269,6 +270,7 @@ export function asBefore<T>(call: MacroCall, body: () => T): T {
 }
 
 export function registerMacroExpander(shared: LangiumSharedServices): void {
+  registerReexpansion(shared);
   // Ensure stdlib is registered before the first document is built.
   shared.workspace.DocumentBuilder.onBuildPhase(DocumentState.IndexedContent, async (docs) => {
     const late: (() => void)[] = [];
@@ -279,6 +281,8 @@ export function registerMacroExpander(shared: LangiumSharedServices): void {
       // in the dictionary of the document's own project.
       if (!root || _expandedRoots.has(root)) continue;
       _expandedRoots.add(root);
+      // What the document's former AST reported, where no validation drained it.
+      _diagnosticsByDoc.delete(doc);
       expanded.push({ root, doc });
       const finish = inLanguageOf(projectLanguage(root), () => expandModel(root, doc, shared));
       late.push(() => inLanguageOf(projectLanguage(root), finish));
