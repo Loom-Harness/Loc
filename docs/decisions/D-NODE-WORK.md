@@ -21,11 +21,14 @@ gated functions take it as their first argument
 - `work.on(name)` is the same work on another database. A transaction never
   spans two databases.
 - `work.apart(systemCaller, body)` writes a platform row that must stay when the
-  request is rolled back.
+  request is rolled back. Inside a transaction it runs once the outermost one has
+  settled; a process that dies in between loses the row.
 - A read scope that compares with the user requires `by: work.caller`, so a
   query that names nobody does not compile.
-- A `work` ends with the function it was handed to. A store used after that
-  fails when it runs. This is the one guarantee that is not a type.
+- A `work` ends with the function it was handed to. A store used after that fails
+  with `a store was used after the work it was opened for ended`, and a call left
+  running with `a store call was not awaited, so its transaction was rolled back`.
+  This is the one guarantee that is not a type.
 
 There is no ambient caller on node: the request context carries ids, locale and
 the logger ([D-CTX-SHAPE](D-CTX-SHAPE.md)). The one read ahead of a request's
