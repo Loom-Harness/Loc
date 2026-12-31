@@ -1,10 +1,11 @@
-// The small macros inside a page body: `columns`, `fields`, `cards` and `actions`, and
-// `menu` in a frame.
+// The small macros inside a page body: `columns`, `fields`, `cards`, `actions` and
+// `stats`, and `menu` in a frame.
 //
 //   Table { columns(of: Order, except: [notes]), rows: rows.items }
 //   Stack { fields(of: Order, from: data) }
 //   Stack { cards(of: Order, from: data) }
 //   Stack { actions(of: Order, via: [SalesApi], id: id, from: data) }
+//   Group { stats(of: OrderTotals, from: totals) }
 //   Nav { menu(except: [Orders.Archive]) }
 //
 // Each writes entries of the element it stands in, in its own place, read from
@@ -39,6 +40,7 @@ import {
   isPage,
   isParameter,
   isPostfixChain,
+  isProjection,
   isProperty,
   isStateField,
   isTernaryExpr,
@@ -47,6 +49,7 @@ import {
   isWorkflow,
   type Model,
   type PostfixChain,
+  type Projection,
   type Workflow,
 } from "../language/generated/ast.js";
 import { originOf } from "../language/macro-origin.js";
@@ -74,11 +77,17 @@ import {
   offeredActions,
   scaffoldOperations,
   shownStateOf,
+  statEntries,
 } from "./stdlib/scaffold/_body-builders.js";
 import { siteMenu } from "./stdlib/scaffold/_frame.js";
 import { listPageOf } from "./stdlib/scaffold/_links.js";
 
-type Declaration = Aggregate | EntityPart | Workflow;
+/** What `of:` of a macro may name ({@link DeclarationNames.resolve}). */
+interface Shows {
+  columns: Aggregate | Workflow | EntityPart;
+  fields: Aggregate | EntityPart;
+}
+type Declaration = Aggregate | EntityPart | Workflow | Projection;
 
 export type PageMacroRecorder = (d: {
   severity: "error";
@@ -91,6 +100,7 @@ export type PageMacroRecorder = (d: {
 export interface PageMacroNames {
   readonly Aggregate: ReadonlyMap<string, readonly object[]>;
   readonly Workflow: ReadonlyMap<string, readonly object[]>;
+  readonly Projection: ReadonlyMap<string, readonly object[]>;
   readonly Api: ReadonlyMap<string, readonly object[]>;
 }
 
@@ -191,10 +201,15 @@ function expandCall(
   }
   const absent = from !== undefined && mayBeAbsent(from, declaration);
   const all = (): readonly MacroEntry[] => {
-    if (macro === "columns") return columnEntries(declaration, columnHost(element));
+    if (macro === "columns")
+      return columnEntries(declaration as Shows["columns"], columnHost(element));
     const read = () => cloneExpr(from!);
+    if (macro === "stats") {
+      const rows = declaration as Projection;
+      return statEntries(rows, names.aggregateBehind(rows), read, absent);
+    }
     return macro === "fields"
-      ? fieldEntries(declaration as Aggregate | EntityPart, read, absent)
+      ? fieldEntries(declaration as Shows["fields"], read, absent)
       : cardEntries(declaration as Aggregate, read, names.spell, absent);
   };
   const written = all();
@@ -502,6 +517,7 @@ const TAKES: Readonly<Record<PageMacroName, readonly string[]>> = {
   fields: ["of", "from", "except"],
   cards: ["of", "from", "except"],
   actions: ["of", "via", "id", "from", "except"],
+  stats: ["of", "from", "except"],
   menu: ["except"],
 };
 
@@ -570,20 +586,26 @@ function readArgs(
       "loom.page-macro-argument",
       of
         ? diagMessage("loom.page-macro-argument#no-from", { macro })
-        : diagMessage("loom.page-macro-argument#no-of", { macro }),
+        : macro === "stats"
+          ? diagMessage("loom.page-macro-argument#stats-no-of")
+          : diagMessage("loom.page-macro-argument#no-of", { macro }),
     );
   const written = writtenPath(of);
-  const found = written === undefined ? [] : names.resolve(written, macro === "columns");
+  const found = written === undefined ? [] : names.resolve(written, macro);
   const [declaration, another] = found;
   if (!declaration)
     return refuse(
       of,
       "loom.page-macro-of-unknown",
       written === undefined
-        ? diagMessage("loom.page-macro-of-unknown#no-name", { macro })
+        ? macro === "stats"
+          ? diagMessage("loom.page-macro-argument#stats-no-of")
+          : diagMessage("loom.page-macro-of-unknown#no-name", { macro })
         : macro === "columns"
           ? diagMessage("loom.page-macro-of-unknown#columns", { name: written })
-          : diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
+          : macro === "stats"
+            ? diagMessage("loom.page-macro-of-unknown#stats", { name: written })
+            : diagMessage("loom.page-macro-of-unknown", { macro, name: written }),
     );
   if (another)
     return refuse(
@@ -710,9 +732,11 @@ function writtenPath(e: Expression): string | undefined {
 }
 
 interface DeclarationNames {
-  /** What the written name may mean: an aggregate, or a workflow for the macro that
-   *  shows one (`flows`), else an entity part. */
-  resolve(written: string, flows: boolean): readonly Declaration[];
+  /** What the name written in the `of:` of `macro` may mean: a projection for `stats`,
+   *  else an aggregate (or for `columns` a workflow), else an entity part. */
+  resolve(written: string, macro: PageMacroName): readonly Declaration[];
+  /** The name of the aggregate whose rows `d` reads. */
+  aggregateBehind(d: Projection): string | undefined;
   /** The shortest name that means `d` alone. */
   spell(d: Declaration): string;
   /** The api of that name, and every name there is. */
@@ -723,13 +747,14 @@ interface DeclarationNames {
 function declarationNames(project: PageMacroNames): DeclarationNames {
   const aggregates = [...project.Aggregate.values()].flat().filter(isAggregate);
   const workflows = [...project.Workflow.values()].flat().filter(isWorkflow);
+  const projections = [...project.Projection.values()].flat().filter(isProjection);
   const parts = aggregates.flatMap((a) => a.members.filter(isEntityPart));
   /** What may qualify the name of `d`, outermost first. */
   const around = (d: Declaration): string[] => [
     AstUtils.getContainerOfType(d, isBoundedContext)?.name ?? "",
     ...(isEntityPart(d) ? [AstUtils.getContainerOfType(d, isAggregate)?.name ?? ""] : []),
   ];
-  const resolve = (written: string, flows: boolean): readonly Declaration[] => {
+  const resolve = (written: string, macro: PageMacroName): readonly Declaration[] => {
     const path = written.split(".");
     const name = path.pop();
     const means = (d: Declaration): boolean => {
@@ -744,7 +769,8 @@ function declarationNames(project: PageMacroNames): DeclarationNames {
         })
       );
     };
-    const found = [...aggregates, ...(flows ? workflows : [])].filter(means);
+    if (macro === "stats") return projections.filter(means);
+    const found = [...aggregates, ...(macro === "columns" ? workflows : [])].filter(means);
     return found.length > 0 ? found : parts.filter(means);
   };
   const spell = (d: Declaration): string => {
@@ -753,11 +779,15 @@ function declarationNames(project: PageMacroNames): DeclarationNames {
     const spellings = [d.name, `${own}.${d.name}`, [...outer, d.name].join(".")];
     return (
       spellings.find((s) => {
-        const [first, another] = resolve(s, true);
+        const [first, another] = resolve(s, isProjection(d) ? "stats" : "columns");
         return first === d && !another;
       }) ?? spellings.at(-1)!
     );
   };
   const api = (name: string): Api | undefined => project.Api.get(name)?.filter(isApi)[0];
-  return { resolve, spell, api, apis: [...project.Api.keys()] };
+  const aggregateBehind = (d: Projection): string | undefined => {
+    const name = d.source?.$refText.split(".").at(-1);
+    return aggregates.some((a) => a.name === name) ? name : undefined;
+  };
+  return { resolve, aggregateBehind, spell, api, apis: [...project.Api.keys()] };
 }

@@ -1,5 +1,5 @@
-// `columns`, `fields`, `cards` and `actions` in a page body, and `menu` in a frame: an
-// unfolded page keeps showing what the model declares and offering what the api routes,
+// `columns`, `fields`, `cards`, `actions` and `stats` in a page body, and `menu` in a frame:
+// an unfolded page keeps showing what the model declares and offering what the api routes,
 // and an unfolded frame keeps linking every page.
 //
 // The proof compares generated web projects.  A model whose `has pages(…)` was
@@ -737,6 +737,110 @@ describe("`columns` over a workflow", () => {
     expect(await unfold(clash("columns(of: Shipping.Delivery)"), "columns", "Board")).toContain(
       "i.since",
     );
+  });
+});
+
+describe("`stats`", () => {
+  const totals = (ui = "", members = `cost: money\n        ${BASE}`): string =>
+    system({ members, ui }).replace("has handlers {", "has handlers, dashboard {");
+  /** A page with `entries` in the `Group` over the totals of `Task`. */
+  const board = (entries: string): string =>
+    `page Figures { route: "/figures" body: QueryView { of: CoreApi.getTaskTotals(), data: sums => Group { ${entries} } } }`;
+  const HOME = "web/src/pages/home.tsx";
+
+  it("shows a figure the projection gained after the unfold", async () => {
+    const add = (source: string) => source.replace("cost: money", "cost: money  hours: int");
+    const unfolded = await unfold(totals(), "home", "Web");
+    expect(unfolded).toContain('Group { stats(of: TaskTotals, from: t), testid: "task-totals" }');
+    // The placeholder of the row is the page's own text: it keeps its count.
+    const pages = async (source: string) => {
+      const app = await web(source);
+      return { ...app, [HOME]: app[HOME]!.replace(/skeleton-\d+|length: \d+/g, "n") };
+    };
+    const app = await pages(add(unfolded));
+    expect(app[HOME]).toContain("hoursSum");
+    const kept = await pages(add(totals()));
+    expect(app[HOME]!.match(/hoursSum|costSum|rowCount/g)).toEqual(
+      kept[HOME]!.match(/hoursSum|costSum|rowCount/g),
+    );
+  }, 60_000);
+
+  it("unfolds to a `Stat` per figure, and to the same app", async () => {
+    const source = totals(board("stats(of: TaskTotals, from: sums)"));
+    const text = await unfold(source, "stats", "Figures");
+    expect(text.replace(/\s+/g, " ")).toContain(
+      'Group { Stat { plural(Task), sums.rowCount }, Stat { "Total cost", Money { sums.costSum } } }',
+    );
+    expect(await web(text)).toEqual(await web(source));
+  }, 60_000);
+
+  it("`except:` leaves a figure out", async () => {
+    const source = totals(board("stats(of: TaskTotals, from: sums, except: [rowCount])"));
+    expect(await unfold(source, "stats", "Figures")).toContain(
+      'Group { Stat { "Total cost", Money { sums.costSum } } }',
+    );
+  });
+
+  it("shows each figure as `columns` does, and a dash for an absent or masked one", async () => {
+    const source = totals(board("stats(of: Spent, from: sums)"))
+      .replace(
+        "aggregate Task",
+        `enum Stage { Early, Late }
+      event Moved { task: Task id, hours: int, open: bool, at: datetime, stage: Stage }
+      projection Spent key: task {
+        task: Task id
+        hoursSum: int
+        mean: decimal?
+        pay: int mask unless currentUser.desk == "north"
+        open: bool
+        shut: bool?
+        at: datetime = now()
+        stage: Stage?
+        paid: money?
+        on(e: Moved) { hoursSum := hoursSum + e.hours  open := e.open  at := e.at  stage := e.stage }
+      }
+      aggregate Task`,
+      )
+      .replace("page Figures {", "page Figures(id: Task id) {")
+      .replace('route: "/figures"', 'route: "/figures/:id"')
+      .replace(
+        "CoreApi.getTaskTotals(), data: sums",
+        "CoreApi.getSpent(key: id), single: true, data: sums",
+      );
+    expect(await errorsOf(source)).toEqual([]);
+    const text = (await unfold(source, "stats", "Figures")).replace(/\s+/g, " ");
+    for (const stat of [
+      'Stat { "Task", IdLink { sums.task, of: Task } }',
+      'Stat { "Total hours", sums.hoursSum }',
+      'Stat { "Mean", sums.mean != null ? string(sums.mean) : "—" }',
+      'Stat { "Pay", sums.pay != null ? string(sums.pay) : "—" }',
+      'Stat { "Open", sums.open ? "Yes" : "No" }',
+      'Stat { "Shut", sums.shut != null ? sums.shut ? "Yes" : "No" : "—" }',
+      'Stat { "At", DateDisplay { sums.at } }',
+      'Stat { "Stage", sums.stage != null ? EnumBadge { sums.stage } : Text { "—" } }',
+      'Stat { "Paid", Money { sums.paid } }',
+    ])
+      expect(text).toContain(stat);
+    expect(await web(text)).toEqual(await web(source));
+  }, 60_000);
+
+  it.each<[string, string, string]>([
+    ["an unknown projection", "stats(of: TaskSums, from: sums)", "loom.page-macro-of-unknown"],
+    ["an aggregate", "stats(of: Task, from: sums)", "loom.page-macro-of-unknown"],
+    ["a missing `of:`", "stats(from: sums)", "loom.page-macro-argument"],
+    ["a missing `from:`", "stats(of: TaskTotals)", "loom.page-macro-argument"],
+    [
+      "an unknown figure",
+      "stats(of: TaskTotals, from: sums, except: [costs])",
+      "loom.page-macro-except",
+    ],
+    [
+      "a place in a `Stack`",
+      "Stack { stats(of: TaskTotals, from: sums) }",
+      "loom.page-macro-place",
+    ],
+  ])("refuses %s, once", async (_what, entries, code) => {
+    expect(await errorsOf(totals(board(entries)))).toEqual([expect.stringContaining(`${code}: `)]);
   });
 });
 

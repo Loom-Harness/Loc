@@ -274,7 +274,8 @@ projection OrderTotals {
 ```
 
 A `ui` whose `home` covers the same context then grows its `Home`
-page a row of `Stat` tiles bound to that projection — a money tile through
+page a row of `Stat` tiles bound to that projection, written by
+[`stats(of: OrderTotals, from: t)`](language-reference/22-macros.md#stats--inside-a-group) — a money tile through
 `Money`, since a `money` is a decimal.js `Decimal` client-side.  A built-in
 `Money` field gets no sum of its own, because its rows may hold different
 currencies; a hand-written `<Agg>Totals` projection's money fields are tiles too.

@@ -2121,7 +2121,7 @@ function factsOf(host: AstNode, inv: Inventory): MacroFacts {
     apis: [...inv.Api.values()].flat().filter(isApi),
     servedLive: (context: string) => servedLive(inv, context),
     sharedName: (name: string) =>
-      (inv.Aggregate.get(name) ?? []).length + (inv.Workflow.get(name) ?? []).length > 1,
+      [inv.Aggregate, inv.Workflow, inv.Projection].flatMap((d) => d.get(name) ?? []).length > 1,
   });
 }
 

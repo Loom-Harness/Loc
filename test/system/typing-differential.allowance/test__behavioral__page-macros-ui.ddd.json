@@ -1,3 +1,3 @@
 {
-  "test/behavioral/page-macros-ui.ddd :: ir-differs": {"n": 5, "why": "`null` literals (the pass types them never?) in the guards of a part that may be absent, one per line and one for its card: the IR, which has no type for \"no value\", carries its string placeholder"}
+  "test/behavioral/page-macros-ui.ddd :: ir-differs": {"n": 8, "why": "`null` literals (the pass types them never?) in the guards of a part that may be absent, one per line and one for its card, and of the three figures that may be absent: the IR, which has no type for \"no value\", carries its string placeholder"}
 }

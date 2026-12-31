@@ -28,6 +28,8 @@ import type {
   EntityPart,
   Expression,
   Operation,
+  PrimitiveConversion,
+  Projection,
   Property,
   TypeAtom,
   TypeRef,
@@ -39,8 +41,10 @@ import {
   isDestroy,
   isEntityPart,
   isEnumDecl,
+  isNameRef,
   isOperation,
   isPayloadDecl,
+  isPostfixChain,
   isValueObject,
   isWorkflow,
 } from "../../../language/generated/ast.js";
@@ -534,17 +538,7 @@ export function scaffoldHome(
    *  whose context carries a dashboard projection (`_dashboard-shared.ts`).
    *  Empty ⇒ the welcome page is byte-identical to before, so a system that
    *  never opted into `dashboard` is unchanged. */
-  kpis: readonly {
-    aggregate: string;
-    /** The api operation reading the projection (`SalesApi.getOrderTotals()`). */
-    route: { api: string; operationId: string };
-    projection: string;
-    fields: string[];
-    /** Which of `fields` hold money, so their tiles render through `Money`.
-     *  Declared here rather than left to structural typing: the behaviour
-     *  depends on it, and an undeclared field would drop silently. */
-    moneyFields?: readonly string[];
-  }[] = [],
+  kpis: readonly KpiRow[] = [],
   /** The sidebar's own entries, so the landing page is a LAUNCHER for the
    *  links the shell actually renders (finding C4).  Before this, Home
    *  described the model in metamodel vocabulary — "2 aggregates", "Manage
@@ -610,57 +604,141 @@ export function scaffoldHome(
   return callExpr("Stack", children);
 }
 
+/** The figures of one aggregate on the landing page. */
+export interface KpiRow {
+  readonly aggregate: string;
+  /** The api operation reading the projection (`SalesApi.getOrderTotals()`). */
+  readonly route: { readonly api: string; readonly operationId: string };
+  /** How the page names the projection (`Sales.OrderTotals` where two contexts have one). */
+  readonly of: string;
+  readonly fields: readonly string[];
+}
+
 /** One aggregate's KPI row: a `QueryView` over its dashboard projection whose
- *  `data:` lambda renders a `Stat` per field.
+ *  `data:` lambda holds `stats(of: …)`, a `Stat` per figure.
  *
  *  The read is single-record by construction (a singleton projection returns
  *  one object), which `QueryView` derives from the query itself — the body
- *  never spells `single:`.  A `money` field goes through `Money`, because a
- *  money value deserialises client-side to a decimal.js `Decimal` and a bare
- *  React child would be a type error; the walker can't know the field's type
- *  from the projection row, so the SUFFIX is the signal: `dashboard`
- *  names every summed money column `<field>Sum`, and the source field's type
- *  decides. */
-function kpiRow(k: {
-  aggregate: string;
-  route: { api: string; operationId: string };
-  projection: string;
-  fields: string[];
-  moneyFields?: readonly string[];
-}): Expression {
-  const money = new Set(k.moneyFields ?? []);
+ *  never spells `single:`. */
+function kpiRow(k: KpiRow): Expression {
   const row = "t";
-  const source = memberAccess(nameRefExpr(k.route.api), k.route.operationId, {
-    call: true,
-    args: [],
-  });
-  const tiles: Array<{ name?: string; value: Expression }> = k.fields.map((f) => {
-    const read = memberAccess(nameRefExpr(row), f);
-    return {
-      value: callExpr("Stat", [
-        { value: f === ROW_COUNT ? otherNameOf(k.aggregate) : stringLit(kpiLabel(f)) },
-        { value: money.has(f) ? callExpr("Money", [{ value: read }]) : read },
-      ]),
-    };
-  });
-  tiles.push({ name: "testid", value: stringLit(`${snake(k.aggregate)}-totals`) });
   return callExpr("QueryView", [
-    { name: "of", value: source },
+    {
+      name: "of",
+      value: memberAccess(nameRefExpr(k.route.api), k.route.operationId, { call: true, args: [] }),
+    },
     // One skeleton per tile, so the row reserves its space instead of popping
     // in — the tiles sit above the fold on the landing page.
     {
       name: "loading",
       value: callExpr("Skeleton", [{ name: "count", value: intLit(k.fields.length) }]),
     },
-    { name: "data", value: lambda(row, callExpr("Group", tiles)) },
+    {
+      name: "data",
+      value: lambda(
+        row,
+        callExpr("Group", [
+          {
+            value: callExpr("stats", [
+              { name: "of", value: nameRefExpr(k.of) },
+              { name: "from", value: nameRefExpr(row) },
+            ]),
+          },
+          { name: "testid", value: stringLit(`${snake(k.aggregate)}-totals`) },
+        ]),
+      ),
+    },
   ]);
 }
 
-/** Human label for a summed KPI tile: a `<field>Sum` reads "Total <field>" (the
- *  `rowCount` tile is the aggregate's `plural(…)` name instead). */
-function kpiLabel(field: string): string {
-  const base = field.endsWith("Sum") ? field.slice(0, -3) : field;
-  const label = humanize(base).toLowerCase();
+/** What `stats(of: …, from: …)` writes: a `Stat` per single value of the projection's
+ *  row, "—" where the value or the whole row may be `absent` and is.  The row count is
+ *  headed by the plural of the aggregate it counts.  A value shows as it does in a
+ *  column; a number or a text is the tile's own text. */
+export function statEntries(
+  of: Projection,
+  /** The aggregate whose rows it counts, by name. */
+  counted: string | undefined,
+  record: () => Expression,
+  absent: boolean,
+): readonly MacroEntry[] {
+  return apiVisible(propertiesOf(of.members)).flatMap((p) => {
+    const kind = columnKindForType(p.type);
+    if (!kind) return [];
+    const name = String(p.name);
+    const read = (): Expression => memberAccess(record(), name);
+    // The server answers a masked value as an absent one.
+    const optional = !!p.type.optional || p.maskUnless !== undefined;
+    const value = figure(read, kind, optional, absent ? record : undefined);
+    return {
+      field: name,
+      value: callExpr("Stat", [
+        {
+          value:
+            name === ROW_COUNT && counted
+              ? otherNameOf(counted)
+              : stringLit(kpiLabel(name, isTotal(of, name))),
+        },
+        { value },
+      ]),
+    };
+  });
+}
+
+/** The value of a tile, "—" where it, or the `record` it is read from, may be absent and
+ *  is.  A number, a text and Yes / No are the tile's own text, in its own size; the rest
+ *  are the elements a column shows. */
+function figure(
+  read: () => Expression,
+  kind: ColumnKind,
+  optional: boolean,
+  record: (() => Expression) | undefined,
+): Expression {
+  const there = (of: () => Expression, shown: Expression, dash: Expression): Expression =>
+    ternaryExpr(binaryExpr(of(), "!=", nullLit()), shown, dash);
+  if (kind.tag === "numeric" || kind.tag === "text" || kind.tag === "bool") {
+    const dash = () => stringLit("—");
+    const text =
+      kind.tag === "bool"
+        ? ternaryExpr(read(), stringLit("Yes"), stringLit("No"))
+        : kind.tag === "numeric" && (optional || record)
+          ? textOf(read())
+          : read();
+    const shown = optional ? there(read, text, dash()) : text;
+    return record ? there(record, shown, dash()) : shown;
+  }
+  // `Money` and `FileLink` show "—" themselves.
+  const dashes = kind.tag === "money" || kind.tag === "moneyValue" || kind.tag === "file";
+  return present(
+    record ?? read,
+    !!record,
+    present(read, optional && !dashes, typedCell(read, kind)),
+  );
+}
+
+/** `string(value)`. */
+const textOf = (value: Expression): Expression => {
+  const node = { $type: "PrimitiveConversion", target: "string", value } as PrimitiveConversion;
+  _setContainer(value, node, "value");
+  return node;
+};
+
+/** Whether the projection adds the figure `name` up: it selects a `sum` or a `count`, or
+ *  is named after the sum it folds. */
+function isTotal(of: Projection, name: string): boolean {
+  const selected = of.selects.find((s) => s.field === name)?.expr;
+  const head = selected && isPostfixChain(selected) ? selected.head : undefined;
+  return head && isNameRef(head)
+    ? head.name === "sum" || head.name === "count"
+    : /.Sum$/.test(name);
+}
+
+/** The heading of a figure: a `total` reads "Total <field>", without the `Sum` of its
+ *  name, any other its own name (the `rowCount` tile is the aggregate's `plural(…)`
+ *  name instead). */
+function kpiLabel(field: string, total: boolean): string {
+  if (!total) return upperFirst(humanize(field).toLowerCase());
+  const label = humanize(field.replace(/(?<=.)Sum$/, "")).toLowerCase();
   // A field already named `total` would read "Total total".
   return label.startsWith("total") ? upperFirst(label) : `Total ${label}`;
 }
@@ -2056,7 +2134,7 @@ export function cardEntries(
 /** What `of` has under `name`: nothing, a member no response carries, or one a page
  *  may show. */
 export function shownStateOf(
-  of: Aggregate | EntityPart | Workflow,
+  of: Aggregate | EntityPart | Workflow | Projection,
   name: string,
 ): "unknown" | "hidden" | "visible" {
   const props = isAggregate(of) ? declaredProperties(of) : propertiesOf(of.members);
