@@ -337,7 +337,12 @@ async function boot(c) {
     // Re-platform the fixture, then generate from the REWRITTEN source (written
     // into workDir, so a failing run leaves the exact input on disk).
     const raw = readFileSync(join(REPO, c.ddd), "utf8");
-    const source = c.swap ? raw.replaceAll("platform: node", `platform: ${platformSource(cfg.clause)}`) : raw;
+    // The frozen backends refuse an `internal` operation; here it is a public one.
+    const source = c.swap
+      ? raw
+          .replaceAll("platform: node", `platform: ${platformSource(cfg.clause)}`)
+          .replaceAll("internal operation", "operation")
+      : raw;
     const srcPath = join(workDir, "system.ddd");
     writeFileSync(srcPath, source);
     copyLocales(localesBeside(join(REPO, c.ddd)), workDir);

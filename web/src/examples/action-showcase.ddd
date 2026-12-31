@@ -15,7 +15,7 @@ system ActionShowcase {
     context Sales has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customerId: string
-        status: string
+        protected status: string = "new"   // only an operation changes it
         operation confirm() { }
         operation cancel() { }
         // A this-relative param default: the op form seeds `memo` from the
