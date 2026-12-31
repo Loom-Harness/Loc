@@ -91,6 +91,9 @@ export type NamedDeclKind =
   | "BoundedContext"
   | "Workflow"
   | "Projection"
+  /** An aggregate Loom declares in the context (`AuditEntry`), which `"Aggregate"` alone
+   *  leaves out. */
+  | "BuiltinAggregate"
   | "ValueObject"
   | "EnumDecl"
   | "Criterion"

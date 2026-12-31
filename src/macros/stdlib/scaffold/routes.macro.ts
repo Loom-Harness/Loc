@@ -1,8 +1,10 @@
+import { diagMessage } from "../../../diagnostics/messages.js";
 import {
   type Api,
   type ApiStatus,
   type BoundedContext,
   isAggregate,
+  isPayloadDecl,
   type Route,
   type Subdomain,
 } from "../../../language/generated/ast.js";
@@ -50,7 +52,7 @@ import {
   workflowStartRoutePath,
   workflowStartTargets,
 } from "./_handlers-shared.js";
-import { operationBaseName } from "./_operation-names.js";
+import { handlersCalls, operationBaseName, writesHandlers } from "./_operation-names.js";
 
 /** The record a route the author wrote sends. */
 const routedName = (r: Route): string | undefined => r.sends?.record;
@@ -132,6 +134,16 @@ export default defineMacro({
         if (message !== undefined) error?.("loom.route-handler-mismatch", message);
         return message !== undefined;
       };
+      // A header that names its handlers one by one may leave out a declaration whose
+      // requests are routed here: the error names it, once.
+      const named = handlersCalls(ctx);
+      const leftOut = new Map<string, string[]>();
+      const sends = (owner: string, record: string): string => {
+        const held = (ctx.members ?? []).some((m) => isPayloadDecl(m) && m.name === record);
+        if (named.length > 0 && !writesHandlers(ctx, owner) && !held)
+          leftOut.set(owner, [...(leftOut.get(owner) ?? []), record]);
+        return record;
+      };
       // The registry search, before the registry's `/{id}` read so `search` is
       // never taken for an id.  The tenancy block writes its handler.
       const search = registrySearchOf(ctx, facts?.registries);
@@ -147,7 +159,14 @@ export default defineMacro({
         if (action && !isServedOperation(action)) continue;
         if (authored.has(routeSlotOf(targetMethod(t), targetPath(t)))) continue;
         if (refused(targetRecordName(t))) continue;
-        out.push(sendRoute(targetMethod(t), targetPath(t), ctx.name, targetRecordName(t)));
+        out.push(
+          sendRoute(
+            targetMethod(t),
+            targetPath(t),
+            ctx.name,
+            sends(t.agg.name, targetRecordName(t)),
+          ),
+        );
         // A create answers `201 { id }`; the status is declared on the api, not
         // read off the handler body.
         if (t.kind === "create") out.push(httpStatus(targetRecordName(t), 201));
@@ -164,7 +183,7 @@ export default defineMacro({
             "GET",
             canRoutePath(agg.name, op.name),
             ctx.name,
-            canRecordName(operationBaseName(op.name, agg)),
+            sends(agg.name, canRecordName(operationBaseName(op.name, agg))),
           ),
         );
       }
@@ -179,50 +198,67 @@ export default defineMacro({
       // The history reads and a folded projection's reads, at the paths the
       // derived surface serves them on.  Each is sent
       // the record its handler takes.
-      const reads: { path: string; handler: string }[] = [
+      const reads: { owner: string; path: string; handler: string }[] = [
         ...[...listReadTargets(ctx), ...unpagedListTargets(ctx)].map(({ agg }) => ({
+          owner: agg.name,
           path: listRoutePath(agg, ctx),
           handler: listHandlerName(agg, ctx),
         })),
         ...historyReadTargets(ctx).map(({ agg }) => ({
+          owner: agg.name,
           path: historyRoutePath(agg.name),
           handler: historyHandlerName(agg.name),
         })),
         ...eventStreamReadTargets(ctx).map(({ agg }) => ({
+          owner: agg.name,
           path: eventStreamRoutePath(agg.name),
           handler: eventStreamHandlerName(agg.name),
         })),
         ...projectionReadTargets(ctx).flatMap(({ projection: p }) => [
           {
+            owner: p.name,
             path: projectionRoutePath(p.name),
             handler: projectionListHandlerName(p.name),
           },
           {
+            owner: p.name,
             path: `${projectionRoutePath(p.name)}/{${PROJECTION_KEY_PARAM}}`,
             handler: projectionGetHandlerName(p.name),
           },
         ]),
         ...queryProjectionReadTargets(ctx).map(({ projection: p, handler }) => ({
+          owner: p.name,
           path: projectionRoutePath(p.name),
           handler,
         })),
         ...instanceReadTargets(ctx).flatMap(({ workflow: w }) => [
           {
+            owner: w.name,
             path: instanceRoutePath(w.name),
             handler: instanceListHandlerName(w.name),
           },
           {
+            owner: w.name,
             path: `${instanceRoutePath(w.name)}/{${ID_PARAM}}`,
             handler: instanceGetHandlerName(w.name),
           },
         ]),
       ];
-      for (const { path, handler } of reads) {
+      for (const { owner, path, handler } of reads) {
         if (taken.has(handler) || taken.has(queryRecordName(handler))) continue;
         if (authored.has(routeSlotOf("GET", path))) continue;
         if (refused(queryRecordName(handler))) continue;
-        out.push(sendRoute("GET", path, ctx.name, queryRecordName(handler)));
+        out.push(sendRoute("GET", path, ctx.name, sends(owner, queryRecordName(handler))));
       }
+      for (const [name, records] of leftOut)
+        error?.(
+          "loom.route-send-record",
+          diagMessage("loom.route-send-record#by-name", {
+            context: ctx.name,
+            name,
+            records: records.map((record) => `'${record}'`).join(", "),
+          }),
+        );
       // The tenancy's membership feed, tenant-less: the tenant switcher's "your
       // tenants" source.  The membership macro emits its handler.
       const holdsMembership = (ctx.members ?? []).some(

@@ -21,6 +21,7 @@ import {
   isOperation,
   isPayloadDecl,
   isRoute,
+  type MacroCall,
   type Model,
 } from "../../../language/generated/ast.js";
 import { originOf } from "../../../language/macro-origin.js";
@@ -88,10 +89,21 @@ function isFree(name: string, opName: string, agg: Aggregate): boolean {
 export function handlersCalls(ctx: BoundedContext): (string | undefined)[] {
   return headerCalls(ctx.header)
     .filter((c) => c.name === "handlers")
-    .map((c) => {
-      const of = c.args.find((a) => a.name === "of")?.value;
-      return of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
-    });
+    .map(handledName);
+}
+
+/** The declaration a `handlers(of: …)` call names. */
+function handledName(call: MacroCall): string | undefined {
+  const of = call.args.find((a) => a.name === "of")?.value;
+  return of && isMacroArgRef(of) ? of.ref.split(".").pop() : undefined;
+}
+
+/** Whether a `handlers(of: <name>)` of `ctx` has written what it writes. */
+export function hasWrittenHandlers(ctx: BoundedContext, name: string): boolean {
+  return ctx.members.some((m) => {
+    const origin = originOf(m);
+    return origin?.macroName === "handlers" && handledName(origin.callNode as MacroCall) === name;
+  });
 }
 
 /** Whether `ctx` says `has handlers` for its aggregate, workflow or projection `name`:

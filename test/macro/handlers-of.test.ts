@@ -116,6 +116,26 @@ describe("a declaration the header does not name", () => {
   });
 });
 
+describe("what `has routes` routes for a declaration the header leaves out", () => {
+  it.each(["Ship", "TaskTotals", "AuditEntry", "Memo"])("%s is named, once", async (name) => {
+    const source = shop(`dashboard, ${calls(ALL.filter((n) => n !== name))}`);
+    const errors = (await errorsOf(source)).filter((e) => e.startsWith("loom.route-send-record"));
+    expect(errors).toEqual([expect.stringContaining(`Add \`handlers(of: ${name})\` to it`)]);
+    expect(await errorsOf(shop(`dashboard, ${calls(ALL)}`))).toEqual([]);
+  });
+});
+
+describe("a built-in aggregate", () => {
+  it.each([
+    'getHandler(of: AuditEntry, key: "targetId")',
+    "disclosuresHandler(of: AuditEntry)",
+  ])("is no argument of `%s`", async (call) => {
+    const errors = await errorsOf(shop(`dashboard, handlers, ${call}`));
+    expect(errors).toEqual([expect.stringContaining("loom.macro-arg-unresolved-ref: ")]);
+    expect(errors[0]).toContain("'AuditEntry'");
+  });
+});
+
 describe("`handlers(of:)` is refused, once", () => {
   const OTHER = "context Notes has handlers { aggregate Bill has crud { sum: int } }";
   it.each([
@@ -139,7 +159,7 @@ describe("`handlers(of:)` is refused, once", () => {
     const errors = (await errorsOf(shop(header, "", OTHER))).filter((e) =>
       e.startsWith("loom.scaffold-handlers-of"),
     );
-    expect(new Set(errors)).toEqual(new Set([expect.stringContaining(message)]));
+    expect(errors).toEqual([expect.stringContaining(message)]);
   });
 
   it("a name the author holds is refused by the call that would write it", async () => {

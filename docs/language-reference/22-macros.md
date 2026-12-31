@@ -382,7 +382,7 @@ commandHandler RenameProduct(cmd: RenameProduct) {
 context Ordering has handlers(of: Order), handlers(of: Memo), handlers(of: Ship), handlers(of: OrderTotals) { … }
 ```
 
-A header that names its declarations gives a new one nothing until it names it too (`loom.hosted-context-without-records` says which aggregate is left out). `handlers` beside `handlers(of: …)`, the same declaration twice, one of another context, and one with nothing to write are refused (`loom.scaffold-handlers-of`).
+A header that names its declarations gives a new one nothing until it names it too. A hosted context is told which aggregate is left out (`loom.hosted-context-without-records`), and `has routes(of: …)` which aggregate, workflow or projection it routes for nothing (`loom.route-send-record`). `handlers` beside `handlers(of: …)`, the same declaration twice, one of another context, and one with nothing to write are refused (`loom.scaffold-handlers-of`).
 
 Every handler takes one record. A record that addresses one existing aggregate (an operation, `destroy`, the get-by-id read, a permission query) carries its `id`, which the route's `{id}` binds; a create record carries the create inputs. The record has the name of its handler, starting with a capital: `CanCloseTicket` for `canCloseTicket`.
 

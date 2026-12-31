@@ -69,7 +69,7 @@ import {
   targetRecordName,
   unpagedListTargets,
 } from "./_handlers-shared.js";
-import { handlersCalls, operationBaseName } from "./_operation-names.js";
+import { handlersCalls, hasWrittenHandlers, operationBaseName } from "./_operation-names.js";
 
 /** Emit an application-layer `commandHandler` / `queryHandler` for every
  * eligible source of every aggregate in the host context
@@ -135,7 +135,11 @@ export default defineMacro({
     "get-by-id read of every aggregate in the context (load/construct via the " +
     "aggregate's repository or factory, then the op-call / find / return).",
   params: {
-    of: { kind: "ref", of: ["Aggregate", "Workflow", "Projection"], optional: true },
+    of: {
+      kind: "ref",
+      of: ["Aggregate", "BuiltinAggregate", "Workflow", "Projection"],
+      optional: true,
+    },
   },
   levels: ({ target, args }) =>
     args.of === undefined
@@ -448,7 +452,7 @@ function mayWrite(
     ? diagMessage("loom.scaffold-handlers-of", { name, context })
     : said.includes(undefined)
       ? diagMessage("loom.scaffold-handlers-of#beside-all", { name, context })
-      : said.filter((s) => s === name).length > 1
+      : hasWrittenHandlers(ctx, name)
         ? diagMessage("loom.scaffold-handlers-of#twice", { name, context })
         : !handledDeclarations(ctx).includes(of)
           ? diagMessage("loom.scaffold-handlers-of#nothing", { name, context })

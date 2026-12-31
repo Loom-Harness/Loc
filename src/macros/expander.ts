@@ -2155,19 +2155,20 @@ function resolveRef(
   const [name, qualifier] = written.split(".").reverse();
   const homeOf = (n: AstNode) => AstUtils.getContainerOfType(n, isBoundedContext)?.name;
   const byKind = (typeof kinds === "string" ? [kinds] : kinds).map((kind) =>
-    (inv[kind].get(name!) ?? []).filter((n) => qualifier === undefined || homeOf(n) === qualifier),
+    (kind === "BuiltinAggregate" ? [] : (inv[kind].get(name!) ?? [])).filter(
+      (n) => qualifier === undefined || homeOf(n) === qualifier,
+    ),
   );
   const own = byKind.flat().find((n) => context !== undefined && homeOf(n) === context);
   if (own) return [own];
   // One the context has from elsewhere: a macro wrote it, or it is built in
-  // (`AuditEntry`).
+  // (`AuditEntry`), which only a macro that serves built-ins takes.
+  const wanted: readonly string[] = [kinds].flat();
   const holders = (context !== undefined && inv.BoundedContext.get(context)) || [];
   const held = holders
     .filter(isBoundedContext)
-    .flatMap((c) => contextMembers(c))
-    .find(
-      (m) => written === (m as { name?: string }).name && [kinds].flat().some((k) => k === m.$type),
-    );
+    .flatMap((c) => (wanted.includes("BuiltinAggregate") ? contextMembers(c) : c.members))
+    .find((m) => written === (m as { name?: string }).name && wanted.includes(m.$type));
   if (held) return [held];
   const found = byKind.find((nodes) => nodes.length > 0) ?? [];
   const homes = new Set(found.map(homeOf));
@@ -2177,7 +2178,10 @@ function resolveRef(
 /** A ref argument's kind(s) as the diagnostic names them (`Criterion or
  *  Retrieval`). */
 function describeRefKinds(kinds: RefKinds): string {
-  return typeof kinds === "string" ? kinds : kinds.join(" or ");
+  return [kinds]
+    .flat()
+    .filter((kind) => kind !== "BuiltinAggregate")
+    .join(" or ");
 }
 
 function listMacroNames(): string {
