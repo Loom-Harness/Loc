@@ -1639,8 +1639,9 @@ export function generateTypeScriptForContexts(
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
   const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
-   *  request with a key run on a `work`. */
+   *  request with a key run on a `work`; a signed-in request's caller travels on one. */
   const usesWork =
+    authRequired ||
     contexts.some(
       (c) =>
         c.aggregates.length +
