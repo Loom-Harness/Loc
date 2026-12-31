@@ -167,6 +167,45 @@ export async function formWriteProbe(browser, origin) {
   expect("the trays left", (await read("/trays")).items, []);
   expect("the toasts of a form with a `then:`", await toasts(), []);
 
+  // A create that answers `T or E`: the refusal stands at the form, which keeps
+  // what was typed, and the accepted one opens the new record.
+  await page.goto(`${origin}/tickets/new`);
+  await at("tickets-new-input-label").fill("bad");
+  await at("tickets-new-input-note").fill("by hand");
+  expect("the refused create sent", (await submit("tickets-new")).body, {
+    label: "bad",
+    note: "by hand",
+    seats: 7,
+  });
+  await at("tickets-new-error")
+    .getByText("Unknown Code")
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the refusal is not shown at the form"));
+  expect("the note after the refusal", await at("tickets-new-input-note").inputValue(), "by hand");
+  expect("the tickets after the refusal", (await read("/tickets")).items, []);
+  // An `errors` of the refusal's own is no list of refused fields, and a refusal of
+  // any status is an answer: what is corrected goes out.
+  for (const [label, text, status] of [
+    ["many", "Many Faults", 422],
+    ["seat", "No Seat", 401],
+  ]) {
+    await at("tickets-new-input-label").fill(label);
+    const refused = await submit("tickets-new");
+    expect(`the ${label} refusal`, [refused.body.label, refused.status], [label, status]);
+    await at("tickets-new-error")
+      .getByText(text)
+      .waitFor({ timeout: 10_000 })
+      .catch(() => why.push(`the refusal '${text}' is not shown at the form`));
+  }
+  expect("the seats offered", await at("tickets-new-input-seats").inputValue(), "7");
+  await at("tickets-new-input-label").fill("good");
+  await submit("tickets-new");
+  const [ticket] = (await read("/tickets")).items;
+  expect("the stored seats", ticket?.seats, 7);
+  await page
+    .waitForURL(`${origin}/tickets/${ticket.id}`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the new ticket is ${page.url()}`));
+
   // The scaffolded pages over handlers the author wrote out, of which some do
   // more than one thing.
   const crate = await created("crates", "c1");
@@ -233,6 +272,64 @@ export async function formWriteProbe(browser, origin) {
     body: { contact: { city: "Bern", phone: "2" } },
     status: 204,
   });
+
+  // An untouched optional input sends nothing, in the dialog, in an optional
+  // group and in a list's row; a required choice nobody made is asked for.
+  const sheet = (await post("/sheets", { label: "s1" })).id;
+  const mark = "sheets-op-mark";
+  await page.goto(`${origin}/sheets/${sheet}`);
+  await at(mark).click();
+  await at(`${mark}-form`).waitFor({ timeout: 10_000 });
+  await at(`${mark}-input-cell-present`).check();
+  await at(`${mark}-form`).getByRole("button", { name: "Add Cell" }).click();
+  await at(`${mark}-form`).getByRole("button", { name: "Add Slip" }).click();
+  posts = 0;
+  await at(`${mark}-submit`).click();
+  const asks = at(`${mark}-form`).getByText("Required", { exact: true });
+  await asks
+    .nth(2)
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the three choices nobody made are not asked for"));
+  expect("the choices asked for", await asks.count(), 3);
+  expect("the marks sent without them", posts, 0);
+  for (const need of ["need", "cell-need", "cells-0-need"]) {
+    await at(`${mark}-input-${need}`).click();
+    await page.getByRole("option", { name: "Rejected" }).click();
+  }
+  const cell = { grade: null, count: null, hold: null, need: "Rejected" };
+  expect("the untouched mark form sent", await submit(mark), {
+    path: `/api/sheets/${sheet}/mark`,
+    body: {
+      grade: null,
+      hold: null,
+      count: null,
+      due: null,
+      note: null,
+      cell,
+      cells: [cell],
+      slips: [{ count: 4, due: true }],
+      need: "Rejected",
+    },
+    status: 204,
+  });
+  await closed(mark);
+  // An optional flag shows which of its three states it has.
+  await at(mark).click();
+  await at(`${mark}-form`).waitFor({ timeout: 10_000 });
+  const hold = at(`${mark}-input-hold`);
+  const chosen = [];
+  for (const answer of ["true", "false", "none"]) {
+    chosen.push(await hold.innerText());
+    await hold.click();
+    await at(`${mark}-input-hold-option-${answer}`).click();
+  }
+  expect("the flag shows", [...chosen, await hold.innerText()], ["—", "Yes", "No", "—"]);
+  await hold.click();
+  await at(`${mark}-input-hold-option-false`).click();
+  await at(`${mark}-input-need`).click();
+  await page.getByRole("option", { name: "Open" }).click();
+  expect("the flag sent", (await submit(mark)).body.hold, false);
+  await closed(mark);
 
   // The update of a record with members no read answers sends none of them, so
   // they stay; an optional one can be emptied on purpose.

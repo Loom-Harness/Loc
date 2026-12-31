@@ -25,6 +25,16 @@ system Desk {
         }
         function short(): string = label
       }
+      criterion Labelled(text: string) of Slip = label == text
+      // Reads the store: a test awaits it, with the repository it reads.
+      domainService Drawer {
+        operation holding(label: string): int { let found = Slip.all(Labelled(label))  return found.count }
+        operation only(label: string): int {
+          let found = Slip.all(Labelled(label))
+          precondition found.count == 1
+          return found.count
+        }
+      }
       test "the chief pays a slip, and the row holds it" as { id: "ada", role: "chief" } {
         let s = Slip.create(label: "tea", sum: 10.00)
         s.pay(4.00)
@@ -94,6 +104,21 @@ system Desk {
         let left = s.spend(5.00)
         let found = Slip.get(s.id)
         expect(found.sum).toBe(1.00)
+      }
+      test "a service that reads is asked" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "tea", sum: 10.00)
+        expect(Drawer.holding(s.label)).toBe(1)
+        let none = Drawer.holding("cake")
+        expect(none).toBe(0)
+        expect(Drawer.only("tea") + none).toBe(1)
+        expect(Drawer.only("cake")).toThrow()
+      }
+      test "a call inside a refused one is made first" as { id: "ada", role: "chief" } {
+        let s = Slip.create(label: "held", sum: 10.00)
+        let t = Slip.create(label: "tea", sum: 10.00)
+        expect(s.pay(t.pay(1.00))).toThrow()
+        let found = Slip.get(t.id)
+        expect(found.sum).toBe(9.00)
       }
       test "a create inside an expectation is stored" as { id: "ada", role: "chief" } {
         expect(Slip.create(label: "tea", sum: 1.00).label).toBe("tea")

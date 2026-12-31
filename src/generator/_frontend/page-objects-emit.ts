@@ -14,6 +14,7 @@
 // objects key on testids, not on the rendering framework, so this module
 // stays framework-neutral and every frontend shares it.
 
+import { createdIdOf } from "../../ir/plan/created-id.js";
 import type { ComponentIR, PageApiOpIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../ir/util/api-forms.js";
 import { classifyPage, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
@@ -97,7 +98,7 @@ function withAuthoredCreate(
   });
   const sent = form?.sent;
   const home = ctx.walkerModel.homes.find((h) => h.name === sent?.context);
-  if (!form || !home || !sent?.form?.record || !sent.idObject) return agg;
+  if (!form || !home || !sent?.form?.record || !createdIdOf(sent, agg.name)) return agg;
   return {
     ...agg,
     restCreate: true,
@@ -153,7 +154,7 @@ export function emitPageObjectsForUi(
         if (!wf) break;
         out.set(
           spellPath(`e2e/pages/workflows/${snake(wf.name)}.ts`),
-          buildWorkflowPageObject(wf, undefined, selectStyle),
+          buildWorkflowPageObject(wf, undefined, selectStyle, options.fillsOptional),
         );
         break;
       }

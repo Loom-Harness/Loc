@@ -21,8 +21,8 @@ import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
   initialValueTs,
+  memberSeedTs,
   type PickerTarget,
-  UNCHOSEN,
   unwrapOpt,
 } from "../_frontend/form-helpers.js";
 import {
@@ -207,7 +207,11 @@ export const JSX_FORM_FIELD_ARMS: FormFieldArms<FormFieldVM, JsxArmCtx> = {
   int: (_f, c) => ({ ...base(c), template: "field-input-int" }),
   decimal: (_f, c) => ({ ...base(c), template: "field-input-decimal" }),
   money: (_f, c) => ({ ...base(c), template: "field-input-money" }),
-  bool: (_f, c) => ({ ...base(c), template: "field-input-bool" }),
+  // A switch has no third state to say "not given" with.
+  bool: (f, c) =>
+    c.live && f.optional
+      ? { ...base(c), template: "field-input-bool-select" }
+      : { ...base(c), template: "field-input-bool" },
   // A calendar `date` gets a DATE picker (`<input type="date">`), whose value
   // is already the wire's `YYYY-MM-DD` — no zone conversion on either side.
   date: (_f, c) => ({ ...base(c), template: "field-input-date" }),
@@ -305,8 +309,12 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
     const withRowError = { ...vm, rowErrorExpr: rowErrorAccess(c.path, vf.name) };
     return NUMERIC.has(vm.template) ? { ...withRowError, valueAsNumber: true } : withRowError;
   });
-  // A fresh-row default for `append(...)` — zero value per sub-field kind.
-  const defaultRowJson = defaultObjectValue(rowFields, c.live);
+  // A fresh row starts as a fresh group does.
+  const { payloadFields } = c.model.formSpecEnv(c.ctx);
+  const cells = f.children!.map(
+    (vf) => `${vf.name}: ${memberSeedTs(vf, c.ctx, payloadFields, true)}`,
+  );
+  const defaultRowJson = c.live ? `{ ${cells.join(", ")} }` : defaultObjectValue(rowFields);
   return {
     ...base(c),
     template: "field-input-array",
@@ -317,29 +325,27 @@ function objectArrayVM(f: FormFieldSpec, c: JsxArmCtx): FormFieldVM {
   };
 }
 
-/** The object literal a freshly-appended row (or a group inside it) starts
- *  from, keyed by each sub-field's own name. */
-function defaultObjectValue(fields: readonly FormFieldVM[], live: boolean): string {
-  const entries = fields.map((f) => `${f.path.split(".").pop()}: ${defaultRowValue(f, live)}`);
+/** The object literal a frozen frontend's freshly-appended row (or a group
+ *  inside it) starts from, keyed by each sub-field's own name. */
+function defaultObjectValue(fields: readonly FormFieldVM[]): string {
+  const entries = fields.map((f) => `${f.path.split(".").pop()}: ${defaultRowValue(f)}`);
   return `{ ${entries.join(", ")} }`;
 }
 
 /** The value a freshly-appended dynamic row seeds one sub-field with.  A
  *  number or money cell holds the typed text, so it starts on its zero as text
  *  (`"0"`), parsed on submit by the form text rule like any other. */
-function defaultRowValue(f: FormFieldVM, live: boolean): string {
+function defaultRowValue(f: FormFieldVM): string {
   // A value object is a nested object; an optional one is absent until its
   // presence box is ticked.
   if (f.template === "field-input-valueobject") {
-    return f.optionalGroup ? "null" : defaultObjectValue(f.children ?? [], live);
+    return f.optionalGroup ? "null" : defaultObjectValue(f.children ?? []);
   }
   if (f.template === "field-input-array") return "[]";
   if (f.template === "field-input-money") return '"0"';
   if (f.template === "field-input-bool") return "false";
-  if (f.template === "field-input-json" && f.clearable) return "null";
   // An enum row starts on its first value, the option its select shows.
   if (f.template === "field-input-enum-select" && f.enumValuesJson) {
-    if (live) return UNCHOSEN;
     const first = (JSON.parse(f.enumValuesJson) as string[])[0];
     if (first !== undefined) return JSON.stringify(first);
   }

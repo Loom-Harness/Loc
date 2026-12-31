@@ -236,14 +236,17 @@ page OrderDetail(id: Order id) {
 ```
 
 List/detail pages are normally produced wholesale by `has pages(of: […])` (§10).  **There is no `scaffoldList { … }` / `scaffoldDetails { … }` body
-sentinel** — earlier drafts of this doc described one, but the macro emits each
-page's *full* walker body up front (so `unfold` ejects real `.ddd`), and a page
-body naming `scaffoldList` is now a parse-level error:
+sentinel**: the macro writes each page's body as source, which `unfold` ejects, and a page
+body naming `scaffoldList` is an error:
 
 ```ddd
 // ✗ error: Unknown builder type 'scaffoldList'.
 page OrderList { route: "/orders"  body: scaffoldList { of: Order } }
 ```
+
+What such a body leaves to the model is its lists of fields, through the macros `columns(of: Order)`,
+`fields(of: Order, from: data)` and `cards(of: Order, from: data)`
+([22-macros.md](language-reference/22-macros.md#columns-fields-and-cards--inside-a-page-body)).
 
 To embed a list in a larger custom body, compose `QueryView` + `Table` directly
 (§9.2), or scaffold the page and edit the unfolded source.
@@ -939,7 +942,8 @@ An arm reads only its own binding: the form runs it, so page state, derived valu
 refused. An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
 names no api operation is `loom.api-call-argument`. Over an operation that returns nothing the success
 arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](actions.md)). A form over an api write that answers `T or E` and
-carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
+carries no `onResult:` drops the error case, which is `loom.unhandled-result`. A `CreateForm` needs none: it shows
+the refusal at the form, keeps what was typed, and opens the new record on success.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
 send SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET
@@ -1437,7 +1441,7 @@ identical to one the user could hand-write. The contract per page:
 
 | Page | Body |
 |---|---|
-| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: <Api>.list<Aggs>(page: …, pageSize: …, sortKey: …, sortDir: …), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: <Aggs>.Detail(row.id) }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; Detail shows every field.  Per-row testid. |
+| `<Agg>List` | Breadcrumbs · Toolbar (heading + "New" button) · `QueryView { of: <Api>.list<Aggs>(page: …, pageSize: …, sortKey: …, sortDir: …), paged: true }` → server-paged `Table`.  The first column names the row and links to its Detail page — the aggregate's `derived display: string`, as `Anchor { row.display, to: <Aggs>.Detail(row.id) }` (an aggregate with no `display` keeps a raw-id `IdLink` column instead).  Then up to **six** non-collection scalar columns in declaration order (`IdLink` / `EnumBadge` / `DateDisplay` / text by type), leaving out the fields `display` already reads and `timestamped` / `attributed`'s `updatedAt` / `createdBy` / `updatedBy`; the rest are named in `columns(of: …, except: […])`, and Detail shows every field.  Per-row testid. |
 | `<Agg>New` | Breadcrumbs · heading · `Card { CreateForm { <Api>.create<Agg> } }` — RHF + Zod + `useCreate<Agg>`, one input per required field. A field's declared default (`field: T = <expr>`) seeds that input when it is client-evaluable (constant / enum member); a default the server would otherwise fill (`now()`, `currentUser.<claim>`) is computed when the form opens and sent as shown (D-FORM-PREFILL); otherwise the input starts at the type-zero placeholder. |
 | `<Agg>Detail` | Breadcrumbs · heading · `QueryView { of: <Api>.get<Agg>ById(id: id), single: true }` whose data card holds **three** sections: ① `KeyValueRow` per scalar field, then one read-only `KeyValueRow` per scalar `derived` value; ② one **operation control** per `public operation` — a button that opens a `Modal` hosting an auto-generated `OperationForm { <Api>.<operation><Agg> }` bound to the `use<Op><Agg>` mutation hook (params dispatched by the same type rules as `CreateForm`).  A `when` gate disables the button while the state forbids the op; on an `auth: ui` frontend a `requires` that reads only `currentUser` hides it for a principal it refuses (an instance- or param-reading gate leaves it visible — the backend still answers 403). React with `shadcn` also hides an operation that writes a caller's value to a required `mask unless` field where the loaded record answers that field `null`: this caller may not read it, so every submit would be a 403; ③ one **related-entity list** per `contains` collection — a titled `Card { Table }` over `data.<containment>` with a `Column` per part field. |
 | `Home` | Welcome text, any dashboard KPI tiles, and one launcher card per aggregate whose List page is ungated — a gated List is reachable from the role-filtered sidebar, which Home (a static body) cannot mirror. |

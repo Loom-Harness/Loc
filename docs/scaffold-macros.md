@@ -163,8 +163,8 @@ A command you wrote at the route of the create or the destroy stands in that wri
 does, so unfolding `has handlers` and changing a handler leaves the pages as they were:
 
 - `POST /orders`: the New page's form sends it (`CreateForm { SalesApi.placeOrder }`) and opens the new record when
-  the command answers its id, else the list. One that answers `T or E` stands there as an `OperationForm` with a toast
-  per answer.
+  the command answers its id, alone or as `Order id or E`; else the list. A refusal (`E`) shows at the form, which
+  keeps what was typed.
 - `DELETE /orders/{id}`: the record's page has it. `DestroyOrder` with only an `id` keeps the delete button
   (`DestroyForm`); any other command opens its form, which then returns to the list
   (`then: navigate(Orders.List())`).
@@ -672,7 +672,12 @@ without seeing its generated body — reach for it when you're writing
 something bespoke anyway.  [Unfolding](#composability) instead
 materialises the scaffolded body as real `.ddd` source so you can *edit*
 it — reach for it when the default is 90% right and you want to tweak,
-not rewrite.  Both rungs, and where they sit on the path from all-scaffold
+not rewrite.  An unfolded page still follows the model: its columns, lines and
+cards are the macros `columns(of: Order)`, `fields(of: Order, from: data)` and
+`cards(of: Order, from: data)`, so a field added later appears by itself
+([22-macros.md](language-reference/22-macros.md#columns-fields-and-cards--inside-a-page-body)).
+Its forms read their operation's parameters the same way; its buttons do not, so a
+new operation needs one of its own.  Both rungs, and where they sit on the path from all-scaffold
 to all-custom, are walked in
 [`customization-gradient.md`](customization-gradient.md).
 

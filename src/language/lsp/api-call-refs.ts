@@ -6,7 +6,7 @@
 // arguments are the fields and parameters of the request it sends.  Rename and
 // find-references read both here, for a page and for a `test e2e` alike.
 
-import { type AstNode, AstUtils, type CstNode, GrammarUtils } from "langium";
+import { type AstNode, type CstNode, GrammarUtils } from "langium";
 import { type GetReadSource, getHandlerName } from "../../macros/stdlib/scaffold/_get-shared.js";
 import {
   canHandlerName,
@@ -54,6 +54,7 @@ import {
   type Parameter,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
+import { writtenNodes } from "../page-macro-sites.js";
 import type { NameSite } from "./name-refs.js";
 
 /** One use of an api's operation: called, or named as a form's operand. */
@@ -115,7 +116,7 @@ const idOf = (handler: string, use: OperationUse): boolean =>
   camelId(opHandler(handler)) === use.operation;
 
 function* operationUses(root: AstNode, apis: ReadonlySet<string>): Generator<OperationUse> {
-  for (const node of AstUtils.streamAllContents(root)) {
+  for (const node of writtenNodes(root)) {
     if (isPostfixChain(node) && isNameRef(node.head) && apis.has(node.head.name)) {
       const [op, read] = node.suffixes;
       if (!op || !isMemberSuffix(op)) continue;

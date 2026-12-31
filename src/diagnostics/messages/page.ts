@@ -28,6 +28,41 @@ export const segments = [
 ] as const;
 
 export const messages = {
+  // --- src/macros/page-macros.ts --------------------------------------------
+  "loom.page-macro-name-taken": (p: { name: string }) =>
+    `'${p.name}' is the name of a macro inside a page body, so a page would never reach this declaration. Rename it.`,
+  "loom.page-macro-place": (p: { macro: unknown; elements: unknown }) =>
+    `\`${p.macro}(…)\` writes entries of ${p.elements}, so it stands directly among them. Move it there.`,
+  "loom.page-macro-argument": (p: { macro: unknown; takes: unknown; name: unknown }) =>
+    `\`${p.macro}(…)\` has no argument \`${p.name}:\`. It takes ${p.takes}.`,
+  "loom.page-macro-argument#unnamed": (p: { macro: unknown; takes: unknown }) =>
+    `\`${p.macro}(…)\` takes its arguments by name: ${p.takes}.`,
+  "loom.page-macro-argument#twice": (p: { macro: unknown; name: unknown }) =>
+    `\`${p.macro}(…)\` has \`${p.name}:\` twice.`,
+  "loom.page-macro-argument#no-of": (p: { macro: unknown }) =>
+    `\`${p.macro}(…)\` needs \`of:\`, the aggregate or entity part whose fields it shows: \`of: Order\`.`,
+  "loom.page-macro-argument#no-from": (p: { macro: unknown }) =>
+    `\`${p.macro}(…)\` needs \`from:\`, the record it reads: \`${p.macro}(of: Order, from: data)\`.`,
+  "loom.page-macro-argument#from-unknown": (p: { macro: unknown; name: unknown }) =>
+    `\`${p.macro}(from: ${p.name})\`: nothing here is called '${p.name}'.`,
+  "loom.page-macro-argument#except": (p: { macro: string }) =>
+    `\`except:\` of \`${p.macro}(…)\` is a list of field names: \`except: [notes, source]\`.`,
+  "loom.page-macro-of-unknown": (p: { macro: unknown; name: unknown }) =>
+    `\`${p.macro}(of: ${p.name})\`: there is no aggregate or entity part '${p.name}'.`,
+  "loom.page-macro-of-unknown#no-name": (p: { macro: unknown }) =>
+    `\`of:\` of \`${p.macro}(…)\` names an aggregate or an entity part: \`of: Order\`.`,
+  "loom.page-macro-of-unknown#cards-of-part": (p: { name: string }) =>
+    `\`cards\` shows the parts and lists of an aggregate, and '${p.name}' is an entity part. ` +
+    `\`fields(of: ${p.name}, from: …)\` shows all of a part.`,
+  "loom.page-macro-except#unknown": (p: {
+    macro: string;
+    of: string;
+    name: string;
+    suggestion: string | undefined;
+  }) =>
+    `\`${p.macro}(of: ${p.of})\`: '${p.of}' has no field '${p.name}'.${didYouMean(p.suggestion)}`,
+  "loom.page-macro-except#no-effect": (p: { macro: string; of: string; name: string }) =>
+    `\`${p.macro}(of: ${p.of})\` does not show '${p.name}' anyway, so leaving it out changes nothing. Delete it from \`except:\`.`,
   "loom.pages-no-new-page": (p: { aggregate: string; path: string; reason: string }) =>
     `'${p.aggregate}' gets no New page and no create button: \`POST ${p.path}\` ${p.reason}, so no form can send it.  ` +
     `A form sends a command whose fields ride the path, the query string or a JSON body, and which answers JSON or nothing.`,

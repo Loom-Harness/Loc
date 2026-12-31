@@ -11,7 +11,7 @@
 // ---------------------------------------------------------------------------
 
 import type { AstNode } from "langium";
-import type { MacroCall } from "./generated/ast.js";
+import type { MacroCall, PostfixChain } from "./generated/ast.js";
 
 /** Hidden property on every macro-emitted AST node — the expander sets it
  * when splicing, and the validator/diagnostics layer and IR lowering read
@@ -27,10 +27,10 @@ export const ORIGIN_PROP = "$origin" as const;
 export interface OriginToken {
   readonly _kind: "macro-origin";
   readonly macroName: string;
-  /** The MacroCall AST node whose expansion produced any nodes tagged with
+  /** The `has X(…)` item, or the call inside a page body, whose expansion produced any nodes tagged with
    * this token.  May lack CST info if it was itself macro-emitted (future:
    * nested macro calls). */
-  readonly callNode: MacroCall;
+  readonly callNode: MacroCall | PostfixChain;
 }
 
 /** Read the origin token off a node, if any.  Walks the `$container` chain

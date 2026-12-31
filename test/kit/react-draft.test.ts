@@ -119,6 +119,18 @@ describe("a write draft", () => {
     expect(sent[0]!.key).not.toBe(sent[1]!.key);
   });
 
+  it.each([
+    401, 403, 409, 500, 503,
+  ])("sends the changed values after a declared error of status %d, also one a repeat brought", async (status) => {
+    const declared = { throws: new ApiError(status, "no", { type: "/errors/refused" }) };
+    const { draft, sent } = drafting([declared, LOST, declared, "ok"]);
+    await outcome(draft.send("a"));
+    expect(await outcome(draft.send("b"))).toBe("Failed to fetch");
+    expect(await outcome(draft.send("b"))).toBe("no");
+    expect(await outcome(draft.send("c"))).toBe("ok");
+    expect(sent.map((s) => s.input)).toEqual(["a", "b", "b", "c"]);
+  });
+
   it("says that the first save went through, and does not send the changed values", async () => {
     const { draft, sent } = drafting([LOST, "first", "second"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));

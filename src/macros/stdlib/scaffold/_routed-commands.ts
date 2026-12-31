@@ -156,8 +156,8 @@ function authoredCommands(api: Api): readonly RoutedCommand[] {
   });
 }
 
-/** Whether the command answers `T or E`, which only an `OperationForm` matches. */
-export const answersError = ({ handler }: RoutedCommand): boolean =>
+/** Whether the command answers `T or E`. */
+const answersError = ({ handler }: RoutedCommand): boolean =>
   (handler.returnType?.alternatives.length ?? 0) > 0;
 
 const destroyRecordName = (agg: Aggregate): string => upperFirst(camelId(opDestroy(agg.name)));

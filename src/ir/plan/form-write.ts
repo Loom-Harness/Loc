@@ -74,7 +74,8 @@ export function formAnswersNothing(
 }
 
 /** One form of an api's write whose write answers `T or E` and that
- *  carries no `onResult:`: the error variants would be dropped. */
+ *  carries no `onResult:`: the error variants would be dropped.  A `CreateForm`
+ *  drops none: it shows the refusal and keeps what was typed. */
 export interface UnmatchedFormSite {
   readonly site: string;
   readonly form: string;
@@ -95,7 +96,7 @@ export function unmatchedApiFormsOf(
   const scan = (site: string, body: ExprIR | undefined): void => {
     if (!body) return;
     walkExprDeep(body, (e) => {
-      if (e.kind !== "call" || !formOperandOf(e)) return;
+      if (e.kind !== "call" || e.name === "CreateForm" || !formOperandOf(e)) return;
       if ((e.argNames?.indexOf("onResult") ?? -1) >= 0) return;
       const op = formOperandOf(e)!.pageApiOp;
       if (op.bare !== true) return;
