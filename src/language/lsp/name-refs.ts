@@ -3,6 +3,7 @@
 // spells them as plain names: macro arguments, bare names in an expression
 // (bindings, static receivers, catalogue entries), a role's grants, a
 // retrieval's sort and load paths, the record and fields of a `send`, the
+// record a route sends and the fields its request binding fills, the
 // operation and arguments of a call on an api (`api-call-refs.ts`), and the
 // `language` term that names a plural.  Rename and find-references read them
 // here, so one resolution decides both.
@@ -36,13 +37,16 @@ import {
   isPostfixChain,
   isProjection,
   isProjectionSelect,
+  isRecordRef,
   isRetrieval,
   isRoleDecl,
+  isRoute,
   isSendRhs,
   isSendTarget,
   isUserBlock,
   isWithExpr,
   type LanguageTerm,
+  type RecordRef,
   type SendTarget,
 } from "../generated/ast.js";
 import { pageMacroSites, writtenNodes } from "../page-macro-sites.js";
@@ -231,6 +235,14 @@ export function collectNameSites(root: AstNode, target: AstNode, newName: string
       if (isSendRhs(node.$container))
         for (const field of node.$container.fields)
           if (field.name === name && memberNamed(record, name) === target) push(at(field, "name"));
+    } else if (isRecordRef(node)) {
+      // `route POST "/orders/{id}/ship" send Ordering.ShipOrder`
+      const record = sentRecord(node);
+      if (record === target) push(at(node, "record"));
+      // `{ payload: raw body }` fills a field of the record
+      if (record && isRoute(node.$container))
+        for (const bind of node.$container.binds)
+          if (bind.field === name && memberNamed(record, name) === target) push(at(bind, "field"));
     } else if (isCallArg(node)) {
       const built = node.name === name && factoryReceiver(node);
       if (built && memberNamed(built, name) === target) push(at(node, "name"));
@@ -275,7 +287,7 @@ function isCatalogueKind(kind: string): boolean {
 
 /** The `command` / `query` record a `send [Ctx.]Record` names: the qualified
  *  context's, else the one its own context sees. */
-function sentRecord(send: SendTarget): AstNode | undefined {
+function sentRecord(send: SendTarget | RecordRef): AstNode | undefined {
   if (!send.context) return projectDecl(send, send.record, "PayloadDecl");
   return send.context.ref?.members.find((m) => isPayloadDecl(m) && m.name === send.record);
 }
@@ -356,6 +368,7 @@ export function plainDeclarationAt(leaf: CstNode): AstNode | undefined {
     USE_SITE_TYPES.has(node.$type) ||
     isLValue(node) ||
     isSendTarget(node) ||
+    isRecordRef(node) ||
     isMacroArgRef(node) ||
     isMacroArgRefList(node);
   return use ? declarationAt(AstUtils.findRootNode(node), leaf.offset, leaf.text) : undefined;

@@ -19,7 +19,9 @@ const MODEL = `system Shop {
   roles { admin grants [manage] }
   user { id: string  role: string  permissions: string[] }
   auth { provider: keycloak  enforcement: opt }
-  api SalesApi has routes(of: Core)
+  api SalesApi has routes(of: Core) {
+    route POST "/receipts/issue" send Sales.IssueReceipt { note: header "X-Note" }
+  }
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
     component Glance(shown: Item) {
@@ -189,6 +191,8 @@ describe("rename — from a use site", () => {
     ["the api of a page macro", "via: [SalesApi]", "SalesApi", "ShopApi", "["],
     ["an operation a page macro leaves out", "except: [waive]", "waive", "forgo", "["],
     ["a traceability ref", "Core.Sales.Item.touch,", "Item", "Product"],
+    ["a record a route sends", "send Sales.IssueReceipt {", "IssueReceipt", "BookReceipt"],
+    ["a field a route binds", '{ note: header "X-Note" }', "note", "memo"],
     ["a retrieval", "Item.all(ItemsByTitle)", "ItemsByTitle", "ByTitle"],
   ];
   it.each(cases)("%s", async (_label, line, name, newName, after) => {
