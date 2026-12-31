@@ -5,7 +5,8 @@
 // written with the default on its own field (what `unfold` writes), and a
 // command whose field has no default, where only the aggregate's field knows
 // what "left out" means.  That last handler also reads the field elsewhere,
-// and there a field left out is `null`.
+// and there a field left out is `null`.  A hand-written body is handed the
+// field as it was sent (`hatches/optional-default/node/`).
 system OptionalDefault {
   subdomain Work {
     context Stock has handlers {
@@ -33,6 +34,9 @@ system OptionalDefault {
         emit ShelfPut { label: cmd.label, slots: cmd.slots }
         return shelf.id
       }
+      command HandShelf { label: string  slots: int? }
+      commandHandler HandShelfNow(cmd: HandShelf): Shelf id extern
+        requires cmd.slots == null or cmd.slots > 0;
       command Note { label: string  empty: bool }
       commandHandler NoteNow(cmd: Note): Entry id {
         let entry = Entry.create(label: cmd.label, empty: cmd.empty)
@@ -59,13 +63,17 @@ system OptionalDefault {
         }
       }
       workflow Restock {
-        on(e: ShelfAsked) { send PutShelf { label: e.label } }
+        on(e: ShelfAsked) {
+          send PutShelf { label: e.label }
+          send HandShelf { label: "by hand" }
+        }
       }
     }
   }
   api StockApi has routes(of: Work) {
     route POST "/built" send Stock.BuildShelf
     route POST "/put" send Stock.PutShelf
+    route POST "/hand" send Stock.HandShelf
     route POST "/ask" send Stock.AskShelf
   }
   storage pg { type: postgres }
@@ -144,10 +152,22 @@ system OptionalDefault {
     expect(noted.where(e => e.label == "noted none seen").first.empty).toBe(true)
   }
 
+  test e2e "a hand-written handler is told null from left out" against d {
+    let out = StockApi.handShelfNow(label: "hand out")
+    expect(StockApi.getShelfById(id: out.id).slots).toBe(7)
+    let none = StockApi.handShelfNow(label: "hand none", slots: null)
+    expect(StockApi.getShelfById(id: none.id).slots).toBeNull()
+    let three = StockApi.handShelfNow(label: "hand three", slots: 3)
+    expect(StockApi.getShelfById(id: three.id).slots).toBe(3)
+    // The gate ahead of the body reads one left out as `null`.
+    expect(StockApi.handShelfNow(label: "hand zero", slots: 0)).toThrow(403)
+  }
+
   test e2e "a send that leaves the field out takes the default" against d {
     StockApi.askShelfNow(label: "asked")
     settle
-    expect(StockApi.listShelves().items.where(s => s.label == "asked").first.slots).toBe(7)
+    expect(StockApi.listShelves(pageSize: 100).items.where(s => s.label == "asked").first.slots).toBe(7)
+    expect(StockApi.listShelves(pageSize: 100).items.where(s => s.label == "by hand").first.slots).toBe(7)
   }
 }
 
