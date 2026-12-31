@@ -6,6 +6,8 @@
   "Customers.Customer.name.other": "Customers",
   "Customers.Customer.op.create": "Create",
   "Customers.Customer.op.update": "Update",
+  "Orders.Order.addLine.field.qty": "Qty",
+  "Orders.Order.addLine.picker.productId": "Product",
   "Orders.Order.field.customerId": "Customer Id",
   "Orders.Order.field.lines": "Lines",
   "Orders.Order.field.placedAt": "Placed At",

@@ -64,8 +64,11 @@ import {
 import { stateSetter } from "../js-target-helpers.js";
 import {
   formFieldModelTextTokens,
+  type LabelOwner,
   opModelText,
+  opParamLabelOwner,
   paramLabelOwner,
+  routedParamLabelOwner,
   workflowRunDefault,
   workflowRunModelText,
 } from "../model-text-sites.js";
@@ -741,7 +744,11 @@ function pushOperationForm(
     home,
     testidNamespace,
     seedRecordVar,
-    (name) => (agg ? paramLabelOwner(agg, name) : undefined),
+    (name) => {
+      if (!isReferencePair(ctx)) return agg && paramLabelOwner(agg, name);
+      if (write) return routedParamLabelOwner(agg, op.name, name, home);
+      return agg && opParamLabelOwner(agg, op, name, home, ctx.model);
+    },
     t.seeded || record !== undefined
       ? formSeedTs(
           spec,
@@ -1018,7 +1025,7 @@ function prepareFormFields(
   /** The model type each input's label is keyed under (by input name), for
    *  its identity-keyed text; a name it maps to `undefined` keeps the
    *  humanized English. */
-  labelOwnerOf: (name: string) => string | undefined,
+  labelOwnerOf: (name: string) => LabelOwner | undefined,
   /** The form's `defaultValues` literal when the caller builds it from a
    *  FormSpec; absent ⇒ the declared-default / type-zero seed. */
   defaultValuesSeed?: string,
