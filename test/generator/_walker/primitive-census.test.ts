@@ -137,7 +137,8 @@ const PROBES: Readonly<Record<string, Probe>> = {
     witness: "frameFooter",
   },
   Subframe: {
-    uiMembers: `area SubArea { subframe: Subframe { top: Text { "subframeTop" } } }`,
+    // The area holds a page: a subframe around none is shown nowhere.
+    uiMembers: `area SubArea { subframe: Subframe { top: Text { "subframeTop" } }  page PSubframed { route: "/subframed" body: Text { "subframed" } } }`,
     body: `Text { "subframeBody" }`,
     witness: "subframeTop",
   },

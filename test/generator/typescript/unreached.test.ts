@@ -65,15 +65,25 @@ describe("the modules nothing reaches", () => {
   });
 
   const offered = {
-    "platform/fetch-outside.ts": "export {};",
-    "sales/value-objects.ts": 'export * from "./order";',
-    "platform/batch.ts": "export {};",
+    "platform/fetch-outside.ts": "export const fetchOutside = fetch;",
+    "sales/repository-ports.ts": "export type OrderRepository = object;",
+    "platform/batch.ts": "export const proposed = 1;",
   };
 
   it("keeps what the docs offer to a hand-written file where the project has one", () => {
     const hand = { "sales/ship.impl.ts": hatchStub("export {};", "Sales.Ship") };
     expect(unreachedModules(app(offered))).toEqual(Object.keys(offered));
     expect(unreachedModules(app({ ...offered, ...hand }))).toEqual(["platform/batch.ts"]);
+  });
+
+  it("leaves out an offered module that exports nothing, and what the docs do not offer", () => {
+    const loose = {
+      "billing/value-objects.ts": "export {};",
+      "sales/value-objects.ts": 'export * from "../billing/value-objects";',
+      "sales/public.ts": 'export { OrderId } from "./ids";',
+    };
+    const hand = { "sales/ship.impl.ts": hatchStub("export {};", "Sales.Ship") };
+    expect(unreachedModules(app({ ...loose, ...hand }))).toEqual(Object.keys(loose));
   });
 
   // The docs are what a user copies an import from: one that is not on the
@@ -99,7 +109,7 @@ describe("a generated project", () => {
       .replaceAll("__PLATFORM__", "node");
     const files = await generateSystemFiles(src);
     expect([...files.values()].some(containsHatchTag), "a hatch tag left generation").toBe(false);
-    for (const kept of ["ids.ts", "repository-ports.ts", "value-objects.ts"])
+    for (const kept of ["ids.ts", "repository-ports.ts"])
       expect(
         [...files.keys()].some((p) => p.split("/").length === 3 && p.endsWith(`/${kept}`)),
         kept,

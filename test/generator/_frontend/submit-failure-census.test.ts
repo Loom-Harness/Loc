@@ -99,7 +99,12 @@ describe("submit failure census", () => {
   it.each(PACKS.map((c) => [c.name, c] as const))(
     "%s: the runtime carries the rule's status table",
     async (_name, c) => {
-      const files = await generateSystemFiles(staticApp(c.framework, c.pack));
+      // The live app holds the runtime only where a form calls it.
+      const files = await generateSystemFiles(
+        c.frozen
+          ? staticApp(c.framework, c.pack)
+          : forReferencePair(applyFrontend(FIXTURE, c.framework, c.pack)),
+      );
       const runtime = files.get(`web_app/${RUNTIME[c.framework]}`);
       expect(runtime, `${c.name}: ${RUNTIME[c.framework]} is not emitted`).toBeDefined();
       expect(runtime).toContain(

@@ -55,6 +55,14 @@ export function withPageUser(client: string): string {
   return out.replace(start, () => `${PAGE_USER}${start}`);
 }
 
+/** The kit client of an app without a sign-in: no session to renew, so a request
+ *  goes out once, and what renews one is unused (`unused.ts` leaves it out). */
+export function withoutSession(client: string): string {
+  const choice = "const request = HAS_AUTH_UI ? requestWithRefresh : rawFetch;";
+  if (!client.includes(choice)) throw new Error("internal: the api client kit lost its request");
+  return client.replace(choice, "const request = rawFetch;");
+}
+
 /** The stores a browser keeps after the page is gone. */
 export const keptStores = (stores: readonly StoreIR[]): StoreIR[] =>
   stores.filter((s) => s.lifetime === "persistLocal" || s.lifetime === "persistSession");

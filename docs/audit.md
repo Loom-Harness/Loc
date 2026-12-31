@@ -326,7 +326,7 @@ Each frontend's per-aggregate api module gains a `history` read for an audited
 aggregate, over `GET /<aggregates>/{id}/history`:
 
 ```ts
-// web/src/api/order.ts — React/Vue (svelte-query takes a thunk; Angular an
+// web/src/api/order.ts — Vue (svelte-query takes a thunk; Angular an
 // `injectQuery` factory over an `OrderService.history` method)
 export function useHistoryOrder(id: string | undefined) {
   return useQuery({
@@ -339,6 +339,9 @@ export function useHistoryOrder(id: string | undefined) {
   });
 }
 ```
+
+On React the read is the api operation the page calls, a page of entries at a time:
+`useGetOrderHistory(id, page, pageSize)` in `src/api/routes.ts`.
 
 The `AuditEntry` / `AuditFieldChange` DTOs beside it are derived from
 `auditEntryWireShape()` — the same platform-neutral field list the backends
