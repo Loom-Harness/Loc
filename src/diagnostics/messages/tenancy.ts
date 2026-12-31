@@ -9,22 +9,17 @@
 import type { MessageEntry } from "./_shared.js";
 
 /** The code first-segments this family owns. */
-export const segments = [
-  "tenancy",
-  "tenant",
-  "tenantless",
-  "cross",
-  "shareable",
-  "share",
-  "access",
-  "partnership",
-] as const;
+export const segments = ["tenancy", "tenant", "tenantless", "cross"] as const;
 
 export const messages = {
-  "loom.tenant-moved": (p: { agg: unknown; operation: unknown; field: unknown }) =>
-    `operation '${p.operation}' of '${p.agg}' assigns '${p.field}', the tenant the row belongs to. A row stays ` +
+  "loom.tenant-moved": (p: { agg: unknown; body: unknown; field: unknown }) =>
+    `${p.body} of '${p.agg}' assigns '${p.field}', the tenant the row belongs to. A row stays ` +
     `with the tenant it was created in: remove the assignment, and create the row in the other tenant instead ` +
-    `(\`with tenant (…) { … }\` in a handler).`,
+    `(\`with currentTenant = … { … }\` in a handler).`,
+  "loom.tenant-moved#stamp": (p: { agg: unknown; event: unknown; field: unknown }) =>
+    `the \`stamp ${p.event}\` of '${p.agg}' sets '${p.field}', the tenant the row belongs to. A row belongs to the ` +
+    `tenant it is created in, and stays with it: remove the assignment, and create the row in the other tenant ` +
+    `instead (\`with currentTenant = … { … }\` in a handler).`,
   "loom.tenant-field-collision": (p: { name: unknown }) =>
     `aggregate '${p.name}' is tenant data, so 'tenantOwned' gives it a field 'tenant': the tenant a row belongs to. ` +
     `Rename this member, or delete it if it means the row's own tenant.`,
@@ -149,6 +144,11 @@ export const messages = {
   "loom.tenantless-tenant-work#send": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}' outside ` +
     `a tenant scope.  Send it inside \`with currentTenant = o.tenant { … }\`.`,
+  "loom.tenantless-tenant-work#send-extern": (
+    p: Record<"reactor" | "event" | "what" | "operation", unknown>,
+  ) =>
+    `${p.reactor} reacts to '${p.event}', which carries no tenant, and sends '${p.what}'.  That calls the hand-written ` +
+    `operation '${p.operation}', which may raise a tenant's event: write it in the model, or call one that is.`,
   "loom.tenantless-tenant-work#read": (p: { reactor: unknown; event: unknown; what: unknown }) =>
     `${p.reactor} reacts to the shared event '${p.event}' and reads '${p.what}' outside a ` +
     `tenant scope: with no tenant the read matches nothing.  Read it under \`ignoring tenantOwned\` ` +
@@ -163,15 +163,22 @@ export const messages = {
     `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
     `raised only by its timer, a shared aggregate, or a reaction to another shared event — never ` +
     `from tenant data; mark it \`is tenantOwned\` to give it the raising row's tenant.`,
+  "loom.cross-tenant-event-raised#unjoined": (p: Record<"event" | "place" | "context", unknown>) =>
+    `'${p.place}' raises the shared event '${p.event}', which carries no tenant.  A shared event is ` +
+    `raised only by its timer, a shared aggregate, or a reaction to another shared event.  Context ` +
+    `'${p.context}' belongs to no tenancy, so every aggregate in it is shared: raise '${p.event}' in an ` +
+    `operation of one, and call that operation here.`,
+  // `joined`: the event's context belongs to a tenancy, so the event can be a tenant's.
+  "loom.cross-tenant-event-raised#in-tenant": (
+    p: Record<"event" | "place", unknown> & { joined: boolean },
+  ) =>
+    `'${p.place}' raises the shared event '${p.event}' inside a \`with currentTenant = … { }\` block, where it ` +
+    `works for one tenant, and a shared event carries no tenant.  Raise it outside the block` +
+    `${p.joined ? ", or mark it `is tenantOwned` to give it that tenant" : ""}.`,
   "loom.cross-tenant-event-ui#masked": (p: { ui: unknown; event: unknown; field: unknown }) =>
     `ui '${p.ui}' listens to the shared event '${p.event}', whose field '${p.field}' is masked.  A ` +
     `shared event is broadcast to every signed-in browser at once, so no caller's mask can apply: drop ` +
     `\`mask unless\` from '${p.field}', or leave the field off the event.`,
-  "loom.share-create-ungated": (p: { source: unknown; aggregate: unknown; record: unknown }) =>
-    `\`${p.source}\` grants write on '${p.aggregate}' through '${p.record}', so creating a ` +
-    `'${p.record}' row grants write.  Every \`create\` of '${p.record}' must require that the ` +
-    `creator may write the shared row: \`requires exists ${p.aggregate} for write as x where ` +
-    `x.id == <param>\`.`,
   // ----------------------------------------------------------------------
   // Reference admission — src/ir/validate/checks/ref-scope-checks.ts
   // ----------------------------------------------------------------------
@@ -203,30 +210,6 @@ export const messages = {
     deployable: unknown;
   }) =>
     `'${p.owner}.${p.field}' references '${p.targetContext}.${p.target}', which deployable '${p.deployable}' does not host: the save cannot check that the row exists and the caller may read it.  Host '${p.targetContext}' and '${p.context}' in one deployable, move the reference into '${p.targetContext}' beside '${p.target}', carry a value the model owns instead of the id, or declare the field \`unchecked\` (\`${p.field}: ${p.targetContext}.${p.target} id unchecked\`) to store the id as given.`,
-  // ----------------------------------------------------------------------
-  // `shareable` (D-SHARING) — src/macros/expander.ts and
-  // src/ir/validate/checks/policy-scope-checks.ts
-  // ----------------------------------------------------------------------
-  "loom.shareable-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is \`shareable\`, but the system declares no \`tenancy using <Registry>\` block: ` +
-    `a share names its grantee by registry tenant, and visibility beyond one's tenant needs a tenant to start from.  ` +
-    `Declare the tenancy, or drop \`has sharing\`.`,
-  "loom.shareable-no-share": (p: { name: unknown; share: unknown }) =>
-    `aggregate '${p.name}' is \`shareable\`, but its context has no share aggregate '${p.share}' with a \`revoke\` ` +
-    `operation, so nobody can share a row and \`allow share on ${p.name}\` gates nothing.  Write \`has sharing\` ` +
-    `on '${p.name}' to add it, or drop \`is shareable\`.`,
-  "loom.share-partners-not-partnership": (p: {
-    name: unknown;
-    partners: unknown;
-    registry: unknown;
-  }) =>
-    `aggregate '${p.name}' is shared with \`partners: ${p.partners}\`, but '${p.partners}' is not the tenancy's ` +
-    `partnership: two tenants are partners by the rows of the aggregate \`partnership using\` binds.  Write ` +
-    `\`partnership using ${p.partners}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, or ` +
-    `drop \`partners:\` to share inside the tenant.`,
-  "loom.shareable-not-tenant-owned": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is \`shareable\` but not \`tenantOwned\`: its rows are already visible to every ` +
-    `caller, so a share opens nothing.  Add \`is tenantOwned\`, or drop \`has sharing\`.`,
   // ----------------------------------------------------------------------
   // `tenantMembership` — src/macros/stdlib/tenantMembership/tenantMembership.ts
   // ----------------------------------------------------------------------
@@ -261,41 +244,11 @@ export const messages = {
     `invited by e-mail, the invite binds on the first request whose token carries that e-mail, verified, and ` +
     `managing members is gated by a permission.  Declare \`email: string\`, \`emailVerified: bool\` (the ` +
     `\`email_verified\` claim) and \`permissions: string[]\` in \`user { … }\`.`,
-  // ----------------------------------------------------------------------
-  // `partnership` — src/macros/stdlib/partnership/partnership.macro.ts
-  // ----------------------------------------------------------------------
-  "loom.partnership-no-tenancy": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is a \`partnership\`, but the system declares no \`tenancy using <Registry>\` block: ` +
-    `a partnership joins two tenants, and without a tenancy there are none.  Declare the tenancy, or drop the partnership.`,
-  "loom.partnership-not-bound": (p: { name: unknown; registry: unknown }) =>
-    `aggregate '${p.name}' applies \`partnership\` by hand.  A partnership is a binding of the tenancy: write ` +
-    `\`partnership using ${p.name}(manage: <permission>)\` in the \`tenancy using ${p.registry} { … }\` block, and drop \`has partnership\` from the aggregate.`,
-  "loom.partnership-not-tenant-owned": (p: { name: unknown }) =>
-    `aggregate '${p.name}' is bound by \`partnership using\` but is not \`tenantOwned\`: a partnership is one row ` +
-    `in each of the two tenants.  Add \`is tenantOwned\` to '${p.name}'.`,
   // The registry marker the `tenancy using` block writes — src/macros/expander.ts
   "loom.tenant-registry-authored": (p: { name: unknown }) =>
     `aggregate '${p.name}' applies \`tenantRegistry\` by hand.  The registry is named by the ` +
     `tenancy: write \`tenancy using ${p.name} { … }\` in its subdomain, and drop ` +
     `\`is tenantRegistry\` — the block writes the marker on its registry.`,
-  // ----------------------------------------------------------------------
-  // The built-in `AccessRecord` — src/macros/expander.ts
-  // ----------------------------------------------------------------------
-  "loom.access-record-builtin": (p: { name: unknown }) =>
-    `'${p.name}' is written \`is accessRecord\`, but the access record is built in: \`AccessRecord\` exists ` +
-    `in the tenancy registry's context wherever the registry rung lets a caller switch into a foreign tenant, and ` +
-    `the switch gate writes it.  Drop the declaration and gate its read: \`policy { read AccessRecord requires … }\`.`,
-  "loom.share-host-bypass": (p: {
-    deployable: unknown;
-    projection: unknown;
-    aggregate: unknown;
-    context: unknown;
-  }) =>
-    `deployable '${p.deployable}': projection '${p.projection}' reads the shareable aggregate ` +
-    `'${p.aggregate}', but '${p.deployable}' does not host its context '${p.context}' — the read ` +
-    `would query the table directly, past the share rules (and the rest of its read scope) that ` +
-    `only its host applies.  Host the projection on the deployable that serves '${p.context}', ` +
-    `or read '${p.aggregate}' through that deployable's api.`,
   // ----------------------------------------------------------------------
   // src/language/validators/inheritance.ts
   // ----------------------------------------------------------------------
@@ -537,6 +490,13 @@ export const messages = {
     `references the tenant-owned aggregate '${p.target}', so every tenant would see another tenant's ` +
     `'${p.target}' ids. Move the reference into tenant data (a \`tenantOwned\` aggregate or a ` +
     `tenant event), or reference the registry or other shared data instead.`,
+  "loom.tenancy-tenantless-ref#subtype": (
+    p: Record<"kind" | "owner" | "field" | "target" | "subtypes", unknown>,
+  ) =>
+    `The shared ${p.kind} '${p.owner}' is read by every tenant, but its field '${p.field}' ` +
+    `references '${p.target}', and a '${p.target}' can be a row of the tenant-owned ${p.subtypes}, so every ` +
+    `tenant would see another tenant's ids. Move the reference into tenant data (a \`tenantOwned\` ` +
+    `aggregate or a tenant event), or reference the registry or other shared data instead.`,
 
   // ----------------------------------------------------------------------
   // src/ir/validate/checks/tenancy-checks.ts

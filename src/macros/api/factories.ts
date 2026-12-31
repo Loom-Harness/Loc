@@ -100,9 +100,9 @@ import {
   isNamedType,
   isProperty,
   isRequiresStmt,
-  isStampDecl,
   isSubdomain,
 } from "../../language/generated/ast.js";
+import { isNeverSent, isNeverUpdated } from "../../util/field-access.js";
 import { macroCreateNarrows, PRINCIPAL_REF_MARK } from "../../util/principal.js";
 import { repoOpVerb } from "../../util/repository-contract.js";
 import { ROW_VERSION_FIELD } from "../../util/row-version.js";
@@ -333,7 +333,7 @@ export function namedType(
  * exposure (see `FieldAccess` in `src/language/ddd.langium` and the
  * resolution rules in `src/ir/enrich/enrichments.ts`).  Trait macros that
  * contribute server-owned fields should set this — e.g. `timestamped` / `attributed`
- * passes `access: "managed"` for `createdAt`/`updatedAt`; `softDeletable`
+ * passes `access: "stamped"` for `createdAt`/`updatedAt`; `softDeletable`
  * passes `access: "internal"` for `isDeleted`. */
 export function field(
   name: string,
@@ -1309,7 +1309,7 @@ function _cloneAstNode(node: Record<string, unknown>): Record<string, unknown> {
  *   1. the aggregate's value properties — every ancestor's first (root-most
  *      base first, a nearer like-named field shadowing it, exactly the
  *      enrichment merge), then its own — whose `access` is NOT `internal` and
- *      NOT `secret` (the API-read access matrix).  The macro-added managed/token
+ *      NOT `secret` (the API-read access matrix).  The macro-added stamped/token
  *      fields (`createdAt`, `rowVersion`) stay, exactly as in the wire shape;
  *      `tenantOwned`'s `tenantId` is `internal`, so the access filter drops it.
  *      A `provenanced` field keeps the flag, so the record lowers to the same
@@ -1658,63 +1658,25 @@ export function declaredProperties(target: Aggregate): readonly Property[] {
  *      regardless of whether those macros set an access modifier.
  *   2. **Access modifier** — exclude fields whose `access` puts them
  *      outside the editable update payload: `immutable` (create-only),
- *      `managed` (server-owned), `token` (echoed precondition like
+ *      `protected` / `stamped` (server-owned), `token` (echoed precondition like
  *      `id`/`rowVersion`), `internal` (never client-input).  `secret`
  *      STAYS — write-only fields belong IN update inputs (password
  *      changes etc.).
- *   3. **Stamp target** — exclude fields a visible `stamp onCreate` /
- *      `stamp onUpdate` assigns (aggregate-body or context-level): the
- *      server owns their value at persist time, so admitting them as
- *      update params would let the client overwrite a server-stamped
- *      column (often the very one a row-security `filter` reads).  The
- *      AST twin of enrichment's `promoteStampTargets` → `managed`
- *      promotion — that IR pass runs long after this macro has already
- *      baked the params into the `update` op, so the exclusion must
- *      happen here too.  Capability-spliced stamps need no handling:
- *      the splice runs after `with`-macros, so neither the capability's
- *      field nor its stamp exists when crud reads the host.
  *
  * The filters cover non-overlapping concerns: a user-declared
  * `immutable slug: string` is excluded by (2) alone; a macro-added
  * `createdAt: datetime` is excluded by (1) regardless of whether the
- * macro thought to set `access: "managed"`.
+ * macro thought to set `access: "stamped"`.
  *
  * Operation-specific name on purpose: a future `writableCreateFields`
  * will keep `immutable` (assignable on create) and exclude the
  * server-owned ones differently.  See the access-modifier matrix in
  * `src/ir/types/loom-ir.ts` (`FieldAccess`) for the canonical semantics. */
 export function writableUpdateFields(target: Aggregate): readonly Property[] {
-  const stamped = stampTargetNames(target);
   return declaredProperties(target).filter((f) => {
     if ((f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP] !== undefined) return false;
-    if (stamped.has(f.name)) return false;
-    const access = (f as { access?: FieldAccess }).access;
-    if (
-      access === "immutable" ||
-      access === "managed" ||
-      access === "token" ||
-      access === "internal"
-    ) {
-      return false;
-    }
-    return true;
+    return !isNeverUpdated(f.access);
   });
-}
-
-/** Field names targeted by `stamp onCreate` / `stamp onUpdate`
- * declarations visible at expansion time: the aggregate's own
- * `StampDecl` members plus the enclosing context's (context-level
- * stamps propagate to every aggregate — `collectStamps` in
- * `src/ir/lower/lower-capabilities.ts` merges the same two scopes).
- * A stamp target from EITHER event is server-owned on BOTH create and
- * update, mirroring `promoteStampTargets` (any stamp target →
- * `managed`), so both writable-field helpers consult this set. */
-function stampTargetNames(target: Aggregate): ReadonlySet<string> {
-  const decls = [
-    ...(target.members ?? []).filter(isStampDecl),
-    ...(target.$container?.members ?? []).filter(isStampDecl),
-  ];
-  return new Set(decls.flatMap((s) => s.assignments.map((a) => a.target.head)));
 }
 
 /** Subset of `targetFields` suitable for use as `create`-operation
@@ -1723,16 +1685,11 @@ function stampTargetNames(target: Aggregate): ReadonlySet<string> {
  *
  *   1. **Origin tag** — exclude fields contributed by other macros
  *      (audit timestamps, soft-delete state, etc.).
- *   2. **Access modifier** — exclude `managed`, `token`, and
- *      `internal` (the same three that are excluded on update).
+ *   2. **Access modifier** — exclude `protected`, `stamped`, `token`
+ *      and `internal` (the same ones that are excluded on update).
  *      `immutable` is KEPT — it's the whole point: settable on
  *      create, frozen after.  `secret` is KEPT — client supplies
  *      password hashes / API keys at creation time.
- *   3. **Stamp target** — same exclusion as `writableUpdateFields`:
- *      a stamped field's value is server-derived at persist time, so
- *      it is never a create param (`promoteStampTargets` drops it from
- *      the create-input contract; the factory initialises it and the
- *      stamp overwrites at save).
  *
  * Companion to `writableUpdateFields`.  When `crud` grows a
  * `create` operation in a future phase, this is the helper it
@@ -1744,7 +1701,6 @@ export function writableCreateFields(target: Aggregate): readonly Property[] {
 /** The members of `fields` a create may set on `target` (see
  *  {@link writableCreateFields}). */
 function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]): Property[] {
-  const stamped = stampTargetNames(target);
   // A field another macro added is bookkeeping; one spliced with the
   // aggregate itself (a macro-synthesized aggregate) is its own declaration.
   const own = (target as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
@@ -1760,15 +1716,10 @@ function writableCreateFieldsOf(target: Aggregate, fields: readonly Property[]):
   return fields.filter((f) => {
     const origin = (f as { [ORIGIN_PROP]?: OriginToken })[ORIGIN_PROP];
     if (origin !== undefined && origin !== own && !createOrigins.has(origin)) return false;
-    if (stamped.has(f.name)) return false;
     // A field holding the aggregate's parts is a containment: no request
     // carries one, whichever way it is spelled.
     if (isInferredContainmentByName(f, parts)) return false;
-    const access = (f as { access?: FieldAccess }).access;
-    if (access === "managed" || access === "token" || access === "internal") {
-      return false;
-    }
-    return true;
+    return !isNeverSent(f.access);
   });
 }
 

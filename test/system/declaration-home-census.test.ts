@@ -53,6 +53,8 @@ const KNOWN: Readonly<Record<string, number>> = {
   "src/platform/hono/shared/json-revive.ts": 3,
   "src/platform/hono/shared/workflow/outbox.ts": 2,
   "src/platform/hono/shared/workflow/shared.ts": 1,
+  // `stepOwner` counts the contexts that declare a name, to spell a step in advice.
+  "src/system/migrations-builder.ts": 1,
 };
 
 const KEYED: Readonly<Record<string, number>> = {

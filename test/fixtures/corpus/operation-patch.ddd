@@ -13,7 +13,7 @@ system OperationPatch {
         operation update(title: string, note: string?) requires title != "locked" {
           patch(title, note)
         }
-        managed last: string = ""
+        protected last: string = ""
         operation renamed(to: string) { last := to }
       }
       command ReviseCard { card: Card id, title: string?, note: string? }

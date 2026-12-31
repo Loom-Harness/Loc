@@ -86,6 +86,21 @@ describe("dashboard — the projection half", () => {
     expect(routes).not.toContain("noteSum");
   });
 
+  // Absence: what a macro writes serves no field that no client reads.
+  it.each([
+    "internal",
+    "secret",
+  ])("leaves an `%s` column out of the row and the series", async (word) => {
+    const src = WITH_DASHBOARD.replace(
+      "lineCount: int",
+      `lineCount: int  ${word} margin: money${word === "internal" ? ' = money("0")' : ""}  ${word} seenAt: datetime`,
+    );
+    const files = await generateSystemFiles(src);
+    const wire = [...files].filter(([p]) => /query-projections|openapi/.test(p));
+    expect(wire.map(([, text]) => text).join()).toContain("totalSum");
+    expect(wire.map(([, text]) => text).join()).not.toMatch(/marginSum|seenAt|PerDay/);
+  });
+
   it("emits nothing without the macro", async () => {
     expect((await generateSystemFiles(WITHOUT)).has("api/host/query-projections.store.ts")).toBe(
       false,

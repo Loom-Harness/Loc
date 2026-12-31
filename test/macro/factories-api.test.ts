@@ -99,8 +99,8 @@ describe("member factories", () => {
   });
 
   it("field with access opt propagates the modifier", () => {
-    const p = field("createdAt", primType("datetime"), { access: "managed" });
-    expect((p as { access?: string }).access).toBe("managed");
+    const p = field("createdAt", primType("datetime"), { access: "stamped" });
+    expect((p as { access?: string }).access).toBe("stamped");
   });
 
   it("param builds a Parameter and wires $container on its type", () => {

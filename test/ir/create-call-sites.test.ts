@@ -198,7 +198,7 @@ describe("Agg.create({…}) call sites", () => {
 // the eval's `fileClaim` — which builds `Claim` inside `if let terms = … { }` —
 // validated clean and node emitted `Claim.create(…)` against a class with no
 // factory (TS2551).  `Claim` is non-constructible because its invariant reads
-// the `managed` field `reportedAt`.
+// the `protected` field `reportedAt`.
 describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () => {
   const CLAIM = `
       aggregate Rep {
@@ -209,7 +209,7 @@ describe("Agg.create({…}) nested in a workflow branch (claims eval D5)", () =>
       criterion ForPid(p: string) of Rep = pid == p
       aggregate Claim {
         lossDate: datetime
-        managed reportedAt: datetime
+        protected reportedAt: datetime
         description: string
         invariant description.length >= 10
         invariant lossDate <= reportedAt

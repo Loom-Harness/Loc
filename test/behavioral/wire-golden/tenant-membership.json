@@ -1040,6 +1040,11 @@
                 "after": "tia@x.test",
                 "before": null,
                 "field": "email"
+              },
+              {
+                "after": "invited",
+                "before": null,
+                "field": "status"
               }
             ],
             "correlationId": "<volatile:key>",
@@ -1141,6 +1146,11 @@
                 "after": "tia@x.test",
                 "before": null,
                 "field": "email"
+              },
+              {
+                "after": "invited",
+                "before": null,
+                "field": "status"
               }
             ],
             "correlationId": "<volatile:key>",
@@ -1198,6 +1208,11 @@
                 "after": null,
                 "before": "tia@x.test",
                 "field": "email"
+              },
+              {
+                "after": "erased",
+                "before": "active",
+                "field": "status"
               }
             ],
             "correlationId": "<volatile:key>",
@@ -1637,6 +1652,7 @@
               "email": "ours@x.test",
               "name": "",
               "role": "clerk",
+              "status": "invited",
               "user": null
             },
             "at": "<timestamp>",

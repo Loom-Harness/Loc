@@ -11,7 +11,7 @@ stringly-typed surface (`implements "X"` / `filter for "X"` /
 ```ddd
 capability softDeletable {
   internal isDeleted: bool
-  managed deletedAt: datetime?
+  protected deletedAt: datetime?
   filter not this.isDeleted            // behaviour the capability provides
 }
 
@@ -52,7 +52,7 @@ system Shop {
 ```
 
 `createdBy: User id` names that **principal**, not a domain aggregate — there is
-no `aggregate User` and none is needed. The two fields are `managed`, so they
+no `aggregate User` and none is needed. The two fields are `stamped`, so they
 never appear as form inputs, and a scaffolded list/detail page renders them as
 read-only stamped values rather than as links to an aggregate detail route.
 
@@ -362,15 +362,15 @@ A context-level stamp lands on every aggregate of the context, so each of them
 declares the fields it writes (`loom.stamp-field-missing`).
 
 A non-optional `updatedAt`-style column is filled on insert only by the
-`onCreate` assignment; an `onUpdate`-only target (an edit counter, a
-`touchedAt: datetime?`) keeps its declared default or stays absent on a
-fresh row.
+`onCreate` assignment, so a field stamped `onUpdate` only is optional
+(`stamped touchedAt: datetime?`) and stays absent on a fresh row
+(`loom.stamped-without-stamp`).
 
 ```ddd
 aggregate Order is optimisticallyConcurrent {
   subject: string
-  createdAt: datetime
-  updatedAt: datetime
+  stamped createdAt: datetime
+  stamped updatedAt: datetime
 
   stamp onCreate {
     createdAt := now()
@@ -391,22 +391,19 @@ only from `attributed`: a hand-written `createdBy: User id` does not resolve.
 
 ### Stamp targets are server-owned wire fields
 
-A field assigned by any `stamp` block is server-populated at persist
-time, so it is **never client input** — on create *or* update — while
-staying readable everywhere:
+A `stamp` sets a `stamped` or an `internal` field (or a `token`); any other
+target is `loom.stamp-target-not-stamped`.  So a stamp target is **never client
+input** — on create *or* update:
 
-- Enrichment promotes a stamp target that is still create-writable to
-  `access: managed` (`promoteStampTargets`), which drops it from the
-  create-input contract (`forCreateInput`) every backend's Create
-  request DTO, the frontend api-module schema, the scaffolded
+- `forCreateInput` drops it from the create-input contract every backend's
+  Create request DTO, the frontend api-module schema, the scaffolded
   create-form inputs, and the Playwright page-object fill derive from.
-- The `crud` `update` operation excludes stamp targets from its
-  params (`writableUpdateFields`), so the Update request DTO — which is
-  shaped from those params on every backend — cannot mass-assign a
+- The `crud` `update` operation leaves it out of its params
+  (`writableUpdateFields`), so the Update request DTO cannot mass-assign a
   stamped column (often the very one a row-security `filter` reads).
 
 Read surfaces (responses, views, detail/list pages) keep the field —
-`managed` is readable.  Pinned cross-backend by
+`stamped` is readable.  Pinned cross-backend by
 `test/conformance/stamp-request-no-leak-parity.test.ts`.
 
 ### Backend emission
@@ -459,7 +456,7 @@ Read surfaces (responses, views, detail/list pages) keep the field —
   principal id read off the threaded `current_user` map (`current_user.<idKey>`,
   nil-safe) — the controller pulls it from `conn.assigns.current_user` (the Auth
   plug populates it) and threads it on the write call.
-  The audit `createdAt`/`updatedAt` become real Ecto schema fields, and the managed `createdBy`/`updatedBy` are excluded
+  The audit `createdAt`/`updatedAt` become real Ecto schema fields, and the stamped `createdBy`/`updatedBy` are excluded
   from the changeset cast.  See `src/generator/elixir/vanilla/stamp-emit.ts`.
 
 ### Validator-gated stamp cases

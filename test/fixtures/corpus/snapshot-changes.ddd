@@ -1,6 +1,6 @@
 // `snapshot(x)` / `changes(a, b)` over an aggregate row.
 //
-// A snapshot is the aggregate's response record without its `managed` and
+// A snapshot is the aggregate's response record without its `stamped` and
 // `token` rows, so `changes` lists exactly the members a client can read.
 // `changes(null, snapshot(x))` is the first snapshot of a row.
 system SnapshotChanges {

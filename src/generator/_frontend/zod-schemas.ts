@@ -369,6 +369,16 @@ export function zodForRequest(t: TypeIR, isRecord: (name: string) => boolean): s
   }
 }
 
+/** The request schema of a field a routed write sends.  Its hook takes what the
+ *  route parses, so a required file is never `null`: the input that holds none
+ *  yet is refused at the field. */
+export function zodForSent(t: TypeIR): string {
+  return zodForRequest(t, NO_RECORD_SCHEMAS).replaceAll(
+    REQUEST_PRIMITIVE.File,
+    FROZEN_FILE_REF_ZOD,
+  );
+}
+
 /** One value-object field's schema.  A value object is a form's nested value
  *  too (a sub-form, a dynamic row), so an optional text-like field reads an
  *  empty input as absent, exactly as a top-level request field does

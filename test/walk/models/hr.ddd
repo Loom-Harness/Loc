@@ -36,7 +36,7 @@ subdomain People {
     enum EmployeeStatus { Active, OnLeave, Terminated }
 
     aggregate Department is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
-      managed tenantId: string
+      stamped tenantId: string
       code: string
       name: string check departmentNameIsRequired: name.trim().length > 0
       invariant departmentCodeIsRequired: code.length > 0
@@ -44,7 +44,7 @@ subdomain People {
     }
 
     aggregate Employee is timestamped, attributed, softDeletable, tenantScoped, optimisticallyConcurrent has crud, softDelete {
-      managed tenantId: string
+      stamped tenantId: string
       name: PersonName
       email: string sensitive(pii) check emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$") mask unless currentUser.role == hr
       phone: string? sensitive(pii) mask unless currentUser.role == hr

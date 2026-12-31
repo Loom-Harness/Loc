@@ -34,7 +34,7 @@ import {
   servedPartLines,
   servedRowLines,
 } from "./read-record.js";
-import { wireProjectionEntity } from "./repository-wire-builder.js";
+import { rowAddressedTo, wireProjectionEntity } from "./repository-wire-builder.js";
 import { TT } from "./ts-symbols.js";
 
 const kit = (name: "wire" | "snapshot"): string => ref(tsNamed(NODE_MODULES.wire, name));
@@ -64,7 +64,7 @@ export function buildAggregateWireFile(
     wireProjectionEntity(agg, instance, ctx, {
       ...(withPlan && plan ? { plan } : {}),
       partType: domain,
-      to: "currentUser",
+      to: rowAddressedTo(agg, instance, ctx, "currentUser"),
     });
   const principal = `, currentUser: ${TT.User} | null`;
   const partSerializers = agg.parts

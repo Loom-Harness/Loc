@@ -135,8 +135,8 @@ function checkReturns(
         "error",
         diagMessage("loom.return-type-mismatch", {
           label,
-          actual: typeToString(bad.type),
-          declared: typeToString(declared),
+          actual: typeToString(bad.type, declared),
+          declared: typeToString(declared, bad.type),
           branch: bad.branch,
         }),
         { node: n, property: "value", code: "loom.return-type-mismatch" },

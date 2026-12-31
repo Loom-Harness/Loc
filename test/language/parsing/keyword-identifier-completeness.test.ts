@@ -123,7 +123,6 @@ const DOMAIN_WORD_FLOOR = [
   "key",
   "kind",
   "literal",
-  "managed",
   "money",
   "parent",
   "query",

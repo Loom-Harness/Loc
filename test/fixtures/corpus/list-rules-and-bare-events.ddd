@@ -61,6 +61,7 @@ system ListRules {
   test e2e "a tick with no field reaches its listener" against api {
     let before = StockApi.listSweeps()
     advance 8m
+    settle
     let after = StockApi.listSweeps()
     expect(after.total).toBe(before.total + 1)
   }

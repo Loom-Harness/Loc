@@ -36,7 +36,7 @@
 //                    payload family, channel/channelSource, seed, views,
 //                    transactional workflow, aggregate tests
 //    Inventory ..... cross-context `X id`, Quantity VO, nested parts,
-//                    managed fields, guid ids, non-transactional `for…in`
+//                    protected and stamped fields, non-transactional `for…in`
 //    Procurement ... extern operation, provenanced field, approval flow,
 //                    transactional goods-receipt workflow
 //    Crm ........... abstract aggregate + `extends` (TPH/sharedTable),

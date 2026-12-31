@@ -1056,7 +1056,10 @@ function applySuffixToRecv(
         const op = findOperationInEnv(env, recv.name);
         if (op?.returnType) declared = lowerType(op.returnType, env);
         else {
-          const vo = findValueObjectByName(env, recv.name);
+          // Of two contexts' value objects a page means the one its backend hosts.
+          const vo = env.ui
+            ? typingFor(suffix).index.find("valueobject", recv.name, suffix)
+            : findValueObjectByName(env, recv.name);
           if (vo)
             declared = { kind: "valueobject", name: vo.name, ...foreignContextOf(vo, env.ctx) };
         }
@@ -2233,18 +2236,19 @@ function lowerBuilderCall(expr: BuilderCall, env: Env): ExprIR {
     const partSlots = new Map(
       ent.members.filter(isProperty).map((p) => [p.name, lowerType(p.type, env)]),
     );
-    const fields = expr.entries
+    const fields: { name: string; value: ExprIR; defaulted: boolean }[] = expr.entries
       .filter((e) => e.name !== undefined)
       .map((e) => ({
         name: e.name as string,
         value: lowerInSlot(e.value, partSlots.get(e.name as string), env),
+        defaulted: false,
       }));
     // A defaulted field the construction leaves out holds its declared default.
     for (const p of ent.members.filter(isProperty)) {
       const value = fields.some((f) => f.name === p.name)
         ? undefined
         : declaredDefault(p, partSlots.get(p.name), env);
-      if (value) fields.push({ name: p.name, value });
+      if (value) fields.push({ name: p.name, value, defaulted: true });
     }
     // A part contained by a SIBLING part (not the aggregate root) is nested:
     // its enclosing parent has no id at construction time, so the FK is stamped

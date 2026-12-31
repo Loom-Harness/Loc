@@ -82,7 +82,8 @@ Migration:
 // backfill — shares the `Agg.field` prefix, left-factored so the parser
 // stays LL(k)), or a table step (`OldName -> NewName`, `A.Name -> B.Name`).
 // Disambiguation: `sql` keyword ⇒ raw step; `ID '->'` ⇒ table rename;
-// `ID '.' ID '->' ID '.'` ⇒ table move; any other `ID '.'` ⇒ column step.  A
+// `ID '.' ID '->' ID '.'` ⇒ table move; any other `ID '.'` ⇒ column step, whose
+// owner is `Context.Name` when a third `'.'`-separated name follows.  A
 // column step's `owner` is a cross-reference to the still-present aggregate
 // — or enum, for an enum VALUE rename (`Status.Draft -> Pending`), which has
 // the column-rename shape exactly and so cannot be told apart by the parser:
@@ -142,7 +143,14 @@ SqlStep:
 type MigrationStepOwner = Aggregate | EnumDecl;
 
 ColumnStep:
-    owner=[MigrationStepOwner:ID] '.' field=Name ('->' renamedTo=Name | ':=' value=Expression);
+    (owner=[MigrationStepOwner:ID] | owner=[MigrationStepOwner:QualifiedStepOwner]) '.' field=Name
+    ('->' renamedTo=Name | ':=' value=Expression);
+
+// `Context.Name`, the owner of a column step where several contexts declare the
+// name (`Sales.Kind.offer -> deal`).  Its own rule and not
+// `ContextQualifiedName`: the optional tail there would take the `.field`.
+QualifiedStepOwner returns string:
+    ID '.' ID;
 
 // A table step renames and/or moves the table(s) of an aggregate, workflow or
 // projection, keeping their rows:
@@ -2101,12 +2109,13 @@ DomainServiceOperation:
 //
 //   editable (default) — client read+write
 //   immutable          — given once, at creation; never changes
-//   managed            — server-managed; client read-only
+//   protected          — client read-only; an operation changes it
+//   stamped            — client read-only; a `stamp` rule sets it
 //   token              — server-managed; echoed by client on update (id, version)
 //   internal           — views may read; not exposed via API; no client input
 //   secret             — client write-only; never disclosed in any read
 //
-// All five names are also admitted as identifiers in property/parameter
+// All six names are also admitted as identifiers in property/parameter
 // /name-ref positions via `Property.name`, `LooseName`, `Name`
 // (same soft-keyword treatment as `money`) so this addition does not
 // break user code that already uses `secret` etc. as a field name.
@@ -2115,7 +2124,7 @@ DomainServiceOperation:
 // does on an operation, so a reader sees first who may see or change it.  A
 // field takes at most one.
 //
-// A field may be NAMED by one of the words (`secret: string`, `managed secret:
+// A field may be NAMED by one of the words (`secret: string`, `protected secret:
 // string`).  A soft keyword immediately followed by `:` is an ID, never a
 // keyword; the LEXER enforces that (`soft-keyword-colon-guard.ts`, wired into
 // `DddTokenBuilder`).  The same guard covers the words that trail a type (`paged`,
@@ -2126,9 +2135,9 @@ DomainServiceOperation:
 // guarded list is in `soft-keyword-colon-guard.ts` and the constraint is
 // re-derived from this grammar by `soft-keyword-colon-guard.test.ts`.
 FieldAccess returns string:
-    'immutable' | 'managed' | 'token' | 'internal' | 'secret';
+    'immutable' | 'protected' | 'stamped' | 'token' | 'internal' | 'secret';
 
-// `money` and the five field-access keywords are admitted as property
+// `money` and the six field-access keywords are admitted as property
 // names so pre-existing files that named a field `money` / `secret` /
 // etc. keep parsing.  Hard-keyword positions for `money` remain
 // `PrimitiveType` and `PrimitiveConversion`; for the access modifiers they remain
@@ -2435,18 +2444,18 @@ SoftKeywordsNoType returns string:
       | 'i18n' | 'immutable' | 'implies' | 'index' | 'inheritanceUsing' | 'instance'
       | 'internal' | 'is' | 'isolationLevel' | 'issuer' | 'java' | 'join'  | 'key'
       | 'keyPrefix' | 'kind' | 'label' | 'language' | 'literal' | 'loads' | 'local' 
- | 'managed' | 'mask' | 'migration' | 'mock'
+ | 'mask' | 'migration' | 'mock'
   | 'node' | 'none'  | 'observe' | 'of' | 'ogImage' | 'oidc'
       | 'onCreate' | 'onDelete' | 'onDisclose' | 'onRead' | 'onUpdate'  | 'origins' | 'own'  | 'paged' | 'parent'
       | 'part' | 'path' | 'payload' | 'permissions' | 'persistedAs' | 'persistence'  | 'platform' | 'plural' | 'policy'
-      | 'port' | 'projection' | 'provenanced' | 'provider' | 'published'
+      | 'port' | 'projection' | 'protected' | 'provenanced' | 'provider' | 'published'
       | 'python' | 'query' | 'queryHandler' | 'rateLimited' | 'raw'  
       | 'readonly'     | 'reply'
        | 'requirement' | 'resource' | 'resources' | 'response' | 'retention'
       | 'retrieval' | 'roles' | 'route' | 'schema' | 'scopes' | 'secret' | 'seed' | 'select'
       | 'send' | 'sensitive' | 'sensitivity'  | 'serves' | 'service' | 'share'
       | 'shape'    
-      | 'solution' | 'source' | 'sql' | 'stamp' | 'state' | 'storage' | 'store' | 'subframe'
+      | 'solution' | 'source' | 'sql' | 'stamp' | 'stamped' | 'state' | 'storage' | 'store' | 'subframe'
       | 'subdomain'  | 'targets' | 'term' | 'tenancy' | 'tenant' | 'testCase' | 'theme' | 'timerSource'
       | 'title' | 'token' | 'transactional' | 'ttl' | 'type' | 'updated' | 'ui' | 'unchecked' | 'use' | 'user' | 'using'
  | 'valueObject' | 'verifies'   | 'workflow' | 'write'

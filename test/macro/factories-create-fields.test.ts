@@ -37,7 +37,7 @@ describe("writableCreateFields — modifier filter", () => {
     ["editable", true, "subject: string"],
     ["immutable", true, "immutable slug: string"],
     ["secret", true, "secret pwd: string"],
-    ["managed", false, "managed createdAt: datetime"],
+    ["stamped", false, "stamp onCreate { createdAt := now() } stamped createdAt: datetime"],
     ["token", false, "token rev: int"],
     ["internal", false, "internal flag: bool"],
   ])("field with access %s is %s in create input", async (modifier, expectIncluded, decl) => {
@@ -59,7 +59,8 @@ describe("writableCreateFields — modifier filter", () => {
         subject: string
         immutable slug: string
         secret passwordHash: string
-        managed createdAt: datetime
+        stamped createdAt: datetime
+        stamp onCreate { createdAt := now() }
         token rev: int
         internal flag: bool
       }`,
@@ -79,7 +80,7 @@ describe("stamp targets are server-owned — excluded from create AND update inp
     const agg = await aggregate(
       `aggregate Doc {
         title: string
-        createdByRole: string
+        stamped createdByRole: string
         stamp onCreate { createdByRole := "x" }
       }`,
       "Doc",
@@ -93,7 +94,7 @@ describe("stamp targets are server-owned — excluded from create AND update inp
       `stamp onUpdate { touchedBy := "x" }
       aggregate Doc {
         title: string
-        touchedBy: string
+        stamped touchedBy: string?
       }`,
       "Doc",
     );

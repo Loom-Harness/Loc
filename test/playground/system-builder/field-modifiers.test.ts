@@ -309,9 +309,9 @@ describe("field modifiers — access", () => {
   });
 
   it("leaves an existing default where it is", () => {
-    const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("total"), "managed");
-    expectHunk(SRC, out, ["      total: decimal = 0"], ["      managed total: decimal = 0"]);
-    expect(modsOf(out as string, "total")).toMatchObject({ access: "managed", default: "0" });
+    const out = setFieldAccess(SRC, "aggregate", "Order", fieldIndex("total"), "protected");
+    expectHunk(SRC, out, ["      total: decimal = 0"], ["      protected total: decimal = 0"]);
+    expect(modsOf(out as string, "total")).toMatchObject({ access: "protected", default: "0" });
   });
 
   it("replaces the keyword in place", () => {

@@ -3,7 +3,12 @@
 // can pull them from a single import.
 
 export { checkIconOnlyButtonName, checkImageAltText, checkThemeContrast } from "./a11y.js";
-export { checkClaimTypeNames, checkExistsNames, checkUiIdNames } from "./ambiguous-names.js";
+export {
+  checkClaimTypeNames,
+  checkExistsNames,
+  checkMigrationOwnerNames,
+  checkUiIdNames,
+} from "./ambiguous-names.js";
 export { checkApiRoutes } from "./api-routes.js";
 export { checkAuthBlock } from "./auth.js";
 export { checkBindingLayout } from "./binding-layout.js";
@@ -95,6 +100,7 @@ export { checkRoles } from "./roles.js";
 export { checkSavePreconditions } from "./save-precondition.js";
 export { checkSeeds } from "./seed.js";
 export { checkStampFields } from "./stamp-fields.js";
+export { checkStampedFields } from "./stamped-fields.js";
 export {
   checkAssignOrCall,
   checkCallStmt,

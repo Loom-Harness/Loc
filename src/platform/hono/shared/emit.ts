@@ -1,5 +1,6 @@
 import { requiredAuth } from "../../../generator/_auth/required-auth.js";
 import { rabbitConsumerQueues } from "../../../generator/_channels/auth.js";
+import { keepsRowsBelow } from "../../../generator/typescript/child-rows.js";
 import { BUILD_HASH_FILE } from "../../../generator/typescript/emit/build-info.js";
 import {
   BY_ID_CACHE_PATH,
@@ -56,6 +57,7 @@ import {
   systemPrincipalIdValue,
   systemSlots,
 } from "../../../ir/plan/principal-copy.js";
+import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
 import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
@@ -718,6 +720,22 @@ ${
 export class NotImplementedError extends Error {
   constructor(message: string) { super(message); this.name = "NotImplementedError"; }
 }
+/** A copy of \`event\`, if hand-written code of \`owner\` may raise it: its type lists the
+ *  events that may be, and this refuses one a cast got past it.  The code keeps the
+ *  original, so what it changes there afterwards is raised nowhere. */
+export function raisable<E extends { readonly type: string }>(owner: string, may: readonly E["type"][], event: E): E {
+  const raised = { ...event };
+  if (!may.includes(raised.type)) throw notRaisable(owner, raised.type);
+  return raised;
+}
+/** The \`events\` a save drained from an aggregate with hand-written code: whatever way one
+ *  got there, it is an event \`owner\` may raise, and stays the one it is. */
+export function drained<E extends { readonly type: string }>(owner: string, may: readonly string[], events: E[]): E[] {
+  for (const event of events) if (!may.includes(Object.freeze(event).type)) throw notRaisable(owner, event.type);
+  return events;
+}
+const notRaisable = (owner: string, type: string): Error =>
+  new Error(\`\${owner} raised '\${type}', which the model does not let it raise\`);
 `
     : ""
 }/** Wraps an exception thrown by a user-supplied extern handler.  The
@@ -1928,6 +1946,7 @@ export function generateTypeScriptForContexts(
       NODE_FILES.outbox,
       renderOutbox({
         durable: chPlan.outboxEvents,
+        raised: chPlan.hostedDurable,
         carriesOrigin: authRequired,
         delivery,
         contexts: [merged],
@@ -2480,6 +2499,7 @@ export function generateTypeScriptForContexts(
         emitTrace,
         opFragments,
         crossOrgOf(agg),
+        raisableEvents(ctx, system?.sys, agg),
       );
       // Extern operations (docs/extern.md): the aggregate is emitted as an
       // abstract `<Agg>Base` (`<agg>.base.ts`, generated) plus the user's
@@ -2558,6 +2578,9 @@ export function generateTypeScriptForContexts(
         construct,
       );
       const shape = effectiveSavingShape(agg, resolveDataSource(agg));
+      if (shape === "relational" && keepsRowsBelow(agg)) {
+        out.set(NODE_FILES.keptRows, kitFile("node", NODE_FILES.keptRows));
+      }
       const attach = fileUpload ? attachCheckLines(agg, ctx) : [];
       const paramNames = new Set(
         [
@@ -3286,7 +3309,7 @@ export function generateTypeScriptForContexts(
   // The shared schema module follows its importers the same way: money can reach
   // a wire schema through a position `contextUsesMoney` does not walk (a
   // workflow or handler parameter).
-  if (system && [...out.values()].some((c) => c.includes("fileAddress"))) {
+  if (system && [...out.values()].some((c) => /\b(?:fileAddress|isFileKey)\b/.test(c))) {
     out.set(NODE_FILES.fileAddress, renderFileAddress(switchesTenant ? tenantSource : undefined));
   }
   const wireSchemas = new Set(
@@ -3869,14 +3892,8 @@ function renderHonoBootMigrate(
   const folder = `"./${NODE_FILES.migrations}"`;
   // On a deployable with several databases each one gets the chains that go in
   // it, as its own migrator.
-  const migrateCalls = usingMikro
-    ? databases === undefined
-      ? [`    await ${T.migrate}(db, { migrationsFolder: ${folder} });`]
-      : databases.map(
-          (dbase, i) =>
-            `    await ${T.migrate}(${i === 0 ? "db" : `db${i}`}, { migrationsFolder: ${folder}, database: ${JSON.stringify(dbase.name)} });`,
-        )
-    : databases === undefined
+  const migrateCalls =
+    databases === undefined
       ? [
           `    await ${T.asMigrator}(db, (owner) => ${T.migrate}(owner, { migrationsFolder: ${folder}, runtime: db }));`,
         ]
@@ -4078,7 +4095,6 @@ function indentBlock(text: string): string {
  */
 function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   const {
-    usingMikro,
     userShape,
     runSeedsAtBoot,
     outboxRelay,
@@ -4099,16 +4115,8 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   } = cfg;
   // On a deployable with several databases each database seeds its own
   // contexts' datasets, as its own migrator, with its own marker.
-  const seedRun = usingMikro
-    ? cfg.databases === undefined
-      ? `await ${T.runSeeds}(db);`
-      : cfg.databases
-          .map(
-            (dbase) =>
-              `await ${T.runSeeds}(${T.databaseHandle}(${JSON.stringify(dbase.name)}), ${JSON.stringify(dbase.name)});`,
-          )
-          .join("\n")
-    : cfg.databases === undefined
+  const seedRun =
+    cfg.databases === undefined
       ? `await ${T.asMigrator}(db, ${T.runSeeds});`
       : cfg.databases
           .map(

@@ -97,7 +97,8 @@ export interface ChannelPlan {
    *  earlier version had are parked by the relay alone. */
   hasOutbox: boolean;
   /** The events the outbox captures: every hosted durable event, once some listener or
-   *  wired binding takes events; none where there is nothing to deliver to. */
+   *  wired binding takes events; none where there is nothing to deliver to.  On a target
+   *  whose listeners are durable, only those that a listener or a wired binding takes. */
   outboxEvents: ReadonlySet<string>;
   /** The outbox tier runs with no in-process consumer — every drained row
    *  goes to the broker. */
@@ -241,7 +242,15 @@ export function channelPlan(
   // Only the relay parks them.
   const hasOutbox =
     captures || (mapsOutbox && backendListenersDurable(system?.deployable.platform));
-  const outboxEvents: ReadonlySet<string> = captures ? hostedDurable : new Set();
+  // A target whose listeners are durable stores a row per listener and channel.  An event
+  // that owes none has no row the relay could stream to the browsers, so it is dispatched
+  // in-process, which streams it.  Elsewhere the relay is handed the event itself.
+  const perDestination = backendListenersDurable(system?.deployable.platform);
+  const owed = (ev: string): boolean =>
+    !perDestination || brokerEvents.has(ev) || subscriptions.some((s) => s.event === ev);
+  const outboxEvents: ReadonlySet<string> = new Set(
+    captures ? [...hostedDurable].filter(owed) : [],
+  );
   const producerOnly = hasOutbox && consumed.size === 0;
   // Redis pub/sub has no consumer group: every replica is handed each message,
   // so its listeners claim the envelope id and one of them applies it.  (Kafka

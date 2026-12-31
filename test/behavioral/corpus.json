@@ -159,6 +159,23 @@
       "textProbe": "create-rows"
     },
     {
+      "name": "form-write-ui",
+      "ddd": "test/behavioral/form-write-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "form-write"
+    },
+    {
+      "name": "form-record-ui",
+      "ddd": "test/behavioral/form-record-ui.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "form-record",
+      "signedIn": true
+    },
+    {
       "name": "long-ui",
       "ddd": "test/behavioral/long-ui.ddd",
       "api": false,

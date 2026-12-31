@@ -23,11 +23,29 @@ export function formTarget(
   return op.kind === FORM_OPERAND_KIND[form] ? op.aggregate : undefined;
 }
 
+/** The api call an `OperationForm` names as its operand, given values and all. */
+export function formOperandOf(
+  form: ExprIR,
+): Extract<ExprIR, { kind: "call"; callKind: "page-api-op" }> | undefined {
+  if (form.kind !== "call" || form.name !== "OperationForm") return undefined;
+  const operand = form.args.find((_, i) => !form.argNames?.[i]);
+  return operand?.kind === "call" && operand.callKind === "page-api-op" ? operand : undefined;
+}
+
+/** Mark every `OperationForm`'s api operand as named, not sent: the form sends
+ *  it, with the values the call gives (`OperationForm { SalesApi.shipOrder(id:
+ *  id) }`) and the ones it asks for. */
+function nameFormOperands(e: ExprIR): void {
+  const operand = formOperandOf(e);
+  if (operand) operand.pageApiOp.bare = true;
+}
+
 /** Add `of: <Agg>` (or `runs: <Workflow>`) to every form in `body` whose operand
  *  is an api operation. */
 export function deriveApiFormOf(body: ExprIR | undefined): void {
   if (!body) return;
   walkExprDeep(body, (e) => {
+    nameFormOperands(e);
     if (e.kind !== "call" || e.callKind !== "free") return;
     const kind = FORM_OPERAND_KIND[e.name];
     if (!kind && e.name !== "WorkflowForm") return;

@@ -18,7 +18,7 @@ system LeakValueObjectHidden {
         label: string
         contact: Contact
         other: Contact?
-        managed seal: Seal = Seal { note: "new", serverRef: "none" }
+        protected seal: Seal = Seal { note: "new", serverRef: "none" }
         operation sealIt(x: string) { seal := Seal { note: "sealed", serverRef: x } }
         operation card(): Contact { return contact }
         operation boxed(): Box or Refused { return Box { contact: contact } }

@@ -115,7 +115,7 @@ system Helpdesk {
       aggregate InternalNote is optimisticallyConcurrent {
         ticket: Ticket id
         body: string
-        managed author: string
+        stamped author: string
         stamp onCreate { author := currentUser.id }
         filter currentUser.role == agent
         create(ticket: Ticket id, body: string) requires currentUser.role == agent {
@@ -154,12 +154,13 @@ system Helpdesk {
           else => 72
         }
         // Derived fields are not queryable, so the SLA deadline is stored.
-        managed dueAt: datetime
-        stamp onCreate { dueAt := now() + hours(slaHours()) }
+        // It moves with the priority.
+        protected dueAt: datetime
         derived overdue: bool = isOpen and now() > dueAt
         invariant resolvedAt != null when status == Resolved
 
         create(number: string, subject: string, description: string, priority: Priority, customer: Customer id) requires currentUser.role == agent {
+          dueAt := now() + hours(slaHours())
         }
 
         operation assign(to: Agent id) requires currentUser.role == agent when isOpen {

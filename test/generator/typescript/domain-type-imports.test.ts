@@ -17,7 +17,7 @@ system S {
       valueObject Quote { n: int  derived twice: int = Shared { n: 2 }.n }
       aggregate Beta has crud {
         q: Quote
-        tier: Tier?
+        stamped tier: Tier?
         stamp onCreate { tier := Gold }
       }
     }

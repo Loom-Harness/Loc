@@ -120,6 +120,20 @@ export const messages = {
   // ----------------------------------------------------------------------
   "loom.handler-duplicate": (p: { kind: unknown; record: unknown; handlers: unknown }) =>
     `${p.kind} '${p.record}' is caught by '${p.handlers}'. A record has at most one handler; keep one and give the others their own record.`,
+  "loom.handler-foreign-answer": (p: {
+    name: unknown;
+    row: unknown;
+    home: unknown;
+    context: unknown;
+  }) =>
+    `'${p.name}' answers '${p.row}', an aggregate row of context '${p.home}', and '${p.context}' has no response record for it. Declare a 'response' record in '${p.context}' with the fields the answer needs, and return that.`,
+  "loom.handler-unreachable": (p: {
+    form: unknown;
+    handler: unknown;
+    record: unknown;
+    route: unknown;
+  }) =>
+    `${p.form} '${p.handler}' can never run: no api routes '${p.record}' and nothing sends it. Add '${p.route}' to an api, or remove the handler.`,
   "loom.handler-one-record": (p: {
     kind: unknown;
     name: unknown;
@@ -516,6 +530,10 @@ export const messages = {
     `it is ${p.reason}. Every backend would render '${p.name}' verbatim as a name the generated ` +
     `handler never binds, so the project would not compile. Use a parameter, a 'let' binding, or ` +
     `a read of one of this context's aggregates bound to a 'let' ('let x = <Aggregate>.get(…)').`,
+  "loom.statement-in-lambda": (p: { place: unknown; param: unknown }) =>
+    `'${p.place}' writes a lambda with a block (\`${p.param} => { … }\`), whose statements would never run: a ` +
+    `lambda here is one expression (\`${p.param} => ${p.param} + 1\`).  Write the value as an expression, and ` +
+    `put a statement in the body itself, or in a loop over the rows (\`for ${p.param} in … { … }\`).`,
   "loom.statement-receiver": (p: { shown: unknown; receiver: unknown; kind: unknown }) =>
     `'${p.shown}(…)' calls nothing: '${p.receiver}' is ${p.kind}, which has no operation to call. Call an operation on an aggregate value (\`let x = <Aggregate>.get(id)\`, then \`x.<operation>(…)\`), or delete the line.`,
   "loom.statement-receiver#workflow-from-page": (p: { shown: unknown; receiver: unknown }) =>

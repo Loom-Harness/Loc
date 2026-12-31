@@ -935,6 +935,34 @@ describe("the attack sweep", () => {
     ]);
   });
 
+  it("tries the other values of an enum when a rule refuses the first", async () => {
+    const f = await facts();
+    const app = fakeApp();
+    const room = { enum: ["attic", "cellar"] };
+    const schema = { type: "object", required: ["room"], properties: { room } };
+    const shelve = (taken: string): SweepHost => ({
+      ...app,
+      openapi: {
+        ...app.openapi,
+        paths: {
+          ...app.openapi.paths,
+          "/shelve": { post: { requestBody: { content: { "application/json": { schema } } } } },
+        },
+      } as unknown as OpenApiDoc,
+      send: async (c, q) => {
+        if (!c.claims || q.path !== "/shelve") return app.send(c, q);
+        if ((q.body as { room: string }).room === taken)
+          return { status: 204, headers: {}, body: "" };
+        const body = JSON.stringify({ errors: [{ pointer: "/room" }] });
+        return { status: 422, headers: {}, body };
+      },
+    });
+    expect((await runSweep(f, shelve("cellar"))).notReached).toEqual([]);
+    expect((await runSweep(f, shelve("nowhere"))).notReached).toEqual([
+      { route: "POST /shelve", why: "input" },
+    ]);
+  });
+
   // A server lists a required query number's type as `["integer", "null"]`.
   it("fills a query number whose type is a list, and no refused tenant switch hides why it failed", async () => {
     const f = await facts();

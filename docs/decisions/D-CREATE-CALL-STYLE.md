@@ -17,7 +17,7 @@ form put the create-command wire record into the domain language.
 - An aggregate's `create` is a lifecycle method and is called like any other
   method: by name, or by position. The create input is the declared unnamed
   `create(…)` parameter list when there is one, else the properties minus the
-  server-owned (`managed` / `token` / `internal`) ones. Both spellings lower, in
+  server-owned (`protected` / `stamped` / `token` / `internal`) ones. Both spellings lower, in
   every body (domain bodies, workflows and handlers, unit tests), to the one
   record each backend's factory takes. `src/language/factory-call.ts` is the
   one mapping the validator and both lowerings share.

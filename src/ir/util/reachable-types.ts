@@ -78,6 +78,8 @@ export interface ScopeField {
   readonly type: TypeIR;
   readonly optional?: boolean;
   readonly default?: ExprIR;
+  /** A `secret` member as a frontend sees it: sent, and in no answer. */
+  readonly writeOnly?: true;
 }
 
 /**

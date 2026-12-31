@@ -15,7 +15,7 @@ system CanWriteScope {
     context Cases has handlers, multitenancy {
       aggregate Case has crud {
         title: string
-        managed closed: bool = false
+        protected closed: bool = false
         operation remark(text: string) when not closed { title := text }
         operation close() { closed := true }
       }

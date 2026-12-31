@@ -379,7 +379,7 @@ CREATE INDEX "lines_order_id_idx" ON "orders"."lines" ("order_id");
 
 `Order { … }` on an aggregate in an expression is an error that points at `Order.create(…)`. A `seed` row is the exception: it is data, written as a record literal ([Seeds](23-domain-services-and-seeds.md)).
 
-`create` takes named arguments, or positional ones against a declared `create(a, b)` signature ([`create` / `destroy`](06-behavior-and-statements.md#create--destroy--lifecycle-actions)). Its arguments are the create input, so a server-owned field such as a `managed` one is refused (`loom.create-server-field`), and a list that fits no input record is `loom.create-args`.
+`create` takes named arguments, or positional ones against a declared `create(a, b)` signature ([`create` / `destroy`](06-behavior-and-statements.md#create--destroy--lifecycle-actions)). Its arguments are the create input, so a server-owned field such as a `protected` one is refused (`loom.create-server-field`), and a list that fits no input record is `loom.create-args`.
 
 ```ddd
 valueObject Price { amount: int  currency: string }
@@ -582,6 +582,26 @@ OpenApiSpex.schema(%{title: "Region", type: :string, enum: ["EU", "US", "UK"]})
 
 Member names are kept verbatim on every backend (`US` on the wire everywhere; the shared DDL stores the column as `TEXT`).
 
+A value that nothing can ever give a field is a warning, `loom.enum-value-never-set`: either an
+operation is missing or the value is left over.
+
+```ddd
+enum OrderStatus { Draft, Placed, Cancelled }
+aggregate Order is optimisticallyConcurrent {
+  customer: string
+  status: OrderStatus = Draft
+  create(customer: string) { customer := customer }
+  operation place() when status == Draft { status := Placed }
+}
+// loom.enum-value-never-set: No operation sets 'Order.status' to 'Cancelled', and callers cannot
+// write the field. Add the operation, or remove the value.
+```
+
+It fires only where every write to the field is a literal value. A field on the create input or on
+crud's `update`, one that a parameter or an `extern` body may write, one a macro wrote, and one of an
+aggregate in an inheritance stay silent. So does a value that a default, a seed row, a migration
+backfill, an emitted event or another field of the same enum uses.
+
 ### Bare values across two enums
 
 A bare value is resolved from the **site's** expected type — a field or parameter default, a `:=` target, or either side of a comparison. Two enums may therefore share a member name, and each use picks the enum its site asks for. Where no site supplies a type, Loom refuses rather than guessing: `loom.ambiguous-enum-value`. Write the value qualified, or rename one member.
@@ -696,20 +716,21 @@ key and column as `end`.
 
 ## Access modifiers
 
-Every field carries an access modifier governing its role across three shapes: the **create** input, the **update** wire, and the **read** projection. It is one word in front of the field, on the field's own line (`internal note: string`; `loom.field-access-line`), as `private` stands in front of an operation. What says how the value is handled stays behind the type: `provenanced`, `unchecked`, `sensitive(…)`, the default, `check` and `mask unless`. `editable` (the default, no keyword) is full client read+write. The five explicit modifiers:
+Every field carries an access modifier governing its role across three shapes: the **create** input, the **update** wire, and the **read** projection. It is one word in front of the field, on the field's own line (`internal note: string`; `loom.field-access-line`), as `private` stands in front of an operation. What says how the value is handled stays behind the type: `provenanced`, `unchecked`, `sensitive(…)`, the default, `check` and `mask unless`. `editable` (the default, no keyword) is full client read+write. The six explicit modifiers:
 
 | Modifier | Read (response) | Create input | Update wire | Stored |
 |---|---|---|---|---|
 | `editable` *(default)* | ✓ | ✓ | ✓ | ✓ |
 | `immutable` | ✓ | ✓ | ✗ (nothing changes it) | ✓ |
-| `managed` | ✓ | ✗ (server seeds) | ✗ | ✓ |
+| `protected` | ✓ | ✗ | ✗ (an operation changes it) | ✓ |
+| `stamped` | ✓ | ✗ | ✗ (a `stamp` rule sets it) | ✓ |
 | `token` | ✓ | ✗ | ✗ (never a value the client sets) | ✓ |
 | `internal` | ✗ (never via API) | ✗ | ✗ | ✓ (projections may read) |
 | `secret` | ✗ (never disclosed) | ✓ | ✓ (write-only) | ✓ |
 
-The synthetic `id` and the `rowVersion` of `is optimisticallyConcurrent` are `token`; a client echoes `rowVersion` back as the `If-Match` header of a write. A `token` field must be non-nullable (`loom.token-nullable`). An `X id` field is `editable` by default whatever the target's `id` is, and so is a `T id[]` reference collection. `managed` fields get their first value in the `create` factory ([below](#a-server-owned-field-must-have-a-value)); `secret` and `internal` are dropped from the read projection. The built-in capabilities use these modifiers: `timestamped` declares `createdAt` / `updatedAt` as `managed`, `softDeletable` declares `isDeleted` as `internal` ([Capabilities](11-capabilities-filters-stamps.md)). The three columns of the matrix are shared functions every backend reads: `forApiRead`, `forCreateInput` and `forUpdateInput` in `src/ir/enrich/wire-projection.ts`.
+The synthetic `id` and the `rowVersion` of `is optimisticallyConcurrent` are `token`; a client echoes `rowVersion` back as the `If-Match` header of a write. A `token` field must be non-nullable (`loom.token-nullable`). An `X id` field is `editable` by default whatever the target's `id` is, and so is a `T id[]` reference collection. A `protected` or `internal` field gets its first value in the `create` factory ([below](#a-server-owned-field-must-have-a-value)); `secret` and `internal` are dropped from the read projection. The built-in capabilities use these modifiers: `timestamped` declares `createdAt` / `updatedAt` as `stamped`, `softDeletable` declares `isDeleted` as `internal` and `deletedAt` as `protected` ([Capabilities](11-capabilities-filters-stamps.md)). The three columns of the matrix are shared functions every backend reads: `forApiRead`, `forCreateInput` and `forUpdateInput` in `src/ir/enrich/wire-projection.ts`.
 
-A `managed` field passed to `create` is refused (`loom.create-server-field`). A page that reads an `internal` or `secret` field of an api row validates, but the generated frontend does not type-check: the response type omits the field.
+A `protected` or `stamped` field passed to `create` is refused (`loom.create-server-field`). A page that reads an `internal` or `secret` field of an api row validates, but the generated frontend does not type-check: the response type omits the field.
 
 A value object's `secret` or `internal` field is left off the wire wherever the value object is served — responses, operation and query answers, payload records, history, projections and the published contract, where a `secret` member is `writeOnly`. `secret` stays part of create and update input. Where the field cannot be left off, the model is refused (`loom.mask-value-object-field`): an event that carries the value object, a workflow state field holding it, a call into another deployable's api that sends it, and an `internal` field on a value object a client supplies (a value object is replaced whole, so the client could neither send the field nor keep it). A frozen target serializes every field and refuses the model (`loom.target-frozen-unsupported`).
 
@@ -799,11 +820,11 @@ A same-context `unchecked` is a warning (`loom.unchecked-same-context`);
 ### `immutable` — given once
 
 An `immutable` field gets its value when the aggregate or the part is made, and nothing changes it
-afterwards. Its `create` may set it, by a parameter or in the body, and so may a `stamp onCreate`.
+afterwards. Its `create` may set it, by a parameter or in the body.
 Every later assignment is an error (`loom.assign-to-immutable`): in an operation, `internal` and
 `private` ones included, in an operation of a part, through a path (`line.sku := s`), by `+=` or
-`-=`, in a `stamp onUpdate`, and in an `apply` of an event an operation raises. An `immutable`
-field without a value stays without one.
+`-=`, and in an `apply` of an event an operation raises. An `immutable`
+field without a value stays without one. A `stamp` sets a `stamped` field, never this one.
 
 ```ddd
 aggregate Order {
@@ -826,57 +847,94 @@ public submit(): void {
 An `extern` body is hand-written code, which the compiler does not read: keep the rule there
 yourself.
 
-### A field that only an operation moves
-
-A `status` that only `approve()` may move is a plain field. What keeps a client from setting it
-directly is that no `create` or `update` takes it, so the aggregate writes those itself and does
-not say `has crud`, which is for a record without a lifecycle:
+In a workflow the word means the same: its `create` sets the field, and an `on` that assigns it is
+an error. A projection has no `create`, and any event may be the first one it folds, so the word is
+refused there (`loom.projection-immutable-field`).
 
 ```ddd
-aggregate Claim is optimisticallyConcurrent {
-  status: ClaimStatus = UnderReview
+workflow Shipping {
+  order: Order id
+  immutable code: string
+  create(e: Opened) by e.order { order := e.order  code := e.code }
+  on(e: Recoded) by e.order { code := e.code }      // error: loom.assign-to-immutable
+}
+projection OrderCodes key: order {
+  order: Order id
+  immutable code: string                            // error: loom.projection-immutable-field
+  on(e: Opened) { code := e.code }
+}
+```
+
+### `protected` and `stamped` — who changes a field
+
+Clients read both and send neither. The word says who changes the field instead:
+
+| Word | Who changes it |
+|---|---|
+| `protected` | an operation or a `create` that assigns it by name |
+| `stamped` | a [`stamp` rule](11-capabilities-filters-stamps.md#stamp-oncreateonupdate-----lifecycle-assignments), and nothing else |
+
+```ddd
+aggregate Claim is optimisticallyConcurrent, has crud {
   description: string
-  create(description: string) { description := description }
-  operation update(description: string) { patch(description) }
-  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) {
-    precondition status == UnderReview
+  protected status: ClaimStatus = UnderReview
+  stamped filedAt: datetime
+  stamp onCreate { filedAt := now() }
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) when status == UnderReview {
     status := Approved
   }
 }
 ```
 
 ```ts
-// generated (node), claim.ts
+// generated (node), claim.ts: `status` and `filedAt` are on no request
 public approve(): void {
-  if (!(this._status === ClaimStatus.UnderReview)) throw new DomainError("Business rule violated");
+  if (!(this._status === ClaimStatus.UnderReview)) throw new DisallowedError(/* … */);
   this._status = ClaimStatus.Approved;
 }
-public update(description: string): void {   // takes no `status`
+public update(description: string): void {
   this._description = description;
 }
+static create(input: { description: string }): Claim { /* status: ClaimStatus.UnderReview, filedAt: now */ }
 ```
 
-With `has crud` on the same aggregate, `POST /claims/{id}/update {"status":"Approved"}` would set
-the field at whatever gate the *update* carries, skipping both the `requires` on `approve()` and
-its `precondition`. The warning `loom.update-gate-suggestion` names the field and the gated
-operation. It fires for any gate on the operation — `requires`, a `when` state gate, or a
-`precondition` reading the field and no parameter, also through a `function` or a `derived` of the
-aggregate — so a `when`-only state machine with no auth is caught too. A field that only the
-generic update writes never fires it, nor does a `precondition` over other fields or one that
-compares the field with a parameter. `has crud(requires: <Policy>)` does not close the bypass:
-that gate is the same on create, update and destroy, and the update still writes every field.
+`has crud` leaves both out of `create` and `update`. A `create` parameter of that name
+(`loom.create-param-not-a-field`), `patch(status)` (`loom.operation-patch`) and
+`Claim.create(status: …)` (`loom.create-server-field`) are errors. A history lists a change of a
+`protected` field and leaves a `stamped` one out, since every save moves it.
 
-A `managed` field is off both inputs while operations still assign it:
+The word and the rule go together:
+
+- A `stamp` sets a `stamped` or an `internal` field, or a `token`. Any other target is
+  `loom.stamp-target-not-stamped`, judged on each aggregate a context's or a capability's stamp
+  lands on. A stamp that names no stored field is `loom.stamp-field-missing`.
+- An operation, a `create` or another body that assigns a `stamped` field is
+  `loom.assign-to-stamped`. A deadline set at creation and moved by an operation is `protected`:
+  set it in the body of the `create`.
+- A `stamped` field that no rule sets at creation is `loom.stamped-without-stamp`; one stamped
+  `onUpdate` only may be optional instead. The first value is not computed from the field itself: a
+  counter is `stamp onCreate { edits := 0 }  stamp onUpdate { edits := edits + 1 }`.
+- A `stamped` field takes no default (`loom.stamped-field-default`), and stands on an aggregate or a
+  capability only (`loom.stamped-field-place`). On an event-sourced aggregate `apply` sets every
+  field.
+
+A plain field that a gated operation moves stays on the generic `update`:
 
 ```ddd
-managed status: TicketStatus = New
-```
-
-```ts
-static create(input: { title: string }): Ticket {
-  return new Ticket({ id: Ids.newTicketId(), title: input.title, status: TicketStatus.New, rowVersion: 1 });
+aggregate Claim has crud {
+  status: ClaimStatus = UnderReview
+  operation approve() requires currentUser.permissions.contains(permissions.claimsApprove) { status := Approved }
 }
 ```
+
+`POST /claims/{id}/update {"status":"Approved"}` then sets the field at whatever gate the *update*
+carries, skipping the one on `approve()`. The warning `loom.update-gate-suggestion` names the field
+and the operation, and `protected status` is the answer. It fires for any gate on the operation —
+`requires`, a `when` state gate, or a `precondition` reading the field and no parameter, also through
+a `function` or a `derived` of the aggregate. A field that only the generic update writes never fires
+it, nor does a `precondition` over other fields or one that compares the field with a parameter.
+`has crud(requires: <Policy>)` does not close the bypass: that gate is the same on create, update and
+destroy, and the update still writes every field.
 
 ```ddd
 context Orders {
@@ -884,27 +942,31 @@ context Orders {
   aggregate Order is optimisticallyConcurrent has crud {
     reference: string                  // editable (default)
     immutable slug: string             // set once at creation
-    managed createdAt: datetime        // server stamps it; not client-writable
+    protected reviews: int             // an operation changes it; clients only read
+    stamped createdAt: datetime        // the stamp below sets it; clients only read
     token revision: int                // server-owned; on reads only
     secret couponCode: string          // accepted on write; never sent back
     internal internalScore: int        // hidden from clients
     status: Status = Open
+    stamp onCreate { createdAt := now() }
+    operation review() { reviews += 1 }
   }
 }
 ```
 
-The **create input** drops `managed` / `token` / `internal` (`createdAt`, `revision`, `internalScore`) but keeps `secret` and `immutable` (`couponCode`, `slug`):
+The **create input** drops `protected` / `stamped` / `token` / `internal` (`reviews`, `createdAt`, `revision`, `internalScore`) but keeps `secret` and `immutable` (`couponCode`, `slug`):
 
 ::: tabs backend
 == node
 ```ts
-// <context>/order.ts — managed/token/internal are seeded server-side
+// <context>/order.ts — the server gives the rest their first value
 static create(input: { reference: string; slug: string; couponCode: string; status?: Status }): Order {
   return new Order({
     id: Ids.newOrderId(),
     reference: input.reference,
     slug: input.slug,
-    createdAt: new Date(),        // managed datetime → now
+    reviews: 0,                   // protected int → 0
+    createdAt: new Date(),        // the stamp
     revision: 0,                  // token int → 0
     couponCode: input.couponCode,
     internalScore: 0,             // internal int → 0
@@ -938,24 +1000,24 @@ class CreateOrderRequest(BaseModel):
 ```
 ::: end
 
-The **read projection** drops `secret` and `internal` (`couponCode`, `internalScore`) and keeps `managed` / `token` / `immutable`:
+The **read projection** drops `secret` and `internal` (`couponCode`, `internalScore`) and keeps `protected` / `stamped` / `token` / `immutable`:
 
 ::: tabs backend
 == node
 ```ts
 // <context>/order.wire.ts
 return wire({ id: order.id as string, reference: order.reference, slug: order.slug,
-  createdAt: (order.createdAt as Date).toISOString().replace(/\.000Z$/, "Z"),
+  reviews: order.reviews, createdAt: (order.createdAt as Date).toISOString().replace(/\.000Z$/, "Z"),
   revision: order.revision, status: order.status as string, rowVersion: order.rowVersion });
 ```
 == dotnet
 ```csharp
-public sealed record OrderResponse([property: Required] Guid Id, /* Reference, Slug, CreatedAt, */
+public sealed record OrderResponse([property: Required] Guid Id, /* Reference, Slug, Reviews, CreatedAt, */
     [property: Required] int Revision, [property: Required] Status Status, [property: Required] int RowVersion);
 ```
 == java
 ```java
-public record OrderResponse(UUID id, String reference, String slug, String createdAt, int revision, Status status, int rowVersion) { /* from(Order) */ }
+public record OrderResponse(UUID id, String reference, String slug, int reviews, String createdAt, int revision, Status status, int rowVersion) { /* from(Order) */ }
 ```
 == python
 ```python
@@ -963,6 +1025,7 @@ class OrderResponse(BaseModel):
     id: str
     reference: str
     slug: str
+    reviews: Int32
     createdAt: str
     revision: Int32
     status: Status
@@ -972,14 +1035,14 @@ class OrderResponse(BaseModel):
 ```elixir
 # lib/api_web/a/order_controller.ex — serialize/1 lists the wire fields
 %{"id" => record.id, "reference" => record.reference, "slug" => record.slug,
-  "createdAt" => record.created_at, "revision" => record.revision, # … status, rowVersion
+  "reviews" => record.reviews, "createdAt" => record.created_at, "revision" => record.revision, # … status, rowVersion
 }
 ```
 ::: end
 
 ### A server-owned field must have a value
 
-`managed` / `internal` / `token` take a field off the create input, so something on the server has to write it. A non-optional server-owned field is constructible when its type has a language-defined **seed**, or when the model supplies a value:
+`protected` / `internal` / `token` take a field off the create input, so something on the server has to write it. (A `stamped` field has its rule.) A non-optional server-owned field is constructible when its type has a language-defined **seed**, or when the model supplies a value:
 
 | Type | Seed |
 |---|---|
@@ -989,13 +1052,13 @@ class OrderResponse(BaseModel):
 | `string` | `""` |
 | `T[]` | `[]` |
 
-The other two sources are a `= <default>` (materialised at construction) and a `stamp onCreate` / `stamp onUpdate`; a `T?` field is simply `null`. The table is `src/ir/util/server-init-seed.ts`, which every backend reads.
+The other two sources are a `= <default>` (materialised at construction) and the body of the `create`; an `internal` field may also take a `stamp onCreate`. A `T?` field is simply `null`. The table is `src/ir/util/server-init-seed.ts`, which every backend reads.
 
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   title: string
-  managed openedAt: datetime       // no default: created at now
-  managed hits: int                // created at 0
+  protected openedAt: datetime       // no default: created at now
+  protected hits: int                // created at 0
   create(title: string) { }
 }
 ```
@@ -1012,16 +1075,17 @@ Every other type has no honest seed — `money` has no currency, an enum has no 
 context Billing {
   aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
-    managed total: money      // refused — no client param, no default, no stamp
+    protected total: money    // refused — no client param, no default, no stamp
   }
 }
 ```
 
 ```
-loom.unconstructible-server-field: aggregate 'Invoice' cannot be created: field 'total' is 'managed',
-so it is not on the create input, but nothing writes it — it has no '= <default>' and no lifecycle
-stamp. Give it a default ('total: … = <expr>'), stamp it ('stamp onCreate { total := … }'), or make
-it optional ('total: …?').
+loom.unconstructible-server-field: aggregate 'Invoice' cannot be created: field 'total' is 'protected',
+so it is not on the create input, but nothing writes it. Every create would leave it unset (a null
+into a NOT NULL column). Give it a default ('protected total: … = <expr>'), set it in the body of the
+'create' ('total := …'), or make it optional ('protected total: …?'). If a rule sets it, declare it
+'stamped' with its 'stamp onCreate'.
 ```
 
 ## `unique (…)` — the set-level invariant
@@ -1212,5 +1276,38 @@ public async Task<IActionResult> CloseOrder([FromBody] CloseOrderBody body)
 }
 ```
 ::: end
+
+A handler answers a row of its own context only (`loom.handler-foreign-answer`). To hand on what
+another context's query answered, declare a record with the fields you need:
+
+```ddd
+response BadgeCard { label: string }
+queryHandler OneBadge(q: OneBadge): BadgeCard {   // `: Rooms.Badge` is refused
+  let b = send Rooms.GetBadge { id: q.id }
+  return BadgeCard { label: b.label }
+}
+```
+
+```ts
+// lockers/dispatch.ts
+export async function dispatchOneBadge(work: Work<StoreCaller>, q: OneBadge) {
+  const bSent = await dispatchGetBadge(work, { id: q.id });
+  const b = { ...bSent, id: Ids.BadgeId(bSent.id) };
+  return badgeCardWire({ label: b.label });
+}
+```
+
+A handler runs when something sends its record: a `route … send` of an api, or a `send` in a workflow,
+a reaction or another handler. `has routes(of: S)` routes the handlers `has handlers` wrote, never one
+you wrote beside them. One that nothing reaches is a warning, `loom.handler-unreachable`:
+
+```ddd
+api OrdersApi has routes(of: Sales)   // no route for `CloseOrder`
+// loom.handler-unreachable: commandHandler 'Orders.CloseOrder' can never run: no api routes
+// 'CloseOrder' and nothing sends it. Add 'route POST "…" send Orders.CloseOrder' to an api, or
+// remove the handler.
+```
+
+It leaves out a `published` record, which another project may send, and a context no deployable hosts.
 
 The multi-aggregate, long-running, and event-reacting forms are [`workflow`](13-workflows.md); the stateless cross-aggregate calculator is [`domainService`](23-domain-services-and-seeds.md).

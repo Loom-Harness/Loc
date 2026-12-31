@@ -410,6 +410,9 @@ function lowerProjectBody(models: ReadonlyArray<Model>): RawLoomModel {
       }
     }
   };
+  // The model root's own types first: every context sees them, wherever they are
+  // written, before a namesake another context declares.
+  for (const m of allMembers) if (isValueObject(m) || isEnumDecl(m)) indexMembers([m]);
   indexMembers(allMembers);
   // A `subdomain`'s children hang off `contexts`, not `members`, so the walk
   // above never reaches a declaration under one — the overwhelmingly common

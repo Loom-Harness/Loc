@@ -179,9 +179,7 @@ export function emitTypescriptMigrations(
       })),
     ),
   );
-  if (persistence === "drizzle") {
-    out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(passes, sys, tables));
-  }
+  out.set(`${root}/${RUNTIME_GRANTS_MANIFEST}`, renderRuntimeGrants(passes, sys, tables));
 }
 
 /** The manifest the runner reads to grant the runtime role (`RUNTIME_DB_ROLE`)
@@ -337,6 +335,123 @@ function refuseReplaced(
   }
 }`;
 
+/** How a runner spells its SQL: over Drizzle's handle or MikroORM's EntityManager. */
+interface SqlSpelling {
+  /** The handle's type. */
+  db: string;
+  /** What goes around a raw statement's text. */
+  open: string;
+  close: string;
+  /** The role `db` signed in as. */
+  currentRole: string;
+  transaction: string;
+  /** The transaction's handle, out of `tx`. */
+  inTx: string;
+}
+
+const DRIZZLE_SQL: SqlSpelling = {
+  db: "NodePgDatabase<any>",
+  open: "sql.raw(",
+  close: ")",
+  currentRole:
+    "(await db.execute<{ role: string }>(sql`select current_user as role`)).rows[0]!.role",
+  transaction: "db.transaction",
+  inTx: "tx as unknown as NodePgDatabase<any>",
+};
+
+const MIKRO_SQL: SqlSpelling = {
+  db: "EntityManager",
+  open: "",
+  close: "",
+  currentRole: '(await db.execute<{ role: string }[]>("select current_user as role"))[0]!.role',
+  transaction: "db.transactional",
+  inTx: "tx",
+};
+
+/** The part of the runner that gives the runtime role its rights, the same on both
+ *  adapters. */
+const renderGrants = (
+  d: SqlSpelling,
+): string => `// Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
+// first-boot seed's marker table); the RUNTIME role owns nothing, so a REVOKE
+// on it binds.  It is the role DATABASE_URL signs in as, unless RUNTIME_DB_ROLE
+// names another.  With MIGRATOR_DATABASE_URL unset there is one role and
+// nothing is granted.
+const q = (id: string): string => \`"\${id.replace(/"/g, '""')}"\`;
+
+interface RuntimeGrants {
+  systemSchema?: string;
+  /** \`columns\`: those of the table the role may still update. */
+  revoke: { schema: string; table: string; revoke: string[]; columns?: string[] }[];
+}
+
+const readGrants = (root: string): RuntimeGrants =>
+  JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as RuntimeGrants;
+
+const signedInAs = async (db: ${d.db}): Promise<string> =>
+  ${d.currentRole};
+
+/** Give the runtime role its rights on every table of \`schema\`, those the owner
+ *  creates later included. */
+async function grantSchema(owner: ${d.db}, schema: string, role: string): Promise<void> {
+  const [s, r] = [q(schema), q(role)];
+  for (const grant of [
+    \`GRANT USAGE ON SCHEMA \${s} TO \${r}\`,
+    \`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${s} TO \${r}\`,
+    \`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${s} TO \${r}\`,
+    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${r}\`,
+    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT USAGE, SELECT ON SEQUENCES TO \${r}\`,
+  ])
+    await owner.execute(${d.open}grant${d.close});
+}
+
+/** The role to grant on \`owner\`'s database: undefined where the app signs in as the
+ *  owner itself. */
+async function runtimeRole(
+  owner: ${d.db},
+  runtime: ${d.db} | undefined,
+): Promise<string | undefined> {
+  const role = process.env.RUNTIME_DB_ROLE || (runtime && (await signedInAs(runtime)));
+  return role && role !== (await signedInAs(owner)) ? role : undefined;
+}
+
+async function grantRuntimeRole(
+  db: ${d.db},
+  root: string,
+  chains: Chain[],
+  runtime: ${d.db} | undefined,
+): Promise<void> {
+  const role = await runtimeRole(db, runtime);
+  if (role === undefined) return;
+  const manifest = readGrants(root);
+  const schemas = chains.map((c) => c.schema);
+  // The system schema holds tables the owner creates at runtime (the timer
+  // watermark, the seed marker) even when no chain migrates into it, and the
+  // runtime role reads them: it is granted like a chain's.
+  if (manifest.systemSchema !== undefined && !schemas.includes(manifest.systemSchema)) {
+    await db.execute(${d.open}\`CREATE SCHEMA IF NOT EXISTS \${q(manifest.systemSchema)}\`${d.close});
+    schemas.push(manifest.systemSchema);
+  }
+  // Together, so that a running replica never holds a right it is about to lose.
+  await ${d.transaction}(async (tx) => {
+    const owner = ${d.inTx};
+    for (const schema of schemas) await grantSchema(owner, schema, role);
+    for (const r of manifest.revoke) {
+      if (!schemas.includes(r.schema)) continue;
+      // Everything, so that a TRUNCATE or TRIGGER right somebody once granted goes too.
+      const table = \`\${q(r.schema)}.\${q(r.table)}\`;
+      const kept = ["SELECT", "INSERT", "UPDATE", "DELETE"].filter((right) => !r.revoke.includes(right));
+      await owner.execute(${d.open}\`REVOKE ALL ON \${table} FROM \${q(role)}\`${d.close});
+      await owner.execute(${d.open}\`GRANT \${kept.join(", ")} ON \${table} TO \${q(role)}\`${d.close});
+      if (r.columns) {
+        await owner.execute(${d.open}\`GRANT UPDATE (\${r.columns.map(q).join(", ")}) ON \${table} TO \${q(role)}\`${d.close});
+      }
+    }
+  });
+}
+
+`;
+
 /** `db/migrate.ts` — the boot-time runner.  Per chain it is Drizzle's own
  *  `node-postgres` migrator (a hash and `created_at` per applied file, the
  *  `created_at < when` watermark) with two differences: each chain keeps its
@@ -440,85 +555,7 @@ async function migrateChain(db: NodePgDatabase<any>, root: string, chain: string
   }
 }
 
-// Two roles per database: the MIGRATOR owns the schema and runs DDL (and the
-// first-boot seed's marker table); the RUNTIME role owns nothing, so a REVOKE
-// on it binds.  It is the role DATABASE_URL signs in as, unless RUNTIME_DB_ROLE
-// names another.  With MIGRATOR_DATABASE_URL unset there is one role and
-// nothing is granted.
-const q = (id: string): string => \`"\${id.replace(/"/g, '""')}"\`;
-
-interface RuntimeGrants {
-  systemSchema?: string;
-  /** \`columns\`: those of the table the role may still update. */
-  revoke: { schema: string; table: string; revoke: string[]; columns?: string[] }[];
-}
-
-const readGrants = (root: string): RuntimeGrants =>
-  JSON.parse(readFileSync(join(root, ${JSON.stringify(RUNTIME_GRANTS_MANIFEST)}), "utf8")) as RuntimeGrants;
-
-const signedInAs = async (db: NodePgDatabase<any>): Promise<string> =>
-  (await db.execute<{ role: string }>(sql\`select current_user as role\`)).rows[0]!.role;
-
-/** Give the runtime role its rights on every table of \`schema\`, those the owner
- *  creates later included. */
-async function grantSchema(owner: NodePgDatabase<any>, schema: string, role: string): Promise<void> {
-  const [s, r] = [q(schema), q(role)];
-  for (const grant of [
-    \`GRANT USAGE ON SCHEMA \${s} TO \${r}\`,
-    \`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA \${s} TO \${r}\`,
-    \`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA \${s} TO \${r}\`,
-    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO \${r}\`,
-    \`ALTER DEFAULT PRIVILEGES IN SCHEMA \${s} GRANT USAGE, SELECT ON SEQUENCES TO \${r}\`,
-  ])
-    await owner.execute(sql.raw(grant));
-}
-
-/** The role to grant on \`owner\`'s database: undefined where the app signs in as the
- *  owner itself. */
-async function runtimeRole(
-  owner: NodePgDatabase<any>,
-  runtime: NodePgDatabase<any> | undefined,
-): Promise<string | undefined> {
-  const role = process.env.RUNTIME_DB_ROLE || (runtime && (await signedInAs(runtime)));
-  return role && role !== (await signedInAs(owner)) ? role : undefined;
-}
-
-async function grantRuntimeRole(
-  db: NodePgDatabase<any>,
-  root: string,
-  chains: Chain[],
-  runtime: NodePgDatabase<any> | undefined,
-): Promise<void> {
-  const role = await runtimeRole(db, runtime);
-  if (role === undefined) return;
-  const manifest = readGrants(root);
-  const schemas = chains.map((c) => c.schema);
-  // The system schema holds tables the owner creates at runtime (the timer
-  // watermark, the seed marker) even when no chain migrates into it, and the
-  // runtime role reads them: it is granted like a chain's.
-  if (manifest.systemSchema !== undefined && !schemas.includes(manifest.systemSchema)) {
-    await db.execute(sql.raw(\`CREATE SCHEMA IF NOT EXISTS \${q(manifest.systemSchema)}\`));
-    schemas.push(manifest.systemSchema);
-  }
-  // Together, so that a running replica never holds a right it is about to lose.
-  await db.transaction(async (tx) => {
-    const owner = tx as unknown as NodePgDatabase<any>;
-    for (const schema of schemas) await grantSchema(owner, schema, role);
-    for (const r of manifest.revoke) {
-      if (!schemas.includes(r.schema)) continue;
-      // Everything, so that a TRUNCATE or TRIGGER right somebody once granted goes too.
-      const table = \`\${q(r.schema)}.\${q(r.table)}\`;
-      const kept = ["SELECT", "INSERT", "UPDATE", "DELETE"].filter((right) => !r.revoke.includes(right));
-      await owner.execute(sql.raw(\`REVOKE ALL ON \${table} FROM \${q(role)}\`));
-      await owner.execute(sql.raw(\`GRANT \${kept.join(", ")} ON \${table} TO \${q(role)}\`));
-      if (r.columns) {
-        await owner.execute(sql.raw(\`GRANT UPDATE (\${r.columns.map(q).join(", ")}) ON \${table} TO \${q(role)}\`));
-      }
-    }
-  });
-}
-
-/** Refuse to start on a \`db\` whose login could change a table the app promises never
+${renderGrants(DRIZZLE_SQL)}/** Refuse to start on a \`db\` whose login could change a table the app promises never
  *  to.  Asked of every role the login can act as, inherited or by \`SET ROLE\`: a
  *  superuser, the owner of the table or of its schema, and a role with a right that
  *  changes stored rows or what an insert stores.  \`url\` and \`migratorUrl\` are the
@@ -742,13 +779,18 @@ const MIGRATE_MIKRO_DATABASES_CLI_TS = `// Auto-generated.  Do not edit by hand.
 import { MikroORM } from "@mikro-orm/postgresql";
 import { mikroConfigFor } from "${NODE_MODULES.mikroConfig}";
 import { DATABASES } from "${NODE_MODULES.databases}";
-import { migrate } from "${NODE_MODULES.migrate}";
+import { asMigrator, migrate } from "${NODE_MODULES.migrate}";
 ${migrateDatabasesMain(
   `    const url = process.env[d.url];
     if (!url) throw new Error(\`\${d.url} is required to run migrations.\`);`,
   `    const orm = await MikroORM.init(mikroConfigFor(url, name));
     try {
-      await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}", database: name });
+      // The app's own role gets its rights on the tables.
+      await asMigrator(
+        orm.em,
+        (owner) => migrate(owner, { migrationsFolder: "./${NODE_FILES.migrations}", database: name, runtime: orm.em }),
+        DATABASES.find((d) => d.name === name)?.migratorUrl,
+      );
     } finally {
       await orm.close();
     }`,
@@ -775,7 +817,7 @@ function renderMigrateMikroTs(ledgerTable: string): string {
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { EntityManager } from "@mikro-orm/postgresql";
+import { type EntityManager, MikroORM } from "@mikro-orm/postgresql";
 
 const NO_TRANSACTION = ${JSON.stringify(NO_TRANSACTION_MARKER)};
 const BREAKPOINT = ${JSON.stringify(STATEMENT_BREAKPOINT)};
@@ -877,15 +919,40 @@ async function migrateChain(em: EntityManager, root: string, chain: string, sche
   }
 }
 
+${renderGrants(MIKRO_SQL)}/** Run \`fn\` as the migrator when \`migratorUrl\` (MIGRATOR_DATABASE_URL, or a
+ *  further database's) names one, else on \`em\`. */
+export async function asMigrator<T>(
+  em: EntityManager,
+  fn: (owner: EntityManager) => Promise<T>,
+  migratorUrl = "MIGRATOR_DATABASE_URL",
+): Promise<T> {
+  const url = process.env[migratorUrl];
+  if (!url) return fn(em);
+  // The config refuses to load without DATABASE_URL, which a test sets first.
+  const { default: config } = await import("${NODE_MODULES.mikroConfig}");
+  // Its own context name: a transaction of the app never becomes the migrator's.
+  const orm = await MikroORM.init({ ...config, clientUrl: url, contextName: "migrator" });
+  try {
+    return await fn(orm.em);
+  } finally {
+    await orm.close();
+  }
+}
+
 // \`database\` names the database \`em\` connects to on a deployable with several:
-// only the chains that go in it are applied there.
-export async function migrate(em: EntityManager, config: { migrationsFolder: string; database?: string }): Promise<void> {
+// only the chains that go in it are applied there.  \`runtime\` is the app's own
+// connection to the same database, whose role gets its rights on the tables.
+export async function migrate(
+  em: EntityManager,
+  config: { migrationsFolder: string; database?: string; runtime?: EntityManager },
+): Promise<void> {
   const chains = readChains(config.migrationsFolder).filter(
     (c) => config.database === undefined || c.databases === undefined || c.databases.includes(config.database),
   );
   for (const chain of chains) {
     await migrateChain(em, config.migrationsFolder, chain.folder, chain.schema, chain.through);
   }
+  await grantRuntimeRole(em, config.migrationsFolder, chains, config.runtime);
 }
 `;
 }
@@ -895,14 +962,17 @@ export async function migrate(em: EntityManager, config: { migrationsFolder: str
 const MIGRATE_MIKRO_CLI_TS = `// Auto-generated.  Do not edit by hand.
 import { MikroORM } from "@mikro-orm/postgresql";
 import mikroConfig from "${NODE_MODULES.mikroConfig}";
-import { migrate } from "${NODE_MODULES.migrate}";
+import { asMigrator, migrate } from "${NODE_MODULES.migrate}";
 
 // Standalone migration (npm run db:migrate).  The server boot path calls the
 // same migrate() from index.ts.
 async function main(): Promise<void> {
   const orm = await MikroORM.init(mikroConfig);
   try {
-    await migrate(orm.em, { migrationsFolder: "./${NODE_FILES.migrations}" });
+    // The app's own role gets its rights on the tables.
+    await asMigrator(orm.em, (owner) =>
+      migrate(owner, { migrationsFolder: "./${NODE_FILES.migrations}", runtime: orm.em }),
+    );
   } finally {
     await orm.close();
   }

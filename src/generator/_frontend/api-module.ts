@@ -115,6 +115,8 @@ export interface ApiModuleOptions {
   /** An update's rules skip a masked field the form leaves out.  A frozen target
    *  judges them against the missing value, which refuses the form. */
   rulesSkipLeftOut?: boolean;
+  /** An update's form may leave out a stored value it cannot show. */
+  keepsUnsent?: boolean;
   /** Each write goes out through a draft (`draftWriteHook`).  A frozen target
    *  sends it from the hook, on the record the hook is bound to. */
   drafts?: boolean;
@@ -196,7 +198,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
   lines.push("");
 
   // Request schemas.  `forCreateInput` drops server-controlled fields
-  // (`managed`, `token`, `internal`) from the client-supplied payload,
+  // (`protected`, `stamped`, `token`, `internal`) from the client-supplied payload,
   // keeping `immutable` (settable on create) and `secret` (client
   // provides password hashes / API keys).  Aligns with the Hono and
   // .NET CreateRequest shapes.  Gated on the contract's create operation
@@ -227,7 +229,7 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
         })),
         createInvariants,
         // Only create-input fields can be validated at the wire boundary —
-        // invariants over excluded fields (e.g. a `managed` collection) are
+        // invariants over excluded fields (e.g. a `protected` collection) are
         // enforced server-side, so they must not refine an absent field.
         new Set(requiredFields.map((f) => f.name)),
       ),
@@ -249,7 +251,10 @@ export function buildApiModule(agg: FrontendAggregate, options: ApiModuleOptions
     // carries the rules that read only this operation's body.
     const base = publicOps.find((p) => p.name === op.opName)?.baseName ?? "";
     const body = op.params.filter((p) => p.location === "body");
-    const optional = new Set(op.optionalParams ?? []);
+    const optional = new Set([
+      ...(op.optionalParams ?? []),
+      ...(options.keepsUnsent ? (op.keptParams ?? []) : []),
+    ]);
     lines.push(
       ...emitObjectWithRefines(
         `${base}Request`,
@@ -736,7 +741,8 @@ export function unionMemberSchema(
       return `z.object({ ${[literal, ...fields].join(", ")} })`;
     }
     // Success entity (typically the aggregate) — extend its response schema.
-    return `${v.name}Response.extend({ ${literal} })`;
+    const record = recordRefsToEntities(v) as typeof v;
+    return `${record.name}Response.extend({ ${literal} })`;
   }
   if (v.kind === "valueobject") return `${schemaRef(v.name)}.extend({ ${literal} })`;
   // Scalar / id / none variant — the tagged `{ type, value? }` carrier.

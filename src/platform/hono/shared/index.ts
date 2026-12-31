@@ -112,7 +112,8 @@ export function makeHonoPlatform(pins: BackendPins): PlatformSurface {
       const database = databaseOf(sys, deployable)?.name ?? slug;
       // Two roles per database: the owner runs the migrations, the runtime
       // role owns nothing, so a REVOKE on an append-only table binds.  The
-      // MikroORM adapter migrates through its own connection and keeps one.
+      // MikroORM adapter takes both too, and gets one here: it does not check
+      // at the start that its login is bound.
       const twoRoles = deployable.persistence !== "mikroorm";
       const runtimeRole = `${database}_runtime`;
       const dbEnv: Array<[string, string]> = twoRoles

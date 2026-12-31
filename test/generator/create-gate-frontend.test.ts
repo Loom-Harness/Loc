@@ -7,7 +7,7 @@
 // constructible aggregate's changeset carries a `change_create/1`.
 //
 // `Product` (crud) is constructible and keeps its create surface;
-// `Ledger` (managed `balance` + `invariant balance >= 0`, built only via its
+// `Ledger` (protected `balance` + `invariant balance >= 0`, built only via its
 // `adjust` op) is non-constructible.
 
 import { describe, expect, it } from "vitest";
@@ -17,7 +17,7 @@ import { withPlurals } from "../_helpers/plurals.js";
 const DOMAIN = `
     aggregate Product has crud { sku: string  price: decimal }
     aggregate Ledger {
-      managed balance: decimal
+      protected balance: decimal
       invariant balance >= 0
       operation adjust(delta: decimal) { balance := balance + delta }
     }

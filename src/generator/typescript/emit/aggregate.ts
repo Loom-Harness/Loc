@@ -77,6 +77,7 @@ import { tsLineageValue } from "../codec-spelling.js";
 import { authModule, barrel, contextFiles, NODE_MODULES, obsModule } from "../layout.js";
 import { tsExact } from "../numeric-codec.js";
 import { tsProvSibling } from "../prov-names.js";
+import { drainLines, raisableCall, raisableType } from "../raisable.js";
 import {
   CALL_PART,
   holdsDates,
@@ -276,6 +277,8 @@ export function renderAggregate(
   /** The operation emits that raise their event in another tenant
    *  (`aggregateCrossOrgEmits`). */
   crossOrg: ReadonlySet<StmtIR> = new Set(),
+  /** The events a hand-written operation may raise (`raisableEvents`). */
+  raisable: readonly string[] = ctx.events.map((e) => e.name),
 ): string {
   // A lineage of this aggregate may record a part.
   const recordsParts = emitProvenance && agg.fields.some((f) => f.provenanced);
@@ -299,6 +302,8 @@ export function renderAggregate(
     opFragments,
     snapshottedAggregates(ctx).has(agg.name) ? renderToSnapshot(agg, ctx) : undefined,
     crossOrg,
+    false,
+    raisable,
   );
   const partOperations = new Map(
     agg.parts.flatMap((p) => {
@@ -328,6 +333,8 @@ export function renderAggregate(
           "assertKept",
           "heldPart",
           "partOf",
+          "raisable",
+          "drained",
         ],
       }),
       tsImportSlot(NODE_MODULES.provenance),
@@ -486,7 +493,7 @@ function partShape(p: EntityPartIR, root: AggregateIR): EntityShape {
  *  beside `type`, a scalar wraps a `value`, `none` is the bare unit. */
 /** Type-correct seed value for a non-optional, non-input field the create
  *  factory must name in its all-fields state literal but the server owns
- *  (`managed`/`token`/`internal`).
+ *  (`protected`/`stamped`/`token`/`internal`).
  *
  *  WHICH types have a seed is not this emitter's call — it is
  *  `src/ir/util/server-init-seed.ts`, the same table
@@ -584,6 +591,7 @@ function renderEntity(
   snapshotMethod?: string[],
   crossOrg: ReadonlySet<StmtIR> = new Set(),
   recordedInLineage = false,
+  raisable: readonly string[] = [],
 ): string {
   const assertName = invariantHelperName(e);
   // Only an entity with rules is checked as it is built.  `checked` also holds for an
@@ -713,7 +721,8 @@ function renderEntity(
     fieldDecls.push(`  ${fieldVis} _parentId: ${parentType};`);
   }
   if (e.isRoot) {
-    fieldDecls.push(`  ${fieldVis} _events: ${TT.Events}.DomainEvent[] = [];`);
+    // A hand-written operation raises through `_raiseEvent`, which says what it may.
+    fieldDecls.push(`  private _events: ${TT.Events}.DomainEvent[] = [];`);
   }
   for (const f of e.fields) {
     fieldDecls.push(`  ${fieldVis} ${tsBackingSlot(f.name)}: ${renderModuleType(f.type)};`);
@@ -884,7 +893,7 @@ function renderEntity(
     externHookLines.push(
       "  /** Raise a domain event from within an `extern` operation hook.  Buffered",
       "   *  like any other emitted event; drained by `pullEvents()`. */",
-      `  protected _raiseEvent(ev: ${TT.Events}.DomainEvent): void { this._events.push(ev); }`,
+      `  protected _raiseEvent(ev: ${raisableType(raisable)}): void { this._events.push(${raisableCall(`${ctx.name}.${e.name}`, raisable, "ev")}); }`,
     );
   }
 
@@ -1265,9 +1274,9 @@ function renderEntity(
     return undefined; // plain optional — the `?? null` path below already covers it
   };
   // Server-seeded literal defaults (RS-11): a field outside the create-input
-  // set (`token`/`managed`/`internal`) whose default is a construction-time
+  // set (`token`/`protected`/`stamped`/`internal`) whose default is a construction-time
   // constant.  Hono used to ignore these entirely and seed the TYPE ZERO, so
-  // `managed nm: int = 7` constructed at `0` and `managed mm: money =
+  // `protected nm: int = 7` constructed at `0` and `protected mm: money =
   // money("2.50")` at `null` — the latter not even type-correct against the
   // non-nullable `Decimal` in the ctor state literal (TS2322).  The ORM
   // backends already seeded the plain-literal half of this; seeding it here
@@ -1334,7 +1343,7 @@ function renderEntity(
       if (dflt !== undefined) return `input.${f.name} ?? ${dflt}`;
       return f.optional ? `input.${f.name} ?? null` : `input.${f.name}`;
     }
-    // Outside the create input (managed/token/internal): server-initialised.
+    // Outside the create input (protected/stamped/token/internal): server-initialised.
     // A DECLARED default wins — it is a construction rule the server owns.
     const seeded = defaultSeeds.get(f.name);
     if (seeded !== undefined) return seeded;
@@ -1343,7 +1352,7 @@ function renderEntity(
     // (`loom.field-default-not-constant`).
     if (f.default) return defaultValue(f, f.default);
     // Otherwise: an optional field may simply be null; a non-optional one is
-    // server-stamped (e.g. a `datetime managed` placement timestamp) and needs
+    // server-stamped (e.g. a `stamped` placement timestamp) and needs
     // a type-correct seed so the all-fields ctor state literal type-checks —
     // `null` against a non-nullable `Date`/`number` is the bug.  The .NET
     // backend sidesteps this by leaving such fields at their property
@@ -1608,6 +1617,7 @@ function renderEntity(
         "    return pendingEvents;",
         "  }",
         "",
+        ...(isExternRoot ? drainLines(`${ctx.name}.${e.name}`, className, raisable) : []),
       ]
     : [];
 

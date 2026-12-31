@@ -50,10 +50,15 @@ async function run(mod, source) {
       return { status: res.status, body: text ? JSON.parse(text) : null };
     };
     /** What a browser gets for a link: its sign-in, and nothing else. */
-    const follow = async (who, url) => {
-      const res = await booted.app.fetch(new Request(new URL(url, "http://x"), { headers: signIn(who) }));
+    const follow = async (who, url, method = "GET", headers = {}) => {
+      const res = await booted.app.fetch(
+        new Request(new URL(url, "http://x"), { method, headers: { ...signIn(who), ...headers } }),
+      );
       return { status: res.status, text: await res.text(), url };
     };
+    /** The address of `key` that names `org`. */
+    const addressIn = (org, key) =>
+      source === "path" ? `/${org}/api/files/${key}` : `/api/files/${key}?tenant=${org}`;
 
     for (const [label, org] of [["acme", ACME], ["globex", GLOBEX]]) {
       const form = new FormData();
@@ -70,6 +75,83 @@ async function run(mod, source) {
       check(`a row's file in ${label} opens at the address the row answers`, opened.status === 200 && opened.text === `bytes of ${label}`, opened);
       const listed = (await call("ann", org, "GET", "/api/notes")).body.items[0].attachment.url;
       check(`the list in ${label} answers the same address`, listed === read.body.attachment.url, listed);
+
+      const head = await follow("ann", read.body.attachment.url, "HEAD");
+      check(`HEAD of a file's address in ${label} answers as GET does`, head.status === 200 && head.text === "", head);
+
+      // The file is of this tenant, and the one who asks works in the other.
+      const other = org === ACME ? GLOBEX : ACME;
+      const pinned = await call("ann", other, "POST", "/api/pin_there", { org, file: up.body });
+      const every = await call("ann", other, "GET", "/api/every_note");
+      const mine = filesIn(every.body).filter((f) => f.key === up.body.key);
+      for (const [what, files] of [
+        ["a handler stored in another tenant", filesIn(pinned.body)],
+        ["of a row read across tenants", mine],
+      ]) {
+        const followed = await Promise.all(files.map((f) => follow("ann", f.url)));
+        check(
+          `a file ${what} opens in ${label} at the address the other tenant answers`,
+          files.length > 0 && followed.every((f) => f.status === 200 && f.text === `bytes of ${label}`),
+          { pinned, every: every.status, followed },
+        );
+      }
+      // What a block in another tenant records and sends names that tenant to everybody.
+      const kept = await call("ann", other, "POST", "/api/show_there", { org, file: up.body });
+      if (kept.status >= 300) throw new Error(`show_there for ${label}: ${JSON.stringify(kept)}`);
+      const { items } = (await call("ann", org, "GET", "/api/dossiers")).body;
+      const there = items.find((d) => d.title === "there").id;
+      for (const [what, path] of [
+        ["recorded", `/api/dossiers/${there}/history`],
+        ["an event carried", `/api/projections/shelf/${there}`],
+      ]) {
+        let answer;
+        for (let tries = 0; tries < 40; tries++) {
+          answer = await call("ann", org, "GET", path);
+          if (filesIn(answer.body).length > 0) break;
+          await new Promise((r) => setTimeout(r, 50));
+        }
+        const files = filesIn(answer.body);
+        const followed = await Promise.all(files.map((f) => follow("ann", f.url)));
+        check(
+          `a file ${what} from a block in ${label} opens for the one who wrote it`,
+          files.length > 0 && followed.every((f) => f.status === 200 && f.text === `bytes of ${label}`),
+          { answer, followed },
+        );
+      }
+      if (org === GLOBEX) {
+        // Gil is a member of Acme alone.
+        const asked = await Promise.all(
+          [...filesIn(pinned.body), addressIn(ACME, up.body.key)].map((f) => follow("gil", f.url ?? f)),
+        );
+        check(
+          "none of these addresses opens the file for someone who is no member of its tenant",
+          asked.length === 2 && asked[0].status === 403 && asked[1].status === 404,
+          asked,
+        );
+      }
+
+      if (org === GLOBEX) {
+        // From here on Gil may read this file, through the flyer.
+        const flyer = await call("ann", org, "POST", "/api/flyers", { file: up.body });
+        const handout = await call("ann", org, "POST", "/api/handouts", { flyer: flyer.body?.id, reader: "gil" });
+        const shared = await call("gil", ACME, "GET", `/api/flyers/${flyer.body?.id}`);
+        const [file] = filesIn(shared.body);
+        const read = file && (await follow("gil", file.url));
+        check(
+          "the file of a row shared into the reader's tenant opens at the address it is answered with",
+          read?.status === 200 && read.text === `bytes of ${label}`,
+          { flyer, handout, shared, read },
+        );
+      }
+      // A recorded change names the tenant to everybody, also of a row that is shared.
+      const printed = await call("ann", org, "POST", "/api/flyers", { file: up.body });
+      const history = await call("ann", org, "GET", `/api/flyers/${printed.body?.id}/history`);
+      const recorded = filesIn(history.body);
+      check(
+        `the recorded change of a shared row in ${label} names its tenant`,
+        recorded.length > 0 && recorded.every((f) => f.url === addressIn(org, up.body.key)),
+        { printed, history },
+      );
 
       // One of everything that can hold a file, and each read that answers it.
       const file = up.body;
@@ -141,6 +223,19 @@ async function run(mod, source) {
           refused.status === 422 && said.includes(file.key) && !said.includes(forged.url),
           refused,
         );
+      }
+      // An address is built from the key, so a value that is no key is refused on the way in.
+      for (const key of ["", "../../api/notes#", `${file.key}?x=1`, `${file.key}\n`]) {
+        const odd = { ...file, key };
+        for (const [path, body] of [
+          ["/api/echo", { file: odd }],
+          ["/api/workflows/hold", { dossier, f: odd }],
+          ["/api/notes", { text: "n", attachment: odd }],
+          ["/api/dossiers", { title: "d", scan: { page: 1, file: odd, at: "2026-01-01T00:00:00Z" } }],
+        ]) {
+          const refused = await call("ann", org, "POST", path, body);
+          check(`${path} in ${label} refuses the key ${JSON.stringify(key.replace(file.key, "<key>"))}`, refused.status === 422, refused);
+        }
       }
       const held = await call("ann", org, "POST", "/api/workflows/hold", { dossier, f: forged });
       if (held.status >= 300) throw new Error(`hold in ${label}: ${JSON.stringify(held)}`);

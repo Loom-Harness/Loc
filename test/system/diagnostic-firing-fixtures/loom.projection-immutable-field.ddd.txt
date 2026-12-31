@@ -1,0 +1,16 @@
+system S {
+  subdomain D { context Sales has handlers {
+    event Opened { order: Order id, code: string }
+    aggregate Order has crud { code: string }
+    projection Codes key: order {
+      order: Order id
+      immutable code: string
+      on(e: Opened) { code := e.code }
+    }
+  } }
+  api SalesApi has routes(of: D)
+  storage pg { type: postgres }
+  resource st { for: Sales, kind: state, use: pg }
+  deployable api { platform: node, contexts: [Sales], resources: [st], serves: SalesApi, port: 3000 }
+}
+language Domain { term Order { plural: Orders } }
