@@ -94,6 +94,7 @@ const TS_SYM = {
   inArray: tsNamed("drizzle-orm", "inArray"),
   getTableColumns: tsNamed("drizzle-orm", "getTableColumns"),
   isNull: tsNamed("drizzle-orm", "isNull"),
+  alias: tsNamed("drizzle-orm/pg-core", "alias"),
   and: tsNamed("drizzle-orm", "and"),
   MikroLockMode: tsNamed("@mikro-orm/core", "LockMode"),
   // From the module that declares it: a context's `events` may declare an event of

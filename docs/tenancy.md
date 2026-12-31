@@ -326,6 +326,10 @@ seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
 
+An `exists` over a tenant-owned aggregate sees the caller's tenant alone. Where there is no
+tenant, as in a reaction to an event without one, `filter exists …` admits no row and
+`filter not (exists …)` admits every row.
+
 ## `ignoring` and the tenant filter
 
 `ignoring tenantOwned` (and `ignoring *` on a tenant-scoped aggregate, which

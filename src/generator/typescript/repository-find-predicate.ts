@@ -225,6 +225,16 @@ export interface DrizzleLoweringOptions {
    *  the caller of the enclosing read is named here.  Defaults to the user the
    *  predicate itself reads. */
   scopeUser?: string;
+  /** Where the filtered row stands when it is not the statement's own table: the row
+   *  of an enclosing `exists`. */
+  row?: QuantifiedRow;
+}
+
+/** The row an `exists` quantifies: the local holding its aliased table, and how many
+ *  `exists` enclose it, itself included. */
+interface QuantifiedRow {
+  readonly table: string;
+  readonly depth: number;
 }
 
 /** The aggregates of the hosted context `name`, for an `exists` over one of them in
@@ -243,6 +253,10 @@ export function lowerToDrizzle(
   const principal = opts?.principalAccessor ?? "currentUser";
   /** A drizzle operator, as a symbol. */
   const op = drizzleOp;
+  /** The filtered row's table. */
+  const rowTable = opts?.row?.table ?? `${T.schema}.${tableName}`;
+  /** How many `exists` enclose the expression being lowered. */
+  let depth = opts?.row?.depth ?? 0;
   /** The table each in-scope `exists … as <row>` binding reads. */
   const rows = new Map<string, string>();
   // The match-everything filter (`criterion All of T = true`): a whole `where`
@@ -270,7 +284,7 @@ export function lowerToDrizzle(
         // DENY carve-out (authorization — deny-wins): the always-present `id`
         // column under `noRow`, which works on any table.
         case "deny": {
-          const idCol = `${T.schema}.${tableName}.id`;
+          const idCol = `${rowTable}.id`;
           return noRow(idCol);
         }
         default: {
@@ -452,7 +466,7 @@ export function lowerToDrizzle(
       // A `sql` subquery, not `db.select(…)`: the predicate is also rendered
       // where no repository handle is in scope (a reified criterion function,
       // the `db/read-scopes` helpers).
-      return `${op("inArray")}(${T.schema}.${tableName}.id, ${T.sql}\`(select \${${T.schema}.${joinConst}.${ownerCol}} from \${${T.schema}.${joinConst}} where \${${op("eq")}(${T.schema}.${joinConst}.${targetCol}, ${arg})})\`)`;
+      return `${op("inArray")}(${rowTable}.id, ${T.sql}\`(select \${${T.schema}.${joinConst}.${ownerCol}} from \${${T.schema}.${joinConst}} where \${${op("eq")}(${T.schema}.${joinConst}.${targetCol}, ${arg})})\`)`;
     }
     // A bool-returning queryable intrinsic standing alone in a boolean
     // position (`filter this.code.startsWith(p)`).  Its SQL snippet already
@@ -478,34 +492,42 @@ export function lowerToDrizzle(
   }
 
   /** `exists <Agg> as s where p` — a correlated `EXISTS (SELECT 1 FROM <agg's
-   *  table> WHERE p AND <agg's read scope>)`.  The subquery is a `sql` tag, not
+   *  table> <alias> WHERE p AND <agg's read scope>)`.  The subquery is a `sql` tag, not
    *  a query builder, so it needs no `db` handle and renders the same in a
-   *  repository method and in the pooled `db/read-scopes` helpers.  Drizzle
-   *  qualifies every column with its table, so `s.<col>` (the quantified
-   *  table) and `this.<col>` (the filtered row's) stay distinct inside it.  The
-   *  quantified aggregate's own read scope is inlined, never dropped: an
-   *  `exists` sees only rows its caller could read. */
+   *  repository method and in the pooled `db/read-scopes` helpers.  Its table has an
+   *  alias of its own: one table may stand in several `exists` around each other, by
+   *  the filter or by the scope an `exists` brings, and by its name alone a column
+   *  would be read from the nearest.  The depth keeps the aliases apart, and `$`, which
+   *  no name of the model holds, keeps them from being a table's.  The quantified
+   *  aggregate's own read scope is inlined, never dropped: an `exists` sees only rows
+   *  its caller could read. */
   function lowerExists(e: Extract<ExprIR, { kind: "exists" }>): string | null {
     const found = quantified(e, ctx);
     if (!found) return null;
     const { agg: inner, ctx: innerCtx } = found;
-    const innerTable = repoTableName(inner, innerCtx);
+    const innerTable = `${T.schema}.${repoTableName(inner, innerCtx)}`;
+    depth += 1;
+    const row = { table: `__${e.binding}${depth}`, depth };
+    const alias = `${e.binding}$${depth}`;
     const shadowed = rows.get(e.binding);
-    rows.set(e.binding, innerTable);
+    rows.set(e.binding, row.table);
     const pred = lowerExpr(e.where);
     if (shadowed === undefined) rows.delete(e.binding);
     else rows.set(e.binding, shadowed);
+    depth -= 1;
     if (pred === null) return null;
     const scope = drizzleScopeConjuncts(
       inner,
       innerCtx,
       opts?.scopeUser ?? opts?.principalAccessor ?? "currentUser",
+      row,
     );
     const ignoring = { bypassCaps: e.ignoring };
     const filters = scope.filters.filter((f) => !ignoringDrops(f.capability, ignoring));
     const terms = [pred, ...(scope.kind ? [scope.kind] : []), ...filters.map((f) => f.expr)];
     const where = terms.length === 1 ? pred : `${op("and")}(${terms.join(", ")})`;
-    return `${T.sql}\`exists (select 1 from \${${T.schema}.${innerTable}} where \${${where}})\``;
+    const subquery = `${T.sql}\`exists (select 1 from \${${innerTable}} \${${row.table}} where \${${where}})\``;
+    return `((${row.table}) => ${subquery})(${T.alias}(${innerTable}, ${JSON.stringify(alias)}))`;
   }
 
   /** A `this.<field>` (or bare `this-prop` ref) whose type is the
@@ -524,7 +546,7 @@ export function lowerToDrizzle(
     // column in a boolean slot stays the (correctly rejected) shape it was.
     if (e.kind === "member" && isBool(e.memberType)) return renderColumnRef(e);
     if (e.kind === "ref" && e.refKind === "this-prop" && isBool(e.type)) {
-      return `${T.schema}.${tableName}.${e.name}`;
+      return `${rowTable}.${e.name}`;
     }
     return null;
   }
@@ -585,13 +607,13 @@ export function lowerToDrizzle(
     // `this.field` — direct column access.  In the IR this is a
     // `member` over the `this` literal.
     if (e.kind === "member" && e.receiver.kind === "this") {
-      return `${T.schema}.${tableName}.${e.member}`;
+      return `${rowTable}.${e.member}`;
     }
     // `s.field` / `s.vo.sub` on an `exists … as s` row — a column of the
     // quantified aggregate's table.
     if (e.kind === "member" && e.receiver.kind === "ref" && e.receiver.refKind === "row") {
       const t = rows.get(e.receiver.name);
-      return t ? `${T.schema}.${t}.${e.member}` : null;
+      return t ? `${t}.${e.member}` : null;
     }
     if (
       e.kind === "member" &&
@@ -600,7 +622,7 @@ export function lowerToDrizzle(
       e.receiver.receiver.refKind === "row"
     ) {
       const t = rows.get(e.receiver.receiver.name);
-      return t ? `${T.schema}.${t}.${nestedKey(e.receiver.member, e.member)}` : null;
+      return t ? `${t}.${nestedKey(e.receiver.member, e.member)}` : null;
     }
     // `this.field.subField` (value-object member access).  Schema
     // flattens VO fields into `<field><SubField>` keys.
@@ -609,12 +631,12 @@ export function lowerToDrizzle(
       e.receiver.kind === "member" &&
       e.receiver.receiver.kind === "this"
     ) {
-      return `${T.schema}.${tableName}.${nestedKey(e.receiver.member, e.member)}`;
+      return `${rowTable}.${nestedKey(e.receiver.member, e.member)}`;
     }
     // Bare-identifier reference to a `this` property (the validator
     // resolves these to `this-prop`).
     if (e.kind === "ref" && e.refKind === "this-prop") {
-      return `${T.schema}.${tableName}.${e.name}`;
+      return `${rowTable}.${e.name}`;
     }
     return null;
   }
@@ -936,8 +958,11 @@ export function drizzleScopeConjuncts(
   agg: EnrichedAggregateIR,
   ctx: EnrichedBoundedContextIR,
   user = SCOPE_USER,
+  /** The row of an `exists` the scope is asked of, in place of the statement's own. */
+  row?: QuantifiedRow,
 ): DrizzleScopeConjuncts {
   const tableName = repoTableName(agg, ctx);
+  const table = row?.table ?? `${T.schema}.${tableName}`;
   const scope = drizzleReadScope(agg, ctx);
   const kind = readDiscriminator(scope);
   const runtimeStore = agg.builtin ? runtimeTableStore(agg.name) : undefined;
@@ -946,6 +971,7 @@ export function drizzleScopeConjuncts(
       lowerToDrizzle(predicate, tableName, ctx, {
         principalAccessor: user,
         scopeUser: user,
+        ...(row ? { row } : {}),
       }) ??
       // Dropping this would ship unfiltered reads — a hard stop, not a fallback.
       refuseOutOfVocabulary("drizzle-predicate", `read restriction on '${on}'`)
@@ -954,16 +980,16 @@ export function drizzleScopeConjuncts(
     capability !== undefined ? { capability } : {};
   return {
     kind: runtimeStore
-      ? builtinRowsScope(runtimeStore, ctx, tableName)
+      ? builtinRowsScope(runtimeStore, ctx, table)
       : kind
-        ? drizzleDiscriminatorEq(tableName, kind)
+        ? drizzleDiscriminatorEq(tableName, kind, table)
         : null,
     filters: readFilterRestrictions(scope).map((r) => ({
       expr: lower(r.predicate, agg.name),
       ...cap(r.capability),
     })),
     guarded: scope.subtypeRestrictions.map((g) => ({
-      expr: `${drizzleOp("or")}(${drizzleOp("not")}(${drizzleDiscriminatorEq(tableName, g.discriminator)}), ${lower(g.restriction.predicate!, g.restriction.declaredOn)})`,
+      expr: `${drizzleOp("or")}(${drizzleOp("not")}(${drizzleDiscriminatorEq(tableName, g.discriminator, table)}), ${lower(g.restriction.predicate!, g.restriction.declaredOn)})`,
       ...cap(g.restriction.capability),
     })),
   };
@@ -981,12 +1007,12 @@ function isRuntimeTableBuiltin(agg: { name: string; builtin?: true }): boolean {
 function builtinRowsScope(
   b: NonNullable<ReturnType<typeof runtimeTableStore>>,
   ctx: BoundedContextIR,
-  tableName: string,
+  table: string,
 ): string {
   const letters = letterRows(ctx.name);
   const like = (field: string, pattern: string): string =>
-    `${drizzleOp("like")}(${T.schema}.${tableName}.${field}, ${JSON.stringify(pattern)})`;
-  return `${T.and}(${drizzleOp("isNotNull")}(${T.schema}.${tableName}.${b.presentWhen}), ${drizzleOp("or")}(${like(b.eventField, letters.type)}, ${like(b.listenerField, letters.destination)}))`;
+    `${drizzleOp("like")}(${table}.${field}, ${JSON.stringify(pattern)})`;
+  return `${T.and}(${drizzleOp("isNotNull")}(${table}.${b.presentWhen}), ${drizzleOp("or")}(${like(b.eventField, letters.type)}, ${like(b.listenerField, letters.destination)}))`;
 }
 
 // ---------------------------------------------------------------------------
@@ -1063,8 +1089,13 @@ export function drizzleStreamScopeConjuncts(
 
 /** The one drizzle spelling of a TPH discriminator scope: `kind = '<value>'`
  *  over the shared table. */
-export function drizzleDiscriminatorEq(tableName: string, kind: string): string {
-  return `${T.eq}(${T.schema}.${tableName}.kind, ${JSON.stringify(kind)})`;
+export function drizzleDiscriminatorEq(
+  tableName: string,
+  kind: string,
+  /** The table's expression, where it stands under an alias. */
+  table = `${T.schema}.${tableName}`,
+): string {
+  return `${T.eq}(${table}.kind, ${JSON.stringify(kind)})`;
 }
 
 /** True when any restriction a read of `agg` applies reads the principal

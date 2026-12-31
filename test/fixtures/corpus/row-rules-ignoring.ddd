@@ -23,12 +23,26 @@ system RowRulesIgnoring {
     tenancy using Org
     context Directory has handlers {
       aggregate Org is optimisticallyConcurrent has crud { name: string }
-      aggregate Pass is tenantOwned, optimisticallyConcurrent has crud { topic: string }
+      aggregate Pass is tenantOwned, optimisticallyConcurrent has crud { topic: string  link: string = "" }
       // Shared data.  The filter names no caller, but its `exists` sees the passes of
       // the caller's own tenant alone, so each read depends on who asks.
       aggregate Doc is optimisticallyConcurrent has crud {
         title: string
         filter exists Pass as p where p.topic == this.title
+      }
+      // One table in two `exists` around each other: `p.link` is the outer pass's.
+      criterion Onward of Doc = exists Pass as p where p.topic == this.title and (exists Pass as q where q.topic == p.link)
+      query DocsOnward { }
+      queryHandler DocsOnward(q: DocsOnward): Doc[] {
+        let xs = Doc.all(Onward())
+        return xs
+      }
+      // The same name for the row here and in the filter this `exists` brings along.
+      criterion Shown of Pass = exists Doc as p where p.title == this.link
+      query PassesShown { }
+      queryHandler PassesShown(q: PassesShown): Pass[] {
+        let xs = Pass.all(Shown())
+        return xs
       }
       policy { write Org requires currentUser.role == admin }
     }
@@ -109,6 +123,8 @@ system RowRulesIgnoring {
   api ShopApi has routes(of: Shop) {
     route GET "/orders/of/{tenant}" send Sales.ListOrdersOf
     route GET "/orders/of/{tenant}/or/{text}" send Sales.ListOrdersOfOr
+    route GET "/docs/onward" send Directory.DocsOnward
+    route GET "/passes/shown" send Directory.PassesShown
     route GET "/orders/anywhere" send Sales.OrdersAnywhere
     route GET "/orders/unfiltered" send Sales.OrdersUnfiltered
     route GET "/memos/anywhere" send Sales.MemosAnywhere
@@ -173,6 +189,23 @@ system RowRulesIgnoring {
     as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
     expect(ShopApi.listDocs().total).toBe(0)
     expect(ShopApi.getDocById(id: doc.id)).toThrow(404)
+  }
+
+  test e2e "an exists inside another over the same rows reads the outer row" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000c9", role: "buyer" }
+    ShopApi.createDoc(title: "start")
+    ShopApi.createPass(topic: "start", link: "nowhere")
+    // A pass that leads to itself: read as the inner row's, its link would match.
+    ShopApi.createPass(topic: "loop", link: "loop")
+    expect(ShopApi.listDocs().total).toBe(1)
+    expect(ShopApi.docsOnward().length).toBe(0)
+    ShopApi.createPass(topic: "nowhere")
+    expect(ShopApi.docsOnward().length).toBe(1)
+    expect(ShopApi.passesShown().length).toBe(0)
+    ShopApi.createPass(topic: "home", link: "start")
+    expect(ShopApi.passesShown().length).toBe(1)
+    as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "buyer" }
+    expect(ShopApi.passesShown().length).toBe(0)
   }
 
   test e2e "and on a document" against d {

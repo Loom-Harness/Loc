@@ -89,6 +89,7 @@
     "destroy DELETE /api/passes/{id}": "sharedTenancyIdentity",
     "explicitHandler DELETE /api/passes/{id}": "sharedTenancyIdentity",
     "explicitHandler GET /api/passes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes/shown": "tenancyProvenByFixture",
     "explicitHandler GET /api/passes/{id}": "sharedTenancyIdentity",
     "explicitHandler POST /api/passes/{id}/update": "sharedTenancyIdentity",
     "find GET /api/passes": "sharedTenancyIdentity",
