@@ -163,11 +163,11 @@ export function labelledAnswers(ctx: BoundedContextIR, scope: BodyScope): Masked
   return out;
 }
 
-/** One served `derived` computed from a `secret`. */
+/** One served `derived` computed from a field nobody is shown. */
 export interface SecretDerived {
   owner: string;
   derived: string;
-  /** `<Entity>.<member>` of the secret. */
+  /** `<Entity>.<member>` of the field. */
   via: string;
 }
 
@@ -179,7 +179,12 @@ export function servedSecretDerived(
   ctx: BoundedContextIR,
   contexts: readonly BoundedContextIR[],
 ): SecretDerived[] {
-  const scope = maskScope(ctx, contexts);
+  return servedDerivedFrom(ctx, maskScope(ctx, contexts));
+}
+
+/** Every `derived` a read serves that was computed from a field `scope` hides
+ *  from everybody. */
+export function servedDerivedFrom(ctx: BoundedContextIR, scope: BodyScope): SecretDerived[] {
   const entities = ctx.aggregates.flatMap((a) => [a, ...a.parts]);
   const served = [
     ...entities.map((e) => ({

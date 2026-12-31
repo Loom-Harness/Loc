@@ -749,8 +749,8 @@ contact: { city: root.contact.city }
 | | `internal` | `secret` |
 |---|---|---|
 | The field itself | in no response | in no response |
-| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
-| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field; otherwise `exposed(…)` |
+| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value, unless the field is `sensitive(…)` ([below](#a-value-computed-from-a-sensitive-field)) | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed; of a `sensitive(…)` field, only where no read serves the copy or a mask covers it | only into another `secret` field; otherwise `exposed(…)` |
 | A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
 | `unique (…)` over it | allowed | allowed: a create that is refused for a taken value answers a guess, the one place a secret does so without `exposed(…)` |
 | The lineage of a served `provenanced` field | refused | refused |
@@ -1214,6 +1214,41 @@ defimpl Inspect, for: ApiElixir.Orders.Order do
 end
 ```
 ::: end
+
+### A value computed from a sensitive field
+
+A computed value follows the sensitivity of what it reads. A tagged field with `mask unless` passes its mask on. An `internal` one protects itself by not being served, so a served value computed from it needs a protection of its own, or it is refused (`loom.sensitive-served-unmasked`):
+
+```ddd
+aggregate Patient is optimisticallyConcurrent {
+  name: string
+  internal ssn: string sensitive(pii)
+  derived last4: string = ssn.substring(5, 4)      // refused: a read serves it
+}
+```
+
+Either way out works:
+
+```ddd
+aggregate Patient is optimisticallyConcurrent {
+  name: string
+  ssn: string sensitive(pii) mask unless currentUser.role == medic
+  derived last4: string = ssn.substring(5, 4)      // masked like `ssn`
+}
+aggregate Donor is optimisticallyConcurrent {
+  name: string
+  internal ssn: string sensitive(pii)
+  function last4(): string = ssn.substring(5, 4)   // no read serves a function
+}
+```
+
+```ts
+// patient.wire.ts
+last4: currentUser !== null && (currentUser.role === "medic") ? patient.last4 : null,
+```
+
+The rule covers a `derived`, what a handler, workflow or operation answers, a projection column, and a copy in a field that a read serves. A comparison counts, since `ssn == guess` answers a guess. A filter may compare the field, and an `internal` field, an event no caller is shown, a `resource`, a port or a `send` may take its value. `exposed(…)` accepts one exit and warns on every build.
+<!-- gate: `test/ir/sensitive-served-unmasked.test.ts` -->
 
 `sensitive(...)` itself redacts the debug form; what reaches the API wire is decided by the access modifier or `mask unless <currentUser predicate>` ([Auth](17-auth.md)). A user-written `derived inspect = …` is rendered verbatim, which opts out of the redaction.
 
