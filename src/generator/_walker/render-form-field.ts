@@ -17,11 +17,13 @@ import { chromeMessage, sentenceChromeName } from "./i18n-chrome.js";
 const DEFAULT_FORM_CONTROL = "control";
 
 /** The template `vm` renders through: a pack without a json input shows the
- *  field as plain text. */
+ *  field as plain text, one without a choice of yes and no as a switch. */
 export function fieldTemplate(vm: FormFieldVM, pack: LoadedPack): string {
-  return vm.template === "field-input-json" && !pack.templates.has("field-input-json")
-    ? "field-input-string"
-    : vm.template;
+  if (vm.template === "field-input-json" && !pack.templates.has("field-input-json"))
+    return "field-input-string";
+  if (vm.template === "field-input-bool-select" && !pack.templates.has("field-input-bool-select"))
+    return "field-input-bool";
+  return vm.template;
 }
 
 /** Render one form-field input through its per-pack
@@ -133,6 +135,9 @@ const sameName = (part: string): string => part;
 export interface FormFieldChrome {
   /** `placeholder="Select…"`, or its bound `t(…)` form under i18n. */
   selectPlaceholderAttr?: string;
+  /** The two answers of an optional flag, as markup text. */
+  yesText?: string;
+  noText?: string;
   /** The add-row button's text for a field-array of `element` (a value-object
    *  name): the per-element whole sentence, as a markup-text token. */
   addItemLabelFor?: (element: string) => string;

@@ -88,7 +88,7 @@ import {
 } from "./_handlers-shared.js";
 import { crumb, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
-import { answersError, type OwnCommands, type RoutedCommand } from "./_routed-commands.js";
+import type { OwnCommands, RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -163,42 +163,24 @@ export function scaffoldNewForm(
       : []),
     {
       value: callExpr("Card", [
-        // Only an `OperationForm` says what each answer of `T or E` shows.
-        ...(opts.command && answersError(opts.command)
-          ? [
-              {
-                value: writeModal(
+        {
+          value: callExpr("CreateForm", [
+            {
+              value: opts.command
+                ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
+                : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
+            },
+            { name: "testid", value: stringLit(`${slug}-new`) },
+            ...(opts.registry
+              ? [
                   {
-                    ...commandOffer(opts.command, slug),
-                    creates: true,
-                    after: callExpr("navigate", [
-                      { value: links.to([plural(aggName), "List"]).value },
-                    ]),
+                    name: "then",
+                    value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
                   },
-                  "primary",
-                ),
-              },
-            ]
-          : [
-              {
-                value: callExpr("CreateForm", [
-                  {
-                    value: opts.command
-                      ? memberAccess(nameRefExpr(opts.command.api.name), commandCall(opts.command))
-                      : memberAccess(nameRefExpr(opts.api), camelId(opCreate(aggName))),
-                  },
-                  { name: "testid", value: stringLit(`${slug}-new`) },
-                  ...(opts.registry
-                    ? [
-                        {
-                          name: "then",
-                          value: callExpr("navigate", [{ value: stringLit(`/${slug}`) }]),
-                        },
-                      ]
-                    : []),
-                ]),
-              },
-            ]),
+                ]
+              : []),
+          ]),
+        },
       ]),
     },
     { name: "testid", value: stringLit(`${slug}-new-page`) },
@@ -264,8 +246,6 @@ interface OfferedWrite {
   readonly home: Aggregate | CommandHandler;
   /** The api answers whether the record's state allows it. */
   readonly probed?: boolean;
-  /** It creates a record instead of changing the page's. */
-  readonly creates?: boolean;
   /** What the page does after it. */
   readonly after?: Expression;
 }
@@ -355,11 +335,7 @@ function commandOffer({ api, record, handler }: RoutedCommand, slug: string): Of
 /** The dialog of a write, behind its button. */
 function writeModal(w: OfferedWrite, emphasis: string): Expression {
   const onRecord = () => ({ name: "id", value: nameRefExpr("id") });
-  const write = memberAccess(
-    nameRefExpr(w.api),
-    w.call,
-    w.creates ? {} : { call: true, namedArgs: [onRecord()] },
-  );
+  const write = memberAccess(nameRefExpr(w.api), w.call, { call: true, namedArgs: [onRecord()] });
   return callExpr("Modal", [
     {
       value: callExpr("OperationForm", [

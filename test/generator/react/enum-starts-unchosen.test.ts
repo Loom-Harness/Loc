@@ -29,9 +29,7 @@ const src = `
 describe("the seed of an enum input", () => {
   it("is nothing, unless the model declares a default", async () => {
     const form = (await generateSystemFiles(src)).get("web/src/pages/parcels/new.tsx")!;
-    expect(form).toContain(
-      'defaultValues: { kind: undefined!, alt: "Big", opt: undefined!, boxes: [] },',
-    );
+    expect(form).toContain('defaultValues: { kind: undefined!, alt: "Big", opt: "", boxes: [] },');
     expect(form).toContain('appendBoxes({ size: undefined!, note: "" })');
   });
 });

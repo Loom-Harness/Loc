@@ -335,7 +335,7 @@ function frontendSystem(t: FrontendTarget): string {
   const user = SIGN_OUT_FRAMEWORKS.has(t.framework ?? "")
     ? "\n  user { id: string  role: string }\n  auth { provider: keycloak  enforcement: opt }"
     : "";
-  return bindUiApis(`system Shop { roles { agent }${user}${isReferencePair(t) ? DOMAIN.replace("aggregate Review", `${PER_NAME.trim()}\n      aggregate Review`) : DOMAIN}${uiBlock(t)}
+  return bindUiApis(`system Shop { roles { agent }${user}${isReferencePair(t) ? DOMAIN.replace("price: money", "price: money\n        listed: bool?").replace("aggregate Review", `${PER_NAME.trim()}\n      aggregate Review`) : DOMAIN}${uiBlock(t)}
     ${deployables}
   }`);
 }

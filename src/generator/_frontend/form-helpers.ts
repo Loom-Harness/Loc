@@ -44,13 +44,31 @@ import {
  *  form but is no value object (the form-spec env's `payloadFields`). */
 export type PayloadFieldsOf = FormSpecEnv["payloadFields"];
 
+interface GroupMember {
+  readonly name: string;
+  readonly type: TypeIR;
+  readonly default?: ExprIR;
+}
+
+/** What a member's input starts on in a group or a list's row that has just been
+ *  added: its declared default, else its blank. */
+export function memberSeedTs(
+  member: GroupMember,
+  ctx: AnyTypeScope,
+  payloadFields: PayloadFieldsOf | undefined,
+  live: boolean,
+): string {
+  const seed = live && member.default ? renderDefaultSeed(member.default) : null;
+  return seed ?? initialValueTs(member.type, ctx, false, payloadFields, live);
+}
+
 /** The fields of the record `t` groups in a form — a value object's, or a
  *  `payload` record's — or `undefined` when `t` is neither. */
 function groupFieldsOf(
   t: TypeIR,
   ctx: AnyTypeScope,
   payloadFields: PayloadFieldsOf | undefined,
-): readonly { name: string; type: TypeIR }[] | undefined {
+): readonly GroupMember[] | undefined {
   if (t.kind === "valueobject") return findValueObjectInScope(ctx, t.name)?.fields;
   const payload = payloadTypeName(t);
   return payload === undefined ? undefined : payloadFields?.(payload);
@@ -175,7 +193,7 @@ export function idTargetHookVar(target: { readonly name: string }): string {
  */
 /** An input with nothing chosen.  Typed `never` so it seeds a required field's row
  *  or default; its schema is what refuses it. */
-export const UNCHOSEN = "undefined!";
+const UNCHOSEN = "undefined!";
 
 export function initialValuesTs(
   fields: { name: string; type: TypeIR; optional: boolean; default?: ExprIR }[],
@@ -186,11 +204,10 @@ export function initialValuesTs(
    *  value when there is nothing to compute. */
   clientSeeds: ReadonlyMap<string, (zero: string) => string> = new Map(),
   payloadFields?: PayloadFieldsOf,
-  /** An enum input with no declared default starts with nothing chosen. */
-  blankEnums = false,
+  live = false,
 ): string {
   const entries = fields.map((f) => {
-    const zero = initialValueTs(f.type, ctx, f.optional, payloadFields, blankEnums);
+    const zero = initialValueTs(f.type, ctx, f.optional, payloadFields, live);
     const atOpen = clientSeeds.get(f.name);
     if (atOpen) return `${f.name}: ${atOpen(zero)}`;
     // A declared default (`field: T = <expr>`) seeds the input when the
@@ -214,33 +231,29 @@ export function formSeedTs(
   ctx: AnyTypeScope,
   seedCtx: DefaultSeedCtx,
   payloadFields?: PayloadFieldsOf,
-  blankFiles = false,
+  /** The reference frontend: an input nobody touched holds no value the user did not see. */
+  live = false,
   /** The fields the form's call gives, read off its `given` prop. */
   given: ReadonlySet<string> = new Set(),
 ): string {
   const entries = spec.fields.map((f) => {
     if (given.has(f.name)) {
       const own = { ...f, prefill: { from: "zero" as const } };
-      return `${f.name}: ${recordSeedTs(own, "given", ctx, payloadFields, seedCtx.instants, blankFiles)}`;
+      return `${f.name}: ${recordSeedTs(own, "given", ctx, payloadFields, seedCtx.instants, live)}`;
     }
     const fromRecord =
       seedCtx.recordVar !== undefined && f.prefill.from === "record"
-        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants, blankFiles)
+        ? recordSeedTs(f, seedCtx.recordVar, ctx, payloadFields, seedCtx.instants, live)
         : null;
-    const seed =
-      fromRecord ??
-      (f.default ? renderDefaultSeed(f.default, seedCtx) : null) ??
-      (blankFiles && f.optional && f.json ? "null" : null);
+    const seed = fromRecord ?? (f.default ? renderDefaultSeed(f.default, seedCtx) : null);
     const zero = (): string =>
-      zeroSeedTs(f) ??
-      (parsedTextBlank(f)
-        ? '""'
-        : initialValueTs(f.type, ctx, false, payloadFields, false, blankFiles));
-    if (blankFiles && f.prefill.from === "record") {
+      zeroSeedTs(f, live) ??
+      (parsedTextBlank(f) ? '""' : initialValueTs(f.type, ctx, false, payloadFields, live));
+    if (live && f.prefill.from === "record") {
       if (seedCtx.recordVar !== undefined && f.prefill.mayBeAbsent)
         return `${f.name}: ${unanswered(seedCtx.recordVar, f)} ? ${unseenTs(f)} : ${fromRecord}`;
     }
-    if (blankFiles && f.unseen) return `${f.name}: ${unseenTs(f)}`;
+    if (live && f.unseen) return `${f.name}: ${unseenTs(f)}`;
     return `${f.name}: ${seed ?? zero()}`;
   });
   return `{ ${entries.join(", ")} }`;
@@ -276,8 +289,9 @@ const ZERO_SEEDED = new Set<FormFieldSpec["kind"]>([
 /** A required scalar's seed, read off its {@link FormFieldSpec.zero}.  An
  *  optional field's input starts on its kind's empty input instead (the request
  *  schema reads it as `null`), so it falls back to {@link initialValueTs}. */
-function zeroSeedTs(f: FormFieldSpec): string | undefined {
+function zeroSeedTs(f: FormFieldSpec, live: boolean): string | undefined {
   if (f.absence !== "required" || f.opaque || !ZERO_SEEDED.has(f.kind)) return undefined;
+  if (live && f.kind === "enum") return UNCHOSEN;
   // A money input holds its text, so its zero is the text `"0"`.
   return JSON.stringify(f.zero);
 }
@@ -340,32 +354,33 @@ function recordSeedTs(
   return `${read} ?? ${initialValueTs(f.type, ctx, false, payloadFields)}`;
 }
 
+/** The primitives whose blank input has no text to stand for "absent". */
+const NULL_BLANKS: ReadonlySet<string> = new Set(["bool", "json"]);
+
 export function initialValueTs(
   t: TypeIR,
   ctx: AnyTypeScope,
   optional: boolean,
   payloadFields?: PayloadFieldsOf,
-  blankEnums = false,
-  /** A required file starts `undefined`: the reference frontend. */
-  blankFiles = blankEnums,
+  /** The reference frontend: an input nobody touched submits no value of its own. */
+  live = false,
 ): string {
   const inner = unwrapOpt(t);
+  const absent = optional || t !== inner;
   // An optional value object starts absent: its form group is opt-in
   // (`form-optional-group.ts`), and a zero object would fail its invariants.
-  if (
-    (optional || t.kind === "optional") &&
-    (inner.kind === "valueobject" || groupFieldsOf(inner, ctx, payloadFields))
-  ) {
+  if (absent && (inner.kind === "valueobject" || groupFieldsOf(inner, ctx, payloadFields))) {
     return "null";
   }
   // An optional number or money input starts blank: it holds text, and its
   // request schema reads the blank as `null` (P-UI-6).
-  if ((optional || t !== inner) && typeFormText(t) !== undefined) {
+  if (absent && typeFormText(t) !== undefined) {
     return `""`;
   }
   if (optional && inner.kind === "primitive") {
     return "null";
   }
+  if (live && absent && inner.kind === "primitive" && NULL_BLANKS.has(inner.name)) return "null";
   if (inner.kind === "primitive") {
     switch (inner.name) {
       case "int":
@@ -388,7 +403,7 @@ export function initialValueTs(
         // the reference frontend starts `undefined`: a value object's and a
         // workflow request's File schema refuse `null`, and the submit is
         // held while nothing is uploaded (`formBlankBlocks`).
-        return blankFiles && t === inner ? "undefined" : "null";
+        return live && t === inner ? "undefined" : "null";
       default:
         return `""`;
     }
@@ -396,19 +411,17 @@ export function initialValueTs(
   if (inner.kind === "id") return `""`;
   if (inner.kind === "enum") {
     const en = enumPool(ctx).find((e) => e.name === inner.name);
-    // Nothing chosen: the request schema refuses it on a required field, so
-    // an untouched form never submits a value nobody picked.
-    if (blankEnums) return UNCHOSEN;
+    // Nothing chosen: the request schema refuses it on a required field and reads
+    // the blank of an optional one as `null`, so an untouched form never submits
+    // a value nobody picked.
+    if (live) return absent ? `""` : UNCHOSEN;
     return en ? JSON.stringify(en.values[0]) : `""`;
   }
   if (isGroupRecordType(inner)) {
     const fields = groupFieldsOf(inner, ctx, payloadFields);
     if (!fields) return inner.kind === "entity" ? `""` : "{}";
     const inner2 = fields
-      .map(
-        (vf) =>
-          `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields, blankEnums, blankFiles)}`,
-      )
+      .map((vf) => `${vf.name}: ${memberSeedTs(vf, ctx, payloadFields, live)}`)
       .join(", ");
     return `{ ${inner2} }`;
   }

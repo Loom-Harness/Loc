@@ -131,7 +131,7 @@ export function buildPageObjectModule(
       const testId = `${slug}-new-input-${f.name}`;
       const block = agg.createChoices?.has(f.name)
         ? choiceFill(`input`, f.name, testId)
-        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle);
+        : fillBlock(`input`, f.name, f.type, ctx, testId, selectStyle, fillsOptional);
       lines.push(...block.map((l) => `    ${l}`));
     }
     for (const f of fillsOptional ? agg.createFields : []) {
@@ -226,7 +226,7 @@ export function buildPageObjectModule(
         const testId = `${slug}-op-${op.name}-input-${p.name}`;
         const block = op.choices?.has(p.name)
           ? choiceFill("input", p.name, testId)
-          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle);
+          : fillBlock("input", p.name, p.type, ctx, testId, selectStyle, fillsOptional);
         lines.push(...block.map((l) => `    ${l}`));
       }
       lines.push(`    await this.page.getByTestId("${slug}-op-${op.name}-submit").click();`);
@@ -320,7 +320,7 @@ function optionalFill(
 ): string[] {
   const inner = unwrapOpt(t);
   if (inner.kind === "array" || (inner.kind === "primitive" && inner.name === "File")) return [];
-  const [, ...rest] = fillBlock(inputVar, path, t, ctx, testId, selectStyle);
+  const [, ...rest] = fillBlock(inputVar, path, t, ctx, testId, selectStyle, true);
   return [
     `if (${inputVar}.${path} != null) {`,
     ...(inner.kind === "valueobject"
@@ -337,10 +337,14 @@ export function fillBlock(
   ctx: AnyTypeScope,
   testId: string,
   selectStyle: SelectStyle = "combobox",
+  /** The live frontend: an optional flag is a choice of three, a file is picked, not
+   *  typed, and a json input holds the text of its value. */
+  live = false,
 ): string[] {
   const inner = unwrapOpt(t);
   const lines: string[] = [];
   const accessor = `${inputVar}.${path}`;
+  if (live && inner.kind === "primitive" && inner.name === "File") return [];
 
   if (inner.kind === "valueobject") {
     const vo = findValueObjectInScope(ctx, inner.name);
@@ -354,6 +358,7 @@ export function fillBlock(
           ctx,
           `${testId}-${vf.name}`,
           selectStyle,
+          live,
         );
         for (const l of sub) lines.push(`  ${l}`);
       }
@@ -364,11 +369,18 @@ export function fillBlock(
 
   lines.push(`if (${accessor} !== undefined) {`);
   if (inner.kind === "primitive") {
-    if (inner.name === "bool") {
+    if (live && inner.name === "bool" && t !== inner) {
+      lines.push(`  await this.page.getByTestId("${testId}").click();`);
+      lines.push(
+        `  await this.page.getByTestId(\`${testId}-option-\${${accessor} ?? "none"}\`).click();`,
+      );
+    } else if (inner.name === "bool") {
       lines.push(`  const __cur = await this.page.getByTestId("${testId}").isChecked();`);
       lines.push(`  if (__cur !== ${accessor}) {`);
       lines.push(`    await this.page.getByTestId("${testId}").click();`);
       lines.push(`  }`);
+    } else if (live && inner.name === "json") {
+      lines.push(...robustFill(testId, `JSON.stringify(${accessor})`));
     } else if (inner.name === "datetime") {
       // The form renders a plain `<input type="datetime-local">` with no
       // `step`, so the control is minute-precision: the browser rejects a
