@@ -37,7 +37,7 @@ The Stop hook asks for a push of every local commit. A push to the open train re
 - When a member touches pages or forms: `test/generator/_walker/{page-emitter-equivalence,walker-model-equivalence}` and `test/generator/pack-chrome-i18n`. The model comparison takes about 7 minutes here.
 - When a member touches node's stores, ports or masks: `cd test/behavioral && npm ci && node run.mjs <case>` and `node masked-readers.mjs`.
 
-I did not run the last four `test/system` and page/form checks on train 6's first push, and those are the ones that turned red. The long whole-corpus censuses take over an hour here; leave them to CI. `test/_helpers/shard-weights.json` has the measured cost of each file.
+Train 6's first push went out without `unsafe-cast-census`, `frontend-contract-layering` and the three page and form tests, and exactly those five turned red. The long whole-corpus censuses take over an hour here; leave them to CI. `test/_helpers/shard-weights.json` has the measured cost of each file.
 
 ## Usual breaks
 
