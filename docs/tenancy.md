@@ -1628,12 +1628,13 @@ subdomain Ops {
 ### Events between partner tenants
 
 An `emit` inside `with currentTenant = x { … }` raises its event in
-tenant `x` on behalf of the tenant the block was entered from. When the two tenants
+tenant `x` on behalf of the tenant the entry began in: a nested block compares with
+where the request or reaction started, not with the block around it. When the two tenants
 differ, the emit crosses tenants, and it passes only while they are partners:
 `x` holds a partner row naming the sending tenant, as the rows stand inside the
 emitting transaction. A tenancy with no `partnership using` entry has no partner
 rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
-(403) and the body's work rolls back. A block entered from no tenant (a timer
+(403) and the body's work rolls back. An entry that began in no tenant (a timer
 tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
 
 The event keeps the tenant it was raised in: its delivery row, its reactions and

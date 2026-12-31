@@ -316,7 +316,7 @@ export function renderCallers(plan: CallersPlan): string {
     `export function originOf(caller: Anyone): ${N.EventOrigin} | null {`,
     "  const origin = identityOf(caller);",
     '  if (caller.kind === "anonymous" || origin === null || origin.tenant === null) return origin;',
-    "  return delivered(origin, caller.enteredFrom ?? null, origin.tenant);",
+    "  return delivered(origin, beganIn(caller), origin.tenant);",
     "}",
     "",
     "/** The system, for a row a store creates of its own accord because of what `caller`",
@@ -477,7 +477,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
     "",
     "/** May an event of `type` be raised?  Into `into` it goes from the tenant the caller",
     " *  works in, which an operation's own block names; without it, into that tenant from the",
-    " *  one the caller entered it from.  Within one tenant, or from none, yes;",
+    " *  one the entry began in, however many blocks lie between.  Within one tenant, or from none, yes;",
     " *  between two while the receiving one holds a partner row naming the sender, as",
     " *  the rows stand in this transaction.  An admitted crossing is audited on the",
     " *  sending side, so the line names the user the event leaves behind. */",
@@ -486,7 +486,7 @@ function renderMayRaise(plan: CallersPlan): string[] {
     '  if (caller.kind === "anonymous") return true;',
     "  if (into !== undefined && String(into) === caller.tenant) return true;",
     "  const crosses = into !== undefined;",
-    "  const from = crosses ? caller.tenant : (caller.enteredFrom ?? null);",
+    "  const from = crosses ? caller.tenant : beganIn(caller);",
     "  const to = crosses ? String(into) : caller.tenant;",
     '  if (from === null || from === "" || to === null || to === from) return true;',
     ...(plan.closable
@@ -542,11 +542,11 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.entersTenants
       ? [
           `    const kept = ${N.enteringCause}(identityOf(caller), enteredFrom, target);`,
-          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, ...kept }), target, entry.site, enteredFrom, beganIn(caller));`,
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, ...kept }), target, entry.site, beganIn(caller));`,
         ]
       : [
           `    const cause = caller.kind === "anonymous" ? null : (caller.user.${plan.slots.causeCopy} ?? null);`,
-          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, causedBy, cause }), target, entry.site, enteredFrom, beganIn(caller));`,
+          `    next = reactionScope(${N.systemPrincipalFor}({ tenant: target, causedBy, cause }), target, entry.site, beganIn(caller));`,
         ]),
     "  } else {",
     `    ${plan.membership && plan.idField ? "let" : "const"} user: User = { ...caller.user${members} };`,
@@ -557,7 +557,7 @@ function renderInTenant(plan: CallersPlan): string[] {
           ...(plan.looksUpRole
             ? [
                 "      // Asked as the caller there, who has no role yet.",
-                `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, enteredFrom);`,
+                `      const asking = principalScope(${plan.grants === "membership" ? `${N.withRole}(user, null)` : "{ ...user, role: null as string | null } as User"}, target, beganIn(caller));`,
                 "      const role = await lookups().roleIn(work.as(asking), id);",
               ]
             : [
@@ -574,8 +574,8 @@ function renderInTenant(plan: CallersPlan): string[] {
         ]
       : []),
     '    next = caller.kind === "reaction"',
-    "      ? reactionScope(user, target, entry.site, enteredFrom, beganIn(caller))",
-    "      : principalScope(user, target, enteredFrom, beganIn(caller));",
+    "      ? reactionScope(user, target, entry.site, beganIn(caller))",
+    "      : principalScope(user, target, beganIn(caller));",
     "  }",
     `  ${T.requestLog}().info(`,
     '    { event: "tenant-override", provider: "currentTenant", value: target, site: entry.site, fromOrgless: enteredFrom === null, causedBy },',
@@ -627,7 +627,6 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
     "  const { caller } = work;",
     "  const origin = identityOf(caller);",
     "  const tenant = origin?.tenant ?? null;",
-    '  const enteredFrom = caller.kind === "anonymous" ? null : (caller.enteredFrom ?? null);',
     `  const nobody: User = { ...${N.systemPrincipalFor}(origin), isSystem: false };`,
     "  let id: string | null = null;",
     "  let role: string | null = null;",
@@ -662,7 +661,7 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
     '    { event: "principal-override", principal: principal === "cause" ? "cause" : `service:${principal.service}`, site: entry.site, causedBy: origin?.causedBy ?? null },',
     '    "principal override",',
     "  );",
-    "  const next = work.as(principalScope(user, tenant, enteredFrom, beganIn(caller)));",
+    "  const next = work.as(principalScope(user, tenant, beganIn(caller)));",
     ...(plan.refusesInBlocks
       ? [
           "  // What a rule read as a service principal stays in the block, whoever the answer goes to.",

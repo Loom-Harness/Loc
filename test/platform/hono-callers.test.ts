@@ -197,7 +197,7 @@ describe("a caller", async () => {
     expect(caller).toMatchObject({
       kind: "principal",
       tenant: "globex",
-      enteredFrom: "acme",
+      beganIn: "acme",
       user: { id: "ann", tenantId: "globex", operatingTenant: "globex" },
     });
     expect(m.lines.at(-1)).toMatchObject({ event: "tenant-override", value: "globex" });
@@ -281,7 +281,7 @@ describe("another principal", async () => {
     const caller = await run(workOf(m.reactionScope(system, "acme", "x", "globex")), {
       service: "Janitor",
     });
-    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", enteredFrom: "globex" });
+    expect(caller).toMatchObject({ kind: "principal", tenant: "acme", beganIn: "globex" });
     expect(caller.user.isSystem).toBe(false);
     expect(caller.user.id).not.toBe("");
     expect(caller.user.id).not.toBeNull();
@@ -621,11 +621,11 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause ann/ann from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "ann/admin[sales.archive] in hooli, of acme; log ann; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "ann/admin[sales.archive] in hooli, of acme; log ann; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "ann/admin[sales.archive] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as the cause": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause -/- from globex; then initech cause -/- from acme",
+        "home again": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "its own tenant": "ann/admin[sales.archive] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "the cause": "ann/-[] in acme, of acme; log ann; event acme cause ann/ann from -; then initech cause -/- from acme",
         "the cause in another tenant": "ann/-[] in globex, of acme; log ann; event globex cause -/- from acme; then initech cause -/- from globex",
@@ -640,11 +640,11 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "*/-[] in globex, of null; log -; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from -; then initech cause -/- from acme",
         "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause in another tenant": "nobody/-[] in globex, of globex; log -; event globex cause -/- from acme; then initech cause -/- from globex",
@@ -659,11 +659,11 @@ describe("a body in blocks", async () => {
       {
         "a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in acme, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event acme cause sam/sam from -; then initech cause -/- from acme",
         "a service principal in another tenant": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of globex; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
-        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from globex; then initech cause -/- from hooli",
+        "a third tenant from the second": "*/-[] in hooli, of null; log -; event hooli cause -/- from acme; then initech cause -/- from hooli",
         "another tenant": "*/-[] in globex, of null; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as a service principal": "8b168ff8-4aaf-8dfe-847e-83bcb57a0426/janitor[shop.ordersArchive] in globex, of acme; log 8b168ff8-4aaf-8dfe-847e-83bcb57a0426; event globex cause -/- from acme; then initech cause -/- from globex",
         "another tenant as the cause": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
-        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from globex; then initech cause -/- from acme",
+        "home again": "*/-[] in acme, of null; log -; event acme cause -/- from -; then initech cause -/- from acme",
         "its own tenant": "*/-[] in acme, of null; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause": "sam/-[] in acme, of support; log sam; event acme cause sam/sam from -; then initech cause -/- from acme",
         "the cause in another tenant": "sam/-[] in globex, of support; log sam; event globex cause -/- from acme; then initech cause -/- from globex",
