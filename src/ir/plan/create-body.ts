@@ -67,23 +67,55 @@ function pathsOf(s: StmtIR): (readonly StmtIR[])[] | undefined {
 function branchesOf(
   e: ExprIR,
 ): { always: readonly ExprIR[]; paths: readonly (readonly ExprIR[])[] } | undefined {
-  if (e.kind === "ternary") return { always: [e.cond], paths: [[e.then], [e.otherwise]] };
-  if (e.kind === "coalesce") return { always: [e.left], paths: [[e.fallback], []] };
-  if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {
-    return { always: [e.left], paths: [[e.right], []] };
+  switch (e.kind) {
+    case "ternary":
+      return { always: [e.cond], paths: [[e.then], [e.otherwise]] };
+    case "coalesce":
+      return { always: [e.left], paths: [[e.fallback], []] };
+    case "binary":
+      return e.op === "&&" || e.op === "||"
+        ? { always: [e.left], paths: [[e.right], []] }
+        : undefined;
+    case "lambda":
+      // A lambda may run for no element at all.
+      return e.body ? { always: [], paths: [[e.body], []] } : undefined;
+    case "match": {
+      // A condition runs once every earlier one was false.
+      const conds = e.arms.map((a) => a.cond);
+      const paths = e.arms.map((a, i) => [...conds.slice(0, i + 1), a.value]);
+      if (e.arms.length > 0 || e.otherwise) {
+        paths.push([...conds, ...(e.otherwise ? [e.otherwise] : [])]);
+      }
+      return {
+        always: e.subject ? [e.subject] : [],
+        paths: [...paths, ...e.variantArms.map((a) => [a.value])],
+      };
+    }
+    case "literal":
+    case "this":
+    case "id":
+    case "ref":
+    case "action-ref":
+    case "modelText":
+    case "member":
+    case "method-call":
+    case "call":
+    case "new":
+    case "object":
+    case "list":
+    case "authz-filter":
+    case "exists":
+    case "paren":
+    case "unary":
+    case "convert":
+    case "duration":
+    case "i18nFormat":
+      return undefined;
+    default: {
+      const _exhaustive: never = e;
+      return _exhaustive;
+    }
   }
-  // A lambda may run for no element at all.
-  if (e.kind === "lambda" && e.body) return { always: [], paths: [[e.body], []] };
-  if (e.kind !== "match") return undefined;
-  const otherwise = e.otherwise ? [e.otherwise] : [];
-  // A condition runs once every earlier one was false.
-  const conds = e.arms.map((a) => a.cond);
-  const paths = e.arms.map((a, i) => [...conds.slice(0, i + 1), a.value]);
-  if (e.arms.length > 0 || e.otherwise) paths.push([...conds, ...otherwise]);
-  return {
-    always: e.subject ? [e.subject] : [],
-    paths: [...paths, ...e.variantArms.map((a) => [a.value])],
-  };
 }
 
 /** Whether `body` returns anywhere but in its last statement. */
