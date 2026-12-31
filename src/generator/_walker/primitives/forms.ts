@@ -495,6 +495,7 @@ function opDialogUse(ctx: WalkContext, state: OperationFormState): Record<string
     ...opDialogNames(state),
     idExpr: live && !state.write ? state.idExpr : undefined,
     given: live && state.given ? givenObject(state.given) : undefined,
+    thenJs: state.thenJs,
   };
 }
 
@@ -862,6 +863,8 @@ function pushOperationForm(
         }
       : {}),
   };
+  const then = isReferencePair(ctx) ? namedArgValue(call, "then") : undefined;
+  if (then) state.thenJs = emitActionThen(then, ctx);
   ctx.formOfs.push(state);
   // An enclosing `Modal` discards this and renders its own authored trigger; a
   // BARE form keeps it, so the shell-emitted opener/component is actually
@@ -1783,7 +1786,9 @@ export function emitModal(
     opRef?.kind === "member"
       ? opRef.member
       : opRef?.kind === "call" && opRef.callKind === "page-api-op"
-        ? opRef.pageApiOp.verb
+        ? opRef.pageApiOp.kind === "operation"
+          ? opRef.pageApiOp.verb
+          : opRef.pageApiOp.operationId
         : opNameNamed;
   if (!opName) {
     return giveUp(

@@ -298,21 +298,184 @@ describe("a write whose route the api's author gave to a command of their own", 
   }`,
     );
 
-  it("gets no form, and the page's other writes keep theirs", async () => {
-    const pages = pagesOf(await generateSystemFiles(replaced));
-    expect([...pages.keys()].filter((p) => p.includes("/orders/")).sort()).toEqual([
-      "fe/src/pages/orders/detail.tsx",
-      "fe/src/pages/orders/list.tsx",
-    ]);
-    expect(pages.get("fe/src/pages/orders/list.tsx")).not.toContain("orders-list-create");
-    const detail = pages.get("fe/src/pages/orders/detail.tsx")!;
-    expect(detail).toContain("orders-op-update");
-    expect(detail).not.toContain("orders-op-ship");
-    expect(detail).not.toContain("orders-destroy");
+  const uiOf = async (src: string): Promise<string> => {
+    const { model } = await parseString(src);
+    const sys = model.members.find((m) => m.$type === "System") as { members: { $type: string }[] };
+    return printStructural(sys.members.find((m): m is Ui => m.$type === "Ui") as Ui).replace(
+      /\s+/g,
+      " ",
+    );
+  };
+  const errorsOf = async (src: string): Promise<string[]> => {
+    const { model } = await parseString(src);
+    return validateLoomModel(enrichLoomModel(lowerModel(model)))
+      .filter((d) => d.severity === "error")
+      .map((d) => d.message);
+  };
+
+  // Spelling of the macro's own output, the source `unfold` ejects.
+  it("keeps the write's place, with the form of the command", async () => {
+    const printed = await uiOf(replaced);
+    expect(await errorsOf(replaced)).toEqual([]);
+    const orders = printed.slice(printed.indexOf("area Orders"), printed.indexOf("area Notes"));
+    expect(orders).not.toContain("page New");
+    expect(orders).toContain(
+      'Modal { OperationForm { SalesApi.placeOrder, testid: "orders-op-placeOrder" }, title: "Place Order"',
+    );
+    expect(orders).toContain("OperationForm { SalesApi.shipOrderByPost(id: id), testid:");
+    expect(orders).toContain(
+      "OperationForm { SalesApi.hideOrder(id: id), then: navigate(Orders.List()), testid:",
+    );
+    expect(orders).not.toMatch(/SalesApi\.(createOrder|shipOrder|destroyOrder)\b/);
+    expect(orders).toContain("SalesApi.updateOrder(id: id)");
     // `Note`, whose routes are its own, has the page, the button and the delete.
-    expect(pages.has("fe/src/pages/notes/new.tsx")).toBe(true);
-    expect(pages.get("fe/src/pages/notes/list.tsx")).toContain("notes-list-create");
-    expect(pages.get("fe/src/pages/notes/detail.tsx")).toContain("notes-destroy");
+    expect(printed).toContain("CreateForm { SalesApi.createNote");
+    expect(printed).toContain("DestroyForm { SalesApi.destroyNote(id: id)");
+  });
+
+  const command = (o: { record: string; route?: string; answer?: string; body?: string }) =>
+    system(PAGES)
+      .replace(
+        "      aggregate Note has crud",
+        `      error Refused { reason: string }
+      command Tag ${o.record}
+      commandHandler Tag(cmd: Tag)${o.answer ?? ""} { ${o.body ?? ""} }
+      aggregate Note has crud`,
+      )
+      .replace(
+        "routes(of: Sales)",
+        `routes(of: Sales) { route POST ${o.route ?? '"/orders/{id}/tag" send Ordering.Tag'} }`,
+      );
+
+  it("offers a routed command on the page of the record its `id` names", async () => {
+    const src = command({ record: "{ id: Order id, text: string }" });
+    expect(await errorsOf(src)).toEqual([]);
+    const printed = await uiOf(src);
+    expect(printed).toMatch(
+      /Modal \{ OperationForm \{ SalesApi\.tag\(id: id\), testid: "orders-op-tag" \}, title: "Tag"/,
+    );
+    expect(printed.match(/SalesApi\.tag\b/g)).toHaveLength(1);
+  });
+
+  // `Order`'s own writes are internal, so the commands are its only forms.
+  it("offers the commands over internal writes, from every api the pages call", async () => {
+    const src = `system S {
+  subdomain Sales { context Ordering has handlers {
+    aggregate Order {
+      code: string
+      internal create(code: string) { code := code }
+      internal operation addLine(code: string) { code := code }
+      internal destroy { }
+    }
+    command PlaceOrder { code: string }
+    commandHandler PlaceOrder(cmd: PlaceOrder): Order id { let o = Order.create(code: cmd.code) return o.id }
+    command AddLine { id: Order id, code: string }
+    commandHandler AddLine(cmd: AddLine) { let o = Order.get(cmd.id)  o.addLine(cmd.code) }
+    command RemoveOrder { id: Order id }
+    commandHandler RemoveOrder(cmd: RemoveOrder) { let o = Order.get(cmd.id)  o.destroy() }
+    command Audit { id: Order id, code: string }
+    commandHandler Audit(cmd: Audit) { let o = Order.get(cmd.id)  o.addLine(cmd.code) }
+  } }
+  api SalesApi has routes(of: Sales) {
+    route POST "/orders" send Ordering.PlaceOrder
+    route POST "/orders/{id}/line" send Ordering.AddLine
+    route DELETE "/orders/{id}" send Ordering.RemoveOrder
+  }
+  api AdminApi { route POST "/admin/orders/{id}/audit" send Ordering.Audit }
+  storage db { type: postgres }
+  resource st { for: Ordering, kind: state, use: db }
+  deployable api { platform: node, contexts: [Ordering], resources: [st], serves: [SalesApi, AdminApi], port: 3000 }
+  ui Web has pages(of: [SalesApi, AdminApi]), home { framework: react }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { SalesApi: api, AdminApi: api }, port: 3001 }
+}
+language Domain { term Order { plural: Orders } }`;
+    expect(await errorsOf(src)).toEqual([]);
+    const printed = await uiOf(src);
+    expect(printed).not.toMatch(/page New|DestroyForm/);
+    expect(printed.match(/OperationForm \{ [^,}]+/g)).toEqual([
+      "OperationForm { SalesApi.placeOrder",
+      "OperationForm { SalesApi.addLine(id: id)",
+      "OperationForm { AdminApi.audit(id: id)",
+      "OperationForm { SalesApi.removeOrder(id: id)",
+    ]);
+  });
+
+  it("offers the same forms whatever a written-out create or destroy handler does", async () => {
+    const src = (extra: string) => `system S {
+  subdomain Yard { context Dock {
+    aggregate Crate {
+      label: string
+      create(label: string) { label := label }
+      operation moved() { }
+      destroy { }
+    }
+    response CrateResponse { label: string }
+    query GetCrateById { id: Crate id }
+    queryHandler GetCrateById(q: GetCrateById): CrateResponse { let c = Crate.get(q.id) return c }
+    query ListCrates {}
+    queryHandler ListCrates(q: ListCrates): Crate paged { let r = Crate.all() return r }
+    command CreateCrate { label: string }
+    commandHandler CreateCrate(cmd: CreateCrate): Crate id { let c = Crate.create(label: cmd.label) ${extra} return c.id }
+    command DestroyCrate { id: Crate id }
+    commandHandler DestroyCrate(cmd: DestroyCrate) { let c = Crate.get(cmd.id) ${extra} c.destroy() }
+    command MovedCrate { id: Crate id }
+    commandHandler MovedCrate(cmd: MovedCrate) { let c = Crate.get(cmd.id) ${extra} c.moved() }
+  } }
+  api YardApi has routes(of: Yard) {
+    route GET "/crates" send Dock.ListCrates
+    route GET "/crates/{id}" send Dock.GetCrateById
+    route POST "/crates" send Dock.CreateCrate
+    route DELETE "/crates/{id}" send Dock.DestroyCrate
+    route POST "/crates/{id}/moved" send Dock.MovedCrate
+  }
+  storage db { type: postgres }
+  resource st { for: Dock, kind: state, use: db }
+  deployable api { platform: node, contexts: [Dock], resources: [st], serves: YardApi, port: 3000 }
+  ui Web has pages(of: [YardApi]), home { framework: react }
+  deployable web { platform: web, design: shadcn, targets: api, ui: Web { YardApi: api }, port: 3001 }
+}
+language Domain { term Crate { plural: Crates } }`;
+    expect(await errorsOf(src(""))).toEqual([]);
+    expect(await errorsOf(src("c.moved()"))).toEqual([]);
+    const printed = await uiOf(src(""));
+    expect(await uiOf(src("c.moved()"))).toBe(printed);
+    expect(printed.match(/\w+Form \{ [^,}]+/g)).toEqual([
+      "OperationForm { YardApi.createCrate",
+      "OperationForm { YardApi.movedCrate(id: id)",
+      "OperationForm { YardApi.destroyCrate(id: id)",
+    ]);
+    // Wiring: the app routes the pages there are, and no New page.
+    const app = (await generateSystemFiles(src("c.moved()"))).get("web/src/App.tsx")!;
+    expect(app).not.toContain("crates/new");
+  });
+
+  it("writes the arms of a command that answers an error", async () => {
+    const src = command({
+      record: "{ id: Order id }",
+      answer: ": Order id or Refused",
+      body: "let o = Order.get(cmd.id) return o.id",
+    });
+    expect(await errorsOf(src)).toEqual([]);
+    expect(await uiOf(src)).toContain('Refused => toast("Tag failed: Refused")');
+  });
+
+  it.each([
+    ["names no record", { record: "{ order: Order id }", route: '"/tags" send Ordering.Tag' }],
+    [
+      "names its record in the body",
+      { record: "{ id: Order id }", route: '"/tags" send Ordering.Tag' },
+    ],
+    [
+      "reads a header",
+      {
+        record: "{ id: Order id, sig: string }",
+        route: '"/orders/{id}/tag" send Ordering.Tag { sig: header "X-Sig" }',
+      },
+    ],
+  ])("offers no command that %s", async (_, o) => {
+    const src = command(o);
+    expect(await errorsOf(src)).toEqual([]);
+    expect(await uiOf(src)).not.toContain("SalesApi.tag");
   });
 
   it("keeps its form where the author's route sends the operation's own record", async () => {

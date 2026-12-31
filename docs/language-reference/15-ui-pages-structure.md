@@ -378,7 +378,7 @@ The gates around this shape:
 | `loom.effect-in-lambda` | an effect (`#effect`) or remote mutation (`#remote-mutation`) inside a render-tree lambda |
 | `loom.match-await-arg-mismatch` / `loom.match-await-arg-type` | awaited call whose arguments don't match the operation signature |
 | `loom.instance-effect-needs-route-id` | an instance-op `match await` on a page whose route declares no `:id` |
-| `loom.op-form-needs-route-id` | `OperationForm { of:, op: }` (no bound record) on a page whose route declares no `:id`; on React with `shadcn`, a component that reads `id`, or holds an `OperationForm` or `DestroyForm` that names only an api write, without a parameter `id` |
+| `loom.op-form-needs-route-id` | `OperationForm { of:, op: }` (no bound record) on a page whose route declares no `:id`; on React with `shadcn`, `id` read on a page whose route has no `:id`, or in a component without a parameter `id` |
 | `loom.feliz-async-effect-unsupported` / `loom.flutter-async-effect-unsupported` | an async-effect shape those two frontends don't render |
 
 ## `store` — shared client state with a lifetime

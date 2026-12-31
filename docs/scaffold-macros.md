@@ -106,9 +106,7 @@ when it keeps any; an api with explicit routes gives only the ones it lists. `ho
 totals per aggregate whose context `has dashboard`, and the workflows index when the ui has a page that
 starts a workflow. It reads the pages the ui has, so it stays the same after `pages` is unfolded, and a
 ui that routes its own page at `/` keeps that page. Without `home` and without such a page, `/` shows the
-"not found" page. A create, operation or destroy whose route
-the api's author gave to a command of their own gets no form, since the api no longer serves it: write a page for
-that command. The reads are the api's operations, so `unfold` prints
+"not found" page. The reads are the api's operations, so `unfold` prints
 them as calls the reach check sees:
 
 ```ddd
@@ -144,6 +142,28 @@ OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
   Rejected => toast("Ship failed: Rejected")
 }, testid: "orders-op-ship" }
 ```
+
+A command of the author's own stands on the Detail page too, when its record has the `id: X id` of the page's
+aggregate and its route fills that from `{id}`. Its record and its route decide it, never its handler's body:
+
+```ddd
+command AddOrderLine { id: Order id, product: Product id, qty: int }
+route POST "/orders/{id}/add_line" send Orders.AddOrderLine
+```
+
+```ddd
+Modal {
+  OperationForm { SalesApi.addOrderLine(id: id), testid: "orders-op-addOrderLine" },
+  title: "Add Order Line",
+  trigger: Button { "Add Order Line", emphasis: "secondary", testid: "orders-op-addOrderLine" }
+}
+```
+
+A command you wrote at the route of the create or the destroy stands in that write's place, whatever its name and
+whatever its handler does (`has handlers`, unfolded, included): for `POST /orders` the list's button opens its form
+and there is no New page, and for `DELETE /orders/{id}` the record's page does, which then returns to the list
+(`then: navigate(Orders.List())`). A command gets no form when its route reads a field from a header or a raw body,
+or answers a raw body or a redirect.
 
 Inside the record's `QueryView`, the form acts on that record and opens on its current values, as
 `OperationForm { data.ship }` does. The trigger stays disabled until the probe answers.

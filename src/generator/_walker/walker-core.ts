@@ -1039,6 +1039,9 @@ export interface OperationFormState extends FormStateBase {
   /** The success statements read the response (`result`). */
   onResultReadsResponse?: boolean;
   onResultCatchJs?: string;
+  /** `then:`: the page's statement that runs once the write has succeeded and
+   *  the dialog has closed. */
+  thenJs?: string;
   /** The accessible name of the dialog's close icon, as a target-native VALUE
    *  expression (a `t(…)` call or a quoted literal) for an attribute/prop slot
    *  — never equal to the submit label (`opDialogChrome`).  Read only by the

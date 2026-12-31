@@ -20,6 +20,7 @@ import { headerCalls } from "../../../language/decl-header.js";
 import type {
   Aggregate,
   BoundedContext,
+  CommandHandler,
   Containment,
   DerivedProp,
   EntityPart,
@@ -87,6 +88,7 @@ import {
 } from "./_handlers-shared.js";
 import { crumb, type SiteLinks } from "./_links.js";
 import { operationBaseName } from "./_operation-names.js";
+import type { OwnCommands, RoutedCommand } from "./_routed-commands.js";
 
 // Model-derived WORDS — a type's name, a field's label, an operation's name —
 // are emitted as `label(…)` / `plural(…)` calls, never as English literals, so
@@ -222,11 +224,34 @@ function formOperations(agg: Aggregate, replaced: ReadonlySet<AstNode>): Operati
   );
 }
 
+/** One write the Detail page offers a form for. */
+interface OfferedWrite {
+  /** The api that routes it. */
+  readonly api: string;
+  /** The page's name for it, and its form's test id. */
+  readonly call: string;
+  readonly testid: string;
+  /** Its button's and dialog's text. */
+  readonly label: () => Expression;
+  /** The words its result toasts open with ("Ship succeeded"). */
+  readonly human: string;
+  readonly returnType?: TypeRef;
+  /** The context the names of `returnType` are read in. */
+  readonly home: Aggregate | CommandHandler;
+  /** The api answers whether the record's state allows it. */
+  readonly probed?: boolean;
+  /** It creates a record instead of changing the page's. */
+  readonly creates?: boolean;
+  /** What the page does after it. */
+  readonly after?: Expression;
+}
+
 /** `scaffoldOperations` — scaffolds the Detail page's operation surface:
- *  `Group(Modal × N)`, one Modal per public operation, each holding an
- *  `OperationForm { <Api>.<operation>(id: id) }` and triggered by a button (the
- *  first operation's button is primary, the rest secondary).  No public
- *  operations ⇒ an empty `Group()`.
+ *  `Group(Modal × N)`, one Modal per public operation and per routed command of
+ *  the author's own on this record, each holding an
+ *  `OperationForm { <Api>.<write>(id: id) }` and triggered by a button (the
+ *  first button is primary, the rest secondary).  Nothing to offer ⇒ an empty
+ *  `Group()`.
  *  public = the aggregate's served operations (`isServedOperation`) that the api routes.
  *
  *  ONE operation shape breaks out of the modal: a soft delete.  Once it
@@ -241,50 +266,14 @@ export function scaffoldOperations(
   /** The loaded record's binding in the Detail QueryView's `data` lambda. */
   record: string,
   /** The api the page writes through (`pages(of: [SalesApi])`): each form names
-   *  the api's operation on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
+   *  the api's write on the page's record (`OperationForm { SalesApi.shipOrder(id: id) }`). */
   api: string,
   /** Writes the api routes to a record of the author's: they get no form. */
   replaced: ReadonlySet<AstNode> = new Set(),
+  /** The author's own commands the api routes to this record. */
+  commands: readonly RoutedCommand[] = [],
 ): Expression {
   const slug = routeSegmentFor(agg.name);
-  const publicOps = formOperations(agg, replaced);
-  if (publicOps.length === 0) return callExpr("Group", []);
-  const opForm = (op: Operation): Expression =>
-    callExpr("OperationForm", [
-      {
-        value: memberAccess(nameRefExpr(api), apiCallName(agg, op), {
-          call: true,
-          namedArgs: [{ name: "id", value: nameRefExpr("id") }],
-        }),
-      },
-      ...resultArms(op),
-      { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-    ]);
-  // A write that answers `T or E` matches its result: the success arm toasts
-  // what the form's own default says, each error arm names its failure.
-  const resultArms = (op: Operation): { name: string; value: Expression }[] => {
-    const ret = op.returnType;
-    if (!ret || ret.alternatives.length === 0) return [];
-    const human = humanize(op.name);
-    const arm = (variant: TypeRef | TypeAtom, text: string) => ({
-      variant: withRecordTarget(cloneTypeHead(variant), agg),
-      value: callExpr("toast", [{ value: stringLit(text) }]),
-    });
-    return [
-      {
-        name: "onResult",
-        value: lambda(
-          "result",
-          variantMatch(nameRefExpr("result"), [
-            arm(ret, `${human} succeeded`),
-            ...ret.alternatives.map((alt) =>
-              arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
-            ),
-          ]),
-        ),
-      },
-    ];
-  };
   // The leave-the-page shape: `Action` reads the id off the in-scope record.
   const removalAction = (op: Operation): Expression =>
     callExpr("Action", [
@@ -295,40 +284,104 @@ export function scaffoldOperations(
       },
       { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
     ]);
+  const offers: readonly (Operation | OfferedWrite)[] = [
+    ...formOperations(agg, replaced).map((op) =>
+      removesRecordFromReads(op)
+        ? op
+        : {
+            api,
+            call: apiCallName(agg, op),
+            testid: `${slug}-op-${op.name}`,
+            label: () => labelOf(agg.name, op.name),
+            human: humanize(op.name),
+            returnType: op.returnType,
+            home: agg,
+            // A `when`-gated write is offered while the api's probe allows it.
+            probed: hasWrittenPermissionQuery(op),
+          },
+    ),
+    ...commands.map((c) => commandOffer(c, slug)),
+  ];
   return callExpr(
     "Group",
-    publicOps.map((op, i) => ({
-      value: removesRecordFromReads(op)
-        ? removalAction(op)
-        : callExpr("Modal", [
-            {
-              value: opForm(op),
-            },
-            { name: "title", value: labelOf(agg.name, op.name) },
-            {
-              name: "trigger",
-              value: callExpr("Button", [
-                { value: labelOf(agg.name, op.name) },
-                { name: "emphasis", value: stringLit(i === 0 ? "primary" : "secondary") },
-                { name: "testid", value: stringLit(`${slug}-op-${op.name}`) },
-                // A `when`-gated write is offered while the api's probe allows it.
-                ...(hasWrittenPermissionQuery(op)
-                  ? [
-                      {
-                        name: "disabled",
-                        value: not(
-                          canExpr(api, apiCallName(agg, op), [
-                            { name: "id", value: nameRefExpr("id") },
-                          ]),
-                        ),
-                      },
-                    ]
-                  : []),
-              ]),
-            },
-          ]),
+    offers.map((o, i) => ({
+      value: "$type" in o ? removalAction(o) : writeModal(o, i === 0 ? "primary" : "secondary"),
     })),
   );
+}
+
+/** A command is labelled by its own name (`Add Order Line`), as its form is. */
+function commandOffer({ api, record, handler }: RoutedCommand, slug: string): OfferedWrite {
+  const call = camelId(opHandler(handler.name));
+  return {
+    api: api.name,
+    call,
+    testid: `${slug}-op-${call}`,
+    label: () => stringLit(humanize(record.name)),
+    human: humanize(record.name),
+    returnType: handler.returnType,
+    home: handler,
+  };
+}
+
+/** The dialog of a write, behind its button. */
+function writeModal(w: OfferedWrite, emphasis: string): Expression {
+  const onRecord = () => ({ name: "id", value: nameRefExpr("id") });
+  const write = memberAccess(
+    nameRefExpr(w.api),
+    w.call,
+    w.creates ? {} : { call: true, namedArgs: [onRecord()] },
+  );
+  return callExpr("Modal", [
+    {
+      value: callExpr("OperationForm", [
+        { value: write },
+        ...resultArms(w),
+        ...(w.after ? [{ name: "then", value: w.after }] : []),
+        { name: "testid", value: stringLit(w.testid) },
+      ]),
+    },
+    { name: "title", value: w.label() },
+    {
+      name: "trigger",
+      value: callExpr("Button", [
+        { value: w.label() },
+        { name: "emphasis", value: stringLit(emphasis) },
+        { name: "testid", value: stringLit(w.testid) },
+        ...(w.probed
+          ? [{ name: "disabled", value: not(canExpr(w.api, w.call, [onRecord()])) }]
+          : []),
+      ]),
+    },
+  ]);
+}
+
+/** A write that answers `T or E` matches its result: the success arm toasts
+ *  what the form's own default says, each error arm names its failure. */
+function resultArms({
+  returnType: ret,
+  human,
+  home,
+}: OfferedWrite): { name: string; value: Expression }[] {
+  if (!ret || ret.alternatives.length === 0) return [];
+  const arm = (variant: TypeRef | TypeAtom, text: string) => ({
+    variant: withRecordTarget(cloneTypeHead(variant), home),
+    value: callExpr("toast", [{ value: stringLit(text) }]),
+  });
+  return [
+    {
+      name: "onResult",
+      value: lambda(
+        "result",
+        variantMatch(nameRefExpr("result"), [
+          arm(ret, `${human} succeeded`),
+          ...ret.alternatives.map((alt) =>
+            arm(alt, `${human} failed: ${humanize(variantName(alt))}`),
+          ),
+        ]),
+      ),
+    },
+  ];
 }
 
 /** `scaffoldWorkflowForm` — scaffolds a workflow's command page body:
@@ -894,6 +947,8 @@ export function scaffoldDetailsParts(
     withWrites?: boolean;
     /** The writes whose route the api's author gave away (`replacedWrites`). */
     replaced?: ReadonlySet<AstNode>;
+    /** The author's own commands the api routes for the aggregate. */
+    commands?: OwnCommands;
     /** The api's history route answers a page (`historyPages`): the History
      *  section reads one page and steps through them. */
     pagedHistory?: boolean;
@@ -909,14 +964,16 @@ export function scaffoldDetailsParts(
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
   const replaced = opts.replaced ?? new Set<AstNode>();
-  const hasPublicOps = formOperations(agg, replaced).length > 0;
+  const commands = opts.commands?.onRecord ?? [];
+  const offersWrites = formOperations(agg, replaced).length + commands.length > 0;
   const dataExtras: Expression[] = [...related];
-  if (opts.withWrites && hasPublicOps)
-    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced));
+  if (opts.withWrites && offersWrites)
+    dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced, commands));
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
   // aggregate already offers its delete as an operation above, and a second
   // button that destroys the row for good would sit beside it.
-  const destroys = hasCanonicalDestroy(agg) && ![...replaced].some(isDestroy);
+  const destroys =
+    hasCanonicalDestroy(agg) && !opts.commands?.taken.destroy && ![...replaced].some(isDestroy);
   if (opts.withWrites && destroys && !softDeletes(agg))
     dataExtras.push(
       callExpr("DestroyForm", [
@@ -928,6 +985,17 @@ export function scaffoldDetailsParts(
         },
         { name: "testid", value: stringLit(`${slug}-destroy`) },
       ]),
+    );
+  // The author's command in the destroy's place: the record may be gone after it.
+  if (opts.withWrites && opts.commands?.destroy)
+    dataExtras.push(
+      writeModal(
+        {
+          ...commandOffer(opts.commands.destroy, slug),
+          after: callExpr("navigate", [{ value: links.to([plural(agg.name), "List"]).value }]),
+        },
+        "secondary",
+      ),
     );
   const dataBody =
     dataExtras.length === 0
@@ -1731,6 +1799,8 @@ export function scaffoldList(
     paged?: boolean;
     /** The ui has the page that creates a row; default yes. */
     creates?: boolean;
+    /** The author's command in the create's place: the list opens its form. */
+    create?: RoutedCommand;
     /** The column that names each row and links to its Detail page, in place
      *  of the raw-id column (`listShapeForAggregate`).  Absent ⇒ the id
      *  column is the row's link. */
@@ -1920,7 +1990,16 @@ export function scaffoldList(
                 ]),
               },
             ]
-          : []),
+          : opts.create
+            ? [
+                {
+                  value: writeModal(
+                    { ...commandOffer(opts.create, slug), creates: true },
+                    "primary",
+                  ),
+                },
+              ]
+            : []),
       ]),
     },
     { value: makeQueryView(listRead, serverPagedAll) },
@@ -1973,17 +2052,17 @@ function variantName(t: TypeAtom): string {
  *  carried to its declaration (the operation's context, else the file root).  An
  *  enum or a value object of the context is spelled with it, since another context
  *  the page serves may declare the name too. */
-function withRecordTarget(t: TypeRef, agg: Aggregate): TypeRef {
+function withRecordTarget(t: TypeRef, home: Aggregate | CommandHandler): TypeRef {
   const base = t.base as { $type: string; target?: { $refText: string; ref?: unknown } };
   if (base.$type !== "NamedType" || !base.target) return t;
   const name = base.target.$refText;
-  const ctx = agg.$container as { name?: string; members?: readonly AstNode[] } | undefined;
+  const ctx = home.$container as { name?: string; members?: readonly AstNode[] } | undefined;
   const value = ctx?.members?.find((m) => (isEnumDecl(m) || isValueObject(m)) && m.name === name);
   if (value) {
     base.target = { $refText: `${ctx!.name}.${name}`, ref: value } as never;
     return t;
   }
-  const root = AstUtils.findRootNode(agg) as { members?: readonly AstNode[] };
+  const root = AstUtils.findRootNode(home) as { members?: readonly AstNode[] };
   const decl = [...(ctx?.members ?? []), ...(root.members ?? [])].find(
     (m) => isPayloadDecl(m) && m.name === name,
   );

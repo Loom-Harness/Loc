@@ -125,8 +125,46 @@ export async function formWriteProbe(browser, origin) {
     .waitFor({ timeout: 10_000 })
     .catch(() => why.push("the refused given quantity is not shown in the form"));
 
-  // The scaffolded page of a record whose handler does more than one thing.
-  const crate = (await post("/crates", { label: "c1" })).id;
+  // The scaffold offers a command on the page of the record its `id` names.
+  await page.goto(`${origin}/orders/${order}`);
+  await at(line).click();
+  expect("the scaffolded line form asks", await asked(line), ["product", "qty", "price"]);
+  await pick(line);
+  await at(`${line}-input-qty`).fill("1");
+  await at(`${line}-input-price`).fill("2.50");
+  expect("the scaffolded line form answers", (await submit(line)).status, 204);
+  await closed(line);
+  expect("the total after it", (await read(`/orders/${order}`)).total, "10.0000");
+
+  // Commands in the place of a create and a destroy: a form on the list, whose
+  // new row shows, and one on the record, which then returns to the list.
+  await page.goto(`${origin}/trays`);
+  await at("trays-op-placeTray").click();
+  expect("the place form asks", await asked("trays-op-placeTray"), ["label"]);
+  await at("trays-op-placeTray-input-label").fill("t1");
+  expect("the place form answers", (await submit("trays-op-placeTray")).status, 200);
+  await closed("trays-op-placeTray");
+  const row = page.getByText("t1", { exact: true });
+  await row.waitFor({ timeout: 10_000 }).catch(() => why.push("the list does not show the tray"));
+  const [tray] = (await read("/trays")).items;
+  await page.goto(`${origin}/trays/${tray.id}`);
+  await at("trays-op-scrapTray").click();
+  await asked("trays-op-scrapTray");
+  await at("trays-op-scrapTray-submit").click();
+  await page
+    .waitForURL(`${origin}/trays`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the scrap is ${page.url()}`));
+  expect("the trays left", (await read("/trays")).items, []);
+
+  // The scaffolded pages over handlers the author wrote out, of which some do
+  // more than one thing.
+  await page.goto(`${origin}/crates`);
+  await at("crates-op-createCrate").click();
+  expect("the create form asks", await asked("crates-op-createCrate"), ["label"]);
+  await at("crates-op-createCrate-input-label").fill("c1");
+  expect("the create form answers", (await submit("crates-op-createCrate")).status, 200);
+  await closed("crates-op-createCrate");
+  const crate = (await read("/crates")).items[0].id;
   await page.goto(`${origin}/crates/${crate}`);
   await at("crates-op-ship").click();
   expect("the ship form asks", await asked("crates-op-ship"), ["carrier"]);
@@ -139,6 +177,13 @@ export async function formWriteProbe(browser, origin) {
   await closed("crates-op-ship");
   const shipped = await read(`/crates/${crate}`);
   expect("the stored crate", [shipped.carrier, shipped.moves], ["post", 1]);
+  await at("crates-op-destroyCrate").click();
+  await asked("crates-op-destroyCrate");
+  await at("crates-op-destroyCrate-submit").click();
+  await page
+    .waitForURL(`${origin}/crates`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the crate's destroy is ${page.url()}`));
+  expect("the crates left", (await read("/crates")).items, []);
 
   // A generated operation over a value object with a `secret` member: no read
   // answers it, so the form asks, and an untouched submit is held at the input.

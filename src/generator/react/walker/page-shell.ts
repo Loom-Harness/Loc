@@ -1006,6 +1006,7 @@ function renderFormOpWiring(
     onResultSuccessJs: state.onResultSuccessJs,
     onResultReadsResponse: state.onResultReadsResponse,
     onResultCatchJs: state.onResultCatchJs,
+    hasThen: state.thenJs !== undefined,
     cancelLabel: state.cancelLabel ?? chromeMessage(opDialogChrome(humanize(op.name)).dismiss),
     closeLabelExpr:
       state.closeLabelExpr ??

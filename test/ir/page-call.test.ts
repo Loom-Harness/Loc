@@ -254,6 +254,21 @@ language Domain { term Order { plural: Orders } }
     expect(found[0]).toMatch(text);
   });
 
+  it.each([
+    ["DestroyForm", "SalesApi.shipOrder(id: id)"],
+    ["CreateForm", "SalesApi.shipOrder(id: id)"],
+    ["WorkflowForm", "SalesApi.shipOrder(id: id)"],
+  ])("a %s over another write is refused once, with the form that takes it", async (name, call) => {
+    const messages = async (body: string) =>
+      validateLoomModel(await lowered(form(`Stack { ${body} }`)))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    const found = await messages(`${name} { ${call} }`);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toContain(`Write \`OperationForm { ${call} }\``);
+    expect(await messages(`OperationForm { ${call} }`)).toEqual([]);
+  });
+
   it("tells a component to take the id as a parameter", async () => {
     const component = (params: string, id: string) =>
       form(

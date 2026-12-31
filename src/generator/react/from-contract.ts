@@ -848,15 +848,15 @@ function reactProject(
     { nameLabelKeys: true, visitors: reach?.frames.has("") ?? false },
   );
 
-  // The aggregates whose api serves a create, read off the contract's
-  // operations.
-  const creatable = new Set(
-    contract.wire.operations.filter((o) => o.kind === "create").map((o) => o.aggregate),
-  );
+  const hasNew = (aggregate: string): boolean =>
+    ui.pages.some((p) => {
+      const k = kindOf(p);
+      return k.kind === "aggregate-new" && k.aggregateName === aggregate;
+    });
   out.set(
     "src/App.tsx",
     renderAppShell(
-      scaffoldedAggregates.map((a) => ({ name: a.name, creatable: creatable.has(a.name) })),
+      scaffoldedAggregates.map((a) => ({ name: a.name, hasNew: hasNew(a.name) })),
       scaffoldedWorkflows,
       host.system,
       sidebarOverride,

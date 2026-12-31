@@ -179,6 +179,13 @@ function argType(arg: ExprIR): TypeIR | undefined {
   return { kind: "primitive", name: arg.lit };
 }
 
+/** The write each form of a fixed kind takes, as a refusal says it. */
+const FORM_TAKES: Readonly<Record<string, string>> = {
+  CreateForm: "an aggregate's own create",
+  DestroyForm: "an aggregate's own destroy",
+  WorkflowForm: "the start of a workflow",
+};
+
 export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   const once = (d: LoomDiagnostic): void => {
@@ -312,6 +319,20 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       if (!op) continue;
       // `checkOperationFormShape` refuses a read in a form.
       if (c.formRead) continue;
+      if (c.wrongForm) {
+        const given = callParameters(op, sys).some((p) => p.name === "id") ? "(id: id)" : "";
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#form-own-write", {
+            form: c.wrongForm,
+            takes: FORM_TAKES[c.wrongForm] ?? "another write",
+            call: `${c.api}.${c.resolved.name}${given}`,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
       if (op.bare) {
         if (!c.formOperand) {
           once({
@@ -529,7 +550,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
     // sends it.  A `GET` route dropped as a statement is refused alike.
     for (const c of calls) {
       const op = c.resolved?.pageApiOp;
-      if (!op || op.bare || c.matched || c.formOperand || c.linkOperand) continue;
+      if (!op || op.bare || c.matched || c.formOperand || c.wrongForm || c.linkOperand) continue;
       const write = op.method.toUpperCase() !== "GET";
       if (!write && !(c.dropped && op.kind === "route")) continue;
       const host = c.site.replace(/ \(.*\)$/, "");

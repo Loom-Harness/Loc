@@ -18,6 +18,9 @@ const SORTED = [
   /** `FileLink { …, label: … }`: the link's text, in place of the file's own
    *  name. */
   "arg:fileLinkLabel@ui",
+  /** `OperationForm { …, then: … }`: what the page does after the write, once
+   *  the dialog has closed. */
+  "arg:operationFormThen@ui",
   /** A `QueryView`'s `forbidden:` arm: what the page shows, in place of
    *  `error:`, when the server refuses the read (403). */
   "arm:forbidden@QueryView",

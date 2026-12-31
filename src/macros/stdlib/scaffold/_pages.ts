@@ -75,6 +75,7 @@ import {
 } from "./_handlers-shared.js";
 import { siteLinks } from "./_links.js";
 import { cloneGateInliningPolicies } from "./_policy-inline.js";
+import { ownCommands } from "./_routed-commands.js";
 
 /** Group an aggregate's List/New/Detail pages under a per-aggregate `area`
  *  named after its plural (`area Orders { … }` → `src/pages/orders/…`).  The
@@ -88,9 +89,12 @@ export function areaForAggregate(
   agg: Aggregate,
   ui: Ui,
   api: Api,
+  /** Every api the ui's pages call: a command one of them routes to a record is
+   *  offered on the record's page, whichever api the page reads. */
+  apis: readonly Api[],
   facts: MacroFacts | undefined,
 ): Area {
-  return area(plural(agg.name), pagesForAggregate(agg, ui, api, facts));
+  return area(plural(agg.name), pagesForAggregate(agg, ui, api, apis, facts));
 }
 
 /** Whether the aggregate's `all` read is the paged `Paged<T>` findAll (M-T2.6)
@@ -149,10 +153,17 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
-export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: MacroFacts): Page[] {
+export function pagesForAggregate(
+  agg: Aggregate,
+  ui: Ui,
+  from: Api,
+  apis: readonly Api[],
+  facts?: MacroFacts,
+): Page[] {
   const api = from.name;
   const replaced = replacedWrites(from, agg);
-  const creates = ![...replaced].some(isCreate);
+  const commands = ownCommands(apis, agg, replaced);
+  const creates = !commands.taken.create && ![...replaced].some(isCreate);
   const pagedHistory = historyPages(agg, facts?.servedLive);
   const stepHistory = (name: string, op: "+" | "-") => ({
     name,
@@ -182,6 +193,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
         api,
         paged: aggregateHasPagedFindAll(agg),
         creates,
+        create: commands.create,
         label: list.label,
       }),
       // The interactive-table sort/page state (M-T1.1):
@@ -229,6 +241,7 @@ export function pagesForAggregate(agg: Aggregate, ui: Ui, from: Api, facts?: Mac
           api,
           withWrites: true,
           replaced,
+          commands,
           pagedHistory,
         }),
         { name: "testid", value: stringLit(`${pluralSnake}-detail`) },

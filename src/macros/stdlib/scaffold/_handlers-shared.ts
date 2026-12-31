@@ -645,6 +645,14 @@ export function routeSlotOf(method: string, path: string): string {
   return `${method.toLowerCase()} ${path.replace(/\{\w+\}/g, "{}")}`;
 }
 
+/** The slot the create of `agg` is served at. */
+export const createSlotOf = (agg: Aggregate): string =>
+  routeSlotOf("POST", collectionPath(agg.name));
+
+/** The slot the destroy of `agg` is served at. */
+export const destroySlotOf = (agg: Aggregate): string =>
+  routeSlotOf("DELETE", `${collectionPath(agg.name)}/{${ID_PARAM}}`);
+
 /** The operations, create and destroy of `agg` whose route the author of `api` gave to
  *  a record of their own (D-EXPLICIT-ROUTE-WINS).  The api serves no operation of the
  *  aggregate there, so no form can name one. */
