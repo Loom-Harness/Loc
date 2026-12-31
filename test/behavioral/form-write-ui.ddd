@@ -46,6 +46,16 @@ system FormWrite {
         operation decide(status: OrderStatus, note: string) { status := status  note := note }
       }
 
+      // A create that may be refused.
+      error UnknownCode { code: string }
+      aggregate Ticket has crud { label: string  note: string? }
+      command IssueTicket { label: string, note: string? }
+      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode {
+        if cmd.label == "bad" { fail UnknownCode { code: cmd.label } }
+        let t = Ticket.create(label: cmd.label, note: cmd.note)
+        return t.id
+      }
+
       // Every kind of input that could send a value nobody gave.
       valueObject Cell { grade: OrderStatus?  count: int?  hold: bool?  need: OrderStatus }
       aggregate Sheet has crud {
@@ -171,6 +181,7 @@ system FormWrite {
     route POST "/orders/{id}/add_order_line" send Ordering.AddOrderLine
     route POST "/orders/import" send Ordering.ImportOrder
     route POST "/trays" send Ordering.PlaceTray
+    route POST "/tickets" send Ordering.IssueTicket
     route DELETE "/trays/{id}" send Ordering.ScrapTray
     route GET "/crates" send Dock.ListCrates
     route GET "/crates/{id}" send Dock.GetCrateById
@@ -236,6 +247,7 @@ language Domain {
   term Locker { plural: Lockers }
   term Order { plural: Orders }
   term Sheet { plural: Sheets }
+  term Ticket { plural: Tickets }
   term Tray { plural: Trays }
   term Product { plural: Products }
 }

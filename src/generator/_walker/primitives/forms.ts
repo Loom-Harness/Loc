@@ -1445,15 +1445,21 @@ function emitFormOfAggregate(
   const thenArg = namedArgValue(call, "then");
   const opens = landingOf(ctx, slug);
   // The author's command opens the new record when it answers its id.
-  const answersId = authored?.answersId ?? true;
   const landing = thenArg
     ? undefined
-    : opens === "record" && !answersId
+    : opens === "record" && authored && !authored.createdId
       ? hasRoute(ctx, `/${slug}`)
         ? "list"
         : "stay"
       : opens;
-  const idOf = (created: string): string => (authored ? created : `${created}.id`);
+  // A refused create throws, so what is answered is the success variant.
+  const tag = authored?.createdId?.tag;
+  const idOf = (created: string): string => {
+    if (!authored) return `${created}.id`;
+    return tag
+      ? `(${created} as Extract<typeof ${created}, { type: ${JSON.stringify(tag)} }>).value`
+      : created;
+  };
   const redirectStmt =
     thenArg && onSubmitJs === null
       ? // The form that stays on the page is emptied for the next record.

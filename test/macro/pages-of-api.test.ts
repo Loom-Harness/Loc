@@ -461,13 +461,13 @@ language Domain { term Crate { plural: Crates } }`;
         `routes(of: Sales) { route POST "/orders" send Ordering.PlaceOrder ${o.binds ?? ""} }`,
       );
 
-  it("opens a create that answers an error in a dialog on the New page", async () => {
+  it("keeps the form of the New page for a create that answers an error", async () => {
     const src = createdBy({ answer: " or Refused" });
     expect(await errorsOf(src)).toEqual([]);
     const printed = await uiOf(src);
     const page = printed.slice(printed.indexOf("page New"), printed.indexOf("page Detail"));
-    expect(page).toContain("OperationForm { SalesApi.placeOrder, onResult:");
-    expect(page).toContain("then: navigate(Orders.List())");
+    expect(page).toContain('CreateForm { SalesApi.placeOrder, testid: "orders-new" }');
+    expect(page).not.toContain("OperationForm");
   });
 
   it("warns that a create only a header can feed has no New page", async () => {

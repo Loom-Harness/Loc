@@ -164,6 +164,28 @@ export async function formWriteProbe(browser, origin) {
   expect("the trays left", (await read("/trays")).items, []);
   expect("the toasts of a form with a `then:`", await toasts(), []);
 
+  // A create that answers `T or E`: the refusal stands at the form, which keeps
+  // what was typed, and the accepted one opens the new record.
+  await page.goto(`${origin}/tickets/new`);
+  await at("tickets-new-input-label").fill("bad");
+  await at("tickets-new-input-note").fill("by hand");
+  expect("the refused create sent", (await submit("tickets-new")).body, {
+    label: "bad",
+    note: "by hand",
+  });
+  await at("tickets-new-error")
+    .getByText("Unknown Code")
+    .waitFor({ timeout: 10_000 })
+    .catch(() => why.push("the refusal is not shown at the form"));
+  expect("the note after the refusal", await at("tickets-new-input-note").inputValue(), "by hand");
+  expect("the tickets after the refusal", (await read("/tickets")).items, []);
+  await at("tickets-new-input-label").fill("good");
+  await submit("tickets-new");
+  const [ticket] = (await read("/tickets")).items;
+  await page
+    .waitForURL(`${origin}/tickets/${ticket.id}`, { timeout: 10_000 })
+    .catch(() => why.push(`the page after the new ticket is ${page.url()}`));
+
   // The scaffolded pages over handlers the author wrote out, of which some do
   // more than one thing.
   const crate = await created("crates", "c1");

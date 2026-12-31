@@ -119,6 +119,14 @@ describe("a write draft", () => {
     expect(sent[0]!.key).not.toBe(sent[1]!.key);
   });
 
+  it("sends the changed values after a declared error, whatever its status", async () => {
+    const declared = { throws: new ApiError(500, "no", { type: "/errors/refused" }) };
+    const { draft, sent } = drafting([declared, "ok"]);
+    await expect(draft.send("a")).rejects.toBeInstanceOf(ApiError);
+    await expect(draft.send("b")).resolves.toBe("ok");
+    expect(sent.map((s) => s.input)).toEqual(["a", "b"]);
+  });
+
   it("says that the first save went through, and does not send the changed values", async () => {
     const { draft, sent } = drafting([LOST, "first", "second"], { id: "a", rowVersion: 1 });
     await outcome(draft.send("10"));

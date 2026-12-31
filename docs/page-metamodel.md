@@ -939,7 +939,8 @@ An arm reads only its own binding: the form runs it, so page state, derived valu
 refused. An arm that is not a `toast`, a lambda that is not `r => match r { … }`, or `onResult:` on a form that
 names no api operation is `loom.api-call-argument`. Over an operation that returns nothing the success
 arm is `Ok => toast(…)`, in `onResult:` as in `match await` ([`actions.md`](actions.md)). A form over an api write that answers `T or E` and
-carries no `onResult:` drops the error case, which is `loom.unhandled-result`.
+carries no `onResult:` drops the error case, which is `loom.unhandled-result`. A `CreateForm` needs none: it shows
+the refusal at the form, keeps what was typed, and opens the new record on success.
 
 An explicit `route` of the api is named by the handler it reaches (`route GET "/orders/by_customer/{customerId}"
 send SalesCtx.ListOrdersByCustomer` is `SalesApi.listOrdersByCustomer`), and a page reaches it as a link: only a GET

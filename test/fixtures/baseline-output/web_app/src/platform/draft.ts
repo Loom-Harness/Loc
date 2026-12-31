@@ -73,12 +73,19 @@ const codeOf = (err: ApiError): string | undefined => {
 const isStillRunning = (err: unknown): boolean =>
   err instanceof ApiError && codeOf(err) === REQUEST_RUNNING;
 
+/** The write answered an `error` the model declares, whatever its status: it was
+ *  run and nothing was saved. */
+const isDeclaredError = (err: ApiError): boolean => {
+  const type = (err.body as { type?: unknown } | null | undefined)?.type;
+  return typeof type === "string" && type.startsWith("/errors/");
+};
+
 /** Does the failure leave open whether the write was done?  No answer, a 5xx
- *  (a proxy's says nothing about the server behind it), or the server's word that
- *  the first request still runs. */
+ *  that names no declared error (a proxy's says nothing about the server behind
+ *  it), or the server's word that the first request still runs. */
 const leavesOpen = (err: unknown): boolean =>
   !(err instanceof ApiError) ||
-  err.status >= 500 ||
+  (err.status >= 500 && !isDeclaredError(err)) ||
   isStillRunning(err);
 
 /** Does the refusal of a repeat say nothing about the first request?  The key
