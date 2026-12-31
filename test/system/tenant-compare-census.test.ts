@@ -177,7 +177,6 @@ const REVIEWED: Record<string, Record<string, string>> = {
     "homeTenant !== org": "the tenant asked about is always one",
   },
   "src/platform/hono/shared/auth-emit.ts": {
-    "homeTenant === org": "equal refuses",
     "operatingTenant !== homeTenant":
       "both are texts; equal needs no reason, and the empty one reads no row",
   },
