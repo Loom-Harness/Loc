@@ -35,6 +35,8 @@ export type PrincipalScope<User> = {
   readonly tenant: string | null;
   /** The tenant this caller entered `tenant` from (`with currentTenant = …`). */
   readonly enteredFrom?: string | null;
+  /** The tenant the entry began in, before any block; absent outside one. */
+  readonly beganIn?: string | null;
 } & Minted;
 
 /** A body an event or a timer started: it runs as the system user of the
@@ -46,6 +48,7 @@ export type ReactionScope<User> = {
   readonly tenant: string | null;
   readonly why: string;
   readonly enteredFrom?: string | null;
+  readonly beganIn?: string | null;
 } & Minted;
 
 /** A request with no signed-in user.  No store of tenant-owned rows takes it. */
@@ -101,8 +104,9 @@ export function principalScope<User extends object>(
   user: User,
   tenant: string | null,
   enteredFrom?: string | null,
+  beganIn?: string | null,
 ): PrincipalScope<User> {
-  return Object.freeze({ kind: "principal", user: frozen(user), tenant, enteredFrom }) as PrincipalScope<User>;
+  return Object.freeze({ kind: "principal", user: frozen(user), tenant, enteredFrom, beganIn }) as PrincipalScope<User>;
 }
 
 export function reactionScope<User extends object>(
@@ -110,8 +114,9 @@ export function reactionScope<User extends object>(
   tenant: string | null,
   why: string,
   enteredFrom?: string | null,
+  beganIn?: string | null,
 ): ReactionScope<User> {
-  return Object.freeze({ kind: "reaction", user: frozen(user), tenant, why, enteredFrom }) as ReactionScope<User>;
+  return Object.freeze({ kind: "reaction", user: frozen(user), tenant, why, enteredFrom, beganIn }) as ReactionScope<User>;
 }
 
 export function anonymousScope(): AnonymousScope {
