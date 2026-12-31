@@ -1,0 +1,9 @@
+system S {
+  subdomain Sub {
+    context C has handlers {
+      aggregate Acct { size: int }
+      domainService Peek { operation size(x: Acct id): int { let y = Acct.get(x)  return y.size } }
+      projection R { h: int  from Acct as a  select h = Peek.size(a.id) }
+    }
+  }
+}

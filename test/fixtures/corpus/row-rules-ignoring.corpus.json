@@ -28,7 +28,13 @@
       "route:POST /api/orders/{id}/settle": "domainOp",
       "route:POST /api/orgs": "create",
       "route:POST /api/orgs/{id}/update": "crudishUpdate",
-      "route:POST /api/refunds/{id}/update": "crudishUpdate"
+      "route:POST /api/refunds/{id}/update": "crudishUpdate",
+      "route:DELETE /api/docs/{id}": "destroy",
+      "route:POST /api/docs/{id}/update": "crudishUpdate",
+      "route:DELETE /api/passes/{id}": "destroy",
+      "route:POST /api/passes/{id}/update": "crudishUpdate",
+      "route:GET /api/passes": "autoFindAll",
+      "route:GET /api/passes/{id}": "getById"
     }
   },
   "authzGate": {
@@ -78,6 +84,16 @@
     "operation POST /api/refunds/{id}/file": "sharedTenancyIdentity",
     "operation POST /api/refunds/{id}/update": "sharedTenancyIdentity",
     "explicitHandler GET /api/orders/of/{tenant}": "tenancyProvenByFixture",
-    "explicitHandler GET /api/orders/of/{tenant}/or/{text}": "tenancyProvenByFixture"
+    "explicitHandler GET /api/orders/of/{tenant}/or/{text}": "tenancyProvenByFixture",
+    "create POST /api/passes": "sharedTenancyIdentity",
+    "destroy DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler DELETE /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes": "sharedTenancyIdentity",
+    "explicitHandler GET /api/passes/shown": "tenancyProvenByFixture",
+    "explicitHandler GET /api/passes/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/passes/{id}/update": "sharedTenancyIdentity",
+    "find GET /api/passes": "sharedTenancyIdentity",
+    "getById GET /api/passes/{id}": "sharedTenancyIdentity",
+    "operation POST /api/passes/{id}/update": "sharedTenancyIdentity"
   }
 }

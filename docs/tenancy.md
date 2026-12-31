@@ -139,10 +139,9 @@ system Billder {
 
   ```ts
   // audit-stamp.ts (generated)
-  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T, by?: StampedBy): T {
-    const ctx = by ?? requestContext();
+  export function stampInsertInvoice<T extends Record<string, unknown>>(row: T, by: StampedBy): T {
     // … no user and no tenant on the row: ForbiddenError
-    const currentUser = (ctx?.currentUser ?? null) as User | null;
+    const currentUser = by.currentUser as User | null;
     if (!currentUser) return { ...row };
     if (currentUser.operatingTenant == null) {
       throw new ForbiddenError("Forbidden: this request has no operating tenant, which this system stamps into tenant on every write. Obtain a token that carries the tenancy claim.");
@@ -238,7 +237,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 ```ts
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
-  const tenantRows = await this.db.select().from(schema.tenants)
+  const tenantRows = await conn.select().from(schema.tenants)
     .where(eq(schema.organizations.id, userOf(this.#work.caller).tenantId));
   ...
 }
@@ -326,6 +325,10 @@ reads — the flat user attribute, or realm roles when it is mapped onto
 seeded with the all-zero uuid, and the realm's user profile
 sets `unmanagedAttributePolicy: ENABLED`, so a claim attribute granted later
 through the admin console survives into the token.
+
+An `exists` over a tenant-owned aggregate sees the caller's tenant alone. Where there is no
+tenant, as in a reaction to an event without one, `filter exists …` admits no row and
+`filter not (exists …)` admits every row.
 
 ## `ignoring` and the tenant filter
 
@@ -686,13 +689,17 @@ producer's gate and read scope inside itself:
 
 ```ts
 // customers/read-port.store.ts
-async admitsVault(ids: readonly string[]): Promise<boolean> {
+async admitsVault(work: Work<StoreCaller>, ids: readonly string[]): Promise<boolean> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return true;
-  if (!(userOf(this.#work.caller).role === "manager")) return false;
-  const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
-    .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
-  return found.length === wanted.size;
+  if (stampedBy(work.caller).currentUser === null) return false;
+  if (!(userOf(work.caller).role === "manager")) return false;
+  return work.on("d_crm").run(async (handle) => {
+    const db = sqlOf<NodePgDatabase<typeof schema>>(handle);
+    const found = await db.select({ id: schema.vaults.id })
+      .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope({ by: work.caller })));
+    return found.length === wanted.size;
+  });
 }
 
 // orders/order.repository.ts
@@ -755,7 +762,7 @@ refusal:
 
 | Backend | Probe | Refusal |
 |---|---|---|
-| node (Drizzle / MikroORM) | `tx.select(…).where(and(inArray(t.id, ids), <target>Scope()))` / `em.count(<Target>Row, { id: { $in: ids } })` under the Row's schema filters | an error carrying SQLSTATE 23503, answered by the 23503 arm of every router |
+| node (Drizzle / MikroORM) | `tx.select(…).where(and(inArray(t.id, ids), <target>Scope({ by: work.caller })))` / `em.count(<Target>Row, { id: { $in: ids } })` under the Row's schema filters | an error carrying SQLSTATE 23503, answered by the 23503 arm of every router |
 | .NET (EF Core / Dapper) | `_db.<Targets>.CountAsync(x => keys.Contains(x.Id))` under the named query filters / the target's `<Target>Scope.Where` | `Npgsql.PostgresException` 23503, answered by `DomainExceptionFilter` |
 | java (JPA) | JPQL `select count(e) from <Target> e where e.id in :ids` with the entity's auto-enabled `@Filter`s | `DataIntegrityViolationException` caused by 23503, answered by the integrity advice |
 | python (SQLAlchemy) | `select(<Target>Row.id).where(id.in_(…))`, narrowed by the read-scope hook | `IntegrityError` with SQLSTATE 23503, answered by the integrity handler |
@@ -834,14 +841,14 @@ as:
 
 ```ts
 // <ctx>/read-scopes.ts
-export function ledgerStreamScope(use: ScopeUse = {}): SQL | undefined {
+export function ledgerStreamScope(use: ReadBy): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.invoicingEvents.tenant, whose(use).operatingTenant),
   );
 }
 
 // <context>/ledger.repository.ts — findById
-.where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope()))
+.where(and(eq(schema.invoicingEvents.streamType, "Ledger"), eq(schema.invoicingEvents.streamId, id as string), ledgerStreamScope({ by: this.#work.caller })))
 
 // save — a new stream is stamped, an append carries the stream's tenant
 const meta = aggregate._streamVersion === 0
@@ -1540,14 +1547,15 @@ subdomain Core {
 
 ```ts
 // platform/orgs.store.ts (generated): the one read of the fact
-async isClosed(tenant: string): Promise<boolean> {
-  if (!ORG_ID.test(tenant)) return false;
-  const found = (await conn.execute(sql`select 1 from "accounts"."tenants" where "id" = ${tenant} and "is_deleted" limit 1`)).rows as unknown[];
-  return found.length > 0;
+async stateOf(org: string): Promise<"open" | "closed" | "unknown"> {
+  if (!ORG_ID.test(org)) return "unknown";
+  const [row] = (await conn.execute(sql`select "is_deleted" as "closed" from "accounts"."tenants" where "id" = ${org} limit 1`)).rows as unknown as { closed: boolean }[];
+  if (row === undefined) return "unknown";
+  return row.closed ? "closed" : "open";
 }
 
 // platform/auth/middleware.ts: asked once the request's tenant is known
-if (!routes.some((r) => ORGLESS_ENTRY_ROUTES.has(routeKey(r.method, r.path))) && (await orgIsClosed(operatingTenant))) {
+if (!ORGLESS_ENTRY_ROUTES.has(route) && (await orgIsClosed(operatingTenant))) {
   return orgClosedForbidden(c, operatingTenant);
 }
 ```
@@ -1651,8 +1659,8 @@ api PeopleApi has routes(of: Core)
 ```ts
 // node: people/tenant.repository.ts — the match ANDs with the registry's read scope
 const searchOrgsMatchCriterion = (q: string) => sql`strpos(${sql`lower(${schema.tenants.name})`}, ${q.toLowerCase()}) > 0`;
-const tenantRows = await this.db.select().from(schema.tenants)
-  .where(and(searchOrgsMatchCriterion(q), orgScope())).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
+const tenantRows = await conn.select().from(schema.tenants)
+  .where(and(searchOrgsMatchCriterion(q), tenantScope({ by: this.#work.caller }))).orderBy(orderBy, asc(schema.tenants.id)).limit(pageSize).offset(offset);
 ```
 
 ## Partnership between tenants
@@ -2006,16 +2014,16 @@ filter, which `ignoring tenantOwned` drops whole.
 
 ```ts
 // <ctx>/read-scopes.ts
-export function productScope(use: ScopeUse = {}): SQL | undefined {
+export function productScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, userOf(caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, userOf(caller).tenantId)), or(eq(schema.categoryShares.tenant, userOf(caller).operatingTenant), eq(schema.categoryShares.grantee, userOf(caller).tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, whose(use).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, whose(use).tenantId)), or(eq(schema.categoryShares.tenant, whose(use).operatingTenant), eq(schema.categoryShares.grantee, whose(use).tenantId)))})`),
   );
 }
 
-export function noteScope(use: ScopeUse = {}): SQL | undefined {
+export function noteScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, userOf(caller).operatingTenant),
-    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(or((userOf(caller).role === "manager" ? sql`true` : sql`false`), (userOf(caller).role === "agent" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, userOf(caller).id))), and((userOf(caller).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, whose(use).operatingTenant),
+    or((whose(use).isSystem === true ? sql`true` : sql`false`), or(or(or((whose(use).role === "manager" ? sql`true` : sql`false`), (whose(use).role === "agent" ? sql`true` : sql`false`)), and((whose(use).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, whose(use).id))), and((whose(use).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
 ```
@@ -2031,7 +2039,7 @@ floor on reads and makes the mutation load find nothing:
 
 ```ts
 // <ctx>/read-scopes.ts — reads: the floor
-export function noteScope(use: ScopeUse = {}): SQL | undefined {
+export function noteScope(use: ReadBy): SQL | undefined {
   return and(
     drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, whose(use).operatingTenant),
   );
@@ -2039,7 +2047,7 @@ export function noteScope(use: ScopeUse = {}): SQL | undefined {
 
 // <context>/note.repository.ts — the load every mutation runs first
 async getById(id: Ids.NoteId): Promise<Note> {
-  const inScope = await this.db.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
+  const inScope = await conn.select({ id: schema.notes.id }).from(schema.notes).where(and(eq(schema.notes.id, id), and(isNull(schema.notes.id), isNotNull(schema.notes.id)))).limit(1);
   if (inScope.length === 0) throw new AggregateNotFoundError(`Note ${id} not found`);
   …
 }

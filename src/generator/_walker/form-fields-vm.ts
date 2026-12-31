@@ -11,7 +11,12 @@
 // ---------------------------------------------------------------------------
 
 import type { TypeIR } from "../../ir/types/loom-ir.js";
-import { modelTextKey, pickerLabel, pickerLabelFacet } from "../../util/model-text-key.js";
+import {
+  type ModelTextRef,
+  modelTextKey,
+  pickerLabel,
+  pickerLabelFacet,
+} from "../../util/model-text-key.js";
 import { humanize } from "../../util/naming.js";
 import {
   idTargetHookVar,
@@ -43,9 +48,9 @@ export function prepareFormFieldVM(
    *  empty list. */
   model: WalkerModel,
   /** The model type the field is declared on (an aggregate, value object or
-   *  workflow), for its identity-keyed label; absent when the input names no
-   *  model fact.  Nested value-object fields key under the value object. */
-  labelOwner?: string,
+   *  workflow) or the action it is a parameter of, for its identity-keyed label;
+   *  absent when the input names no model fact.  Nested value-object fields key under the value object. */
+  labelOwner?: string | Omit<ModelTextRef, "facet" | "member">,
   /** The reference frontend and pack: enum inputs, nested ones included, start
    *  with nothing chosen, and a picker's label names the record, not its id. */
   live = false,
@@ -54,7 +59,7 @@ export function prepareFormFieldVM(
   if (labelOwner === undefined) return vm;
   const leaf = path.split(".").pop()!;
   const labelKey = modelTextKey({
-    ...model.modelTextType(labelOwner, ctx),
+    ...(typeof labelOwner === "string" ? model.modelTextType(labelOwner, ctx) : labelOwner),
     facet: live && vm.template === PICKER_TEMPLATE ? pickerLabelFacet(leaf) : "field",
     member: leaf,
   });

@@ -7,7 +7,7 @@
 // others hide).  Each aggregate with any read restriction gets ONE function
 // here, rendered from the read-scope fact (`src/ir/enrich/read-scope.ts`):
 //
-//   export function forkliftScope(use: ScopeUse = {}): ${TT.SQL} | undefined {
+//   export function forkliftScope(use: ScopeUse = {}): SQL | undefined {
 //     if (use.write) return eq(schema.equipments.kind, "Forklift");
 //     return and(
 //       eq(schema.equipments.kind, "Forklift"),
@@ -21,7 +21,9 @@
 // clause — only a capability-contributed restriction is droppable; the `kind`
 // scope, a `deny` carve-out and a bare `filter` never are.  `write` is a
 // write site: the `kind` scope alone, because a write is scoped by the type
-// mapping, not by a read restriction.
+// mapping, not by a read restriction.  A scope that compares with the user is
+// called with `by`, the caller whose rows are read; its type asks for it, so a
+// read that names nobody does not compile.
 //
 // A tenant-scoped event stream (`stream-tenancy.ts`) gets a `<agg>StreamScope`
 // helper too: its tenancy restrictions over the context event log's tenant
@@ -78,15 +80,22 @@ function guard(c: DrizzleScopeConjunct): string {
     : c.expr;
 }
 
+/** The parameter of a scope helper whose conjuncts are `terms`.  One that compares with
+ *  the user requires its caller, except of a write, which takes the `kind` scope alone. */
+function scopeParam(terms: readonly string[], kind: string | null): string {
+  if (terms.some((t) => t.includes(SCOPE_USER)))
+    return `use: ${kind !== null ? "{ write: true } | " : ""}ReadBy`;
+  return `${kind !== null || terms.some(readsUse) ? "use" : "_use"}: ScopeUse = {}`;
+}
+
 /** The stream scope of a tenant-scoped event stream: its tenancy
  *  restrictions over the event log's metadata columns. */
 function renderStreamScopeFn(spec: ReadScopeSpec): string {
   const { agg, ctx } = spec;
   const terms = drizzleStreamScopeConjuncts(agg, ctx).map(guard);
-  const usesParam = terms.some(readsUse);
   return lines(
     `/** The stream scope of ${agg.name}: its tenancy restrictions over the stream's tenant metadata. */`,
-    `export function ${drizzleStreamScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): ${TT.SQL} | undefined {`,
+    `export function ${drizzleStreamScopeFnName(agg)}(${scopeParam(terms, null)}): ${TT.SQL} | undefined {`,
     `  return ${T.and}(`,
     ...terms.map((t) => `    ${t},`),
     `  );`,
@@ -102,9 +111,8 @@ function renderScopeFn(spec: ReadScopeSpec): string {
   const who = agg.isAbstract
     ? `the polymorphic read of ${agg.name}: its own restrictions and each subtype's, kind-guarded`
     : `a read of ${agg.name}`;
-  const usesParam = kind !== null || terms.some(readsUse);
   const body = lines(
-    `export function ${drizzleScopeFnName(agg)}(${usesParam ? "use" : "_use"}: ScopeUse = {}): ${TT.SQL} | undefined {`,
+    `export function ${drizzleScopeFnName(agg)}(${scopeParam(terms, kind)}): ${TT.SQL} | undefined {`,
     ...(kind ? [`  if (use.write) return ${kind};`] : []),
     `  return ${T.and}(`,
     ...terms.map((t) => `    ${t},`),
@@ -124,16 +132,15 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
     "/** How a site uses a scope helper: a read's `ignoring` clause, or a write site",
     " *  (the `kind` scope alone — a write is scoped by the type mapping, not by a read",
     " *  restriction). */",
-    asksUser
-      ? `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean; by?: Parameters<typeof ${T.userOf}>[0] };`
-      : `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean };`,
+    `export type ScopeUse = { ignoring?: "*" | readonly string[]; write?: boolean };`,
+  );
+  const readByDecl = lines(
+    "/** A read through a scope that compares with the user: `by` is the caller whose rows it reads. */",
+    `type ReadBy = { ignoring?: "*" | readonly string[]; write?: false; by: Parameters<typeof ${T.userOf}>[0] };`,
   );
   const whoseDecl = lines(
     "/** The user a scope compares with: the one of the caller it is given. */",
-    `function whose(use: ScopeUse): ${TT.User} {`,
-    '  if (use.by === undefined) throw new Error("a read scope that compares with the user is given its caller");',
-    `  return ${T.userOf}(use.by);`,
-    "}",
+    `const whose = (use: ReadBy): ${TT.User} => ${T.userOf}(use.by);`,
   );
   const dropsDecl = lines(
     "/** True when the read's `ignoring` clause drops the restriction a capability contributed. */",
@@ -143,6 +150,7 @@ export function renderReadScopesFile(specs: readonly ReadScopeSpec[]): string | 
   const usesDrops = fns.some((f) => f.includes("drops(use,"));
   const used = [
     typeDecl,
+    ...(asksUser ? [readByDecl] : []),
     ...(usesDrops ? [dropsDecl] : []),
     ...(asksUser ? [whoseDecl] : []),
     ...fns,

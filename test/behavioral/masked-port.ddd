@@ -1,0 +1,104 @@
+// A masked field of a row that lives in ANOTHER database of the deployable, with
+// each reading of it a context can make: in a column, through a function, through a
+// domain service, as the key of a later join, in a filter, and in a handler.
+// `masked-readers.mjs` boots it on two databases and asks as a caller the mask
+// admits and as one it refuses.
+system MaskedPort {
+  roles { manager clerk }
+  user { id: string  role: string }
+  auth { provider: keycloak  enforcement: opt }
+
+  subdomain Sales {
+    context Customers has handlers {
+      aggregate Agent is optimisticallyConcurrent has crud { nick: string }
+      aggregate Customer is optimisticallyConcurrent has crud {
+        name: string
+        email: string mask unless currentUser.role == manager
+        agent: Agent id mask unless currentUser.role == manager
+        function contact(): string = email
+      }
+    }
+
+    context Orders has handlers {
+      aggregate Order is optimisticallyConcurrent has crud {
+        item: string
+        customer: Customers.Customer id
+      }
+
+      domainService Peek {
+        operation length(mail: string): int {
+          precondition mail.length > 3
+          return mail.length
+        }
+      }
+
+      projection Card {
+        item: string
+        name: string?
+        email: string?
+        size: int?
+        contact: string?
+        either: string?
+        listed: string?
+        served: int?
+        nick: string?
+        from Order as o
+        join Customers.Customer as c on o.customer
+        join Customers.Agent as a on c.agent
+        select item = o.item,
+               name = c.name,
+               email = c.email,
+               size = (c).email.length,
+               contact = c.contact(),
+               either = (o.item == "lamp" ? c : c).email,
+               listed = [c].map(x => x.email).first(),
+               served = Peek.length(c.email),
+               nick = a.nick
+      }
+      query Cards { }
+      queryHandler Cards(q: Cards): Card paged {
+        let r = Card.all()
+        return r
+      }
+
+      projection Mails {
+        name: string
+        email: string?
+        from Customers.Customer as c
+        select name = c.name, email = c.email
+      }
+      projection WithMail(mail: string) {
+        name: string
+        from Customers.Customer as c
+        where c.email == mail
+        select name = c.name
+      }
+    }
+  }
+
+  api SalesApi has routes(of: Sales) {
+    route GET "/reports/cards" send Orders.Cards
+  }
+
+  storage pg { type: postgres }
+  storage crm { type: postgres }
+  resource customersState { for: Customers, kind: state, use: crm }
+  resource ordersState { for: Orders, kind: state, use: pg }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Customers, Orders]
+    resources: [customersState, ordersState]
+    serves: SalesApi
+    port: 3000
+    auth: required
+  }
+}
+
+language Domain {
+  term Agent { plural: Agents }
+  term Customer { plural: Customers }
+  term Order { plural: Orders }
+  term Card { plural: Cards }
+  term Mails { plural: Mailses }
+  term WithMail { plural: WithMails }
+}

@@ -199,7 +199,7 @@ The capability's `isDeleted` / `deletedAt` fields and its `not this.isDeleted` r
 == node
 ```ts
 // <context>/order.repository.ts — every read carries the capability filter
-const orderRows = await this.db.select().from(schema.orders)
+const orderRows = await conn.select().from(schema.orders)
   .where(not(eq(schema.orders.isDeleted, true)))
   .orderBy(orderBy).limit(pageSize).offset(offset);
 ```

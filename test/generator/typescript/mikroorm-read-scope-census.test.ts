@@ -169,7 +169,7 @@ describe("mikroorm read-scope census — emitted reads", () => {
         // The write-scope pre-guard (`inScope`) is the one explicit scope: a write
         // narrower than the read scope is not a filter the read applies.
         if (!line.includes("inScope")) {
-          if (/\btenantId: requireCurrentUser\(\)/.test(line))
+          if (/\btenantId: (?:userOf|filterUser)\(/.test(line))
             hits.push(`spells the tenant scope — ${at}`);
           if (/\bisDeleted: false\b/.test(line)) hits.push(`spells the soft-delete scope — ${at}`);
         }

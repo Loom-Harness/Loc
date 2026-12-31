@@ -36,7 +36,6 @@ import {
 } from "../../../generator/typescript/emit/mikroorm.js";
 import {
   CONCRETE,
-  hiddenKey,
   type PortSourceRead,
   readPortRef,
   rowsMethod,
@@ -102,12 +101,10 @@ import { ladderPredicates, projectionLadder } from "../../../ir/plan/gate-ladder
 import {
   type GatheredSource,
   joinedMembers,
-  maskCovers,
   type ProducerReadContract,
   producerReadContract,
 } from "../../../ir/plan/gathered-read.js";
 import { projectionQueryParams } from "../../../ir/plan/index.js";
-import type { ReadMask } from "../../../ir/plan/mask-points.js";
 import { queryProjectionRouteStatuses } from "../../../ir/plan/read-route-status.js";
 import { readCall } from "../../../ir/plan/read-signature.js";
 import { rowScopeDiscriminator } from "../../../ir/plan/row-scope.js";
@@ -125,7 +122,12 @@ import type {
 import { exprUsesCurrentUser, isQueryTimeProjection } from "../../../ir/types/loom-ir.js";
 import { columnOf } from "../../../ir/util/column-name.js";
 import { projectionSourceTable } from "../../../ir/util/inheritance.js";
-import { chainedJoinAlias, nullableSelectFields } from "../../../ir/util/join-read.js";
+import {
+  chainedJoinAlias,
+  joinedRow,
+  nullableSelectFields,
+  rowReads,
+} from "../../../ir/util/join-read.js";
 import { declarerIn, mergedFrom } from "../../../ir/util/merge-contexts.js";
 import { pagedListReads } from "../../../ir/util/paged-run.js";
 import {
@@ -710,33 +712,32 @@ function emitQueryProjectionRoute(
       return [m.field, flag] as const;
     }),
   );
-  /** Whether the caller is shown `member` of the source row, for the read record:
-   *  where a field computed from it is.  Undefined when one is shown to everyone. */
-  const seesSource = (member: string): string | undefined => {
+  /** Whether the caller is shown `member` of the row `alias` names (absent for the
+   *  source's), for the read record: where a field computed from it is.  Undefined when
+   *  one is shown to everyone. */
+  const seesMember = (alias: string | undefined, member: string): string | undefined => {
     const flags = (recording.record?.columns ?? [])
       .filter((c) =>
-        c.reads.some((read) => read.alias === undefined && memberKey(read.member) === member),
+        c.reads.some((read) => read.alias === alias && memberKey(read.member) === member),
       )
       .map((c) => hidden.get(c.name));
     if (flags.length === 0 || flags.includes(undefined)) return undefined;
     const any = [...new Set(flags)].join(" || ");
     return any.includes(" || ") ? `(${any})` : any;
   };
+  const seesSource = (member: string): string | undefined => seesMember(undefined, member);
   /** Declare the row's serializer and answer the call of it.  `binds` are the
    *  statements its fields read. */
   const rowWire = (
     args: RowArg[],
     fields: readonly RowField[],
-    /** Whether the caller sees each masked member the row reads. */
-    joinBinds: readonly string[] = [],
     /** The statements naming the row to the answer it goes into. */
     served: readonly string[] = [],
     locals: readonly string[] = [],
   ) => {
-    const binds = [
-      ...joinBinds,
-      ...[...flagOf].map(([pred, flag]) => `const ${flag} = currentUser !== null && (${pred});`),
-    ];
+    const binds = [...flagOf].map(
+      ([pred, flag]) => `const ${flag} = currentUser !== null && (${pred});`,
+    );
     const selects = (p.query!.selects ?? []).filter((sel) => !sel.aggregate);
     const scope: RowArg[] = [
       ...args,
@@ -773,7 +774,9 @@ function emitQueryProjectionRoute(
   };
   /** The statements naming one row of the projection, and each it is made of. */
   const gatheredLines = (at: (alias: string | undefined) => GatheredAccess): string[] =>
-    recording.record ? servedGatheredLines(p.name, recording.home, recording.record, at) : [];
+    recording.record
+      ? servedGatheredLines(p.name, recording.home, recording.record, at, (c) => hidden.get(c))
+      : [];
   const records = recordsGathered(p, recording);
   /** `rows`, serialized; held with the rows it names where they are recorded. */
   const kept = (rows: string): string => (records ? heldRead(rows) : rows);
@@ -1056,7 +1059,6 @@ function emitQueryProjectionRoute(
         const unset = nullable ? refusal(sel.field) : undefined;
         return [sel.field, storedWire(column, t, optional, nullable, ctx, unset)];
       }),
-      [],
       gatheredLines(() => ({ row: "r", sees: seesSource })),
       values ? [`const ${STORED_VALUES} = ${values};`] : [],
     );
@@ -1178,11 +1180,6 @@ function emitQueryProjectionRoute(
   // join binds an ALIAS (`c`) to the loaded-by-id map; a `select` reads through
   // that alias (`c.name`), rewritten to `<mapVar>.get(<idRowExpr> as string)!`.
   const joinArgs: RowArg[] = [];
-  /** Whether the caller sees each masked field of a joined row, decided in the
-   *  row's serializer. */
-  const seenBinds: string[] = [];
-  /** The same, by flag: a join keyed off an earlier one asks it in the reader. */
-  const flags = new Map<string, string>();
   // Two joins may read the same aggregate: they share its repository and each
   // keep their own map.
   const declared = new Set<string>();
@@ -1209,49 +1206,33 @@ function emitQueryProjectionRoute(
         : refs;
     const port = joinPorts.get(join.alias);
     if (port) {
-      const read = `${mapVar}Read`;
       const seq = aliasMap.size;
       const bindVar = `__${N.stem(aux.aggName)}__${seq}`;
       body.push(
-        `    const ${read} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${WORK}, ${idsSource});`,
+        `    const ${mapVar} = await ${readPortRef(port.context)}.${rowsMethod(aux.aggName)}(${WORK}, ${idsSource});`,
       );
-      const seenArgs: RowArg[] = [];
-      const seen = new Map<string, string>();
-      for (const m of usedMasks(port.masks, p, join.alias)) {
-        const v = `__sees${aux.aggName}${N.type(m.name)}__${seq}`;
-        seenArgs.push({
-          name: v,
-          type: "boolean",
-          value: `!${read}.hidden.has(${JSON.stringify(hiddenKey(m))})`,
-        });
-        seen.set(hiddenKey(m), v);
-      }
-      // The port answers only the members its readers use, a withheld one
-      // already emptied there.
+      // The port answers only the members its readers use.
       const recorded = recording.record?.sources.find((s) => s.alias === join.alias);
+      const read = joinedMembers(p, join.alias);
       const members = [
         ...new Set([
-          ...joinedMembers(p, join.alias).map((m) => (m.call ? m.name : N.prop(m.name))),
+          ...read.members.map((m) => (m.call ? m.name : N.prop(m.name))),
           ...(recorded ? recordMembers(recorded).map((m) => N.prop(m)) : []),
         ]),
       ].map((m) => JSON.stringify(m));
       const concrete = recorded && port.aggregate.isAbstract ? ` & { ${CONCRETE}: string }` : "";
-      const picked = `Pick<${rowTypeOf(aux.aggName, ctx)}, ${members.join(" | ") || "never"}>`;
-      joinArgs.push(
-        {
-          name: bindVar,
-          type: concrete ? `(${picked}${concrete}) | undefined` : `${picked} | undefined`,
-          value: bindVar,
-        },
-        ...seenArgs,
-      );
-      for (const a of seenArgs) flags.set(a.name, a.value);
+      const rowType = rowTypeOf(aux.aggName, ctx);
+      const picked = read.whole ? rowType : `Pick<${rowType}, ${members.join(" | ") || "never"}>`;
+      joinArgs.push({
+        name: bindVar,
+        type: concrete ? `(${picked}${concrete}) | undefined` : `${picked} | undefined`,
+        value: bindVar,
+      });
       aliasMap.set(join.alias, {
-        mapVar: `${read}.rows`,
+        mapVar,
         idRow: renderProjectionSelect(join.idRef, aliasMap),
         idAbsent: joinAbsentGuard(join.idRef, aliasMap),
         bindVar,
-        seen,
       });
       continue;
     }
@@ -1271,23 +1252,6 @@ function emitQueryProjectionRoute(
     );
     const seq = aliasMap.size;
     const bindVar = `__${N.stem(aux.aggName)}__${seq}`;
-    // The joined producer's masks: whether the caller sees each masked
-    // field, decided once per request (a mask predicate reads only the
-    // principal).
-    const seen = new Map<string, string>();
-    for (const m of contract?.masks ?? []) {
-      // A `function` is masked only where the projection calls it.
-      if (m.call && usedMasks([m], p, join.alias).length === 0) continue;
-      const v = `__sees${aux.aggName}${N.type(m.name)}__${seq}`;
-      const pred = renderModuleExpr(m.seenWhen, {
-        thisName: "this",
-        principalExpr: "currentUser",
-      });
-      const sees = `currentUser !== null && (${pred})`;
-      flags.set(v, sees);
-      seenBinds.push(`const ${v} = ${sees};`);
-      seen.set(hiddenKey(m), v);
-    }
     joinArgs.push({
       name: bindVar,
       type: `${rowTypeOf(aux.aggName, ctx)} | undefined`,
@@ -1300,14 +1264,13 @@ function emitQueryProjectionRoute(
       // One PER-ROW binding of the looked-up aggregate, so the presence test
       // and the read share a single `Map.get` (the .NET twin's `out var __j0`).
       bindVar,
-      seen,
     });
   }
   const rowAt = (alias: string | undefined): GatheredAccess => {
     const join = alias === undefined ? undefined : aliasMap.get(alias);
     if (!join) return { row: "r", sees: seesSource };
     const port = joinPorts.has(alias!) ? { concrete: `${join.bindVar}.${CONCRETE}` } : {};
-    return { row: join.bindVar, sees: (m) => join.seen?.get(m), ...port };
+    return { row: join.bindVar, sees: (m) => seesMember(alias, m), ...port };
   };
   const answered = shorthandSource(p, recording.home);
   const served = (p.wireShape ?? []).map((f) => f.name);
@@ -1346,7 +1309,6 @@ function emitQueryProjectionRoute(
                 : wireProjectionValue(at, present(f.type), ctx, false, "currentUser");
             return [f.name, absent(f) ? `${at} == null ? null : ${value}` : value];
           }),
-          [],
           [...ownRow("r"), ...sourceRow("r")],
         ),
       );
@@ -1391,7 +1353,8 @@ function emitQueryProjectionRoute(
       // wrap sits INSIDE the guard, so `.toFixed(4)` / the canonical-instant
       // trim never run on an absent row.
       const absent = joinAbsentGuard(s.expr, aliasMap);
-      return [s.field, absent ? `${absent} ? null : ${wrapped}` : wrapped];
+      const value = absent ? `${absent} ? null : ${wrapped}` : wrapped;
+      return [s.field, absent && hidden.has(s.field) ? `(${value})` : value];
     });
     // One lookup per alias per row, shared by every field that reads through it.
     const lookups = new Map(
@@ -1403,19 +1366,14 @@ function emitQueryProjectionRoute(
     const row: RowArg = { name: "r", type: rowTypeOf(source, ctx), value: "r" };
     const chained = [...aliasMap.values()].filter((a) => a.idAbsent !== null);
     if (chained.length > 0) {
-      // A key read off an earlier join needs that row, and the caller's right to
-      // see the key on it, before the lookup.
-      for (const [flag, sees] of flags) {
-        if (chained.some((a) => a.idAbsent!.includes(`!${flag}`)))
-          body.push(`    const ${flag} = ${sees};`);
-      }
+      // A key read off an earlier join needs that row before the lookup.
       eachRow(
-        rowWire([row, ...joinArgs], fields, seenBinds, gatheredLines(rowAt)),
+        rowWire([row, ...joinArgs], fields, gatheredLines(rowAt)),
         [...lookups].map(([name, value]) => `const ${name} = ${value};`),
       );
     } else {
       const inline = joinArgs.map((a) => ({ ...a, value: lookups.get(a.value) ?? a.value }));
-      eachRow(rowWire([row, ...inline], fields, seenBinds, gatheredLines(rowAt)));
+      eachRow(rowWire([row, ...inline], fields, gatheredLines(rowAt)));
     }
   }
   return finish();
@@ -1683,12 +1641,6 @@ function projectionSourceAggregate(
   return name ? ctx.aggregates.find((a) => a.name === name) : undefined;
 }
 
-/** The masks over the members projection `p` reads off its join `alias`. */
-function usedMasks(masks: readonly ReadMask[], p: ProjectionIR, alias: string): ReadMask[] {
-  const members = joinedMembers(p, alias);
-  return masks.filter((m) => members.some((r) => maskCovers(m, r)));
-}
-
 /** The projection's `from` source, when another database's port reads it. */
 function fromPortOf(reads: readonly GatheredSource[]): GatheredSource | undefined {
   const from = reads.find((s) => s.role === "from");
@@ -1711,7 +1663,7 @@ function projectionBypass(p: ProjectionIR): FilterBypass {
 function scopeCallFor(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string | null {
   const agg = projectionSourceAggregate(p, ctx);
   if (!agg) return null;
-  return drizzleScopeCall(agg, ctx, { ignoring: projectionBypass(p), by: `${WORK}.caller` });
+  return drizzleScopeCall(agg, ctx, `${WORK}.caller`, projectionBypass(p));
 }
 
 /** The SQL aggregate expression for one `select`, aliased column-qualified so it
@@ -2010,12 +1962,9 @@ interface JoinAlias {
   mapVar: string;
   idRow: string;
   /** When the key is read off an earlier join: the condition under which that
-   *  row, or the key on it, is not there for the caller. */
+   *  row is not there for the caller. */
   idAbsent: string | null;
   bindVar: string;
-  /** Each masked member of the joined producer (`hiddenKey`) → the per-request
-   *  flag saying whether the caller sees it. */
-  seen?: ReadonlyMap<string, string>;
 }
 
 /** Render a `select` expression against the source row `r` and the join alias
@@ -2025,13 +1974,7 @@ interface JoinAlias {
  *  (`joinBindFor`).  Source-candidate reads (`o.id`, bare `lineCount`) lower to
  *  `this`/row refs and render off `r` unchanged. */
 function renderProjectionSelect(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string {
-  if (expr.kind === "member" && expr.receiver.kind === "ref") {
-    const alias = aliasMap.get(expr.receiver.name);
-    if (alias) return `${alias.bindVar}.${expr.member}`;
-  }
   if (aliasMap.size === 0) return renderModuleExpr(expr, { thisName: "r" });
-  // A join alias read deeper in the expression (`c.email.length`) renders
-  // through the same per-row binding.
   const bindings = new Map([...aliasMap].map(([alias, a]) => [alias, a.bindVar] as const));
   return renderModuleExpr(bindJoinAliases(expr, aliasMap), {
     thisName: "r",
@@ -2041,32 +1984,20 @@ function renderProjectionSelect(expr: ExprIR, aliasMap: Map<string, JoinAlias>):
 
 /** `expr` with each reference to a join alias bound to its per-row binding. */
 function bindJoinAliases(expr: ExprIR, aliasMap: Map<string, JoinAlias>): ExprIR {
-  if (expr.kind === "ref" && aliasMap.has(expr.name))
-    return { kind: "ref", name: expr.name, refKind: "match-binding" } as ExprIR;
+  if (expr.kind === "ref" && joinedRow(expr, aliasMap) !== undefined)
+    return { ...expr, refKind: "match-binding" };
   return mapExprChildren(expr, (c) => bindJoinAliases(c, aliasMap));
 }
 
 /** The condition under which a `select` reading through a join answers null,
- *  or null when it reads the source row only.
- *
- *  - The joined row is absent: the join's bulk load runs through the joined
- *    aggregate's repository and so carries its capability filters and row
- *    scope, and the producer's gate may refuse the whole load.
- *  - The caller does not see a masked field the expression reads: the mask
- *    applies at the source, so every use of the field is null. */
+ *  or null when it reads the source row only: the joined row is absent.  The
+ *  join's bulk load runs through the joined aggregate's repository and so carries
+ *  its capability filters and row scope, and the producer's gate may refuse the
+ *  whole load.  (What a mask hides is nulled per field, `rowWire`.) */
 function joinAbsentGuard(expr: ExprIR, aliasMap: Map<string, JoinAlias>): string | null {
-  const binds = new Set<string>();
-  const hidden = new Set<string>();
-  walkExprDeep(expr, (e) => {
-    if ((e.kind !== "member" && e.kind !== "method-call") || e.receiver.kind !== "ref") return;
-    const alias = aliasMap.get(e.receiver.name);
-    if (!alias) return;
-    binds.add(`${alias.bindVar} === undefined`);
-    const seen = alias.seen?.get(hiddenKey({ name: e.member, call: e.kind === "method-call" }));
-    if (seen) hidden.add(`!${seen}`);
-  });
-  const conds = [...binds, ...hidden];
-  return conds.length === 0 ? null : conds.join(" || ");
+  const rows = rowReads(expr, aliasMap).flatMap((r) => r.alias ?? []);
+  const absent = [...new Set(rows)].map((a) => `${aliasMap.get(a)!.bindVar} === undefined`);
+  return absent.length === 0 ? null : absent.join(" || ");
 }
 
 function isIdRef(t: TypeIR): boolean {

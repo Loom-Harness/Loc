@@ -228,16 +228,20 @@ describe("typescript generator — principal capability filter (DEBT-01)", () =>
     expect(scopeFn(files, "accountScope")).toContain(
       "eq(schema.accounts.tenantId, whose(use).tenantId)",
     );
-    // … handed in by the repository: neither asks the frame, and no read method takes a currentUser param.
-    expect(files.get("api/ledger/read-scopes.ts")).not.toContain("requireCurrentUser");
-    expect(repo).not.toContain("requireCurrentUser");
+    // … handed in by the repository, so no read method takes a currentUser param.  The
+    // helper's type requires that caller: a call without `by` fails the generated `tsc`.
+    expect(files.get("api/ledger/read-scopes.ts")).toContain(
+      "export function accountScope(use: ReadBy): SQL | undefined {",
+    );
+    expect(files.get("api/ledger/read-scopes.ts")).toMatch(/type ReadBy = \{[^}]*\bby: /);
     expect(repo).toContain("async findById(id: Ids.AccountId): Promise<LoadedAccount | null>");
   });
 
-  it("does not import requireCurrentUser when the filter is non-principal", async () => {
+  it("asks for no caller when the filter is non-principal", async () => {
     const repo = (await generateBackendFiles(withPlurals(SRC), "node")).get(
       "sales/doc.repository.ts",
     )!;
-    expect(repo).not.toContain("requireCurrentUser");
+    expect(repo).toContain("docScope()");
+    expect(repo).not.toContain("docScope({ by:");
   });
 });

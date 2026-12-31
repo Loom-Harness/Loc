@@ -73,6 +73,7 @@ const JS_CONTAINER_GLOBALS = [
   "Set",
   "WeakMap",
   "WeakSet",
+  "Object",
 ] as const;
 /** The JavaScript class a model type named `Error` shadows. */
 const ERROR_CLASS = "Error";

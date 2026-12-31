@@ -9,10 +9,15 @@
 // optional level and narrows each chain prefix a guard names, so the receiver
 // type a suffix sees is already the narrowed one; this check only reads it.
 //
-// Three kinds of read are not refused:
+// A masked field a page reads is such a value: the api answers `null` to a caller
+// who may not see it.
+//
+// Four kinds of read are not refused:
 //   - a FIELD read in a `ui` / `component` body: the frontends spell it
 //     null-safe (`p.budget?.amount`, `_frontend/optional-member.ts`), so a
-//     detail page reads an optional value object's leaves without a guard;
+//     detail page reads an optional value object's leaves, or the `value` of an
+//     optional provenanced field, without a guard;
+//   - `join` on a masked list, which a page shows as an empty one;
 //   - a text test over an optional column in a query condition
 //     (`not this.nick.contains(q)`), which lowering guards
 //     (`language/optional-column-test.ts`);
@@ -36,7 +41,7 @@ import {
 } from "../generated/ast.js";
 import { optionalColumnTest } from "../optional-column-test.js";
 import { typeToString } from "../type-system.js";
-import { simplePathKey } from "../typing/elaborate.js";
+import { maskedInPage, simplePathKey } from "../typing/elaborate.js";
 import { typingFor } from "../typing/shared.js";
 import type { Ty } from "../typing/ty.js";
 import { modelContents } from "./model-contents.js";
@@ -49,8 +54,13 @@ function inFrontend(node: AstNode): boolean {
 }
 
 function isDereference(recv: Ty & { kind: "optional" }, ms: MemberSuffix, frontend: boolean) {
-  const inner = recv.inner.kind;
-  const fieldRead = !ms.call && (inner === "record" || inner === "valueobject" || inner === "id");
+  const inner = recv.inner;
+  const fieldRead =
+    !ms.call &&
+    (inner.kind === "record" ||
+      inner.kind === "valueobject" ||
+      inner.kind === "id" ||
+      (inner.kind === "generic" && inner.ctor === "provenanced"));
   return !(frontend && fieldRead);
 }
 
@@ -63,12 +73,16 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
     const frontend = inFrontend(chain);
     let recv = typing.synthAt(chain.head);
     let path = simplePathKey(chain.head);
+    // The field the receiver is, when a page reads it masked.
+    let masked: string | undefined;
     for (const suffix of chain.suffixes) {
       const own = typing.synthAt(suffix);
       if (
         recv?.kind === "optional" &&
         isMemberSuffix(suffix) &&
         isDereference(recv, suffix, frontend) &&
+        // A page shows a masked list it may not see as an empty one.
+        !(masked && recv.inner.kind === "array" && suffix.member === "join") &&
         (!inUnitTest || recv.inner.kind === "array")
       ) {
         // A member that does not exist at all is reported by the member and
@@ -80,6 +94,7 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
           diagMessage("loom.nullable-receiver", {
             member: suffix.call ? `.${suffix.member}()` : `.${suffix.member}`,
             recv: typeToString(recv),
+            masked,
             ended: ended?.path,
             endedBy: ended?.by,
           }),
@@ -87,6 +102,11 @@ export function checkNullableReceivers(model: Model, accept: ValidationAcceptor)
         );
         break;
       }
+      const holder = recv?.kind === "optional" ? recv.inner : recv;
+      masked =
+        holder?.kind === "record" && isMemberSuffix(suffix) && maskedInPage(holder.shape, suffix)
+          ? suffix.member
+          : undefined;
       recv = own;
       path =
         path !== undefined && isMemberSuffix(suffix) && !suffix.call

@@ -153,7 +153,7 @@ describe("mikroorm polymorphic base reader", () => {
     expect(reader).toContain("em.count(EquipmentRow, {})");
     expect(reader).toContain("limit: pageSize, offset: (page - 1) * pageSize");
     // It states no restriction of its own: the root schema's filters apply.
-    expect(reader).not.toMatch(/\bkind: \{ \$ne|requireCurrentUser|isDeleted/);
+    expect(reader).not.toMatch(/\bkind: \{ \$ne|userOf|isDeleted/);
     expect(reader).toContain("switch (row.kind)");
   });
 

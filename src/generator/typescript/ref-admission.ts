@@ -75,6 +75,8 @@ import { mikroCount, probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
+  anyScope,
+  drizzleKindPredicate,
   drizzleRowsScope,
   readScopeUsesPrincipal,
   repoTableName,
@@ -159,7 +161,9 @@ export function refAdmissionLines(
     }
     const rows = probedRows(target, ctx);
     const table = `${T.schema}.${repoTableName(rows[0]!, ctx)}`;
-    const scope = drizzleRowsScope(rows, ctx, kindOnly ? { write: true } : { by: OWN_CALLER });
+    const scope = kindOnly
+      ? anyScope(rows.map((row) => drizzleKindPredicate(row, ctx)))
+      : drizzleRowsScope(rows, ctx, OWN_CALLER);
     const named = `${T.inArray}(${table}.id, ${fresh})`;
     const where = scope ? `${T.and}(${named}, ${scope})` : named;
     out.push(
@@ -194,7 +198,7 @@ export function refAdmissionLines(
     const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
     const scope = hasTenantRegistry(target)
       ? undefined
-      : drizzleRowsScope(rows, producer, { by: OWN_CALLER });
+      : drizzleRowsScope(rows, producer, OWN_CALLER);
     const where = scope
       ? `${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope})`
       : `${T.inArray}(${table}.id, ${fresh})`;

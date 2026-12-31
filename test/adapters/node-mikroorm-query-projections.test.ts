@@ -300,7 +300,7 @@ describe("a projection filter outside the adapter's subset is refused, not dropp
   //
   // The WITNESS moved TWICE.  It was first a `currentUser` principal reference
   // ("which that adapter's find path cannot bind" — never true: `filterValue`
-  // has always rendered `requireCurrentUser().<claim>`; the real defect was a
+  // renders the claim of the caller; the real defect was a
   // missing `currentUser: User` parameter on three repository variants, a
   // GENERATED-project TS2554 rather than a lowering limit).  Then it was
   // `this.<refColl>.contains(x)` membership in general ("needs a correlated

@@ -4,13 +4,12 @@
 // root scalars (`tenantId`, `code`) are real columns; only the `contains`
 // parts ride a jsonb column.  Previously this combination was GATED by
 // `loom.context-filter-no-principal`; Slice A lifts the gate and reuses the
-// relational-principal path — the embedded repository weaves
-// `requireCurrentUser().tenantId` into every embedded root read and imports
-// `requireCurrentUser` from `../../auth/middleware`.
+// relational-principal path — every embedded root read calls the scope helper
+// with the repository's own caller (`orderScope({ by: this.#work.caller })`).
 //
 // Generated via `generate system` (the user block + auth/middleware.ts are
-// system-level); this gate compiles the emitted embedded repository + the
-// requireCurrentUser import end-to-end.  (`shape: document` + principal stays
+// system-level); this gate compiles the emitted embedded repository
+// end-to-end.  (`shape: document` + principal stays
 // gated — Slice B.)
 system EmbTenancy {
   user { id: string  tenantId: string }

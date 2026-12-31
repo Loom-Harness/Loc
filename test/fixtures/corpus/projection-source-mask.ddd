@@ -10,6 +10,11 @@
 //     a `derived` or a `function` of it, through an optional key, through a
 //     second join, and from another context (`Reports.DeskCard`).  A value
 //     object read that way leaves its `secret` field out (`DeskPay.badge`);
+//   - in any spelling (`SeatPay`): behind parentheses, off whichever of two rows, by
+//     a domain service that is given the row; a lambda's parameter named like a joined
+//     row is the lambda's.  The aggregate's own `derived` values that read the row
+//     that way (`base`, `level`) are redacted on every read of it.  A column under
+//     `exposed(…)` (`shown`) is answered to everyone;
 //   - a `where` (`WellPaid`) or a `group by` (`PayBand`) that reads one decides
 //     which rows come back, so that caller is refused (403).
 //
@@ -38,6 +43,8 @@ system ProjectionSourceMask {
         }
         operation claim(label: string, cost: int) { slips += Slip { label: label, cost: cost } }
         derived twice: int = pay * 2
+        derived base: int = (this).pay
+        derived level: string = Grades.level(this)
         function fee(): int = pay + 1
       }
       aggregate Desk is optimisticallyConcurrent {
@@ -53,6 +60,16 @@ system ProjectionSourceMask {
         deputy: Emp id?
         badge: Badge
         create(desk: Desk id, deputy: Emp id?, badge: Badge) { }
+        contains stints: Stint[]
+        entity Stint { pay: int }
+        operation work(pay: int) { stints += Stint { pay: pay } }
+      }
+      domainService Grades {
+        operation level(of: Emp): string {
+          if of.pay > 50 { return "high" }
+          return "low"
+        }
+        operation title(of: Emp): string { return of.name }
       }
       event Hired { who: Emp id  start: int mask unless currentUser.role == hr }
       channel Hires { carries: Hired  delivery: broadcast  retention: ephemeral }
@@ -138,6 +155,26 @@ system ProjectionSourceMask {
                fee = e.fee(),
                deputyPay = p.pay,
                badge = s.badge
+      }
+      projection SeatPay {
+        title: string?
+        pay: int?
+        either: int?
+        fee: int?
+        level: string?
+        shown: int?
+        stints: int
+        from Seat as s
+        join Desk as d on s.desk
+        join Emp as e on d.boss
+        join Emp as p on s.deputy
+        select title = Grades.title(e),
+               pay = (e).pay,
+               either = (d.name == "north" ? e : p).pay,
+               fee = (e).fee(),
+               level = Grades.level(e),
+               shown = exposed(e.pay),
+               stints = s.stints.sum(e => e.pay)
       }
       projection SeatBadge {
         name: string
@@ -246,6 +283,17 @@ system ProjectionSourceMask {
     expect(paidDesk.fee).toBe(101)
     expect(paidDesk.deputyPay).toBe(40)
     expect(paidDesk.badge.code).toBe("N1")
+    PeopleApi.workSeat(id: seat.id, pay: 7)
+    let spelled = PeopleApi.listSeatPay().items.first()
+    expect(spelled.title).toBe("Ada")
+    expect(spelled.pay).toBe(100)
+    expect(spelled.either).toBe(100)
+    expect(spelled.fee).toBe(101)
+    expect(spelled.level).toBe("high")
+    expect(spelled.shown).toBe(100)
+    expect(spelled.stints).toBe(7)
+    expect(PeopleApi.getEmpById(id: ada.id).base).toBe(100)
+    expect(PeopleApi.getEmpById(id: ada.id).level).toBe("high")
     expect(PeopleApi.listSeatBadge().items.first().badge.code).toBe("N1")
     expect(PeopleApi.listDeskCard().items.first().pay).toBe(100)
     expect(PeopleApi.payPage().total).toBe(2)
@@ -275,6 +323,16 @@ system ProjectionSourceMask {
     expect(hiddenDesk.fee).toBe(null)
     expect(hiddenDesk.deputyPay).toBe(null)
     expect(PeopleApi.listDeskCard().items.first().pay).toBe(null)
+    let hiddenSeat = PeopleApi.listSeatPay().items.first()
+    expect(hiddenSeat.title).toBe("Ada")
+    expect(hiddenSeat.pay).toBe(null)
+    expect(hiddenSeat.either).toBe(null)
+    expect(hiddenSeat.fee).toBe(null)
+    expect(hiddenSeat.level).toBe(null)
+    expect(hiddenSeat.shown).toBe(100)
+    expect(hiddenSeat.stints).toBe(7)
+    expect(PeopleApi.getEmpById(id: ada.id).base).toBe(null)
+    expect(PeopleApi.getEmpById(id: ada.id).level).toBe(null)
     expect(PeopleApi.payPage().total).toBe(2)
     expect(PeopleApi.payroll().people).toBe(2)
     expect(PeopleApi.payroll().amount).toBe(null)
@@ -300,6 +358,8 @@ language Domain {
   term Seat { plural: Seats }
   term Shift { plural: Shifts }
   term DeskPay { plural: DeskPays }
+  term SeatPay { plural: SeatPays }
+  term Stint { plural: Stints }
   term SeatBadge { plural: SeatBadges }
   term DeskCard { plural: DeskCards }
   term Starts { plural: Startses }
