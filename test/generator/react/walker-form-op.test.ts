@@ -55,15 +55,15 @@ describe("scaffold detail page — operation modals", () => {
     expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation, id \}/m);
     expect(tsx!).toMatch(/^function AddLineDialog\(\{ mutation, id \}/m);
     // The page renders each dialog, handing it the operation's mutation.
-    expect(tsx!).toContain('<ConfirmOrderDialog mutation={ confirm } id={ id ?? "" } />');
-    expect(tsx!).toContain('<AddLineDialog mutation={ addLine } id={ id ?? "" } />');
+    expect(tsx!).toContain('<ConfirmOrderDialog mutation={ confirmWrite } id={ id ?? "" } />');
+    expect(tsx!).toContain('<AddLineDialog mutation={ addLineWrite } id={ id ?? "" } />');
   });
 
   it("declares the use<Op><Agg> mutation hook bound to the route id", async () => {
     const files = await buildAndGenerate(SRC);
     const tsx = files.get("web/src/pages/orders/detail.tsx")!;
-    expect(tsx).toMatch(/const confirm = useConfirmOrder\(\)/);
-    expect(tsx).toMatch(/const addLine = useAddLine\(\)/);
+    expect(tsx).toMatch(/const confirmWrite = useConfirmOrder\(\)/);
+    expect(tsx).toMatch(/const addLineWrite = useAddLine\(\)/);
     // Imports merged into a single api line (no duplicate-identifier).
     expect(tsx).toMatch(
       /import \{[^}]*useAddLine[^}]*useConfirmOrder[^}]*\} from "\.\.\/\.\.\/api\/order"/,
@@ -134,10 +134,10 @@ describe("instance-qualified op-form inside a component", () => {
     expect(tsx, "OrderPanel component is generated").toBeDefined();
     // The dialog writes to the prop instance (`order.id`),
     // not the route `id ?? ""` the scaffold Detail page falls back to.
-    expect(tsx!).toMatch(/const confirm = useConfirmOrder\(\)/);
+    expect(tsx!).toMatch(/const confirmWrite = useConfirmOrder\(\)/);
     // The component shell emits the module-scope dialog as the page shell does.
     expect(tsx!).toMatch(/^function ConfirmOrderDialog\(\{ mutation, id \}/m);
-    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirm } id={ order.id } />");
+    expect(tsx!).toContain("<ConfirmOrderDialog mutation={ confirmWrite } id={ order.id } />");
     expect(tsx!).toMatch(/await draft\.send\(values\)/);
   });
 });

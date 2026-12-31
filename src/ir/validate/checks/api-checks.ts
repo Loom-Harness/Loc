@@ -35,6 +35,7 @@ import type {
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import { isMacroEmitted } from "../../types/origin.js";
 import { bytesType } from "../../util/bytes-type.js";
 import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
 import { bodyEffects } from "../../util/effects.js";
@@ -525,14 +526,35 @@ function validateSendRoute(
   const decl = sentRecord(ctx, record);
   const internal = decl ? internalCommandOf(ctx, record) : internalOperationNamed([ctx], record);
   if (!decl || internal) {
-    diags.push({
-      severity: "error",
-      code: "loom.route-send-record",
-      message: internal
-        ? diagMessage("loom.route-send-record#internal", { label, record, operation: internal })
-        : diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
-      source,
-    });
+    if (internal)
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-record",
+        message: diagMessage("loom.route-send-record#internal", {
+          label,
+          record,
+          operation: internal,
+        }),
+        source,
+      });
+    else if (isMacroEmitted(route.origin))
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-record",
+        message: diagMessage("loom.route-send-record#scaffolded", {
+          label,
+          record,
+          context: ctx.name,
+        }),
+        source,
+      });
+    else
+      diags.push({
+        severity: "error",
+        code: "loom.route-send-record",
+        message: diagMessage("loom.route-send-record", { label, record, context: ctx.name }),
+        source,
+      });
     return false;
   }
   const fields = new Set(decl.fields.map((f) => f.name));

@@ -1765,6 +1765,12 @@ export function isIdRef(item: unknown): item is IdRef {
     return reflection.isInstance(item, IdRef.$type);
 }
 
+export type IdTargetName = 'AuditEntry' | ContextQualifiedName;
+
+export function isIdTargetName(item: unknown): item is IdTargetName {
+    return isContextQualifiedName(item) || item === 'AuditEntry';
+}
+
 export interface IdType extends langium.AstNode {
     readonly $container: TypeAtom | TypeRef;
     readonly $type: 'IdType';

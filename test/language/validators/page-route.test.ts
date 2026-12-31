@@ -51,6 +51,17 @@ describe("a page route", () => {
   });
 });
 
+describe("a page without a route", () => {
+  it("is refused with the route to write, because nothing could open it", async () => {
+    const { diagnostics } = await validate(
+      `system S { ui Web { page OneOrder(id: string) { body: Text { "x" } } } }`,
+    );
+    expect(diagnostics.map((d) => `${d.code}: ${d.message}`)).toContain(
+      "loom.page-missing-route: Page 'OneOrder' has no 'route:', so nothing can open it. Write one: `route: \"/one_order/:id\"`.",
+    );
+  });
+});
+
 describe("a page without a body", () => {
   const codes = async (ui: string): Promise<(string | undefined)[]> =>
     (await validate(`system S { ui Web { ${ui} } }`)).diagnostics

@@ -428,7 +428,7 @@ test("OperationForm: offers the bound aggregate's operations as a dropdown", asy
   await expect(page.getByText("Source has syntax errors")).toHaveCount(0);
 });
 
-const DRAG_SOURCE = `system S { ui U { page P { body: Stack { Text { "a" } } } } }`;
+const DRAG_SOURCE = `system S { ui U { page P { route: "/p", body: Stack { Text { "a" } } } } }`;
 
 test("drags a palette primitive onto the canvas", async ({ page }) => {
   await page.goto("/");
@@ -466,7 +466,7 @@ test("refuses a drop beside the page's root container", async ({ page }) => {
   await expect(page.getByTestId("c4node-Button")).toHaveCount(0);
 });
 
-const REORDER_SOURCE = `system S { ui U { page P { body: Stack { Text { "first" }, Text { "second" } } } } }`;
+const REORDER_SOURCE = `system S { ui U { page P { route: "/p", body: Stack { Text { "first" }, Text { "second" } } } } }`;
 
 test("drag-reorders sibling nodes and writes the new order back", async ({ page }) => {
   await page.goto("/");

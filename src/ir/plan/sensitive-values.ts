@@ -15,14 +15,11 @@
 // `secret` is followed to.
 
 import { NOBODY } from "../enrich/mask-flow.js";
-import { allMaskPredicates } from "../enrich/mask-members.js";
-import { labels, NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
+import { projectionReads } from "../enrich/projection-read-masks.js";
 import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR, TypeIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
 import { fieldMask } from "../util/mask-of.js";
-import { projectionSourceContext } from "../util/projection-source.js";
 import { isNeverRead } from "../util/wire-access.js";
-import { gatheredRead } from "./gathered-read.js";
 import { labelledAnswers, servedDerivedFrom } from "./mask-answers.js";
 import { type Hides, maskScope } from "./mask-scope.js";
 import { followedStores } from "./mask-stores.js";
@@ -153,27 +150,9 @@ function columnsFrom(
   hides: Hides,
   accept: (e: ExprIR, members: Iterable<string>) => void,
 ): string[] {
-  const selects = p.query?.selects;
-  if (!selects) return [];
-  const exprs = selects.flatMap((s) => aggregateArg(s.aggregate) ?? s.expr ?? []);
-  const held = contexts.flatMap((c) =>
-    c.valueObjects.map((v) => ({ ...v, parentName: v.name, contains: [], operations: [] })),
-  );
-  const home = projectionSourceContext(p, host, contexts);
-  const fold = home?.projections.find((x) => x.name === p.query?.source);
-  const flow = host.workflows.find((w) => w.name === p.query?.source);
-  const sources: Source[] = [
-    ...(p.query?.sourceKind === "projection" && fold
-      ? [{ ...NO_MEMBERS, fields: fold.stateFields }]
-      : []),
-    ...(p.query?.sourceKind === "workflow" && flow
-      ? [{ ...NO_MEMBERS, fields: flow.stateFields ?? [] }]
-      : []),
-    ...gatheredRead(p, host, { contexts }).map((s) => s.aggregate),
-  ];
-  const found = sources.flatMap((s) => {
-    const src: Source = { ...s, parts: [...(s.parts ?? []), ...held] };
-    return [...labels(src, allMaskPredicates(src, hides), exprs, accept).keys()];
-  });
+  const read = projectionReads(p, host, contexts, hides);
+  const found = (p.query?.selects ?? []).flatMap((s) => [
+    ...read(aggregateArg(s.aggregate) ?? s.expr, (e, l) => accept(e, l.keys())).keys(),
+  ]);
   return [...new Set(found)];
 }

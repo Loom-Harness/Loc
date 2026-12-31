@@ -65,6 +65,7 @@ import { type ApiOperationIR, aggregateSegment } from "../util/api-surface.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
 import { realtimeEventTypes } from "../util/channels.js";
 import { commandedOperation, type HandlerAction, handlerAction } from "../util/handler-action.js";
+import { letterEvents } from "../util/letter-events.js";
 import { lifecycleGates, operationGates, type RequiresStmtIR } from "../util/op-gates.js";
 import { byIdRouteFind } from "../util/read-gates.js";
 import { realtimeRoomPlan } from "../util/realtime-rooms.js";
@@ -99,7 +100,6 @@ import {
   projectionLadder,
   routedGates,
 } from "./gate-ladder.js";
-import { letterEvents } from "./letter-events.js";
 import type { EntryMasks, MaskPoint } from "./mask-points.js";
 import { announcedReadModels } from "./read-model-notices.js";
 import { mountedOperations } from "./repo-polymorphic.js";

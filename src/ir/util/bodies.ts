@@ -421,6 +421,8 @@ const readObservers = (os: readonly ReadObserverIR[] | undefined, at: Ctx, e: Em
   each(READ_OBSERVER, os, at, (o) => `observe(${o.events.join(",")})`, e);
 
 const PART: Slots<EntityPartIR> = {
+  // The context's own services.
+  outer: () => {},
   fields: (p, at, e) => fields(p.fields, at, e),
   derived: (p, at, e) => deriveds(p.derived, at, e),
   invariants: (p, at, e) => invariants(p.invariants, at, e),
@@ -436,6 +438,7 @@ const pointedDerived = (a: AggregateIR, d: DerivedIR | undefined, at: Ctx, e: Em
 };
 
 const AGGREGATE: Slots<LoweredAggregateIR> = {
+  outer: () => {},
   fields: (a, at, e) => fields(a.fields, at, e),
   derived: (a, at, e) => deriveds(a.derived, at, e),
   displayDerived: (a, at, e) => pointedDerived(a, a.displayDerived, at, e),
@@ -583,9 +586,8 @@ const PROJECTION_QUERY: Slots<LoweredProjectionQueryIR> = {
       exprBody(e, at, "projection-shape", q, "ProjectionQueryIR.groupBy", g);
     }
   },
-  // Copies of the predicates their fields declare.
+  // Copies of the predicates the masked fields declare.
   rowMasks: () => {},
-  joinMasks: () => {},
   joins: (q, at, e) => {
     for (const j of q.joins) {
       const where = { ...at, source: `${at.source}/${j.alias}` };

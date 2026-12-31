@@ -33,7 +33,6 @@ import {
   recordedStream,
   type StateShape,
 } from "../../ir/plan/disclosures.js";
-import { letterEvents } from "../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import {
   hasReadObservers,
@@ -52,6 +51,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { eventKey } from "../../ir/util/event-key.js";
+import { letterEvents } from "../../ir/util/letter-events.js";
 import {
   responseMaskPlan,
   responseWireFor,
@@ -411,6 +411,9 @@ export function servedGatheredLines(
   host: BoundedContextIR,
   record: GatheredRecord,
   at: (alias: string | undefined) => GatheredAccess,
+  /** The parameter saying whether the caller sees a column, or undefined when
+   *  everyone does. */
+  shown: (column: string) => string | undefined,
 ): string[] {
   const from = record.sources.find((s) => s.alias === undefined);
   if (!from) throw new Error(`internal: projection '${name}' records a row of no source`);
@@ -431,13 +434,7 @@ export function servedGatheredLines(
     : addRow(host, {
         shape: JSON.stringify(name),
         id: id(from),
-        fields: record.columns.map((c) => {
-          const sees = c.reads.flatMap((r) => at(r.alias).sees(memberKey(r.member)) ?? []);
-          return where(
-            sees.length > 0 ? [...new Set(sees)].join(" && ") : undefined,
-            JSON.stringify(c.name),
-          );
-        }),
+        fields: record.columns.map((c) => where(shown(c.name), JSON.stringify(c.name))),
         disclosed: record.sources.flatMap((s) =>
           items(s, s.alias === undefined ? [] : [`${at(s.alias).row} !== undefined`]),
         ),

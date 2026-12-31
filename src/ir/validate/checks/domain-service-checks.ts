@@ -33,6 +33,8 @@
 //   - a body naming a repository that belongs to ANOTHER context
 //                                         → loom.domain-service-cross-context-read
 //     (see the CROSS-CONTEXT READS header note below)
+//   - a parameter or a return type that is a row of ANOTHER context's aggregate
+//                                         → loom.domain-service-foreign-aggregate
 //
 // Plus the anemic-domain WARNING when every operation takes exactly one
 // aggregate-typed parameter (loom.domain-service-single-aggregate).
@@ -53,6 +55,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { eachContextBody } from "../../util/bodies.js";
 import { type AggregateOpResolver, aggregateOpResolver } from "../../util/domain-service-tier.js";
+import { entityTypes } from "../../util/named-types.js";
 import { walkExprDeep, walkStmtExprsDeep, walkStmtsDeep } from "../../util/walk.js";
 import { writtenName } from "../../util/written-name.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -78,6 +81,7 @@ export function validateDomainServices(
       checkNoAggregateChange(ctx, svc, op, stmts, resolveAggOp, diags);
       checkPrincipalFree(ctx, svc, op, stmts, diags);
       checkCrossContextRepoReads(ctx, svc, op, stmts, foreignRepos, diags);
+      checkForeignRowTypes(ctx, svc, op, diags);
     }
     checkAnemic(ctx, svc, diags);
   }
@@ -311,6 +315,36 @@ function checkCrossContextRepoReads(
         source,
       });
     });
+  }
+}
+
+/** `loom.domain-service-foreign-aggregate` — no body of this context can hold a
+ *  row of another context's aggregate to pass, or to answer. */
+function checkForeignRowTypes(
+  ctx: BoundedContextIR,
+  svc: DomainServiceIR,
+  op: DomainServiceOperationIR,
+  diags: LoomDiagnostic[],
+): void {
+  const typed = [
+    ...op.params.map((p) => ({ what: `parameter '${p.name}'`, type: p.type })),
+    ...(op.returnType ? [{ what: "return type", type: op.returnType }] : []),
+  ];
+  for (const { what, type } of typed) {
+    for (const t of entityTypes(type)) {
+      if (t.context === undefined || t.context === ctx.name) continue;
+      diags.push({
+        severity: "error",
+        code: "loom.domain-service-foreign-aggregate",
+        message: diagMessage("loom.domain-service-foreign-aggregate", {
+          where: `domainService '${svc.name}' operation '${op.name}'`,
+          what,
+          aggregate: `${t.context}.${t.name}`,
+          otherContext: t.context,
+        }),
+        source: `${ctx.name}/${svc.name}.${op.name}`,
+      });
+    }
   }
 }
 

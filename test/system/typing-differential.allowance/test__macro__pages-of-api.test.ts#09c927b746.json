@@ -1,0 +1,3 @@
+{
+  "test/macro/pages-of-api.test.ts#09c927b746 :: ir-differs": {"n": 1, "why": "`navigate(\u2026)` as a `then:`, which answers nothing (never): the IR, which has no type for \"no value\", carries its string placeholder"}
+}

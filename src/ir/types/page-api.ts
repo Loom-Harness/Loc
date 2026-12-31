@@ -39,6 +39,10 @@ export interface PageApiOpIR {
   verb: string;
   /** The workflow a `route` operand starts (`WorkflowForm { SalesApi.startShip }`). */
   startsWorkflow?: string;
+  /** The aggregate whose create's route a `route` is (`RouteOperation.creates`). */
+  creates?: string;
+  /** The aggregate whose destroy's route a `route` is (`RouteOperation.destroys`). */
+  destroys?: string;
   /** What an explicit `route` answers: its handler's return type.  Absent on every other kind. */
   responseType?: TypeIR;
   /** NAMED, not sent (`OperationForm { SalesApi.shipOrder(id: id) }`): the form sends it, with
@@ -70,6 +74,8 @@ export interface PageApiSent {
 
 /** What a form does with the fields of the write it sends. */
 export interface PageApiForm {
+  /** The request record the route sends. */
+  record?: string;
   /** The fields that name the record it changes, each with its aggregate. */
   subjects: readonly PageApiFormSubject[];
   /** The fields that change a stored field of that record. */
