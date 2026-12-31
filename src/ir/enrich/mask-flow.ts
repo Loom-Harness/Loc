@@ -1354,9 +1354,12 @@ function flowOf(e: ExprIR, f: Frame): Flow {
               ? NONE
               : given.own;
         // The first of none is refused, so whoever has it is told nothing by it; where it is
-        // a list, it may be one a search picked.
+        // a list or may be null, a search inside may have picked it.
         const told =
-          collectionOp(e.member)?.partial && list.kind === "array" && list.element.kind !== "array";
+          collectionOp(e.member)?.partial &&
+          list.kind === "array" &&
+          list.element.kind !== "array" &&
+          list.element.kind !== "optional";
         const kept = { picked: told || picked.size === 0 ? undefined : picked };
         // The first of no rows is no value: the call is refused.
         if (collectionOp(e.member)?.partial) refusal(f, receiver.own);

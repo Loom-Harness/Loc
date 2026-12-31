@@ -325,6 +325,7 @@ describe(CODE, () => {
       'lines.sortBy(l => l.s ?? "").take(1).where(l => l.t == name).count',
     ].map((value): [string, Model, string] => [`\`${value}\``, ofLines(value), "'P.n'"]),
     ...[
+      "lines.map(l => lines.where(x => x.s == ssn).firstOrNull()).first() == null",
       'lines.sortBy(l => l.s ?? "").take(1).any(l => l.t == name)',
       'lines.sortBy(l => l.s ?? "").skip(1).any(l => l.t == name)',
     ].map((value): [string, Model, string] => [`\`${value}\``, ofLines(value, "bool"), "'P.n'"]),
@@ -455,6 +456,13 @@ describe(CODE, () => {
         internal n: string = "a"
         operation cp() { let l = lines.where(l => l.s == ssn).first()  n := l.t }`,
       },
+    ],
+    [
+      "whether a clean test inside finds one",
+      ofLines(
+        "lines.map(l => lines.where(x => x.t == name).firstOrNull()).first() == null",
+        "bool",
+      ),
     ],
     ["how many parts a clean test picks", ofLines('lines.where(l => l.t == "a").count')],
     ["how many rows a clean read finds", found("let r = P.all(Named(c.w))", "r.count")],
