@@ -138,11 +138,13 @@ const eventSourcingDdd = (platform: string): string => `
 system Ledger {
   subdomain Core {
     context Accounts has handlers {
+      event Opened { account: Account id }
       event Deposited { account: Account id, amount: int }
       aggregate Account persistedAs: eventLog {
         balance: int
-        create open() { emit Deposited { account: id, amount: 0 } }
+        create open() { emit Opened { account: id } }
         operation deposit(amount: int) { emit Deposited { account: id, amount: amount } }
+        apply(e: Opened) { balance := 0 }
         apply(e: Deposited) { balance := balance + e.amount }
       }
     }
@@ -283,7 +285,7 @@ system WSP {
     event Paid { order: Order id }
     workflow Fulfil {
       orderId: Order id
-      attempts: int
+      attempts: int = 0
       create(pl: OrderPlaced) by pl.order { emit Paid { order: pl.order } }
     }
     projection ActiveFulfils {
@@ -395,7 +397,7 @@ system ESWF {
     event Paid { order: Order id, amount: int }
     workflow Fulfil persistedAs: eventLog {
       orderId: Order id
-      paid: int
+      paid: int = 0
       create(pl: OrderPlaced) by pl.order { emit Paid { order: pl.order, amount: 1 } }
       apply(pa: Paid) { paid := paid + pa.amount }
     }

@@ -44,8 +44,8 @@ system R {
       event Opened { clm: Clm id, title: string }
       workflow Track {
         clm: Clm id
-        kind: A.Kind
-        n: int
+        kind: A.Kind = Fire
+        n: int = 0
         create(e: Opened) by e.clm { n := 1 }
         on(e: Opened) by e.clm { n := n + 1 }
       }

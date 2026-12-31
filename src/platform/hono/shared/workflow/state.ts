@@ -26,7 +26,7 @@ export const reactionWhy = (wf: WorkflowIR, trigger: "on" | "create", event: str
  *  key plus the declared default of each other state field.  Without one an
  *  optional field is `null`, and a required one holds a typed placeholder, so the
  *  literal satisfies the state's type: the body of the `create` assigns it
- *  (`loom.workflow-field-no-start`). */
+ *  (`loom.state-field-no-start`). */
 export function allocateLiteral(
   wf: WorkflowIR,
   ctx: BoundedContextIR,

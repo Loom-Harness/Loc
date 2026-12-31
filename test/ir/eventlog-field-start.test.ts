@@ -27,9 +27,9 @@ system P {
 }
 `;
 
-async function found(src: string): Promise<string[]> {
+async function found(src: string, code = CODE): Promise<string[]> {
   return validateLoomModel(await buildLoomModel(src))
-    .filter((d) => d.code === CODE)
+    .filter((d) => d.code === code)
     .map((d) => d.message);
 }
 
@@ -94,5 +94,23 @@ describe("loom.applier-field-no-start", () => {
     );
     expect(message).toContain("would differ on every load");
     expect(await found(sys("since: datetime = now()", OPEN, FOLD))).toEqual([]);
+  });
+});
+
+describe("a default of an event-sourced aggregate on a frozen backend", () => {
+  const onJava = (fold: string) =>
+    found(
+      sys("since: int = 0", OPEN, fold).replace("platform: node", "platform: java"),
+      "loom.target-frozen-unsupported",
+    );
+
+  it("is refused where the create leaves it standing, also a zero: the field is unset there", async () => {
+    const messages = await onJava('apply(e: Opened) { title := "x" }');
+    expect(messages).toHaveLength(1);
+    expect(messages[0]).toContain("field 'C.Log.since'");
+  });
+
+  it("is accepted where the events of the create assign the field", async () => {
+    expect(await onJava('apply(e: Opened) { title := "x"  since := 1 }')).toEqual([]);
   });
 });

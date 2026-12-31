@@ -38,8 +38,8 @@ system EsWorkflowBody {
       // limit is refused AFTER it was marked.
       workflow Billing persistedAs: eventLog {
         orderId: Order id
-        billed: int
-        noted: bool
+        billed: int = 0
+        noted: bool = false
         create(p: OrderPlaced) by p.order {
           let o = Order.get(p.order)
           send MarkBilled { id: p.order }

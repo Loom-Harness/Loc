@@ -14,7 +14,7 @@ system Sales {
       channel Lifecycle { carries: [OrderPlaced, Fulfilled]  delivery: broadcast  retention: ephemeral }
       workflow Tracking {
         orderId: Order id
-        attempts: int
+        attempts: int = 0
         create(p: OrderPlaced) by p.order {
           send FulfillOrder { id: p.order }
         }

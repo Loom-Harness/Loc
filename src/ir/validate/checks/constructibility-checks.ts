@@ -188,24 +188,25 @@ export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnos
             ? `create(${create.eventBinding}: ${create.eventRef})`
             : createLabel(create.name),
         };
+        const from = { source: `${ctx.name}/${wf.name}`, origin: field.origin ?? wf.origin };
+        if (gap === "read-early") {
+          diags.push({
+            severity: "error",
+            code: "loom.state-field-no-start",
+            message: diagMessage("loom.state-field-no-start#read-early", at),
+            ...from,
+          });
+          continue;
+        }
+        const perLoad = field.default !== undefined;
+        const events = [...effect.raised].join(", ");
         diags.push({
           severity: "error",
-          code: "loom.workflow-field-no-start",
-          message:
-            gap === "read-early"
-              ? diagMessage("loom.workflow-field-no-start#read-early", at)
-              : wf.eventSourced
-                ? diagMessage("loom.workflow-field-no-start#stream", {
-                    ...at,
-                    events: [...effect.raised].join(", "),
-                    perLoad: field.default !== undefined,
-                  })
-                : diagMessage("loom.workflow-field-no-start", {
-                    ...at,
-                    perLoad: field.default !== undefined,
-                  }),
-          source: `${ctx.name}/${wf.name}`,
-          origin: field.origin ?? wf.origin,
+          code: "loom.state-field-no-start",
+          message: wf.eventSourced
+            ? diagMessage("loom.state-field-no-start#stream", { ...at, events, perLoad })
+            : diagMessage("loom.state-field-no-start", { ...at, perLoad }),
+          ...from,
         });
       }
     }

@@ -18,7 +18,7 @@ context Accounts {
     immutable slug: string
     secret passwordHash: string
     protected loginCount: int = 0
-    token version: int
+    token version: int = 0
     internal adminNotes: string = ""
     create(handle: string, passwordHash: string, slug: string) { handle := handle }
   }

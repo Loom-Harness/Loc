@@ -1,5 +1,5 @@
 // A required field of a workflow's state must have a default, or be assigned by every
-// starting `create`, or be optional (`loom.workflow-field-no-start`), whether the state is
+// starting `create`, or be optional (`loom.state-field-no-start`), whether the state is
 // stored as a row or as a stream.  A frozen backend ignores such a default, so it refuses
 // one that is not the zero it writes.  What an instance starts at is
 // `test/fixtures/corpus/workflow-state-defaults.ddd`.
@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
-const CODE = "loom.workflow-field-no-start";
+const CODE = "loom.state-field-no-start";
 
 const sys = (workflow: string, platform = "node"): string => `
 system P {
@@ -49,7 +49,7 @@ async function found(src: string, code = CODE): Promise<string[]> {
     .map((d) => d.message);
 }
 
-describe("loom.workflow-field-no-start — state stored as a row", () => {
+describe("loom.state-field-no-start — state stored as a row", () => {
   it.each([
     "int",
     "bool",
@@ -109,7 +109,16 @@ describe("loom.workflow-field-no-start — state stored as a row", () => {
   });
 });
 
-describe("loom.workflow-field-no-start — state stored as a stream", () => {
+it("a branch that fails starts nothing, so it owes no value", async () => {
+  const src = sys(
+    "error Refused { why: string }  " +
+      "workflow W { order: Order id  f: int  create(order: Order id, ok: bool): Order id or Refused { " +
+      'if ok { f := 1 } else { fail Refused { why: "no" } }  return order } }',
+  );
+  expect(await found(src)).toEqual([]);
+});
+
+describe("loom.state-field-no-start — state stored as a stream", () => {
   const COUNT = "emit Counted { order: e.order, n: 1 }";
   const TELL = "emit Told { order: e.order }";
   const BOTH = "apply(c: Counted) { f := c.n } apply(t: Told) { }";

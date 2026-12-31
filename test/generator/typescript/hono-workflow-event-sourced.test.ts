@@ -16,7 +16,7 @@ const SRC = `system S { subdomain O { context O has handlers {
   channel L { carries: [OrderPlaced, PaymentReceived]  delivery: broadcast  retention: ephemeral }
   workflow Tally persistedAs: eventLog {
     orderId: Order id
-    total: int
+    total: int = 0
     create(p: OrderPlaced) by p.order { emit PaymentReceived { order: p.order, amount: 0 } }
     on(pr: PaymentReceived) by pr.order { emit PaymentReceived { order: pr.order, amount: total } }
     apply(pr: PaymentReceived) { total := total + pr.amount }
@@ -106,7 +106,7 @@ describe("hono event-sourced workflows", () => {
   });
 
   it("types a `string[]` state field as `string[]` so the applier's `+=` compiles", async () => {
-    const src = SRC.replace("total: int\n", "total: int\n    tags: string[]\n").replace(
+    const src = SRC.replace("total: int = 0\n", "total: int = 0\n    tags: string[]\n").replace(
       "apply(pr: PaymentReceived) { total := total + pr.amount }",
       'apply(pr: PaymentReceived) { total := total + pr.amount\n tags += "x" }',
     );

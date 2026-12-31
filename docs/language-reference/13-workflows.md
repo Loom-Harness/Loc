@@ -35,7 +35,7 @@ A new instance has no input to take its state from, so the model says each field
 | the body of the `create`: `phase := Packing` | the assigned value |
 | an optional type: `closedAt: datetime?` | `null` |
 
-A list starts empty, and the correlation field takes the key. Every `create` that starts the workflow must assign the field on every path; a branch that ends in `notFound` or `fail` starts nothing. A field without a first value, or one read before it has one (`count := count + 1`), is `loom.workflow-field-no-start`.
+A list starts empty, and the correlation field takes the key. Every `create` that starts the workflow must assign the field on every path; a branch that ends in `notFound` or `fail` starts nothing. A field without a first value, or one read before it has one (`count := count + 1`), is `loom.state-field-no-start`.
 
 ```ddd
 workflow Fulfillment {

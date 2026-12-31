@@ -240,7 +240,7 @@ export function emitWorkflowFoldHelpers(
 
   // fold<T> — seed the correlation key and the declared defaults, then replay the
   // stream.  A required field without a default holds a placeholder until the
-  // events of the `create` assign it (`loom.workflow-field-no-start`).
+  // events of the `create` assign it (`loom.state-field-no-start`).
   const seeds = (wf.stateFields ?? []).flatMap((f) => {
     if (f.name === corr) return [`${f.name}: key as ${renderModuleType(f.type)}`];
     const declared = startDefault(f, "stream");

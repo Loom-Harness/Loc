@@ -55,6 +55,7 @@ import { anchors as sensitivity } from "./code-docs/sensitivity.js";
 import { anchors as sharing } from "./code-docs/sharing.js";
 import { anchors as snapshot } from "./code-docs/snapshot.js";
 import { anchors as stamp } from "./code-docs/stamp.js";
+import { anchors as state } from "./code-docs/state.js";
 import { anchors as store } from "./code-docs/store.js";
 import { anchors as system } from "./code-docs/system.js";
 import { anchors as tenancy } from "./code-docs/tenancy.js";
@@ -120,6 +121,7 @@ export const CODE_DOCS_FAMILIES = {
   sharing,
   snapshot,
   stamp,
+  state,
   store,
   routes,
   system,
@@ -182,6 +184,7 @@ export const CODE_DOCS_ANCHORS: Readonly<Record<string, string>> = {
   ...sharing,
   ...snapshot,
   ...stamp,
+  ...state,
   ...store,
   ...routes,
   ...system,
