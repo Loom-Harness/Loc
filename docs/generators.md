@@ -167,6 +167,12 @@ it; a deployable that serves no api puts them in `api/`.  The routes themselves
 are mounted from each api's `routes.ts`.  The layout is decided in
 one module, `src/generator/typescript/layout.ts`.
 
+Everything the model declares has its file, used or not.  Of the generator's own
+helper files a project holds only those something in it reaches, from its
+`package.json` scripts, its tool configs, its tests and its hand-written files
+(`src/generator/typescript/unreached.ts`).  A project with a hand-written file
+([`extern.md`](extern.md)) also keeps every module such a file may import, used or not.
+
 - `insert(row)` and `save(row)` — insert the root of a new row, or update that of a
   stored one (a save never inserts), diff-sync each contained collection
   (insert new + update existing + delete removed) **and each

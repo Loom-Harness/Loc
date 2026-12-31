@@ -1238,10 +1238,11 @@ describe("mikroorm — event-sourced intersections (in-memory fold)", () => {
       }
     }
   }
+  api A has routes(of: S)
   storage pg { type: postgres }
   resource sq { for: O, kind: eventLog, use: pg }
   resource pl { for: O, kind: state, use: pg }
-  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [sq, pl]  port: 8080   serves: none
+  deployable api { platform: node { persistence: mikroorm }  contexts: [O]  resources: [sq, pl]  port: 8080   serves: A
 }
 }
 language Domain { term Player { plural: Players } term Squad { plural: Squads } }

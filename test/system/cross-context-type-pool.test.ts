@@ -50,6 +50,8 @@ system VoXCtx {
       aggregate Away is optimisticallyConcurrent, has crud { spot: Owner.Code  g: Owner.Grade }
     }
   }
+  api S1Api has routes(of: S1)
+  api S2Api has routes(of: S2)
   storage primary { type: postgres }
   resource s1 { for: Owner, kind: state, use: primary }
   resource s2 { for: Consumer, kind: state, use: primary }
@@ -58,7 +60,7 @@ system VoXCtx {
     contexts: [Owner, Consumer]
     resources: [s1, s2]
     port: 3000
-    serves: none
+    serves: [S1Api, S2Api]
 }
 }
 

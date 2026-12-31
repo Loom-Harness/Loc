@@ -224,6 +224,7 @@ import {
 import type { StreamProbes } from "../../../generator/typescript/state-ref-admission.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
+import { dropUnreached } from "../../../generator/typescript/unreached.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
 import {
   brokerBoundChannelsCarrying,
@@ -3561,6 +3562,7 @@ export function generateTypeScriptForContexts(
   // (no tsx/tsup loader) can resolve the whole module graph, chaining
   // through the phase-5 `.ts.map` sidecars straight to `.ddd` coordinates.
   // Flag-off keeps today's extensionless (Bundler-style) imports untouched.
+  for (const path of dropUnreached(out)) sourcemap?.drop(path);
   if (chPlan.hasOutbox) out.set(outboxFile("known-texts"), renderKnownTexts(out));
   if (sourcemap) addTsExtensionsForNodeDebug(out);
   return out.assertFinal();
