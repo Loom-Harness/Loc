@@ -157,16 +157,18 @@ export function tsPlain(text: string): string {
     const before = mask.slice(0, from).trimEnd();
     const after = mask.slice(i + 1).trimStart();
     if (/^=>/.test(after)) continue;
-    const alone = /(?:^|[(,?:])$/.test(before) && /^(?:$|[),:]|\?[^.?])/.test(after);
+    const alone = /(?:^|[(,:]|[^?]\?)$/.test(before) && /^(?:$|[),:]|\?[^.?])/.test(after);
     const beside = (op: "&&" | "||"): boolean =>
       (alone || before.endsWith(op) || after.startsWith(op)) &&
-      /(?:^|[(,?:]|&&|\|\|)$/.test(before) &&
+      /(?:^|[(,:]|[^?]\?|&&|\|\|)$/.test(before) &&
       /^(?:$|[),:]|\?[^.?]|&&|\|\|)/.test(after);
     const none = (op: "&&" | "||"): boolean => !before.endsWith(op) && !after.startsWith(op);
-    const binding = bindingOf(mask.slice(from + 1, i));
+    // The pairs already dropped inside hold nothing together any more.
+    const inside = [...mask.slice(from + 1, i)].filter((_, k) => !drop.has(from + 1 + k)).join("");
+    const binding = bindingOf(inside);
     const needless =
       binding === "primary"
-        ? !/^\d/.test(mask.slice(from + 1)) || !/^[.[]/.test(after)
+        ? !(/^\d/.test(inside) || inside.includes("?.")) || !/^[.[(!]/.test(after)
         : binding === "tight"
           ? beside("&&") || beside("||")
           : binding === "and"

@@ -104,6 +104,10 @@ describe("tsPlain", () => {
     ["(a && b) || c", "(a && b) || c"],
     ["((a && b)) && (c && d)", "a && b && c && d"],
     ["!(a === b)", "!(a === b)"],
+    ["!((a && b))", "!(a && b)"],
+    ["(c && ((a || b)))", "c && (a || b)"],
+    ["(a ?? (b && c)) === d", "(a ?? (b && c)) === d"],
+    ["(a?.b).c", "(a?.b).c"],
     ["f((a === b), (c))", "f(a === b, c)"],
     ['(xs).some((x) => (x === "("))', 'xs.some((x) => (x === "("))'],
     ["(input.at ?? null) !== null", "(input.at ?? null) !== null"],
@@ -118,9 +122,11 @@ describe("tsPlain", () => {
     const pairs = (l: readonly string[], r: readonly string[]) =>
       l.flatMap((p) => r.flatMap((q) => [`(${p} && ${q})`, `(${p} || ${q})`, `(${p} === ${q})`]));
     const twos = pairs(atoms, atoms);
+    // A parenthesis of the model stands around the one an operator is written in.
     const all = [...twos, ...pairs(twos, atoms), ...pairs(atoms, twos)].flatMap((t) => [
       t,
       `!${t}`,
+      `!(${t})`,
     ]);
     const table = (text: string) =>
       new Function(
