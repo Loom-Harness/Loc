@@ -4,6 +4,17 @@
   "backends": ["node"],
   "note": "Node only: the frozen backends refuse the `settle` of its tests, and their factories store the default for an explicit null too.",
   "frozenRefused": ["dotnet", "java", "python", "vanilla"],
+  "apiCaller": {
+    "//": "The subject is what a create stores; these routes are other fixtures'.",
+    "uncalled": {
+      "route:POST /api/shelves/{id}/update": "crudishUpdate",
+      "route:DELETE /api/shelves/{id}": "destroy",
+      "route:GET /api/entries/{id}": "getById",
+      "route:POST /api/entries": "create",
+      "route:POST /api/entries/{id}/update": "crudishUpdate",
+      "route:DELETE /api/entries/{id}": "destroy"
+    }
+  },
   "typing": {
     "ir-differs": {
       "n": 3,
