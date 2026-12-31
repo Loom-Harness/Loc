@@ -813,11 +813,13 @@ function pushOperationForm(
         ...kept.filter((k) => k === name),
       ].map((path) => {
         const note = nameFrom(ctx, "../lib/unseen-value", "UnseenValue");
-        const label = humanize(path.slice(path.lastIndexOf(".") + 1));
+        // A member's note stands below its group, so it names the member.
+        const member = path.slice(path.lastIndexOf(".") + 1);
+        const label = path === name ? "" : ` label="${humanize(member)}"`;
         const input = path.replace(/\.\*/g, "").replaceAll(".", "-");
         const keeps = path === name && kept.includes(name);
         const flags = `${keeps ? " kept" : ""}${keeps && required.has(name) ? " required" : ""}`;
-        return `<${note} form={form} path="${path}" label="${label}" testid="${testidNamespace}-input-${input}-unseen"${flags} />`;
+        return `<${note} form={form} path="${path}"${label} testid="${testidNamespace}-input-${input}-unseen"${flags} />`;
       });
       return [html, ...notes].join("\n");
     }),

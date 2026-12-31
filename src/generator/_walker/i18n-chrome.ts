@@ -811,8 +811,8 @@ export const EARLIER_SAVE_CHROME: Record<string, string> = {
 /** What a form says beside an input whose stored value it cannot show. */
 export const UNSEEN_VALUE_CHROME: Record<string, string> = {
   [chromeKey("unseenValue")]:
-    "{label}: a value may be stored that is not shown here. Enter one, or clear it.",
-  [chromeKey("unseenKept")]: "{label}: leave this blank to keep the stored value.",
+    "A value may be stored that is not shown here. Enter one, or clear it.",
+  [chromeKey("unseenKept")]: "Leave this blank to keep the stored value.",
   [chromeKey("unseenClear")]: "Clear the stored value",
 };
 

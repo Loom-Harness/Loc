@@ -226,9 +226,7 @@ export function FormFailure({ error, testid, href }: { error?: { message?: strin
 export function reactLibUnseenValueTsx(i18n: boolean): string {
   const text = (name: string): string => {
     const english = JSON.stringify(UNSEEN_VALUE_CHROME[`chrome.${name}`] ?? "");
-    return i18n
-      ? `${R.t}("chrome.${name}", ${english}, { label })`
-      : `${english}.replace("{label}", label)`;
+    return i18n ? `${R.t}("chrome.${name}", ${english})` : english;
   };
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
@@ -236,7 +234,7 @@ import { useWatch, type UseFormReturn } from "react-hook-form";
 import { inputsAt } from "./zod-resolver";
 ${tSlot()}
 
-export function UnseenValue({ form, path, label, testid, kept, required }: { form: UseFormReturn<any, any, any>; path: string; label: string; testid: string; kept?: boolean; required?: boolean }) {
+export function UnseenValue({ form, path, label, testid, kept, required }: { form: UseFormReturn<any, any, any>; path: string; label?: string; testid: string; kept?: boolean; required?: boolean }) {
   const values = useWatch({ control: form.control });
   const untouched = inputsAt(values, path).filter(({ value }) => value === undefined || (kept && value === ""));
   if (untouched.length === 0) return null;
@@ -248,6 +246,7 @@ export function UnseenValue({ form, path, label, testid, kept, required }: { for
   };
   return (
     <p className="text-sm text-muted-foreground" data-testid={testid}>
+      {label ? <span className="font-medium">{label}: </span> : null}
       {kept ? ${text("unseenKept")} : ${text("unseenValue")}}
       {required ? null : (
         <button type="button" className="ml-1 underline" onClick={clear} data-testid={\`\${testid}-clear\`}>
