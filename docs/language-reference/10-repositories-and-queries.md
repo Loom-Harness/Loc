@@ -1081,7 +1081,7 @@ from(order in D.Catalog.Order, where: not order.is_deleted, group_by: order.stat
 
 The shape discipline (each its own diagnostic):
 
-- **Aggregate `from` source required** — workflow/projection sources and folded projections cannot be grouped (`loom.projection-groupby-source-invalid`).
+- **Aggregate `from` source required** — a grouping with no source, or over a workflow or projection, is `loom.projection-groupby-source-invalid`; on a folded projection it is `loom.projection-query-and-fold-invalid`.
 - **At least one aggregate `select`** — a `group by` with only per-row selects is just DISTINCT (`loom.projection-groupby-no-aggregate`).
 - **Per-row selects must be grouping columns** (`loom.projection-groupby-select-not-grouped`).
 - **Grouping keys are source columns** — optionally bucketed by the one supported transform, `startOfDay()` on a `datetime` (`GroupKeyTransform` in `src/ir/util/projection-aggregate.ts`); any other computed key (arithmetic, another intrinsic) is `loom.projection-groupby-key-not-columnar`, and a key `select` must repeat the grouping expression exactly (`select day = o.placedAt` against `group by o.placedAt.startOfDay()` is per-row, not per-group).

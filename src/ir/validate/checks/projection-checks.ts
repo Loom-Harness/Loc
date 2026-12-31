@@ -412,9 +412,10 @@ function validateProjectionSource(
  *  query-time / `join` projection is parsed, lowered, and validated here; every
  *  backend emits it (ported PR-C onward).
  *
- *   - `loom.projection-query-and-fold-invalid` — a `from` source AND
- *     `on(e)` folds together (a seed-then-update read model) is a RESERVED
- *     combo (proposal § "Exotic combos are deferred behind gates").
+ *   - `loom.projection-query-and-fold-invalid` — a query clause (`from`,
+ *     `where`, `join`, `group by`, `select`) AND `on(e)` folds together.  A fold
+ *     stores its row and no backend computes a clause over a stored one; a
+ *     `requires` gate is no such clause.
  *   (The per-backend "not yet emitted" gate that once sat beside these was
  *   deleted when every backend ported the query-time projection emitter.)
  */
@@ -425,13 +426,20 @@ function validateQueryComprehension(
 ): void {
   const q = proj.query;
   if (!q) return;
-  if (q.source && proj.handlers.length > 0) {
+  const clauses = [
+    ...(q.source ? [`from ${q.source}`] : []),
+    ...(q.filter ? ["where"] : []),
+    ...(q.joins.length > 0 ? ["join"] : []),
+    ...(q.groupBy?.length ? ["group by"] : []),
+    ...(q.selects?.length ? ["select"] : []),
+  ];
+  if (clauses.length > 0 && proj.handlers.length > 0) {
     diags.push({
       severity: "error",
       code: "loom.projection-query-and-fold-invalid",
       message: diagMessage("loom.projection-query-and-fold-invalid", {
         name: proj.name,
-        source: q.source,
+        clauses: clauses.map((c) => `'${c}'`).join(", "),
       }),
       source: `${ctx.name}/${proj.name}`,
       origin: proj.origin,
@@ -864,7 +872,7 @@ function checkAggregateDeclaredType(
  *
  *   - `loom.projection-groupby-source-invalid` — grouping needs a plain
  *     AGGREGATE `from` source (the table the SQL groups over); no source,
- *     a workflow / projection source, or event folds are all rejected.
+ *     or a workflow / projection source, is rejected.
  *   - `loom.projection-groupby-keyed-invalid` — a grouped projection's
  *     rows are the groups, not id-keyed entities; `key:` doesn't apply.
  *   - `loom.projection-groupby-join-invalid` — a `join` is an app-level
@@ -883,6 +891,11 @@ function validateGroupBy(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomD
   if (!q?.groupBy || q.groupBy.length === 0) return;
   const at = `${ctx.name}/${proj.name}`;
 
+  if (proj.handlers.length > 0) {
+    // A clause beside folds is `loom.projection-query-and-fold-invalid`;
+    // nothing more to say here.
+    return;
+  }
   if (!q.source || q.sourceKind === "workflow" || q.sourceKind === "projection") {
     const why = q.source
       ? `its 'from ${q.source}' source is a ${q.sourceKind}`
@@ -894,11 +907,6 @@ function validateGroupBy(ctx: BoundedContextIR, proj: ProjectionIR, diags: LoomD
       source: at,
       origin: proj.origin,
     });
-    return;
-  }
-  if (proj.handlers.length > 0) {
-    // `from` + folds is already `loom.projection-query-and-fold-invalid`;
-    // nothing more to say here.
     return;
   }
   if (proj.correlationField !== undefined) {

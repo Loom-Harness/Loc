@@ -156,11 +156,11 @@ export const messages = {
     `projection '${p.name}': an 'ignoring' capability-filter bypass over a projection source ` +
     "has no effect — a read-model row read carries no capability query-filters. Remove the " +
     "'ignoring' clause.",
-  "loom.projection-query-and-fold-invalid": (p: { name: unknown; source: unknown }) =>
-    `projection '${p.name}' declares both a 'from ${p.source}' query source ` +
-    `and 'on(e)' event folds. A query source and event folds together ` +
-    `(seed-then-update) is a reserved combination — use EITHER a query-time ` +
-    `projection ('from … select …') OR a folded one ('on(e) { … }'), not both.`,
+  "loom.projection-query-and-fold-invalid": (p: { name: unknown; clauses: unknown }) =>
+    `projection '${p.name}' declares ${p.clauses} beside 'on(e)' event folds. A folded ` +
+    `projection stores its row and serves it as stored — use EITHER a query-time projection ` +
+    `('from … select …') OR a folded one ('on(e) { … }'), not both. A second projection ` +
+    `'from ${p.name}' may filter the stored rows and compute from them, though not join.`,
   "loom.projection-shorthand-nonaggregate": (p: {
     name: unknown;
     source: unknown;

@@ -194,6 +194,31 @@ describe("projection comprehension — validation gates", () => {
     expect(codes).toContain("loom.projection-query-and-fold-invalid");
   });
 
+  // With no `from`, a clause reads the projection's own stored row.
+  it.each([
+    ["join", "join Customer as c on who  select size = c.name"],
+    ["select", "select size = who"],
+    ["where", "where n > 1"],
+  ])("rejects a `%s` beside `on(e)` folds, with no `from`", async (clause, clauses) => {
+    const { model } = await parseString(
+      `system S { subdomain M { context C has handlers {
+        aggregate Customer { name: string  create() {} }
+        event Hired { who: Customer id  n: int }
+        projection R key: who {
+          who: Customer id  n: int  size: string?
+          on(h: Hired) { n := h.n }
+          ${clauses}
+        }
+      } } }`,
+      { validate: false },
+    );
+    const found = validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+      (d) => d.severity === "error",
+    );
+    expect(found.map((d) => d.code)).toEqual(["loom.projection-query-and-fold-invalid"]);
+    expect(found[0]?.message).toContain(`'${clause}'`);
+  });
+
   // A projection's `where` is a SELECTION position — pushed down to SQL by
   // every backend — so it carries the same queryable-subset contract as a
   // repository `find … where` and a `retrieval` `where`.  Nothing checked it
