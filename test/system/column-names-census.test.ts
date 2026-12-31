@@ -116,6 +116,9 @@ const NOT_A_COLUMN: Record<string, Record<string, string>> = {
   "src/ir/util/operation-shape.ts": {
     "op.name": "route segment",
   },
+  "src/ir/util/page-kind.ts": {
+    "kind.workflowName": "route segment",
+  },
   "src/ir/util/projection-column.ts": {
     short: "diagnostic text",
     l: "diagnostic text",
