@@ -6517,13 +6517,8 @@ system S {
   deployable d { platform: node contexts: [C] resources: [st] serves: A port: 3000 }
 }`,
 
-  // A `protected` money field: off the create input, no `= <default>`, no stamp,
-  // and `money` is the one scalar with NO language-defined absent value — a
-  // `Decimal` has no agreed zero, so node's create factory emitted `total:
-  // null` into a non-nullable slot while .NET persisted a fabricated `0`.
-  // Deliberately `money` and not `int`: an `int` one IS constructible (the
-  // seed is `0`) and must stay silent, which is what keeps this fixture
-  // honest about what the gate refuses.
+  // A `protected` field off the create input with no `= <default>`, no stamp and
+  // no assignment in a `create` body: nothing in the model says its first value.
   "loom.unconstructible-server-field": `
 system Unconstructible {
   subdomain S { context Billing has handlers {

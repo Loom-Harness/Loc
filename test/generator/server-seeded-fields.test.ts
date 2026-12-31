@@ -1,20 +1,9 @@
-// A server-owned field with no default takes the shared language-defined seed
-// (`src/ir/util/server-init-seed.ts`) in EVERY backend's create factory.
+// What a create factory writes into a field off the create input: the default
+// the model gives it, the empty list for a list without one, and a type-valid
+// placeholder where a stamp supplies the value later.
 //
-// Measured on booted backends against Postgres before this was shared
-// (`create(title)` then GET the row; the full matrix is in the PR body):
-//
-//                          node    python  dotnet        java   elixir
-//   openedAt: datetime     now     now     0001-01-01    500    500
-//   hits: int              0       0       0             0      500
-//   weight: decimal        0       0       0             500    500
-//   escalated: bool        false   false   false         false  500
-//   note: string           ""      ""      500           500    500
-//   labels: string[]       []      []      500           500    500
-//   internal seenAt: datetime  201  201    201           500    422
-//
-// The runtime half is the `corpus/managed-seeds` wire golden on all seven
-// legs; these are the emitted-code assertions per backend.
+// The runtime half is the `corpus/managed-seeds` wire golden; these are the
+// emitted-code assertions.
 import { describe, expect, it } from "vitest";
 import { generateSystemFilesPyRoles as generateSystemFiles } from "../_helpers/generate.js";
 import { platformSource } from "../fixtures/corpus/backends.js";
@@ -25,13 +14,13 @@ system Seeds {
     context Desk has handlers {
       aggregate Ticket {
         title: string
-        protected openedAt: datetime
-        protected hits: int
-        protected weight: decimal
-        protected escalated: bool
-        protected note: string
+        protected openedAt: datetime = now()
+        protected hits: int = 0
+        protected weight: decimal = 0
+        protected escalated: bool = false
+        protected note: string = ""
         protected labels: string[]
-        internal seenAt: datetime
+        internal seenAt: datetime = now()
         create(title: string) { }
       }
     }
@@ -49,8 +38,8 @@ function fileEndingWith(m: Map<string, string>, suffix: string): string {
   return m.get(key!)!;
 }
 
-describe("server-owned fields with no default are seeded in every create factory", () => {
-  it("node and python already seeded — and still do, from the same table", async () => {
+describe("a server-owned field takes its first value in the create factory", () => {
+  it("a default is written, a list starts empty", async () => {
     const ts = fileEndingWith(await generateSystemFiles(src("node")), "desk/ticket.ts");
     expect(ts).toContain("openedAt: new Date(),");
     expect(ts).toContain('note: "",');
@@ -61,11 +50,20 @@ describe("server-owned fields with no default are seeded in every create factory
   });
 });
 
-// A stamped guid (`auditable`'s `createdBy`) has no language-defined seed — the
-// gate refuses an UNWRITTEN guid — but its stamp fills it at persist time, so
-// node and python still name a string-typed placeholder in the factory. `null`
+// A stamped guid (`attributed`'s `createdBy`) is filled at persist time, so node
+// and python still name a string-typed placeholder in the factory. `null`
 // there fails `tsc` / `mypy --strict` (the node `ts-build` and python-build
 // legs build this same fixture).
+// Wiring no booted tier sees: a `0` here is a type error (`number` for `bigint`),
+// which only the emitted project's `tsc` reports.
+it("node: a long the create body sets is held as a bigint until then", async () => {
+  const long = src("node")
+    .replace("{ }\n", "{ big := 5 }\n")
+    .replace("title: string\n", "title: string\n        protected big: long\n");
+  const ts = fileEndingWith(await generateSystemFiles(long), "desk/ticket.ts");
+  expect(ts).toContain("big: 0n,");
+});
+
 describe("a stamped non-optional id keeps a type-valid factory placeholder", () => {
   const stamped = (platform: string): string => `
 system Stamps {

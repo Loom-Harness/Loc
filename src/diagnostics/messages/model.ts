@@ -327,11 +327,16 @@ export const messages = {
   // F-017 — a server-owned field that nothing ever writes.  Named for the
   // MODEL property (the aggregate cannot be constructed), not for the
   // per-backend symptom, which differs on all five.
-  "loom.unconstructible-server-field": (p: { agg: unknown; field: unknown; access: unknown }) =>
+  "loom.unconstructible-server-field": (p: {
+    agg: unknown;
+    field: unknown;
+    access: unknown;
+    hasCreate: boolean;
+  }) =>
     `aggregate '${p.agg}' cannot be created: field '${p.field}' is '${p.access}', so it is not on ` +
-    `the create input, but nothing writes it. ` +
-    `Every create would leave it unset (a null into a NOT NULL column). ` +
-    `Give it a default ('${p.access} ${p.field}: … = <expr>'), set it in the body of the 'create' ('${p.field} := …'), ` +
+    `the create input, and nothing in the model says its first value. ` +
+    `Give it a default ('${p.access} ${p.field}: … = <expr>'), ` +
+    (p.hasCreate ? `set it in the body of the 'create' ('${p.field} := …'), ` : "") +
     `or make it optional ('${p.access} ${p.field}: …?').` +
     (p.access === "protected"
       ? ` If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.`
