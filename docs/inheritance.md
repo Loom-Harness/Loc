@@ -159,8 +159,10 @@ aggregate Firm extends Company { vat: string  create(name: string, size: int, va
 ```
 
 ```ts
-// node: company.repository.ts, serving GET /api/companies
-const results = await Promise.all([this.firmRepo.all()]);
+// node: company.repository.ts, findPage(), serving GET /api/companies
+const found = await Promise.all([
+  this.#query(async (conn) => ({ total: …, ids: (await conn.select({ id: schema.parties.id }).from(schema.parties).where(firmScope({ by: this.#work.caller }))…).map((r) => r.id) })),
+]);
 ```
 <!-- gate: `test/fixtures/corpus/base-reference.ddd` -->
 
