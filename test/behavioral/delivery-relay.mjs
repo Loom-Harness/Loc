@@ -329,15 +329,20 @@ export async function run() {
     baseLogger.warn = (line) => logged.push(line);
     const unset = await purging(undefined);
     const young = await purging("4");
-    const notDays = await purging("1.5");
+    const stops = [];
+    for (const days of ["1.5", "1e3", "30abc", "0", "-1"]) {
+      process.env.DEAD_LETTER_RETENTION_DAYS = days;
+      try { relay(); } catch (err) { stops.push(err.message); }
+    }
+    stopRelays();
     const quiet = logged.length;
     const left = await purging("2");
     baseLogger.warn = warn;
     delete process.env.DEAD_LETTER_RETENTION_DAYS;
-    check("retention: a letter stays without DEAD_LETTER_RETENTION_DAYS and until its age, then goes with one log line that counts by event",
-      unset === 4 && young === 4 && notDays === 4 && quiet === 0 && left === 1 &&
+    check("retention: a letter stays without DEAD_LETTER_RETENTION_DAYS and until its age, then goes with one log line that counts by event; no other value starts",
+      unset === 4 && young === 4 && stops.length === 5 && stops.every((m) => m.startsWith("DEAD_LETTER_RETENTION_DAYS is '")) && quiet === 0 && left === 1 &&
         JSON.stringify(logged) === JSON.stringify([{ event: "dead_letters_expired", count: 3, events: { "Ledger.Posted": 2, "Old.Gone": 1 } }]),
-      { unset, young, notDays, left, logged });
+      { unset, young, stops, left, logged });
   } catch (err) {
     check("harness", false, err instanceof Error ? err.stack : String(err));
   } finally {
