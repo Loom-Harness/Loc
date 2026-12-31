@@ -1465,7 +1465,7 @@ static create(input: { name: string; owner?: string | null }): Org {
   inst._createBody(input.owner ?? null);
   return inst;
 }
-// people-api/tenant.routes.ts
+// people-api/tenant.schemas.ts
 export const CreateOrgRequest = z.object({ name: z.string()…, owner: z.string().nullish() });
 ```
 

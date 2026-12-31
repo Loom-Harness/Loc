@@ -119,7 +119,7 @@ describe("an unimplemented `extern` operation answers 501, not 500 `internal`", 
   it("a project with no extern operation emits none of it", async () => {
     const files = await generateSystemFiles(WITHOUT_EXTERN);
     expect(fileEndingWith(files, "kernel/errors.ts")).not.toContain("NotImplementedError");
-    expect(fileEndingWith(files, "order.routes.ts")).not.toContain("NotImplementedError");
-    expect(fileEndingWith(files, "order.routes.ts")).not.toContain("501");
+    expect(fileEndingWith(files, "platform/error-answers.ts")).not.toContain("NotImplementedError");
+    expect(fileEndingWith(files, "platform/error-answers.ts")).not.toContain("501");
   });
 });

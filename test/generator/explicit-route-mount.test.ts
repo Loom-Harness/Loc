@@ -257,11 +257,10 @@ describe("D-EXPLICIT-ROUTE-WINS — an explicit route owns its slot; the derived
 
   it("node and python register each slot once, on the explicit router", async () => {
     const node = await generateSystemFiles(SCAFFOLD_SRC("node"));
-    const nodeDerived = dotnetFile(node, "/order.routes.ts")!;
-    for (const id of ["getOrderById", "createOrder", "destroyOrder", "cancelOrder"])
-      expect(nodeDerived).not.toContain(`operationId: "${id}"`);
-    expect(nodeDerived).not.toContain('operationId: "can_cancelOrder"');
-    expect(nodeDerived).not.toContain('operationId: "allOrder"');
+    const nodeText = [...node.values()].join("\n");
+    for (const slot of ["/orders/{id}", "/orders/{id}/can_cancel"])
+      expect(nodeText.split(`method: "get",\n      path: "${slot}"`), slot).toHaveLength(2);
+    expect([...node.keys()].filter((p) => p.endsWith("/order.routes.ts"))).toEqual([]);
 
     const py = await generateSystemFiles(SCAFFOLD_SRC("python"));
     const pyDerived = dotnetFile(py, "http/order_routes.py")!;

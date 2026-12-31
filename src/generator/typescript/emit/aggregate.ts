@@ -862,7 +862,7 @@ function renderEntity(
     // PUBLIC, like the operations below.  A `function` is not an internal
     // helper the class keeps to itself: the generated code calls it from
     // OUTSIDE the class in three places the model itself asks for — the
-    // hoisted `when` gate in `<agg>.routes.ts`, the `GET /{id}/can_<op>`
+    // hoisted `when` gate in `<agg>.gates.ts`, the `GET /{id}/can_<op>`
     // companion that exists precisely to evaluate that gate for a UI, and a
     // workflow body reusing a named rule across aggregates
     // (`precondition t.hasSkill(…)`).  Emitted `private`, every one of those

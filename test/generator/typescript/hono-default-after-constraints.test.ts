@@ -35,8 +35,8 @@ const SRC = `
 
 async function routesFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  const path = [...files.keys()].find((k) => k.endsWith("/widget.routes.ts"));
-  expect(path, "widget.routes.ts not emitted").toBeDefined();
+  const path = [...files.keys()].find((k) => k.endsWith("/widget.schemas.ts"));
+  expect(path, "widget.schemas.ts not emitted").toBeDefined();
   return files.get(path!)!;
 }
 

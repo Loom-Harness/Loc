@@ -105,7 +105,7 @@ The merged wire shape, on `Customer`, is `id, name, email, creditLimit, rowVersi
 ::: tabs backend
 == node
 ```ts
-// api/customer.routes.ts — id → base (name, email) → own (creditLimit) → rowVersion
+// api/customer.schemas.ts — id → base (name, email) → own (creditLimit) → rowVersion
 export const CustomerResponse = z.object({
   id: z.string(),
   name: z.string(),

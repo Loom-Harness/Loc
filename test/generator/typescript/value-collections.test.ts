@@ -146,7 +146,7 @@ system VB {
 describe("optional response fields — single .nullish()", () => {
   it("an optional T? / VO[]? field is not double-nullished in the response DTO", async () => {
     const files = await generateSystemFiles(withPlurals(OPT_FIXTURE));
-    const routes = findFile(files, /bill\.routes\.ts$/);
+    const routes = findFile(files, /bill\.schemas\.ts$/);
     expect(routes).not.toMatch(/\.nullish\(\)\.nullish\(\)/);
     // …and the optional fields are still nullable (single).
     expect(routes).toMatch(/note:\s*z\.string\(\)\.nullish\(\)/);

@@ -50,7 +50,7 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: "tenancy: Invoice tenantOwned under `tenant: user.tenantId`: the tenant is stamped from the principal, never the body",
     edits: [
       {
-        file: "billing-api/invoice.routes.ts",
+        file: "billing-api/invoice.schemas.ts",
         find: "export const CreateInvoiceRequest = z.object({",
         replace: "export const CreateInvoiceRequest = z.object({ tenant: z.string().optional(),",
       },
@@ -96,12 +96,12 @@ export const PLANTED_LEAKS: readonly PlantedLeak[] = [
     rule: "invariant: Invoice.amountNotNegative (amountDue >= 0)",
     edits: [
       {
-        file: "billing-api/invoice.routes.ts",
+        file: "billing-api/invoice.schemas.ts",
         find: "(data: any) => data.amountDue >= 0,",
         replace: "(data: any) => true,",
       },
       {
-        file: "billing-api/invoice.routes.ts",
+        file: "billing-api/invoice.schemas.ts",
         find: "data.amountDue === undefined || (data.amountDue >= 0)",
         replace: "true",
       },

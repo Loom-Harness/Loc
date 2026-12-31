@@ -60,9 +60,10 @@ import {
   authModule,
   barrel,
   baseQueryModule,
+  baseRoutesModule,
   NODE_MODULES,
   repositoryModule,
-  routesModule,
+  schemasModule,
 } from "./layout.js";
 import {
   OWN_CALLER,
@@ -566,7 +567,7 @@ export function buildBaseRoutesFile(
   const mounts = mountedReads(base, ctx);
   const members = read.variants.map(
     (v) =>
-      `${ref(tsNamed(routesModule(v.aggregate), SCHEMA_NAMES.response(v.aggregate)))}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
+      `${ref(tsNamed(schemasModule(v.aggregate), SCHEMA_NAMES.response(v.aggregate)))}.extend({ type: z.literal(${JSON.stringify(v.tag)}) })`,
   );
   const body = lines(
     `const ${SCHEMA_NAMES.pageQuery(B)} = z.object({`,
@@ -665,5 +666,5 @@ function byIdRouteLines(B: string, forbiddenResponse: readonly string[]): string
 
 /** The `createApp` mount line for a routed polymorphic read. */
 export function baseRoutesMount(base: EnrichedAggregateIR): string {
-  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${ref(tsNamed(routesModule(base.name), `${N.stem(base.name)}Routes`))}());`;
+  return `  app.route("${API_BASE_PATH}/${routeSegmentFor(base.name)}", ${ref(tsNamed(baseRoutesModule(base.name), `${N.stem(base.name)}Routes`))}());`;
 }

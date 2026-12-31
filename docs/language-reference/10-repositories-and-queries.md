@@ -542,7 +542,7 @@ policy { read Order requires currentUser.role == agent }
 ```
 
 ```ts
-// node — http/order.routes.ts, GET /orders
+// node — <api>/routes.ts, GET /orders
 if (!(currentUser.role === "agent")) throw new ForbiddenError("Forbidden: list orders");
 ```
 

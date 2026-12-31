@@ -795,11 +795,11 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(repo).toMatch(/Number\(customerRow\.creditLimit!\)/);
   });
 
-  it("mounts the concrete routers, and the abstract base only as a read-only polymorphic read", async () => {
+  it("serves the concretes from the api's router, and the abstract base as a read-only one", async () => {
     const files = await generateSystemFiles(TPH);
     const paths = [...files.keys()];
-    expect(paths).toContain("api/parties-api/customer.routes.ts");
-    expect(paths).toContain("api/parties-api/supplier.routes.ts");
+    expect(paths).toContain("api/parties-api/customer.schemas.ts");
+    expect(paths).toContain("api/parties-api/supplier.schemas.ts");
     // The abstract base is never instantiated, so its router is read-only: the
     // paged list and (TPH) the by-id read, no write route.
     const baseRoutes = files.get("api/parties-api/party.routes.ts") ?? "";
@@ -807,7 +807,7 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(baseRoutes).toMatch(/method: "get",\s+path: "\/\{id\}",/);
     expect(baseRoutes).not.toMatch(/method: "(post|put|patch|delete)"/);
     const idx = files.get("api/host/app.ts") ?? "";
-    expect(idx).toMatch(/app\.route\("\/api\/customers"/);
+    expect(idx).not.toMatch(/app\.route\("\/api\/customers"/);
     expect(idx).toMatch(/app\.route\("\/api\/parties"/);
   });
 

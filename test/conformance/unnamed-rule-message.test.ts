@@ -75,7 +75,7 @@ function all(fs: Map<string, string>, ext: string): string {
 
 /** Every validation message node's Customer route module attaches. */
 async function nodeMessages(): Promise<Set<string>> {
-  const src = find(await generateSystemFiles(fixture("node")), "/customer.routes.ts");
+  const src = find(await generateSystemFiles(fixture("node")), "/customer.schemas.ts");
   const out = new Set<string>();
   for (const m of src.matchAll(/message: ("(?:[^"\\]|\\.)*")/g)) out.add(JSON.parse(m[1]!));
   return out;

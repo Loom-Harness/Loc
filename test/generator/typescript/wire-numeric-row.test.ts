@@ -99,7 +99,7 @@ describe("node per-row wire encoder — RS-12 (money) / RS-24 (decimal)", () => 
     if (!exports.toWire) throw new Error("transpiled toWire did not export");
     toWire = exports.toWire;
 
-    const routes = get("/invoice.routes.ts");
+    const routes = get("/invoice.schemas.ts");
     const start = routes.indexOf("export const InvoiceResponse = z.object({");
     responseSchema = routes.slice(start, routes.indexOf(`}).openapi("`, start));
   });

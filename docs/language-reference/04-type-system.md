@@ -198,7 +198,7 @@ aggregate Video has crud { title: string  views: long }
 ```ts
 // media/schema.ts
 views: bigint("views", { mode: "bigint" }).notNull(),
-// media-api/video.routes.ts — digits in, a bigint in the handler
+// media-api/video.schemas.ts — digits in, a bigint in the handler
 views: longSchema,
 // GET /api/videos/{id}
 { "id": "…", "title": "Intro", "views": "9007199254740993" }
@@ -301,7 +301,7 @@ The contrast that matters is the **wire** type. On the response DTO `total` is a
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts — money field is z.string(), not z.number()
+// <api>/order.schemas.ts — money field is z.string(), not z.number()
 export const OrderResponse = z.object({
   rate: z.number(),     // decimal → number
   total: z.string(),    // money   → string
@@ -377,7 +377,7 @@ aggregate Rate is optimisticallyConcurrent, has crud {
 fx: numeric("fx", { precision: 28, scale: 10 }).notNull(),
 share: numeric("share", { precision: 5, scale: 2 }).notNull(),
 
-// node — <context>-api/rate.routes.ts, the create body
+// node — <context>-api/rate.schemas.ts, the create body
 fx: exactDecimal(28, 10),
 share: exactNumber(5, 2),
 
@@ -473,7 +473,7 @@ criterion PatientsBornBefore(cutoff: date) of Patient = this.birthDate < cutoff
 ```ts
 // <context>/schema.ts — `mode: "string"`: the default Date mode would build a JS Date at LOCAL midnight
 birthDate: date("birth_date", { mode: "string" }).notNull(),
-// <api>/patient.routes.ts — the request schema refuses a non-date as a 422
+// <api>/patient.schemas.ts — the request schema refuses a non-date as a 422
 birthDate: z.string().date(),
 // <context>/patient.ts
 get birthYear(): number { return Number((this._birthDate).slice(0, 4)); }
@@ -582,7 +582,7 @@ aggregate Order is optimisticallyConcurrent {
 ```ts
 // <context>/schema.ts
 attachment: jsonb("attachment").notNull(),
-// <api>/order.routes.ts — the FileRef wire record, expanded inline
+// <api>/order.schemas.ts — the FileRef wire record, expanded inline
 attachment: z.object({ url: z.string(), key: z.string(), contentType: z.string(), size: z.number().int(), name: z.string().optional() }),
 ```
 == dotnet
@@ -975,7 +975,7 @@ No backend serializes its framework-native paging type — each maps to the one 
 ::: tabs backend
 == node
 ```ts
-// <api>/order.routes.ts
+// <api>/order.schemas.ts
 export const OrderPaged = z.object({
   items: z.array(OrderResponse), page: z.number().int(), pageSize: z.number().int(),
   total: z.number().int(), totalPages: z.number().int(),

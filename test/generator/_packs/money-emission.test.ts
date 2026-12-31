@@ -149,7 +149,7 @@ describe("money emission — Hono lib/schemas.ts helper", () => {
 
   it("a money-bearing route file imports `moneySchema` from `../lib/schemas`", async () => {
     const files = await generateHonoFiles();
-    const route = nodeFile(files, "http/invoice.routes.ts");
+    const route = nodeFile(files, "http/invoice.schemas.ts");
     expect(route).toBeDefined();
     expect(route!).toContain(`import { moneySchema } from "../platform/lib/schemas";`);
     // The route file no longer imports `Decimal` directly — the

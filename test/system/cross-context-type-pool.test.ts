@@ -108,7 +108,7 @@ describe("a value object / enum from a sibling context resolves for every emitte
 
   it("the route file declares the cross-context enum schema it references", async () => {
     const files = await generateSystemFiles(SRC);
-    const away = bySuffix(files, "/away.routes.ts");
+    const away = bySuffix(files, "/away.schemas.ts");
     // Vacuity guard: the reference is what makes the declaration mandatory.
     expect(away, "the route should reference the enum schema").toContain("g: GradeSchema");
     expect(

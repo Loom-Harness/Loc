@@ -115,7 +115,7 @@ const EXPECTED: Record<
     needles: ['.Kernel.AggregateNotFoundException($"Order {id} not found")'],
   },
   // The by-id READ path — the one that bypassed.  Scoped to `Service.java` for
-  // the same reason node is scoped to `.routes.ts`: a `.java`-wide search is
+  // the same reason node is scoped to `.schemas.ts`: a `.java`-wide search is
   // satisfied by `OrderRepositoryImpl`'s byte-identical line, so it would pass
   // with the read path fully reverted.  (That weak form is exactly what shipped
   // and let the java leg fail in CI — this file's first java pin asserted only

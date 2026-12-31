@@ -43,7 +43,7 @@ describe("server-sourced create defaults: no defaults endpoint, no fetch", () =>
   for (const [field, extra] of DEFAULTS) {
     it(`react/shadcn, \`${field}\``, async () => {
       const files = await generateSystemFiles(withPlurals(SYS(field, extra)));
-      const routes = findBySuffix(files, "order.routes.ts");
+      const routes = findBySuffix(files, "/routes.ts");
       const api = findBySuffix(files, "api/order.ts");
       const newPage = findBySuffix(files, "orders/new.tsx");
       expect(routes).not.toMatch(/\/prepare/);

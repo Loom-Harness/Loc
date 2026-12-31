@@ -103,16 +103,17 @@ system BindNe {
  *  explicitly assumed it would never name. */
 const MONEY_DEFAULT = `
 system BindMoney {
-  context C has handlers {
+  subdomain D { context C has handlers {
     aggregate Item is optimisticallyConcurrent, has crud {
       label:  string
       weight: money = money("0.00")
       derived display: string = label
     }
-  }
+  } }
+  api A has routes(of: D)
   storage primary { type: postgres }
   resource st { for: C, kind: state, use: primary }
-  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: none
+  deployable api { platform: node contexts: [C] resources: [st] port: 3000   serves: A
 }
 }
 `;
@@ -255,7 +256,7 @@ const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; f
     label: "a `money` field with a literal default (F-030 — `Decimal`)",
     source: MONEY_DEFAULT,
     spells: /new Decimal\(/,
-    file: /\/[^/]+\.routes\.ts$/,
+    file: /\/[^/]+\.schemas\.ts$/,
   },
   {
     label: "a projection `where … != …` over `shape: embedded` (F-009's third emitter)",
@@ -267,7 +268,7 @@ const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; f
     label: "`money` inside a value object of a returned payload",
     source: PAYLOAD_MONEY,
     spells: /amount: moneySchema/,
-    file: /\/x\.routes\.ts$/,
+    file: /\/x\.schemas\.ts$/,
   },
   {
     label: "`money` inside an optional value object a projection folds",
@@ -279,7 +280,7 @@ const FIXTURES: ReadonlyArray<{ label: string; source: string; spells: RegExp; f
     label: "an enum only an event-sourced `create` takes",
     source: EVENT_SOURCED_CREATE_ENUM,
     spells: /kind: KindSchema/,
-    file: /\/account\.routes\.ts$/,
+    file: /\/account\.schemas\.ts$/,
   },
   {
     label: "both, plus a paged find",

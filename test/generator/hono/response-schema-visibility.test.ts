@@ -24,7 +24,7 @@ const SRC = `system S {
 
 async function routesFile(): Promise<string> {
   const files = await generateSystemFiles(SRC);
-  return files.get("api/a/squad.routes.ts") ?? "";
+  return files.get("api/a/squad.schemas.ts") ?? "";
 }
 
 describe("Hono response schema visibility (forApiRead parity with the serializer)", () => {

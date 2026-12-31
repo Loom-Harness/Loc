@@ -105,7 +105,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
     expect(emitsRestCreate(counter)).toBe(false);
 
     const files = await generateSystemFiles(BARE_FIXTURE);
-    const routes = findFile(files, /counter\.routes\.ts$/i)!;
+    const routes = findFile(files, /counter\.schemas\.ts$/i)!;
     // No create request schema and no create-route factory call (the only
     // POST that remains is the `bump` operation endpoint, not a create).
     expect(routes).not.toMatch(/CreateCounterRequest/);
@@ -121,7 +121,7 @@ describe("defaulted aggregate — parameterized create (invariant gate)", () => 
       dotnet: "dotnetApi",
       elixir: "phoenixApi",
     });
-    const routes = findFile(files, /counter\.routes\.ts$/i)!;
+    const routes = findFile(files, /counter\.schemas\.ts$/i)!;
     // Non-empty request schema carrying count + label (not the old `z.object({})`).
     expect(routes).toMatch(
       /CreateCounterRequest = z\.object\(\{[\s\S]*?count:[\s\S]*?label:[\s\S]*?\}\)\.openapi/,
@@ -224,7 +224,7 @@ describe("bool create default reaches the wire (B14)", () => {
       node: "honoApi",
       dotnet: "dotnetApi",
     });
-    const routes = findFile(files, /toggle\.routes\.ts$/i)!;
+    const routes = findFile(files, /toggle\.schemas\.ts$/i)!;
     // UNCOERCED `z.boolean()`: `z.coerce.boolean()` is `Boolean(input)`, so it
     // accepts an omitted key as `false` — an implicit wire default that made the
     // update slot violate RS-26 and dropped the field from the served spec's

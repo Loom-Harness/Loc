@@ -90,7 +90,7 @@ describe("hono — two-tier error→status contract (validation-error-extension.
   it("every status passed to problem() is a member of its declared union", async () => {
     const files = await generateSystemFiles(SYSTEM);
     for (const [path, text] of files) {
-      if (!path.endsWith(".routes.ts") && !path.endsWith(".ts")) continue;
+      if (!path.endsWith(".schemas.ts") && !path.endsWith(".ts")) continue;
       const decl = text.match(/const problem = \(status: ([^,]+),/);
       if (!decl) continue;
       const declared = new Set(

@@ -6,7 +6,7 @@ import { tsNamed } from "../../../../generator/_imports/ts.js";
 import { renderHonoLogCall } from "../../../../generator/_obs/render-hono.js";
 import { requestComponentNamer } from "../../../../generator/_openapi/request-component-names.js";
 import { camelId, DOMAIN_NAMES, opHandler } from "../../../../generator/_symbols/plan.js";
-import { routesModule } from "../../../../generator/typescript/layout.js";
+import { schemasModule } from "../../../../generator/typescript/layout.js";
 import { T } from "../../../../generator/typescript/ts-symbols.js";
 import { commandHandlerKey } from "../../../../ir/plan/effect-key.js";
 import { type HatchHost, handlerHatch } from "../../../../ir/plan/handler-hatch.js";
@@ -72,7 +72,7 @@ export interface RouteRequest {
   readonly formBody: ReturnType<typeof routeFormBody>;
   readonly materialised: readonly Materialised[];
   /** The derived router's request component the body names, as a reference to
-   *  the routes file that declares it. */
+   *  the schemas file that declares it. */
   readonly component: string | undefined;
   readonly patchedTypes: ReturnType<typeof handlerPatchedTypes>;
   /** A parameterless command answering the derived create's media-type contract. */
@@ -136,7 +136,7 @@ export function bindRouteRequest(at: {
         ? { kind: "create", aggregate: slot.aggregate.name }
         : { kind: "operation", aggregate: slot.aggregate.name, operation: slot.operation!.name },
     );
-    component = ref(tsNamed(routesModule(slot.aggregate.name), namedBody));
+    component = ref(tsNamed(schemasModule(slot.aggregate.name), namedBody));
   }
   const patchedTypes = handlerPatchedTypes(ctx, h);
   for (const p of h.params) {

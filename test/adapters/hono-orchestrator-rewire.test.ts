@@ -45,7 +45,7 @@ describe("F6d — hono orchestrator rewire (system mode)", () => {
       expect((agg as { name: string }).name).toBe("Order");
       // Dispatched output lands in the api unit (here the implicit one: the
       // deployable serves no declared api).
-      const routesPath = [...files.keys()].find((k) => k.endsWith("/api/order.routes.ts"));
+      const routesPath = [...files.keys()].find((k) => k.endsWith("/api/order.schemas.ts"));
       expect(routesPath).toBeDefined();
     } finally {
       spy.mockRestore();
@@ -58,7 +58,7 @@ describe("F6d — hono orchestrator rewire (system mode)", () => {
       await generateSystemFiles(SYSTEM_SRC);
       expect(layoutSpy.mock.calls.length).toBeGreaterThan(0);
       const httpRoutesCalls = layoutSpy.mock.calls.filter(
-        (c) => (c[0] as { category?: string }).category === "http-routes",
+        (c) => (c[0] as { category?: string }).category === "aggregate-schemas",
       );
       expect(httpRoutesCalls.length).toBeGreaterThan(0);
     } finally {
