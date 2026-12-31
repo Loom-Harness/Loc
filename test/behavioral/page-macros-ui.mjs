@@ -56,9 +56,16 @@ export async function pageMacrosProbe(browser, origin) {
   await at("board-totals").getByText("Total estimate").waitFor({ timeout: 10_000 });
   const figures = (await at("board-totals").innerText()).split(/\s*\n\s*/).filter(Boolean);
   expect("the figures of the board", figures, ["Tasks", "1", "Total estimate", "5"]);
+  const widest = (await at("board-widest").innerText()).split(/\s*\n\s*/).filter(Boolean);
+  expect("a figure no row gives", widest, ["Hours", "—"]);
   expect("the columns of the board", await heads(page.locator("table")), ["Task", "Estimate"]);
   await page.getByRole("link", { name: "roof" }).click();
   await at("glance").getByText("tiles").waitFor({ timeout: 10_000 });
+  await at("glance-plan").getByText("Total hours").waitFor({ timeout: 10_000 });
+  const plan = (await at("glance-plan").innerText()).split(/\s*\n\s*/).filter(Boolean);
+  const day = plan.splice(5, 1)[0] ?? "";
+  expect("the figures of the plan", plan, ["Total hours", "8", "Open", "Yes", "Day", "Shut", "—"]);
+  if (!day || /T\d\d:/.test(day)) why.push(`the day of the plan is not formatted: ${day}`);
   expect("the title on the glance", await at("tasks-detail-title").innerText(), "roof");
   expect("the display on the glance", await at("tasks-detail-display").count(), 0);
 

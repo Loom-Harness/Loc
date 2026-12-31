@@ -28,6 +28,7 @@ import type {
   EntityPart,
   Expression,
   Operation,
+  PrimitiveConversion,
   Projection,
   Property,
   TypeAtom,
@@ -40,8 +41,10 @@ import {
   isDestroy,
   isEntityPart,
   isEnumDecl,
+  isNameRef,
   isOperation,
   isPayloadDecl,
+  isPostfixChain,
   isValueObject,
   isWorkflow,
 } from "../../../language/generated/ast.js";
@@ -649,9 +652,9 @@ function kpiRow(k: KpiRow): Expression {
 }
 
 /** What `stats(of: …, from: …)` writes: a `Stat` per single value of the projection's
- *  row, "—" in each where the row may be `absent` and is.  The row count is headed by
- *  the plural of the aggregate it counts.  A money value goes through `Money`: it is a
- *  decimal.js `Decimal` on the client, and no React child. */
+ *  row, "—" where the value or the whole row may be `absent` and is.  The row count is
+ *  headed by the plural of the aggregate it counts.  A value shows as it does in a
+ *  column; a number or a text is the tile's own text. */
 export function statEntries(
   of: Projection,
   /** The aggregate whose rows it counts, by name. */
@@ -663,26 +666,79 @@ export function statEntries(
     const kind = columnKindForType(p.type);
     if (!kind) return [];
     const name = String(p.name);
-    const read = memberAccess(record(), name);
-    const money = kind.tag === "money" || kind.tag === "moneyValue";
-    const shown = money ? callExpr("Money", [{ value: read }]) : read;
+    const read = (): Expression => memberAccess(record(), name);
+    // The server answers a masked value as an absent one.
+    const optional = !!p.type.optional || p.maskUnless !== undefined;
+    const value = figure(read, kind, optional, absent ? record : undefined);
     return {
       field: name,
       value: callExpr("Stat", [
         {
-          value: name === ROW_COUNT && counted ? otherNameOf(counted) : stringLit(kpiLabel(name)),
+          value:
+            name === ROW_COUNT && counted
+              ? otherNameOf(counted)
+              : stringLit(kpiLabel(name, isTotal(of, name))),
         },
-        { value: present(record, absent, shown) },
+        { value },
       ]),
     };
   });
 }
 
-/** Human label for a summed KPI tile: a `<field>Sum` reads "Total <field>" (the
- *  `rowCount` tile is the aggregate's `plural(…)` name instead). */
-function kpiLabel(field: string): string {
-  const base = field.endsWith("Sum") ? field.slice(0, -3) : field;
-  const label = humanize(base).toLowerCase();
+/** The value of a tile, "—" where it, or the `record` it is read from, may be absent and
+ *  is.  A number, a text and Yes / No are the tile's own text, in its own size; the rest
+ *  are the elements a column shows. */
+function figure(
+  read: () => Expression,
+  kind: ColumnKind,
+  optional: boolean,
+  record: (() => Expression) | undefined,
+): Expression {
+  const there = (of: () => Expression, shown: Expression, dash: Expression): Expression =>
+    ternaryExpr(binaryExpr(of(), "!=", nullLit()), shown, dash);
+  if (kind.tag === "numeric" || kind.tag === "text" || kind.tag === "bool") {
+    const dash = () => stringLit("—");
+    const text =
+      kind.tag === "bool"
+        ? ternaryExpr(read(), stringLit("Yes"), stringLit("No"))
+        : kind.tag === "numeric" && (optional || record)
+          ? textOf(read())
+          : read();
+    const shown = optional ? there(read, text, dash()) : text;
+    return record ? there(record, shown, dash()) : shown;
+  }
+  // `Money` and `FileLink` show "—" themselves.
+  const dashes = kind.tag === "money" || kind.tag === "moneyValue" || kind.tag === "file";
+  return present(
+    record ?? read,
+    !!record,
+    present(read, optional && !dashes, typedCell(read, kind)),
+  );
+}
+
+/** `string(value)`. */
+const textOf = (value: Expression): Expression => {
+  const node = { $type: "PrimitiveConversion", target: "string", value } as PrimitiveConversion;
+  _setContainer(value, node, "value");
+  return node;
+};
+
+/** Whether the projection adds the figure `name` up: it selects a `sum` or a `count`, or
+ *  is named after the sum it folds. */
+function isTotal(of: Projection, name: string): boolean {
+  const selected = of.selects.find((s) => s.field === name)?.expr;
+  const head = selected && isPostfixChain(selected) ? selected.head : undefined;
+  return head && isNameRef(head)
+    ? head.name === "sum" || head.name === "count"
+    : /.Sum$/.test(name);
+}
+
+/** The heading of a figure: a `total` reads "Total <field>", without the `Sum` of its
+ *  name, any other its own name (the `rowCount` tile is the aggregate's `plural(…)`
+ *  name instead). */
+function kpiLabel(field: string, total: boolean): string {
+  if (!total) return upperFirst(humanize(field).toLowerCase());
+  const label = humanize(field.replace(/(?<=.)Sum$/, "")).toLowerCase();
   // A field already named `total` would read "Total total".
   return label.startsWith("total") ? upperFirst(label) : `Total ${label}`;
 }

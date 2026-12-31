@@ -17,12 +17,25 @@ system PageMacros {
         contains lead: Phase?
         entity Phase { name: string  hours: int  open: bool = true  tags: string[] }
         operation plan(name: string, hours: int) {
+          emit Planned { task: id, hours: hours, open: true, day: now() }
           steps += Phase { name: name, hours: hours, tags: ["a", "b"] }
           lead := Phase { name: name, hours: hours, tags: ["a", "b"] }
         }
         operation finish() when not done { done := true }
         internal operation sweep() { done := true }
       }
+      published event Planned { task: Task id, hours: int, open: bool, day: datetime }
+      channel Plans { carries: Planned  delivery: broadcast  retention: ephemeral }
+      // The figures of one task, and one that no row gives.
+      projection Plan key: task {
+        task: Task id
+        hoursSum: int
+        open: bool
+        day: datetime?
+        shut: bool?
+        on(e: Planned) { hoursSum := hoursSum + e.hours  open := e.open  day := e.day }
+      }
+      projection Widest { hours: int?  from Task as k where k.estimate > 1000 select hours = max(k.estimate) }
     }
   }
   // An aggregate named like the part of `Task`.
@@ -38,6 +51,10 @@ system PageMacros {
         QueryView {
           of: CoreApi.getTaskTotals(),
           data: sums => Group { stats(of: TaskTotals, from: sums), testid: "board-totals" }
+        },
+        QueryView {
+          of: CoreApi.getWidest(),
+          data: widest => Group { stats(of: Widest, from: widest), testid: "board-widest" }
         },
         QueryView {
           of: CoreApi.listTasks(),
@@ -57,6 +74,11 @@ system PageMacros {
         of: CoreApi.getTaskById(id: key),
         single: true,
         data: one => Stack {
+          QueryView {
+            of: CoreApi.getPlan(key: key),
+            single: true,
+            data: p => Group { stats(of: Plan, from: p, except: [task]), testid: "glance-plan" }
+          },
           fields(of: Task, from: one, except: [display]),
           Card { Stack { fields(of: Task.Phase, from: one.lead) } },
           actions(of: Task, via: [CoreApi], id: key, from: one, except: [plan, update]),

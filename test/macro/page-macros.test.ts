@@ -781,6 +781,49 @@ describe("`stats`", () => {
     );
   });
 
+  it("shows each figure as `columns` does, and a dash for an absent or masked one", async () => {
+    const source = totals(board("stats(of: Spent, from: sums)"))
+      .replace(
+        "aggregate Task",
+        `enum Stage { Early, Late }
+      event Moved { task: Task id, hours: int, open: bool, at: datetime, stage: Stage }
+      projection Spent key: task {
+        task: Task id
+        hoursSum: int
+        mean: decimal?
+        pay: int mask unless currentUser.desk == "north"
+        open: bool
+        shut: bool?
+        at: datetime = now()
+        stage: Stage?
+        paid: money?
+        on(e: Moved) { hoursSum := hoursSum + e.hours  open := e.open  at := e.at  stage := e.stage }
+      }
+      aggregate Task`,
+      )
+      .replace("page Figures {", "page Figures(id: Task id) {")
+      .replace('route: "/figures"', 'route: "/figures/:id"')
+      .replace(
+        "CoreApi.getTaskTotals(), data: sums",
+        "CoreApi.getSpent(key: id), single: true, data: sums",
+      );
+    expect(await errorsOf(source)).toEqual([]);
+    const text = (await unfold(source, "stats", "Figures")).replace(/\s+/g, " ");
+    for (const stat of [
+      'Stat { "Task", IdLink { sums.task, of: Task } }',
+      'Stat { "Total hours", sums.hoursSum }',
+      'Stat { "Mean", sums.mean != null ? string(sums.mean) : "—" }',
+      'Stat { "Pay", sums.pay != null ? string(sums.pay) : "—" }',
+      'Stat { "Open", sums.open ? "Yes" : "No" }',
+      'Stat { "Shut", sums.shut != null ? sums.shut ? "Yes" : "No" : "—" }',
+      'Stat { "At", DateDisplay { sums.at } }',
+      'Stat { "Stage", sums.stage != null ? EnumBadge { sums.stage } : Text { "—" } }',
+      'Stat { "Paid", Money { sums.paid } }',
+    ])
+      expect(text).toContain(stat);
+    expect(await web(text)).toEqual(await web(source));
+  }, 60_000);
+
   it.each<[string, string, string]>([
     ["an unknown projection", "stats(of: TaskSums, from: sums)", "loom.page-macro-of-unknown"],
     ["an aggregate", "stats(of: Task, from: sums)", "loom.page-macro-of-unknown"],

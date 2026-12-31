@@ -289,7 +289,7 @@ Card {
 
 - Every field a Detail page shows belongs to exactly one of `fields` and `cards`. An entity part has no `cards`: its columns and lines show all of it.
 - A field the api never sends (`secret`, `internal`) is not shown, and one that becomes so later leaves the page by itself. `except:` never needs it, and naming it there is an error: hiding a field asks you to delete it from the `except:` that names it.
-- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
+- `of:` names an aggregate, or else an entity part; `columns` takes a workflow that keeps instances too (`columns(of: Checkout, except: [order])`). An instance has no `id`, so its table names the row's key: `key: row => row.order`. Where two contexts declare the name it is `Sales.Order`; a part takes its aggregate's name in front (`Order.Line`).
 - `from:` takes any expression that reads the record. Where it may be absent (`data.lead` of `contains lead: Step?`), each line then says "—".
 - `columns` leaves nothing out by itself. What `has pages(…)` does not show in a list it names there: what the label column shows already, the bookkeeping of `timestamped` / `attributed`, and every column past the sixth. A field you delete is an error in the `except:` that names it.
 
@@ -346,7 +346,9 @@ Stat { "Total cost", Money { t.costSum } }
 ```
 
 - `of:` names a projection (`Sales.OrderTotals` where two contexts have the name), and `from:` reads its row.
-- A figure is a single value of the row. Lists and value objects other than `Money` have none, and neither has a field the api never sends.
+- A figure is a single value of the row and shows as it does in `columns`: a date, a badge, Yes or No, a link. A value that may be absent or is masked shows "—" then.
+- A figure that the projection selects as a `sum` or a `count`, or that is named `…Sum`, is headed "Total cost", any other by its own name, and `rowCount` by the plural of the aggregate it counts.
+- Lists and value objects other than `Money` have none, and neither has a field the api never sends.
 - `except:` leaves figures out by name; naming one it does not show is an error.
 
 ## `menu` — inside a frame's `Nav`
