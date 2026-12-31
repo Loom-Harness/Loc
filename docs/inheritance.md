@@ -191,10 +191,11 @@ those reads in the global order before it pages.
 an inheritance mapping, so the `kind` scope and every capability / tenancy / deny
 predicate must be applied by every read *and* write statement. Both adapters render
 the read-scope fact once per aggregate into a generated helper and every statement
-calls it: drizzle's `<ctx>/read-scopes.ts` exports `<agg>Scope({ ignoring?, write? })`
+calls it: drizzle's `<ctx>/read-scopes.ts` exports `<agg>Scope({ ignoring?, write?, by })`
 (`forkliftScope()` for a read, `forkliftScope({ ignoring: ["softDeletable"] })` for an
 `ignoring` read, `forkliftScope({ write: true })` for the `kind` scope alone on a
-save / delete); Dapper emits an `internal static class <Agg>Scope` beside each
+save / delete; a scope that compares with the user requires `by`, the caller of the
+repository's `work`); Dapper emits an `internal static class <Agg>Scope` beside each
 repository (`"… WHERE id = @id AND " + ForkliftScope.Where`, a `Where…Ignoring_<cap>`
 constant per `ignoring` clause, `Runtime(FilterBypass)` for a retrieval whose clause
 arrives at runtime). Only a capability-contributed restriction is droppable by
@@ -264,8 +265,8 @@ em.findOne(CarRow, { plate: p }, { filters: { "softDeletable": false } })   // i
   lacks, so the guarded condition joins the filter only for a query of the root
   or of that concrete (the `entity` argument of the `cond`).
 - **Fail closed.** A principal predicate is a function `cond`: it reads the
-  request principal through the ambient accessor when the query *runs*, so a query
-  with no principal throws instead of reading unscoped.
+  caller the query's manager was given (`managerFor(em, work.caller)`), so a query
+  that names no caller throws instead of reading unscoped.
 - **Writes.** Filters also apply to `nativeUpdate` / `nativeDelete` and to the
   versioned save's existence probe. Those statements are scoped by id (and
   version) alone — the caller already loaded the row through the read scope — so

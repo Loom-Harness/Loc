@@ -1,0 +1,7 @@
+{
+  "title": "A filter whose `exists` looks at a tenant's rows depends on the caller, on an aggregate every tenant shares",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ]
+}

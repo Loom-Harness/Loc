@@ -432,8 +432,8 @@ Read surfaces (responses, views, detail/list pages) keep the field —
   `db/audit-stamp.ts`, which holds one `stampInsert<Agg>` / `stampUpdate<Agg>`
   pair per stamping aggregate; the repository `save()` wraps its insert row
   and update set in its own aggregate's pair.  A `now()` value renders to
-  `new Date()`; a bare `currentUser` value resolves to the ambient
-  `ctx.actorId`; a value reading the aggregate renders against the domain
+  `new Date()`; a bare `currentUser` value resolves to `by.actorId`,
+  the caller of the `work` that saves; a value reading the aggregate renders against the domain
   instance the save site passes (`aggregate.slaHours()`).
   The save copies the columns it stamped back onto the instance, so a handler
   or audit snapshot reading it sees what the row holds.  A principal-valued

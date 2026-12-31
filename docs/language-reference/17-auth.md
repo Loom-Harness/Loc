@@ -577,15 +577,15 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 == node
 ```ts
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
-export function ticketScope(use: ScopeUse = {}): SQL | undefined {
+export function ticketScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, whose(use).operatingTenant),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
-export function secretScope(use: ScopeUse = {}): SQL | undefined {
+export function secretScope(use: ReadBy): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, userOf(caller).tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, whose(use).operatingTenant),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -1061,7 +1061,7 @@ criterion TicketsMine of Ticket = assignee == currentUser.id
 ```ts
 // <context>/ticket.repository.ts — currentUser is a method param, parametrised into the bind
 async mine(currentUser: User): Promise<Ticket[]> {
-  const ticketRows = await this.db.select().from(schema.tickets)
+  const ticketRows = await conn.select().from(schema.tickets)
     .where(eq(schema.tickets.assignee, currentUser.id));
   // …
 }
