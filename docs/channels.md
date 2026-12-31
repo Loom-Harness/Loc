@@ -794,7 +794,7 @@ Without one a notice reaches only the browsers connected to the replica that did
 
 ## Browser listeners across replicas
 
-A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.  On node, an event that nothing but the browser stream hears is stored nowhere, a `retention: log` channel's included: its frame goes out after the commit, once.
+A ui listener (`on Orders.OrderPlaced(e) { … }`) reads the deployable's browser stream (`GET /api/realtime/events`).  Several replicas of one deployable share that stream through a channel, never through anything else: an event reaches the browsers of every replica when a `delivery: broadcast` channel carries it, a `channelSource` binds that channel to a broker storage, and the deployable lists the source in `channels:`.  On node, an event that nothing but the browser stream hears is stored nowhere, a `retention: log` channel's included: its frame goes out after the commit, once.  A number its declared type cannot hold is refused with the call, as in a stored event.
 
 ```
 channel Live { carries: OrderAccepted  delivery: broadcast  retention: ephemeral }

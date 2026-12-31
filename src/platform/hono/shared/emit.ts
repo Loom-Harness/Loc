@@ -1929,6 +1929,7 @@ export function generateTypeScriptForContexts(
       NODE_FILES.outbox,
       renderOutbox({
         durable: chPlan.outboxEvents,
+        raised: chPlan.hostedDurable,
         carriesOrigin: authRequired,
         delivery,
         contexts: [merged],
