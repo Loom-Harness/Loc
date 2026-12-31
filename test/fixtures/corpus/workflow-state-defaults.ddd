@@ -9,9 +9,10 @@ system Tracking {
       event Started { item: Item id, size: int }
       event Moved { item: Item id }
 
-      aggregate Item is optimisticallyConcurrent has crud {
+      aggregate Item is optimisticallyConcurrent {
         code: string
         token edition: int = 7
+        create(code: string) { }
       }
 
       workflow Row {
@@ -77,6 +78,8 @@ system Tracking {
     let big = DeskApi.getRowInstance(id: b.id)
     expect(big.left).toBe(4)
     expect(big.seen).toBe(10)
+    expect(DeskApi.listItems().items.length).toBe(2)
+    expect(DeskApi.listRowInstances().items.count()).toBe(2)
   }
 
   test e2e "a stream folds onto its declared defaults" against d {
@@ -93,6 +96,7 @@ system Tracking {
     let two = DeskApi.getLogInstance(id: b.id)
     expect(two.size).toBe(3)
     expect(two.left).toBe(4)
+    expect(DeskApi.listLogInstances().items.count()).toBe(2)
   }
 }
 
