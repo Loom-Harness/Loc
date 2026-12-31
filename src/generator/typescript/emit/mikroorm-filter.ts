@@ -242,6 +242,24 @@ const RAW_COMPARE_OP: Record<string, string> = {
 const collated = (e: Extract<ExprIR, { kind: "binary" }>, sql: string): string =>
   orderingCollatesByCodePoint(e) ? `${sql} collate "C"` : sql;
 
+/** `<side> ± make_interval(<unit> => <amount>)`.
+ *
+ *  A BOUND datetime (`?`) carries no type, and Postgres resolves
+ *  `unknown + interval` to `interval` — so the comparison becomes
+ *  `timestamptz < interval` and the query fails at run time.  Cast exactly the
+ *  bare bind: a column is already typed by the table, and a nested fragment must
+ *  not be cast or the suffix binds to `make_interval(...)` rather than to the
+ *  sum.  Same rule as the drizzle twin. */
+function intervalSql(
+  interval: NonNullable<ReturnType<typeof temporalInterval>>,
+  side: string,
+  amount: string,
+): string {
+  const typedSide = side === "?" ? "?::timestamptz" : side;
+  const arg = MAKE_INTERVAL_ARG[interval.duration.unit];
+  return `(${typedSide} ${interval.op} make_interval(${arg} => ${amount}))`;
+}
+
 /** Render EITHER side of a comparison to raw SQL: a column (or an intrinsic
  *  over one) inlines, a temporal interval recurses, and anything else binds as
  *  a `?`.  Null for a shape with no raw spelling at all. */
@@ -259,15 +277,7 @@ function mikroOperandSql(
     if (side === null) return null;
     const amount = mikroOperandSql(interval.duration.amount, params, acc, root);
     if (amount === null) return null;
-    const arg = MAKE_INTERVAL_ARG[interval.duration.unit];
-    // A BOUND datetime (`?`) carries no type, and Postgres resolves
-    // `unknown + interval` to `interval` — so the comparison becomes
-    // `timestamptz < interval` and the query fails at run time.  Cast exactly
-    // the bare bind: a column is already typed by the table, and a nested
-    // fragment must not be cast or the suffix binds to `make_interval(...)`
-    // rather than to the sum.  Same rule as the drizzle twin.
-    const typedSide = side === "?" ? "?::timestamptz" : side;
-    return `(${typedSide} ${interval.op} make_interval(${arg} => ${amount}))`;
+    return intervalSql(interval, side, amount);
   }
   // A bound value.  `filterValue` THROWS on a shape it cannot bind (`now()`,
   // say), and here that is not fatal — it just means this comparison has no
@@ -877,6 +887,12 @@ function rawColumnSql(e: ExprIR, sc: ExistsSqlScope): string | null {
 function rawOperandSql(e: ExprIR, sc: ExistsSqlScope, comparedWith?: ExprIR): string | null {
   const col = rawColumnSql(e, sc);
   if (col !== null) return col;
+  const interval = temporalInterval(e);
+  if (interval) {
+    const side = rawOperandSql(interval.operand, sc);
+    const amount = side === null ? null : rawOperandSql(interval.duration.amount, sc);
+    return side === null || amount === null ? null : intervalSql(interval, side, amount);
+  }
   const cast = comparedWith && wideningCast(comparedWith, e);
   try {
     const value = filterValue(e, sc.acc);
