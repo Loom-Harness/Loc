@@ -1247,7 +1247,7 @@ language Domain { term Order { plural: Orders } }
       const mw = files.get("platform/auth/middleware.ts")!;
       // The principal's id is also stamped as the carrier's `actorId` — the
       // who-computed slice audit / provenance read.  Id key is `id` here.
-      expect(mw).toContain("if (ctx) ctx.actorId = String(user.id);");
+      expect(mw).toContain("if (frame) frame.actorId = String(user.id);");
       expect(mw).toMatch(/c\.set\("currentUser", user\)/);
     });
 
