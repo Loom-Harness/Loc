@@ -306,7 +306,7 @@ Repo.query!("INSERT INTO \"catalog\".\"gadgets\" (\"id\", \"widget_id\", \"label
 
 ### What a seed row may not be
 
-Each of these is one AST-tier rule every backend inherits, raised before any emitter runs.
+Each of these is one rule every backend inherits, raised before any emitter runs.
 
 | Crossing | Code | Why, and what to write instead |
 |---|---|---|
@@ -314,6 +314,7 @@ Each of these is one AST-tier rule every backend inherits, raised before any emi
 | `raw` row on a `shape: document` aggregate | `loom.seed-raw-document-shape` | The table is `(id, data, version)` — there are no per-field columns for the INSERT to target, so first boot answers `42703`, and on elixir the supervision-tree seeder takes the application down with it. Use the **domain** path, which writes a document aggregate correctly everywhere. |
 | `raw` row on an aggregate `persistedAs: eventLog` | `loom.seed-raw-eventsourced` | Its truth is the append-only `<context>_events` stream (stream_type, stream_id, version, type, data, occurred_at), which has no per-field columns either. Use the **domain** path — see below. |
 | Domain-path row on an aggregate `persistedAs: eventLog` with **no** `create` action | `loom.seed-eventsourced-no-create` | Zero `create` actions is a legitimate event-sourced shape (constructed only out-of-band), but then there is no creation event for a seed row to append. Add a canonical `create(...)`, or drop the row. |
+| Domain-path row on an aggregate that declares no `create` and has an invariant over more than the create input (`invariant n >= 0` with `protected n: int = 0`) | `loom.seed-not-constructible` | Such an aggregate gets no derived `create`, so the row has nothing to run. Declare a `create(...)`, or use a `raw` row. |
 | A field the aggregate does not declare (`Thing { nme: "a" }`) | `loom.seed-unknown-field` | Every seeder reads a row by the aggregate's own field names, so any other name is dropped. A row may name a field, a containment, an event-sourced `create`'s parameter, and on the `raw` path `id`. |
 | Domain-path row that sets a `protected`, `stamped`, `internal` or `token` field | `loom.seed-server-field` | The row is built as `create` builds it, and no `create` takes a field the server owns. Remove the field, or use a `raw` row, which writes every column itself. |
 | Domain-path row whose `create` gate can never admit the system principal (`requires currentUser.role == admin`) | `loom.seed-gate-unsatisfiable` | A seed has no request user, so the app would refuse its own row at first boot. Admit it in the gate (`requires currentUser.isSystem \|\| …`), or write the row with `seed … raw`. |
