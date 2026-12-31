@@ -92,6 +92,10 @@ export const messages = {
     `Seed row on event-sourced aggregate '${p.name}': it declares no \`create\` action, ` +
     "so there is no creation event for a seed row to append — it is constructed only " +
     "out-of-band. Add a canonical `create(...)` to seed it, or drop the row.",
+  "loom.seed-not-constructible": (p: { aggregate: unknown; invariants: unknown }) =>
+    `Seed row on '${p.aggregate}': the aggregate declares no \`create\`, and none is derived, because ` +
+    `an invariant reads more than a create is given: ${p.invariants}. ` +
+    "Declare a `create(...)`, or write the row with `seed <dataset> raw { … }`.",
   "loom.seed-abstract-aggregate": (p: { name: unknown }) =>
     `Seed row on abstract aggregate '${p.name}': an inheritance base has no create ` +
     "factory and no repository, so every backend drops the row — and elixir still commits " +

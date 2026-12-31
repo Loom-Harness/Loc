@@ -20,6 +20,7 @@
 // `expect(...)`, so the `await` stays a statement-level concern and the assertion
 // expressions render synchronously.
 
+import { serviceOpReadRepos } from "../../../ir/plan/service-read-repos.js";
 import { integrationIsolation } from "../../../ir/plan/test-isolation.js";
 import { type TestPrincipalShape, testPrincipal } from "../../../ir/plan/test-principal.js";
 import { pagedReturn } from "../../../ir/stdlib/generics.js";
@@ -238,13 +239,42 @@ function storedOperation(call: OperationAct, acting: Acting, answer?: string): s
   ];
 }
 
-/** `e` with every act in it done and stored ahead of it, in order: each is awaited on
- *  lines of its own (`before`) and stands in `e` as the local that holds what it
- *  answered. */
-function actsAhead(e: ExprIR, acting: Acting): { before: string[]; expr: ExprIR } {
+/** The awaited call of a domain-service operation that reads: it takes the repositories
+ *  it reads ahead of its own arguments.  Undefined for anything else. */
+function serviceRead(
+  e: ExprIR,
+  { ctx }: Acting,
+): { act: string; answers: TypeIR | undefined } | undefined {
+  if (e.kind !== "call" || e.callKind !== "domain-service" || !e.serviceRef) return undefined;
+  const { service, op } = e.serviceRef;
+  const ports = serviceOpReadRepos(ctx, service, op);
+  if (ports.length === 0) return undefined;
+  return {
+    act: renderModuleExpr(e, {
+      ...testBodyCtx(ctx),
+      readRepoArgs: () => ports.map((p) => repoHandle(p.aggregate)),
+    }),
+    answers: ctx.domainServices
+      .find((s) => s.name === service)
+      ?.operations.find((o) => o.name === op)?.returnType,
+  };
+}
+
+/** `e` with every act and every service read in it done ahead of it, in order: each is
+ *  awaited on lines of its own (`before`), an act is stored, and each stands in `e` as the
+ *  local that holds what it answered.  With `within`, `e` itself stays: only what its
+ *  receiver and arguments hold goes ahead. */
+function actsAhead(e: ExprIR, acting: Acting, within = false): { before: string[]; expr: ExprIR } {
   const before: string[] = [];
   const visit = (x: ExprIR): ExprIR => {
     const inner = mapExprChildren(x, visit);
+    const read = serviceRead(inner, acting);
+    if (read) {
+      const name = acting.free();
+      before.push(`const ${name} = ${read.act};`);
+      const { answers: type } = read;
+      return { kind: "ref", name, refKind: "let", ...(type ? { type } : {}) } as ExprIR;
+    }
     const create = createAct(inner, acting);
     const call = create ? undefined : operationAct(inner, acting);
     if (!create && !call) return inner;
@@ -259,7 +289,7 @@ function actsAhead(e: ExprIR, acting: Acting): { before: string[]; expr: ExprIR 
       : call?.answers;
     return { kind: "ref", name, refKind: "let", ...(type ? { type } : {}) } as ExprIR;
   };
-  return { expr: visit(e), before };
+  return { expr: within ? mapExprChildren(e, visit) : visit(e), before };
 }
 
 const repoHandle = (aggName: string): string => `repos.${lowerFirst(aggName)}`;
@@ -374,8 +404,10 @@ function seatedLine(
 
 /** The body of the call a rejection expects to be refused: its acts, then what is left. */
 function rejectedActs(call: ExprIR, acting: Acting): string {
-  const only = createAct(call, acting) ?? operationAct(call, acting);
-  if (only) return `${only.act};`;
+  const { before: inside, expr: direct } = actsAhead(call, acting, true);
+  const only =
+    createAct(direct, acting) ?? operationAct(direct, acting) ?? serviceRead(direct, acting);
+  if (only) return [...inside, `${only.act};`].join(" ");
   const { before, expr } = actsAhead(call, acting);
   return [...before, `${renderTestExpr(expr, acting.ctx)};`].join(" ");
 }
@@ -551,7 +583,7 @@ export function renderContextIntegrationTest(
   const usedAggs = ctx.aggregates.filter(
     (a) =>
       ctx.repositories.some((r) => r.aggregateName === a.name) &&
-      bodyStr.includes(`${repoHandle(a.name)}.`),
+      new RegExp(`\\b${repoHandle(a.name)}\\b`).test(bodyStr),
   );
   // A context that runs workflows wires the SYNCHRONOUS in-process dispatcher
   // so a `save`'s emitted event fires its reactors inline (a placed order
