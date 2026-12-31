@@ -8,12 +8,14 @@
 // permissions alone, and a service principal carries no more than these.
 //
 // Judged where the default fills in: the record a reactor sends, a `create` that the
-// record's handler runs, and a row that an observer of what the handler writes appends.
+// record's handler runs, a contained part that an operation or a `create` it runs builds,
+// and a row that an observer of what the handler writes appends.
 // A `seed` row is created before any request, so there a default may not read the user at
 // all.
 
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { createInputFields } from "../../enrich/wire-projection.js";
+import { statementsRunBy } from "../../plan/called-operations.js";
 import { createBodyEffect } from "../../plan/create-body.js";
 import { observerAppends } from "../../plan/observers.js";
 import { principalCopy } from "../../plan/principal-copy.js";
@@ -25,6 +27,7 @@ import {
   exprUsesCurrentUser,
   type FieldIR,
   type ObserveEventIR,
+  type StmtIR,
   type SystemIR,
   type WorkflowStmtIR,
 } from "../../types/loom-ir.js";
@@ -32,7 +35,7 @@ import { type Body, eachContextBody, entryName } from "../../util/bodies.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { absentClaimOf, type ValueReader } from "../../util/row-scope.js";
 import { stampedFields } from "../../util/stamped-fields.js";
-import { walkWorkflowStmtChildren } from "../../util/walk.js";
+import { walkStmtExprsDeep, walkWorkflowStmtChildren } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 import type { ReactorReach } from "./reactor-principal-checks.js";
 
@@ -57,6 +60,20 @@ const OBSERVED: Partial<Record<WorkflowStmtIR["kind"], ObserveEventIR>> = {
   "op-call": "update",
   "repo-delete": "delete",
 };
+
+/** The aggregate code `s` runs, with that of every operation it calls. */
+function runBy(
+  agg: AggregateIR,
+  s: WorkflowStmtIR,
+): { name: string; body: readonly StmtIR[] } | undefined {
+  if (s.kind === "op-call") {
+    const op = agg.operations.find((o) => o.name === s.op);
+    return op && { name: `'${agg.name}.${op.name}'`, body: statementsRunBy(agg, op) };
+  }
+  const create = s.kind === "factory-let" ? canonicalCreate(agg) : null;
+  if (!create) return undefined;
+  return { name: `the create of '${agg.name}'`, body: statementsRunBy(agg, create) };
+}
 
 export function validateDefaultsWithoutUser(
   ctx: BoundedContextIR,
@@ -112,6 +129,20 @@ export function validateDefaultsWithoutUser(
         for (const f of defaultedFields(agg, s.fields))
           report(`${agg.name}.${f.name}`, f.default, `\`${agg.name}.create(…)\``, by, at);
       }
+      const run = agg && runBy(agg, s);
+      for (const st of run?.body ?? [])
+        walkStmtExprsDeep(st, (e) => {
+          if (e.kind !== "new") return;
+          for (const f of e.fields)
+            if (f.defaulted)
+              report(
+                `${e.partName}.${f.name}`,
+                f.value,
+                `\`${e.partName} { … }\` in ${run?.name}`,
+                by,
+                at,
+              );
+        });
       const observed = OBSERVED[s.kind];
       if (agg && observed) {
         for (const { append } of observerAppends(agg, observed)) {

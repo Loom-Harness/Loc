@@ -7,7 +7,7 @@
 // that segment to the family it belongs with.
 
 import { OIDC_ENV_DEFAULTS } from "../../util/auth-providers.js";
-import { type MessageEntry, misfitBranch } from "./_shared.js";
+import { type MessageEntry, maskNamesSystem, misfitBranch } from "./_shared.js";
 
 /** A `read` / `write X requires …` gate rule, for its messages. */
 type GateRule = { name: unknown; verb: unknown; aggregate: unknown };
@@ -270,20 +270,21 @@ export const messages = {
     `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}': the message is published there in the clear, and a deployable that reads the channel applies its own rules to it. Delivery inside one deployable is not affected. Take the event off that channel, or accept it by writing the value as \`${p.field}: exposed(…)\` in every \`emit ${p.event}\`.`,
   "loom.field-mask-event-broker#not-emitted": (p: BrokerMask) =>
     `event '${p.event}' declares the ${p.hidden} field '${p.field}' and is carried by channel '${p.channel}', bound to the broker '${p.storage}', where it is published in the clear. No \`emit\` raises the event, so nothing can accept that. Raise it with an \`emit\` that writes \`${p.field}: exposed(…)\`, or take the ${p.hidden} off the event field.`,
-  "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown }) =>
+  "loom.field-mask-unique-oracle": (p: { name: unknown; field: unknown; system?: boolean }) =>
     `aggregate '${p.name}' declares a \`unique\` key on the \`mask unless\` field '${p.field}', ` +
     `so its create answers 409 when a guessed value already exists — an existence oracle on a ` +
     `value the caller cannot read. Gate the create with a \`requires\` that includes the mask ` +
-    `predicate, or drop the field from the key.`,
+    `predicate, or drop the field from the key.${maskNamesSystem(p.system)}`,
   "loom.field-mask-unique-oracle#written": (p: {
     name: unknown;
     field: unknown;
     writer: unknown;
+    system?: boolean;
   }) =>
     `'${p.writer}' writes a member of a \`unique\` key of '${p.name}' that has the \`mask unless\` field ` +
     `'${p.field}' in it, so it answers 409 when another row holds the same values, which tells a value ` +
     `the caller cannot read. Gate it with a \`requires\` that includes the mask predicate, or drop the ` +
-    `field from the key.`,
+    `field from the key.${maskNamesSystem(p.system)}`,
   "loom.user-duplicate-field": (p: { name: unknown; fName: unknown }) =>
     `system '${p.name}': user block declares field '${p.fName}' more than once.`,
   "loom.user-reserved-field": (p: { name: unknown; fName: unknown }) =>

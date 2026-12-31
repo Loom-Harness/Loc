@@ -43,9 +43,7 @@ const ADDED = [
   /^error loom\.migration-step-ambiguous: /,
 ];
 /** The differences an open issue has, by model and variant. */
-const KNOWN = {
-  "expression-showcase.ddd unhosted first": "#9106",
-};
+const KNOWN = {};
 const DIRS = ["test/fixtures/corpus", "examples", "web/src/examples", "journey"];
 
 if (isMainThread) {
