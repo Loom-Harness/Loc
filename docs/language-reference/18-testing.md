@@ -250,13 +250,12 @@ system P {
 Each backend binds the principal through the seam its own auth middleware binds a request's, so tenant stamps, scope filters and gates see it exactly as they would over HTTP. The principal is spelled whole, every claim at its value:
 
 ```ts
-// node — test/c.integration.test.ts: runAsUser opens an ambient request frame, built from the
-// claims the way auth/middleware.ts builds a request's
+// node — test/c.integration.test.ts: the test runs on a `work` of its own (test/work.ts), for
+// the user its claims name, built the way auth/middleware.ts builds a request's
 it("beta cannot read acme's note", () =>
-  runAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {
-    const n = Note.create({ text: "acme only" });
-    await repos.note.save(n);
-    await actAsUser({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000b1"), roles: ["roles"] });
+  isolated({ id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), roles: ["agent"] }, async () => {
+    const n = await repos.note.insert(await newNote(work, { text: "acme only" }));
+    actOn(actingAs(work, { id: "00000000-0000-0000-0000-000000000001", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000b1"), roles: ["roles"] }));
     const r = (await repos.note.findById(n.id))!;
     expect(r).toBeNull();
   }));
@@ -309,6 +308,8 @@ assert is_nil(r)
 ```
 
 A claim names a field of the system's `user { … }` block (`loom.test-principal-unknown-claim`; no block at all is `loom.test-principal-no-user`) and takes fixed data of its type — a string literal for a `string`, `guid` or `<Agg> id` claim (a UUID for the last two), `true` or `false` for a `bool` one in a `test e2e` (`as { email: "hana@x.test", emailVerified: true }`), a list of string literals for a `string[]` one (`loom.test-principal-claim-type`; anything but a literal is `loom.test-principal-value`, a claim set twice `loom.test-principal-duplicate-claim`). The context rung takes a principal in the head and as a body line, an aggregate unit test in the head ([Gates and the actor](#gates-and-the-actor)); anywhere else the clause is `loom.test-principal-placement`. Without `auth: required` nothing reads a principal and none is bound.
+
+On node, a reaction the test starts runs its `with` blocks as the app does. A tenant it enters needs its `Org` row, which the test creates. In a tenancy with a `membership using` entry the test principal is no member of any tenant, so a reaction that works `with currentUser = cause` in the principal's own tenant is refused, as it is for a member who was removed. Cover such a reaction with a `test e2e`: a `role` in its `as` clause [seats a member](#against-a-backend--vitest--fetch).
 
 ## `test e2e "…" against <Deployable>` — a live end-to-end test
 

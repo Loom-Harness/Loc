@@ -78,7 +78,7 @@ const READERS: Readonly<Record<string, ReaderRole>> = {
   "src/ir/plan/mask-filters.ts": "flow",
   "src/ir/util/mask-of.ts": "carries",
   "src/ir/plan/mask-points.ts": "flow",
-  "src/ir/plan/mask-scope.ts": "flow",
+  "src/ir/enrich/mask-scope.ts": "flow",
   "src/ir/plan/mask-stores.ts": "flow",
   "src/ir/plan/mask-unique.ts": "declaration",
   "src/ir/plan/promises.ts": "declaration",

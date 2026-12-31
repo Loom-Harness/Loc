@@ -13,15 +13,12 @@ handle belong to **store modules**: `*.store.ts` and `*.repository.ts`.
   whose rows it may touch: `PrincipalScope` (a signed-in caller), `TenantScope`
   (one tenant, for code that runs as nobody) or `SystemScope` (platform rows).
   The last two carry a reason string, so every access without a caller can be
-  searched for. Aggregate repositories and the files store read the signed-in
-  caller from the request context (`requireCurrentUser()`).
+  searched for. A store opened on a `work` takes the caller the `work` carries.
 - The generator refuses an import of a table, or of `sqlOf`, from any other
   module. The rules are one table,
   `src/generator/typescript/restricted-imports.ts`. Besides the stores, tables
   are named by the schema and row-scope modules, by the wiring that opens the
-  connection and seeds it, by the generated project's tests, and by the modules
-  in `UNCONVERTED` (`store-imports.ts`), which query beside the stores. That
-  list only shrinks.
+  connection and seeds it, and by the generated project's tests.
 
 ```ddd
 event PlanViewed is tenantOwned { plan: Plan id }

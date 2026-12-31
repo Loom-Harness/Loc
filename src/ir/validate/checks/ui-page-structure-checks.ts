@@ -48,7 +48,12 @@ import {
   walkStmtExprsDeep,
 } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
-import { namedArg, VIEW_EFFECT_BUILTINS, walkerRenderedExprs } from "./ui-checks-shared.js";
+import {
+  isUnresolvedCall,
+  namedArg,
+  VIEW_EFFECT_BUILTINS,
+  walkerRenderedExprs,
+} from "./ui-checks-shared.js";
 
 // -------------------------------------------------------------------------
 // `loom.instance-effect-needs-route-id` (M-T6.17) — a page action whose body
@@ -352,8 +357,7 @@ export function checkOpFormRouteId(page: PageIR, diags: LoomDiagnostic[]): void 
   }
 }
 
-/** Reject a page or component that reads the route's `id`, itself or through a
- *  `DestroyForm`, and has none: a component has no route, and a page binds only
+/** Reject a page or component that reads the route's `id` and has none: a component has no route, and a page binds only
  *  the placeholders its route names.  A parameter named `id` supplies it. */
 export function checkRouteIdRead(
   host: PageIR | ComponentIR,
@@ -363,40 +367,28 @@ export function checkRouteIdRead(
   const page = "route" in host ? host : undefined;
   if (page && (page.route ?? "/").split("/").includes(":id")) return;
   if (host.params.some((p) => p.name === "id")) return;
-  const flagged = new Set<string>();
-  const flag = (what: string, aggregate?: string): void => {
-    if (flagged.has(what)) return;
-    flagged.add(what);
-    const agg = aggregate || "<Aggregate>";
-    diags.push({
-      severity: "error",
-      code: "loom.op-form-needs-route-id",
-      message: page
-        ? diagMessage("loom.op-form-needs-route-id#page", {
-            name: page.name,
-            route: page.route ?? "/",
-            what,
-            agg,
-          })
-        : diagMessage("loom.op-form-needs-route-id#component", { name: host.name, what, agg }),
-      source: where,
-      origin: host.origin,
-    });
-  };
+  let reads = false;
   const visit = (e: ExprIR): void => {
-    if (e.kind === "id") flag("id");
+    if (e.kind === "id") reads = true;
     if (e.kind === "action-ref") for (const a of e.callArgs ?? []) walkExprDeep(a, visit);
-    if (e.kind !== "call" || e.callKind !== "free" || e.name !== "DestroyForm") return;
-    const operand = e.args.find((_, i) => !e.argNames?.[i]);
-    if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
-    if (!operand.pageApiOp.bare) return;
-    const { apiName, aggregate } = operand.pageApiOp;
-    flag(`DestroyForm { ${apiName}.${operand.name} }`, aggregate);
   };
   allHostBodies(host, (b) => {
     if (b.form === "expr") walkExprDeep(b.expr, visit);
     else if (b.form === "stmts")
       for (const s of b.stmts) walkStmtDeep(s, (x) => walkStmtExprsDeep(x, visit));
+  });
+  if (!reads) return;
+  diags.push({
+    severity: "error",
+    code: "loom.op-form-needs-route-id",
+    message: page
+      ? diagMessage("loom.op-form-needs-route-id#page", {
+          name: page.name,
+          route: page.route ?? "/",
+        })
+      : diagMessage("loom.op-form-needs-route-id#component", { name: host.name }),
+    source: where,
+    origin: host.origin,
   });
 }
 
@@ -469,8 +461,8 @@ export function checkDestroyFormOf(
       const names = e.argNames ?? [];
       let of: ExprIR | undefined;
       for (let i = 0; i < e.args.length; i++) if (names[i] === "of") of = e.args[i];
-      // `DestroyForm { SalesApi.destroyOrdr }` is `loom.api-call-unknown-operation`'s.
-      if (of === undefined && e.args[0]?.kind === "member") return;
+      // `DestroyForm { SalesApi.destroyOrdr(id: id) }` is `loom.api-call-unknown-operation`'s.
+      if (of === undefined && (e.args[0]?.kind === "member" || isUnresolvedCall(e.args[0]))) return;
       if (of === undefined || of.kind !== "ref") {
         const shape = destroyFormOfShape(of);
         push(`shape:${shape}`, {
@@ -1170,7 +1162,7 @@ function formSpelling(
   if (e.name === "DestroyForm" && agg && names.aggNames.has(agg)) {
     return {
       spelling: `DestroyForm { of: ${agg} }`,
-      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))} }`,
+      form: `DestroyForm { SalesApi.${camelId(opDestroy(agg))}(id: id) }`,
     };
   }
   if (e.name === "OperationForm") {

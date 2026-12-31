@@ -37,9 +37,9 @@ import {
   entrySurface,
 } from "../../src/ir/plan/entry-surface.js";
 import { rungsOrdered } from "../../src/ir/plan/gate-ladder.js";
-import { letterEvents } from "../../src/ir/plan/letter-events.js";
 import type { RowScopeTarget, RowScopeVia } from "../../src/ir/plan/route-scope.js";
 import type { BoundedContextIR, EnrichedLoomModel } from "../../src/ir/types/loom-ir.js";
+import { letterEvents } from "../../src/ir/util/letter-events.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { dddSourceOf, REPO_ROOT, trackedDddFiles } from "../_helpers/ddd-corpus.js";
 import { buildLoomModel } from "../_helpers/ir.js";

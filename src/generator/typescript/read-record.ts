@@ -33,7 +33,6 @@ import {
   recordedStream,
   type StateShape,
 } from "../../ir/plan/disclosures.js";
-import { letterEvents } from "../../ir/plan/letter-events.js";
 import { eventPayloadMasks } from "../../ir/plan/mask-points.js";
 import {
   hasReadObservers,
@@ -52,6 +51,7 @@ import type {
 } from "../../ir/types/loom-ir.js";
 import { exprUsesCurrentUser, stmtUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { eventKey } from "../../ir/util/event-key.js";
+import { letterEvents } from "../../ir/util/letter-events.js";
 import {
   responseMaskPlan,
   responseWireFor,

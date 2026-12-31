@@ -35,6 +35,7 @@ import type {
 } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { eachContextBody } from "../util/bodies.js";
+import { letterEvents } from "../util/letter-events.js";
 import { fieldMask } from "../util/mask-of.js";
 import {
   walkExprDeep,
@@ -43,7 +44,6 @@ import {
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
-import { letterEvents } from "./letter-events.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
 
 /** One read whose answer tells what it compared a `secret` with. */

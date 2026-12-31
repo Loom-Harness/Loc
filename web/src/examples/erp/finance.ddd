@@ -17,13 +17,18 @@ subdomain Finance {
     // `money` primitive — a precise decimal with closed arithmetic
     // (money ± money, money × decimal), distinct from the Money VO.
     // `json` primitive — an opaque blob Loom never looks inside.
-    aggregate Invoice is optimisticallyConcurrent, has crud {
+    // An invoice has a lifecycle, so it writes its own create and operations
+    // instead of `has crud`.
+    aggregate Invoice is optimisticallyConcurrent {
       number: string
       customerRef: string check customerIsRequired: customerRef.trim().length > 0
       subtotal: money
       taxRate: decimal = 0 check taxRateMustBeBetweenZeroAndOne: taxRate >= 0 and taxRate <= 1
-      status: InvoiceStatus = Draft
+      protected status: InvoiceStatus = Draft
       metadata: json
+
+      // A clerk types the subtotal and the credit: `Billing` has no order to read them from.
+      create(number: string, customerRef: string, subtotal: money, taxRate: decimal, metadata: json) { }
 
       derived tax:   money = subtotal * taxRate
       derived total: money = subtotal + tax
@@ -40,6 +45,7 @@ subdomain Finance {
         precondition onlyIssuedInvoicesCanBePaid: status == Issued
         status := Paid
       }
+      operation cancel() when status == Issued { status := Void }
       operation applyCredit(amount: money) {
         precondition creditCanOnlyBeAppliedToDraftInvoices: status == Draft
         precondition creditMustBePositive: amount > 0

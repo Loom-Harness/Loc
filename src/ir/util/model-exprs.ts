@@ -312,6 +312,8 @@ export const SITES = {
    *  - `WorkflowIR.statements` is the body of the workflow's primary `create`,
    *    the same array, which the walk reaches on that create. */
   aliased: new Set<string>([
+    "AggregateIR.outer",
+    "EntityPartIR.outer",
     "BoundedContextIR.foreignTypes",
     "CallTarget.on",
     "ForeignTypesIR.events",

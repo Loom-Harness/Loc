@@ -14,7 +14,6 @@
 import { type ReadOrderTerm, readOrderFor } from "../../ir/enrich/read-scope.js";
 import { streamTenancyFor } from "../../ir/enrich/stream-tenancy.js";
 import { clientSortTieBreak, orderingCollatesByCodePoint } from "../../ir/plan/index.js";
-import { letterRows } from "../../ir/plan/letter-events.js";
 import { isMoneyType } from "../../ir/plan/money-ops.js";
 import {
   hasIgnoring,
@@ -39,6 +38,7 @@ import type {
 import { exprUsesCurrentUser } from "../../ir/types/loom-ir.js";
 import { nullComparison, orientComparison } from "../../ir/util/comparison-operands.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
+import { letterRows } from "../../ir/util/letter-events.js";
 import { listMembership } from "../../ir/util/list-membership.js";
 import { isParamTerm } from "../../ir/util/param-term.js";
 import { principalMembership, principalTerm } from "../../ir/util/principal-term.js";

@@ -1766,6 +1766,10 @@ export const CLASSIFICATIONS: Record<string, ThrowClassification> = {
     invariant:
       "A record field's value-object type resolves at link time, so it is in the ctx's value-object scope; no .ddd input reaches the throw.",
   },
+  "src/generator/typescript/render-expr.ts#existsRead": {
+    invariant:
+      "Every body that may hold an `exists` is rendered with the `work` it runs on: gates (src/generator/typescript/gates-builder.ts), workflow statements (src/platform/hono/shared/workflow/statements.ts) and projection gates (projection-query-routes-builder.ts).",
+  },
   "src/generator/typescript/render-expr.ts#renderCall": {
     invariant:
       "a call lowers to a `repoRead` only in a `reading` domain service, a workflow or a handler, and each of those renderers passes `queryMethod`",

@@ -24,7 +24,7 @@ language Domain { term Tag { plural: Tags } term Item { plural: Items } term not
 `;
 const NEW = `page NewItem { route: "/items/new" body: CreateForm { Api.createItem } }`;
 const LIST = `page ItemList { route: "/items" body: Heading { "Items" } }`;
-const DETAIL = `page ItemDetail(id: Item id) { route: "/items/:id" body: DestroyForm { Api.destroyItem } }`;
+const DETAIL = `page ItemDetail(id: Item id) { route: "/items/:id" body: DestroyForm { Api.destroyItem(id: id) } }`;
 const NOTE = `page Note { route: "/note" body: WorkflowForm { Api.startNote } }`;
 
 const appOf = async (pages: string) => {

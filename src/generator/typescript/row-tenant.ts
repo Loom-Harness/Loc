@@ -7,10 +7,7 @@ import type { AggregateIR } from "../../ir/types/loom-ir.js";
 import { tenantFieldName } from "../../ir/util/tenant-field.js";
 import { eventsCarryRowTenant } from "../../ir/util/tenant-stance.js";
 import { RUNTIME_ROW_TENANT } from "../../util/tenant-names.js";
-import { ref } from "../_imports/symbol.js";
-import { tsNamed } from "../_imports/ts.js";
 import { tsBackingSlot } from "../_symbols/plan.js";
-import { authModule } from "./layout.js";
 import { T } from "./ts-symbols.js";
 
 /** The save's partner check (`aggregateCrossOrgEmits`), inside the save's
@@ -18,8 +15,7 @@ import { T } from "./ts-symbols.js";
  *  only while that tenant holds a partner row naming the sending tenant, else the
  *  save rolls back with 403. */
 export function crossOrgSaveCheck(indent: string): string {
-  const allowed = ref(tsNamed(authModule("middleware"), "crossOrgRaiseAllowed"));
-  return `${indent}for (const event of pendingEvents) if (!(await ${allowed}(event, work))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant\`);`;
+  return `${indent}for (const event of pendingEvents) if (!(await ${T.maySend}(work, event as { type: string }))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant\`);`;
 }
 
 /** The tenant of `row` its events are raised in, as an expression, or undefined when
