@@ -117,15 +117,15 @@ system FulfillmentSystem {
       // Declarative seed data — lowered through Order.create, so
       // invariants hold.  Two named datasets (default + demo).
       seed default {
-        Order { reference: "ORD-1001", status: Pending, priority: High,
+        Order { reference: "ORD-1001", priority: High,
                 total: { amount: 49.90, currency: "USD" },
                 placedAt: "2026-01-02T09:00:00Z" }
-        Order { reference: "ORD-1002", status: Picking, priority: Normal,
+        Order { reference: "ORD-1002", priority: Normal,
                 total: { amount: 12.00, currency: "USD" },
                 placedAt: "2026-01-02T10:30:00Z" }
       }
       seed demo {
-        Order { reference: "ORD-2001", status: Pending, priority: Low,
+        Order { reference: "ORD-2001", priority: Low,
                 total: { amount: 8.50, currency: "USD" },
                 placedAt: "2026-01-03T08:15:00Z" }
       }
