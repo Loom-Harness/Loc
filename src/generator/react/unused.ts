@@ -8,7 +8,7 @@ import { EXTERN_FUNCTION_DIR } from "../_frontend/extern-shim.js";
 // helpers under `src/lib` serve every kind of form, while a page uses a few of
 // them.  Which ones is known only when every page is there, so the project is
 // written in full and this last step leaves out the declarations and the files
-// nothing reaches from the entry.
+// nothing reaches from the files `index.html` loads.
 //
 // Taken whole: the pages, components, stores and theme, which the model declares; the
 // browser tests under `e2e/`, whose page objects name request types; the
@@ -46,6 +46,8 @@ interface Module {
   readonly bindings: ReadonlyMap<string, { readonly from: string; readonly name: string }>;
   /** Every module it imports or passes on. */
   readonly imports: readonly string[];
+  /** The ones it takes with every name: `import * as`, `export *`, `import(…)`. */
+  readonly whole: readonly string[];
 }
 
 /** The top-level statements of `text`: each starts at the left margin and takes
@@ -104,6 +106,8 @@ function fileOf(
 }
 
 const SPECIFIER = /\b(?:from|import)\s*\(?\s*"([^"]+)"/g;
+const WHOLE = /(?:\*\s*(?:as\s+[\w$]+\s+)?from|\bimport\s*\((?:\s*\/\*.*?\*\/)?)\s*"([^"]+)"/g;
+const PAGE_FILE = /["']\/(src\/[^"']+)["']/g;
 
 function moduleOf(files: ReadonlyMap<string, string>, path: string): Module {
   const text = files.get(path)!;
@@ -123,8 +127,9 @@ function moduleOf(files: ReadonlyMap<string, string>, path: string): Module {
       if (given) bindings.set(local!, { from, name: given });
     }
   }
-  const imports = [...text.matchAll(SPECIFIER)].flatMap(([, s]) => fileOf(files, path, s!) ?? []);
-  return { statements, bindings, imports };
+  const named = (specifiers: RegExp): string[] =>
+    [...text.matchAll(specifiers)].flatMap(([, s]) => fileOf(files, path, s!) ?? []);
+  return { statements, bindings, imports: named(SPECIFIER), whole: named(WHOLE) };
 }
 
 /** `path` and the name a module declares, or the module alone. */
@@ -166,6 +171,8 @@ export function dropUnused(
   const reached = new Set(
     code.filter((p) => kept.has(p) || !(isPruned(p) || ON_DEMAND.test(p))).map((p) => at(p)),
   );
+  for (const [, path] of (files.get("index.html") ?? "").matchAll(PAGE_FILE))
+    if (modules.has(path!)) reached.add(at(path!));
 
   const reachNamed = (path: string, name: string): void => {
     const m = modules.get(path)!;
@@ -182,6 +189,12 @@ export function dropUnused(
     if (name === "")
       for (const from of m.imports)
         if (modules.has(from) && !(pruned.has(path) && named.has(from))) reached.add(at(from));
+    if (name === "")
+      for (const from of m.whole) {
+        const all = modules.get(from);
+        for (const s of all?.statements ?? []) if (s.name) reached.add(at(from, s.name));
+        for (const passed of all?.bindings.keys() ?? []) reachNamed(from, passed);
+      }
     if (!pruned.has(path)) {
       for (const b of m.bindings.values()) if (modules.has(b.from)) reachNamed(b.from, b.name);
       continue;

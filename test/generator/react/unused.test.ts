@@ -8,6 +8,7 @@ import { REACT_KEPT, unusedEmission, unusedIn } from "../../_helpers/unused-emis
 
 const APP = {
   "package.json": '{ "dependencies": { "class-variance-authority": "0.7.1" } }',
+  "index.html": '<script type="module" src="/src/main.tsx"></script>\n',
   "src/main.tsx": 'import "./lib/long";\nimport App from "./App";\nrender(<App />);\n',
   "src/App.tsx":
     'const Home = lazy(() => import("./pages/home"));\n\nexport default function App() {\n  return <Home />;\n}\n',
@@ -86,6 +87,31 @@ export function useOrderList() {
       'import { SHIPPED } from "./i18n.params";\n\nexport { SHIPPED };\n',
     );
     expect(out.get("src/i18n.params.ts")).toBe("export const SHIPPED = 2;\n");
+  });
+
+  it("keeps a file only index.html loads", () => {
+    const page = {
+      "index.html": '<script type="module" src="/src/lib/highlight.ts"></script>\n',
+      "src/lib/highlight.ts": 'import { run } from "./run";\nrun();\n',
+      "src/lib/run.ts": "export const run = String;\n",
+    };
+    const out = pruned(page);
+    for (const [path, text] of Object.entries(page)) expect(out.get(path)).toBe(text);
+  });
+
+  it.each([
+    'import * as kit from "../lib/kit";',
+    'export * from "../lib/kit";',
+    'export * as kit from "../lib/kit";',
+    'const kit = import("../lib/kit");',
+    'type Kit = typeof import("../lib/kit");',
+  ])("keeps a module taken whole, and what it passes on: %s", (line) => {
+    const kit = {
+      "src/lib/kit.ts": 'export { b } from "./b";\nexport const a = 1;\n',
+      "src/lib/b.ts": "export const b = 1;\n",
+    };
+    const out = pruned({ ...kit, "src/pages/other.tsx": `${line}\n` });
+    for (const [path, text] of Object.entries(kit)) expect(out.get(path)).toBe(text);
   });
 
   it("keeps a type only a page object of the browser tests names", () => {

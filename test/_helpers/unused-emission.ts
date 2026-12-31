@@ -241,7 +241,8 @@ export function unusedEmission(files: ReadonlyMap<string, string>): UnusedEmissi
       const found = unusedIn(
         sources,
         (f) =>
-          f === "src/main.tsx" ||
+          // The page loads the entry, and the code highlighter beside it.
+          project.get("index.html")?.includes(`"/${f}"`) === true ||
           f.endsWith(".d.ts") ||
           f.startsWith("e2e/") ||
           kept.some((k) => k.test(f)) ||
