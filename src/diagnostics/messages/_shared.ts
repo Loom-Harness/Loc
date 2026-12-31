@@ -78,3 +78,15 @@ export const maskNamesSystem = (system: boolean | undefined): string =>
       "`mask unless … or currentUser.isSystem`, and write that whole condition in the `requires` " +
       "(`requires currentUser.isSystem and (…)` still admits the system alone)."
     : "";
+
+/** What a branch on a mask must ask besides, where a caller can lack a claim the mask reads. */
+export const unaskedOf = (claims: readonly string[] | undefined): string =>
+  (Array.isArray(claims) ? (claims as readonly string[]) : [])
+    .map((claim) =>
+      claim === "role"
+        ? "  A role outside `roles { }` passes no mask, but a branch or a `precondition` means what it says: name the " +
+          "roles it admits, `(currentUser.role == … or currentUser.role == …) and …`."
+        : `  A caller without \`currentUser.${claim}\` passes no mask that compares it, but a branch or a ` +
+          `\`precondition\` means what it says: write \`currentUser.${claim} != null and …\` there.`,
+    )
+    .join("");

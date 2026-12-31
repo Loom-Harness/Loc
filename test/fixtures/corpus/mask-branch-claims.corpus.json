@@ -1,0 +1,107 @@
+{
+  "title": "a branch holds a field's mask only when it rules out a missing claim, and `can` answers what the operation's gate does",
+  "doc": "auth",
+  "backends": [
+    "node"
+  ],
+  "note": "The frozen backends read an absent claim as a value unequal to every other (#8557).",
+  "authzGate": {
+    "//": "A read mask redacts inside a 200; the fixture's own `test e2e` reads the record as each caller.",
+    "getById GET /api/cards/{id}": "maskIsNotAStatus",
+    "find GET /api/cards": "maskIsNotAStatus",
+    "gateProbe GET /api/cards/{id}/can_close": "probeAnswersFalse"
+  },
+  "behavioural": {
+    "xfail": {
+      "dotnet": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers what the gate does": "expected true to be false",
+          "authz ladder: the gate of `close` —": "expected 403, got 204",
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      },
+      "dapper": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers what the gate does": "expected true to be false",
+          "authz ladder: the gate of `close` —": "expected 403, got 204",
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      },
+      "java": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers what the gate does": "expected true to be false",
+          "authz ladder: the gate of `close` —": "expected 403, got 204",
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      },
+      "python": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers what the gate does": "expected true to be false",
+          "authz ladder: the gate of `close` —": "expected 403, got 204",
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      },
+      "elixir": {
+        "issue": "#8557",
+        "expect": "fail",
+        "tests": {
+          "a permission query answers what the gate does": "expected true to be false",
+          "authz ladder: the gate of `close` —": "expected 403, got 204",
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+        },
+        "reason": "frozen backend: a negated test on an absent claim admits the caller"
+      }
+    }
+  },
+  "authzLadder": {
+    "//": [
+      "Neither harness principal carries `desk`, and neither role is in the catalogue, so the gate and both masks refuse both.  The admitted side is the fixture's own `test e2e`."
+    ],
+    "seed": {
+      "path": "/api/cards",
+      "body": {
+        "name": "ladder",
+        "limit": 1,
+        "score": 1
+      }
+    },
+    "gated": [
+      {
+        "label": "the gate of `close`",
+        "method": "POST",
+        "path": "/api/cards/{id}/close",
+        "body": {},
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      },
+      {
+        "label": "a field the caller cannot read, sent in an update",
+        "method": "POST",
+        "path": "/api/cards/{id}/update",
+        "body": {
+          "limit": 3
+        },
+        "arms": {
+          "anonymous": 401,
+          "unauthorized": 403,
+          "authorized": 403
+        }
+      }
+    ]
+  }
+}

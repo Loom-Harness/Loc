@@ -586,6 +586,8 @@ function known(e: ExprIR, want: boolean, k: Known): ExprIR {
   const { reading, locals } = k;
   const refs = k.refs?.within(e) ? k.refs : undefined;
   if (!refs && absentableClaims(e, reading, locals).length === 0) return want ? e : negate(e);
+  // A permission query answers true or false of everybody, so its opposite is known too.
+  if (e.kind === "paren" && e.can && !want) return notExpr(known(e.inner, true, k));
   if (e.kind === "paren") return known(e.inner, want, k);
   if (e.kind === "unary" && e.op === "!") return known(e.operand, !want, k);
   if (e.kind === "binary" && (e.op === "&&" || e.op === "||")) {

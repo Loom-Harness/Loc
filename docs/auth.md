@@ -1698,6 +1698,27 @@ aggregate Employee is optimisticallyConcurrent, has crud {
 band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) ? employee.band : null
 ```
 
+**A branch that compares an optional claim.** A mask is not true for a caller
+without the claim ([a missing claim never grants anything](#hono)), while a
+condition in a body means what it says: there `!= "north"` is true without a claim. So a
+branch, a `match` arm or a `precondition` holds the mask only when it rules out a missing
+claim too. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
+A role outside `roles { }` is ruled out by naming the roles. A `requires` is a gate, reads
+the claim as the mask does, and needs nothing more.
+
+```ddd
+limit: int mask unless currentUser.desk != "north"
+
+limit: currentUser.desk != "north" ? c.limit : null                                    // refused
+limit: (currentUser.desk != null and currentUser.desk != "north") ? c.limit : null      // accepted
+```
+
+```ts
+// generated (node): the condition as written
+limit: (currentUser.desk !== null && currentUser.desk !== "north") ? c.limit : null,
+```
+<!-- gate: `test/fixtures/corpus/mask-branch-claims.ddd`, `test/ir/mask-branch-claims.test.ts` -->
+
 **Who may change a masked field.** Choosing the stored value counts as sending
 it, so a branch on what the caller sent is gated like the value itself. What the
 author writes regardless of the caller is not:
@@ -2349,7 +2370,8 @@ whether the claim is there. This holds in every gate (`requires` on an
 operation, a create, a destroy, a handler, a workflow start or a page), in
 `policy { read X requires … }`, in a rule's `when` and `where`, in
 `mask unless`, and through a policy function, a criterion or a local that is
-given the claim. The row condition of a read (a find's or a criterion's `where`) follows it
+given the claim. A permission query (`can o.op()`, and the `can_<op>` route) answers what the
+operation's gates do. The row condition of a read (a find's or a criterion's `where`) follows it
 too: a row the condition cannot decide is not answered.
 
 In a body the caller's tenant is held to the same sentence: `==` with it is false without

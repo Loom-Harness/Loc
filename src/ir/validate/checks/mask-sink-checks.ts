@@ -29,6 +29,7 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
 import { instanceRecordName } from "../../../util/instance-record.js";
 import { PRINCIPAL_IS_SYSTEM } from "../../../util/principal.js";
+import { unaskedClaims } from "../../enrich/mask-held.js";
 import { maskedAnswers, servedSecretDerived } from "../../plan/mask-answers.js";
 import { secretFilters } from "../../plan/mask-filters.js";
 import { maskedRefusals } from "../../plan/mask-refusals.js";
@@ -58,6 +59,7 @@ import type {
 } from "../../types/loom-ir.js";
 import { isQueryTimeProjection } from "../../types/projection.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
+import { claimsOf } from "../../util/caller-claims.js";
 import { fieldMask } from "../../util/mask-of.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkWorkflowStmtExprsDeep, walkWorkflowStmtsDeep } from "../../util/walk.js";
@@ -115,6 +117,7 @@ export function validateMaskSinks(
   diags: LoomDiagnostic[],
 ): void {
   const contexts = contextsOf(sys, ctx);
+  const claims = claimsOf(sys);
   for (const { unit, via, target, hidden } of unservedLineageInputs(ctx, contexts)) {
     diags.push({
       severity: "error",
@@ -128,7 +131,7 @@ export function validateMaskSinks(
   }
   // A body holds rows and events of the other contexts as well.
   if (!contexts.some(hidesAField)) return;
-  for (const { unit, via, exit, secret } of maskedAnswers(ctx, contexts)) {
+  for (const { unit, via, from, exit, secret } of maskedAnswers(ctx, contexts, claims)) {
     const source = `${ctx.name}/${unit}`;
     if (secret) {
       diags.push({
@@ -142,13 +145,14 @@ export function validateMaskSinks(
       });
       continue;
     }
+    const unasked = unaskedClaims(from.unless, claims);
     diags.push({
       severity: "error",
       code: "loom.mask-flow",
       message:
         exit === "result"
-          ? diagMessage("loom.mask-flow#result", { unit, via })
-          : diagMessage("loom.mask-flow#echoed", { unit, via }),
+          ? diagMessage("loom.mask-flow#result", { unit, via, unasked })
+          : diagMessage("loom.mask-flow#echoed", { unit, via, unasked }),
       source,
     });
   }
@@ -195,7 +199,7 @@ export function validateMaskSinks(
       source,
     });
   }
-  for (const { aggregate, field, writer, origin } of uniqueOracles(ctx, contexts)) {
+  for (const { aggregate, field, writer, origin } of uniqueOracles(ctx, contexts, claims)) {
     const name = aggregate;
     diags.push({
       severity: "error",
@@ -287,7 +291,12 @@ export function validateMaskedRefusals(
   sys: SystemIR | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  for (const { unit, via, rule, secretKey } of maskedRefusals(ctx, contextsOf(sys, ctx)).found) {
+  const claims = claimsOf(sys);
+  for (const { unit, via, rule, secretKey, unasked } of maskedRefusals(
+    ctx,
+    contextsOf(sys, ctx),
+    claims,
+  ).found) {
     const source = `${ctx.name}/${unit}`;
     const system = gateNamesSystem(ctx, unit);
     if (secretKey) {
@@ -304,8 +313,8 @@ export function validateMaskedRefusals(
       code: "loom.mask-flow",
       message:
         rule === undefined
-          ? diagMessage("loom.mask-flow#refused", { unit, via, system })
-          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule, system }),
+          ? diagMessage("loom.mask-flow#refused", { unit, via, system, unasked })
+          : diagMessage("loom.mask-flow#rule-refuses", { unit, via, rule, system, unasked }),
       source,
     });
   }

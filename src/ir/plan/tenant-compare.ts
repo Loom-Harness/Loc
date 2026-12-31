@@ -17,19 +17,12 @@
 // that cannot be written this way is refused (`loom.tenant-compare-unfollowed`).
 // `test/system/tenant-compare-census.test.ts` holds every compare to this.
 
-import { PRINCIPAL_OPERATING_TENANT } from "../../util/principal.js";
 import type { BoundDeclIR, ExprIR, SystemIR, TypeIR } from "../types/loom-ir.js";
+import { callerTenantClaims } from "../util/caller-claims.js";
 import type { ClaimRead } from "../util/row-scope.js";
 import { isIdOf, isRegistry, registryDecl } from "../util/tenancy-registry.js";
 import { tenantField } from "../util/tenant-field.js";
 import { walkExprDeep } from "../util/walk.js";
-
-/** The principal members that hold the caller's tenant in `sys`. */
-export function callerTenantClaims(sys: Pick<SystemIR, "tenancy">): readonly string[] {
-  if (!sys.tenancy) return [];
-  const { claimField } = sys.tenancy;
-  return [PRINCIPAL_OPERATING_TENANT, ...(claimField ? [claimField] : [])];
-}
 
 /** What tells the tenant compares of a system. */
 export interface TenantCompares {

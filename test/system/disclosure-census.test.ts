@@ -22,6 +22,7 @@ import {
   type EnrichedLoomModel,
   type FieldIR,
 } from "../../src/ir/types/loom-ir.js";
+import { claimsOf } from "../../src/ir/util/caller-claims.js";
 import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { responseMaskPlan, type WireMaskPlan } from "../../src/ir/util/response-wire.js";
 import { deployableView } from "../../src/ir/util/tenancy-view.js";
@@ -169,7 +170,11 @@ describe("disclosure census", () => {
             }
           }
           for (const ctx of contexts) {
-            const answered = maskedAnswers(ctx, contexts);
+            const answered = maskedAnswers(
+              ctx,
+              contexts,
+              claimsOf(deployableView(sys, deployable)),
+            );
             copies += answered.length;
             expectListed(
               `${id} ${ctx.name} copies`,
