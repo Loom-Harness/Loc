@@ -90,7 +90,7 @@ describe("the table", () => {
     },
     "a module takes its caller from its `work`": {
       line: 'import { requireCurrentUser } from "../platform/auth/middleware";',
-      admits: ["host/reactions.ts", "platform/ambient-work.ts"],
+      admits: ["platform/delivery.ts", "platform/ambient-work.ts"],
     },
     "only a body with a `with` block": {
       line: 'import { inTenant } from "../platform/auth/callers";',

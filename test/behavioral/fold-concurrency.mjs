@@ -96,7 +96,7 @@ import { reacting } from ${J(join(dir, "host/reactions.ts"))};
 
 // As the dispatchers call a listener: each on a work of its own.
 const silent = { dispatch: async () => {} };
-const listen = (db, listener, event) => reacting(db, silent, "a check", (work) => listener(work, event));
+const listen = (db, listener, event) => reacting(db, silent, "a check", null, (work) => listener(work, event));
 
 export async function run() {
   ${open}

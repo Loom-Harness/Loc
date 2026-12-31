@@ -22,6 +22,9 @@
 //     tenant: the reaction in `x` saves its notice as the system principal,
 //     stamped by the system id, and the copy of its principal names the
 //     sending tenant (`homeTenant`) and no user (`causedBy` null).
+//   - A shared event belongs to no tenant, and so does its reaction: raised by
+//     initech, `Announced` is told on into globex, which is no partner of initech's.
+//     A reaction that still stood in initech would be refused.
 //
 // `Partner` sits in a multitenant context of its own: its `other: Org id` is a
 // reference into the registry's context, which is checked for existence only
@@ -38,12 +41,16 @@ system TenantLinks {
     context Orgs has handlers {
       aggregate Org is optimisticallyConcurrent, has crud {
         name: string
+        operation announce(to: Org id, text: string) { emit Announced { to: to, text: text } }
       }
       seed default raw {
         Org { id: "a0000000-0000-4000-8000-000000000001", name: "Acme" }
         Org { id: "a0000000-0000-4000-8000-000000000002", name: "Globex" }
         Org { id: "a0000000-0000-4000-8000-000000000003", name: "Initech" }
       }
+      published event Announced { to: Org id  text: string }
+      // Ephemeral, so the reaction is started in the app at once, not by the relay.
+      channel Announcements { carries: Announced  delivery: broadcast  retention: ephemeral }
       // Who may found a tenant: the registry's create is the root-tenant create.
       policy { write Org requires currentUser.permissions.contains(permissions.manage) }
     }
@@ -99,6 +106,11 @@ system TenantLinks {
       workflow Listen {
         on(e: Told) {
           send CreateHeard { text: e.text }
+        }
+      }
+      workflow TellOn {
+        on(e: Orgs.Announced) {
+          with currentTenant = e.to { emit Told { text: e.text } }
         }
       }
     }
@@ -209,6 +221,14 @@ system TenantLinks {
     expect(OpsApi.listBulletins().total).toBe(1)
     as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
     expect(OpsApi.listHeards().total).toBe(0)
+  }
+
+  test e2e "the reaction to a shared event stands in no tenant, so it may raise into any" against d {
+    as { id: "root", tenantId: "a0000000-0000-4000-8000-000000000003", role: "admin", permissions: ["ops.manage"] }
+    OpsApi.announceOrg(id: "a0000000-0000-4000-8000-000000000003", to: "a0000000-0000-4000-8000-000000000002", text: "for all")
+    expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(0)
+    as { id: "gus", tenantId: "a0000000-0000-4000-8000-000000000002", role: "clerk", permissions: [] }
+    expect(OpsApi.listHeards().items.where(h => h.text == "for all").count).toBe(1)
   }
 
   test e2e "a delivery between tenants carries the sending tenant and no user" against d {
