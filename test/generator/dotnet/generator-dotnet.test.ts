@@ -18,10 +18,10 @@ import { theSystem } from "../../_helpers/system-view.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(here, "..", "..", "..");
 
-const SALES = readFileSync(path.join(repoRoot, "examples/sales.ddd"), "utf8");
+const SALES = readFileSync(path.join(repoRoot, "test/fixtures/dotnet-sales.ddd"), "utf8");
 
 /**
- * The .NET project for `examples/sales.ddd`, its one deployable `sales`
+ * The .NET project for `test/fixtures/dotnet-sales.ddd`, its one deployable `sales`
  * re-targeted at dotnet — so the project is `Sales.csproj` and the root
  * namespace `Sales`.  Memoised per trace flag: every test reads the same
  * emission.
@@ -38,7 +38,7 @@ function salesFiles(options: { emitTrace?: boolean } = {}): Promise<Map<string, 
 }
 
 describe(".NET generator", () => {
-  it("emits the expected file set for sales.ddd", async () => {
+  it("emits the expected file set for dotnet-sales.ddd", async () => {
     const files = await salesFiles();
     const _keys = [...files.keys()];
     expect(dotnetHas(files, "Domain/Ids/OrderId.cs")).toBe(true);
@@ -124,7 +124,7 @@ describe(".NET generator", () => {
     const tests = dotnetFile(files, "Tests/Sales.Tests/Orders/OrderTests.cs")!;
     expect(tests).toMatch(/using Xunit;/);
     expect(tests).toMatch(/\[Fact\(DisplayName = "money literal builds"\)\]/);
-    // sales.ddd's only `toThrow()` is `Product.create` against the
+    // dotnet-sales.ddd's only `toThrow()` is `Product.create` against the
     // `price.amount >= money("0")` invariant: an aggregate invariant is not a
     // value-object invariant, so xUnit gets `Assert.ThrowsAny<Exception>`.
     const productTests = dotnetFile(files, "Tests/Sales.Tests/Products/ProductTests.cs")!;
@@ -621,7 +621,7 @@ describe(".NET generator", () => {
       // the wire-shape key set.
       const files = await salesFiles({ emitTrace: true });
       const controller = dotnetFile(files, "Api/OrdersController.cs")!;
-      // sales.ddd's Order has `addLine(productId: Id<Product>, qty:
+      // dotnet-sales.ddd's Order has `addLine(productId: Id<Product>, qty:
       // int, price: Cost)` — three lowerCamel param names.
       // Bound to a local first — an inline constant `new[] { … }` argument
       // trips CA1861 under /warnaserror.
@@ -793,7 +793,7 @@ describe(".NET generator", () => {
       expect(controller).toMatch(
         /_log\.LogInformation\("\{Event\} aggregate=\{Aggregate\} id=\{Id\}", "aggregate_created", "Order", id\.Value\);/,
       );
-      // sales.ddd's Order has multiple public ops; any op-handler line
+      // dotnet-sales.ddd's Order has multiple public ops; any op-handler line
       // satisfies — the assertion captures the catalog shape, not the
       // specific op name.
       expect(controller).toMatch(
@@ -1481,7 +1481,7 @@ describe(".NET generator", () => {
       const files = await salesFiles();
       // Order has only the cross-aggregate-state invariant
       // `lines.count > 0 when status == Confirmed` — non-
-      // translatable.  Product (in sales.ddd) has no invariants
+      // translatable.  Product (in dotnet-sales.ddd) has no invariants
       // either.  CreateOrder has no validator file.
       expect(dotnetHas(files, "Application/Orders/Commands/CreateOrderCommandValidator.cs")).toBe(
         false,
