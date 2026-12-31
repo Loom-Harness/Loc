@@ -126,7 +126,7 @@ test("fake OIDC identity provider: the generated verifier accepts and rejects re
 
   let noteId = "";
   await test.step("a `requires` permission gate follows the persona's realm roles", async () => {
-    const created = await call(page, "POST", "/api/notes", agent, { body: "first", open: true });
+    const created = await call(page, "POST", "/api/notes", agent, { body: "first" });
     expect(created.status).toBe(201);
     noteId = (created.body as { id: string }).id;
     // `demo` holds no `support.closeNotes` role: refused by the gate.
@@ -142,7 +142,7 @@ test("fake OIDC identity provider: the generated verifier accepts and rejects re
       persona: "demo-admin",
       claims: { tenantId: "00000000-0000-4000-8000-0000000000b2" },
     });
-    const theirs = await call(page, "POST", "/api/notes", otherTenant, { body: "second", open: true });
+    const theirs = await call(page, "POST", "/api/notes", otherTenant, { body: "second" });
     expect(theirs.status).toBe(201);
     const ids = async (token: string): Promise<string[]> =>
       ((await call(page, "GET", "/api/notes", token)).body as { items: { id: string }[] }).items.map((n) => n.id);
