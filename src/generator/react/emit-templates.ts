@@ -119,7 +119,15 @@ export function localizeProblem(code: string, fallback: string, params?: Record<
 }
 
 ${submitFailureTs(i18n, LIVE_STATUS_PROBLEM_CODE, live ? PROXY_OUTAGE_STATUSES : [], live, t)}
-/** Show what a failed submit answered: each field error under its field, or
+${
+  live
+    ? `/** An error that keeps how its text is made, so that it is read in the locale of
+ *  the render (\`fieldErrorText\`) and not of the submit. */
+const said = (say: () => string) => ({ type: "server", message: say(), say });
+
+`
+    : ""
+}/** Show what a failed submit answered: each field error under its field, or
  *  ONE message on the form (\`FormFailure\`); nothing is shown outside it. */
 export function applyServerErrors<TPayload, TFormState extends FieldValues>({
   error,
@@ -129,26 +137,38 @@ export function applyServerErrors<TPayload, TFormState extends FieldValues>({
 }: ApplyServerErrorsArgs<TPayload, TFormState>): ServerErrorOutcome {
   const failure = classifySubmitFailure(error);
   if (failure.kind === "form") {
-    setError(SUBMIT_FAILURE_ROOT, { type: "server", message: failure.message });
+    ${
+      live
+        ? `setError(SUBMIT_FAILURE_ROOT, said(() => {
+      const shown = classifySubmitFailure(error);
+      return shown.kind === "form" ? shown.message : failure.message;
+    }));`
+        : `setError(SUBMIT_FAILURE_ROOT, { type: "server", message: failure.message });`
+    }
     return { kind: "form" };
   }
   // The generated API client throws an \`ApiError\` carrying the parsed \`body\`
   // (an RFC 7807 ProblemDetails whose \`errors\` the rule found non-empty).
   const problem = (error as { body?: ProblemDetails }).body ?? {};
   let shown = false;
-  let formMessage: string | undefined;
+  let formMessage: ${live ? "(() => string)" : "string"} | undefined;
   for (const { pointer, message, code, params } of problem.errors ?? []) {
     const flatKey = pointerToFlat(pointer);
     const target = (fieldMap as Record<string, string | undefined>)[flatKey] ?? flatKey;
-    const text = localizeProblem(code ?? "field.rule", message, params);
+    const text = ${live ? "() => " : ""}localizeProblem(code ?? "field.rule", message, params);
     if (fields && !fields.includes(target.split(".")[0] ?? "")) {
       formMessage ??= text;
       continue;
     }
-    setError(target as Path<TFormState>, { type: "server", message: text });
+    ${
+      live
+        ? `// The first refused field takes the focus, as one the form itself refuses does.
+    setError(target as Path<TFormState>, said(text), { shouldFocus: !shown });`
+        : `setError(target as Path<TFormState>, { type: "server", message: text });`
+    }
     shown = true;
   }
-  if (formMessage !== undefined) setError(SUBMIT_FAILURE_ROOT, { type: "server", message: formMessage });
+  if (formMessage !== undefined) setError(SUBMIT_FAILURE_ROOT, ${live ? "said(formMessage)" : `{ type: "server", message: formMessage }`});
   return { kind: shown || formMessage === undefined ? "fields" : "form" };
 }
 
@@ -181,6 +201,7 @@ export function reactLibFormFailureTsx(i18n: boolean): string {
   const open = EARLIER_SAVE_CHROME["chrome.earlierOpen"] ?? "";
   return finalizeFrontendModule(
     `// Auto-generated.  Do not edit by hand.
+import { useEffect, useRef } from "react";
 import { Link } from "react-router";
 import { fieldErrorText } from "./field-error";
 ${tSlot()}
@@ -200,11 +221,18 @@ export function givenFieldError(errors: object, given: Record<string, string>): 
   return undefined;
 }
 
-export function FormFailure({ error, testid, href }: { error?: { message?: string }; testid: string; href?: string }) {
+export function FormFailure({ error, testid, href }: { error?: { message?: string; say?: () => string }; testid: string; href?: string }) {
+  const shown = useRef<HTMLParagraphElement>(null);
+  // The submit button is disabled while the form is sent and loses the focus.  It
+  // goes to the reason, inside the form; an input that kept it keeps it.
+  useEffect(() => {
+    const { activeElement, body } = document;
+    if (error?.message && (activeElement === null || activeElement === body)) shown.current?.focus();
+  }, [error?.message]);
   if (!error?.message) return null;
   return (
-    <p role="alert" data-testid={testid} style={{ color: "#c92a2a", margin: 0 }}>
-      {error.message}
+    <p ref={shown} tabIndex={-1} role="alert" data-testid={testid} style={{ color: "#c92a2a", margin: 0, outline: "none" }}>
+      {error.say?.() ?? error.message}
       {href === undefined ? null : (
         <>
           {" "}
@@ -374,7 +402,7 @@ export function refusingBlanks<R>(
 
 /** `src/lib/field-error.ts` — the render-time field-error localizer every
  *  React form's error slot calls (`fieldErrorText(errors.foo)`). */
-export function reactLibFieldErrorTs(i18n: boolean): string {
+export function reactLibFieldErrorTs(i18n: boolean, live = false): string {
   const t = i18n ? R.t : "t";
   const tSource = i18n
     ? `${tSlot()}\n`
@@ -392,7 +420,13 @@ interface CodedFieldError {
   message?: string;
   messageCode?: string;
   /** A field limit's bound (\`{ min: 1 }\`), the values its text names. */
-  messageValues?: Record<string, unknown>;
+  messageValues?: Record<string, unknown>;${
+    live
+      ? `
+  /** The text of a server's refusal, in the active locale (\`applyServerErrors\`). */
+  say?: () => string;`
+      : ""
+  }
 }
 
 /** The zod issue codes that mean the value has the wrong type or shape. */
@@ -400,12 +434,15 @@ const TYPE_MISMATCH: ReadonlySet<string> = new Set(["invalid_type", "invalid_val
 
 /** A field error's text in the active locale, computed when the form RENDERS:
  *  the issue's catalog code (a form check's own, else the field reason its zod
- *  code names), falling back to the English message.  A server error was
- *  localized when it was applied (\`applyServerErrors\`), so it renders as-is. */
+ *  code names), falling back to the English message.  A server error ${
+   live
+     ? "says its own\n *  text (`applyServerErrors`)."
+     : "was\n *  localized when it was applied (`applyServerErrors`), so it renders as-is."
+} */
 export function fieldErrorText(error: unknown): string | undefined {
   const fieldError = error as CodedFieldError | undefined;
   if (!fieldError?.message) return undefined;
-  if (fieldError.type === "server") return fieldError.message;
+  if (fieldError.type === "server") return ${live ? "fieldError.say?.() ?? " : ""}fieldError.message;
   const code = fieldError.messageCode ?? (TYPE_MISMATCH.has(String(fieldError.type)) ? "field.type-mismatch" : "field.rule");
   try {
     return ${t}(code, fieldError.message, fieldError.messageValues as Parameters<typeof ${t}>[2]);

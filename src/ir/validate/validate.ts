@@ -696,7 +696,7 @@ function validateLoomModelIn(
     validatePortContext(c, diags);
     validateLifecycleBodyDropped(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateNamedLifecycleDropped(c, diags);
-    validateUnmappedErrorStatuses(c, diags);
+    validateUnmappedErrorStatuses(c, systemOfContext.get(c), diags);
     validateReservedStructuralErrorNames(c, diags);
     validateCapabilitiesOnEventSourced(c, diags);
     validateSavePreconditions(c, loom, diags);

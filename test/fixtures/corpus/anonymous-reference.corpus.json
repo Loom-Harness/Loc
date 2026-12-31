@@ -1,0 +1,19 @@
+{
+  "title": "a visitor's reference to a row only a caller may read, through an `exists` over caller-scoped rows, is refused like a missing one",
+  "doc": "auth",
+  "backends": ["node"],
+  "note": "Node only: the frozen backends do not render the foreign-id check.",
+  "authzLadder": {
+    "//": "The visitor half no `test e2e` can pose.  `createRequest` is `requires true`, so nobody signs in for it; each identity names a Doc that is not there, and nobody may be told more than that.",
+    "seed": { "path": "/api/docs", "body": { "title": "ladder" } },
+    "gated": [
+      {
+        "label": "a reference named by a visitor",
+        "method": "POST",
+        "path": "/api/requests",
+        "body": { "doc": "00000000-0000-4000-8000-00000000d0c0" },
+        "arms": { "anonymous": 422, "unauthorized": 422, "authorized": 422 }
+      }
+    ]
+  }
+}

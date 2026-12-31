@@ -171,6 +171,7 @@ describe("reference admission census — every admitting save probes", () => {
 
 /** The corpus fixtures whose node deployable checks a foreign reference. */
 const FOREIGN_FIXTURES = [
+  "anonymous-reference",
   "base-reference",
   "hand-written-tenant",
   "cross-context-fk",

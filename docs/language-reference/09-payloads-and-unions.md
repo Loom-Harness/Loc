@@ -135,6 +135,8 @@ The record survives as a named type only where the host language has cheap recor
 
 There is no `Orders.save(o)` statement — the exit save is derived (`computeSaves`), and an explicit `save` / `insert` / `update` / `add` / `commit` call in a handler or workflow body is refused with `loom.workflow-explicit-save` (see "Save + event drain semantics" in [`../workflow.md`](../workflow.md)). A record parameter always binds to the JSON body, so bind record-param handlers to `POST`/`PUT`/`PATCH` routes.
 
+A create tells a field left out from a `null`: for `slots: int? = 7`, leaving `slots` out stores 7 and `slots: null` stores `null`, also when a handler passes on a command field without a default of its own (`Shelf.create(slots: cmd.slots)`), or a workflow does through a `send`. Everything else in the body reads a field left out as `null`, and so do an `extern` body and an event: a create fed from those stores `null`.
+
 ### The read record
 
 An aggregate's or part's read wire is its declared `response <Agg>Response` record (see [Record forms](#record-forms--the-five-intents)): `id`, then the record's fields in order. Every backend's response DTO and serializer render those rows, so the JSON an aggregate takes on the network is identical across all five backends by construction. This is the shape a union variant or a carrier argument projects through when it names an aggregate — `OrderResponse` below is the `Order` aggregate's read record.

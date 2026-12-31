@@ -14,6 +14,7 @@ import { attachCheckLines } from "../../../generator/typescript/file-keys.js";
 import type { ForeignProbe } from "../../../generator/typescript/ref-admission.js";
 import type { StateProbe } from "../../../generator/typescript/state-ref-admission.js";
 import { cachePlanFor } from "../../../ir/plan/cache.js";
+import { createOmissions, recordOmissions } from "../../../ir/plan/create-omissions.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
@@ -215,6 +216,7 @@ import { buildEventSourcedRepositoryFile } from "../../../generator/typescript/r
 import {
   aggregateHasStreamScope,
   hostContexts,
+  hostedContext,
 } from "../../../generator/typescript/repository-find-predicate.js";
 import {
   portMembersFromSource,
@@ -1810,12 +1812,18 @@ export function generateTypeScriptForContexts(
     const payload = ctx.payloads.find((p) => p.name === record);
     const returnType = handlerFor(ctx, record)?.returnType;
     const sent = sentHandler(ctx, record);
-    const patched = sent?.kind === "command" ? handlerPatchedFields(ctx, sent.handler) : undefined;
+    const absent =
+      sent?.kind === "command"
+        ? new Set([
+            ...handlerPatchedFields(ctx, sent.handler),
+            ...createOmissions(ctx, sent.handler, hostedContext).fields,
+          ])
+        : undefined;
     sentRecords.set(`${ctx.name}.${record}`, {
       module: dispatchModule(ctx.name),
       fn,
       fields: payload?.fields ?? [],
-      ...(patched?.size ? { patched } : {}),
+      ...(absent?.size ? { mayBeAbsent: absent } : {}),
       ...databaseOfRecord(ctx.name),
       ...(payload?.kind === "query" ? { query: true } : {}),
       ...resultInDomain(returnType, answers),
@@ -1840,10 +1848,12 @@ export function generateTypeScriptForContexts(
   for (const start of workflowStarts) {
     const ctx = contexts.find((c) => c.name === start.context)!;
     const answer = startAnswer(start);
+    const absent = recordOmissions(ctx, start.record, hostedContext).fields;
     sentRecords.set(`${start.context}.${start.record}`, {
       module: workflowModule(start.context, start.workflow.name),
       fn: `dispatch${start.record}`,
       fields: sentRecord(ctx, start.record)?.fields ?? [],
+      ...(absent.size > 0 ? { mayBeAbsent: absent } : {}),
       ...(facadeCreate(start.body)?.rateLimit ? { counted: true } : {}),
       ...(waitsOutside(start.body, ctx) ? { waits: true } : {}),
       ...databaseOfRecord(start.context),
@@ -3536,14 +3546,22 @@ export function generateTypeScriptForContexts(
         ),
       );
     }
-    if (list.length > 0) {
-      out.set(
-        host,
-        withReexports(
-          `// Auto-generated.\n${extra.map((l) => `${l}\n`).join("")}`,
-          list.map((o) => module(o.c)),
-        ),
+    if (list.length === 0) return;
+    const reexports = withReexports(
+      `// Auto-generated.\n${extra.map((l) => `${l}\n`).join("")}`,
+      list.map((o) => module(o.c)),
+    );
+    out.set(host, reexports);
+    // A context with none of its own may still read another's: a save checks a
+    // reference in the scope of the row it names.
+    for (const c of contexts) {
+      const own = contextFiles(c.name)[kind];
+      if (out.has(own)) continue;
+      const [dir, file] = [own.slice(0, own.lastIndexOf("/") + 1), own.replace(/^.*\/|\.ts$/g, "")];
+      const asked = [...out].some(
+        ([at, text]) => at.startsWith(dir) && text.includes(`"./${file}"`),
       );
+      if (asked) out.set(own, reexports);
     }
   };
   pooled(portsOf, "repositoryPorts", NODE_FILES.hostRepositoryPorts);

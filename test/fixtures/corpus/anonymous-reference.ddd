@@ -1,0 +1,75 @@
+// A visitor saves a reference to a row that only a caller may read.
+//
+// `Doc`'s filter names no caller: it asks for a `Pass`, and an `exists` sees only
+// the passes its caller may read.  Nobody may read a `Doc` without one, so what a
+// visitor names is refused as a missing row is.  The visitor half is the
+// fixture's authz ladder: a `test e2e` block has one principal and it signs in.
+system AnonymousReference {
+  roles { agent }
+  user {
+    id: string
+    role: string
+  }
+  auth {
+    provider: keycloak
+    enforcement: opt
+    oidc {
+      issuer: env("OIDC_ISSUER")
+      clientId: env("OIDC_CLIENT_ID")
+    }
+    claims: { role: "access.role" }
+  }
+  subdomain Library {
+    context Shelf has handlers {
+      aggregate Pass {
+        topic: string
+        stamped reader: string
+        filter this.reader == currentUser.id
+        stamp onCreate { reader := currentUser.id }
+        create(topic: string) { topic := topic }
+      }
+      aggregate Doc {
+        title: string
+        filter exists Pass as p where p.topic == this.title
+        create(title: string) { title := title }
+      }
+    }
+    context Desk has handlers {
+      aggregate Request {
+        doc: Shelf.Doc id
+        create(doc: Shelf.Doc id) requires true { doc := doc }
+      }
+    }
+  }
+  storage primary { type: postgres }
+  resource shelfState { for: Shelf, kind: state, use: primary }
+  resource deskState { for: Desk, kind: state, use: primary }
+  api LibraryApi has routes(of: Library)
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Shelf, Desk]
+    serves: LibraryApi
+    resources: [shelfState, deskState]
+    port: 4000
+    auth: required
+  }
+
+  test e2e "a signed-in caller names a row they may read, and no other" against d {
+    let maps = LibraryApi.createDoc(title: "maps")
+    expect(LibraryApi.createRequest(doc: maps.id)).toThrow(422)
+    expect(LibraryApi.getDocById(id: maps.id)).toThrow(404)
+    let pass = LibraryApi.createPass(topic: "maps")
+    expect(LibraryApi.getPassById(id: pass.id).topic).toBe("maps")
+    expect(LibraryApi.listPasses().items.length).toBe(1)
+    expect(LibraryApi.listDocs().items.length).toBe(1)
+    let request = LibraryApi.createRequest(doc: maps.id)
+    expect(LibraryApi.getRequestById(id: request.id).doc).toBe(maps.id)
+    expect(LibraryApi.listRequests().items.length).toBe(1)
+  }
+}
+
+language Domain {
+  term Pass { plural: Passes }
+  term Doc { plural: Docs }
+  term Request { plural: Requests }
+}

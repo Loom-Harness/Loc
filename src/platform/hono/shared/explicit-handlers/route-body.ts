@@ -70,7 +70,7 @@ import {
 import type { Materialised } from "./request.js";
 import { maskBind } from "./responses.js";
 import { type AnsweredBody, answerBody, exitLines, type RouteAnswers } from "./route-answers.js";
-import type { Handler } from "./shared.js";
+import { type Handler, sentValues } from "./shared.js";
 
 /** A workflow start: the route builds the record and starts the workflow
  *  through its `dispatch<Record>`, which answers the create's result (or an
@@ -253,6 +253,7 @@ export function routeBody(at: {
           answer,
           undefined,
           acts,
+          sentValues(h, ctx),
         ),
       ),
     ),

@@ -19,6 +19,7 @@ import { SHARED_UNITS } from "../../plan/code-layout.js";
 import { formResultSitesOf } from "../../plan/form-result.js";
 import { formAnswersNothing } from "../../plan/form-write.js";
 import { awaitedAnswer, foldedEventNames } from "../../plan/index.js";
+import { routeContext, routeHandler } from "../../plan/route-handler.js";
 import type {
   BoundedContextIR,
   EnrichedAggregateIR,
@@ -29,11 +30,14 @@ import type {
   FieldIR,
   FunctionIR,
   StmtIR,
+  SystemIR,
   TypeIR,
   WorkflowStmtIR,
 } from "../../types/loom-ir.js";
 import { allContexts } from "../../types/loom-ir.js";
+import type { OriginRef } from "../../types/origin.js";
 import { canonicalCreate, canonicalDestroy } from "../../util/canonical-lifecycle.js";
+import { errorTags } from "../../util/entry-result.js";
 import {
   ancestorUniqueKeySet,
   isTpcBase,
@@ -303,35 +307,52 @@ export function validateUniqueTpcBase(loom: EnrichedLoomModel, diags: LoomDiagno
   }
 }
 
+/** The `error` a result can be that answers 500: no stdlib status, and none
+ *  the api gives it. */
+function unmappedErrors(ctx: BoundedContextIR, result: TypeIR | undefined): string[] {
+  return [
+    ...new Set(
+      errorTags(result).filter(
+        (name) => !isStdlibError(name) && !(name in (ctx.errorStatusOverrides ?? {})),
+      ),
+    ),
+  ];
+}
+
+/** Every operation, and every handler or workflow start a route of `sys`
+ *  reaches, that can answer such an error.  A handler that only passes on what
+ *  an operation answers says nothing new, so an error warned about at an
+ *  operation is not repeated at the handler. */
 export function validateUnmappedErrorStatuses(
   ctx: BoundedContextIR,
+  sys: Pick<SystemIR, "apis"> | undefined,
   diags: LoomDiagnostic[],
 ): void {
-  const overrides = ctx.errorStatusOverrides ?? {};
-  for (const agg of ctx.aggregates) {
-    for (const op of agg.operations) {
-      if (op.returnType?.kind !== "union") continue;
-      const flagged = new Set<string>();
-      for (const v of op.returnType.variants) {
-        if (v.kind !== "entity" || v.declKind !== "error") continue; // only `error` payloads
-        const name = v.name;
-        if (isStdlibError(name)) continue; // carries a stdlib default
-        if (name in overrides) continue; // explicit api mapping
-        if (flagged.has(name)) continue;
-        flagged.add(name);
-        diags.push({
-          severity: "warning",
-          code: "loom.unmapped-error-status",
-          message: diagMessage("loom.unmapped-error-status", {
-            name,
-            aggName: agg.name,
-            opName: op.name,
-          }),
-          source: `${ctx.name}/aggregate ${agg.name}.${op.name}`,
-          origin: op.origin,
-        });
-      }
-    }
+  const warned = new Set<string>();
+  const warn = (name: string, by: string, source: string, origin?: OriginRef): void => {
+    warned.add(name);
+    diags.push({
+      severity: "warning",
+      code: "loom.unmapped-error-status",
+      message: diagMessage("loom.unmapped-error-status", { name, by }),
+      source: `${ctx.name}/${source}`,
+      origin,
+    });
+  };
+  for (const agg of ctx.aggregates)
+    for (const op of agg.operations)
+      for (const name of unmappedErrors(ctx, op.returnType))
+        warn(name, `${agg.name}.${op.name}`, `aggregate ${agg.name}.${op.name}`, op.origin);
+  const atOperation = new Set(warned);
+  const seen = new Set<string>();
+  for (const route of (sys?.apis ?? []).flatMap((a) => a.routes)) {
+    if (routeContext(route) !== ctx.name) continue;
+    const reached = routeHandler(route, ctx);
+    if (!reached || seen.has(reached.handler.name)) continue;
+    const { handler } = reached;
+    seen.add(handler.name);
+    for (const name of unmappedErrors(ctx, handler.returnType))
+      if (!atOperation.has(name)) warn(name, handler.name, handler.name, handler.origin);
   }
 }
 

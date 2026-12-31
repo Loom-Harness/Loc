@@ -688,7 +688,7 @@ function reactProject(
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
   if (livePack) out.set("src/lib/unseen-value.tsx", reactLibUnseenValueTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
-  out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
+  out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled, livePack));
   out.set(
     "src/lib/zod-resolver.ts",
     livePack ? REACT_LIB_ZOD_RESOLVER_BLANKS_TS : REACT_LIB_ZOD_RESOLVER_TS,
