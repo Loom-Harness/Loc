@@ -80,6 +80,6 @@ describe("Action mutation hoist coalesces the optional-chained receiver id", () 
 
     // Control: a sibling hoist on the same page coalesces the route id the
     // same way, so this is one convention, not a fallback of its own.
-    expect(src).toMatch(/<RestoreProjectDialog mutation=\{ restore \} id=\{ id \?\? "" \}/);
+    expect(src).toMatch(/<RestoreProjectDialog mutation=\{ restoreWrite \} id=\{ id \?\? "" \}/);
   });
 });

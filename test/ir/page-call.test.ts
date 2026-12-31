@@ -269,6 +269,24 @@ language Domain { term Order { plural: Orders } }
     expect(await messages(`OperationForm { ${call} }`)).toEqual([]);
   });
 
+  it.each([
+    "CreateForm { SalesApi.createOrder, then: THEN }",
+    "OperationForm { SalesApi.shipOrder(id: id), then: THEN }",
+    "DestroyForm { SalesApi.destroyOrder(id: id), then: THEN }",
+  ])("takes one effect after the write: %s", async (written) => {
+    const found = async (then: string) =>
+      validateLoomModel(await lowered(form(`Stack { ${written.replace("THEN", then)} }`)))
+        .filter((d) => d.severity === "error")
+        .map((d) => d.message);
+    expect(await found('toast("done")')).toEqual([]);
+    expect(await found('navigate("/")')).toEqual([]);
+    for (const other of ['Text { "x" }', '"x"', "id"]) {
+      expect(await found(other)).toEqual([
+        expect.stringContaining("`navigate(<Page>)`, `toast(<text>)`"),
+      ]);
+    }
+  });
+
   it("tells a component to take the id as a parameter", async () => {
     const component = (params: string, id: string) =>
       form(

@@ -318,10 +318,7 @@ describe("a write whose route the api's author gave to a command of their own", 
     const printed = await uiOf(replaced);
     expect(await errorsOf(replaced)).toEqual([]);
     const orders = printed.slice(printed.indexOf("area Orders"), printed.indexOf("area Notes"));
-    expect(orders).not.toContain("page New");
-    expect(orders).toContain(
-      'Modal { OperationForm { SalesApi.placeOrder, testid: "orders-op-placeOrder" }, title: "Place Order"',
-    );
+    expect(orders).toContain('CreateForm { SalesApi.placeOrder, testid: "orders-new" }');
     expect(orders).toContain("OperationForm { SalesApi.shipOrderByPost(id: id), testid:");
     expect(orders).toContain(
       "OperationForm { SalesApi.hideOrder(id: id), then: navigate(Orders.List()), testid:",
@@ -391,9 +388,8 @@ describe("a write whose route the api's author gave to a command of their own", 
 language Domain { term Order { plural: Orders } }`;
     expect(await errorsOf(src)).toEqual([]);
     const printed = await uiOf(src);
-    expect(printed).not.toMatch(/page New|DestroyForm/);
-    expect(printed.match(/OperationForm \{ [^,}]+/g)).toEqual([
-      "OperationForm { SalesApi.placeOrder",
+    expect(printed.match(/\w+Form \{ [^,}]+/g)).toEqual([
+      "CreateForm { SalesApi.placeOrder",
       "OperationForm { SalesApi.addLine(id: id)",
       "OperationForm { AdminApi.audit(id: id)",
       "OperationForm { SalesApi.removeOrder(id: id)",
@@ -440,13 +436,87 @@ language Domain { term Crate { plural: Crates } }`;
     const printed = await uiOf(src(""));
     expect(await uiOf(src("c.moved()"))).toBe(printed);
     expect(printed.match(/\w+Form \{ [^,}]+/g)).toEqual([
-      "OperationForm { YardApi.createCrate",
+      "CreateForm { YardApi.createCrate",
       "OperationForm { YardApi.movedCrate(id: id)",
-      "OperationForm { YardApi.destroyCrate(id: id)",
+      "DestroyForm { YardApi.destroyCrate(id: id)",
     ]);
-    // Wiring: the app routes the pages there are, and no New page.
-    const app = (await generateSystemFiles(src("c.moved()"))).get("web/src/App.tsx")!;
-    expect(app).not.toContain("crates/new");
+  });
+
+  // What the New page holds when the create's route answers `T or E`, and why
+  // there is none when no form can send what stands there.
+  const createdBy = (o: { fields?: string; answer?: string; binds?: string }) =>
+    system(PAGES)
+      .replace(
+        "      aggregate Note has crud",
+        `      error Refused { reason: string }
+      command PlaceOrder { ${o.fields ?? "code: string"} }
+      commandHandler PlaceOrder(cmd: PlaceOrder): Order id${o.answer ?? ""} {
+        let o = Order.create(code: cmd.code, total: 0)
+        return o.id
+      }
+      aggregate Note has crud`,
+      )
+      .replace(
+        "routes(of: Sales)",
+        `routes(of: Sales) { route POST "/orders" send Ordering.PlaceOrder ${o.binds ?? ""} }`,
+      );
+
+  it("opens a create that answers an error in a dialog on the New page", async () => {
+    const src = createdBy({ answer: " or Refused" });
+    expect(await errorsOf(src)).toEqual([]);
+    const printed = await uiOf(src);
+    const page = printed.slice(printed.indexOf("page New"), printed.indexOf("page Detail"));
+    expect(page).toContain("OperationForm { SalesApi.placeOrder, onResult:");
+    expect(page).toContain("then: navigate(Orders.List())");
+  });
+
+  it("warns that a create only a header can feed has no New page", async () => {
+    const src = createdBy({
+      fields: "code: string, key: string",
+      binds: '{ key: header "X-Key" }',
+    });
+    expect(await errorsOf(src)).toEqual([]);
+    const { warnings } = await parseString(src);
+    expect(warnings.filter((w) => w.includes("New page"))).toEqual([
+      expect.stringContaining("reads 'key' from the request's header \"X-Key\""),
+    ]);
+    const printed = await uiOf(src);
+    const orders = printed.slice(printed.indexOf("area Orders"), printed.indexOf("area Notes"));
+    expect(orders).not.toMatch(/page New|orders-list-create|SalesApi\.placeOrder/);
+  });
+
+  it("renders the same app once `handlers` is unfolded", async () => {
+    const written = system(PAGES).replace(
+      "routes(of: Sales)",
+      `routes(of: Sales) {
+    route GET "/orders" send Ordering.ListOrders
+    route GET "/orders/{id}" send Ordering.GetOrderById
+    route POST "/orders" send Ordering.CreateOrder
+    route POST "/orders/{id}/ship" send Ordering.ShipOrder
+    route POST "/orders/{id}/update" send Ordering.UpdateOrder
+    route DELETE "/orders/{id}" send Ordering.DestroyOrder
+    route GET "/notes" send Ordering.ListNotes
+    route GET "/notes/{id}" send Ordering.GetNoteById
+    route POST "/notes" send Ordering.CreateNote
+    route POST "/notes/{id}/update" send Ordering.UpdateNote
+    route DELETE "/notes/{id}" send Ordering.DestroyNote
+  }`,
+    );
+    const r = await unfoldMacro(written, "handlers", "Ordering");
+    if (!("edits" in r)) throw new Error(JSON.stringify(r));
+    const lines = written.split("\n");
+    const offset = (p: { line: number; character: number }) =>
+      lines.slice(0, p.line).join("\n").length + (p.line > 0 ? 1 : 0) + p.character;
+    const unfolded = [...r.edits]
+      .sort((a, b) => offset(b.range.start) - offset(a.range.start))
+      .reduce(
+        (s, e) => s.slice(0, offset(e.range.start)) + e.newText + s.slice(offset(e.range.end)),
+        written,
+      );
+    expect(unfolded).toContain("commandHandler DestroyOrder");
+    const web = async (src: string) =>
+      [...(await generateSystemFiles(src))].filter(([path]) => path.startsWith("fe/"));
+    expect(await web(unfolded)).toEqual(await web(written));
   });
 
   it("writes the arms of a command that answers an error", async () => {

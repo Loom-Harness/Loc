@@ -148,7 +148,7 @@ export function checkThenEffects(
       diags.push({
         severity: "error",
         code: "loom.page-primitive-arg-invalid",
-        message: diagMessage("loom.page-primitive-arg-invalid#then", { where, form: e.name }),
+        message: diagMessage("loom.page-primitive-arg-invalid#then", { form: e.name }),
         source: where,
         origin: host.origin,
       });
