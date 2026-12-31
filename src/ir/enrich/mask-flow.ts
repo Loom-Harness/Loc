@@ -67,7 +67,7 @@ import {
   walkExprDeep,
   walkWorkflowStmtsDeep,
 } from "../util/walk.js";
-import { admits, conditionKeys, exprKey, gateKeys } from "./mask-held.js";
+import { admits, conditionKeys, gateKeys } from "./mask-held.js";
 
 export { conjunctsOf, exprKey, withoutOrigin } from "./mask-held.js";
 
