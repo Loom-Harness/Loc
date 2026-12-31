@@ -68,18 +68,21 @@ describe("a member seated by a context test", () => {
   it("is refused where the test's deployable does not host the memberships", async () => {
     const apart = BLOCKS.replace(
       "  api PeopleApi has",
-      `  subdomain Side {
-    context Notes has handlers {
-      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { text: string }
-      test "elsewhere" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" } {
-        let m = Memo.create(text: "x")
-      }
-    }
-  }
-  resource notesState { for: Notes, kind: state, use: primary }
-  api SideApi has routes(of: Side)
-  deployable side { platform: node contexts: [Notes] resources: [notesState] serves: SideApi port: 4001 auth: required tenant: user.tenantId }
-  api PeopleApi has`,
+      // Line by line: a census takes a template literal for a whole model.
+      [
+        "  subdomain Side {",
+        "    context Notes has handlers {",
+        "      aggregate Memo is tenantOwned, optimisticallyConcurrent has crud { text: string }",
+        '      test "elsewhere" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" } {',
+        '        let m = Memo.create(text: "x")',
+        "      }",
+        "    }",
+        "  }",
+        "  resource notesState { for: Notes, kind: state, use: primary }",
+        "  api SideApi has routes(of: Side)",
+        "  deployable side { platform: node contexts: [Notes] resources: [notesState] serves: SideApi port: 4001 auth: required tenant: user.tenantId }",
+        "  api PeopleApi has",
+      ].join("\n"),
     ).replace("  term Note {", "  term Memo { plural: Memos }\n  term Note {");
     expect(await refusals(apart)).toContain("loom.e2e-principal-member");
   });
