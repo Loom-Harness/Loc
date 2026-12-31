@@ -631,6 +631,30 @@ const found = await tx.select({ id: schema.party.id }).from(schema.party).where(
 ));
 ```
 
+A reference inside a **value object** is a reference of the row that stores the value
+object, at any depth: a field, an optional one, a value object in another, a list, on an
+aggregate, a part, a workflow's state, a stored event or a fold's row. It is checked by
+the same rules, and one the row holds already in the same place stays. The child table of
+a list of value objects has no foreign key to the rows its elements name, so the save
+asks for a shared row too. The frozen backends refuse a reference inside a value object
+(`loom.target-frozen-unsupported`) where it is probed.
+
+```ddd
+valueObject Terms { party: Party id  note: string }
+aggregate Deal is tenantOwned {
+  terms: Terms        // probed: Party's read scope
+  earlier: Terms[]    // each element probed
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const earlierPartyIds = [deal].flatMap((o) => o.earlier).map((o) => o.party)…;
+const held = new Set((await tx.select({ ref: schema.dealEarlier.party }).from(schema.dealEarlier)
+  .where(eq(schema.dealEarlier.parentId, deal.id))).map((row) => row.ref as string));
+```
+<!-- gate: `test/fixtures/corpus/value-object-reference.ddd` -->
+
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires

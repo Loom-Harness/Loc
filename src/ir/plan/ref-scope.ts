@@ -21,6 +21,10 @@
 //     cannot be resolved by the context alone, which `loom.ref-scope-unresolvable`
 //     reports when that target is tenant-scoped.
 //
+// The `X id` may sit in a value object the row stores, at any depth.  It is a
+// reference of the row like one the row declares, and its `path` names the
+// members down to it; `storedReference` says which column holds it.
+//
 // A reference into ANOTHER context is checked on save wherever the deployable
 // reaches the producer's rows, which is wherever it hosts the producer's
 // context (`foreignReferences`).  The check is the producer's ordinary by-id
@@ -67,12 +71,15 @@ import type {
 import { type LoweredAggregateIR, loweredAggregate } from "../types/lowered.js";
 import { canonicalCreate } from "../util/canonical-lifecycle.js";
 import { isTphConcrete, rootBaseOf, tphConcretesOf } from "../util/inheritance.js";
+import { type AnyTypeScope, findValueObjectInScope } from "../util/reachable-types.js";
 import { tenantField } from "../util/tenant-field.js";
 import { hasTenantOwned } from "../util/tenant-stance.js";
+import { type ValueCollectionIR, valueCollectionsFor } from "../util/value-collections.js";
 import { aggregateAt } from "./declaration-home.js";
 import { foldedEventNames } from "./event-log.js";
 import { byIdReadGate } from "./gate-ladder.js";
 import { sharesStorage } from "./gathered-read.js";
+import { voLeaves } from "./value-object-columns.js";
 
 /** Where a persisted reference must resolve. */
 export type RefScope =
@@ -87,6 +94,16 @@ export type RefScope =
    *  possible. */
   | "unresolvable";
 
+/** One member on the way from a row to an id it stores: a field of the row, then
+ *  the members of the value objects below it.  The last one is the `X id`. */
+export interface ReferenceStep {
+  readonly name: string;
+  /** The member is a list. */
+  readonly collection: boolean;
+  /** The member can be absent. */
+  readonly optional: boolean;
+}
+
 /** One persisted reference column and the scope it resolves in. */
 export interface ScopedReference {
   /** The contained part declaring the field; `undefined` for the aggregate's
@@ -95,21 +112,33 @@ export interface ScopedReference {
   /** The containment chain from the root to the part; empty for a root
    *  field. */
   via: ContainStep[];
-  /** The field name as declared. */
-  field: string;
+  /** The members from the row down to the id: one for a field that is the
+   *  reference, more for one inside a value object. */
+  path: readonly ReferenceStep[];
   /** The referenced aggregate. */
   target: string;
   /** The context declaring the target, where that is not the writer's own. */
   targetContext?: string;
-  /** `X id[]`: every element resolves in the scope. */
+  /** A list is on the path, so the row can name several: each resolves in the
+   *  scope. */
   collection: boolean;
-  /** `X id?`: an absent reference is admitted. */
+  /** A member on the path can be absent: an absent reference is admitted. */
   optional: boolean;
   /** Declared `unchecked`: stored as given, so its scope is `global` (no
    *  probe) whatever the target's tenancy. */
   unchecked: boolean;
   scope: RefScope;
 }
+
+/** The reference as its author reads it: `party`, `terms.party`. */
+export const referencePath = (r: Pick<ScopedReference, "path">): string =>
+  r.path.map((s) => s.name).join(".");
+
+/** The field of the row that is, or holds, the reference. */
+export const rowFieldOf = (r: Pick<ScopedReference, "path">): string => r.path[0]!.name;
+
+/** Whether a value object of the row holds the reference. */
+export const inValueObject = (r: Pick<ScopedReference, "path">): boolean => r.path.length > 1;
 
 type Stance = Pick<
   LoweredAggregateIR,
@@ -153,22 +182,25 @@ export type ReferenceHolder = Pick<
   "name" | "fields" | "parts" | "contains" | "capabilities"
 >;
 
-/** Every persisted `X id` column of `agg` (its own fields, then each
- *  contained part's, depth first), with the scope it resolves in.  The field
- *  `tenantOwned` declares is none: no caller names it, and no save looks the
- *  tenant up.  `hosted` is
- *  the aggregates whose tables live beside `agg`'s (its context's);
- *  `elsewhere` resolves any other target (the rest of the system), so a
- *  tenant-scoped target there reads as `unresolvable` rather than `global`. */
+/** The context a record's references are read in: its aggregates, whose tables
+ *  live beside the record, and the value objects its fields can name. */
+export type ReferenceScope = Pick<BoundedContextIR, "name" | "aggregates"> & AnyTypeScope;
+
+/** Every persisted `X id` of `agg` (its own fields, then each contained part's,
+ *  depth first; of a value object, the ids it holds), with the scope it resolves
+ *  in.  The field `tenantOwned` declares is none: no caller names it, and no save
+ *  looks the tenant up.  `elsewhere` resolves a target outside `ctx` (the rest of
+ *  the system), so a tenant-scoped target there reads as `unresolvable` rather
+ *  than `global`. */
 export function scopedReferences(
   agg: ReferenceHolder,
-  hosted: readonly AggregateIR[],
+  ctx: ReferenceScope,
   elsewhere: (
     ref: FromContext & { name: string },
   ) => { agg: AggregateIR; home: Pick<BoundedContextIR, "aggregates"> } | undefined = () =>
     undefined,
 ): ScopedReference[] {
-  const byName = new Map(hosted.map((a) => [a.name, a]));
+  const byName = new Map(ctx.aggregates.map((a) => [a.name, a]));
   const parts = new Map(agg.parts.map((p) => [p.name, p]));
   const out: ScopedReference[] = [];
   const visit = (
@@ -176,24 +208,23 @@ export function scopedReferences(
     via: ContainStep[],
     part?: string,
   ): void => {
-    for (const f of fields) {
-      const ref = referenceShape(f.type);
-      if (!ref) continue;
-      const local = ref.context === undefined ? byName.get(ref.target) : undefined;
+    for (const { path, id, context } of namedIds(fields, ctx)) {
+      const local = context === undefined ? byName.get(id.targetName) : undefined;
       const target = local
-        ? { agg: local, home: { aggregates: hosted } }
-        : elsewhere({ name: ref.target, context: ref.context });
+        ? { agg: local, home: ctx }
+        : elsewhere({ name: id.targetName, context });
+      const unchecked = id.unchecked === true;
       out.push({
         ...(part !== undefined ? { part } : {}),
         via,
-        field: f.name,
-        target: ref.target,
-        ...(ref.context !== undefined ? { targetContext: ref.context } : {}),
-        collection: ref.collection,
-        optional: ref.optional,
-        unchecked: ref.unchecked,
+        path,
+        target: id.targetName,
+        ...(context !== undefined ? { targetContext: context } : {}),
+        collection: path.some((s) => s.collection),
+        optional: path.some((s) => s.optional),
+        unchecked,
         scope:
-          target && !ref.unchecked
+          target && !unchecked
             ? refScopeOf(
                 referencedRows(target.agg, target.home.aggregates).map(loweredAggregate),
                 local !== undefined,
@@ -227,71 +258,136 @@ export function scopedReferences(
 /** The references of `agg` a write must probe before it persists the row:
  *  the `row-tenant` ones.  Empty for an aggregate whose
  *  every reference is global, so its emitted write path is unchanged. */
-export function admittedReferences(
+export function admittedReferences(agg: AggregateIR, ctx: ReferenceScope): ScopedReference[] {
+  return scopedReferences(agg, ctx).filter((r) => r.scope === "row-tenant");
+}
+
+/** A reference that is a field of the row or part. */
+export interface FieldReference extends ScopedReference {
+  field: string;
+}
+
+/** The `admittedReferences` a frozen backend's save probes: those a field of the
+ *  row or part is.  One inside a value object is refused for a frozen backend
+ *  (`ref:valueObject@aggregate`), so no emitter meets it.  `pool`: the aggregates
+ *  whose tables live beside `agg`'s. */
+export function admittedFieldReferences(
   agg: AggregateIR,
-  hosted: readonly AggregateIR[],
-): ScopedReference[] {
-  return scopedReferences(agg, hosted).filter((r) => r.scope === "row-tenant");
+  pool: readonly AggregateIR[],
+): FieldReference[] {
+  const isId = (f: { type: TypeIR }): boolean => bareMember(f.type).type.kind === "id";
+  const plain: AggregateIR = {
+    ...agg,
+    fields: agg.fields.filter(isId),
+    parts: agg.parts.map((p) => ({ ...p, fields: p.fields.filter(isId) })),
+  };
+  const ctx: ReferenceScope = { name: "", aggregates: [...pool], enums: [], valueObjects: [] };
+  return admittedReferences(plain, ctx).map((r) => ({ ...r, field: rowFieldOf(r) }));
 }
 
 /** The references of `agg` a save checks because of the subtypes of the base they name,
  *  which carry the scope their base does not. */
-export function baseReferences(
-  agg: AggregateIR,
-  hosted: readonly AggregateIR[],
-): ScopedReference[] {
-  return admittedReferences(agg, hosted).filter((r) => {
-    const target = hosted.find((a) => a.name === r.target);
+export function baseReferences(agg: AggregateIR, ctx: ReferenceScope): ScopedReference[] {
+  return admittedReferences(agg, ctx).filter((r) => {
+    const target = ctx.aggregates.find((a) => a.name === r.target);
     return target?.isAbstract && refScopeOf([loweredAggregate(target)], true) === "global";
   });
 }
 
-/** The references of `agg` the foreign key alone would admit too widely: a
- *  global reference to a subtype, or to a base in the middle, whose table its
- *  siblings share.  The save asks that the row is of the named type. */
-export function subtypeReferences(
-  agg: AggregateIR,
-  hosted: readonly AggregateIR[],
-): ScopedReference[] {
-  const pool = [...hosted];
-  return scopedReferences(agg, hosted).filter((r) => {
-    const target = pool.find((a) => a.name === r.target);
-    return (
-      r.scope === "global" &&
-      !r.unchecked &&
-      target !== undefined &&
-      (isTphConcrete(target, pool) ||
-        (rootBaseOf(target, pool) !== target && referencedRows(target, pool).length > 0))
-    );
+/** The global references of `agg` no foreign key decides, so the save asks whether
+ *  the row exists and is of the named type: a reference to a subtype, or to a base
+ *  in the middle, whose table its siblings share; and one inside a list of value
+ *  objects, whose child table holds no key to its target. */
+export function unkeyedReferences(agg: AggregateIR, ctx: ReferenceScope): ScopedReference[] {
+  const pool = [...ctx.aggregates];
+  return scopedReferences(agg, ctx).filter((r) => {
+    const target =
+      r.targetContext === undefined ? pool.find((a) => a.name === r.target) : undefined;
+    if (r.scope !== "global" || r.unchecked || target === undefined) return false;
+    if (isTphConcrete(target, pool)) return true;
+    if (referencedRows(target, pool).length === 0) return false;
+    return rootBaseOf(target, pool) !== target || inValueList(r);
   });
 }
 
-function referenceShape(
-  t: TypeIR,
-):
-  | { target: string; context?: string; collection: boolean; optional: boolean; unchecked: boolean }
-  | undefined {
-  let cur = t;
+/** Whether a list of value objects holds the reference: a child table of the row,
+ *  whose id columns carry no foreign key. */
+export const inValueList = (r: Pick<ScopedReference, "path">): boolean =>
+  r.path.slice(0, -1).some((s) => s.collection);
+
+/** Where the rows of `holder`, an aggregate, a part, a state row or a fold's row,
+ *  store the reference: the mapping's property `prop` of the row itself, or of the
+ *  child table of the value-object list `list`. */
+export function storedReference(
+  r: Pick<ScopedReference, "path">,
+  holder: Pick<AggregateIR, "name" | "fields">,
+  types: AnyTypeScope,
+): { list?: ValueCollectionIR; prop: string } {
+  const [first, ...rest] = r.path;
+  if (rest.length === 0) return { prop: first!.name };
+  const field = holder.fields.find((f) => f.name === first!.name);
+  const list = first!.collection
+    ? valueCollectionsFor(holder).find((c) => c.fieldName === first!.name)
+    : undefined;
+  const leaf =
+    field &&
+    voLeaves(list ? "" : field.name, bareMember(field.type).type, types).find(
+      (l) => l.path.join(".") === rest.map((s) => s.name).join("."),
+    );
+  // A list below the first member has no column (`loom.collection-field-unpersisted`).
+  if (!leaf || inValueList({ path: r.path.slice(1) }))
+    throw new Error(`internal: no column of '${holder.name}' stores '${referencePath(r)}'`);
+  return { ...(list ? { list } : {}), prop: leaf.prop };
+}
+
+/** The type a member holds, without its `?` and `[]`. */
+function bareMember(t: TypeIR): { type: TypeIR; collection: boolean; optional: boolean } {
+  let type = t;
   let collection = false;
   let optional = false;
-  while (cur.kind === "optional" || cur.kind === "array") {
-    if (cur.kind === "optional") {
+  while (type.kind === "optional" || type.kind === "array") {
+    if (type.kind === "optional") {
       optional = true;
-      cur = cur.inner;
+      type = type.inner;
     } else {
       collection = true;
-      cur = cur.element;
+      type = type.element;
     }
   }
-  return cur.kind === "id"
-    ? {
-        target: cur.targetName,
-        context: cur.context,
-        collection,
-        optional,
-        unchecked: cur.unchecked === true,
-      }
-    : undefined;
+  return { type, collection, optional };
+}
+
+/** An `X id` `fields` hold, with the context declaring `X` where that is not
+ *  `ctx`.  An id a value object of another context names bare is of that context. */
+interface NamedId {
+  path: ReferenceStep[];
+  id: Extract<TypeIR, { kind: "id" }>;
+  context?: string;
+}
+
+/** Every id a record with these `fields` stores: the one classifier of what a
+ *  reference is. */
+function namedIds(
+  fields: readonly { name: string; type: TypeIR; optional?: boolean }[],
+  ctx: Pick<BoundedContextIR, "name"> & AnyTypeScope,
+): NamedId[] {
+  const below = (
+    f: { name: string; type: TypeIR; optional?: boolean },
+    above: readonly ReferenceStep[],
+    home: string | undefined,
+    seen: readonly string[],
+  ): NamedId[] => {
+    const { type, collection, optional } = bareMember(f.type);
+    const path = [...above, { name: f.name, collection, optional: optional || !!f.optional }];
+    if (type.kind === "id") {
+      const context = type.context ?? home;
+      return [{ path, id: type, ...(context && context !== ctx.name ? { context } : {}) }];
+    }
+    if (type.kind !== "valueobject" || seen.includes(type.name)) return [];
+    const inner = findValueObjectInScope(ctx, type.name)?.fields ?? [];
+    return inner.flatMap((m) => below(m, path, type.context ?? home, [...seen, type.name]));
+  };
+  return fields.flatMap((f) => below(f, [], undefined, []));
 }
 
 /** A persisted reference into another context, and how the deployable reaches
@@ -317,7 +413,7 @@ export interface ForeignReference extends Omit<ScopedReference, "scope"> {
  *  writing it. */
 export function foreignReferences(
   agg: ReferenceHolder,
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  ctx: ReferenceScope,
   contexts: readonly BoundedContextIR[],
   deployment: {
     sys: Pick<SystemIR, "dataSources">;
@@ -325,7 +421,7 @@ export function foreignReferences(
   },
 ): ForeignReference[] {
   const out: ForeignReference[] = [];
-  for (const ref of scopedReferences(agg, ctx.aggregates)) {
+  for (const ref of scopedReferences(agg, ctx)) {
     if (ref.targetContext === undefined) continue;
     const found = aggregateAt(
       { name: ref.target, context: ref.targetContext },
@@ -354,11 +450,11 @@ export function foreignReferences(
 /** A reference a workflow's state, a stored event of its stream or a folded
  *  row holds, and how its save asks for the row. */
 export interface StateReference {
-  field: string;
+  /** The members from the record down to the id. */
+  path: readonly ReferenceStep[];
   /** The referenced aggregate and the context declaring it. */
   target: string;
   context: string;
-  collection: boolean;
   /** `beside`: the target's table is in the database the save runs on.  `port`:
    *  it is in another one, so the save asks the producer's read port. */
   reach: "beside" | "port";
@@ -379,7 +475,7 @@ export interface StateReference {
  *  event may name a row deleted since, or because of which it was raised. */
 export function stateReferences(
   holder: Pick<AggregateIR, "name" | "fields">,
-  ctx: Pick<BoundedContextIR, "name" | "aggregates">,
+  ctx: ReferenceScope,
   contexts: readonly BoundedContextIR[],
   deployment: Parameters<typeof foreignReferences>[3],
 ): StateReference[] {
@@ -390,14 +486,13 @@ export function stateReferences(
     contains: [],
     capabilities: [],
   };
-  const own = scopedReferences(record, ctx.aggregates)
+  const own = scopedReferences(record, ctx)
     .filter((r) => r.scope === "row-tenant")
     .map(
       (r): StateReference => ({
-        field: r.field,
+        path: r.path,
         target: r.target,
         context: ctx.name,
-        collection: r.collection,
         reach: "beside",
         owned: ownedByTenant(
           ctx.aggregates.find((a) => a.name === r.target),
@@ -413,10 +508,9 @@ export function stateReferences(
       if (!home || !target || !isScoped(target, home)) return [];
       return [
         {
-          field: r.field,
+          path: r.path,
           target: r.target,
           context: r.context,
-          collection: r.collection,
           reach: r.reach === "port" ? "port" : "beside",
           owned: ownedByTenant(target, home),
           ...(r.gate ? { gate: r.gate } : {}),
@@ -434,7 +528,8 @@ export interface UnreachableStateReference {
   owner: { kind: "workflow" | "projection"; name: string };
   /** The record holding the field. */
   holder: string;
-  field: string;
+  /** The members from the record down to the id. */
+  path: readonly ReferenceStep[];
   target: string;
   /** The context that declares the target. */
   targetContext: string;
@@ -462,7 +557,7 @@ export function unreachableStateReferences(
       .map((r) => ({
         owner,
         holder: holder.name,
-        field: r.field,
+        path: r.path,
         target: r.target,
         targetContext: r.context,
       })),
@@ -521,13 +616,12 @@ export function startsCanRefuseReference(contexts: readonly BoundedContextIR[]):
     .flatMap((c) =>
       c.workflows
         .filter((wf) => (wf.creates ?? []).some((s) => s.triggerKind !== "event"))
-        .flatMap((wf) => workflowHolders(wf, c)),
+        .flatMap((wf) => workflowHolders(wf, c))
+        .flatMap((h) => namedIds(h.fields, c)),
     )
-    .flatMap((h) => h.fields)
-    .some((f) => {
-      const ref = referenceShape(f.type);
-      if (!ref || ref.unchecked) return false;
-      const target = targets.get(ref.target);
+    .some(({ id }) => {
+      if (id.unchecked) return false;
+      const target = targets.get(id.targetName);
       return !target || isScoped(target.agg, target.home);
     });
 }
@@ -561,7 +655,7 @@ function certainlyPresent(value: ExprIR): boolean {
 /** Which of `refs`, references of `agg`, a call statement of a body writes with
  *  a value its save is sure to check: a create's fields, or the fields the
  *  called operation assigns.  Root fields only, and not a list, which may be
- *  empty. */
+ *  empty, nor what a value object given whole may leave out. */
 export function writtenReferences(
   call: WorkflowStmtIR,
   agg: AggregateIR,
@@ -581,8 +675,8 @@ export function writtenReferences(
     assigned(agg.operations.find((o) => o.name === call.op)?.statements ?? []);
   }
   return refs.filter((r) => {
-    const value = values.get(r.field);
+    const value = values.get(rowFieldOf(r));
     if (value === undefined || r.via.length > 0 || r.collection) return false;
-    return !r.optional || certainlyPresent(value);
+    return !r.optional || (!inValueObject(r) && certainlyPresent(value));
   });
 }

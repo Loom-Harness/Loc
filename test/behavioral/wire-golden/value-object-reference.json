@@ -1,0 +1,1434 @@
+{
+  "case": "value-object-reference",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "POST",
+      "path": "/api/sites",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 3,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/sites",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 6,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 7,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 8,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/deals/{id}/point",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/point",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 11,
+      "method": "POST",
+      "path": "/api/deals/{id}/agree",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/agree",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/gather",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/gather",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 14,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/bill",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 15,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/bill",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 16,
+      "method": "POST",
+      "path": "/api/deals/{id}/point",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 17,
+      "method": "POST",
+      "path": "/api/deals/{id}/agree",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 19,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "ref": {
+              "note": "ok",
+              "party": "<uuid>",
+              "site": "<uuid>"
+            },
+            "refs": [
+              {
+                "note": "ok",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              }
+            ]
+          }
+        ],
+        "loose": null,
+        "memo": null,
+        "others": [
+          {
+            "note": "ok",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          {
+            "note": "two",
+            "party": "<uuid>",
+            "site": null
+          }
+        ],
+        "ref": {
+          "note": "moved",
+          "party": "<uuid>",
+          "site": null
+        },
+        "terms": {
+          "label": "d",
+          "main": {
+            "note": "ok",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          "second": {
+            "note": "ok",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        },
+        "uses": []
+      }
+    },
+    {
+      "seq": 21,
+      "method": "GET",
+      "path": "/api/deals",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "lines": [
+              {
+                "id": "<volatile:key>",
+                "ref": {
+                  "note": "ok",
+                  "party": "<uuid>",
+                  "site": "<uuid>"
+                },
+                "refs": [
+                  {
+                    "note": "ok",
+                    "party": "<uuid>",
+                    "site": "<uuid>"
+                  }
+                ]
+              }
+            ],
+            "loose": null,
+            "memo": null,
+            "others": [
+              {
+                "note": "ok",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              },
+              {
+                "note": "two",
+                "party": "<uuid>",
+                "site": null
+              }
+            ],
+            "ref": {
+              "note": "moved",
+              "party": "<uuid>",
+              "site": null
+            },
+            "terms": {
+              "label": "d",
+              "main": {
+                "note": "ok",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              },
+              "second": {
+                "note": "ok",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              }
+            },
+            "uses": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 22,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/goods",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 25,
+      "method": "POST",
+      "path": "/api/deals/{id}/supply",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/supply",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "POST",
+      "path": "/api/deals/{id}/supply",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/supply",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 27,
+      "method": "POST",
+      "path": "/api/deals/{id}/supply",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/deals/{id}/loosen",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 29,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [],
+        "loose": {
+          "party": "<uuid>"
+        },
+        "memo": null,
+        "others": [],
+        "ref": {
+          "note": "n",
+          "party": "<uuid>",
+          "site": null
+        },
+        "terms": null,
+        "uses": [
+          {
+            "good": "<uuid>",
+            "times": 1
+          },
+          {
+            "good": "<uuid>",
+            "times": 2
+          }
+        ]
+      }
+    },
+    {
+      "seq": 30,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [],
+        "loose": {
+          "party": "<uuid>"
+        },
+        "memo": null,
+        "others": [],
+        "ref": {
+          "note": "n",
+          "party": "<uuid>",
+          "site": null
+        },
+        "terms": null,
+        "uses": [
+          {
+            "good": "<uuid>",
+            "times": 1
+          },
+          {
+            "good": "<uuid>",
+            "times": 2
+          }
+        ]
+      }
+    },
+    {
+      "seq": 31,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 32,
+      "method": "POST",
+      "path": "/api/sites",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/sites",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 35,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 37,
+      "method": "POST",
+      "path": "/api/deals/{id}/jot",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 38,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 39,
+      "method": "POST",
+      "path": "/api/deals/{id}/point",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/deals/{id}/gather",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/gather",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 41,
+      "method": "POST",
+      "path": "/api/deals/{id}/point",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/point",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 42,
+      "method": "POST",
+      "path": "/api/deals/{id}/bill",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/deals/{id}/bill",
+        "params": {
+          "type": "Crm.Deal"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 43,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "ref": {
+              "note": "held",
+              "party": "<uuid>",
+              "site": "<uuid>"
+            },
+            "refs": [
+              {
+                "note": "held",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              }
+            ]
+          }
+        ],
+        "loose": null,
+        "memo": "kept",
+        "others": [
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        ],
+        "ref": {
+          "note": "again",
+          "party": "<uuid>",
+          "site": "<uuid>"
+        },
+        "terms": {
+          "label": "l",
+          "main": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          "second": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        },
+        "uses": []
+      }
+    },
+    {
+      "seq": 44,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "ref": {
+              "note": "held",
+              "party": "<uuid>",
+              "site": "<uuid>"
+            },
+            "refs": [
+              {
+                "note": "held",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              }
+            ]
+          }
+        ],
+        "loose": null,
+        "memo": "kept",
+        "others": [
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        ],
+        "ref": {
+          "note": "again",
+          "party": "<uuid>",
+          "site": "<uuid>"
+        },
+        "terms": {
+          "label": "l",
+          "main": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          "second": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        },
+        "uses": []
+      }
+    },
+    {
+      "seq": 45,
+      "method": "GET",
+      "path": "/api/deals/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "lines": [
+          {
+            "id": "<volatile:key>",
+            "ref": {
+              "note": "held",
+              "party": "<uuid>",
+              "site": "<uuid>"
+            },
+            "refs": [
+              {
+                "note": "held",
+                "party": "<uuid>",
+                "site": "<uuid>"
+              }
+            ]
+          }
+        ],
+        "loose": null,
+        "memo": "kept",
+        "others": [
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        ],
+        "ref": {
+          "note": "again",
+          "party": "<uuid>",
+          "site": "<uuid>"
+        },
+        "terms": {
+          "label": "l",
+          "main": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          },
+          "second": {
+            "note": "held",
+            "party": "<uuid>",
+            "site": "<uuid>"
+          }
+        },
+        "uses": []
+      }
+    },
+    {
+      "seq": 46,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 47,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 48,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/tickets",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 49,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/tickets",
+        "params": {
+          "type": "Desk.Ticket"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 50,
+      "method": "POST",
+      "path": "/api/tickets",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 51,
+      "method": "POST",
+      "path": "/api/workflows/case",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/case",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 52,
+      "method": "POST",
+      "path": "/api/workflows/case",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 53,
+      "method": "GET",
+      "path": "/api/workflows/case/instances/{id}",
+      "status": 200,
+      "body": {
+        "ticket": "<uuid>",
+        "visit": {
+          "at": "c",
+          "who": "<uuid>"
+        }
+      }
+    },
+    {
+      "seq": 54,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/slips",
+        "params": {
+          "type": "Vault.Slip"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 55,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/slips",
+        "params": {
+          "type": "Vault.Slip"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 56,
+      "method": "POST",
+      "path": "/api/slips",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 57,
+      "method": "POST",
+      "path": "/api/slips/{id}/admit",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/slips/{id}/admit",
+        "params": {
+          "type": "Vault.Slip"
+        },
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/slips/{id}/admit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 59,
+      "method": "POST",
+      "path": "/api/workflows/audit",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/audit",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 60,
+      "method": "POST",
+      "path": "/api/workflows/audit",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances/{id}",
+      "status": 200,
+      "body": {
+        "entry": {
+          "at": "e",
+          "who": "<uuid>"
+        },
+        "slip": "<uuid>"
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/tickets",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "ref": {
+              "note": "ok",
+              "party": "<uuid>",
+              "site": null
+            },
+            "visits": [
+              {
+                "at": "a",
+                "who": "<uuid>"
+              }
+            ]
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/slips",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "entries": [
+              {
+                "at": "b",
+                "who": "<uuid>"
+              }
+            ],
+            "entry": {
+              "at": "d",
+              "who": "<uuid>"
+            },
+            "id": "<volatile:key>"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 64,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 65,
+      "method": "POST",
+      "path": "/api/sites",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 66,
+      "method": "POST",
+      "path": "/api/persons",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 67,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 68,
+      "method": "POST",
+      "path": "/api/deals",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 69,
+      "method": "POST",
+      "path": "/api/workflows/review",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/review",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 70,
+      "method": "POST",
+      "path": "/api/workflows/review",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 71,
+      "method": "GET",
+      "path": "/api/workflows/review/instances/{id}",
+      "status": 200,
+      "body": {
+        "deal": "<uuid>",
+        "terms": {
+          "label": "b",
+          "main": {
+            "note": "ok",
+            "party": "<uuid>",
+            "site": null
+          },
+          "second": {
+            "note": "ok",
+            "party": "<uuid>",
+            "site": null
+          }
+        }
+      }
+    },
+    {
+      "seq": 72,
+      "method": "POST",
+      "path": "/api/workflows/log",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/log",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 73,
+      "method": "POST",
+      "path": "/api/workflows/log",
+      "status": 422,
+      "body": {
+        "code": "problem.dangling-reference",
+        "detail": "The request references a record that does not exist.",
+        "instance": "/api/workflows/log",
+        "status": 422,
+        "title": "Unprocessable Entity",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 74,
+      "method": "POST",
+      "path": "/api/workflows/log",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 75,
+      "method": "GET",
+      "path": "/api/workflows/log/instances/{id}",
+      "status": 200,
+      "body": {
+        "deal": "<uuid>",
+        "size": 2
+      }
+    },
+    {
+      "seq": 76,
+      "method": "POST",
+      "path": "/api/deals/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 77,
+      "method": "POST",
+      "path": "/api/deals/{id}/hint",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 78,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances/{id}",
+      "status": 200,
+      "body": {
+        "deal": "<uuid>",
+        "ref": {
+          "note": "ok",
+          "party": "<uuid>",
+          "site": null
+        }
+      }
+    },
+    {
+      "seq": 79,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deal": "<uuid>",
+            "ref": {
+              "note": "ok",
+              "party": "<uuid>",
+              "site": null
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 80,
+      "method": "GET",
+      "path": "/api/projections/book",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "deal": "<uuid>",
+            "ref": {
+              "note": "ok",
+              "party": "<uuid>",
+              "site": null
+            }
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 81,
+      "method": "PATCH",
+      "path": "/api/firms",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/firms",
+        "instance": "/api/firms",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 82,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 83,
+      "method": "POST",
+      "path": "/api/firms",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/firms",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 84,
+      "method": "GET",
+      "path": "/api/workflows/case/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Case {id} not found",
+        "instance": "/api/workflows/case/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 85,
+      "method": "GET",
+      "path": "/api/workflows/audit/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Audit {id} not found",
+        "instance": "/api/workflows/audit/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 86,
+      "method": "GET",
+      "path": "/api/workflows/review/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Review {id} not found",
+        "instance": "/api/workflows/review/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 87,
+      "method": "GET",
+      "path": "/api/workflows/log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Log {id} not found",
+        "instance": "/api/workflows/log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 88,
+      "method": "GET",
+      "path": "/api/workflows/follow/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Follow {id} not found",
+        "instance": "/api/workflows/follow/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 89,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 401,
+      "body": {
+        "code": "problem.unauthenticated",
+        "detail": "no valid credentials for GET /api/auth/me",
+        "instance": "/api/auth/me",
+        "status": 401,
+        "title": "Unauthorized",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 90,
+      "method": "GET",
+      "path": "/api/auth/me",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "role": "agent",
+        "tenantId": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 91,
+      "method": "POST",
+      "path": "/api/deals/{id}/point",
+      "status": 422,
+      "body": {
+        "code": "problem.field-invalid",
+        "detail": "One or more fields are invalid.",
+        "errors": [
+          {
+            "code": "field.missing",
+            "message": "ref is required",
+            "pointer": "/ref"
+          }
+        ],
+        "instance": "/api/deals/{id}/point",
+        "status": 422,
+        "title": "Validation failed",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

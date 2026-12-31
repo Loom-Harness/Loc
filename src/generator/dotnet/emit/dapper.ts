@@ -48,7 +48,7 @@ import {
 } from "../../../ir/enrich/read-scope.js";
 import { aggregateTableName, partTableName } from "../../../ir/enrich/storage-names.js";
 import { rowVersionGuarded } from "../../../ir/enrich/version-check.js";
-import { admittedReferences } from "../../../ir/plan/ref-scope.js";
+import { admittedFieldReferences } from "../../../ir/plan/ref-scope.js";
 import {
   absenceProbe,
   type ValueObjectScope,
@@ -1861,7 +1861,7 @@ export function renderDapperRepository(
   // Reference admission (ref-admission.ts): each probed target is counted under
   // its own `<Target>Scope` — the restrictions its reads carry.
   const admissionScopes = new Map(
-    admittedReferences(agg, pool).map((ref) => {
+    admittedFieldReferences(agg, pool).map((ref) => {
       const target = pool.find((a) => a.name === ref.target)!;
       const targetTable = sqlIdent(aggregateTableName(target, pool));
       return [
