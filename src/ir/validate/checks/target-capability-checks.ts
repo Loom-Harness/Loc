@@ -106,6 +106,9 @@ export interface ConstructUse {
   readonly origin?: OriginRef;
   /** A reference probe of a system without tenancy checks existence only. */
   readonly untenanted?: boolean;
+  /** Where the refused references may be declared `unchecked` instead: on their own
+   *  field, or in a value object an event holds.  Absent where nowhere is accepted. */
+  readonly uncheckedOn?: "field" | "eventValue";
 }
 
 type UiDetector = (ui: UiIR, sys: SystemIR) => ConstructUse[];
@@ -299,6 +302,13 @@ function tenantOwnedReferenceUses(
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,
       untenanted: sys !== undefined && !sys.tenancy,
+      // A frozen backend refuses an `unchecked` field (`ref:unchecked@aggregate`), and an
+      // event's own field takes none.
+      ...(live
+        ? { uncheckedOn: "field" as const }
+        : stored(agg).length === probed(agg).length
+          ? { uncheckedOn: "eventValue" as const }
+          : {}),
     }));
 }
 
@@ -938,6 +948,7 @@ function refuse(
           dName,
           target: t,
           untenanted: use.untenanted,
+          uncheckedOn: use.uncheckedOn,
         }),
         use,
       );
