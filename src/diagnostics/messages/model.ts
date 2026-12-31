@@ -191,14 +191,12 @@ export const messages = {
     `subtype's id (e.g. 'Customer id'), or change '${p.name}' to ` +
     `sharedTable (TPH) in the binding's \`inheritanceUsing:\` map to allow polymorphic references.`,
   "loom.polymorphic-id-ref-no-subtype": (p: { name: unknown }) =>
-    `'${p.name} id' references the abstract base '${p.name}', which no concrete aggregate extends, so ` +
-    `no row can be referenced. Declare a concrete subtype of '${p.name}', or remove the reference.`,
+    `'${p.name} id' references an abstract base no concrete aggregate extends, so it can name no row. Declare a concrete subtype of '${p.name}', or remove the reference.`,
   "loom.polymorphic-id-ref-mixed-strategy": (p: { name: unknown; names: unknown }) =>
     `'${p.name} id' references the abstract base '${p.name}', but its hierarchy mixes ` +
     `storage strategies: ${p.names} override(s) to \`ownTable\` in the binding's \`inheritanceUsing:\` map and live in a ` +
     `separate table, so a polymorphic '${p.name} id' would silently miss them. Reference ` +
-    `a concrete subtype's id instead, or make every concrete sharedTable (TPH) so the ` +
-    `whole hierarchy shares one table.`,
+    `a concrete subtype's id instead, or make every concrete sharedTable (TPH) so the whole hierarchy shares one table.`,
 
   // ----------------------------------------------------------------------
   // src/language/validators/statements.ts
