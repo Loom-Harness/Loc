@@ -247,18 +247,23 @@ function actionsOf(
     if (!offered.some((o) => o.name === left.name)) {
       const op = agg.members.filter(isOperation).find((o) => o.name === left.name);
       const visibility = op && operationVisibility(op);
-      const names = { of: agg.name, name: left.name };
+      const { name } = left;
       refuse(
         left.at,
         "loom.page-macro-except",
         visibility !== undefined && visibility !== "public"
-          ? diagMessage("loom.page-macro-except#never-offered", { ...names, word: visibility })
-          : op || left.name === "destroy"
-            ? diagMessage("loom.page-macro-except#no-action", names)
+          ? diagMessage("loom.page-macro-except#never-offered", {
+              of: agg.name,
+              name,
+              word: visibility,
+            })
+          : op || name === "destroy"
+            ? diagMessage("loom.page-macro-except#no-action", { of: agg.name, name })
             : diagMessage("loom.page-macro-except#unknown-action", {
-                ...names,
+                of: agg.name,
+                name,
                 suggestion: nearestName(
-                  left.name,
+                  name,
                   offered.map((o) => o.name),
                 ),
               }),
@@ -536,8 +541,7 @@ function readArgs(
 }
 
 /** The fields `except:` leaves out.  A name the declaration has not, or one the macro
- *  would not write anyway, is refused.  A field no page may show stays allowed: hiding a
- *  field in the model breaks no page. */
+ *  would not write anyway, is refused, a field no page may show with it. */
 function checkedExcept(
   macro: PageMacroName,
   { declaration, except }: PageMacroArgs,
@@ -546,8 +550,18 @@ function checkedExcept(
 ): ReadonlySet<string> {
   const shown = new Set(written.map((e) => e.field));
   for (const { name, at: node } of except) {
+    if (shown.has(name)) continue;
+    const of = declaration.name;
     const state = shownStateOf(declaration, name);
-    if (shown.has(name) || state === "hidden") continue;
+    if (state === "hidden") {
+      record({
+        severity: "error",
+        code: "loom.page-macro-except",
+        message: diagMessage("loom.page-macro-except#hidden", { macro, of, name }),
+        node,
+      });
+      continue;
+    }
     record({
       severity: "error",
       code: "loom.page-macro-except",
@@ -555,11 +569,11 @@ function checkedExcept(
         state === "unknown"
           ? diagMessage("loom.page-macro-except#unknown", {
               macro,
-              of: declaration.name,
+              of,
               name,
               suggestion: nearestName(name, shown),
             })
-          : diagMessage("loom.page-macro-except#no-effect", { macro, of: declaration.name, name }),
+          : diagMessage("loom.page-macro-except#no-effect", { macro, of, name }),
       node,
     });
   }

@@ -101,7 +101,7 @@ describe("an unfolded page follows the model", () => {
     expect(app["web/src/pages/tasks/list.tsx"]).toContain("priority");
   }, 60_000);
 
-  it("hides a field that becomes `secret` or `internal` later, one named in `except:` too", async () => {
+  it("hides a field that becomes `secret` or `internal` later, and refuses it in `except:`", async () => {
     for (const word of ["secret", "internal"]) {
       const hide = (source: string) => source.replace("notes: string?", `${word} notes: string?`);
       const unfolded = await unfold(system(), "pages", "Web");
@@ -109,7 +109,11 @@ describe("an unfolded page follows the model", () => {
       expect(left).not.toBe(unfolded);
       const kept = await web(hide(system()));
       expect(await web(hide(unfolded)), word).toEqual(kept);
-      expect(await web(hide(left)), word).toEqual(kept);
+      expect(await errorsOf(hide(left)), word).toEqual([
+        expect.stringContaining(
+          "loom.page-macro-except: `columns(of: Task)` never shows 'notes': the api does not send it",
+        ),
+      ]);
     }
   }, 120_000);
 
@@ -480,6 +484,16 @@ describe("a page macro that cannot stand is refused, once", () => {
     [
       "a field that is not shown",
       table("columns(of: Task, except: [display])"),
+      "loom.page-macro-except",
+    ],
+    [
+      "a secret field in the `except:` of `fields`",
+      record("fields(of: Task, from: data, except: [pin])"),
+      "loom.page-macro-except",
+    ],
+    [
+      "an internal field in the `except:` of `cards`",
+      record("cards(of: Task, from: data, except: [hint])"),
       "loom.page-macro-except",
     ],
     [

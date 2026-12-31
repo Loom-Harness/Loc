@@ -22,12 +22,8 @@ const MODEL = `system Shop {
   api SalesApi has routes(of: Core)
   ui WebApp has pages(of: [SalesApi]), home {
     on Sales.ReceiptIssued(e) { }
-    page Glance(id: Item id) {
-      route: "/glance/:id"
-      body: QueryView {
-        of: SalesApi.getItemById(id: id), single: true,
-        data: one => Stack { actions(of: Item, via: [SalesApi], id: id, from: one, except: [waive]) }
-      }
+    component Glance(shown: Item, key: Item id) {
+      body: Stack { actions(of: Item, via: [SalesApi], id: key, from: shown, except: [waive]) }
     }
   }
   subdomain Core {

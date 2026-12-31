@@ -85,6 +85,8 @@ export const messages = {
     suggestion: string | undefined;
   }) =>
     `\`${p.macro}(of: ${p.of})\`: '${p.of}' has no field '${p.name}'.${didYouMean(p.suggestion)}`,
+  "loom.page-macro-except#hidden": (p: { macro: string; of: string; name: string }) =>
+    `\`${p.macro}(of: ${p.of})\` never shows '${p.name}': the api does not send it. Delete it from \`except:\`.`,
   "loom.page-macro-except#no-effect": (p: { macro: string; of: string; name: string }) =>
     `\`${p.macro}(of: ${p.of})\` does not show '${p.name}' anyway, so leaving it out changes nothing. Delete it from \`except:\`.`,
   "loom.pages-no-new-page": (p: { aggregate: string; path: string; reason: string }) =>
