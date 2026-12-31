@@ -258,6 +258,13 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a store, or the recorder of a context's reads, creates a row of its own accord",
   },
   {
+    // They decide who may enter a tenant, and with which role.
+    from: callersModule,
+    names: ["bindCallerLookups"],
+    only: ["hostApp"],
+    why: "only the host app says what is read before a body runs for another caller",
+  },
+  {
     from: callersModule,
     names: ["requestCaller", "callerOf", "reactionTo", "holdWork"],
     only: ["entry"],

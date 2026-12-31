@@ -375,7 +375,8 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitWorkFiles } from "./ambient-work.js";
-import { actorIdField, emitAuthFiles } from "./auth-emit.js";
+import { bindCallerLookupsLines } from "./auth-callers.js";
+import { actorIdField, callersPlan, emitAuthFiles } from "./auth-emit.js";
 import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
 import { renderDatabasesModule } from "./databases-builder.js";
@@ -2176,6 +2177,22 @@ export function generateTypeScriptForContexts(
     authRequired && system
       ? hostedAskedRegistry(system.sys, system.deployable.contextNames)
       : undefined;
+  const partnerDatabase = databaseOfContext(systemPartnerLink(system.sys)?.context.name);
+  const callerLookups =
+    authRequired && usesWork
+      ? bindCallerLookupsLines(
+          callersPlan(
+            system.sys,
+            system.deployable.contextNames,
+            tenantSourceOf(system.sys, system.deployable),
+          ),
+          {
+            registry: registryDatabase,
+            memberships: membershipDatabase,
+            partners: partnerDatabase,
+          },
+        )
+      : null;
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -2232,7 +2249,8 @@ export function generateTypeScriptForContexts(
         authRequired && system && systemHasCrossOrgEmits(system.sys)
           ? hostedPartnerLink(system.sys, system.deployable.contextNames)
           : undefined,
-      partnerDatabase: databaseOfContext(systemPartnerLink(system.sys)?.context.name),
+      partnerDatabase,
+      ...(callerLookups === null ? {} : { bindCallerLookups: callerLookups }),
       ...(askedRegistry
         ? {
             bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
