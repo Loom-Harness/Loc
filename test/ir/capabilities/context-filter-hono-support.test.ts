@@ -1,7 +1,7 @@
 // Capability-filter support guard.  Principal-referencing filters (tenancy,
 // `currentUser.*`) on a RELATIONAL aggregate are wired on the Hono/Drizzle
-// backend (DEBT-01 — rendered against the ambient `requireCurrentUser()`
-// accessor, the analogue of EF Core `HasQueryFilter`).  Still gated with
+// backend (DEBT-01 — rendered against the caller of the repository's
+// `work`, the analogue of EF Core `HasQueryFilter`).  Still gated with
 // loom.context-filter-no-principal:
 //   1. non-relational shapes (shape: document / shape: embedded) carrying a
 //      principal filter on the elixir backend (handled below per case);
@@ -139,8 +139,8 @@ system Shop {
   });
 
   it("accepts a principal filter on a non-relational (document) hono aggregate (DEBT-02 Slice B — in-app actor eval)", async () => {
-    // The document read binds the ambient principal fail-closed
-    // (`const currentUser = requireCurrentUser();`) and AND-s the principal
+    // The document read binds the principal fail-closed
+    // (`const currentUser = userOf(this.#work.caller);`) and AND-s the principal
     // predicate over the rehydrated aggregate.
     expect(
       await honoFilterErrors(
@@ -192,7 +192,7 @@ system Shop {
     ).toEqual([]);
   });
 
-  it("accepts a PRINCIPAL filter on a node embedded aggregate (DEBT-02 — requireCurrentUser() SQL where)", async () => {
+  it("accepts a PRINCIPAL filter on a node embedded aggregate (DEBT-02 — SQL where for the caller)", async () => {
     expect(
       await honoFilterErrors(
         sys("node", { shape: "embedded", filter: "filter this.tenantId == currentUser.tenantId" }),
@@ -208,7 +208,7 @@ system Shop {
     ).toEqual([]);
   });
 
-  it("accepts a PRINCIPAL filter on a node DOCUMENT aggregate (DEBT-02 Slice B — requireCurrentUser() in-app eval)", async () => {
+  it("accepts a PRINCIPAL filter on a node DOCUMENT aggregate (DEBT-02 Slice B — in-app eval for the caller)", async () => {
     expect(
       await honoFilterErrors(
         sys("node", { shape: "document", filter: "filter this.tenantId == currentUser.tenantId" }),
@@ -253,7 +253,7 @@ describe("python capability-filter support guard (W1a)", () => {
   // (`currentUser.*`) RELATIONAL case: the predicate renders
   // `require_current_user().<claim>` against the ambient ContextVar accessor
   // and AND-s into every root read (no read-method parameter — the SQLAlchemy
-  // analogue of node's `requireCurrentUser()` weave).  DEBT-02 tail then wired
+  // analogue of node's `userOf(work.caller)` weave).  DEBT-02 tail then wired
   // the `shape: embedded` case (both non-principal and principal): an embedded
   // aggregate's root scalars are real columns, so `contextFilterPredicate` AND-s
   // into the embedded SQL reads exactly like the relational path.  DEBT-02 tail

@@ -37,13 +37,17 @@ export const PRINCIPAL_ROLE = "role";
  *  tenant's membership table. */
 export const TENANT_MEMBERSHIP_CAPABILITY = "tenantMembership";
 
+/** The macro that writes a share aggregate (`has sharing`). */
+const SHARING_MACRO = "sharing";
+
 /** Whether the create a macro synthesizes narrows the create input to its own
- *  params, as an authored create does.  Only the membership invite does: it
- *  takes `email` and `role`, never `user`, which only the bind writes.  Every
+ *  params, as an authored create does.  The membership invite does: it takes
+ *  `email` and `role`, never `user`, which only the bind writes.  So does a share's:
+ *  one is never created revoked.  Every
  *  other macro's create states the full input (`crud` builds its list
  *  before `extends` is resolved, so it omits inherited fields). */
 export function macroCreateNarrows(macroName: string | undefined): boolean {
-  return macroName === TENANT_MEMBERSHIP_CAPABILITY;
+  return macroName === TENANT_MEMBERSHIP_CAPABILITY || macroName === SHARING_MACRO;
 }
 
 /** The principal fields a pending membership binds on: the e-mail the row was

@@ -8,7 +8,7 @@
 import { ref } from "../../../generator/_imports/symbol.js";
 import { jsGlobal, refType, tsNamed } from "../../../generator/_imports/ts.js";
 import { renderHonoStoreLogCall } from "../../../generator/_obs/render-hono.js";
-import { readingBeside } from "../../../generator/typescript/emit/database-handle.js";
+import { connectionOf, readingOnWork } from "../../../generator/typescript/emit/database-handle.js";
 import { authModule, NODE_MODULES } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { orglessEventNames } from "../../../ir/plan/event-org.js";
@@ -16,25 +16,24 @@ import type { EventIR, SystemIR } from "../../../ir/types/loom-ir.js";
 
 /** The statement `createApp` binds the middleware's registry read with.
  *  `database` names the registry's database on a deployable with several: the
- *  asking body's transaction may be on another. */
+ *  asking body's transaction may be on another.  A request asks before it has a
+ *  `work`, on the connection itself. */
 export function bindTenantStatesLine(database: string | undefined): string {
   const bind = ref(tsNamed(authModule("middleware"), "bindTenantStates"));
   const open = ref(tsNamed(NODE_MODULES.orgStore, "openOrgs"));
   const scope = ref(tsNamed(NODE_MODULES.store, "systemScope"));
-  return `  ${bind}((org, handle) => ${open}(${readingBeside(database)}, ${scope}("may the tenant be entered")).stateOf(org));`;
+  const state = (db: string): string =>
+    `${open}(${db}, ${scope}("may the tenant be entered")).stateOf(org)`;
+  return [
+    `  ${bind}((org, work) =>`,
+    `    work === undefined ? ${state(connectionOf(database))} : ${readingOnWork(database, state("db"))},`,
+    "  );",
+  ].join("\n");
 }
 
 /** `host/closed-tenants.ts`: the wrapper every delivery path runs behind.
- *  `events`: the events the deployable dispatches.  `database` names the
- *  registry's on a deployable with several: the read runs in the relay's
- *  transaction where that is on it, and never asks its pool for a second
- *  connection meanwhile. */
-export function renderClosedOrgDelivery(
-  sys: SystemIR,
-  events: readonly EventIR[],
-  database: string | undefined,
-): string {
-  const registry = database === undefined ? "relay" : `relay.on(${JSON.stringify(database)})`;
+ *  `events`: the events the deployable dispatches. */
+export function renderClosedOrgDelivery(sys: SystemIR, events: readonly EventIR[]): string {
   const orgless = JSON.stringify([...orglessEventNames(sys, events)].sort());
   const dispatcher = TT.DomainEventDispatcher;
   const closed = ref(tsNamed(authModule("middleware"), "orgIsClosed"));
@@ -52,7 +51,7 @@ export function renderClosedOrgDelivery(
     `      // Read off the plain shape: a model may declare no event at all.`,
     `      const { type } = event as { readonly type: string };`,
     `      const org = ORGLESS_EVENTS.has(type) ? null : ((origin as ${TT.EventOrigin} | null)?.tenant ?? null);`,
-    `      if (await (relay === undefined ? ${closed}(org) : ${registry}.run((db) => ${closed}(org, db)))) {`,
+    `      if (await ${closed}(org, relay)) {`,
     `        ${renderHonoStoreLogCall("deliveryDropped", 'event_type: type, tenant_context: org, reason: "org_closed"', T.requestLog)}`,
     `        ${T.recordDroppedDelivery}("org_closed");`,
     `        return;`,

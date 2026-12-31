@@ -179,6 +179,14 @@ function argType(arg: ExprIR): TypeIR | undefined {
   return { kind: "primitive", name: arg.lit };
 }
 
+/** The write each form of a fixed kind takes, as a refusal says it. */
+const FORM_TAKES: Readonly<Record<string, string>> = {
+  CreateForm: "the write at an aggregate's create route (`POST /orders`)",
+  DestroyForm:
+    "the write at an aggregate's destroy route (`DELETE /orders/{id}`) that asks for nothing but the `id`",
+  WorkflowForm: "the start of a workflow",
+};
+
 export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]): void {
   const seen = new Set<string>();
   const once = (d: LoomDiagnostic): void => {
@@ -312,6 +320,20 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       if (!op) continue;
       // `checkOperationFormShape` refuses a read in a form.
       if (c.formRead) continue;
+      if (c.wrongForm) {
+        const given = callParameters(op, sys).some((p) => p.name === "id") ? "(id: id)" : "";
+        once({
+          severity: "error",
+          code: "loom.api-call-argument",
+          message: diagMessage("loom.api-call-argument#form-own-write", {
+            form: c.wrongForm,
+            takes: FORM_TAKES[c.wrongForm] ?? "another write",
+            call: `${c.api}.${c.resolved.name}${given}`,
+          }),
+          source: `${ui.name}/${c.site}`,
+        });
+        continue;
+      }
       if (op.bare) {
         if (!c.formOperand) {
           once({
@@ -483,7 +505,10 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       });
       // A form asks for what the call leaves out, but an aggregate's operation
       // or destroy is sent to a record's address, which its form has no input for.
-      const sentTo = op.kind === "operation" || op.kind === "destroy" ? "id" : undefined;
+      const sentTo =
+        op.kind === "operation" || op.kind === "destroy" || c.form === "DestroyForm"
+          ? "id"
+          : undefined;
       const unnamed = c.resolved.args.some((_, i) => !names[i]);
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
@@ -497,7 +522,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
                 form: c.form ?? "OperationForm",
                 call: `${c.api}.${c.resolved.name}`,
                 inComponent: c.site.startsWith("component "),
-                aggregate: op.aggregate,
+                aggregate: op.aggregate || op.destroys || "",
               })
             : diagMessage("loom.api-call-argument#missing", {
                 site: c.site,
@@ -516,6 +541,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         code: "loom.unhandled-result",
         message: diagMessage("loom.unhandled-result#form", {
           site: f.site,
+          form: f.form,
           api: f.api,
           operation: f.operation,
           type: f.result,
@@ -529,7 +555,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
     // sends it.  A `GET` route dropped as a statement is refused alike.
     for (const c of calls) {
       const op = c.resolved?.pageApiOp;
-      if (!op || op.bare || c.matched || c.formOperand || c.linkOperand) continue;
+      if (!op || op.bare || c.matched || c.formOperand || c.wrongForm || c.linkOperand) continue;
       const write = op.method.toUpperCase() !== "GET";
       if (!write && !(c.dropped && op.kind === "route")) continue;
       const host = c.site.replace(/ \(.*\)$/, "");

@@ -11,6 +11,8 @@
   "Customers.Customer.rule.usernameMustBeLowercaseStartingWithLetter": "Not met: username must be lowercase starting with letter",
   "Customers.Customer.rule.usernameMustBeThreeToThirtyTwoCharacters": "Not met: username must be three to thirty two characters",
   "Customers.Customer.rule.usernameMustDifferFromEmail": "Not met: username must differ from email",
+  "Orders.Order.addLine.field.qty": "Qty",
+  "Orders.Order.addLine.picker.productId": "Product",
   "Orders.Order.addLine.rule.linesCanOnlyBeAddedToDraftOrders": "Not met: lines can only be added to draft orders",
   "Orders.Order.addLine.rule.quantityMustBePositive": "Not met: quantity must be positive",
   "Orders.Order.confirm.rule.onlyDraftOrdersCanBeConfirmed": "Not met: only draft orders can be confirmed",

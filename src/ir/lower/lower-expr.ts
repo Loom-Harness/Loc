@@ -3584,8 +3584,11 @@ export function resolveNameRef(name: string, env: Env, node?: AstNode): ExprIR {
   // Criterion candidate alias (`criterion … of T as o`): a bare `o` IS the
   // candidate — resolve it exactly as `this`, so `o.region` lowers identically
   // to `this.region` and stays SQL-queryable.
-  if (name === env.candidateAlias) return { kind: "this" };
+  // A name the expression itself binds (a lambda's parameter, the row of an
+  // `exists`) is the nearer one.
   const local = env.locals.get(name);
+  const inner = local?.kind === "lambda" || local?.kind === "row";
+  if (name === env.candidateAlias && !inner) return { kind: "this" };
   // A component's `action` param is a handler, not a value: it falls through to
   // the action-ref arm, so every handler slot binds it.
   const handlerParam = local?.type.kind === "action" && env.actions?.has(name) === true;
@@ -4352,6 +4355,8 @@ function routeOpCall(
       kind: "route",
       aggregate: "",
       verb: route.id,
+      ...(route.creates ? { creates: route.creates } : {}),
+      ...(route.destroys ? { destroys: route.destroys } : {}),
       ...(route.responseType ? { responseType: route.responseType } : {}),
     },
   };

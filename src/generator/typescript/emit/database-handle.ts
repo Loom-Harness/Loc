@@ -8,8 +8,8 @@ import { T } from "../ts-symbols.js";
 export const connectionOf = (database: string | undefined): string =>
   database === undefined ? "db" : `${T.databaseHandle}(${JSON.stringify(database)})`;
 
-/** The same for a read that may stand beside a body: on the body's `handle` where it hands
- *  one, since a second connection would wait for the pool.  That handle is `database`'s:
- *  the body asks its work for it (`Work.on`). */
-export const readingBeside = (database: string | undefined): string =>
-  `(handle ?? ${connectionOf(database)}) as typeof db`;
+/** A read of `read`, over `db`, on `work`, or on the part of it that is on `database`: in
+ *  its transaction where one is open there, since a second connection would wait for the
+ *  pool. */
+export const readingOnWork = (database: string | undefined, read: string): string =>
+  `work${database === undefined ? "" : `.on(${JSON.stringify(database)})`}.run((db) => ${read})`;

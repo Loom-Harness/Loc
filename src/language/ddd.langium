@@ -2556,7 +2556,12 @@ SelfType:
     selfRef?='Self' 'id';
 
 IdType:
-    target=[NamedDecl:ContextQualifiedName] 'id';
+    target=[NamedDecl:IdTargetName] 'id';
+
+// `AuditEntry` is a keyword for the history record a read answers; before `id` it
+// is the built-in aggregate, as a policy rule's `read AuditEntry` is.
+IdTargetName returns string:
+    ContextQualifiedName | 'AuditEntry';
 
 NamedType:
     target=[NamedDecl:ContextQualifiedName];

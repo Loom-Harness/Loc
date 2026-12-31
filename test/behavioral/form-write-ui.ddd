@@ -46,6 +46,16 @@ system FormWrite {
         operation decide(status: OrderStatus, note: string) { status := status  note := note }
       }
 
+      // The author's commands take the routes of its create and its destroy.
+      aggregate Tray has crud { label: string }
+      command PlaceTray { label: string }
+      commandHandler PlaceTray(cmd: PlaceTray): Tray id {
+        let t = Tray.create(label: cmd.label)
+        return t.id
+      }
+      command ScrapTray { id: Tray id }
+      commandHandler ScrapTray(cmd: ScrapTray) { let t = Tray.get(cmd.id)  t.destroy() }
+
       command AddOrderLine { id: Order id, product: Product id, qty: int, price: money }
       commandHandler AddOrderLine(cmd: AddOrderLine) {
         let o = Order.get(cmd.id)
@@ -59,14 +69,17 @@ system FormWrite {
         return o.id
       }
     }
-    // `has handlers`, unfolded, with one statement more in `ShipCrate`: the
-    // scaffolded page of a crate keeps its form.
+    // `has handlers`, unfolded, with one statement more in `CreateCrate`, in
+    // `ShipCrate` and in `DestroyCrate`: the scaffolded pages of a crate keep
+    // their forms.  `DeleteCrate`, `Navigate` and `Window` are named like what the
+    // page's delete button uses.
     context Dock {
       aggregate Crate {
         label: string
         carrier: string?
         moves: int
         create(label: string) { label := label  moves := 0 }
+        destroy { }
         operation ship(carrier: string) { carrier := carrier }
         operation moved() { moves := moves + 1 }
       }
@@ -83,6 +96,10 @@ system FormWrite {
 
       command CreateCrate {
         label: string
+      }
+
+      command DestroyCrate {
+        id: Crate id
       }
 
       command ShipCrate {
@@ -103,7 +120,14 @@ system FormWrite {
 
       commandHandler CreateCrate(cmd: CreateCrate): Crate id {
         let crate = Crate.create(label: cmd.label)
+        crate.moved()
         return crate.id
+      }
+
+      commandHandler DestroyCrate(cmd: DestroyCrate) {
+        let crate = Crate.get(cmd.id)
+        crate.moved()
+        crate.destroy()
       }
 
       commandHandler ShipCrate(cmd: ShipCrate) {
@@ -117,6 +141,26 @@ system FormWrite {
         crate.moved()
       }
 
+      command DeleteCrate { id: Crate id, reason: string }
+      commandHandler DeleteCrate(cmd: DeleteCrate) {
+        let crate = Crate.get(cmd.id)
+        crate.ship(cmd.reason)
+      }
+      command Navigate { id: Crate id }
+      commandHandler Navigate(cmd: Navigate) { let crate = Crate.get(cmd.id)  crate.moved() }
+      command Window { id: Crate id }
+      commandHandler Window(cmd: Window) { let crate = Crate.get(cmd.id)  crate.moved() }
+
+      // A create that asks for nothing.
+      aggregate Pallet { moves: int  create(moves: int) { moves := moves } }
+      response PalletResponse { moves: int }
+      query GetPalletById { id: Pallet id }
+      queryHandler GetPalletById(q: GetPalletById): PalletResponse { let p = Pallet.get(q.id)  return p }
+      query ListPallets {}
+      queryHandler ListPallets(q: ListPallets): Pallet paged { let r = Pallet.all()  return r }
+      command OpenPallet {}
+      commandHandler OpenPallet(cmd: OpenPallet): Pallet id { let p = Pallet.create(moves: 0)  return p.id }
+
       queryHandler ListCrates(query: ListCrates): Crate paged {
         let result = Crate.all()
         return result
@@ -126,11 +170,20 @@ system FormWrite {
   api OrderingApi has routes(of: Core) {
     route POST "/orders/{id}/add_order_line" send Ordering.AddOrderLine
     route POST "/orders/import" send Ordering.ImportOrder
+    route POST "/trays" send Ordering.PlaceTray
+    route DELETE "/trays/{id}" send Ordering.ScrapTray
     route GET "/crates" send Dock.ListCrates
     route GET "/crates/{id}" send Dock.GetCrateById
+    route DELETE "/crates/{id}" send Dock.DestroyCrate
     route POST "/crates" send Dock.CreateCrate
     route POST "/crates/{id}/ship" send Dock.ShipCrate
     route POST "/crates/{id}/moved" send Dock.MovedCrate
+    route GET "/pallets" send Dock.ListPallets
+    route GET "/pallets/{id}" send Dock.GetPalletById
+    route POST "/pallets" send Dock.OpenPallet
+    route POST "/crates/{id}/delete" send Dock.DeleteCrate
+    route POST "/crates/{id}/navigate" send Dock.Navigate
+    route POST "/crates/{id}/window" send Dock.Window
   }
 
   ui WebApp has pages(of: [OrderingApi]), home {
@@ -151,8 +204,11 @@ system FormWrite {
     }
     page Bench(id: Order id) {
       route: "/bench/:id"
+      // Named like the local of the hook of `ImportOrder`.
+      action importOrderWrite() { toast("hi") }
       body: Stack {
         OperationForm { OrderingApi.importOrder },
+        Button { "Greet", onClick: importOrderWrite, testid: "greet" },
         OperationForm { OrderingApi.addOrderLine(id: id) },
         OperationForm { OrderingApi.addOrderLine(id: id, qty: 100), testid: "too-many" }
       }
@@ -185,5 +241,7 @@ language Domain {
   term Depot { plural: Depots }
   term Locker { plural: Lockers }
   term Order { plural: Orders }
+  term Pallet { plural: Pallets }
+  term Tray { plural: Trays }
   term Product { plural: Products }
 }

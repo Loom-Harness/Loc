@@ -4,7 +4,7 @@
 // Both are plan facts in `src/ir/plan/gathered-read.ts`: `sameStorage` (which
 // hosted contexts share a storage) and `gatheredRead` (each source and join of
 // a projection, with its declaring context and the producer's gate, scope and
-// masks).  Three rules:
+// masks).  Four rules:
 //
 //   colocation — a comparison of two `storageName`s, over `src/`: deciding
 //                whether two contexts share a storage outside `sameStorage`.
@@ -17,6 +17,10 @@
 //                itself (`byIdRouteFind`, `listReadGate`, `rowScope…`,
 //                `readFilterRestrictions`, `responseMaskedFields`,
 //                `aggregateWireMasked`): it takes them off `gatheredRead`.
+//   row        — an alias looked up by an expression's name: which row, and which
+//                member of it, an expression reads is `rowReads` / `joinedRow`
+//                (`src/ir/util/join-read.ts`), which tells a lambda's parameter
+//                from the joined row it is named like.
 //
 // Waivers ratchet: a waived file that no longer matches fails until its waiver
 // is deleted, and a deferral fails once its `reviewUntil` passes or is parked
@@ -36,6 +40,10 @@ const COLOCATION = /\.storageName\s*[!=]==\s*[\w?.!()[\]]+\.storageName\b/;
 const HOME = /\.aggregates\.some\(\s*\(?(\w+)(?::[^)]*)?\)?\s*=>\s*\1\.name\s*===/;
 const POLICY =
   /\b(byIdRouteFind|listReadGate|rowScope|rowScopeRestrictions|composeRowScope|readFilterRestrictions|responseMaskedFields|aggregateWireMasked)\s*\(/;
+
+const ROW =
+  /\balias(es|Map)?\.(has|get)\((\w+\.)*name\)|\.name\s*===\s*(\w+\.)?(alias|sourceAlias)\b/;
+const ROW_FACT = "src/ir/util/join-read.ts";
 
 /** The projection readers: every file that renders a projection's
  *  `from` / `join` read. */
@@ -75,5 +83,10 @@ describe("gathered-read census", () => {
 
   it("policy: no projection reader computes a read gate, row scope or mask itself", () => {
     expect(PROJECTION_READERS.filter((f) => POLICY.test(code(f)))).toEqual([]);
+  });
+
+  it("row: only one module looks up a joined row by the name an expression reads it by", () => {
+    const readers = ALL.filter((f) => /^src\/(ir|platform|generator)\//.test(f));
+    expect(readers.filter((f) => ROW.test(code(f)))).toEqual([ROW_FACT]);
   });
 });

@@ -132,12 +132,18 @@ describe("group-by shape gates", () => {
 
   it("rejects group by without a from source", async () => {
     expect(
-      await codes(
-        context(`projection Nope key: orderId { orderId: Order id  n: int
+      await codes(context(`projection Nope { status: OrderStatus  group by status }`)),
+    ).toContain("loom.projection-groupby-source-invalid");
+  });
+
+  it("rejects group by on a folded projection as a clause beside its folds", async () => {
+    const cs = await codes(
+      context(`projection Nope key: orderId { orderId: Order id  n: int
           on(e: OrderPlaced) { n := 1 }
           group by o.status }`),
-      ),
-    ).toContain("loom.projection-groupby-source-invalid");
+    );
+    expect(cs).toContain("loom.projection-query-and-fold-invalid");
+    expect(cs).not.toContain("loom.projection-groupby-source-invalid");
   });
 
   it("rejects group by over a keyed projection", async () => {

@@ -32,7 +32,7 @@ system Acme {
           emit OrderConfirmed { order: id, at: now() }
         }
 
-        // Only `addProduct` below calls this: a customer must not choose the price.
+        // Only `AddProduct` below calls this: a customer must not choose the price.
         internal operation addLine(productId: Products.Product id, qty: int, price: Money) {
           precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
           precondition quantityMustBePositive: qty > 0
@@ -50,11 +50,11 @@ system Acme {
       }
 
       // Reads the price from the catalog and stores a copy on the line.
-      workflow addProduct {
-        create(order: Order id, product: Products.Product id, qty: int) {
-          let price = send Products.PriceOf { product: product }
-          send AddLine { id: order, productId: product, qty: qty, price: price }
-        }
+      command AddProduct { id: Order id, product: Products.Product id, qty: int }
+      commandHandler AddProduct(cmd: AddProduct) {
+        let price = send Products.PriceOf { product: cmd.product }
+        let order = Order.get(cmd.id)
+        order.addLine(cmd.product, cmd.qty, price)
       }
     }
   }
@@ -78,7 +78,9 @@ system Acme {
   resource productState { for: Products, kind: state, use: primary }
 
   // Pick the runtime: node, dotnet, python, java or elixir.  Switch any time.
-  api SalesApi has routes(of: Sales)
+  api SalesApi has routes(of: Sales) {
+    route POST "/orders/{id}/add_product" send Orders.AddProduct
+  }
   api CatalogApi has routes(of: Catalog)
   deployable api { platform: node, contexts: [Orders, Products], resources: [orderState, productState], port: 3000, serves: [SalesApi, CatalogApi] }
 
@@ -96,7 +98,7 @@ system Acme {
   test e2e "create and confirm an order" against api {
     let prod = CatalogApi.createProduct(sku: "W-1", price: { amount: money("5.0"), currency: USD })
     let ord  = SalesApi.createOrder(customerId: "c-1", placedAt: "2024-01-01T00:00:00Z")
-    SalesApi.startAddProduct(order: ord.id, product: prod.id, qty: 3)
+    SalesApi.addProduct(id: ord.id, product: prod.id, qty: 3)
     SalesApi.confirmOrder(id: ord.id)
     let read = SalesApi.getOrderById(id: ord.id)
     expect(read.status).toBe(Confirmed)

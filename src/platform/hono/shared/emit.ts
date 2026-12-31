@@ -2413,10 +2413,7 @@ export function generateTypeScriptForContexts(
     writeStore(NODE_FILES.partnerStore, renderPartnersStore(partnerLink, usingMikro));
   }
   if (closable && system) {
-    out.set(
-      NODE_FILES.closedOrgDelivery,
-      renderClosedOrgDelivery(system.sys, merged.events, databaseOfContext(closable.context.name)),
-    );
+    out.set(NODE_FILES.closedOrgDelivery, renderClosedOrgDelivery(system.sys, merged.events));
   }
   const place = (
     ctxName: string,

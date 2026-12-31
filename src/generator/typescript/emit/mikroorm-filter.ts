@@ -766,8 +766,9 @@ export function whereToMikroFilter(
 // correlated, so it needs the root entity's alias: MikroORM names the root
 // table itself (`e0`), and hands that name to a `raw((alias) => …)` callback,
 // which is how `this.<col>` reaches `<alias>.<col>` inside the subquery.  The
-// quantified table takes its own alias (`loom_<row>`), so its columns never
-// resolve to the outer row's.
+// quantified table takes its own alias (`loom_<row>_<depth>`), so its columns never
+// resolve to the outer row's.  The depth counts the `exists` around it: a scope an
+// `exists` brings along may name its row as the enclosing one does.
 //
 // The quantified aggregate's read scope is inlined into the subquery as raw
 // SQL: MikroORM's global filters apply to an entity query, never to a raw
@@ -785,6 +786,8 @@ interface ExistsSqlScope {
   acc: string;
   aggs: readonly EnrichedAggregateIR[];
   params: string[];
+  /** How many `exists` enclose the predicate. */
+  depth: number;
 }
 
 function existsEntry(
@@ -793,7 +796,15 @@ function existsEntry(
   aggs: readonly EnrichedAggregateIR[],
   root: FilterRoot | undefined,
 ): string {
-  const scope: ExistsSqlScope = { outer: "${a}", root, rows: new Map(), acc, aggs, params: [] };
+  const scope: ExistsSqlScope = {
+    outer: "${a}",
+    root,
+    rows: new Map(),
+    acc,
+    aggs,
+    params: [],
+    depth: 0,
+  };
   const sql = existsSql(e, scope);
   if (sql === null) throw new Error(`mikroorm: unsupported 'exists ${e.aggregate}' predicate`);
   // A JS template literal: the outer alias is spliced in at query time.
@@ -807,10 +818,11 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
   const pool = e.context === undefined ? sc.aggs : (hostedAggregatesOf(e.context) ?? []);
   const inner = pool.find((a) => a.name === e.aggregate);
   if (!inner) return null;
-  const alias = `loom_${snake(e.binding)}`;
+  const depth = sc.depth + 1;
+  const alias = `loom_${snake(e.binding)}_${depth}`;
   const rows = new Map(sc.rows);
   rows.set(e.binding, { alias, agg: inner });
-  const sub: ExistsSqlScope = { ...sc, rows };
+  const sub: ExistsSqlScope = { ...sc, rows, depth };
   const terms: string[] = [];
   const pred = rawPredicateSql(e.where, sub);
   if (pred === null) return null;
@@ -823,6 +835,7 @@ function existsSql(e: Extract<ExprIR, { kind: "exists" }>, sc: ExistsSqlScope): 
     root: inner,
     rows,
     aggs: pool,
+    depth,
   };
   for (const pred of existsScopePredicates(inner.name, pool, e.ignoring, { split: true })) {
     const t = rawPredicateSql(pred, own);

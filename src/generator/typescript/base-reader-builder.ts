@@ -183,7 +183,7 @@ export function buildBaseReaderFile(
   const table = repoTableName(base, ctx);
   // The root's restrictions and each subtype's own, kind-guarded: the generated
   // scope helper of the polymorphic read (`db/read-scopes.ts`).
-  const scope = drizzleScopeCall(base, ctx, { by: OWN_CALLER });
+  const scope = drizzleScopeCall(base, ctx, OWN_CALLER);
   const where = (extra?: string): string => {
     const terms = [extra, scope].filter((t): t is string => !!t);
     if (terms.length === 0) return "";
@@ -340,7 +340,7 @@ export function buildTpcBaseReaderFile(
       ];
     }
     const table = `${T.schema}.${repoTableName(c, ctx)}`;
-    const scope = drizzleScopeCall(c, ctx, { by: OWN_CALLER });
+    const scope = drizzleScopeCall(c, ctx, OWN_CALLER);
     const where = scope ? `.where(${scope})` : "";
     return [
       `      this.#query(async (__conn) => ({`,

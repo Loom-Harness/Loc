@@ -38,7 +38,7 @@ describe("scaffolded Detail op-modal this-relative seeding", () => {
     expect(tsx!).toMatch(/defaultValues:\s*\{[^}]*memo:\s*record\.customerId/);
     // The call site, inside the QueryView's data branch, passes the loaded record.
     expect(tsx!).toMatch(
-      /<RetagOrderDialog mutation=\{ retag \} id=\{ id \?\? "" \} record=\{ order\.data! \} \/>/,
+      /<RetagOrderDialog mutation=\{ retagWrite \} id=\{ id \?\? "" \} record=\{ order\.data! \} \/>/,
     );
   });
 

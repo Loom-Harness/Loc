@@ -200,6 +200,8 @@ function buildModel(opts: {
       const agg = bc.aggregates.find((a) => a.name === aggregate.name);
       return agg ? createRequestFields(bc.payloads, agg) : [];
     },
+    requestFields: (home, name) =>
+      bcOf(home).payloads.find((p) => p.name === name && p.kind === "command")?.fields ?? [],
     createInvariants: (home, aggregate) => {
       const bc = bcOf(home);
       const agg = bc.aggregates.find((a) => a.name === aggregate.name);

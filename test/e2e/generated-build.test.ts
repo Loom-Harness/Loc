@@ -504,9 +504,9 @@ describe.skipIf(!ENABLED)(
     // React project is type-checked against the real React / shadcn types.
     // DEBT-01: a principal-referencing (tenancy) capability filter
     // (`filter this.tenantId == currentUser.tenantId`) AND-ed into every root
-    // read via the ambient `requireCurrentUser()` accessor.  Generated via
+    // read for the caller of the repository's `work`.  Generated via
     // `generate system` (the user block + auth/middleware.ts are system-level);
-    // this gate compiles the emitted repository + the requireCurrentUser import.
+    // this gate compiles the emitted repository and its scope helper.
     compileCase(
       "system tenancy filter (principal capability filter) — generated project type-checks",
       async () => {
@@ -575,10 +575,9 @@ describe.skipIf(!ENABLED)(
           const proj = path.join(outDir, "api");
           const repo = readGen(proj, "account.repository.ts");
           // The criterion fn compares with the caller it is given, and the read
-          // hands it its own — no unbound `currentUser`, and no ambient one.
+          // hands it its own — no unbound `currentUser`.
           expect(repo).toContain("eq(schema.accounts.tenantId, userOf(caller).tenantId)");
           expect(repo).toContain("myTenantCriterion(this.#work.caller)");
-          expect(repo).not.toContain("requireCurrentUser");
           expect(repo).not.toMatch(/eq\(schema\.accounts\.tenantId, currentUser\./);
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
@@ -658,7 +657,6 @@ describe.skipIf(!ENABLED)(
           const repo = readGen(proj, "order.repository.ts");
           // The fail-closed principal weave is present in the document repository.
           expect(repo).toContain("const currentUser = userOf(this.#work.caller);");
-          expect(repo).not.toContain("requireCurrentUser");
           expect(repo).toContain("rec.tenantId === currentUser.tenantId");
           await linkDependencies(proj);
           await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });

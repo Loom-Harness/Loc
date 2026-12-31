@@ -834,7 +834,7 @@ const LEAK_DENY: Record<VariantId, Edit[]> = {
     {
       file: /secret\.repository\.ts$/,
       after: "async findFirstSecretsEverythingIgnoringAll(",
-      from: 'and(secretsEverythingCriterion(c), secretScope({ ignoring: "*" }))',
+      from: 'and(secretsEverythingCriterion(c), secretScope({ ignoring: "*", by: this.#work.caller }))',
       to: "secretsEverythingCriterion(c)",
     },
   ],

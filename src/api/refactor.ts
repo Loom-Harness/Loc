@@ -135,7 +135,7 @@ function findMacroCall(host: AstNode, macro: string): MacroCall | undefined {
 /** Unfold a `has <macro>(...)` item on host `on` into its expanded source —
  *  returns the edits (the `unfold-macro` refactor), not applied.  Host symbol
  *  unresolved → `not-found`; no such macro on it → `not-found` with the macros
- *  it does carry; un-unfoldable (unknown / kind-mismatch) → `cannot-unfold`. */
+ *  it does carry; un-unfoldable (unknown / kind-mismatch, or refused with the reason) → `cannot-unfold`. */
 export async function unfoldMacro(
   source: string,
   macro: string,
@@ -164,10 +164,10 @@ export async function unfoldMacro(
     }
 
     const result = unfoldMacroCall(doc, call);
-    if (!result) {
+    if (!result || "refused" in result) {
       return {
         error: "cannot-unfold",
-        message: `'${macro}' on ${resolved.address} cannot be unfolded`,
+        message: `'${macro}' on ${resolved.address} cannot be unfolded${result ? `. ${result.refused}` : ""}`,
       };
     }
     return { edits: result.edits.map(toNavEdit), title: result.title };

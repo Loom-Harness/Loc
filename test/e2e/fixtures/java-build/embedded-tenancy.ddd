@@ -7,7 +7,7 @@
 // relational-principal path — the `<Agg>JpaRepository` gets scoped
 // `findAll`/`findById` overrides carrying a `@Query` with the SpEL-principal
 // JPQL clause (`:#{@currentUserAccessor.user()?.tenantId()}`), the JPA analogue
-// of node's ambient `requireCurrentUser()`.
+// of node's `userOf(work.caller)`.
 //
 // `auth: required` emits the CurrentUserAccessor the SpEL resolves the request
 // principal through.  Decisive check that the generated Spring Data @Query +

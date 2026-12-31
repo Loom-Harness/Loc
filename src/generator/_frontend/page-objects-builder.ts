@@ -51,6 +51,9 @@ export function buildPageObjectModule(
   // and dead `import type {}` lines fail the generated-code Biome gate.
   const module = `${apiImportRoot}/${lowerFirst(agg.name)}`;
   const wire = (type: string): string => refType(tsNamed(module, type));
+  const createRequest = agg.authoredCreate
+    ? refType(tsNamed(`${apiImportRoot}/routes`, agg.authoredCreate))
+    : wire(`Create${agg.name}Request`);
   const wireOrder = [
     `Create${agg.name}Request`,
     ...ops.map((op) => `${op.baseName}Request`),
@@ -123,9 +126,7 @@ export function buildPageObjectModule(
     lines.push(`    return this;`);
     lines.push(`  }`);
     lines.push("");
-    lines.push(
-      `  async fill(input: Partial<${wire(`Create${agg.name}Request`)}>): Promise<this> {`,
-    );
+    lines.push(`  async fill(input: Partial<${createRequest}>): Promise<this> {`);
     for (const f of required) {
       const testId = `${slug}-new-input-${f.name}`;
       const block = agg.createChoices?.has(f.name)
@@ -247,6 +248,7 @@ export function buildPageObjectModule(
     `import type { Page, Locator } from "@playwright/test";`,
     `import { expect } from "@playwright/test";`,
     tsImportSlot(module, { order: wireOrder }),
+    ...(agg.authoredCreate ? [tsImportSlot(`${apiImportRoot}/routes`)] : []),
     "",
   ];
   return finalizeTsModule([...header, body].join("\n"), { oneLineImports: true });
