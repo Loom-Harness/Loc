@@ -200,7 +200,10 @@ const SURROUNDINGS: Readonly<Record<string, RegExp>> = {
   multiWordOperation: /\boperation [a-z]+[A-Z]\w*\(/,
   attributed: /\bis\b[^{]*\battributed\b/,
   part: /\bentity \w+ \{/,
-  partParameter: /\bcreate\([^)]*: [A-Z]\w*\[\]/,
+  partParameter:
+    /\bentity (\w+) \{[\s\S]*[(,]\s*\w+: \1\b|[(,]\s*\w+: (\w+)\b[\s\S]*\bentity \2 \{/,
+  partDerived:
+    /\bentity (\w+) \{[\s\S]*\bderived \w+: \1\b|\bderived \w+: (\w+)\b[\s\S]*\bentity \2 \{/,
   policy: /\bpolicy\b/,
   projection: /\bprojection\b/,
   ui: /\bui \w+/,
