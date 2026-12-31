@@ -17,10 +17,6 @@ Design record: [`proposals/multi-tenancy-design-note.md`](https://github.com/Loo
 (R1–R5); data visibility is flat by
 [D-TENANCY-FLAT](decisions/D-TENANCY-FLAT.md).
 
-> **Target (coming).** The rest of this page describes the compiler as it is. The destination, with its status column, is [`target-language.md`](target-language.md) section 8:
-> - One word, tenant: the operating tenant is `currentTenant` (`with currentTenant = x { … }`), the switch header `x-tenant-context`, the caller field `operatingTenant`, and a test names its tenant with `in { tenant: … }`.
-> - The sharing macro is `has sharing` / `has sharing(partners: Partner)`.
-
 ## Surface
 
 ```ddd

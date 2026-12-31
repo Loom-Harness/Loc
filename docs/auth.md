@@ -297,8 +297,6 @@ system Acme {
 
 ### The principal under tenancy
 
-> **Target (coming).** The operating tenant is `currentTenant` and the switch header `x-tenant-context` ([`target-language.md`](target-language.md) section 8). A member's role comes from the membership row, a service principal is a member of every tenant by its declaration, a pending membership binds only on a verified e-mail (`email_verified`), and one `roles { }` catalogue serves the whole system.
-
 In a tenant system (a `tenancy using <Registry>` block, with each backend
 deployable naming its claim by `tenant: user.<claim>`) the principal is
 exactly its declared `user { … }` claims; the tenancy claim is the caller's
