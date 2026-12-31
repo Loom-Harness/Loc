@@ -98,10 +98,10 @@ async function principalRepo(): Promise<string> {
 }
 
 describe("node document principal capability filter (DEBT-02 Slice B)", () => {
-  it("reads the user off its own caller, never the ambient one", async () => {
+  it("reads the user off its own caller", async () => {
     const r = await principalRepo();
     expect(r).toMatch(/\buserOf\b[^}]*\} from "\.\.\/platform\/auth\/callers";/);
-    expect(r).not.toContain("requireCurrentUser");
+    expect(r).toContain("userOf(this.#work.caller)");
   });
 
   it("binds the fail-closed principal in findById and gates the rehydrated aggregate", async () => {

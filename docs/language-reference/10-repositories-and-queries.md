@@ -43,10 +43,10 @@ let i = Invoice.getBy(number: n)        // this tenant's invoice `n`
 ```
 
 ```ts
-// node — the key read filters on `number`; `invoiceScope()` is the tenant floor every read ANDs in
+// node — the key read filters on `number`; `invoiceScope` is the tenant floor every read ANDs in
 async getByNumber(number: string): Promise<Invoice> {
-  const invoiceRows = await this.db.select().from(schema.invoices)
-    .where(and(eq(schema.invoices.number, number), invoiceScope())).orderBy(asc(schema.invoices.id)).limit(1);
+  const invoiceRows = await conn.select().from(schema.invoices)
+    .where(and(eq(schema.invoices.number, number), invoiceScope({ by: this.#work.caller }))).orderBy(asc(schema.invoices.id)).limit(1);
 ```
 
 ## The repository verbs
@@ -260,13 +260,13 @@ Each backend emits **one repository method per used (verb, tuple, `ignoring` sta
 ```ts
 // <context>/product.repository.ts
 async getBySku(sku: string): Promise<Product> {
-  const productRows = await this.db.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
+  const productRows = await conn.select().from(schema.products).where(and(eq(schema.products.sku, sku), not(eq(schema.products.isDeleted, true)))).orderBy(asc(schema.products.id)).limit(1);
   if (productRows.length === 0) throw new AggregateNotFoundError("not_found");
   // …rehydrate
 }
 async findByRegionAndName(region: string, name: string): Promise<Product | null> { /* …returns null on a miss */ }
 async getBySkuIgnoringAll(sku: string): Promise<Product> {
-  const productRows = await this.db.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
+  const productRows = await conn.select().from(schema.products).where(eq(schema.products.sku, sku)).orderBy(asc(schema.products.id)).limit(1);
   // …
 }
 // <context>/<workflow>.workflow.ts — the call site
@@ -431,8 +431,8 @@ aggregate Rack is optimisticallyConcurrent {
 if (!(((await new CategoryShareRepository(work).findForRackCreate(Ids.CategoryId(body.category), currentUser.id)) !== null))) throw new ForbiddenError("Forbidden: …");
 // …and the synthesized read on CategoryShare's repository
 async findForRackCreate(category: Ids.CategoryId, grantee: string): Promise<CategoryShare | null> {
-  const categoryShareRows = await this.db.select().from(schema.categoryShares)
-    .where(and(and(eq(schema.categoryShares.category, category), eq(schema.categoryShares.grantee, grantee)), categoryShareScope()))
+  const categoryShareRows = await conn.select().from(schema.categoryShares)
+    .where(and(and(eq(schema.categoryShares.category, category), eq(schema.categoryShares.grantee, grantee)), categoryShareScope({ by: this.#work.caller })))
     .orderBy(asc(schema.categoryShares.id)).limit(1);
   …
 }
@@ -477,10 +477,10 @@ async findAllByOrdersForCustomer(c: string, page: number, pageSize: number, sort
   const offset = (page - 1) * pageSize;
   const sortColumn = sortColumns[sort] ?? schema.orders.id;
   const orderBy = dir === "desc" ? desc(sortColumn) : asc(sortColumn);
-  const countRows = await this.db.select({ value: count() }).from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true))));
+  const countRows = await conn.select({ value: count() }).from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true))));
   const total = Number(countRows[0]?.value ?? 0);
   const totalPages = pageSize > 0 ? Math.ceil(total / pageSize) : 0;
-  const orderRows = await this.db.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
+  const orderRows = await conn.select().from(schema.orders).where(and(eq(schema.orders.customer, c), not(eq(schema.orders.isDeleted, true)))).orderBy(orderBy).limit(pageSize).offset(offset);
   // …
   return { items, page, pageSize, total, totalPages };
 }
@@ -621,7 +621,7 @@ A retrieval lowers to one repository method (on node and java a phrase with its 
 == node
 ```ts
 async findBigActive(min: Decimal, page?: { offset?: number; limit?: number }): Promise<Order[]> {
-  let query = this.db.select().from(schema.orders)
+  let query = conn.select().from(schema.orders)
     .where(and(highValueCriterion(min), not(eq(schema.orders.isDeleted, true))))
     .orderBy(desc(schema.orders.total), asc(schema.orders.ref)).$dynamic();
   // if (page?.limit !== undefined) query = query.limit(page.limit); …offset
@@ -803,7 +803,7 @@ A widened list read runs a retrieval of its own, named for its stance (`findAllB
 ```ts
 // node — let xs = Order.all(Big()) ignoring softDeletable
 async findBigIgnoringSoftDeletable(page?: { offset?: number; limit?: number }): Promise<Order[]> {
-  let query = this.db.select().from(schema.orders).where(bigCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
+  let query = conn.select().from(schema.orders).where(bigCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
 ```
 
 ```python
@@ -836,7 +836,7 @@ domainService ProductQueries {
 == node
 ```ts
 async findFirstProductsInRegionIgnoringSoftDeletable(region: string): Promise<Product | null> {
-  const productRows = await this.db.select().from(schema.products)
+  const productRows = await conn.select().from(schema.products)
     .where(productsInRegionCriterion(region)).orderBy(asc(schema.products.id)).limit(1);
   …
 }

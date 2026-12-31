@@ -83,7 +83,7 @@ export const COMPILE_WAIVERS: readonly Waiver[] = [
   //        emit it too.
   //   F5 — a principal-referencing capability filter × `shape: document` ×
   //        `persistence: mikroorm`: the in-app document predicate read
-  //        `currentUser` with no `requireCurrentUser()` bind (TS2304).  The
+  //        `currentUser` with no bind (TS2304).  The
   //        MikroORM document repository now binds it, as drizzle's already did.
   //
   // Both outlived their fix because this leg had no CI workflow to run the

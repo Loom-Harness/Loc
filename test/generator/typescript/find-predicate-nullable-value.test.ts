@@ -91,7 +91,7 @@ describe("drizzle criterion read — nullable value operand", () => {
     expect(line).toContain(
       "(userOf(caller).technicianId == null ? isNull(schema.workOrders.technicianId) : eq(schema.workOrders.technicianId, userOf(caller).technicianId!))",
     );
-    expect(line).not.toMatch(/=> eq\(schema\.workOrders\.technicianId, requireCurrentUser\(\)/);
+    expect(line).not.toMatch(/=> eq\(schema\.workOrders\.technicianId, userOf\(caller\)/);
   });
 
   it("!= with the column on the right mirrors to isNotNull / ne", async () => {

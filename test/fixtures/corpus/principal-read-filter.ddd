@@ -30,8 +30,8 @@
 //
 // Both are hard `mix compile` failures on the emitted project, so the corpus
 // elixir leg catches a regression the moment this fixture exists.  The other
-// four backends reach the principal through an AMBIENT accessor
-// (`requireCurrentUser()`, `RequestContext.Current`, the Spring SpEL
+// four backends reach the principal without a parameter of the find
+// (`this.#work.caller`, `RequestContext.Current`, the Spring SpEL
 // `@currentUserAccessor`), which is why the gap stayed invisible there.
 //
 // The aggregate deliberately carries NO tenancy capability: with one, the

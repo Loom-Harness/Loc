@@ -568,7 +568,7 @@ A `queryHandler` runs it with `Order.all(OrdersMine())`:
 const ordersMineCriterion = (__caller) => eq(schema.orders.customerId, userOf(__caller).customerId);
 
 async findMine(page?: { offset?: number; limit?: number }): Promise<Order[]> {
-  let query = this.db.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
+  let query = conn.select().from(schema.orders).where(ordersMineCriterion()).orderBy(asc(schema.orders.id)).$dynamic();
   // …
 }
 ```
@@ -1244,9 +1244,9 @@ context Sales has handlers {                       // no `tenancy` in the system
 
 ```ts
 // sales/read-scopes.ts, node
-export function orderScope(_use: ScopeUse = {}): SQL | undefined {
+export function orderScope(use: ReadBy): SQL | undefined {
   return and(
-    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(and((userOf(caller).role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, userOf(caller).id)), (userOf(caller).role === "admin" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
+    or((whose(use).isSystem === true ? sql`true` : sql`false`), or(or(and((whose(use).role === "buyer" ? sql`true` : sql`false`), eq(schema.orders.createdBy, whose(use).id)), (whose(use).role === "admin" ? sql`true` : sql`false`)), and((whose(use).role === "clerk" ? sql`true` : sql`false`), eq(schema.orders.open, true)))),
   );
 }
 ```

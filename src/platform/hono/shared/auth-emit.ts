@@ -1135,17 +1135,18 @@ ${renderSystemPrincipal(user, tenantClaim, plan, principals)}`;
 function renderTenantStateSeam(): string {
   return `
 /** Where a tenant stands in the registry (\`platform/orgs.store.ts\`), bound to
- *  the database by \`createApp\`.  Read through \`handle\`, the transaction of the
- *  body that asks, when there is one. */
+ *  the database by \`createApp\`.  Read on \`work\`, in the transaction of the body
+ *  that asks, when there is one. */
 type TenantState = "open" | "closed" | "unknown";
-let tenantStates: ((org: string, handle?: unknown) => Promise<TenantState>) | null = null;
-export function bindTenantStates(f: (org: string, handle?: unknown) => Promise<TenantState>): void {
+type TenantStates = (org: string, work?: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<unknown>) => Promise<TenantState>;
+let tenantStates: TenantStates | null = null;
+export function bindTenantStates(f: TenantStates): void {
   tenantStates = f;
 }
 
-async function tenantState(org: string, handle?: unknown): Promise<TenantState> {
+async function tenantState(org: string, work?: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<unknown>): Promise<TenantState> {
   if (tenantStates === null) throw new Error("the registry read is not bound");
-  return tenantStates(org, handle);
+  return tenantStates(org, work);
 }
 `;
 }
@@ -1158,11 +1159,11 @@ function renderClosedOrgSeam(orgless: readonly string[]): string {
  *  reaches them. */
 const ORGLESS_ENTRY_ROUTES: ReadonlySet<string> = new ${jsGlobal("Set")}(${JSON.stringify(orgless)});
 
-/** Is \`tenant\` closed: its registry row soft-deleted?  Read through \`handle\`, the
- *  transaction of the body that asks, when there is one.  No tenant is never closed. */
-export async function orgIsClosed(org: string | null, handle?: unknown): Promise<boolean> {
+/** Is \`tenant\` closed: its registry row soft-deleted?  Read on \`work\`,
+ *  in the transaction of the body that asks, when there is one.  No tenant is never closed. */
+export async function orgIsClosed(org: string | null, work?: ${refType(tsNamed(NODE_MODULES.work, "Work"))}<unknown>): Promise<boolean> {
   if (org === null) return false;
-  return (await tenantState(org, handle)) === "closed";
+  return (await tenantState(org, work)) === "closed";
 }
 
 /** RFC 7807 403 for a request into a closed tenant — answered before the principal
