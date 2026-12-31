@@ -195,7 +195,7 @@ context Sales {
 }
 ```
 
-The persistence vocabulary is the aggregate-rooted `<Agg>.get(id)` / `find(id)` / `all()` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you. Emitted (node):
+The persistence vocabulary is the aggregate-rooted `<Agg>.get(id)` / `find(id)` / `all()` (a `let`-bound read — inside `expect(...)` it is `loom.integration-find-must-bind`); a factory-`let` is saved for you, and so is the row of an operation the test calls, whether or not it uses the answer (`let left = slip.pay(3.00)`); one that answers a declared `error` leaves the row as it was. Emitted (node):
 
 ```ts
 // api/test/sales.integration.test.ts
