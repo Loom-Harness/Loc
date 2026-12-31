@@ -62,6 +62,7 @@ const PARTIALLY_LOCALIZED: ReadonlySet<string> = new Set<string>([]);
 const NO_TEXT: Readonly<Record<string, string>> = {
   "index.ts": "re-exports only",
   "registry.ts": "the dispatch table",
+  "generated-routes.ts": "answers the route of a list or a record page — it renders nothing",
   "data-grid-shape.ts":
     "a ctx-free PREDICATE leaf (is any column filterable?) shared by the emitter and the chrome extractor — it renders nothing",
   "timeline.ts":
