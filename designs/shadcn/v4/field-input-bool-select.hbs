@@ -1,0 +1,22 @@
+<FormField
+          control={form.control}
+          name="{{path}}"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{{#if labelExpr}}{ {{{labelExpr}}} }{{else}}{{label}}{{/if}}</FormLabel>
+              <Select onValueChange={(v) => field.onChange(v === "__none" ? null : v === "true")} value={field.value == null ? "" : String(field.value)}>
+                <FormControl>
+                  <SelectTrigger data-testid="{{testId}}">
+                    <SelectValue placeholder="—" />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  <SelectItem value="__none" data-testid="{{testId}}-option-none">—</SelectItem>
+                  <SelectItem value="true" data-testid="{{testId}}-option-true">{{{yesText}}}</SelectItem>
+                  <SelectItem value="false" data-testid="{{testId}}-option-false">{{{noText}}}</SelectItem>
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />

@@ -48,21 +48,26 @@ system FormWrite {
 
       // A create that may be refused.
       error UnknownCode { code: string }
-      aggregate Ticket has crud { label: string  note: string? }
-      command IssueTicket { label: string, note: string? }
-      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode {
+      error ManyFaults { errors: string[] }
+      error NoSeat { }
+      aggregate Ticket has crud { label: string  note: string?  seats: int? = 7 }
+      command IssueTicket { label: string, note: string?, seats: int? = 7 }
+      commandHandler IssueTicket(cmd: IssueTicket): Ticket id or UnknownCode or ManyFaults or NoSeat {
         if cmd.label == "bad" { fail UnknownCode { code: cmd.label } }
-        let t = Ticket.create(label: cmd.label, note: cmd.note)
+        if cmd.label == "many" { fail ManyFaults { errors: ["a", "b"] } }
+        if cmd.label == "seat" { fail NoSeat { } }
+        let t = Ticket.create(label: cmd.label, note: cmd.note, seats: cmd.seats)
         return t.id
       }
 
       // Every kind of input that could send a value nobody gave.
       valueObject Cell { grade: OrderStatus?  count: int?  hold: bool?  need: OrderStatus }
+      valueObject Slip { count: int = 4  due: bool = true }
       aggregate Sheet has crud {
         label: string
         operation mark(
           grade: OrderStatus?, hold: bool?, count: int?, due: date?, note: string?,
-          cell: Cell?, cells: Cell[], need: OrderStatus
+          cell: Cell?, cells: Cell[], slips: Slip[], need: OrderStatus
         ) { label := note ?? "marked" }
       }
 
@@ -192,6 +197,8 @@ system FormWrite {
     route POST "/orders/import" send Ordering.ImportOrder
     route POST "/trays" send Ordering.PlaceTray
     route POST "/tickets" send Ordering.IssueTicket
+    httpStatus ManyFaults -> 422
+    httpStatus NoSeat -> 401
     route DELETE "/trays/{id}" send Ordering.ScrapTray
     route GET "/crates" send Dock.ListCrates
     route GET "/crates/{id}" send Dock.GetCrateById

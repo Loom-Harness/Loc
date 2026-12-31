@@ -1168,6 +1168,12 @@ function prepareFormFields(
   // nothing else to translate.
   const fieldChrome = {
     selectPlaceholderAttr: selectPlaceholderAttr(ctx),
+    ...(isReferencePair(ctx)
+      ? {
+          yesText: localizedPageChromeText(ctx, "yes"),
+          noText: localizedPageChromeText(ctx, "no"),
+        }
+      : {}),
     // A dynamic-row field's add button reads as one whole sentence per element
     // type ("Add line"), never an "Add {item}" frame.
     addItemLabelFor: (element: string) =>

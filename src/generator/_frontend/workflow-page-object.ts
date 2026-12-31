@@ -62,6 +62,8 @@ export function buildWorkflowPageObject(
    *  SvelteKit. */
   apiImportRoot = "../../../src/api",
   selectStyle: SelectStyle = "combobox",
+  /** The live frontend (`fillBlock`). */
+  live = false,
 ): string {
   const slug = snake(wf.name);
   const className = `${upperFirst(wf.name)}WorkflowPage`;
@@ -96,6 +98,7 @@ export function buildWorkflowPageObject(
       wf.scope,
       `workflow-${slug}-input-${p.name}`,
       selectStyle,
+      live,
     );
     for (const l of fillLines) lines.push(`    ${l}`);
   }

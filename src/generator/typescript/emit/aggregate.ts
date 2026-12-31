@@ -1338,9 +1338,12 @@ function renderEntity(
     if (stamp !== undefined) return stamp;
     if (createInputNames.has(f.name)) {
       const dflt = factoryDefault(f);
-      // `??`, not `||`: a caller passing an explicit `0`/`""`/`false` must keep
-      // it.  Only an absent (or null) value falls through to the default.
-      if (dflt !== undefined) return `input.${f.name} ?? ${dflt}`;
+      // A value left out takes the default.  An explicit `null` is a value of an
+      // optional field: somebody emptied it.
+      if (dflt !== undefined)
+        return f.optional
+          ? `input.${f.name} === undefined ? ${dflt} : input.${f.name}`
+          : `input.${f.name} ?? ${dflt}`;
       return f.optional ? `input.${f.name} ?? null` : `input.${f.name}`;
     }
     // Outside the create input (protected/stamped/token/internal): server-initialised.

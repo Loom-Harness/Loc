@@ -44,13 +44,31 @@ import {
  *  form but is no value object (the form-spec env's `payloadFields`). */
 export type PayloadFieldsOf = FormSpecEnv["payloadFields"];
 
+interface GroupMember {
+  readonly name: string;
+  readonly type: TypeIR;
+  readonly default?: ExprIR;
+}
+
+/** What a member's input starts on in a group or a list's row that has just been
+ *  added: its declared default, else its blank. */
+export function memberSeedTs(
+  member: GroupMember,
+  ctx: AnyTypeScope,
+  payloadFields: PayloadFieldsOf | undefined,
+  live: boolean,
+): string {
+  const seed = live && member.default ? renderDefaultSeed(member.default) : null;
+  return seed ?? initialValueTs(member.type, ctx, false, payloadFields, live);
+}
+
 /** The fields of the record `t` groups in a form — a value object's, or a
  *  `payload` record's — or `undefined` when `t` is neither. */
 function groupFieldsOf(
   t: TypeIR,
   ctx: AnyTypeScope,
   payloadFields: PayloadFieldsOf | undefined,
-): readonly { name: string; type: TypeIR }[] | undefined {
+): readonly GroupMember[] | undefined {
   if (t.kind === "valueobject") return findValueObjectInScope(ctx, t.name)?.fields;
   const payload = payloadTypeName(t);
   return payload === undefined ? undefined : payloadFields?.(payload);
@@ -403,7 +421,7 @@ export function initialValueTs(
     const fields = groupFieldsOf(inner, ctx, payloadFields);
     if (!fields) return inner.kind === "entity" ? `""` : "{}";
     const inner2 = fields
-      .map((vf) => `${vf.name}: ${initialValueTs(vf.type, ctx, false, payloadFields, live)}`)
+      .map((vf) => `${vf.name}: ${memberSeedTs(vf, ctx, payloadFields, live)}`)
       .join(", ");
     return `{ ${inner2} }`;
   }
