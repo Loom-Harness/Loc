@@ -56,6 +56,7 @@ import {
 import { repositoryHeader } from "./repository-header.js";
 import { implementedPorts } from "./repository-port-builder.js";
 import { STAMP } from "./repository-save-builder.js";
+import { admitStreamLines, type StreamProbes, stateRefHelpers } from "./state-ref-admission.js";
 import { drizzleInTenant, tenantOfDelete } from "./stored-row.js";
 import { bindCaller, streamFindRows, streamRowFilter } from "./stream-row-filter.js";
 import { DB, T, TT } from "./ts-symbols.js";
@@ -95,6 +96,8 @@ export function buildEventSourcedRepositoryFile(
   database?: string,
   /** What the save checks before anything else (`attachCheckLines`). */
   attach: readonly string[] = [],
+  /** The references its stored events hold, which the save checks. */
+  refs: readonly StreamProbes[] = [],
 ): string {
   const idVar = `${TT.Ids}.${agg.name}Id`;
   // The single per-context event log (event-log-architecture.md); this
@@ -265,6 +268,11 @@ export function buildEventSourcedRepositoryFile(
       "",
       [
         ...headGuard,
+        ...admitStreamLines(agg, ctx, refs, {
+          pending: "pending",
+          load: `(await tx.select({ type: ${T.schema}.${table}.type, data: ${T.schema}.${table}.data }).from(${T.schema}.${table}).where(${T.and}(${T.eq}(${T.schema}.${table}.streamType, "${streamType}"), ${T.eq}(${T.schema}.${table}.streamId, aggregate.id as string)))).map(rowToEvent)`,
+          pad: "          ",
+        }),
         `          try {`,
         `            await tx.insert(${T.schema}.${table}).values(rows);`,
         `          } catch (err) {`,
@@ -355,6 +363,10 @@ export function buildEventSourcedRepositoryFile(
   return lines(
     ...repositoryHeader(agg),
     "",
+    ...stateRefHelpers(
+      refs.flatMap((r) => r.probes),
+      false,
+    ),
     `type ${DB} = ${TT.NodePgDatabase}<typeof ${T.schema}>;`,
     "",
     bodyStr,

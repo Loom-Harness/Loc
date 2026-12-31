@@ -1,0 +1,107 @@
+// Which references of an event-sourced aggregate its save checks (`streamHolders`,
+// `unprobedInStream`), and which a deployable is refused for.  What the check answers is
+// the corpus fixtures' `stream-references` and `stream-references-by-level`.
+
+import { describe, expect, it } from "vitest";
+import { streamHolders } from "../../../src/ir/plan/ref-scope.js";
+import { validateLoomModel } from "../../../src/ir/validate/validate.js";
+import { buildLoomModel, enrichedContexts } from "../../_helpers/ir.js";
+
+interface Shape {
+  platform?: string;
+  /** The deployable's contexts. */
+  hosts?: string;
+  /** More members of `Deal`. */
+  more?: string;
+  /** More fields of the event `Opened`. */
+  held?: string;
+  /** The type of its `party`. */
+  party?: string;
+}
+
+const source = ({
+  platform = "node",
+  hosts = "Main, Crm",
+  more = "",
+  held = "",
+  party = "Party id",
+}: Shape): string => `
+system R {
+  user { id: string  tenantId: Org id }
+  auth { provider: keycloak  enforcement: denyByDefault }
+  subdomain Core {
+    tenancy using Org
+    context Main has handlers {
+      aggregate Org has crud { name: string }
+      aggregate Party is tenantOwned has crud { name: string }
+      valueObject Loose { party: Party id unchecked }
+      event Opened is tenantOwned { deal: Deal id  party: ${party}  ${held} }
+      aggregate Deal persistedAs: eventLog is tenantOwned {
+        n: int
+        create open(party: ${party}) { emit Opened { deal: id, party: party${held ? ", loose: null" : ""} } }
+        apply(e: Opened) { n := 1 }
+        ${more}
+      }
+    }
+    context Crm has handlers {
+      aggregate Client is tenantOwned has crud { name: string }
+    }
+  }
+  api MainApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource st { for: Main, kind: state, use: pg }
+  resource lg { for: Main, kind: eventLog, use: pg }
+  resource cs { for: Crm, kind: state, use: pg }
+  deployable d { platform: ${platform}, contexts: [${hosts}], resources: [st, lg${hosts.includes("Crm") ? ", cs" : ""}], serves: MainApi, port: 3000, auth: required tenant: user.tenantId }
+}
+`;
+
+const REFUSED = /cannot check at write time/;
+
+async function found(shape: Shape): Promise<{ code: string | undefined; message: string }[]> {
+  return validateLoomModel(await buildLoomModel(source(shape)))
+    .filter((d) => REFUSED.test(d.message) || d.code === "loom.tenancy-ref-unresolvable")
+    .map((d) => ({ code: d.code, message: d.message }));
+}
+
+describe("references of an event-sourced aggregate", () => {
+  it("counts an event's references, less the aggregate's own id", async () => {
+    const of = async (more: string): Promise<unknown> => {
+      const ctx = enrichedContexts(await buildLoomModel(source({ more }))).find(
+        (c) => c.name === "Main",
+      )!;
+      const deal = ctx.aggregates.find((a) => a.name === "Deal")!;
+      return streamHolders(deal, ctx).map((e) => [e.name, e.fields.map((f) => f.name)]);
+    };
+    const own = await of("");
+    expect(own).toEqual([["Opened", expect.not.arrayContaining(["deal"])]]);
+    // A second `emit` that gives the field another row's id makes it a reference.
+    const other = "operation move(to: Deal id, p: Party id) { emit Opened { deal: to, party: p } }";
+    expect(await of(other)).toEqual([["Opened", expect.arrayContaining(["deal", "party"])]]);
+  });
+
+  it("is checked on node, whether or not a state field keeps the reference", async () => {
+    expect(await found({})).toEqual([]);
+    expect(await found({ more: "lead: Party id?" })).toEqual([]);
+  });
+
+  it("is refused on a frozen backend", async () => {
+    for (const platform of ["dotnet", "java", "python"]) {
+      const [refused] = await found({ platform });
+      expect(refused?.message, platform).toContain("'Party' ('Opened.party')");
+    }
+    const [foreign] = await found({ platform: "java", party: "Crm.Client id" });
+    expect(foreign?.message).toContain("'Client' ('Opened.party')");
+  });
+
+  it("refuses a state field an `unchecked` reference of an event can fill", async () => {
+    const [refused] = await found({ more: "lead: Party id?", held: "loose: Loose?" });
+    expect(refused?.message).toContain("'Party' ('lead')");
+  });
+
+  it("reports a row of a context the deployable does not host", async () => {
+    const [unhosted] = await found({ party: "Crm.Client id", hosts: "Main" });
+    expect(unhosted?.code).toBe("loom.tenancy-ref-unresolvable");
+    expect(unhosted?.message).toContain("Opened");
+  });
+});

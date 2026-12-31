@@ -43,7 +43,7 @@ import { eventsLoggedInFull } from "../../../ir/plan/mask-points.js";
 import { UPSTREAM_FAILED } from "../../../ir/plan/ports.js";
 import { RATE_LIMITED_STATUS } from "../../../ir/plan/rate-limit.js";
 import { workflowInstanceRouteStatuses } from "../../../ir/plan/read-route-status.js";
-import { startsCanRefuseReference } from "../../../ir/plan/ref-scope.js";
+import { recordsCanRefuseReference } from "../../../ir/plan/ref-scope.js";
 import {
   referencedDeleteAnswer,
   workflowsReachDelete,
@@ -532,7 +532,7 @@ export function buildWorkflowsFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (writesCanTripDanglingReference([ctx]) || startsCanRefuseReference([ctx])) {
+  if (writesCanTripDanglingReference([ctx]) || recordsCanRefuseReference([ctx])) {
     body.push(
       `    if (${T.sqlState}(err) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );

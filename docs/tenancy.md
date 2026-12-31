@@ -759,8 +759,31 @@ refusal:
 | python (SQLAlchemy) | `select(<Target>Row.id).where(id.in_(…))`, narrowed by the read-scope hook | `IntegrityError` with SQLSTATE 23503, answered by the integrity handler |
 | elixir (Ecto) | `Repo.aggregate(where id in ^ids)` through `Repo.prepare_query/3` | the changeset's `foreign_key_constraint` error: 422 `problem.field-invalid`, its field entry `problem.dangling-reference` |
 
-A reference persisted by an event-sourced, `shape: document` or `shape:
-embedded` aggregate has no probe: the model
+An **event-sourced aggregate** stores its references in its events, so its save checks
+the ones each new event names, whether or not a state field keeps them. A reference an
+event of the stream holds already is not asked for again, and neither is the aggregate's
+own id. In a reaction the rule is the one for a workflow's stream: another tenant's row
+is refused, one that no longer exists is admitted.
+
+```ddd
+event Opened is tenantOwned { deal: Deal id  party: Party id }
+aggregate Deal persistedAs: eventLog is tenantOwned {
+  n: int
+  create open(party: Party id) { emit Opened { deal: id, party: party } }  // probed: party
+  apply(e: Opened) { n := 1 }
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const prior = deal._streamVersion === 0 ? [] : (await tx.select(…)…).map(rowToEvent);
+const named = (evs) => evs.flatMap((ev) => ev.type === "Opened" ? [ev.party] : []);
+await admitsParty(work, added(named(pending), named(prior)));
+```
+<!-- gate: `test/fixtures/corpus/stream-references.ddd` -->
+
+A reference persisted by a `shape: document` or `shape: embedded` aggregate, or on a
+frozen backend by an event-sourced one, has no probe: the model
 is refused with `loom.target-unsupported#reference-admission-unrealized`
 unless the field is `unchecked`.
 
