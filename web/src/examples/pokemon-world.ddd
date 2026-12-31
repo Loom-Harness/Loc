@@ -28,15 +28,24 @@ system PokemonWorld {
             event PokemonLeveledUp { pokemon: Pokemon id, level: int }
             event PokemonEvolved   { pokemon: Pokemon id, fromSpecies: string, into: string }
 
-            aggregate Pokemon is optimisticallyConcurrent, has crud {
+            // Its operations move the numbers, so a Pokemon writes its own create
+            // instead of `has crud`.
+            aggregate Pokemon is optimisticallyConcurrent {
                 species: string check speciesIsRequired: species.trim().length > 0
                 nickname: string
                 element: PokemonType
-                level: int
-                experience: int check experienceCannotBeNegative: experience >= 0
+                protected level: int = 1
+                protected experience: int = 0 check experienceCannotBeNegative: experience >= 0
                 maxHp: int check maxHpMustBePositive: maxHp > 0
-                currentHp: int
+                protected currentHp: int
                 attack: int
+
+                // It starts with full health.
+                create(species: string, nickname: string, element: PokemonType, maxHp: int, attack: int) {
+                    currentHp := maxHp
+                }
+                operation rename(nickname: string) { this.nickname := nickname }
+                destroy { }
 
                 invariant levelMustBeAtLeastOne: level >= 1
                 invariant currentHpCannotBeNegative: currentHp >= 0
@@ -97,7 +106,9 @@ system PokemonWorld {
             event PokemonCaught { trainer: Trainer id, pokemon: Creatures.Pokemon id }
             event BadgeEarned   { trainer: Trainer id, badge: string }
 
-            aggregate Trainer is optimisticallyConcurrent, has crud {
+            // Its operations move the party, the coins and the badges, so a trainer
+            // writes its own create instead of `has crud`.
+            aggregate Trainer is optimisticallyConcurrent {
                 name: string check trainerNameIsRequired: name.trim().length > 0
                 hometown: string
                 rank: TrainerRank
@@ -105,13 +116,16 @@ system PokemonWorld {
                 // the Money value-object / money-literal, so it can't be
                 // referenced in expressions/assignments).
                 coins: int
-                badges: int
+                protected badges: int = 0
                 // `party` / `caught` are built up through the catch/party
-                // operations, never supplied on create — `protected` keeps them
-                // out of the create/update wire input while still readable and
-                // mutable server-side.
+                // operations: a client reads them and never sends them.
                 protected party: Creatures.Pokemon id[]
                 protected caught: Creatures.Pokemon id[]
+
+                create(name: string, hometown: string, rank: TrainerRank, coins: int) { }
+                operation move(hometown: string) { this.hometown := hometown }
+                operation promote(rank: TrainerRank) { this.rank := rank }
+                destroy { }
 
                 invariant coinsCannotBeNegative: coins >= 0
                 invariant badgesCannotBeNegative: badges >= 0
@@ -165,13 +179,17 @@ system PokemonWorld {
 
             event BattleConcluded { battle: Battle id, winner: Trainers.Trainer id }
 
-            aggregate Battle is optimisticallyConcurrent, has crud {
+            // A battle has a lifecycle, so it writes its own create and operations
+            // instead of `has crud`.
+            aggregate Battle is optimisticallyConcurrent {
                 challenger: Trainers.Trainer id
                 opponent: Trainers.Trainer id
                 challengerPokemon: Creatures.Pokemon id
                 opponentPokemon: Creatures.Pokemon id
-                status: BattleStatus
+                protected status: BattleStatus = Ongoing
                 contains rounds: BattleRound[]
+
+                create(challenger: Trainers.Trainer id, opponent: Trainers.Trainer id, challengerPokemon: Creatures.Pokemon id, opponentPokemon: Creatures.Pokemon id) { }
 
                 invariant trainerCannotBattleThemselves: challenger != opponent
                 derived roundCount: int = rounds.count
@@ -218,7 +236,7 @@ system PokemonWorld {
                 leader: string
                 badge: string
                 speciality: string
-                victories: int
+                protected victories: int = 0   // only a won challenge changes it
 
                 invariant victoriesCannotBeNegative: victories >= 0
 
@@ -271,9 +289,9 @@ system PokemonWorld {
 
     test e2e "catch a pokemon and add it to the party" against api {
         let pk = RosterApi.createPokemon(species: "Charmander", nickname: "Sparky", element: Fire,
-            level: 5, experience: 0, maxHp: 39, currentHp: 39, attack: 12)
+            maxHp: 39, attack: 12)
         let t = RosterApi.createTrainer(name: "Ash", hometown: "Pallet Town", rank: Novice,
-            coins: 1000, badges: 0)
+            coins: 1000)
         RosterApi.catchPokemon(id: t.id, pokemon: pk.id)
         RosterApi.addToParty(id: t.id, pokemon: pk.id)
         let read = RosterApi.getTrainerById(id: t.id)
@@ -283,26 +301,25 @@ system PokemonWorld {
 
     test e2e "a pokemon gains experience and levels up" against api {
         let pk = RosterApi.createPokemon(species: "Pikachu", nickname: "Volt", element: Electric,
-            level: 5, experience: 0, maxHp: 35, currentHp: 35, attack: 15)
+            maxHp: 35, attack: 15)
         RosterApi.gainExperience(id: pk.id, amount: 600)
         RosterApi.levelUp(id: pk.id)
         let read = RosterApi.getPokemonById(id: pk.id)
-        expect(read.level).toBe(6)
+        expect(read.level).toBe(2)
         expect(read.experience).toBe(0)
     }
 
     test e2e "run a battle through to a winner" against api {
         let p1 = RosterApi.createPokemon(species: "Bulbasaur", nickname: "Bulby", element: Grass,
-            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 20)
+            maxHp: 60, attack: 20)
         let p2 = RosterApi.createPokemon(species: "Squirtle", nickname: "Squirt", element: Water,
-            level: 10, experience: 0, maxHp: 60, currentHp: 60, attack: 18)
+            maxHp: 60, attack: 18)
         let t1 = RosterApi.createTrainer(name: "Red", hometown: "Pallet Town", rank: Ace,
-            coins: 500, badges: 1)
+            coins: 500)
         let t2 = RosterApi.createTrainer(name: "Blue", hometown: "Pallet Town", rank: Ace,
-            coins: 500, badges: 2)
+            coins: 500)
         let b = CombatApi.createBattle(challenger: t1.id, opponent: t2.id,
-            challengerPokemon: p1.id, opponentPokemon: p2.id,
-            status: Ongoing)
+            challengerPokemon: p1.id, opponentPokemon: p2.id)
         CombatApi.recordRound(id: b.id, attacker: p1.id, damage: 25)
         CombatApi.declareChallengerWinner(id: b.id)
         let read = CombatApi.getBattleById(id: b.id)

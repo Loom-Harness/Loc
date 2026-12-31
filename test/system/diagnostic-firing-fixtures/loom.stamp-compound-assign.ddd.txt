@@ -1,0 +1,3 @@
+system P { subdomain D { context C {
+    aggregate A { stamped edits: int  stamp onCreate { edits := 0 }  stamp onUpdate { edits += 1 } }
+  } } }

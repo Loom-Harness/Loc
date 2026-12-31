@@ -116,7 +116,7 @@ system Shop {
       body: QueryView {
         of: ShopApi.getOrderById(id: id), single: true,
         loading: Text { "…" }, error: Text { "err" }, empty: Text { "none" },
-        data: o => Stack { Heading { o.customer, level: 1 }, OperationForm { ShopApi.addItems } }
+        data: o => Stack { Heading { o.customer, level: 1 }, OperationForm { ShopApi.addItems(id: id) } }
       }
     }
   }

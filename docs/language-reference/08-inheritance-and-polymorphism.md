@@ -387,6 +387,8 @@ CREATE TABLE "parties"."order" (
 CREATE INDEX "order_payer_id_idx" ON "parties"."order" ("payer_id");
 ```
 
+A base in the middle of a hierarchy is stored as its root is, so the root's layout decides for it too. A base with no concrete subtype below it has no row to name, and a reference to it is refused (`loom.polymorphic-id-ref-no-subtype`).
+
 Under **TPC** identity stays per-concrete; there is no shared `<Base>Id` and the FK would be ambiguous across the N concrete tables — so it is rejected at IR-validate time:
 
 ```ddd

@@ -629,14 +629,15 @@ describe("pack-chrome i18n — select placeholder", () => {
       SYSTEM(
         "react",
         "shadcn",
-        `Stack { Heading { "Welcome" }, DestroyForm { SalesApi.destroyOrder } }`,
+        `Heading { "Welcome" } }
+      page Remove(id: Order id) { route: "/orders/:id" body: DestroyForm { SalesApi.destroyOrder }`,
       ),
     );
     const catalog = catalogOf(files);
     expect(catalog[chromeKey("deleteEntity.Order")]).toBe("Delete Order");
     expect(catalog[chromeKey("deleteConfirm.Order")]).toBe("Delete this order?");
     expect(catalog[chromeKey("deleteConfirm")]).toBeUndefined();
-    const page = [...files].find(([p]) => p.endsWith("home.tsx"))![1];
+    const page = [...files].find(([p]) => p.endsWith("remove.tsx"))![1];
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
   });
 });

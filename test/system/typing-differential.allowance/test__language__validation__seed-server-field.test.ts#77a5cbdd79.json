@@ -1,0 +1,3 @@
+{
+  "test/language/validation/seed-server-field.test.ts#77a5cbdd79 :: unknown{no-rule}": {"n": 1, "why": "the seed row (`Account`): the pass has no rule for a seed row", "issue": "#6425"}
+}

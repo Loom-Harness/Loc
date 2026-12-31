@@ -16,7 +16,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 /** Models that between them reach the repository, handler, workflow,
  *  event-sourced, projection, channel and provenance emitters. */
 const MODELS: readonly string[] = [
-  "web/src/examples/storefront-system.ddd",
+  "web/src/examples/storefront-dotnet.ddd",
   "web/src/examples/inventory-system.ddd",
   "web/src/examples/sales-system.ddd",
   "web/src/examples/banking-system.ddd",
@@ -36,7 +36,7 @@ describe("reserved locals never reach generated Python", () => {
     let files = 0;
     for (const model of MODELS) {
       const source = readFileSync(path.join(REPO, model), "utf8").replace(
-        /platform:\s*(?:node\b|__PLATFORM__)/g,
+        /platform:\s*(?:node\b|dotnet\b|__PLATFORM__)/g,
         "platform: python",
       );
       for (const [file, text] of await generateSystemFiles(source)) {

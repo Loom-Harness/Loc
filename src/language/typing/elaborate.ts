@@ -122,6 +122,7 @@ import {
   isBoolLit,
   isBoundedContext,
   isBuilderCall,
+  isBuilderEntry,
   isCallSuffix,
   isCanExpr,
   isCommandHandler,
@@ -2139,7 +2140,7 @@ export class Elaborator {
                 : Ty.unknown("no-rule");
         return { t, consumed: 2 };
       }
-      return { t: operation, consumed: 1 };
+      return { t: namesFormWrite(e) ? Ty.unknown("not-a-value") : operation, consumed: 1 };
     }
     // `Sales.permissions.x` — another subdomain's permission (row 373).
     if (!ms.call && ms.member === "permissions" && !scope.lookup(name)) {
@@ -3671,4 +3672,13 @@ function effectiveLayoutAst(agg: Aggregate): "sharedTable" | "ownTable" {
   }
   const own = declaredInheritanceOf(agg) ?? declaredInheritanceOf(root);
   return own === "ownTable" ? "ownTable" : "sharedTable";
+}
+
+/** Whether `e` is the operand of a form (`OperationForm { SalesApi.shipOrder(id:
+ *  id) }`): it names the write the form sends, and has no answer of its own. */
+function namesFormWrite(e: PostfixChain): boolean {
+  const entry = e.$container;
+  if (!isBuilderEntry(entry) || entry.name !== undefined) return false;
+  const form = entry.$container.type;
+  return form === "OperationForm" || form === "DestroyForm";
 }

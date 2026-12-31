@@ -14,8 +14,6 @@ import type {
   TypeIR,
   UiIR,
 } from "../types/loom-ir.js";
-import { operationCallName, routeSlot } from "../util/api-surface.js";
-import { commandOperation } from "../util/operation-shape.js";
 import { storedParams } from "../util/same-value-type.js";
 import { walkExprDeep } from "../util/walk.js";
 import { routedWriteOf, writeAnswersNothing } from "./awaited-result.js";
@@ -54,30 +52,6 @@ export function formWriteOf(
   const named = new Set(subjects.map((s) => s.aggregate));
   const fields = write.context.aggregates.flatMap((a) => (named.has(a.name) ? a.fields : []));
   return { write, subjects, stored: storedParams(fields, write.params) };
-}
-
-/** Whether the form of `call` takes its record from the page's `:id` though the
- *  call gives none: an aggregate's operation named with nothing given, served at
- *  that operation's own address.  What its handler's body holds does not decide
- *  it. */
-export function takesPageId(sys: Declared, call: PageApiCallExpr): boolean {
-  const op = call.pageApiOp;
-  if (!op.bare || call.args.length > 0) return false;
-  if (op.kind === "operation") return true;
-  const write = routedWriteOf(sys, op);
-  if (!write) return false;
-  const { aggregates, repositories } = write.context;
-  return aggregates.some((agg) =>
-    agg.operations.some((o) => {
-      const repo = repositories.find((r) => r.aggregateName === agg.name);
-      const shape = commandOperation(agg, repo, o, undefined);
-      return (
-        !!shape &&
-        (write.id === o.name || write.id === operationCallName(shape)) &&
-        routeSlot(shape.method, shape.path) === routeSlot(write.method, write.path)
-      );
-    }),
-  );
 }
 
 /** Whether the write a form sends answers nothing, so its `onResult:` matches

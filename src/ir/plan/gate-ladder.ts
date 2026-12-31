@@ -48,6 +48,7 @@
 // takes the gates of each rung from `ladderGates` — it never re-partitions a
 // gate list itself (`test/system/gate-ladder-census.test.ts`).
 
+import { conjoinPredicates } from "../enrich/mask-members.js";
 import type {
   AggregateIR,
   BoundedContextIR,
@@ -62,6 +63,7 @@ import type {
 import { stmtUsesCurrentUser } from "../types/loom-ir.js";
 import { loweredFind, loweredProjectionQuery, loweredWorkflow } from "../types/lowered.js";
 import { canonicalCreate, canonicalDestroy } from "../util/canonical-lifecycle.js";
+import { concretesOf } from "../util/inheritance.js";
 import { isMergePatchUpdate } from "../util/merge-patch.js";
 import {
   gateReadsParam,
@@ -399,6 +401,23 @@ export function instanceLadder(wf: WorkflowIR): PredicateCheck[] {
 /** The read gates a predicate ladder renders before its load, in order. */
 export function ladderPredicates(ladder: readonly PredicateCheck[]): ExprIR[] {
   return ladder.flatMap((c) => (c.step === "requires" ? [c.pred] : []));
+}
+
+/** The gate of a by-id read of `aggregate` (of `home`), for a reader in another context;
+ *  undefined when ungated.  A base answers rows of its subtypes, so its gate holds only
+ *  where each subtype's does, as its own route asks (`polymorphicReadGates`). */
+export function byIdReadGate(
+  aggregate: AggregateIR,
+  home: Pick<BoundedContextIR, "aggregates" | "repositories">,
+): ExprIR | undefined {
+  const gatesOf = (agg: AggregateIR): ExprIR[] =>
+    ladderPredicates(
+      findLadder(byIdRouteFind(home.repositories.find((r) => r.aggregateName === agg.name))),
+    ).slice(0, 1);
+  if (!aggregate.isAbstract) return gatesOf(aggregate)[0];
+  return conjoinPredicates(
+    [aggregate, ...concretesOf(aggregate, home.aggregates)].flatMap(gatesOf),
+  );
 }
 
 /** The ordered checks a canonical `POST /api/<aggs>` renders: every create

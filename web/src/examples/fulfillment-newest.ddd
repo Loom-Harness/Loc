@@ -45,12 +45,18 @@ system FulfillmentSystem {
       response OrderSummary { reference: string, status: OrderStatus, totalAmount: decimal }
       error   OrderRejected { reference: string, reason: string }
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // An order has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         reference: string check referenceIsTooLong: reference.length <= 40
-        status: OrderStatus
+        protected status: OrderStatus = Pending
         priority: Priority         // the imported root-level enum
-        total: Price               // the imported root-level value object
+        // The imported root-level value object.  The caller sends the total: the shop
+        // that took the order has priced it, and fulfillment has no products to read.
+        total: Price
         placedAt: datetime
+
+        create(reference: string, priority: Priority, total: Price, placedAt: datetime) { }
 
         invariant referenceIsRequired: reference.trim().length > 0
         derived display: string = reference
@@ -60,6 +66,10 @@ system FulfillmentSystem {
           priority := High
           emit OrderEscalated { order: id, at: now() }
         }
+
+        operation pick() when status == Pending { status := Picking }
+
+        operation cancel() when status == Pending or status == Picking { status := Cancelled }
 
         operation ship() {
           precondition orderMustBePendingOrPickingToShip: status == Pending or status == Picking
@@ -107,15 +117,15 @@ system FulfillmentSystem {
       // Declarative seed data — lowered through Order.create, so
       // invariants hold.  Two named datasets (default + demo).
       seed default {
-        Order { reference: "ORD-1001", status: Pending, priority: High,
+        Order { reference: "ORD-1001", priority: High,
                 total: { amount: 49.90, currency: "USD" },
                 placedAt: "2026-01-02T09:00:00Z" }
-        Order { reference: "ORD-1002", status: Picking, priority: Normal,
+        Order { reference: "ORD-1002", priority: Normal,
                 total: { amount: 12.00, currency: "USD" },
                 placedAt: "2026-01-02T10:30:00Z" }
       }
       seed demo {
-        Order { reference: "ORD-2001", status: Pending, priority: Low,
+        Order { reference: "ORD-2001", priority: Low,
                 total: { amount: 8.50, currency: "USD" },
                 placedAt: "2026-01-03T08:15:00Z" }
       }

@@ -30,10 +30,9 @@ import type {
   ProjectionIR,
   SystemIR,
 } from "../types/loom-ir.js";
-import { byIdRouteFind } from "../util/read-gates.js";
 import { hasTenantRegistry } from "../util/tenant-stance.js";
 import { concretes, gatheredRecord, recordMembers } from "./disclosures.js";
-import { findLadder, ladderPredicates } from "./gate-ladder.js";
+import { byIdReadGate } from "./gate-ladder.js";
 import {
   type GatheredSource,
   gatheredRead,
@@ -136,8 +135,7 @@ export function readPorts<C extends BoundedContextIR>(
       .filter((a) => admitted.has(`${context.name}.${a.name}`))
       .map((aggregate) => {
         if (admitsByExistence(aggregate)) return { aggregate, existsOnly: true as const };
-        const repo = context.repositories.find((r) => r.aggregateName === aggregate.name);
-        const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
+        const gate = byIdReadGate(aggregate, context);
         const asked = rivals.has(`${context.name}.${aggregate.name}`);
         return {
           aggregate,

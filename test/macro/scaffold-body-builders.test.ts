@@ -274,7 +274,9 @@ describe("scaffoldOperations — per-operation modals", () => {
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldOperations(order, "data", api));
-    expect(src).toContain('OperationForm { SalesApi.approveOrder, testid: "orders-op-approve" },');
+    expect(src).toContain(
+      'OperationForm { SalesApi.approveOrder(id: id), testid: "orders-op-approve" },',
+    );
     expect(src).toContain("title: label(Order.approve),");
     expect(src).toContain(
       'trigger: Button { label(Order.approve), emphasis: "primary", testid: "orders-op-approve" }',
@@ -340,10 +342,10 @@ describe("scaffoldOperations — per-operation modals", () => {
       const { model } = await parseString(withPlurals(softDeletable));
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data", api)));
-      expect(src).toContain("OperationForm { SalesApi.restoreOrder");
+      expect(src).toContain("OperationForm { SalesApi.restoreOrder(id: id)");
       expect(src).not.toContain("Action { data.restore");
       // …and an ordinary operation is untouched.
-      expect(src).toContain("OperationForm { SalesApi.approveOrder");
+      expect(src).toContain("OperationForm { SalesApi.approveOrder(id: id)");
     });
 
     it("an operation with parameters is never treated as a record removal", async () => {
@@ -355,7 +357,7 @@ describe("scaffoldOperations — per-operation modals", () => {
       const order = findNode(model, "Aggregate", "Order");
       const src = flat(printExpr(scaffoldOperations(order, "data", api)));
       // It needs its form — an `Action` fires with no arguments.
-      expect(src).toContain("OperationForm { SalesApi.purgeOrder");
+      expect(src).toContain("OperationForm { SalesApi.purgeOrder(id: id)");
       expect(src).not.toContain("Action { data.purge");
     });
   });

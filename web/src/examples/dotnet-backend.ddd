@@ -33,11 +33,15 @@ system SalesBackend {
         derived display: string = sku
       }
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // An order has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
-        status: OrderStatus
+        protected status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
+
+        create(customerId: Customer id, placedAt: datetime) { }
 
         entity OrderLine {
           productId: Product id
@@ -61,6 +65,10 @@ system SalesBackend {
           status := Confirmed
           emit OrderConfirmed { order: id, at: now() }
         }
+
+        operation ship() when status == Confirmed { status := Shipped }
+
+        operation cancel() when status == Draft or status == Confirmed { status := Cancelled }
       }
 
       criterion CustomersByEmail(email: string) of Customer = this.email == email
@@ -76,7 +84,7 @@ system SalesBackend {
           precondition quantityMustBePositive: quantity > 0
           let customer = Customer.get(customerId)
           let product = Product.get(productId)
-          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
+          let order: Order id = send CreateOrder { customerId: customerId, placedAt: now() }
           send AddLine { id: order, productId: productId, qty: quantity }
           send ConfirmOrder { id: order }
         }

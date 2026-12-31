@@ -44,12 +44,16 @@ system StorefrontPhoenix {
         derived display: string = sku
       }
 
-      aggregate Wallet is optimisticallyConcurrent, has crud {
+      // Only the operations move the balance and the status, so a wallet writes its
+      // own create instead of `has crud`.
+      aggregate Wallet is optimisticallyConcurrent {
         ownerId: Customer id
-        status: WalletStatus
-        balance: Money
+        protected status: WalletStatus = Open
+        protected balance: Money = Money { amount: 0, currency: USD }
         openedAt: datetime
-        closedAt: datetime?
+        protected closedAt: datetime?
+
+        create(ownerId: Customer id, openedAt: datetime) { }
 
         function isMutable(): bool = status == Open
 
@@ -78,13 +82,23 @@ system StorefrontPhoenix {
           precondition freezeReasonIsRequired: reason.trim().length > 0
           status := Frozen
         }
+
+        operation close() when status == Open {
+          precondition onlyAnEmptyWalletCanBeClosed: balance.amount == 0
+          status := Closed
+          closedAt := now()
+        }
       }
 
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // An order has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
-        status: OrderStatus
+        protected status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
+
+        create(customerId: Customer id, placedAt: datetime) { }
 
         derived lineCount: int = lines.count
 
@@ -92,6 +106,8 @@ system StorefrontPhoenix {
 
         function isMutable(): bool = status == Draft
 
+        // Takes the price from the workflow or the handler below; its own route is
+        // replaced in the api, so a customer cannot choose the price.
         operation addLine(productId: Product id, unitPrice: Money, qty: int) {
           precondition onlyDraftOrdersCanTakeNewLines: isMutable()
           precondition quantityMustBePositive: qty > 0
@@ -109,6 +125,10 @@ system StorefrontPhoenix {
           emit OrderConfirmed { order: id, at: now() }
         }
 
+        operation ship() when status == Confirmed { status := Shipped }
+
+        operation cancel() when status == Draft or status == Confirmed { status := Cancelled }
+
         entity OrderLine {
           productId: Product id
           unitPrice: Money
@@ -124,19 +144,31 @@ system StorefrontPhoenix {
       // A `transactional` workflow lowers to a `Repo.transaction`, so a
       // failing precondition rolls both the order creation and the
       // wallet debit back.
+      // Reads the price from the product and stores a copy on the line.
+      command AddProduct { id: Order id, productId: Product id, qty: int }
+      commandHandler AddProduct(cmd: AddProduct) {
+        let product = Product.get(cmd.productId)
+        let order = Order.get(cmd.id)
+        order.addLine(cmd.productId, product.price, cmd.qty)
+      }
+
       workflow checkout transactional: default {
-        create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
+        create(customerId: Customer id, walletId: Wallet id, productId: Product id, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          let product = Product.get(productId)
+          let order: Order id = send CreateOrder { customerId: customerId, placedAt: now() }
+          send AddLine { id: order, productId: productId, unitPrice: product.price, qty: qty }
           send ConfirmOrder { id: order }
-          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+          send DebitWallet { id: walletId, amount: Money { amount: product.price.amount * qty, currency: product.price.currency } }
         }
       }
     }
   }
 
-  api StorefrontApi has routes(of: Storefront)
+  api StorefrontApi has routes(of: Storefront) {
+    // Takes the place of `Order.addLine`'s own route, which would accept a price.
+    route POST "/orders/{id}/add_line" send Storefront.AddProduct
+  }
 
   ui WebApp {
     page Home { route: "/" body: Heading { "WebApp", level: 1 } }
