@@ -27,11 +27,12 @@ const DDL = asRoot(`
         }
       }
     }
+    api SalesApi has routes(of: Sales) { }
     storage pg { type: postgres }
     resource ordersState { for: Orders, kind: state, use: pg }
     deployable honoApi {
       platform: node  contexts: [Orders]  resources: [ordersState]
-      serves: none
+      serves: SalesApi
 }
   }
 `);
