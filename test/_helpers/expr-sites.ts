@@ -282,3 +282,27 @@ const INTRA_EXPRESSION_OWNERS = new Set([
  *  the sites a model-wide enumeration has to reach. */
 export const declarationExprSites = (): ExprSite[] =>
   exprSites().filter((s) => !INTRA_EXPRESSION_OWNERS.has(s.owner));
+
+/** Every slot of a declaration that holds an `ExprIR` itself, as the path to it:
+ *  `FieldIR.maskUnless`, and through an inline shape `ProjectionQueryIR.rowMasks.seenWhen`.
+ *  A site that only leads to another declaration is not one: that declaration's slots are. */
+export function declarationExprSlots(): string[] {
+  const slots = declarationExprSites().flatMap((s) => {
+    const { statements } = ts.createSourceFile(
+      "slot.ts",
+      `type T = ${s.type};`,
+      ts.ScriptTarget.ESNext,
+      true,
+    );
+    const out: string[] = [];
+    const visit = (n: ts.Node, at: string): void => {
+      if (ts.isTypeReferenceNode(n) && n.typeName.getText() === "ExprIR") out.push(at);
+      const here =
+        ts.isPropertySignature(n) && ts.isIdentifier(n.name) ? `${at}.${n.name.text}` : at;
+      ts.forEachChild(n, (c) => visit(c, here));
+    };
+    for (const st of statements) visit(st, siteId(s));
+    return out;
+  });
+  return [...new Set(slots)].sort();
+}

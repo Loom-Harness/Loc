@@ -50,6 +50,9 @@
       "status": 200,
       "body": {
         "base": 100,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
         "id": "<volatile:key>",
         "level": "high",
         "name": "Ada",
@@ -80,6 +83,9 @@
         "items": [
           {
             "base": 100,
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
             "id": "<volatile:key>",
             "level": "high",
             "name": "Ada",
@@ -102,6 +108,9 @@
           },
           {
             "base": 40,
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
             "id": "<volatile:key>",
             "level": "low",
             "name": "Bo",
@@ -363,6 +372,9 @@
         "items": [
           {
             "base": 100,
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
             "id": "<volatile:key>",
             "level": "high",
             "name": "Ada",
@@ -385,6 +397,9 @@
           },
           {
             "base": 40,
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
             "id": "<volatile:key>",
             "level": "low",
             "name": "Bo",
@@ -553,6 +568,9 @@
       "status": 200,
       "body": {
         "base": 100,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
         "id": "<volatile:key>",
         "level": "high",
         "name": "Ada",
@@ -581,6 +599,9 @@
       "status": 200,
       "body": {
         "base": 100,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
         "id": "<volatile:key>",
         "level": "high",
         "name": "Ada",
@@ -933,6 +954,9 @@
       "status": 200,
       "body": {
         "base": null,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
         "id": "<volatile:key>",
         "level": null,
         "name": "Ada",
@@ -961,6 +985,9 @@
       "status": 200,
       "body": {
         "base": null,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
         "id": "<volatile:key>",
         "level": null,
         "name": "Ada",
@@ -1076,6 +1103,264 @@
     },
     {
       "seq": 57,
+      "method": "POST",
+      "path": "/api/emps",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 58,
+      "method": "POST",
+      "path": "/api/desks",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 59,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "base": null,
+        "bonus": 5,
+        "doubled": 10,
+        "grade": 3,
+        "id": "<volatile:key>",
+        "level": null,
+        "name": "Cy",
+        "pay": null,
+        "rowVersion": 1,
+        "slips": [],
+        "team": "south",
+        "twice": null
+      }
+    },
+    {
+      "seq": 60,
+      "method": "GET",
+      "path": "/api/projections/perk_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Ada"
+          },
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Bo"
+          },
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Cy"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 61,
+      "method": "GET",
+      "path": "/api/projections/desk_perk",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "north"
+          },
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Cy's desk"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 62,
+      "method": "GET",
+      "path": "/api/reports/perk_page",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Ada"
+          },
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Bo"
+          },
+          {
+            "bonus": 5,
+            "doubled": 10,
+            "grade": 3,
+            "name": "Cy"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 63,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "base": null,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
+        "id": "<volatile:key>",
+        "level": null,
+        "name": "Cy",
+        "pay": null,
+        "rowVersion": 1,
+        "slips": [],
+        "team": "south",
+        "twice": null
+      }
+    },
+    {
+      "seq": 64,
+      "method": "GET",
+      "path": "/api/emps/{id}",
+      "status": 200,
+      "body": {
+        "base": null,
+        "bonus": null,
+        "doubled": null,
+        "grade": null,
+        "id": "<volatile:key>",
+        "level": null,
+        "name": "Cy",
+        "pay": null,
+        "rowVersion": 1,
+        "slips": [],
+        "team": "south",
+        "twice": null
+      }
+    },
+    {
+      "seq": 65,
+      "method": "GET",
+      "path": "/api/projections/perk_row",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Ada"
+          },
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Bo"
+          },
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Cy"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 66,
+      "method": "GET",
+      "path": "/api/projections/desk_perk",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "north"
+          },
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Cy's desk"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 67,
+      "method": "GET",
+      "path": "/api/reports/perk_page",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Ada"
+          },
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Bo"
+          },
+          {
+            "bonus": null,
+            "doubled": null,
+            "grade": null,
+            "name": "Cy"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 3,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 68,
       "method": "PATCH",
       "path": "/api/emps",
       "status": 405,
@@ -1089,7 +1374,7 @@
       }
     },
     {
-      "seq": 58,
+      "seq": 69,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -1103,7 +1388,7 @@
       }
     },
     {
-      "seq": 59,
+      "seq": 70,
       "method": "POST",
       "path": "/api/emps",
       "status": 400,
@@ -1117,7 +1402,7 @@
       }
     },
     {
-      "seq": 60,
+      "seq": 71,
       "method": "GET",
       "path": "/api/projections/starts/{id}",
       "status": 404,
@@ -1131,7 +1416,7 @@
       }
     },
     {
-      "seq": 61,
+      "seq": 72,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -1145,17 +1430,18 @@
       }
     },
     {
-      "seq": 62,
+      "seq": 73,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
       "body": {
+        "desk": null,
         "id": "<volatile:key>",
         "role": "agent"
       }
     },
     {
-      "seq": 63,
+      "seq": 74,
       "method": "POST",
       "path": "/api/seats/{id}/work",
       "status": 422,
@@ -1176,7 +1462,7 @@
       }
     },
     {
-      "seq": 64,
+      "seq": 75,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
@@ -1185,7 +1471,7 @@
       }
     },
     {
-      "seq": 65,
+      "seq": 76,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 401,
@@ -1199,7 +1485,7 @@
       }
     },
     {
-      "seq": 66,
+      "seq": 77,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -1213,7 +1499,7 @@
       }
     },
     {
-      "seq": 67,
+      "seq": 78,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -1227,7 +1513,7 @@
       }
     },
     {
-      "seq": 68,
+      "seq": 79,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 401,
@@ -1241,7 +1527,7 @@
       }
     },
     {
-      "seq": 69,
+      "seq": 80,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -1255,7 +1541,7 @@
       }
     },
     {
-      "seq": 70,
+      "seq": 81,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -1269,7 +1555,7 @@
       }
     },
     {
-      "seq": 71,
+      "seq": 82,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 401,
@@ -1283,7 +1569,7 @@
       }
     },
     {
-      "seq": 72,
+      "seq": 83,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
@@ -1297,7 +1583,7 @@
       }
     },
     {
-      "seq": 73,
+      "seq": 84,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
