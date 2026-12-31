@@ -17,7 +17,12 @@
 import { createdIdOf } from "../../ir/plan/created-id.js";
 import type { ComponentIR, PageApiOpIR, ParamIR, UiIR } from "../../ir/types/loom-ir.js";
 import { authoredOperandOf } from "../../ir/util/api-forms.js";
-import { classifyPage, type PageKind, type PageNameCtx, pageEmitName } from "../../ir/util/page-kind.js";
+import {
+  classifyPage,
+  type PageKind,
+  type PageNameCtx,
+  pageEmitName,
+} from "../../ir/util/page-kind.js";
 import { walkExprDeep } from "../../ir/util/walk.js";
 import { emissionSink } from "../../util/emission-sink.js";
 import { lowerFirst, snake, upperFirst } from "../../util/naming.js";
@@ -31,7 +36,11 @@ import {
   field,
 } from "./aggregate-model.js";
 import { pageFileBase } from "./page-identity.js";
-import { buildPageObjectModule, type PageObjectRoutes, type SelectStyle } from "./page-objects-builder.js";
+import {
+  buildPageObjectModule,
+  type PageObjectRoutes,
+  type SelectStyle,
+} from "./page-objects-builder.js";
 import { buildWalkerPageObject } from "./walker-page-objects.js";
 import {
   buildWorkflowPageObject,
