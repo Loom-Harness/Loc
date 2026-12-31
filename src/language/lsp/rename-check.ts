@@ -30,6 +30,9 @@ export class RenameRefused extends ResponseError<void> {
       `renaming '${oldName}' to '${newName}' would leave the model invalid — a site naming it ` +
         `cannot be rewritten, or the new name is taken:\n${problems.map(describe).join("\n")}`,
     );
+    // `ResponseError` sets its own prototype, which would hide this class from
+    // `instanceof`.
+    Object.setPrototypeOf(this, RenameRefused.prototype);
   }
 }
 
