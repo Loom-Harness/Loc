@@ -402,6 +402,29 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(errors.some((e) => /LegacyVendor/.test(diagText(e)))).toBe(true);
   });
 
+  it("rejects a sharedTable entry below an ownTable root, at any depth", async () => {
+    const at = (layouts: string) =>
+      parse(`
+      context T {
+        abstract aggregate Party { name: string }
+        abstract aggregate Company extends Party { size: int }
+        aggregate Firm extends Company { vat: string }
+      }
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg, inheritanceUsing: { ${layouts} } }
+}
+language Domain { term Party { plural: Parties } term Company { plural: Companies } term Firm { plural: Firms } }
+`);
+    const code = "loom.inheritance-shared-below-own";
+    const count = async (layouts: string) =>
+      codes((await at(layouts)).errors).filter((c) => c === code).length;
+    expect(await count("Party: ownTable, Company: sharedTable, Firm: sharedTable")).toBe(2);
+    expect(await count("Party: ownTable, Firm: sharedTable")).toBe(1);
+    expect(await count("Party: ownTable, Company: ownTable")).toBe(0);
+    expect(await count("Party: sharedTable, Firm: sharedTable")).toBe(0);
+  });
+
   it("allows a 'contains' part on a TPH (sharedTable) concrete (Pattern 4)", async () => {
     // A TPH concrete's contained part gets its own table FK'd to the SHARED
     // base table — the concrete's id IS the shared-table row id, so the

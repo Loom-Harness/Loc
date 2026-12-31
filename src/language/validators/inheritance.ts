@@ -251,6 +251,21 @@ export function checkInheritance(model: Model, accept: ValidationAcceptor): void
         );
       }
     }
+    // Rule 4c — the reverse: the one shared table is the ROOT's, and a root stored
+    // `ownTable` has none, so a participant below it has no table to share.
+    const root = basesOf(agg).at(-1);
+    if (
+      root &&
+      declaredLayoutOf(agg).inheritanceUsing === "sharedTable" &&
+      storedLayoutOf(root) === "ownTable"
+    ) {
+      const site = layoutSite(agg);
+      accept(
+        "error",
+        diagMessage("loom.inheritance-shared-below-own", { name: agg.name, rootName: root.name }),
+        { node: site.node, property: site.property, code: "loom.inheritance-shared-below-own" },
+      );
+    }
     // (A `contains` part on a TPH concrete is NOT gated: the part emits its
     // own table FK'd to the shared base table (Pattern 4, TPT-via-`contains`),
     // since a TPH concrete's id is the shared-table row id.  See

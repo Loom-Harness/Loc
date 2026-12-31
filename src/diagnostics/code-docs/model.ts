@@ -50,6 +50,8 @@ export const anchors: Readonly<Record<string, string>> = {
   "loom.extends-self": "08-inheritance-and-polymorphism.md#extends--a-concrete-subtype",
   "loom.es-tph-forced-own-table":
     "08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy",
+  "loom.inheritance-shared-below-own":
+    "08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy",
   "loom.inheritance-modifier-misplaced":
     "08-inheritance-and-polymorphism.md#inheritanceusing---the-storage-strategy",
   "loom.self-outside-capability":
