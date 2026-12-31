@@ -260,7 +260,11 @@ class Rewrite {
     };
     for (const [key, value] of Object.entries(node)) {
       if (key === "origin") continue;
-      if (isExpr(value) && this.holdsPredicate(node, key)) set(key, this.predicate(value, scope));
+      if (
+        isExpr(value) &&
+        (this.holdsPredicate(node, key) || this.isCallerPrecondition(node, key, value, scope))
+      )
+        set(key, this.predicate(value, scope));
       else if (isExpr(value) && this.reads && holdsQuery(node, key))
         set(key, this.predicate(value, scope));
       else if (key === "contextFilters" && Array.isArray(value)) {
@@ -286,6 +290,16 @@ class Rewrite {
         node.kind === "exists" || ("aggregate" in node && ("level" in node || "access" in node))
       );
     return false;
+  }
+
+  /** A `precondition` that asks of a claim the caller can lack is a gate.  One over the row
+   *  and the arguments alone is a condition of the body. */
+  private isCallerPrecondition(node: Fields, key: string, value: ExprIR, scope: Scope): boolean {
+    return (
+      key === "expr" &&
+      node.kind === "precondition" &&
+      absentableClaims(value, this.reading, scope.claims).length > 0
+    );
   }
 
   /** `scope` where `condition` was found to be `want`, for as long as the caller stays: the

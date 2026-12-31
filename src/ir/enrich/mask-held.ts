@@ -2,9 +2,10 @@
 //
 // A mask and a gate read an absent claim one way, a body another.  Of a caller without the
 // claim, `mask unless currentUser.desk != "north"` is not true, and neither is
-// `requires currentUser.desk != "north"` (`claimAwareView`, `src/ir/plan/absent-claims.ts`).
+// `requires currentUser.desk != "north"` (`claimAwareView`, `src/ir/plan/absent-claims.ts`),
+// nor a `precondition` of the same text.
 // A branch means what it says: there the same text is true.  So a gate holds a mask of the
-// same terms, and a branch or a `precondition` holds it only where its terms are those of the
+// same terms, and a branch holds it only where its terms are those of the
 // mask with the absent-claim rule written into it: `currentUser.desk != null and …`.
 //
 // What a caller has passed is a set of keys: the terms of each gate (`exprKey`), and every

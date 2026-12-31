@@ -1699,12 +1699,13 @@ band: currentUser !== null && ((currentUser.permissions).includes("hr.unmask")) 
 ```
 
 **A branch that compares an optional claim.** A mask is not true for a caller
-without the claim ([a missing claim never grants anything](#hono)), while a
-condition in a body means what it says: there `!= "north"` is true without a claim. So a
-branch, a `match` arm or a `precondition` holds the mask only when it rules out a missing
-claim too. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
-A role outside `roles { }` is ruled out by naming the roles. A `requires` is a gate, reads
-the claim as the mask does, and needs nothing more.
+without the claim ([a missing claim never grants anything](#hono)). A gate refuses a missing
+claim; a branch means what it says. A `requires`, and a `precondition` that reads
+`currentUser`, are gates: `precondition currentUser.desk != "north"` refuses a caller without
+a desk, and holds the mask by the same text. In a ternary, a `match` or an `if`,
+`!= "north"` is true without a claim, so a branch holds the mask only when it rules out a
+missing claim too. Otherwise the model is refused (`loom.mask-flow`), and the error names the claim.
+A role outside `roles { }` is ruled out by naming the roles.
 
 ```ddd
 limit: int mask unless currentUser.desk != "north"
@@ -2366,7 +2367,7 @@ it as the trailing argument to the aggregate method.
 catalogue counts as absent too. What an authorization predicate asks of a claim
 that is not there is **unknown**, and a grant admits only on **true**: the test
 refuses the caller however it is written. Only `== null` and `!= null` ask
-whether the claim is there. This holds in every gate (`requires` on an
+whether the claim is there. It holds in a body `precondition` that reads `currentUser`, and in every gate (`requires` on an
 operation, a create, a destroy, a handler, a workflow start or a page), in
 `policy { read X requires … }`, in a rule's `when` and `where`, in
 `mask unless`, and through a policy function, a criterion or a local that is

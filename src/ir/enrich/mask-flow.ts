@@ -579,12 +579,7 @@ function found(f: Frame, key: Label): void {
   if (key.size > 0) f.seek?.(key, throughOf(f));
 }
 
-/** Report the rule `e`, which refuses the call where it does not hold. */
-function rule(e: ExprIR, f: Frame): void {
-  if (f.refuse) refusal(f, whole(flowOf(e, f)));
-}
-
-/** `rule` for a gate. */
+/** Report the gate `e`, which refuses the call where it does not hold. */
 function gate(e: ExprIR, f: Frame): void {
   if (f.refuse) refusal(f, gateLabel(e, f));
 }
@@ -1797,8 +1792,8 @@ function blockFlow(stmts: readonly StmtIR[], outer: Frame): Flow {
       }
       case "precondition":
         echoRule(s, f);
-        rule(s.expr, f);
-        f = holding(f, s.expr);
+        gate(s.expr, f);
+        f = admitted(f, s.expr);
         break;
       case "requires":
         gate(s.expr, f);
@@ -1998,9 +1993,6 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   for (const s of stmts) {
     switch (s.kind) {
       case "precondition":
-        rule(s.expr, f);
-        f = holding(f, s.expr);
-        break;
       case "requires":
         gate(s.expr, f);
         f = admitted(f, s.expr);

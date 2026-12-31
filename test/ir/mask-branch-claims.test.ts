@@ -83,23 +83,8 @@ describe("a branch on a mask that compares an optional claim", () => {
       (c) => ({ members: `operation peek(): int { if ${c} { return hist }  return 0 }` }),
     ],
     [
-      "an operation's precondition",
-      (c) => ({ members: `operation peek(): int { precondition ${c}  return hist }` }),
-    ],
-    [
-      "a handler's precondition",
-      (c) => ({
-        context: `command C { obs: Obs id }  commandHandler C(cmd: C): R {
-          precondition ${c}  let o = Obs.get(cmd.obs)  return R { h: o.hist } }`,
-      }),
-    ],
-    [
       "the right side of an and",
       (c) => ({ members: `operation low(): bool { return ${c} and hist < 5 }` }),
-    ],
-    [
-      "a refusal behind an and",
-      (c) => ({ members: `operation low() { precondition not (${c} and hist < 5) }` }),
     ],
   ])("%s holds it only with the claim asked for", async (_, of) => {
     await needsTheClaim(of);
@@ -173,6 +158,23 @@ describe("what stays as it is", () => {
     expect(
       await refusals({ members: `operation low() requires ${NOT_X} and hist < 5 { note := "l" }` }),
     ).toEqual([]);
+  });
+
+  it("a precondition on the caller is a gate, and holds it by its own text", async () => {
+    for (const c of [NOT_X, 'not (currentUser.email == "x")', `${HAS} and ${NOT_X}`])
+      expect(
+        await refusals({
+          members: `operation peek(): int { precondition ${c}  return hist }
+            operation low() { precondition ${c} and hist < 5  note := "l" }`,
+          context: `command C { obs: Obs id }  commandHandler C(cmd: C): R {
+              precondition ${c}  let o = Obs.get(cmd.obs)  return R { h: o.hist } }
+            ${query("return R { h: o.hist }").replace("let o", `precondition ${c}  let o`)}`,
+        }),
+      ).toEqual([]);
+    const [refused] = await refusals({
+      members: `operation low() { precondition not (${NOT_X} and hist < 5)  note := "l" }`,
+    });
+    expect(refused).toContain("loom.mask-flow: ");
   });
 
   it.each([

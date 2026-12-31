@@ -19,7 +19,8 @@
         "tests": {
           "a permission query answers what the gate does": "expected true to be false",
           "authz ladder: the gate of `close` —": "expected 403, got 204",
-          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204",
+          "a precondition on the caller refuses one without the claim": "expected the call to reject, but it resolved"
         },
         "reason": "frozen backend: a negated test on an absent claim admits the caller"
       },
@@ -29,7 +30,8 @@
         "tests": {
           "a permission query answers what the gate does": "expected true to be false",
           "authz ladder: the gate of `close` —": "expected 403, got 204",
-          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204",
+          "a precondition on the caller refuses one without the claim": "expected the call to reject, but it resolved"
         },
         "reason": "frozen backend: a negated test on an absent claim admits the caller"
       },
@@ -39,7 +41,8 @@
         "tests": {
           "a permission query answers what the gate does": "expected true to be false",
           "authz ladder: the gate of `close` —": "expected 403, got 204",
-          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204",
+          "a precondition on the caller refuses one without the claim": "expected the call to reject, but it resolved"
         },
         "reason": "frozen backend: a negated test on an absent claim admits the caller"
       },
@@ -49,7 +52,8 @@
         "tests": {
           "a permission query answers what the gate does": "expected true to be false",
           "authz ladder: the gate of `close` —": "expected 403, got 204",
-          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204",
+          "a precondition on the caller refuses one without the claim": "expected the call to reject, but it resolved"
         },
         "reason": "frozen backend: a negated test on an absent claim admits the caller"
       },
@@ -59,7 +63,8 @@
         "tests": {
           "a permission query answers what the gate does": "expected true to be false",
           "authz ladder: the gate of `close` —": "expected 403, got 204",
-          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204"
+          "authz ladder: a field the caller cannot read, sent in an update —": "expected 403, got 204",
+          "a precondition on the caller refuses one without the claim": "expected the call to reject, but it resolved"
         },
         "reason": "frozen backend: a negated test on an absent claim admits the caller"
       }
