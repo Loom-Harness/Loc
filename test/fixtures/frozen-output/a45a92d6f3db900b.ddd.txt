@@ -67,7 +67,7 @@ system ClaimReview {
       // state field with.
       workflow Triage {
         claim: Claim id
-        claimState: ClaimState
+        claimState: ClaimState = UnderReview
         create(e: ClaimFiled) by e.claim { }
       }
     }

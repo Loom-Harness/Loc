@@ -1,0 +1,310 @@
+{
+  "case": "workflow-state-defaults",
+  "oracle": "node",
+  "entries": [
+    {
+      "seq": 0,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 1,
+      "method": "GET",
+      "path": "/api/items/{id}",
+      "status": 200,
+      "body": {
+        "code": "a",
+        "edition": 7,
+        "id": "<volatile:key>",
+        "rowVersion": 1
+      }
+    },
+    {
+      "seq": 2,
+      "method": "POST",
+      "path": "/api/workflows/row",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 3,
+      "method": "GET",
+      "path": "/api/workflows/row/instances/{id}",
+      "status": 200,
+      "body": {
+        "cap": 2.5,
+        "closedBy": null,
+        "fee": "1.2500",
+        "item": "<uuid>",
+        "label": "new",
+        "left": 5,
+        "live": true,
+        "phase": "Busy",
+        "seen": 1,
+        "tags": []
+      }
+    },
+    {
+      "seq": 4,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 5,
+      "method": "POST",
+      "path": "/api/workflows/row",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 6,
+      "method": "GET",
+      "path": "/api/workflows/row/instances/{id}",
+      "status": 200,
+      "body": {
+        "cap": 2.5,
+        "closedBy": null,
+        "fee": "1.2500",
+        "item": "<uuid>",
+        "label": "new",
+        "left": 4,
+        "live": true,
+        "phase": "Busy",
+        "seen": 10,
+        "tags": []
+      }
+    },
+    {
+      "seq": 7,
+      "method": "GET",
+      "path": "/api/items",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "code": "a",
+            "edition": 7,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          },
+          {
+            "code": "b",
+            "edition": 7,
+            "id": "<volatile:key>",
+            "rowVersion": 1
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 8,
+      "method": "GET",
+      "path": "/api/workflows/row/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "cap": 2.5,
+            "closedBy": null,
+            "fee": "1.2500",
+            "item": "<uuid>",
+            "label": "new",
+            "left": 5,
+            "live": true,
+            "phase": "Busy",
+            "seen": 1,
+            "tags": []
+          },
+          {
+            "cap": 2.5,
+            "closedBy": null,
+            "fee": "1.2500",
+            "item": "<uuid>",
+            "label": "new",
+            "left": 4,
+            "live": true,
+            "phase": "Busy",
+            "seen": 10,
+            "tags": []
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 9,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 10,
+      "method": "POST",
+      "path": "/api/workflows/log",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 11,
+      "method": "GET",
+      "path": "/api/workflows/log/instances/{id}",
+      "status": 200,
+      "body": {
+        "closedBy": null,
+        "item": "<uuid>",
+        "label": "new",
+        "left": 5,
+        "phase": "Busy",
+        "size": 9
+      }
+    },
+    {
+      "seq": 12,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 13,
+      "method": "POST",
+      "path": "/api/workflows/log",
+      "status": 204,
+      "body": ""
+    },
+    {
+      "seq": 14,
+      "method": "GET",
+      "path": "/api/workflows/log/instances/{id}",
+      "status": 200,
+      "body": {
+        "closedBy": null,
+        "item": "<uuid>",
+        "label": "new",
+        "left": 4,
+        "phase": "Busy",
+        "size": 3
+      }
+    },
+    {
+      "seq": 15,
+      "method": "GET",
+      "path": "/api/workflows/log/instances",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "closedBy": null,
+            "item": "<uuid>",
+            "label": "new",
+            "left": 5,
+            "phase": "Busy",
+            "size": 9
+          },
+          {
+            "closedBy": null,
+            "item": "<uuid>",
+            "label": "new",
+            "left": 4,
+            "phase": "Busy",
+            "size": 3
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 16,
+      "method": "PATCH",
+      "path": "/api/items",
+      "status": 405,
+      "body": {
+        "code": "problem.method-not-allowed",
+        "detail": "method PATCH is not supported for /api/items",
+        "instance": "/api/items",
+        "status": 405,
+        "title": "Method Not Allowed",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 17,
+      "method": "GET",
+      "path": "/__loom_no_such_path",
+      "status": 404,
+      "body": {
+        "code": "problem.no-route",
+        "detail": "no route for GET /__loom_no_such_path",
+        "instance": "/__loom_no_such_path",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 18,
+      "method": "POST",
+      "path": "/api/items",
+      "status": 400,
+      "body": {
+        "code": "problem.malformed-body",
+        "detail": "Malformed JSON in request body",
+        "instance": "/api/items",
+        "status": 400,
+        "title": "Bad Request",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 19,
+      "method": "GET",
+      "path": "/api/workflows/row/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Row {id} not found",
+        "instance": "/api/workflows/row/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 20,
+      "method": "GET",
+      "path": "/api/workflows/log/instances/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Log {id} not found",
+        "instance": "/api/workflows/log/instances/{id}",
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    }
+  ]
+}

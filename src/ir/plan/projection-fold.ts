@@ -28,7 +28,7 @@ import type {
 import { isMaterializedProjection } from "../types/loom-ir.js";
 import { loweredProjectionOn } from "../types/lowered.js";
 import { sumOperand } from "../util/sum-operand.js";
-import { isServerSourcedDefault } from "./server-default.js";
+import { startDefault } from "./first-value.js";
 
 /** One step of a fold, against the row (`this`). */
 export type FoldStep =
@@ -159,13 +159,14 @@ export type FoldStart =
   | { readonly kind: "null" }
   | { readonly kind: "zero"; readonly zero: FoldRowZero };
 
-/** The start value of field `f`: its declared default, else `null` for `T?`,
- *  else its type's neutral zero.  A default the server reads per request
- *  (`now()`, `currentUser.*`) is none, because a stream folds to the same state
- *  on every load.  Undefined for a required field whose type has no zero (a
- *  datetime, an enum, an id, a value object): its first event assigns it. */
+/** The start value of field `f`: its declared default (`startDefault`), else `null`
+ *  for `T?`, else its type's neutral zero.  A zero is a value for a list alone: on any
+ *  other type it is the placeholder until the events of the create assign the field
+ *  (`loom.applier-field-no-start` refuses one they leave out).  Undefined for a
+ *  required field whose type has no zero (a datetime, an enum, an id, a value object). */
 export function foldStart(f: FieldIR): FoldStart | undefined {
-  if (f.default && !isServerSourcedDefault(f.default)) return { kind: "default", expr: f.default };
+  const declared = startDefault(f, "stream");
+  if (declared) return { kind: "default", expr: declared };
   if (f.type.kind === "array") return { kind: "zero", zero: "list" };
   if (f.optional || f.type.kind === "optional") return { kind: "null" };
   const zero = neutralZero(f.type);

@@ -48,7 +48,7 @@ system Obs {
       event ItemCounted { item: Item id, n: int }
       workflow tracker persistedAs: eventLog {
         item: Item id
-        seen: int
+        seen: int = 0
         create(t: ItemTagged) by t.item {
           emit ItemCounted { item: t.item, n: 1 }
         }

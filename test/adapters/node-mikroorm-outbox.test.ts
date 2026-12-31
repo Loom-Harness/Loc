@@ -48,7 +48,7 @@ system M {
       channel Lifecycle { carries: OrderPlaced  delivery: queue  retention: log }
       workflow OrderFulfillment {
         orderId: Order id
-        attempts: int
+        attempts: int = 0
         create(p: OrderPlaced) by p.orderRef {
           orderId := p.orderRef
         }

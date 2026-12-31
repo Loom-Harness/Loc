@@ -380,9 +380,10 @@ function checkWorkflow(wf: Workflow, accept: ValidationAcceptor): void {
   }
 
   // The aggregate statement walk does not reach a workflow's create / on /
-  // apply bodies, so their call statements and param defaults are
-  // checked here, each under its own scope.
+  // apply bodies, so their call statements and param defaults, and
+  // its state field defaults, are checked here, each under its own scope.
   for (const m of wf.members) {
+    if (isProperty(m)) checkPropertyDefault(m, envForNode(m), accept);
     if (isWorkflowCreateDecl(m) || isOnDecl(m) || isApply(m)) {
       // Bare call STATEMENTS (`o.bump(x)`) are an LValue, not a PostfixChain,
       // so `checkValueSites` does not visit them.

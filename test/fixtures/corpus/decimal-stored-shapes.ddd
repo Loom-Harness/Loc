@@ -58,7 +58,7 @@ system DecimalStoredShapes {
       // The state of a workflow kept as a stream.
       workflow Till persistedAs: eventLog {
         crate: Crate id
-        sum: decimal(5, 2)
+        sum: decimal(5, 2) = 0
         create(crate: Crate id, x: decimal(5, 2)) {
           emit Rung { crate: crate, x: x }
           emit Rung { crate: crate, x: x }

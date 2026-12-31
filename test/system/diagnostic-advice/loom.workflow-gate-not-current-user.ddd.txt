@@ -7,7 +7,7 @@ system S {
     aggregate Order has crud { code: string }
     event E { order: Order id }
     channel L { carries: E delivery: broadcast retention: ephemeral }
-    workflow F { orderId: Order id  stage: string   create start(order: Order id) { orderId := order  let o = Order.get(order)  requires stage == "" stage := o.code } }
+    workflow F { orderId: Order id  stage: string = ""   create start(order: Order id) { orderId := order  let o = Order.get(order)  requires stage == "" stage := o.code } }
   } }
   api Api has routes(of: Sales)
   storage pg { type: postgres }

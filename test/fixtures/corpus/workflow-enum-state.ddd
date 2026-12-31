@@ -62,12 +62,12 @@ system ClaimReview {
         create(e: ClaimFiled) by e.claim { claimState := Filed }
       }
 
-      // The same enum state, never assigned: a fresh instance seeds it with the
-      // enum's FIRST member, the zero every backend allocates a required enum
+      // The same enum state, never assigned: a fresh instance starts at its
+      // default, the FIRST member, which is also the zero a frozen backend gives a required enum
       // state field with.
       workflow Triage {
         claim: Claim id
-        claimState: ClaimState
+        claimState: ClaimState = UnderReview
         create(e: ClaimFiled) by e.claim { }
       }
     }

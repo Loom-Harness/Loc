@@ -1,10 +1,19 @@
 import { diagMessage } from "../../../diagnostics/messages.js";
+import { ROW_VERSION_FIELD } from "../../../util/row-version.js";
 import { forCreateInput, isConstructible } from "../../enrich/wire-projection.js";
-import { createBodyEffect } from "../../plan/create-body.js";
+import {
+  createBodyEffect,
+  eventLogCreateEffects,
+  workflowCreateEffects,
+} from "../../plan/create-body.js";
+import { firstValueGap, startDefault } from "../../plan/first-value.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../types/loom-ir.js";
+import { loweredAggregate } from "../../types/lowered.js";
 import { canonicalCreate } from "../../util/canonical-lifecycle.js";
-import { serverInitSeed } from "../../util/server-init-seed.js";
 import { stampedFields } from "../../util/stamped-fields.js";
+import { tenantField } from "../../util/tenant-field.js";
+import { hasTenantOwned } from "../../util/tenant-stance.js";
+import { aggregateIsVersioned } from "../../util/versioned-capability.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
 // ---------------------------------------------------------------------------
@@ -46,9 +55,9 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //   * `stamped`     — its rule sets it, and one without an `onCreate` rule is
 //                     `loom.stamped-without-stamp`; the advice here (a default,
 //                     the `create` body) is not open to it.
-//   * `token`       — `id` / `version` are minted by the factory itself.
-//   * event-sourced — state is folded from the creation event by the appliers,
-//                     not written by a create factory.
+//   * the built-in tokens — `id` and the `rowVersion` counter are kept by the
+//                     generated code.  A token the author declares has no such
+//                     writer, so it is judged like any other field.
 //   * abstract      — never instantiated.
 //   * non-constructible — no create factory is emitted at all
 //                     (`isConstructible`), so there is no site to leave unset.
@@ -58,6 +67,12 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 // (tenantId), `versioned` (version) and `softDeletable` (isDeleted, deletedAt) all
 // put server-owned fields on an aggregate — and each of them STAMPS the field, gives it a
 // default or declares it optional, which is exactly what the exemptions below read.
+//
+// The same rule holds for two records with no create input at all, where it covers
+// every field: an event-sourced aggregate, whose fields the `apply` of an event
+// assigns (`validateEventLogStarts`), and the state of a workflow, which its starting
+// `create` assigns (`validateWorkflowStarts`).  `firstValueGap`
+// (`src/ir/plan/first-value.ts`) judges all three.
 // ---------------------------------------------------------------------------
 
 /** Fields that are server-owned but that nothing writes — see the module
@@ -70,6 +85,7 @@ export function validateServerInitialisedFields(
     if (agg.isAbstract) continue;
     // Loom writes the rows of a built-in aggregate.
     if (agg.builtin) continue;
+    // Judged by `validateEventLogStarts`.
     if (agg.persistedAs === "eventLog") continue;
     if (!isConstructible(agg)) continue;
     const suppliable = new Set(forCreateInput(agg.fields).map((f) => f.name));
@@ -80,39 +96,124 @@ export function validateServerInitialisedFields(
     );
     for (const f of agg.fields) {
       if (suppliable.has(f.name)) continue;
-      if (f.access === "token" || f.access === "stamped") continue;
-      if (f.optional || f.type.kind === "optional") continue;
-      if (f.default !== undefined) continue;
-      if (stamped.has(f.name)) continue;
-      // The type's own start value is no value of the author's while the body
-      // still means to set the field.
-      if (body.readEarly.has(f.name) && body.targets.has(f.name)) {
-        diags.push({
-          severity: "error",
-          code: "loom.create-param-required-omitted",
-          message: diagMessage("loom.create-param-required-omitted#read-early", {
-            agg: agg.name,
-            field: f.name,
-          }),
-          source: `${ctx.name}/${agg.name}.${f.name}`,
-          origin: f.origin,
-        });
-        continue;
-      }
-      if (!body.unassigned.has(f.name)) continue;
-      if (serverInitSeed(f.type) === "empty-collection") continue;
+      if (f.access === "stamped" || stamped.has(f.name)) continue;
+      if (f.name === ROW_VERSION_FIELD && aggregateIsVersioned(agg)) continue;
+      const gap = firstValueGap(f, body, f.default);
+      if (!gap) continue;
       diags.push({
         severity: "error",
-        code: "loom.unconstructible-server-field",
-        message: diagMessage("loom.unconstructible-server-field", {
-          agg: agg.name,
-          field: f.name,
-          access: f.access ?? "protected",
-          hasCreate: canonicalCreate(agg) !== null,
-        }),
+        ...(gap === "read-early"
+          ? {
+              code: "loom.create-param-required-omitted",
+              message: diagMessage("loom.create-param-required-omitted#read-early", {
+                agg: agg.name,
+                field: f.name,
+              }),
+            }
+          : {
+              code: "loom.unconstructible-server-field",
+              message: diagMessage("loom.unconstructible-server-field", {
+                agg: agg.name,
+                field: f.name,
+                access: f.access ?? "protected",
+                hasCreate: canonicalCreate(agg) !== null,
+              }),
+            }),
         source: `${ctx.name}/${agg.name}.${f.name}`,
         origin: f.origin,
       });
     }
   }
 }
+
+/** Fields of an event-sourced aggregate that a `create` leaves without a first value.
+ *  The stream's own metadata holds the tenant, and a stamped field is refused with the
+ *  capability that brings it (`loom.capability-event-sourced`). */
+export function validateEventLogStarts(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const agg of ctx.aggregates) {
+    if (agg.persistedAs !== "eventLog" || agg.isAbstract) continue;
+    const stamped = new Set(
+      loweredAggregate(agg).contextStamps.flatMap((s) => s.assignments.map((a) => a.field)),
+    );
+    const tenant = hasTenantOwned(agg) ? tenantField(agg) : undefined;
+    const fields = agg.fields.filter((f) => !stamped.has(f.name) && f !== tenant);
+    const effects = eventLogCreateEffects(
+      agg,
+      fields.map((f) => f.name),
+    );
+    for (const field of fields) {
+      for (const { create, effect } of effects) {
+        const gap = firstValueGap(field, effect, startDefault(field, "stream"));
+        if (!gap) continue;
+        const at = { name: agg.name, field: field.name, create: createLabel(create.name) };
+        diags.push({
+          severity: "error",
+          code: "loom.applier-field-no-start",
+          message:
+            gap === "read-early"
+              ? diagMessage("loom.applier-field-no-start#read-early", at)
+              : diagMessage("loom.applier-field-no-start", {
+                  ...at,
+                  events: [...effect.raised].join(", "),
+                  perLoad: field.default !== undefined,
+                  token: field.access === "token",
+                }),
+          source: `${ctx.name}/${agg.name}`,
+          origin: field.origin ?? agg.origin,
+        });
+      }
+    }
+  }
+}
+
+/** Fields of a workflow's state that a starting `create` leaves without a first value.
+ *  The correlation field takes the key the instance is started under. */
+export function validateWorkflowStarts(ctx: BoundedContextIR, diags: LoomDiagnostic[]): void {
+  for (const wf of ctx.workflows) {
+    // Without one the workflow keeps no instance (`loom.workflow-uncorrelated-state-write`).
+    if (!wf.correlationField) continue;
+    const fields = wf.stateFields.filter((f) => f.name !== wf.correlationField);
+    const effects = workflowCreateEffects(
+      wf,
+      fields.map((f) => f.name),
+    );
+    for (const field of fields) {
+      const start = startDefault(field, wf.eventSourced ? "stream" : "row");
+      for (const { create, effect } of effects) {
+        const gap = firstValueGap(field, effect, start);
+        if (!gap) continue;
+        const at = {
+          name: wf.name,
+          field: field.name,
+          create: create.eventRef
+            ? `create(${create.eventBinding}: ${create.eventRef})`
+            : createLabel(create.name),
+        };
+        const from = { source: `${ctx.name}/${wf.name}`, origin: field.origin ?? wf.origin };
+        if (gap === "read-early") {
+          diags.push({
+            severity: "error",
+            code: "loom.state-field-no-start",
+            message: diagMessage("loom.state-field-no-start#read-early", at),
+            ...from,
+          });
+          continue;
+        }
+        const why = { perLoad: field.default !== undefined, token: field.access === "token" };
+        const events = [...effect.raised].join(", ");
+        diags.push({
+          severity: "error",
+          code: "loom.state-field-no-start",
+          message: wf.eventSourced
+            ? diagMessage("loom.state-field-no-start#stream", { ...at, events, ...why })
+            : diagMessage("loom.state-field-no-start", { ...at, ...why }),
+          ...from,
+        });
+      }
+    }
+  }
+}
+
+/** A `create` as its author wrote it; the unnamed one is called `create`. */
+const createLabel = (name: string | null): string =>
+  name && name !== "create" ? `create ${name}` : "create";

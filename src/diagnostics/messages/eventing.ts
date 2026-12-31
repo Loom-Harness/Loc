@@ -6,7 +6,14 @@
 // key filed under the wrong family.  A code with a brand-new first segment adds
 // that segment to the family it belongs with.
 
-import { didYouMean, type MessageEntry, misfitBranch } from "./_shared.js";
+import {
+  assignInApply,
+  DIFFERS_PER_LOAD,
+  didYouMean,
+  firstValueAdvice,
+  type MessageEntry,
+  misfitBranch,
+} from "./_shared.js";
 
 /** The code first-segments this family owns. */
 export const segments = [
@@ -33,18 +40,28 @@ export const messages = {
     `letter, and no route lists it. Say who may see them: add ` +
     `\`policy { read DeadLetter requires … }\` to '${p.name}', and ` +
     `\`write DeadLetter requires …\` for who may retry or discard one.`,
+  // src/ir/validate/checks/constructibility-checks.ts
   "loom.applier-field-no-start": (p: {
     name: unknown;
     field: unknown;
     create: unknown;
     events: unknown;
+    perLoad: boolean;
+    token: boolean;
   }) =>
-    `field '${p.field}' of event-sourced aggregate '${p.name}' is required and its type has no ` +
-    `zero, but '${p.create}' leaves it without a value: ` +
+    `field '${p.field}' of event-sourced aggregate '${p.name}' has no first value after '${p.create}': ` +
     (p.events
-      ? `no applier of what it emits (${p.events}) assigns the field outside a branch.  `
-      : `it emits no event outside a branch.  `) +
-    `Assign it there, give it a default, or make it optional.`,
+      ? `no 'apply' of what it emits (${p.events}) assigns the field on every path. `
+      : `it emits no event. `) +
+    (p.perLoad ? DIFFERS_PER_LOAD : "") +
+    firstValueAdvice(p, [assignInApply(p)]),
+  "loom.applier-field-no-start#read-early": (p: {
+    name: unknown;
+    field: unknown;
+    create: unknown;
+  }) =>
+    `field '${p.field}' of event-sourced aggregate '${p.name}' is read before '${p.create}' gives it a value ` +
+    `('+=' and '-=' read it too). Give it a default ('${p.field}: … = <expr>'), or assign it first.`,
   "loom.settle-placement": (p: { test: unknown }) =>
     `test '${p.test}': 'settle' and 'fail send' act on the running backends, so they belong to a ` +
     `'test e2e' against a backend deployable.`,

@@ -50,7 +50,7 @@ system JavaShadowedTypeNames {
           precondition amount > 0
           emit Credited { ledger: id, amount: amount }
         }
-        apply(e: Optional) { balance := 0 }
+        apply(e: Optional) { owner := ""  balance := 0 }
         apply(e: Credited) { balance := balance + e.amount }
       }
 

@@ -31,7 +31,7 @@ system BrowserBackplane {
       }
       workflow Count {
         orderId: Order id
-        times: int
+        times: int = 0
         create(o: OrderPlaced) by o.order { times := times + 1 }
         on(o: OrderPlaced) by o.order { times := times + 1 }
       }

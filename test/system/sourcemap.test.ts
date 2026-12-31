@@ -137,7 +137,7 @@ system SourceMapDemo {
       // hazard above).
       workflow fulfillOrder persistedAs: eventLog {
         orderId: Order id
-        paid: int
+        paid: int = 0
         create(p: OrderPlaced) by p.order {
           emit PaymentTaken { order: p.order, amount: 1 }
         }

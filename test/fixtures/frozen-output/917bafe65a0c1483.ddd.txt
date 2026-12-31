@@ -28,8 +28,8 @@ system FulfillmentSys {
       }
       workflow OrderFulfillment persistedAs: eventLog {
         orderId: Order id
-        paid: int
-        cancelled: bool
+        paid: int = 0
+        cancelled: bool = false
         create(p: OrderPlaced) by p.order {
           emit PaymentRegistered { order: p.order, amount: 0 }
         }
@@ -49,7 +49,7 @@ system FulfillmentSys {
       // stream appends twice as well.
       workflow ArchiveTracker persistedAs: eventLog {
         orderId: Order id
-        archivedCount: int
+        archivedCount: int = 0
         create(e: OrderArchived) by e.order {
           emit ArchiveRecorded { order: e.order, count: 1 }
         }

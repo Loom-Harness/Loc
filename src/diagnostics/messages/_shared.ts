@@ -90,3 +90,33 @@ export const unaskedOf = (claims: readonly string[] | undefined): string =>
           `says: write \`currentUser.${claim} != null and …\` right beside that comparison.`,
     )
     .join("");
+
+/** How to give a field its first value, as one sentence: `ways`, then `null`.  A `token`
+ *  is never null, and a default that is no first value has to go before `T?` says what
+ *  the field starts at. */
+export const firstValueAdvice = (
+  p: { field: unknown; decl?: string; perLoad?: boolean; token: boolean },
+  ways: readonly string[],
+): string => {
+  const optional = `make it optional ('${p.decl ? `${p.decl} ` : ""}${p.field}: …?')`;
+  const last = p.perLoad ? `remove the default and ${optional}` : optional;
+  const all = [
+    ...(p.perLoad
+      ? []
+      : [`give it a default ('${p.decl ? `${p.decl} ` : ""}${p.field}: … = <expr>')`]),
+    ...ways,
+    ...(p.token ? [] : [last]),
+  ];
+  const text =
+    all.length > 2 ? `${all.slice(0, -1).join(", ")}, or ${all.at(-1)}` : all.join(" or ");
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}.`;
+};
+
+/** Why a default that reads the clock or the caller is no first value in a stream. */
+export const DIFFERS_PER_LOAD =
+  "Its default reads the clock or the caller, so it would differ on every load of the stream. ";
+
+/** The advice to let an event of the `create` give the value. */
+export const assignInApply = (p: { field: unknown; create: unknown; events: unknown }): string =>
+  `assign it in the 'apply' of an event that '${p.create}' always emits ` +
+  `('apply(e: ${String(p.events || "Started").split(", ")[0]}) { ${p.field} := … }')`;

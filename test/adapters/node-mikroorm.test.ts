@@ -1122,7 +1122,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
     context O has handlers {
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
-        token apiKey: string
+        token apiKey: string = ""
         internal note2: string = ""
         secret pin: string
       }
@@ -1568,7 +1568,7 @@ describe("mikroorm — workflow (saga) correlation store is persistence-neutral"
 
       workflow OrderFulfillment {
         orderId: Order id
-        attempts: int
+        attempts: int = 0
         create(p: OrderPlaced) by p.order {
           let ship: Shipment id = send CreateShipment { orderRef: p.order, status: "Pending" }
           emit ShipmentRequested { shipment: ship, order: p.order, at: now() }

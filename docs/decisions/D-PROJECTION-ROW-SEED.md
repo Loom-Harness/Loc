@@ -29,4 +29,11 @@ inventing one (the current instant, the first member) would read as data, and
 starting it null would break the field's own declaration: the model asks the
 author to say which.
 
+**Projections only.** The state of a workflow and the fields of an aggregate have no
+neutral zero: the model says each first value, or the field is refused
+([a server-owned field](../language-reference/03-domain-modeling.md#a-server-owned-field-must-have-a-value),
+[a state field](../language-reference/13-workflows.md#a-state-field-must-have-a-first-value)).
+A `create` starts those, and its body can assign the value. No statement starts a
+projection row: the first event of its key does, whichever that is.
+
 **Enforced by:** `test/fixtures/corpus/projection-fold-initial-values.ddd`, `test/ir/projection.test.ts`
