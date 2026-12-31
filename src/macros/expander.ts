@@ -246,8 +246,9 @@ export function asBefore<T>(call: MacroCall, body: () => T): T {
   const taken: { owner: Record<string, unknown>; key: string; list: unknown[] }[] = [];
   const root = AstUtils.findRootNode(call) as Model;
   for (const r of [root, ...composedFor(root)]) {
-    for (const node of [...AstUtils.streamAst(r)]) {
-      const owner = node as unknown as Record<string, unknown>;
+    const nodes: object[] = [...AstUtils.streamAst(r)];
+    for (const node of nodes) {
+      const owner = node as Record<string, unknown>;
       for (const key of ["members", "routes", "statuses"]) {
         const list = owner[key];
         if (!Array.isArray(list)) continue;
