@@ -1370,8 +1370,7 @@ function emitFormOfAggregate(
   );
   const apiModule = authored ? ROUTES_MODULE : `../api/${lowerFirst(agg.name)}`;
   const requestBase = authored ? upperFirst(authored.operationId) : `Create${agg.name}`;
-  addImport(ctx, apiModule, `${requestBase}Request`);
-  if (!authored) addImport(ctx, apiModule, `useCreate${agg.name}`);
+  addImport(ctx, apiModule, `${requestBase}Request`, ...(authored ? [] : [`useCreate${agg.name}`]));
   ctx.collectedTestids.add(`${testidNamespace}-submit`);
   const onSubmitJs = emitFormOnSubmit(ctx, call, prepared.idTargets, "create");
   // Gate on the FULL create request, not the `!optional`-filtered `fields`
