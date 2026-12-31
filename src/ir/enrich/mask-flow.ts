@@ -194,6 +194,10 @@ export type ReadCall =
 export interface RowsRead {
   /** The entity its expressions are on. */
   owner: string;
+  /** What decides which rows are in it. */
+  picks: readonly ExprIR[];
+  /** The rows answer what was counted over the ones it picks. */
+  counts?: true;
   tests: readonly ExprIR[];
   sorted: readonly FieldRef[];
   /** The entities whose rows are in it. */
@@ -594,8 +598,15 @@ function withLocal(f: Frame, name: string, v: Flow): Frame {
 const inBranch = (f: Frame, selects: Label): Frame =>
   selects.size > 0 && !f.scope.valuesOnly ? { ...f, decidedBy: union(f.decidedBy, selects) } : f;
 
-/** What the row a read found by `key` carries of it. */
-const foundBy = (f: Frame, key: Flow): Flow => (f.scope.valuesOnly ? CLEAN : key);
+/** What the rows `call` finds by `key` carry of it, and of what else picks them. */
+function foundBy(f: Frame, key: Flow, call: ReadCall): Flow {
+  if (!f.scope.valuesOnly) return key;
+  const read = f.body?.readOf?.(call);
+  const on = onStored(f, read?.owner);
+  const by = union(whole(key), ...(read?.picks ?? []).map((e) => readWhole(flowOf(e, on))));
+  if (by.size === 0) return CLEAN;
+  return read?.counts ? { own: by } : { own: NONE, picked: by };
+}
 
 /** `f` for the branches of a statement, and what decided that one of them ended the
  *  body. */
@@ -739,6 +750,7 @@ function hidden(f: Frame, l: Label): Label {
 const hiddenFlow = (f: Frame, v: Flow): Flow => ({
   own: hidden(f, v.own),
   ...(v.inside ? { inside: hidden(f, v.inside) } : {}),
+  ...(v.picked ? { picked: hidden(f, v.picked) } : {}),
   ...(v.row ? { row: v.row } : {}),
   ...(v.fields
     ? { fields: new Map([...v.fields].map(([k, x]) => [k, hiddenFlow(f, x)] as const)) }
@@ -1066,22 +1078,25 @@ const ROWS = "";
 export const ofEvent = (name: string): string => `event ${name}`;
 const ofResource = (name: string): string => `resource ${name}`;
 
+/** `f` for what a read asks of a stored row of `owner`. */
+const onStored = (f: Frame, owner: string | undefined): Frame => ({
+  ...f,
+  owner,
+  locals: new Map(),
+  parts: new Map(),
+  row: undefined,
+  onFresh: undefined,
+  sinks: undefined,
+  choosing: undefined,
+});
+
 /** What the caller sent into the fields that pick and shape the rows of `call`, earlier in
  *  the same request: a read runs on what was saved before it. */
 function readBack(f: Frame, call: ReadCall): Label {
   const { body, written } = f;
   const read = written && body?.readOf?.(call);
   if (!read || !body) return NONE;
-  const on: Frame = {
-    ...f,
-    owner: read.owner,
-    locals: new Map(),
-    parts: new Map(),
-    row: undefined,
-    onFresh: undefined,
-    sinks: undefined,
-    choosing: undefined,
-  };
+  const on = onStored(f, read.owner);
   return union(
     ...read.tests.map((e) => whole(flowOf(e, on))),
     ...read.sorted.map(({ owner, field }) => body.memberLabel(owner, field)),
@@ -1297,8 +1312,10 @@ function flowOf(e: ExprIR, f: Frame): Flow {
       const names = f.scope.derivedOf;
       const ungiven = f.scope.valuesOnly && receiver.fields && names && !names(owner, e.member);
       const of = ungiven ? receiver.own : whole(receiver);
-      // `xs.count`: how many were picked.
-      const rowsOf = e.receiverType.kind === "array" ? (receiver.picked ?? NONE) : NONE;
+      // `xs.count`, a page's `total`: how many were picked.  `page.items` is them.
+      const same = e.memberType.kind === "array" || answersElements(e.member);
+      const picked = owner === undefined ? (receiver.picked ?? NONE) : NONE;
+      const rowsOf = same ? NONE : picked;
       const own = union(whole(read), of, looks, rowsOf, f.callerSent && sent ? SENT : NONE);
       // Only a part, or a list of them, holds parts of its own.
       const holds = e.memberType.kind === "array" || entityNameOf(e.memberType) !== undefined;
@@ -1306,6 +1323,7 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         own,
         ...(read.inside ? { inside: read.inside } : {}),
         ...(read.row ? { row: read.row } : {}),
+        ...(same && picked.size > 0 ? { picked } : {}),
       };
       return holds ? withBuilt({ ...v, ...rows }, receiver, read) : v;
     }
@@ -1319,14 +1337,15 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         // An item goes into the list as it is; what else is given is compared or counted.
         const picks = answersElements(e.member) || e.member === PART_GET;
         const given = mixed(args);
-        // What picks the elements is told by how many there are, not by a field of one.
-        const picked = f.scope.valuesOnly
-          ? union(receiver.picked ?? NONE, picks ? given.own : NONE)
-          : NONE;
+        // What picks the rows is told by how many there are, not by a field of one.  An
+        // item that is no row is what it was compared with.
+        const list = e.receiverType;
+        const rows = f.scope.valuesOnly && list.kind === "array" && holdsRecord(list.element);
+        const picked = union(receiver.picked ?? NONE, rows && picks ? given.own : NONE);
         const by =
           e.member === LIST_PLUS_ITEM
             ? union(...args.map(whole))
-            : picks && f.scope.valuesOnly
+            : rows && picks
               ? NONE
               : given.own;
         const kept = picked.size > 0 ? { picked } : {};
@@ -1467,19 +1486,17 @@ function flowOf(e: ExprIR, f: Frame): Flow {
         }
         case "repo-read": {
           const { repo, aggregate, method, retrievalName, synthCriterion } = e.repoRead;
-          const by = plus(
-            mixed(args),
-            readBack(f, {
-              aggregate,
-              repository: repo,
-              find: method,
-              retrieval: retrievalName,
-              criterion: synthCriterion?.name,
-            }),
-          );
+          const call: ReadCall = {
+            aggregate,
+            repository: repo,
+            find: method,
+            retrieval: retrievalName,
+            criterion: synthCriterion?.name,
+          };
+          const by = plus(mixed(args), readBack(f, call));
           const t = e.resultType;
           if (t && t.kind !== "array" && t.kind !== "optional") found(f, by.own);
-          return foundBy(f, by);
+          return foundBy(f, by, call);
         }
         case "page-api-op":
         case "action":
@@ -1933,7 +1950,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   const bind = (name: string, v: Flow): void => {
     f = withLocal(f, name, v);
   };
-  const args = (es: readonly ExprIR[]): Flow => foundBy(f, mixed(es.map((e) => flowOf(e, f))));
+  const args = (es: readonly ExprIR[], call: ReadCall): Flow =>
+    foundBy(f, mixed(es.map((e) => flowOf(e, f))), call);
   // Which row it is, where the caller names one by its id or its key: a body that runs on
   // that row changes the one the caller asked for, as its own route does.  A row a predicate
   // picks is as much as it was compared with, and so is one of a key the request wrote.
@@ -1947,8 +1965,8 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
   };
   // A row is as hidden as the key it was found by, and where there is none, the
   // call is refused.
-  const one = (es: readonly ExprIR[], stored: Label = NONE): Flow => {
-    const by = args(es);
+  const one = (es: readonly ExprIR[], call: ReadCall, stored: Label = NONE): Flow => {
+    const by = args(es, call);
     found(f, union(by.own, stored));
     return by;
   };
@@ -1969,46 +1987,54 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         f = { ...f, fresh: new Set([...(f.fresh ?? []), s.name]) };
         break;
       case "repo-let": {
-        const stored = readBack(f, {
+        const call: ReadCall = {
           aggregate: s.aggName,
           repository: s.repoName,
           find: s.method,
           retrieval: s.retrievalName,
           criterion: s.synthCriterion?.name,
-        });
+        };
+        const stored = readBack(f, call);
         const finds = s.returnType.kind !== "array" && s.returnType.kind !== "optional";
-        bind(s.name, named(s.name, s.op, finds ? one(s.args, stored) : args(s.args), stored));
+        bind(
+          s.name,
+          named(s.name, s.op, finds ? one(s.args, call, stored) : args(s.args, call), stored),
+        );
         break;
       }
       case "repo-run": {
-        const stored = readBack(f, {
+        const call: ReadCall = {
           aggregate: s.aggName,
           repository: s.repoName,
           retrieval: s.retrievalName,
           criterion: s.synthCriterion?.name,
           sort: s.synthSort,
-        });
+        };
+        const stored = readBack(f, call);
         const { offset, limit } = s.page ?? {};
         const cut = [offset, limit].filter((e) => e !== undefined);
-        bind(s.name, plus(args([...s.retrievalArgs, ...cut]), stored));
+        bind(s.name, plus(args([...s.retrievalArgs, ...cut], call), stored));
         break;
       }
       case "history-let":
       case "event-stream-let": {
-        const stored = readBack(f, { trail: s.aggName });
-        bind(s.name, plus(one([s.id], stored), stored));
+        const call: ReadCall = { trail: s.aggName };
+        const stored = readBack(f, call);
+        bind(s.name, plus(one([s.id], call, stored), stored));
         break;
       }
       // Read the way their routes read them, masks applied.
       case "instance-let": {
-        const stored = readBack(f, { workflow: s.workflowName });
-        bind(s.name, plus(s.read.op === "one" ? one([s.read.key], stored) : CLEAN, stored));
+        const call: ReadCall = { workflow: s.workflowName };
+        const stored = readBack(f, call);
+        bind(s.name, plus(s.read.op === "one" ? one([s.read.key], call, stored) : CLEAN, stored));
         break;
       }
       case "projection-let": {
+        const call: ReadCall = { projection: s.projectionName };
         const key = plus(
-          either(args(s.args ?? []), s.read.op === "one" ? one([s.read.key]) : CLEAN),
-          readBack(f, { projection: s.projectionName }),
+          either(args(s.args ?? [], call), s.read.op === "one" ? one([s.read.key], call) : CLEAN),
+          readBack(f, call),
         );
         // Applied for the principal the block runs as, not for the caller.
         const row = f.judgesOther ? f.body?.rowOf(s.projectionName) : undefined;
@@ -2078,19 +2104,16 @@ function afterWorkflow(stmts: readonly WorkflowStmtIR[], outer: Frame): Frame {
         break;
       }
       case "if-let": {
-        const stored =
-          s.op === "bound"
-            ? NONE
-            : readBack(f, {
-                aggregate: s.aggName,
-                repository: s.repoName,
-                find: s.findMethod,
-                criterion: s.synthCriterion.name,
-              });
+        const call: ReadCall = {
+          aggregate: s.aggName,
+          repository: s.repoName,
+          find: s.findMethod,
+          criterion: s.synthCriterion.name,
+        };
         const row =
           s.op === "bound"
             ? renamed(f, s.retrievalArgs[0], s.var)
-            : named(s.var, s.op, args(s.retrievalArgs), stored);
+            : named(s.var, s.op, args(s.retrievalArgs, call), readBack(f, call));
         const inner = inBranch(f, row.own);
         afterWorkflow(s.thenBody, withLocal(inner, s.var, row));
         afterWorkflow(s.elseBody ?? [], inner);

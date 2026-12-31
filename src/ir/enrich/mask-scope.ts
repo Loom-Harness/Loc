@@ -31,6 +31,8 @@ import {
   NOBODY,
   ownerName,
   placedOwner,
+  type ReadCall,
+  type RowsRead,
   revealsToNobody,
 } from "./mask-flow.js";
 import { conjoinPredicates } from "./mask-members.js";
@@ -73,6 +75,8 @@ export interface MaskScopeOptions {
   records?: true;
   keptBy?: BodyScope["keptBy"];
   valuesOnly?: true;
+  /** What picks the rows of a read a body of a context makes. */
+  rowsRead?: (ctx: BoundedContextIR, read: ReadCall) => RowsRead | undefined;
 }
 
 /** What hides a declared field, whichever record declares it. */
@@ -203,6 +207,7 @@ export function namesScope(
   const byBareName: MaskScope = {
     ...asked,
     ...(opts.keptBy ? { keptBy: opts.keptBy } : {}),
+    ...(opts.rowsRead ? { readOf: (read) => opts.rowsRead?.(ctx, read) } : {}),
     fieldOf(owner, field) {
       const own = written.get(owner)?.fields.find((f) => f.name === field);
       const others = elsewhere(owner).flatMap((o) => o.fieldOf(owner, field) ?? []);

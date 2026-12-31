@@ -104,29 +104,30 @@ export function validateSensitiveCopies(
   contexts: readonly EnrichedBoundedContextIR[],
   diags: LoomDiagnostic[],
 ): void {
-  for (const c of untaggedCopies(contexts).found) diags.push(untagged(c, `${c.ctx}/${c.unit}`));
+  for (const c of untaggedCopies(contexts).found) refuseCopy(c, `${c.ctx}/${c.unit}`, diags);
 }
 
 /** The same for what a `migration` block writes. */
 export function validateSensitiveMigrationCopies(loom: LoomModel, diags: LoomDiagnostic[]): void {
-  for (const c of untaggedMigrationCopies(loom).found) diags.push(untagged(c, c.unit));
+  for (const c of untaggedMigrationCopies(loom).found) refuseCopy(c, c.unit, diags);
 }
 
-function untagged(
+function refuseCopy(
   { unit, via, target, tags, field }: UntaggedCopy,
   source: string,
-): LoomDiagnostic {
+  diags: LoomDiagnostic[],
+): void {
   const access =
     field.access === undefined || field.access === "editable" ? "" : `${field.access} `;
   const type = `${typeLabel(field.type)}${field.optional && field.type.kind !== "optional" ? "?" : ""}`;
   const fix = `${access}${field.name}: ${type} sensitive(${tags.join(", ")})`;
-  return {
+  diags.push({
     severity: "error",
     code: "loom.sensitive-copy-untagged",
     message: diagMessage("loom.sensitive-copy-untagged", { unit, via, target, fix }),
     source,
     origin: field.origin,
-  };
+  });
 }
 
 /** The refusal of the tagged value at `p`, which `row` serves in clear.  What to

@@ -10,13 +10,14 @@
 // function, an operation, and the fields of a command into the body that handles
 // it.  Only what the written value was computed from counts, a comparison and a
 // choice between two values included: not the `if` around the write, nor the key a
-// row was found by, which a hidden value would carry too.  How many parts a test of one
-// picks is computed from it.  A value object's tagged field keeps the tag wherever the
+// row was found by, which a hidden value would carry too.  How many rows a test of one
+// picks, or whether there is any, is computed from it, wherever the rows are.  A value object's tagged field keeps the tag wherever the
 // value object goes.  What leaves the model (a resource, a port,
 // another system's api) is stored in no field and is not judged here, and
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
 
 import { type AnsweringUnit, followSent, followStores, type Label } from "../enrich/mask-flow.js";
+import { rowsRead } from "../enrich/mask-gates.js";
 import { projectionReads } from "../enrich/projection-read-masks.js";
 import type {
   BoundedContextIR,
@@ -69,6 +70,7 @@ const scopeOf = (ctx: BoundedContextIR, contexts: readonly BoundedContextIR[]): 
     forOthers: true,
     records: true,
     valuesOnly: true,
+    rowsRead,
     hides: followTags,
     keptBy: (field, l) => [...l.values()].every((m) => !lacks(field, m.unless)),
   });
@@ -77,6 +79,7 @@ type Followed = ReturnType<typeof followedStores>["stores"][number];
 
 /** A record some body sends, with what its fields carry by then. */
 interface Sent {
+  readonly context: string;
   readonly record: string;
   readonly unit: AnsweringUnit;
   readonly scope: MaskScope;
@@ -109,6 +112,7 @@ function storesOf(contexts: readonly BoundedContextIR[]): {
       const handler = scope.handlerOf(store.context, store.owner, true);
       if (!handler) return;
       to = {
+        context: store.context,
         record: key,
         unit: handler.unit,
         scope: handler.scope as MaskScope,
@@ -130,9 +134,9 @@ function storesOf(contexts: readonly BoundedContextIR[]): {
   while (due.size > 0) {
     const [key] = due;
     due.delete(key!);
-    const { record, unit, scope, fields } = sent.get(key!)!;
+    const { context, record, unit, scope, fields } = sent.get(key!)!;
     followSent(unit, fields, scope, {
-      store: (store) => note(scope, record.split(".")[0]!, { store, unit: record }),
+      store: (store) => note(scope, context, { store, unit: record }),
       accept,
     });
   }
@@ -213,7 +217,12 @@ function columnCopies(
   return (p.query?.selects ?? []).flatMap((s) => {
     const field = p.stateFields.find((f) => f.name === s.field);
     if (!field) return [];
-    const carried = read(aggregateArg(s.aggregate) ?? s.expr, (e, l) => accept(e, l.keys()));
+    const from = [
+      aggregateArg(s.aggregate) ?? s.expr,
+      // What is counted over the rows the filter picks answers it.
+      ...(s.aggregate && p.query?.filter ? [p.query.filter] : []),
+    ];
+    const carried = new Map(from.flatMap((e) => [...read(e, (x, l) => accept(x, l.keys()))]));
     return [...carried]
       .filter(([, m]) => lacks(field, m.unless))
       .map(([via, m]) => ({

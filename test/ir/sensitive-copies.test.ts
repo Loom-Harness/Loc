@@ -94,6 +94,24 @@ const relayed = (fields: string, value: string, given: string): Model => ({
       commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
 });
 
+/** A handler that reads rows into `r` and stores `value` in the field `n` of an `O`. */
+const found = (read: string, value: string, type = "int", ctx = ""): Model => ({
+  ctx: `criterion Of(s: string) of P = this.ssn == s
+      criterion Mia() of P = this.ssn == "mia"
+      criterion Named(s: string) of P = this.name == s
+      aggregate T is optimisticallyConcurrent has crud { internal n: ${type}?  operation set(v: ${type}) { n := v } }
+      projection Hits { name: string  from P as p  where p.ssn == "x"  select name = p.name }
+      projection Taken { ssn: string? sensitive(pii)  from P as p  select ssn = p.ssn }
+      ${ctx}
+      command G { o: T id  v: string sensitive(pii)  w: string }
+      commandHandler G(c: G) { ${read}  let o = T.get(c.o)  o.set(${value}) }`,
+  ...POST,
+});
+const TALLY = `projection Tally(s: string) {
+        name: string  n: int  from P as p  where p.name == s  group by p.name  select name = p.name, n = count()
+      }`;
+const HIT = "'T.n'";
+
 describe(CODE, () => {
   it.each<[string, Model, string]>([
     ["an assignment", store("ssn"), "Write `internal n: string? sensitive(pii)`"],
@@ -238,6 +256,16 @@ describe(CODE, () => {
     ["a sum over them", ofLines(`${PICKED}.sum(l => 1)`), "'P.n'"],
     ["how many are left after another step", ofLines(`${PICKED}.take(3).count`), "'P.n'"],
     ["how many are left once mapped", ofLines(`${PICKED}.map(l => l.k).count`), "'P.n'"],
+    [
+      "how many parts a `let` holds",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        internal n: int = 0
+        operation cp() { let l = lines.where(l => l.s == ssn)  n := l.count }`,
+      },
+      "'P.n'",
+    ],
     ["how many items equal it", ofLines("codes.where(c => c == ssn).count"), "'P.n'"],
     [
       "a projection column that counts them",
@@ -246,6 +274,32 @@ describe(CODE, () => {
         ctx: `projection V { n: int  from P as p  select n = p.${PICKED}.count }`,
       },
       "'V.n'",
+    ],
+    ["how many rows a read finds by one", found("let r = P.all(Of(c.v))", "r.count"), HIT],
+    [
+      "how many a read finds by one and a known value",
+      found("let r = P.all(Mia())", "r.count"),
+      HIT,
+    ],
+    ["whether it finds any", found("let r = P.all(Of(c.v))", "r.any(x => true)", "bool"), HIT],
+    ["a sum over them", found("let r = P.all(Of(c.v))", "r.sum(x => 1)"), HIT],
+    ["whether there is a row", found("let r = P.find(Of(c.v))", "r != null", "bool"), HIT],
+    ["how many rows a filtered projection has", found("let r = Hits.all()", "r.count"), HIT],
+    [
+      "what a projection counts over the rows it finds by one",
+      found("let r = Tally(c.v).all()", "r.first().n", "int", TALLY),
+      HIT,
+    ],
+    ["whether a row exists", found("", "exists P as x where x.ssn == c.w", "bool"), HIT],
+    [
+      "a projection that counts what a test of one picks",
+      { ctx: 'projection V { n: int  from P as p  where p.ssn == "x"  select n = count() }' },
+      "'V.n'",
+    ],
+    [
+      "an item that equals it",
+      ofLines("codes.where(c => c == ssn).firstOrNull()", "string"),
+      "'P.n'",
     ],
     [
       "a migration",
@@ -291,7 +345,28 @@ describe(CODE, () => {
       "a command's field left out beside a tagged one",
       relayed("v: string sensitive(pii)  u: string?", 'c.u ?? ""', "v: e.v"),
     ],
+    [
+      "a field of a picked part that a `let` holds",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        internal n: string = "a"
+        operation cp() { let l = lines.where(l => l.s == ssn).first()  n := l.t }`,
+      },
+    ],
     ["how many parts a clean test picks", ofLines('lines.where(l => l.t == "a").count')],
+    ["how many rows a clean read finds", found("let r = P.all(Named(c.w))", "r.count")],
+    ["how many rows hold one", found("let r = Taken.all()", "r.count")],
+    [
+      "a field of a row a read finds by one",
+      found("let r = P.all(Of(c.v))", "r.first().name", "string"),
+    ],
+    [
+      "a column of a projection that filters by one",
+      {
+        ctx: 'projection V { name: string  from P as p  where p.ssn == "x"  select name = p.name }',
+      },
+    ],
     ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
     [
       "a count of parts that hold one",
