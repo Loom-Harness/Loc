@@ -1,73 +1,53 @@
 # Modifier propagation
 
-> Convention spec — no single `D-*` tag, but every governance proposal
-> relies on it. Status: `sensitive`/`provenanced`/`audited`/`persistedAs`/
-> `shape` exist; their propagation rules are partly implemented and
-> codified here so later phases extend one model instead of inventing
-> per-feature rules.
+> Convention spec. Every modifier that crosses layers answers the questions
+> below, and a new one adds a row to the matrix.
 
 ## The question every modifier must answer
 
-A modifier written on an aggregate, a field, or a value object has to
-say **how far it reaches**. Does `sensitive(pii)` on a field travel into
-the DTO? Into a containment that embeds the field? Into a derived value
-computed from it? Into a log line? Each of Loom's cross-cutting
-modifiers answers the same four questions, and they should answer them
-**consistently** — otherwise a value that is `sensitive` in the
-aggregate leaks through a wire shape that forgot to carry the tag.
+A modifier written on an aggregate, a field or a binding has to say **how far it
+reaches**: into the containment that embeds the field, onto the wire, into a
+value computed from it, into a log line. Four axes:
 
-The four propagation axes:
-
-1. **Containment** — does it flow from a part/VO into its container (and
-   vice-versa)?
-2. **Wire** — does it survive into `wireShape` / the DTO?
-3. **Derivation** — does a `derived`/computed value inherit it from its
-   inputs?
-4. **Sink** — does it constrain where the value may go (log, error,
-   response, persistence)?
+1. **Containment**: does it flow from a part or value object to its container,
+   or from the root to its parts?
+2. **Wire**: what does an answer carry?
+3. **Derivation**: does a `derived` value take it from its inputs?
+4. **Sink**: does it constrain where the value may go (a log, a record, another
+   system)?
 
 ## The matrix
 
 | Modifier | Containment | Wire | Derivation | Sink |
 |---|---|---|---|---|
-| `sensitive(<tag>)` | container of a sensitive part is **tainted** for that field; the field stays tagged | tag rides into the DTO; phase-3 `mask:` may redact at the wire | **inherited** — a `derived` reading a sensitive input is sensitive (sensitivity propagates through expressions; phase-1 shipped) | **constrained** — phase-4 rejects sensitive values in log/error/trace/metric sink calls unless `authorized(<tag>,…)` declassifies |
-| `provenanced` | per-field; not inherited by container | the lineage is a **sibling artefact** (snapshot/trace), not inlined in `wireShape` | a `derived provenanced` records its inputs' lineage | emitted to the provenance store, never to a generic log |
-| `audited(<mode>)` | aggregate-level only; parts do not carry it | **no** — audit records are a side channel, not wire fields | n/a | writes an `AuditRecord` on the audited actions (load→mutate→save→audit) |
-| tenant-scope (`tenantOwned` / shared) | aggregate-level; a contained part shares the root's tenancy | the auto-stamped `TenantId` column is **not** a wire field (callers never pass it, D-tenancy) | n/a | every query for a scoped aggregate gets `WHERE TenantId = ctx.tenantId`; writes stamp it from `RequestContext` |
-| `mask:` (sensitivity phase 3) | follows the masked field | **transforms** the wire value (redact/partial) per `RequestContext.currentUser` | masks the rendered form, not the stored value | DTO + React render layer |
-| `authorized(<tag>, …)` | expression-scoped declassification | n/a | narrows a sensitive value back to plain **within the authorized scope only** | the escape hatch for the sink constraint above |
-| `persistedAs: eventLog\|state` | aggregate-level header (D-DOCUMENT-AXIS) | n/a — affects persistence, not wire | n/a | selects event-log vs state datasource; gates the applier body contract |
-| `shape: { Agg: relational\|embedded\|document }` | `resource` binding, per aggregate | n/a | n/a | selects the saving shape — relational tables, embedded-children JSONB, or one opaque JSONB document |
+| `sensitive(<tag>)` | stays on the field that declares it. Its rules hold at every depth: a field inside a part or a value object is found there | the tag is not on the wire. A served field that is tagged also declares `mask unless`, `internal` or `secret`, itself or on a field that holds it (`loom.sensitive-served-unmasked`) | the tag is a fact of the field and does not travel; a `derived` takes the `mask unless` of the fields it reads | the synthesized `inspect` prints `<redacted>`, and a workflow is not routed by a tagged value, since the key is logged (`loom.sensitive-flow`). An answer that shows the value fires `observe onDisclose` |
+| `mask unless <pred>` | on the field that holds a value object, never inside it (`loom.field-mask-on-value-object`) | the field is `null` for a caller the predicate does not admit, and for no caller | inherited: a `derived` is masked by every mask it reads | a value that leaves without its mask is refused (`loom.mask-flow`), and `exposed(…)` accepts it. `inspect` prints `<redacted>` |
+| `provenanced` | per field | the field is served as `{ value, lineage }` | refused on a `derived`, whose value is computed and never assigned | every write appends to `provenance_records` in the write's transaction. The lineage lists the inputs, so an input the field's readers may not see is refused (`loom.mask-flow`) |
+| `is changeAudited` | a capability of the aggregate, or of every aggregate of a context. An entry holds the whole row, its parts included | no wire field: `GET /<agg>/{id}/history` and `AuditEntry` answer the trail, behind `policy { read AuditEntry requires … }` | none | `observe onCreate`, `onUpdate` and `onDelete` each append an `AuditEntry` (kind `change`) in the write's transaction. A tagged or masked value enters it in clear; an `internal` or `secret` field never does |
+| `is readAudited`, `is disclosureAudited` | as `changeAudited` | no wire field | none | `observe onRead` and `onDisclose` append an `AuditEntry` (kind `read`, `disclosure`) per row an answer serves, before the answer is sent |
+| `is tenantOwned` | the root carries it; a part belongs to the root's tenant | the `tenant` field is `internal`: no request sends it and no answer shows it | none | every read is filtered by the operating tenant and every create stamps it |
+| `persistedAs: eventLog` | aggregate header; parts are folded with the root | none | none | the events are stored and the state is folded from them (`apply`) |
+| `shape: { Agg: relational \| embedded \| document }` | per aggregate, on the context's `kind: state` resource; parts follow the root | a list of an `embedded` or `document` aggregate is a bare array, not the `paged` envelope | none | the table layout |
 
 ## Binding rules
 
-- **Tags travel toward the sink, not away from it.** A sensitive field
-  taints everything *downstream* (DTOs, derived values, container access
-  paths) but does not retroactively tag unrelated siblings. This is the
-  standard taint-propagation direction and matches the shipped phase-1
-  sensitivity pass.
+- **A protection travels toward the reader, never sideways.** A mask reaches
+  everything computed from the field and no unrelated sibling. The mask flow
+  (`src/ir/enrich/mask-flow.ts`) is one pass over the model; each sink either
+  inherits the mask or is refused.
+- **Wire decisions are made once.** `responseWireFor`
+  (`src/ir/util/response-wire.ts`) turns the declared response record into the
+  rows every backend serves, with the masks and the provenance carrier on them.
+  No backend decides again.
+- **Parts follow the root's storage facts.** A part shares the root's tenant and
+  its saving shape.
+- **`RequestContext` says who is asking.** A decision that needs the caller or
+  the tenant reads it from there ([`request-context.md`](./request-context.md)).
 
-- **Wire decisions are made on `wireShape`, once.** Whether a modifier
-  reaches the wire is decided when `wireShape` is built in enrichment
-  (phase ⑥), so every backend's DTO emitter sees the same answer.
-  Backends never re-decide propagation.
+## Reference
 
-- **Containment inherits structural modifiers, not behavioural ones.** A
-  contained part shares the root's **tenancy** and **`shape: …`
-  saving shape** (they are storage-structural). It does **not** inherit
-  the root's `audited` mode (audit is an action-level concern keyed to
-  the aggregate's lifecycle operations).
-
-- **`RequestContext` is the propagation runtime.** Every sink/mask/tenant
-  decision that needs "who is asking" reads it from `RequestContext`
-  (see [`request-context.md`](./request-context.md)) — there is no
-  per-modifier ambient accessor.
-
-## Why centralise this
-
-Without one matrix, each feature picks its own answer to the four axes
-and they collide: a value masked at the wire but logged in the clear, a
-tenant column that leaks into a DTO, a derived total that drops its
-inputs' sensitivity. Pinning the axes here means a new modifier is
-specified by **filling one row**, and the enrichment pass that builds
-`wireShape` is the single place the wire column is honoured.
+[`sensitive(...)`](../language-reference/17-auth.md#sensitive--field-tagging),
+[masks and where a masked value flows](../auth.md#where-a-masked-value-flows--the-visibility-taint),
+[provenance](../provenance.md), [the audit trail](../audit.md),
+[tenancy](../tenancy.md),
+[saving shapes](../language-reference/14-apis-storage-resources-channels.md#per-aggregate-layout-shape-and-inheritanceusing).

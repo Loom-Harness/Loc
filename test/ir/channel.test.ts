@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { allContexts } from "../../src/ir/types/loom-ir.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { renderAsyncApi } from "../../src/system/asyncapi.js";
+import { renderDataSourcesMd } from "../../src/system/resources.js";
 import { buildLoomModel } from "../_helpers/index.js";
 
 const SRC = `
@@ -65,9 +66,7 @@ describe("channel lowering", () => {
     expect(yaml).toContain("retention: log");
     expect(yaml).toContain('"OrderPlaced":');
     expect(yaml).toContain('transport: "eventLog"');
-    // A bound transport is DECLARED, not provisioned (no broker/redis is
-    // emitted or compose-provisioned) — the artifact must say so, not imply
-    // a live hop.
+    // No deployable lists the binding, so compose starts no broker for it.
     expect(yaml).toContain('transportStatus: "declared, not provisioned"');
   });
 });
@@ -117,6 +116,28 @@ describe("deployable channels: wiring (M-T4.4 slice 1)", () => {
     expect(dep.channelSourceNames).toEqual(["lifecycleBus"]);
     const other = loom.systems[0].deployables.find((d) => d.name === "shipApi")!;
     expect(other.channelSourceNames).toEqual([]);
+  });
+
+  // Both derived documents describe what docker-compose.yml starts.  Nothing
+  // boots them, so the text is asserted here.
+  it("calls a broker provisioned once a deployable lists its binding", async () => {
+    const all = "channels: [lifecycleBus]";
+    const wired = (await buildLoomModel(wiredSrc(all, all))).systems[0];
+    expect(renderAsyncApi(wired)).toContain(
+      '      transport: "bus"\n      transportStatus: provisioned\n      wiredBy: ["salesApi", "shipApi"]',
+    );
+    expect(renderDataSourcesMd(wired)).toContain(
+      "| bus | redis | salesApi → Orders.Lifecycle (channel); shipApi → Orders.Lifecycle (channel) |",
+    );
+    const unlisted = (await buildLoomModel(wiredSrc("", ""))).systems[0];
+    expect(renderAsyncApi(unlisted)).toContain('transportStatus: "declared, not provisioned"');
+    expect(renderDataSourcesMd(unlisted)).toContain("| bus | redis | _unused_ |");
+  });
+
+  it("gives an in-memory transport no provisioning status", async () => {
+    const all = "channels: [lifecycleBus]";
+    const src = wiredSrc(all, all).replace("type: redis", "type: inMemory");
+    expect(renderAsyncApi((await buildLoomModel(src)).systems[0])).not.toContain("transportStatus");
   });
 
   it("warns loom.channelsource-unbound when no deployable wires the binding", async () => {

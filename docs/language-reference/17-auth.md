@@ -1309,8 +1309,7 @@ A job for every tenant loops over the registry itself, `for o in Org.all()`. The
 
 ```ddd
 workflow closeDay {
-  run: NightRun id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     for o in Org.all() {
       with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }
