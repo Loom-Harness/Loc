@@ -8,7 +8,7 @@
 //
 // A send is delivered NOW (the handler runs in this request, on the
 // deployable's connection) when the deployable hosts the record's context and
-// that context keeps its state on the sending context's storage.  Anything
+// that context lives in the sending context's database.  Anything
 // else goes through the command OUTBOX: another deployable, or another storage
 // of the same deployable.  The outbox is not built yet, so such a send is
 // refused (`loom.workflow-send-outbox-unsupported`); inside a `transactional`
@@ -25,7 +25,7 @@
 import type { BoundedContextIR, DeployableIR, SystemIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { contextDatabase } from "../util/databases.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
-import { sharesStorage, stateBinding } from "./gathered-read.js";
+import { stateBinding } from "./gathered-read.js";
 
 export type SendIR = Extract<WorkflowStmtIR, { kind: "send" }>;
 
@@ -79,16 +79,19 @@ export function sendDelivery(
 ): SendDelivery {
   if (!deployable.contextNames.includes(send.context))
     return { kind: "outbox", reason: "other-deployable" };
-  const own = stateBinding(deployable, sys, sender.name);
-  const theirs = stateBinding(deployable, sys, send.context);
-  if (own && theirs && sharesStorage(deployable, sys, sender.name, send.context) === false)
+  // By database, not by binding: a context that keeps no state binds none, and
+  // its code runs on the deployable's first database.
+  const own = contextDatabase(sys, deployable, sender.name);
+  const theirs = contextDatabase(sys, deployable, send.context);
+  if (own?.storage && theirs?.storage && own.name !== theirs.name)
     return {
       kind: "own-database",
-      database: contextDatabase(sys, deployable, send.context)?.name ?? theirs.storageName,
-      storage: theirs.storageName,
-      senderStorage: own.storageName,
+      database: theirs.name,
+      storage: theirs.storage,
+      senderStorage: own.storage,
     };
-  return theirs ? { kind: "now", storage: theirs.storageName } : { kind: "now" };
+  const storage = stateBinding(deployable, sys, send.context)?.storageName;
+  return storage === undefined ? { kind: "now" } : { kind: "now", storage };
 }
 
 /** Whether a send from a workflow of `sender` commits in another database of

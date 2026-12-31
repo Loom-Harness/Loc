@@ -14,7 +14,7 @@
 // a reference to a row that does not exist: a foreign tenant's row is
 // indistinguishable from a missing one.
 
-import { admittedReferences, type ScopedReference } from "../../ir/plan/ref-scope.js";
+import { admittedFieldReferences, type FieldReference } from "../../ir/plan/ref-scope.js";
 import type { AggregateIR, BoundedContextIR } from "../../ir/types/loom-ir.js";
 import { tableOwnerName } from "../../ir/util/inheritance.js";
 import { pythonIdent, snake } from "../../util/naming.js";
@@ -35,7 +35,7 @@ const REFUSE = "_reference_not_admitted";
 
 /** True when `agg`'s save probes at least one reference. */
 export function hasAdmittedReferences(agg: AggregateIR, ctx: BoundedContextIR): boolean {
-  return admittedReferences(agg, ctx.aggregates).length > 0;
+  return admittedFieldReferences(agg, ctx.aggregates).length > 0;
 }
 
 /** The module-level helper: the refusal a probe miss raises.  Empty when the
@@ -65,7 +65,7 @@ export function pyRefAdmissionLines(
   aggVar: string,
 ): string[] {
   const out: string[] = [];
-  admittedReferences(agg, ctx.aggregates).forEach((r, i) => {
+  admittedFieldReferences(agg, ctx.aggregates).forEach((r, i) => {
     const values = localNamed(`${snake(r.target)}_ids`, i);
     const target = ctx.aggregates.find((a) => a.name === r.target)!;
     const row = schemaRow(rowClassName(tableOwnerName(target, ctx.aggregates)));
@@ -86,7 +86,7 @@ export function pyRefAdmissionLines(
 
 /** The distinct reference values the row holds, as a `set` with absent ones
  *  dropped. */
-function valuesExpr(r: ScopedReference, agg: AggregateIR, aggVar: string): string {
+function valuesExpr(r: FieldReference, agg: AggregateIR, aggVar: string): string {
   const clauses: string[] = [];
   let owner: Pick<AggregateIR, "contains"> = agg;
   let ownerVar = aggVar;

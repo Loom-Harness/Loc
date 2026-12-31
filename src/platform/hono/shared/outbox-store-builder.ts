@@ -28,6 +28,7 @@ import {
   deliveryClaimByIdSql,
   deliveryPickSql,
   dropUnheardSql,
+  expireLettersSql,
   parkedCountSql,
   parkUndeliverableSql,
 } from "../../../ir/plan/delivery.js";
@@ -243,6 +244,11 @@ export function renderOutboxStore({
     unheard.length === 0
       ? null
       : `      await work.run((db) => ${say.select(dropUnheardSql(tables, unheard))});`,
+    "    },",
+    "    /** Drop the messages parked before `cutoff`, whatever became of them, and answer how",
+    "     *  many of each event.  The later ones of their keys go out, as after a discard. */",
+    "    async expireLetters(cutoff: Date): Promise<{ type: string; count: number }[]> {",
+    `      return (await work.run((db) => ${say.select(expireLettersSql(tables), "cutoff")})) as { type: string; count: number }[];`,
     "    },",
     "    /** Park the rows nobody delivers: those that name no destination, and those older",
     "     *  than `ms` that this version of the app has no listener or channel for.  Until",

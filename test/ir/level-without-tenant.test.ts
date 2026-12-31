@@ -56,6 +56,16 @@ async function codes(source: string): Promise<(string | undefined)[]> {
 }
 
 describe("a level rule on an aggregate with no tenant", () => {
+  it("may ask for a row of another aggregate, with a tenancy or without", async () => {
+    const rule = "exists Plan as p where p.tier == o.note";
+    for (const access of ["", "write "])
+      for (const tenancy of [false, true])
+        expect(
+          await codes(shop(`allow ${access}local on Order as o where ${rule}`, { tenancy })),
+          `${access}${tenancy}`,
+        ).not.toContain("loom.exists-outside-query");
+  });
+
   it("adds the reach as a filter no `ignoring` drops", async () => {
     const { order: o, pool } = await order("allow own on Order when currentUser.role == buyer");
     expect(loweredAggregate(o).contextFilters).toHaveLength(1);

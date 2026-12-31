@@ -1,0 +1,249 @@
+// A reference inside a value object is checked on save like one on the aggregate: the row
+// it names is one the caller may read, wherever the value object is stored.  Here: a field,
+// an optional one, a value object in another, a list (whose child table has no foreign key,
+// so a row that does not exist is asked for too), a part's field and list, a workflow's
+// state, the events of an event log, a fold's row, and the same from another context and
+// from another database.  A reference the row holds already is not asked for again, and an
+// `unchecked` one is stored as given.
+system ValueObjectReference {
+  roles { clerk temp }
+  user { id: string  tenantId: Org id  role: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Core {
+    tenancy using Org
+    context Directory has handlers {
+      aggregate Org { name: string  create(name: string) requires false { name := name } }
+      seed default raw {
+        Org { id: "00000000-0000-4000-8000-0000000000a1", name: "Acme" }
+        Org { id: "00000000-0000-4000-8000-0000000000b2", name: "Globex" }
+      }
+    }
+    context Crm has handlers {
+      abstract aggregate Party { name: string }
+      aggregate Person extends Party is tenantOwned {
+        nick: string
+        create(name: string, nick: string) { name := name  nick := nick }
+      }
+      aggregate Firm extends Party is tenantOwned {
+        vat: string
+        create(name: string, vat: string) { name := name  vat := vat }
+      }
+      aggregate Site is tenantOwned { name: string  create(name: string) { name := name } }
+      aggregate Good { name: string  create(name: string) { name := name } }
+      published valueObject Ref { party: Party id  site: Site id?  note: string }
+      valueObject Terms { main: Ref  second: Ref?  label: string }
+      valueObject Use { good: Good id  times: int }
+      valueObject Loose { party: Party id unchecked }
+      valueObject Bag { refs: Ref[]  sites: Site id[] }
+      aggregate Deal is tenantOwned {
+        ref: Ref
+        terms: Terms?
+        others: Ref[]
+        uses: Use[]
+        loose: Loose?
+        memo: string?
+        contains lines: Line[]
+        entity Line { ref: Ref  refs: Ref[] }
+        create(ref: Ref, terms: Terms?) { ref := ref  terms := terms }
+        operation point(ref: Ref) { ref := ref }
+        operation agree(terms: Terms) { terms := terms }
+        operation gather(others: Ref[]) { others := others }
+        operation supply(uses: Use[]) { uses := uses }
+        operation loosen(loose: Loose) { loose := loose }
+        operation bill(ref: Ref, refs: Ref[]) { lines += Line { ref: ref, refs: refs } }
+        operation jot(memo: string) { memo := memo }
+        operation hint(ref: Ref) { emit Hinted { deal: this.id, ref: ref } }
+      }
+      policy { allow local on Site when currentUser.role == clerk }
+      event Hinted is tenantOwned { deal: Deal id  ref: Ref }
+      event Logged is tenantOwned { deal: Deal id  bag: Bag }
+      workflow Follow {
+        deal: Deal id
+        ref: Ref?
+        create(e: Hinted) by e.deal { ref := e.ref }
+      }
+      workflow Review {
+        deal: Deal id
+        terms: Terms?
+        create(deal: Deal id, terms: Terms) { terms := terms }
+      }
+      workflow Log persistedAs: eventLog {
+        deal: Deal id
+        size: int
+        create(deal: Deal id, bag: Bag) { emit Logged { deal: deal, bag: bag } }
+        apply(e: Logged) { size := e.bag.refs.count }
+      }
+      projection Book key: deal {
+        deal: Deal id
+        ref: Ref?
+        on(e: Hinted) { ref := e.ref }
+      }
+    }
+    // Beside `Crm`, on its database.
+    context Desk has handlers {
+      valueObject Visit { who: Crm.Party id  at: string }
+      aggregate Ticket is tenantOwned {
+        ref: Crm.Ref
+        visits: Visit[]
+        create(ref: Crm.Ref, visits: Visit[]) { ref := ref  visits := visits }
+      }
+      workflow Case {
+        ticket: Ticket id
+        visit: Visit?
+        create(ticket: Ticket id, visit: Visit) { visit := visit }
+      }
+    }
+    // On another database, so its saves ask `Crm`'s read port.
+    context Vault has handlers {
+      valueObject Entry { who: Crm.Party id  at: string }
+      aggregate Slip is tenantOwned {
+        entry: Entry
+        entries: Entry[]
+        create(entry: Entry, entries: Entry[]) { entry := entry  entries := entries }
+        operation admit(entry: Entry) { entry := entry }
+      }
+      workflow Audit {
+        slip: Slip id
+        entry: Entry?
+        create(slip: Slip id, entry: Entry) { entry := entry }
+      }
+    }
+  }
+  api CrmApi has routes(of: Core)
+  storage pg { type: postgres }
+  resource directoryState { for: Directory, kind: state, use: pg }
+  resource crmState { for: Crm, kind: state, use: pg }
+  storage far { type: postgres }
+  resource deskState { for: Desk, kind: state, use: pg }
+  resource vaultState { for: Vault, kind: state, use: far }
+  deployable d {
+    platform: __PLATFORM__
+    contexts: [Directory, Crm, Desk, Vault]
+    resources: [directoryState, crmState, deskState, vaultState]
+    serves: CrmApi
+    port: 4000
+    auth: required
+    tenant: user.tenantId
+  }
+
+  test e2e "a value object names a row of the caller's tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", vat: "t")
+    let far = CrmApi.createSite(name: "Far")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let mine = CrmApi.createPerson(name: "Mine", nick: "m")
+    let firm = CrmApi.createFirm(name: "Ours", vat: "f")
+    let near = CrmApi.createSite(name: "Near")
+    expect(CrmApi.createDeal(ref: { party: theirs.id, site: null, note: "bad" }, terms: null)).toThrow(422)
+    expect(CrmApi.createDeal(ref: { party: mine.id, site: far.id, note: "astray" }, terms: null)).toThrow(422)
+    expect(CrmApi.createDeal(ref: { party: mine.id, site: near.id, note: "ok" }, terms: { main: { party: theirs.id, site: null, note: "bad" }, second: null, label: "a" })).toThrow(422)
+    expect(CrmApi.createDeal(ref: { party: mine.id, site: near.id, note: "ok" }, terms: { main: { party: mine.id, site: near.id, note: "ok" }, second: { party: mine.id, site: far.id, note: "astray" }, label: "b" })).toThrow(422)
+    let d = CrmApi.createDeal(ref: { party: mine.id, site: near.id, note: "ok" }, terms: null)
+    expect(CrmApi.pointDeal(id: d.id, ref: { party: theirs.id, site: null, note: "bad" })).toThrow(422)
+    expect(CrmApi.agreeDeal(id: d.id, terms: { main: { party: mine.id, site: near.id, note: "ok" }, second: { party: theirs.id, site: null, note: "bad" }, label: "c" })).toThrow(422)
+    expect(CrmApi.gatherDeal(id: d.id, others: [{ party: mine.id, site: near.id, note: "ok" }, { party: theirs.id, site: null, note: "bad" }])).toThrow(422)
+    expect(CrmApi.gatherDeal(id: d.id, others: [{ party: mine.id, site: far.id, note: "astray" }])).toThrow(422)
+    expect(CrmApi.billDeal(id: d.id, ref: { party: theirs.id, site: null, note: "bad" }, refs: [])).toThrow(422)
+    expect(CrmApi.billDeal(id: d.id, ref: { party: mine.id, site: near.id, note: "ok" }, refs: [{ party: mine.id, site: near.id, note: "ok" }, { party: theirs.id, site: null, note: "bad" }])).toThrow(422)
+    CrmApi.pointDeal(id: d.id, ref: { party: firm.id, site: null, note: "moved" })
+    CrmApi.agreeDeal(id: d.id, terms: { main: { party: mine.id, site: near.id, note: "ok" }, second: { party: mine.id, site: near.id, note: "ok" }, label: "d" })
+    CrmApi.gatherDeal(id: d.id, others: [{ party: mine.id, site: near.id, note: "ok" }, { party: firm.id, site: null, note: "two" }])
+    CrmApi.billDeal(id: d.id, ref: { party: mine.id, site: near.id, note: "ok" }, refs: [{ party: mine.id, site: near.id, note: "ok" }])
+    let read = CrmApi.getDealById(id: d.id)
+    expect(read.ref.party).toBe(firm.id)
+    expect(read.terms.second.site).toBe(near.id)
+    expect(read.others.count).toBe(2)
+    expect(read.lines.count).toBe(1)
+    expect(CrmApi.listDeals().total).toBe(1)
+  }
+
+  test e2e "a list of value objects names rows that exist, and an unchecked reference any" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    let good = CrmApi.createGood(name: "Tea")
+    let d = CrmApi.createDeal(ref: { party: p.id, site: null, note: "n" }, terms: null)
+    expect(CrmApi.supplyDeal(id: d.id, uses: [{ good: "00000000-0000-4000-8000-000000000001", times: 1 }])).toThrow(422)
+    expect(CrmApi.supplyDeal(id: d.id, uses: [{ good: good.id, times: 1 }, { good: p.id, times: 1 }])).toThrow(422)
+    CrmApi.supplyDeal(id: d.id, uses: [{ good: good.id, times: 1 }, { good: good.id, times: 2 }])
+    CrmApi.loosenDeal(id: d.id, loose: { party: "00000000-0000-4000-8000-000000000002" })
+    expect(CrmApi.getDealById(id: d.id).uses.count).toBe(2)
+    expect(CrmApi.getDealById(id: d.id).loose.party).toBe("00000000-0000-4000-8000-000000000002")
+  }
+
+  test e2e "a value object keeps the references its editor cannot read" against d {
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    let near = CrmApi.createSite(name: "Near")
+    let next = CrmApi.createSite(name: "Next")
+    let d = CrmApi.createDeal(ref: { party: p.id, site: near.id, note: "held" }, terms: { main: { party: p.id, site: near.id, note: "held" }, second: { party: p.id, site: near.id, note: "held" }, label: "l" })
+    CrmApi.gatherDeal(id: d.id, others: [{ party: p.id, site: near.id, note: "held" }])
+    CrmApi.billDeal(id: d.id, ref: { party: p.id, site: near.id, note: "held" }, refs: [{ party: p.id, site: near.id, note: "held" }])
+    as { id: "tim", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "temp" }
+    CrmApi.jotDeal(id: d.id, memo: "kept")
+    CrmApi.gatherDeal(id: d.id, others: [{ party: p.id, site: near.id, note: "held" }, { party: p.id, site: near.id, note: "held" }])
+    CrmApi.pointDeal(id: d.id, ref: { party: p.id, site: near.id, note: "again" })
+    expect(CrmApi.gatherDeal(id: d.id, others: [{ party: p.id, site: near.id, note: "held" }, { party: p.id, site: next.id, note: "other" }])).toThrow(422)
+    expect(CrmApi.pointDeal(id: d.id, ref: { party: p.id, site: next.id, note: "other" })).toThrow(422)
+    expect(CrmApi.billDeal(id: d.id, ref: { party: p.id, site: near.id, note: "held" }, refs: [{ party: p.id, site: next.id, note: "other" }])).toThrow(422)
+    expect(CrmApi.getDealById(id: d.id).memo).toBe("kept")
+    expect(CrmApi.getDealById(id: d.id).ref.note).toBe("again")
+    expect(CrmApi.getDealById(id: d.id).others.count).toBe(2)
+  }
+
+  test e2e "a value object of another context, or another database, names a row of the caller's tenant" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", vat: "t")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    expect(CrmApi.createTicket(ref: { party: theirs.id, site: null, note: "bad" }, visits: [])).toThrow(422)
+    expect(CrmApi.createTicket(ref: { party: p.id, site: null, note: "ok" }, visits: [{ who: p.id, at: "a" }, { who: theirs.id, at: "b" }])).toThrow(422)
+    let t = CrmApi.createTicket(ref: { party: p.id, site: null, note: "ok" }, visits: [{ who: p.id, at: "a" }])
+    expect(CrmApi.startCase(ticket: t.id, visit: { who: theirs.id, at: "c" })).toThrow(422)
+    CrmApi.startCase(ticket: t.id, visit: { who: p.id, at: "c" })
+    expect(CrmApi.getCaseInstance(id: t.id).visit.who).toBe(p.id)
+    expect(CrmApi.createSlip(entry: { who: theirs.id, at: "a" }, entries: [])).toThrow(422)
+    expect(CrmApi.createSlip(entry: { who: p.id, at: "a" }, entries: [{ who: theirs.id, at: "b" }])).toThrow(422)
+    let s = CrmApi.createSlip(entry: { who: p.id, at: "a" }, entries: [{ who: p.id, at: "b" }])
+    expect(CrmApi.admitSlip(id: s.id, entry: { who: theirs.id, at: "c" })).toThrow(422)
+    CrmApi.admitSlip(id: s.id, entry: { who: p.id, at: "d" })
+    expect(CrmApi.startAudit(slip: s.id, entry: { who: theirs.id, at: "e" })).toThrow(422)
+    CrmApi.startAudit(slip: s.id, entry: { who: p.id, at: "e" })
+    expect(CrmApi.getAuditInstance(id: s.id).entry.who).toBe(p.id)
+    expect(CrmApi.listTickets().total).toBe(1)
+    expect(CrmApi.listSlips().total).toBe(1)
+  }
+
+  test e2e "a workflow's state, a stored event and a fold's row check the value objects they hold" against d {
+    as { id: "eve", tenantId: "00000000-0000-4000-8000-0000000000b2", role: "clerk" }
+    let theirs = CrmApi.createFirm(name: "Theirs", vat: "t")
+    let far = CrmApi.createSite(name: "Far")
+    as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "clerk" }
+    let p = CrmApi.createPerson(name: "Pat", nick: "p")
+    // Each delivery has its own key: one that is refused holds the later ones of its key back.
+    let d = CrmApi.createDeal(ref: { party: p.id, site: null, note: "ok" }, terms: null)
+    let d1 = CrmApi.createDeal(ref: { party: p.id, site: null, note: "ok" }, terms: null)
+    expect(CrmApi.startReview(deal: d.id, terms: { main: { party: p.id, site: null, note: "ok" }, second: { party: theirs.id, site: null, note: "bad" }, label: "a" })).toThrow(422)
+    CrmApi.startReview(deal: d.id, terms: { main: { party: p.id, site: null, note: "ok" }, second: { party: p.id, site: null, note: "ok" }, label: "b" })
+    expect(CrmApi.getReviewInstance(id: d.id).terms.second.party).toBe(p.id)
+    expect(CrmApi.startLog(deal: d.id, bag: { refs: [{ party: p.id, site: null, note: "ok" }, { party: theirs.id, site: null, note: "bad" }], sites: [] })).toThrow(422)
+    expect(CrmApi.startLog(deal: d.id, bag: { refs: [{ party: p.id, site: null, note: "ok" }], sites: [far.id] })).toThrow(422)
+    CrmApi.startLog(deal: d.id, bag: { refs: [{ party: p.id, site: null, note: "ok" }, { party: p.id, site: null, note: "ok" }], sites: [] })
+    expect(CrmApi.getLogInstance(id: d.id).size).toBe(2)
+    CrmApi.hintDeal(id: d1.id, ref: { party: theirs.id, site: null, note: "bad" })
+    CrmApi.hintDeal(id: d.id, ref: { party: p.id, site: null, note: "ok" })
+    expect(CrmApi.getFollowInstance(id: d.id).ref.party).toBe(p.id)
+    expect(CrmApi.listFollowInstances().total).toBe(1)
+    expect(CrmApi.listBook().total).toBe(1)
+  }
+}
+language Domain {
+  term Org { plural: Orgs }
+  term Party { plural: Parties }
+  term Person { plural: Persons }
+  term Firm { plural: Firms }
+  term Site { plural: Sites }
+  term Good { plural: Goods }
+  term Deal { plural: Deals }
+  term Ticket { plural: Tickets }
+  term Slip { plural: Slips }
+}

@@ -74,6 +74,7 @@ import { makeWireGate, recorderPreamble } from "./wire-differential.mjs";
 import { startMockIssuer } from "./oidc-mock.mjs";
 import { signIns } from "./principals.mjs";
 import { runDbMigrateChecks } from "./db-migrate.mjs";
+import { runOneConnectionChecks } from "./one-connection.mjs";
 
 // A delivery that waits for its next try would outlast the checks: at the default of 12
 // tries it parks after half an hour, at 5 after 15 seconds.
@@ -97,19 +98,10 @@ const PORT = Number(process.env.LOOM_BH_MIKRO_PORT ?? "8125");
 // instead of booting one (skips npm install + tsx boot). The obs-style external
 // hook — used to run the tier against a manually-booted server.
 // LOOM_BH_MIKRO_POOL caps the connections of each booted app.  With 1, a request that waits
-// for a second connection while it holds one hangs, and its case fails.  Such an app starts
-// without the boot lock, which holds a connection of its own beside the start-up's.
+// for a second connection while it holds one hangs, and its case fails.
 const POOL = Number(process.env.LOOM_BH_MIKRO_POOL ?? "0");
 const EXTERNAL_BASE = process.env.LOOM_BH_MIKRO_BASE;
 const BASE = EXTERNAL_BASE ?? `http://127.0.0.1:${PORT}`;
-
-/** Start the app without waiting for other replicas: it is the only one here. */
-function dropBootLock(deplDir) {
-  const door = "function underBootLock<T>(run: () => Promise<T>): Promise<T> {\n";
-  const file = walk(deplDir, (f) => f.endsWith(".ts") && readFileSync(f, "utf8").includes(door))[0];
-  if (!file) throw new Error("expected underBootLock in the generated boot entry");
-  writeFileSync(file, readFileSync(file, "utf8").replace(door, `${door}  return run();\n`));
-}
 
 /** Recursively collect files under `dir` matching `pred`. */
 function walk(dir, pred, out = []) {
@@ -324,8 +316,9 @@ function installDeps(deplDir) {
   );
   const set = JSON.stringify([dependencies, devDependencies, optionalDependencies, overrides]);
   if (!installed.has(set)) {
-    const dir = join(INSTALLS, String(installed.size));
-    mkdirSync(dir);
+    // Of its own: an install that failed leaves its directory behind, and the next set
+    // must not meet it.
+    const dir = mkdtempSync(join(INSTALLS, "set-"));
     copyFileSync(join(deplDir, "package.json"), join(dir, "package.json"));
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
     installed.set(set, join(dir, "node_modules"));
@@ -383,7 +376,6 @@ async function runCase(c) {
       // Install the generated project's deps (incl. @mikro-orm/*) then boot it.
       installDeps(deplDir);
       if (POOL > 0) limitMikroPool(deplDir, POOL);
-      if (POOL === 1) dropBootLock(deplDir);
 
       // Clean DB per case (mikroorm schema.update is additive, so a stale table
       // from the previous case would otherwise linger), else the 2nd case sees
@@ -614,6 +606,14 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("relay-lanes"))) {
 
 // A reaction's call on an outside system that never answers is given up
 // (hanging-calls.mjs).
+// An app with one pooled connection starts, and `npm run db:seed` seeds as the migrator
+// (one-connection.mjs), on both adapters.
+let oneConnectionBad = false;
+if (!EXTERNAL_BASE && (only.length === 0 || only.includes("one-connection"))) {
+  process.stdout.write("\n▶ one-connection  [drizzle and mikroorm]\n");
+  oneConnectionBad = !reportChecks(await runOneConnectionChecks(DATABASE_URL));
+}
+
 let hangingBad = false;
 if (!EXTERNAL_BASE && (only.length === 0 || only.includes("hanging-calls"))) {
   process.stdout.write("\n▶ hanging-calls  [mikroorm]\n");
@@ -740,7 +740,7 @@ if (!EXTERNAL_BASE && (only.length === 0 || only.includes("db-migrate"))) {
 
 const failed = loop.finish(wireBad);
 process.exit(
-  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
+  failed || worksBad || partOrderBad || deadLettersBad || namesakesBad || relayBad || effectKeysBad || foldsBad || deletesBad || seedsBad || oneConnectionBad || hangingBad || freshnessBad || filesFailed || storesFailed || jobsFailed || uploadsFailed || migrateFailed || keyedBad > 0 || lateBad > 0 || saveOrderBad > 0 || requestsBad > 0 || partsBad > 0 || keptBad > 0
     ? 1
     : 0,
 );

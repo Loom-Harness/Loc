@@ -17,9 +17,9 @@ context Accounts {
     handle: string
     immutable slug: string
     secret passwordHash: string
-    protected loginCount: int
+    protected loginCount: int = 0
     token version: int
-    internal adminNotes: string
+    internal adminNotes: string = ""
     create(handle: string, passwordHash: string, slug: string) { handle := handle }
   }
 }
@@ -57,17 +57,16 @@ describe("TS/Hono generator — field access modifiers", () => {
     expect(createReq, "adminNotes (internal) NOT in Create request").not.toMatch(/adminNotes/);
   });
 
-  it("create factory seeds server-managed non-optional fields with a type-correct value, not null", async () => {
-    // A `protected` datetime (server-owned, non-optional) field must not be
-    // initialised to `null` in the all-fields ctor state literal — `null`
-    // against a non-nullable `Date` is a tsc error.  It seeds `new Date()`;
-    // a protected `int` seeds `0`.  (An *optional* protected field stays null.)
+  it("create factory gives a server-managed field its default, not null", async () => {
+    // A `protected` field is off the create input, so the factory has to write
+    // its default into the all-fields state literal: `null` against a
+    // non-nullable `Date` is a tsc error.  (An *optional* one stays null.)
     const files = await gen(`
       context Orders {
         aggregate Order {
           reference: string
-          protected placedAt: datetime
-          protected loginCount: int
+          protected placedAt: datetime = now()
+          protected loginCount: int = 0
           protected closedAt: datetime?
           create(reference: string) { reference := reference }
         }

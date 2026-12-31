@@ -1,21 +1,21 @@
 // Phase ⑥ — the gates of a handler that reads an abstract base.
 //
-// A base read answers every subtype's rows, so a handler reading `Vehicle`
-// passes each subtype's own list-read gate first: the gate its `all` find
+// A base read answers every subtype's rows, at any depth, so a handler reading
+// `Vehicle` passes each subtype's own list-read gate first: the gate its `all` find
 // carries (an authored `requires`, a `policy { read … }` line or the
 // `denyByDefault` one), under that find's refusal sentence.  It runs after the
 // passes that put those gates on the finds.
 
 import type { BoundedContextIR, ExprIR, WorkflowStmtIR } from "../types/loom-ir.js";
 import { loweredFind } from "../types/lowered.js";
+import { concretesBelow } from "../util/inheritance.js";
 import { walkWorkflowStmtsDeep } from "../util/walk.js";
 import { sameExpr, serviceReadAggregates } from "./policy-read-gates.js";
 
 export function applyBaseReadGates<C extends BoundedContextIR>(ctx: C): C {
   const gatesOf = (base: string): WorkflowStmtIR[] => {
     const out: WorkflowStmtIR[] = [];
-    for (const sub of ctx.aggregates) {
-      if (sub.isAbstract || sub.extendsAggregate !== base) continue;
+    for (const sub of concretesBelow(base, ctx.aggregates)) {
       const all = ctx.repositories
         .find((r) => r.aggregateName === sub.name)
         ?.finds.find((f) => f.name === "all");

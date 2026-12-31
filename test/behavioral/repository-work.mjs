@@ -34,17 +34,15 @@
 //   node repository-work.mjs     over the Postgres at DATABASE_URL, whose schemas
 //                                  are dropped first, and those of `<database>_second`
 //
-// `run-mikroorm.mjs` runs it after the corpus.
+// `run-mikroorm.mjs` runs it after the corpus.  `test/system/repository-work.test.ts` runs the
+// checks of Drizzle on every PR, on PGlite: what only the run on Postgres needs is imported
+// there.
 
-import { build } from "esbuild";
-import pg from "pg";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { resetDatabase } from "./cases.mjs";
-import { reportChecks } from "./mikro-app.mjs";
 import { importRepositories } from "./repositories.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -97,9 +95,25 @@ const open = async (name) => {
 `,
 };
 
+/** Drizzle on one PGlite, whose `migrations` are given as statements. */
+export const pgliteStore = (migrations) => (dir, context) => `
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import * as schema from ${J(join(dir, `${context}/schema.ts`))};
+const client = new PGlite();
+const db = drizzle(client, { schema });
+const open = async () => ({
+  db,
+  migrate: async () => { for (const statement of ${J(migrations)}) await client.exec(statement); },
+  transaction: (body) => db.transaction(body),
+  query: async (sql, values = []) => (await client.query(sql.replace("?", "$1"), values)).rows,
+  close: async () => {},
+});
+`;
+
 /** The model as `adapter` runs it.  Only Drizzle scopes a stream of events by tenant, so
  *  there the ledger belongs to one. */
-const modelFor = (adapter, text) => {
+export const modelFor = (adapter, text) => {
   const model = text.replace("platform: node", `platform: node { persistence: ${adapter} }`);
   if (adapter !== "drizzle") return model;
   return model
@@ -108,8 +122,8 @@ const modelFor = (adapter, text) => {
     .replace("event Noted {", "event Noted is tenantOwned {");
 };
 
-const entrySource = (dir, adapter) => `
-${STORES[adapter](dir, "desk")}
+export const entrySource = (dir, adapter, store = STORES[adapter]) => `
+${store(dir, "desk")}
 import { migrate } from ${J(join(dir, "platform/migrate.ts"))};
 import { callerOf } from ${J(join(dir, "platform/auth/callers.ts"))};
 import { principalOf } from ${J(join(dir, "platform/auth/middleware.ts"))};
@@ -131,7 +145,7 @@ export async function run() {
   const checks = [];
   const store = await open();
   try {
-    await migrate(store.db, { migrationsFolder: "./migrations" });
+    await (store.migrate ?? (() => migrate(store.db, { migrationsFolder: "./migrations" })))();
     const events = { dispatch: async () => {} };
     const [annsCaller, bosCaller] = [ann, bo].map((claims) => callerOf(principalOf(claims)));
     const opened = (Repository, caller) => repository(Repository, { db: store.db, caller, tenant: "tenant" });
@@ -374,6 +388,7 @@ async function secondDatabase(url) {
   const second = new URL(url);
   second.pathname += "_second";
   const name = second.pathname.slice(1);
+  const { default: pg } = await import("pg");
   const client = new pg.Client({ connectionString: url });
   await client.connect();
   try {
@@ -397,10 +412,12 @@ async function runInApp(model, entryOf, adapter, urls) {
     execFileSync("node", [join(REPO, "bin/cli.js"), "generate", "system", src, "-o", join(genDir, "out")], { stdio: "pipe" });
     const dir = join(genDir, "out", "d");
     execFileSync("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "pipe" });
+    const { resetDatabase } = await import("./cases.mjs");
     for (const url of urls) await resetDatabase(url);
     const entry = join(dir, "work-entry.mts");
     const bundle = join(dir, "work-entry.mjs");
     writeFileSync(entry, entryOf(dir, adapter));
+    const { build } = await import("esbuild");
     await build({ entryPoints: [entry], outfile: bundle, bundle: true, platform: "node", format: "esm", target: "node20", packages: "external", logLevel: "warning" });
     process.env.LOG_LEVEL ??= "silent";
     const { run } = await import(pathToFileURL(bundle).href);
@@ -441,6 +458,7 @@ export async function runRepositoryWorkChecks({ databaseUrl, adapter }) {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres:postgres@127.0.0.1:5432/app";
+  const { reportChecks } = await import("./mikro-app.mjs");
   let ok = true;
   for (const adapter of process.argv[2] ? [process.argv[2]] : Object.keys(STORES)) {
     process.stdout.write(`▶ ${adapter}\n`);

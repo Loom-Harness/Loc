@@ -19,10 +19,8 @@
       "route:GET /api/orgs": "autoFindAll",
       "route:GET /api/parties/{id}": "getById",
       "route:GET /api/persons/{id}": "getById",
-      "route:GET /api/companies/{id}": "getById",
       "route:GET /api/firms/{id}": "getById",
       "route:GET /api/persons": "autoFindAll",
-      "route:GET /api/companies": "autoFindAll",
       "route:GET /api/firms": "autoFindAll",
       "route:GET /api/tickets/{id}": "getById",
       "route:GET /api/slips/{id}": "getById"

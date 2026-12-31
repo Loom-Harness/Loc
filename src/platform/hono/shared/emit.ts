@@ -60,7 +60,13 @@ import {
 import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
+import {
+  foreignReferences,
+  stateReferences,
+  storedReference,
+  streamHolders,
+  workflowHolders,
+} from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -218,6 +224,7 @@ import {
   type RepoPortSpec,
   renderRepositoryPortsFile,
 } from "../../../generator/typescript/repository-port-builder.js";
+import type { StreamProbes } from "../../../generator/typescript/state-ref-admission.js";
 import { TsOutputMap } from "../../../generator/typescript/ts-output.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsSentence } from "../../../generator/typescript/wire-policy-ts.js";
@@ -225,7 +232,7 @@ import {
   brokerBoundChannelsCarrying,
   forwardsCallerCredential,
 } from "../../../ir/enrich/hosting-facts.js";
-import { polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
+import { baseReadFor, polymorphicReadFor } from "../../../ir/enrich/read-scope.js";
 import { anyRouteReadsIfMatch } from "../../../ir/enrich/version-check.js";
 import { auditEntryActorTenant } from "../../../ir/plan/audit-entry-actors.js";
 import { declaredBytesAllowance } from "../../../ir/plan/body-limit.js";
@@ -270,7 +277,7 @@ import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
-import { servesSeatMember } from "../../../ir/plan/test-members.js";
+import { contextTestsSeatMember, servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
@@ -320,6 +327,7 @@ import {
   userClaimIdTypeSources,
 } from "../../../ir/util/foreign-ids.js";
 import {
+  isMiddleTphBase,
   isTpcBase,
   isTphBase,
   tpcConcretesOf,
@@ -365,11 +373,19 @@ import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/principal.js";
+import {
+  INVITE_EMAIL_CLAIM,
+  PRINCIPAL_OPERATING_TENANT,
+  PRINCIPAL_ROLE,
+} from "../../../util/principal.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
+import {
+  DRIZZLE_CONNECTION_SETUP,
+  drizzleConnection,
+  drizzlePool,
+} from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -1639,8 +1655,9 @@ export function generateTypeScriptForContexts(
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
   const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
-   *  request with a key run on a `work`. */
+   *  request with a key run on a `work`; a signed-in request's caller travels on one. */
   const usesWork =
+    authRequired ||
     contexts.some(
       (c) =>
         c.aggregates.length +
@@ -1913,7 +1930,7 @@ export function generateTypeScriptForContexts(
     out.set(path, text);
     if (!out.has(NODE_FILES.store)) out.set(NODE_FILES.store, kitFile("node", NODE_FILES.store));
   };
-  // The references a workflow's or a fold's save checks (`stateReferences`).
+  // The references a stream's, a workflow's or a fold's save checks (`stateReferences`).
   const sysContexts = system.sys.subdomains.flatMap((sd) => sd.contexts);
   const stateProbesFor = (
     holder: Parameters<typeof stateReferences>[0],
@@ -1925,7 +1942,8 @@ export function generateTypeScriptForContexts(
     return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
-      return producer && target ? [{ ref, target, producer }] : [];
+      const stored = () => storedReference(ref, holder, ctx).prop;
+      return producer && target ? [{ ref, target, producer, stored }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {
@@ -2196,6 +2214,8 @@ export function generateTypeScriptForContexts(
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
+  const testSeatsMember = (ctx: BoundedContextIR): boolean =>
+    authRequired && !!system && contextTestsSeatMember(system.sys, ctx);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -2378,7 +2398,7 @@ export function generateTypeScriptForContexts(
         plan: membership,
         usingMikro,
         admits: admission?.membership !== undefined,
-        seats: membershipSeats,
+        seats: membershipSeats || contexts.some(testSeatsMember),
         cached: cachedReads.find(
           (r) => r.aggregate === membership.aggregate.name && r.context === membership.context.name,
         ),
@@ -2445,6 +2465,11 @@ export function generateTypeScriptForContexts(
         const target = producer?.aggregates.find((a) => a.name === ref.target);
         return producer && target ? [{ ref, target, producer }] : [];
       });
+  const streamProbesFor = (
+    agg: EnrichedAggregateIR,
+    ctx: EnrichedBoundedContextIR,
+  ): StreamProbes[] =>
+    streamHolders(agg, ctx).map((e) => ({ event: e.name, probes: stateProbesFor(e, ctx.name) }));
   // The operation emits that raise their event in another tenant: tagged with
   // that tenant by the aggregate, checked and dispatched there by its save.
   const actorHosts = historyActorsOn(system.sys, system.deployable);
@@ -2598,7 +2623,14 @@ export function generateTypeScriptForContexts(
           // whole tree into one jsonb blob; `shape: embedded` folds only the
           // containments into jsonb columns.
           agg.persistedAs === "eventLog"
-          ? renderMikroEventSourcedRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
+          ? renderMikroEventSourcedRepository(
+              agg,
+              repo,
+              ctx,
+              databaseOfContext(ctx.name),
+              attach,
+              streamProbesFor(agg, ctx),
+            )
           : shape === "document"
             ? renderMikroDocumentRepository(agg, repo, ctx, databaseOfContext(ctx.name), attach)
             : shape === "embedded"
@@ -2621,6 +2653,7 @@ export function generateTypeScriptForContexts(
               emitTrace,
               databaseOfContext(ctx.name),
               attach,
+              streamProbesFor(agg, ctx),
             )
           : shape === "document"
             ? buildDocumentRepositoryFile(
@@ -2731,6 +2764,7 @@ export function generateTypeScriptForContexts(
       ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       callerLookups: callerLookups !== null,
+      seatsMembers: testSeatsMember(ctx),
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -2738,7 +2772,21 @@ export function generateTypeScriptForContexts(
       out.set(`test/${lowerFirst(ctx.name)}.integration.test.ts`, integrationTests);
       out.set(
         NODE_FILES.testWork,
-        renderTestWork({ signIn: authRequired, several: allDatabases.length > 1 }),
+        renderTestWork({
+          signIn: authRequired,
+          several: allDatabases.length > 1,
+          // One file for every context's tests.
+          ...(contexts.some(testSeatsMember)
+            ? {
+                seats: {
+                  tenantClaim: system.sys.tenancy!.claimField,
+                  emailClaim: system.sys.user?.fields.find((f) => f.name === INVITE_EMAIL_CLAIM)
+                    ?.name,
+                  database: membershipDatabase,
+                },
+              }
+            : {}),
+        }),
       );
     }
     // TPH (aggregate-inheritance.md): each `sharedTable` base owns the shared
@@ -2804,11 +2852,15 @@ export function generateTypeScriptForContexts(
     // the read home for the polymorphic `find all <Base>`.  Emit the `<Base>`
     // discriminated union + a read-only `<Base>Repository` that merges each
     // concrete repository's own read in the one global order (findById tries
-    // each), and on drizzle the paged `GET /api/<bases>` route.
+    // each), and on drizzle the paged `GET /api/<bases>` route.  A base in the middle
+    // of a shared table is read the same way: its rows are those of its concretes.
     for (const base of ctx.aggregates) {
-      if (!isTpcBase(base, ctx.aggregates)) continue;
-      const concretes = tpcConcretesOf(base, ctx.aggregates) as typeof ctx.aggregates;
-      const read = polymorphicReadFor(base, ctx.aggregates);
+      const ownTable = isTpcBase(base, ctx.aggregates);
+      if (!ownTable && !isMiddleTphBase(base, ctx.aggregates)) continue;
+      const concretes = (
+        ownTable ? tpcConcretesOf(base, ctx.aggregates) : tphConcretesOf(base, ctx.aggregates)
+      ) as typeof ctx.aggregates;
+      const read = baseReadFor(base, ctx.aggregates);
       if (!read) continue;
       const masked = callerAskingVariants(base, ctx);
       const baseConstruct = `${ctx.name}.${base.name}`;
@@ -2816,7 +2868,7 @@ export function generateTypeScriptForContexts(
         ctx.name,
         "domain-aggregate",
         base.name,
-        buildBaseUnionFile(base, concretes, ctx, "ownTable"),
+        buildBaseUnionFile(base, concretes, ctx, read.layout),
         base.origin,
         baseConstruct,
       );
@@ -4005,22 +4057,41 @@ function renderBootLock(usingMikro: boolean): string {
   return lines(
     "",
     "// One replica starts at a time: the statements a boot runs to create and",
-    "// fill its tables are not safe to run twice at once.",
-    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    "// fill its tables are not safe to run twice at once.  The lock has a connection",
+    "// of its own, so a pool of one connection still has it for the start-up.",
+    "async function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
     ...(usingMikro
       ? [
-          "  const connection = db.getConnection();",
-          "  return connection.transactional(async (trx) => {",
-          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `  const own = await ${T.MikroORM}.init({ ...${T.mikroConfig}, contextName: "boot" });`,
+          "  try {",
+          "    const connection = own.em.getConnection();",
+          "    return await connection.transactional(async (trx) => {",
+          `      while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `        ${wait}`,
+          "      }",
+          "      return run();",
+          "    });",
+          "  } finally {",
+          "    await own.close();",
+          "  }",
         ]
       : [
-          "  return db.transaction(async (tx) => {",
-          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+          `  const own = new ${T.pg}.Client(${drizzleConnection("DATABASE_URL")});`,
+          "  // A lost connection fails its next statement, not the process.",
+          '  own.on("error", () => {});',
+          "  try {",
+          "    await own.connect();",
+          '    await own.query("begin");',
+          `    while (!(await own.query(${JSON.stringify(attempt)})).rows[0]?.locked) {`,
+          `      ${wait}`,
+          "    }",
+          "    const started = await run();",
+          '    await own.query("commit");',
+          "    return started;",
+          "  } finally {",
+          "    await own.end();",
+          "  }",
         ]),
-    `      ${wait}`,
-    "    }",
-    "    return run();",
-    "  });",
     "}",
     "",
   );
@@ -4240,6 +4311,13 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
       ? `${T.channelPublishTee}(channelTransports, ${captured})`
       : captured;
   };
+  // What a relay hands a stored event to: a broker-bound one goes to its broker.
+  const relayChain = guarded(
+    hasChannels
+      ? `${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`
+      : inProcessChain("work"),
+    "work",
+  );
   const raisedDecl = raises
     ? `// What a reactor raises goes out the way a command's events do.
 const raisedOn = (${folding("self", "on") === "self" ? "_on" : "on"}: ${TT.ReactsOn}) => (self: ${TT.DomainEventDispatcher}) =>
@@ -4330,24 +4408,27 @@ ${
     : ""
 }${
   outboxRelay
-    ? hasChannels
-      ? `// The relay's dispatcher rides the publish tee in RELAY mode: drained
+    ? `${
+        hasChannels
+          ? `// The relay's dispatcher rides the publish tee in RELAY mode: drained
 // durable events whose channel is broker-bound publish to the broker
 // (design §5 — outbox-drain → broker publish); the rest re-enter the
 // local chain.
-const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(`${T.channelPublishTee}(channelTransports, ${inProcessChain("work")}, { fromRelay: true })`, "work")});
 `
-      : cfg.databases
-        ? `// One relay per database, each draining that database's outbox.  A
+          : ""
+      }${
+        cfg.databases
+          ? `// One relay per database, each draining that database's outbox.  A
 // relayed event reaches a context of another database on that context's own
 // connection.
 const relayStops = ${T.DATABASES}.map(({ name }) =>
-  ${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${guarded(inProcessChain("work"), "work")}, { database: name }),
+  ${T.startOutboxRelay}((name) => ${T.databaseHandle}(name as never), (work) => ${relayChain}, { database: name }),
 );
 const stopOutboxRelay = (): void => {
   for (const stopRelay of relayStops) stopRelay();
 };\n`
-        : `const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${guarded(inProcessChain("work"), "work")});\n`
+          : `const stopOutboxRelay = ${T.startOutboxRelay}(db, (work) => ${relayChain});\n`
+      }`
     : ""
 }${
   hasTimers

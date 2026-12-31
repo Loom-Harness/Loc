@@ -18,9 +18,9 @@ system Demo {
         handle: string
         immutable slug: string
         secret passwordHash: string
-        protected loginCount: int
+        protected loginCount: int = 0
         token version: int
-        internal adminNotes: string
+        internal adminNotes: string = ""
       }
     }
   }

@@ -77,18 +77,10 @@ describe("raw-seed required columns", () => {
 
   it("names what `create` or a stamp would have filled", async () => {
     const org = "softDeletable, timestamped has crud { name: string  open: bool }";
-    expect(await missing(org, 'name: "A"')).toEqual([
-      "open",
-      "isDeleted",
-      "createdAt",
-      "updatedAt",
-    ]);
-    expect(
-      await missing(
-        org,
-        'name: "A", open: true, isDeleted: false, createdAt: now(), updatedAt: now()',
-      ),
-    ).toEqual([]);
+    expect(await missing(org, 'name: "A"')).toEqual(["open", "createdAt", "updatedAt"]);
+    expect(await missing(org, 'name: "A", open: true, createdAt: now(), updatedAt: now()')).toEqual(
+      [],
+    );
   });
 
   it("leaves out what the table fills or may leave empty", async () => {
@@ -98,8 +90,6 @@ describe("raw-seed required columns", () => {
   });
 
   it("says a required list has no raw form", async () => {
-    expect(await missing("softDeletable has crud { tags: string[] }", "isDeleted: false")).toEqual([
-      "tags",
-    ]);
+    expect(await missing("softDeletable has crud { tags: string[] }", "")).toEqual(["tags"]);
   });
 });

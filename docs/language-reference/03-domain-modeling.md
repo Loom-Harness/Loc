@@ -641,7 +641,7 @@ context Orders {
 }
 ```
 
-The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent. Only a value left out takes it: an explicit `null` for a `T? = <default>` field is a value, so what a user emptied stays empty.
+The default surfaces in the input DTO (the field becomes optional, defaulting server-side) and as the value seeded when absent.
 
 A constant default is also the column's database default, and it stays there permanently. A required field added to a table that has rows needs that default or a `migration` backfill ([Destructive changes](../migrations.md#destructive-changes--the---allow-destructive-gate)).
 
@@ -749,8 +749,8 @@ contact: { city: root.contact.city }
 | | `internal` | `secret` |
 |---|---|---|
 | The field itself | in no response | in no response |
-| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
-| A copy in another field, an event, a `resource`, a port or a `send` | allowed | only into another `secret` field; otherwise `exposed(…)` |
+| A value computed from it (a `derived`, a projection column, a handler's answer) | served like any other value, unless the field is `sensitive(…)` ([below](#a-value-computed-from-a-sensitive-field)) | refused (`loom.mask-flow`) unless it is written `exposed(…)` |
+| A copy in another field, an event, a `resource`, a port or a `send` | allowed; of a `sensitive(…)` field, only where no read serves the copy or a mask covers it | only into another `secret` field; otherwise `exposed(…)` |
 | A read that filters by it | allowed | refused unless the predicate is written `exposed(…)`, since the answer tells whether a guess is right; a sort by it is always refused |
 | `unique (…)` over it | allowed | allowed: a create that is refused for a taken value answers a guess, the one place a secret does so without `exposed(…)` |
 | The lineage of a served `provenanced` field | refused | refused |
@@ -796,8 +796,8 @@ Accept a filter only where a guess is hopeless: the hash of a long random token,
 
 ### `unchecked` — a reference stored as given
 
-`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on an aggregate or
-entity-part field opts the reference out of the guarantees a checked `X id`
+`X id unchecked` (also `X id? unchecked`, `X id[] unchecked`) on a field of an
+aggregate, an entity part or a value object opts the reference out of the guarantees a checked `X id`
 carries: the save runs no existence probe and the database holds no foreign
 key, so the row it names may be missing or deleted afterwards. The wire type is
 unchanged.
@@ -807,6 +807,16 @@ aggregate Order is optimisticallyConcurrent, has crud {
   product: Catalog.Product id            // checked: 422 if missing, blocks the delete (409)
   legacy:  Catalog.Product id unchecked  // stored as given: no probe, no FK
 }
+```
+
+On a value object's field it holds wherever the value object is stored:
+
+```ddd
+valueObject Origin { order: Legacy.Order id unchecked  line: int }
+```
+
+```sql
+"origin_order_id" UUID NOT NULL,   -- on each table that stores an Origin: no FOREIGN KEY
 ```
 
 The word belongs to the field, not to its type: a declared
@@ -945,11 +955,11 @@ context Orders {
   aggregate Order is optimisticallyConcurrent has crud {
     reference: string                  // editable (default)
     immutable slug: string             // set once at creation
-    protected reviews: int             // an operation changes it; clients only read
+    protected reviews: int = 0         // an operation changes it; clients only read
     stamped createdAt: datetime        // the stamp below sets it; clients only read
     token revision: int                // server-owned; on reads only
     secret couponCode: string          // accepted on write; never sent back
-    internal internalScore: int        // hidden from clients
+    internal internalScore: int = 0    // hidden from clients
     status: Status = Open
     stamp onCreate { createdAt := now() }
     operation review() { reviews += 1 }
@@ -1045,50 +1055,48 @@ class OrderResponse(BaseModel):
 
 ### A server-owned field must have a value
 
-`protected` / `internal` / `token` take a field off the create input, so something on the server has to write it. (A `stamped` field has its rule.) A non-optional server-owned field is constructible when its type has a language-defined **seed**, or when the model supplies a value:
+`protected` / `internal` take a field off the create input, so the model has to say its first value. (A `stamped` field has its rule, and a `token` is the server's own counter.) There are three ways:
 
-| Type | Seed |
+| Write | A new row holds |
 |---|---|
-| `datetime` | now (UTC) |
-| `int` / `long` / `decimal` | `0` |
-| `bool` | `false` |
-| `string` | `""` |
-| `T[]` | `[]` |
+| a default: `protected hits: int = 0` | the default |
+| the body of the `create`: `create(title: string) { hits := 0 }` | the assigned value |
+| an optional type: `protected closedAt: datetime?` | `null` |
 
-The other two sources are a `= <default>` (materialised at construction) and the body of the `create`; an `internal` field may also take a `stamp onCreate`. A `T?` field is simply `null`. The table is `src/ir/util/server-init-seed.ts`, which every backend reads.
+An `internal` field may also take a `stamp onCreate`. A list needs none of these: it starts empty.
 
 ```ddd
 aggregate Ticket is optimisticallyConcurrent {
   title: string
-  protected openedAt: datetime       // no default: created at now
-  protected hits: int                // created at 0
+  protected openedAt: datetime = now()
+  protected hits: int = 0
+  protected labels: string[]         // a list starts empty
   create(title: string) { }
 }
 ```
 
 ```java
 // Java — Ticket.create(...)
-e.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
-e.hits = 0;
+ticket.openedAt = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.MILLIS);
+ticket.hits = 0;
 ```
 
-Every other type has no honest seed — `money` has no currency, an enum has no privileged member, a value object or `X id` has no value to invent, and a `guid` has no "absent" (`""` is not a uuid and the nil uuid is a real value). Such a field is refused as `loom.unconstructible-server-field`:
+A field with no first value is refused as `loom.unconstructible-server-field`, whatever its type:
 
 ```ddd
 context Billing {
   aggregate Invoice is optimisticallyConcurrent, has crud {
     reference: string
-    protected total: money    // refused — no client param, no default, no stamp
+    protected total: money    // refused — nothing says its first value
   }
 }
 ```
 
 ```
 loom.unconstructible-server-field: aggregate 'Invoice' cannot be created: field 'total' is 'protected',
-so it is not on the create input, but nothing writes it. Every create would leave it unset (a null
-into a NOT NULL column). Give it a default ('protected total: … = <expr>'), set it in the body of the
-'create' ('total := …'), or make it optional ('protected total: …?'). If a rule sets it, declare it
-'stamped' with its 'stamp onCreate'.
+so it is not on the create input, and nothing in the model says its first value. Give it a default
+('protected total: … = <expr>'), set it in the body of the 'create' ('total := …'), or make it optional
+('protected total: …?'). If a rule sets it, declare it 'stamped' with its 'stamp onCreate'.
 ```
 
 ## `unique (…)` — the set-level invariant
@@ -1204,6 +1212,41 @@ defimpl Inspect, for: ApiElixir.Orders.Order do
 end
 ```
 ::: end
+
+### A value computed from a sensitive field
+
+A computed value follows the sensitivity of what it reads. A tagged field with `mask unless` passes its mask on. An `internal` one protects itself by not being served, so a served value computed from it needs a protection of its own, or it is refused (`loom.sensitive-served-unmasked`):
+
+```ddd
+aggregate Patient is optimisticallyConcurrent {
+  name: string
+  internal ssn: string sensitive(pii)
+  derived last4: string = ssn.substring(5, 4)      // refused: a read serves it
+}
+```
+
+Either way out works:
+
+```ddd
+aggregate Patient is optimisticallyConcurrent {
+  name: string
+  ssn: string sensitive(pii) mask unless currentUser.role == medic
+  derived last4: string = ssn.substring(5, 4)      // masked like `ssn`
+}
+aggregate Donor is optimisticallyConcurrent {
+  name: string
+  internal ssn: string sensitive(pii)
+  function last4(): string = ssn.substring(5, 4)   // no read serves a function
+}
+```
+
+```ts
+// patient.wire.ts
+last4: currentUser !== null && (currentUser.role === "medic") ? patient.last4 : null,
+```
+
+The rule covers a `derived`, what a handler, workflow or operation answers, a projection column, and a copy in a field that a read serves. A comparison counts, since `ssn == guess` answers a guess. A filter may compare the field, and an `internal` field, an event no caller is shown, a `resource`, a port or a `send` may take its value. `exposed(…)` accepts one exit and warns on every build.
+<!-- gate: `test/ir/sensitive-served-unmasked.test.ts` -->
 
 `sensitive(...)` itself redacts the debug form; what reaches the API wire is decided by the access modifier or `mask unless <currentUser predicate>` ([Auth](17-auth.md)). A user-written `derived inspect = …` is rendered verbatim, which opts out of the redaction.
 

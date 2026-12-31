@@ -212,6 +212,7 @@ import { isLongLiteral } from "../int-literal.js";
 import { originOf } from "../macro-origin.js";
 import { isAnyOperation } from "../operation-decl.js";
 import { resolvePageLink } from "../page-link.js";
+import { answeredEntity } from "../response-entity.js";
 import { sendAnswer } from "../send-result.js";
 import { isServedOperation } from "../served-operation.js";
 import { stdFunction } from "../stdlib.js";
@@ -2585,6 +2586,10 @@ export class Elaborator {
           const type = this.propertyType(f, scope);
           const left = shape.of === "payload" && shape.unsent?.has(name);
           return left ? Ty.opt(type) : type;
+        }
+        if (shape.of === "payload" && name === "id" && inFrontendDecl(ms)) {
+          const entity = answeredEntity(shape.ref);
+          if (entity) return { kind: "id", target: entity, name: entity.name };
         }
         return (
           (shape.of === "payload" && !ms.call && this.eventStreamMember(shape.ref, name, scope)) ||

@@ -1,14 +1,16 @@
-// The `every:` timer tick: each poll claims the current period (database
-// clock) through `claim`; only the poll whose claim advanced the period row
-// fires, so a tick fires once per period across replicas and across
-// deployables sharing the storage.  A poll that overlaps a still-running one
+// The `every:` timer tick: each poll reads this process's clock once and claims
+// the period of that reading through `claim`; only the poll whose claim
+// advanced the period row fires, so a tick fires once per period across
+// replicas and across deployables sharing the storage.  The event is built from
+// the same reading: a claim that answers late still carries a time of the period
+// it won, never of the next one.  A poll that overlaps a still-running one
 // is skipped, and a failing claim or dispatch is logged, never thrown.
 import { baseLogger } from "~/platform/obs/log";
 
 export function createIntervalTick<E>(
   name: string,
-  claim: () => Promise<boolean>,
-  build: () => E,
+  claim: (at: Date) => Promise<boolean>,
+  build: (at: Date) => E,
   dispatch: (event: E) => Promise<unknown>,
 ): () => Promise<void> {
   let running = false;
@@ -18,12 +20,13 @@ export function createIntervalTick<E>(
       return;
     }
     running = true;
+    const at = new Date();
     try {
-      if (!(await claim())) {
+      if (!(await claim(at))) {
         baseLogger.debug({ event: "timer_lock_contended", timer: name });
         return;
       }
-      await dispatch(build());
+      await dispatch(build(at));
       baseLogger.info({ event: "timer_fired", timer: name });
     } catch (err) {
       baseLogger.error({

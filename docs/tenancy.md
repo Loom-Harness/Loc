@@ -632,6 +632,30 @@ const found = await tx.select({ id: schema.party.id }).from(schema.party).where(
 ));
 ```
 
+A reference inside a **value object** is a reference of the row that stores the value
+object, at any depth: a field, an optional one, a value object in another, a list, on an
+aggregate, a part, a workflow's state, a stored event or a fold's row. It is checked by
+the same rules, and one the row holds already in the same place stays. The child table of
+a list of value objects has no foreign key to the rows its elements name, so the save
+asks for a shared row too. The frozen backends refuse a reference inside a value object
+(`loom.target-frozen-unsupported`) where it is probed.
+
+```ddd
+valueObject Terms { party: Party id  note: string }
+aggregate Deal is tenantOwned {
+  terms: Terms        // probed: Party's read scope
+  earlier: Terms[]    // each element probed
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const earlierPartyIds = [deal].flatMap((o) => o.earlier).map((o) => o.party)…;
+const held = new Set((await tx.select({ ref: schema.dealEarlier.party }).from(schema.dealEarlier)
+  .where(eq(schema.dealEarlier.parentId, deal.id))).map((row) => row.ref as string));
+```
+<!-- gate: `test/fixtures/corpus/value-object-reference.ddd` -->
+
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
@@ -703,7 +727,8 @@ no longer exists: an event may be about one that was just deleted.  A reference 
 shared data is stored as given, and `unchecked` opts a field out.  A reference to an
 aggregate the deployable does not host cannot be checked and is
 `loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
-this check.
+this check; a frozen one refuses a model that needs it (`loom.target-frozen-unsupported`),
+but for a key that is always the id of the row that raised the event.
 
 ```ddd
 workflow Review {
@@ -736,8 +761,31 @@ refusal:
 | python (SQLAlchemy) | `select(<Target>Row.id).where(id.in_(…))`, narrowed by the read-scope hook | `IntegrityError` with SQLSTATE 23503, answered by the integrity handler |
 | elixir (Ecto) | `Repo.aggregate(where id in ^ids)` through `Repo.prepare_query/3` | the changeset's `foreign_key_constraint` error: 422 `problem.field-invalid`, its field entry `problem.dangling-reference` |
 
-A reference persisted by an event-sourced, `shape: document` or `shape:
-embedded` aggregate has no probe: the model
+An **event-sourced aggregate** stores its references in its events, so its save checks
+the ones each new event names, whether or not a state field keeps them. A reference an
+event of the stream holds already is not asked for again, and neither is the aggregate's
+own id. In a reaction the rule is the one for a workflow's stream: another tenant's row
+is refused, one that no longer exists is admitted.
+
+```ddd
+event Opened is tenantOwned { deal: Deal id  party: Party id }
+aggregate Deal persistedAs: eventLog is tenantOwned {
+  n: int
+  create open(party: Party id) { emit Opened { deal: id, party: party } }  // probed: party
+  apply(e: Opened) { n := 1 }
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const prior = deal._streamVersion === 0 ? [] : (await tx.select(…)…).map(rowToEvent);
+const named = (evs) => evs.flatMap((ev) => ev.type === "Opened" ? [ev.party] : []);
+await admitsParty(work, added(named(pending), named(prior)));
+```
+<!-- gate: `test/fixtures/corpus/stream-references.ddd` -->
+
+A reference persisted by a `shape: document` or `shape: embedded` aggregate, or on a
+frozen backend by an event-sourced one, has no probe: the model
 is refused with `loom.target-unsupported#reference-admission-unrealized`
 unless the field is `unchecked`.
 
@@ -1536,7 +1584,7 @@ two decisions, and the time between them is the operator's.
 | By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
-| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link, a share that points to it, the address of a file it uploaded) | Kept, and counted in the output |
 | An entry of another tenant's list (`peers: Doc id[]`) that names a row of the tenant | Deleted with that row, and counted under its table |
 | A row of another tenant, or of shared data, whose field refers to a row of the tenant (`doc: Doc id`) | Kept, and it stops the purge |
 
@@ -1663,9 +1711,10 @@ block follows the same rule. When that tenant is not `x`, the emit crosses tenan
 passes only while the two are partners: `x` holds a partner row naming the sending tenant,
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
-shared event) sends from no tenant, so nothing is checked, also as a service principal; no
-person goes along then, except into the tenant they worked in. A closed tenant takes no
-event, wherever it is sent from. A tenancy with no
+shared event) sends from no tenant, so no partner row is asked for, also as a service principal; no
+person goes along then, except into the tenant they worked in. A tenant that is
+closed, or has no registry row, takes no event from another tenant or from
+none, whoever sends it. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 

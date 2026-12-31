@@ -1,3 +1,4 @@
+d: concurrency on GET /api/companies/{id} :: no create operation for Company, so the gate cannot seed one
 d: concurrency on GET /api/deals/{id} :: no create operation for Party, so the gate cannot seed one
 d: concurrency on GET /api/parties/{id} :: no create operation for Party, so the gate cannot seed one
 d: concurrency on GET /api/slips/{id} :: no create operation for Party, so the gate cannot seed one
@@ -14,6 +15,8 @@ d: reference on POST /api/deals/{id}/invite :: no create operation for Party, so
 d: reference on POST /api/deals/{id}/move :: no create operation for Party, so the gate cannot seed one
 d: reference on POST /api/open-deal :: no create operation for Party, so the gate cannot seed one
 d: requires on POST /api/orgs :: no claim values satisfy false
+d: tenancy-floor on GET /api/companies :: no create operation for Company, so the gate cannot seed one
+d: tenancy-floor on GET /api/companies/{id} :: no create operation for Company, so the gate cannot seed one
 d: tenancy-floor on GET /api/deals :: no create operation for Party, so the gate cannot seed one
 d: tenancy-floor on GET /api/deals/{id} :: no create operation for Party, so the gate cannot seed one
 d: tenancy-floor on GET /api/orgs :: no claim values satisfy false

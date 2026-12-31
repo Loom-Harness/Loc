@@ -697,6 +697,19 @@ describe.skipIf(!ENABLED)(
       },
     );
 
+    compileCase("a server with a sign-in and nothing else type-checks", async () => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "loom-tsc-sign-in-only-"));
+      const fixture = "test/e2e/fixtures/ts-build/sign-in-only.ddd";
+      try {
+        await sh(`node ${cli} generate system ${fixture} -o ${outDir}`, { cwd: repoRoot });
+        const proj = path.join(outDir, "ticker");
+        await linkDependencies(proj);
+        await sh("npx tsc --noEmit", { cwd: proj, timeout: STEP_TIMEOUT });
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    });
+
     // `currentUser` is null for a visitor on a public page, in every shell, frame,
     // form and handler: the emitted types say so, so an untested read fails here.
     compileCase("system with public pages under auth: ui — web and api type-check", async () => {

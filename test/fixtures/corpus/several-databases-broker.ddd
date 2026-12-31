@@ -1,0 +1,80 @@
+// A deployable that keeps state in two databases and publishes to a broker:
+// each database has an outbox, and each outbox a relay.  Both events here are
+// raised in `Billing`, which keeps its state in the second database, so nothing
+// but the relay of that database delivers them: `BillOpened` to a listener in
+// `Sales` directly, `BillSettled` to its broker, and from there to the other
+// listener.
+system SeveralDatabasesBroker {
+  subdomain Shop {
+    context Sales has handlers {
+      aggregate Receipt is optimisticallyConcurrent, has crud { ref: string }
+      workflow Open {
+        bill: Billing.Bill id
+        create(e: Billing.BillOpened) by e.bill { send CreateReceipt { ref: e.ref + " opened" } }
+      }
+      workflow Settle {
+        bill: Billing.Bill id
+        create(e: Billing.BillSettled) by e.bill { send CreateReceipt { ref: e.ref + " settled" } }
+      }
+    }
+    context Billing has handlers {
+      aggregate Bill is optimisticallyConcurrent, has crud {
+        ref: string
+        operation open() { emit BillOpened { bill: id, ref: ref } }
+        operation settle() { emit BillSettled { bill: id, ref: ref } }
+      }
+      published event BillOpened { bill: Bill id, ref: string }
+      published event BillSettled { bill: Bill id, ref: string }
+      channel Openings { carries: BillOpened  delivery: queue  retention: work }
+      channel Settlements { carries: BillSettled  delivery: queue  retention: work }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  storage bus { type: rabbitmq }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  channelSource settlementsBus { for: Settlements, use: bus }
+  deployable shop {
+    platform: __PLATFORM__
+    contexts: [Sales, Billing]
+    resources: [salesState, billingState]
+    channels: [settlementsBus]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "an event raised in the second database reaches a listener of the first" against shop {
+    let b = ShopApi.createBill(ref: "b1")
+    ShopApi.openBill(id: b.id)
+    settle
+    let receipts = ShopApi.listReceipts()
+    expect(receipts.total).toBe(1)
+    let r = receipts.items.first()
+    expect(r.ref).toBe("b1 opened")
+    ShopApi.updateReceipt(id: r.id, ref: "seen")
+    expect(ShopApi.getReceiptById(id: r.id).ref).toBe("seen")
+    ShopApi.destroyReceipt(id: r.id)
+    ShopApi.destroyBill(id: b.id)
+  }
+
+  test e2e "an event raised in the second database reaches its broker" against shop {
+    let own = ShopApi.createReceipt(ref: "own")
+    let b = ShopApi.createBill(ref: "b2")
+    ShopApi.updateBill(id: b.id, ref: "b3")
+    ShopApi.settleBill(id: b.id)
+    settle
+    expect(ShopApi.getBillById(id: b.id).ref).toBe("b3")
+    expect(ShopApi.listBills().total).toBe(1)
+    expect(ShopApi.listReceipts().total).toBe(2)
+    ShopApi.destroyBill(id: b.id)
+  }
+}
+
+language Domain {
+  term Receipt { plural: Receipts }
+  term Open { plural: Opens }
+  term Settle { plural: Settles }
+  term Bill { plural: Bills }
+}

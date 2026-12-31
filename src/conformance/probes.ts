@@ -41,7 +41,13 @@ import {
 } from "../ir/plan/membership-role.js";
 import type { ProbeSubject } from "../ir/plan/probe-requirements.js";
 import { PROMISE_OF_RULE_KIND, type ProbeRuleKind, type PromiseId } from "../ir/plan/promises.js";
-import { foreignReferences, type ScopedReference } from "../ir/plan/ref-scope.js";
+import {
+  foreignReferences,
+  inValueObject,
+  referencePath,
+  rowFieldOf,
+  type ScopedReference,
+} from "../ir/plan/ref-scope.js";
 import type { RowScopeVia } from "../ir/plan/route-scope.js";
 import { handWrittenRowFilters } from "../ir/plan/row-scope.js";
 import { tenantSourceOf } from "../ir/plan/tenant-source.js";
@@ -902,7 +908,8 @@ class Generator {
     return (save?.references ?? []).filter(
       (r) =>
         !r.part &&
-        required.has(r.field) &&
+        required.has(rowFieldOf(r)) &&
+        !(inValueObject(r) && (r.collection || r.optional)) &&
         !(
           this.membership &&
           isRegistry(this.a.sys.tenancy, r.targetContext ?? create.owner.context, r.target)
@@ -915,12 +922,12 @@ class Generator {
   private readGatesOf(create: Entry, refs: readonly ScopedReference[]): ExprIR[] {
     const owner = refs.length > 0 ? this.aggregateOf(create) : undefined;
     if (!owner) return [];
-    const fields = new Set(refs.map((r) => r.field));
+    const fields = new Set(refs.map(referencePath));
     return foreignReferences(owner.agg, owner.ctx, this.a.contexts, {
       sys: this.a.sys,
       dep: this.a.deployable,
     }).flatMap((r) =>
-      !r.part && fields.has(r.field) && r.gate && r.reach !== "unchecked" ? [r.gate] : [],
+      !r.part && fields.has(referencePath(r)) && r.gate && r.reach !== "unchecked" ? [r.gate] : [],
     );
   }
 
@@ -1044,7 +1051,14 @@ class Generator {
 
   /** A value of the declared type where the schema alone does not say what is
    *  accepted, else one of the schema's. */
-  private sample(type: TypeIR | undefined, raw: Json, marker: string): unknown {
+  private sample(
+    type: TypeIR | undefined,
+    raw: Json,
+    marker: string,
+    /** The id to send at a path below the field (`terms.party`). */
+    idAt: (at: string) => string | undefined = () => undefined,
+    at = "",
+  ): unknown {
     const t = type && bare(type);
     if (t?.kind === "primitive" && t.name === "money") return isNumberSized(sizeOf(t)) ? 1 : "1.00";
     if (t?.kind === "primitive" && t.name === "guid") return SAMPLE_GUID;
@@ -1054,7 +1068,8 @@ class Generator {
       );
     }
     const vo = this.valueObject(type);
-    if (!vo) return sampleValue(this.a.openapi, raw, marker);
+    if (!vo)
+      return (t?.kind === "id" ? idAt(at) : undefined) ?? sampleValue(this.a.openapi, raw, marker);
     const schema = nonNull(this.a.openapi, raw);
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const out: Json = {};
@@ -1063,6 +1078,8 @@ class Generator {
         vo.fields.find((f) => f.name === k)?.type,
         props[k] ?? {},
         `${marker}-${k}`,
+        idAt,
+        `${at}.${k}`,
       );
       if (v === undefined) return undefined;
       out[k] = v;
@@ -1115,7 +1132,7 @@ class Generator {
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const required = new Set((schema?.required ?? []) as string[]);
     for (const [field, raw] of Object.entries(props)) {
-      const ref = save?.references.find((r) => r.field === field && !r.part);
+      const ref = save?.references.find((r) => referencePath(r) === field && !r.part);
       if (ref) {
         if (!required.has(field)) continue;
         const sub = this.seed(ref.target, principal, `${name}_${field}`, depth + 1);
@@ -1124,7 +1141,20 @@ class Generator {
         continue;
       }
       if (!required.has(field)) continue;
-      const value = this.sample(types.get(field), raw, `${name}-${field}`);
+      const ids = new Map<string, string>();
+      for (const r of nestedIn(save?.references ?? [], field)) {
+        const at = referencePath(r);
+        const sub = this.seed(r.target, principal, `${name}_${at.replace(/\./g, "_")}`, depth + 1);
+        steps.push(...sub.steps);
+        ids.set(at, `{{${sub.idVar}}}`);
+      }
+      const value = this.sample(
+        types.get(field),
+        raw,
+        `${name}-${field}`,
+        (at) => ids.get(at),
+        field,
+      );
       if (value === undefined) {
         throw new NotDerivable(`no sample value for ${aggregate}.${field}`);
       }
@@ -1544,13 +1574,18 @@ class Generator {
         if (ref.part || ref.scope !== "row-tenant" || !this.a.sys.tenancy) continue;
         // The request field that carries the reference: a body field of the
         // same name, else a parameter typed `<Target> id`.
-        const field = props[ref.field]
-          ? ref.field
-          : params.find((p) => p.target === ref.target)?.name;
+        // One inside a value object is sent in the value object's own field.
+        const nested = inValueObject(ref);
+        if (nested && (ref.collection || ref.optional)) continue;
+        const field = props[rowFieldOf(ref)]
+          ? rowFieldOf(ref)
+          : nested
+            ? undefined
+            : params.find((p) => p.target === ref.target)?.name;
         if (!field || !props[field]) continue;
         const rule: ProbeRule = {
           kind: "reference",
-          statement: `reference: ${save.aggregate}.${ref.field} admits only the caller's ${ref.target} rows (tenantOwned)`,
+          statement: `reference: ${save.aggregate}.${referencePath(ref)} admits only the caller's ${ref.target} rows (tenantOwned)`,
         };
         const wants = this.grantAll(
           entry,
@@ -1566,19 +1601,34 @@ class Generator {
           steps.push(...mine.steps);
           path = path.replace("{id}", `{{${mine.idVar}}}`);
         }
-        const body = {
-          ...(this.requestBody(entry, "attack") as Json | undefined),
-          [field]: `{{${foreign.idVar}}}`,
+        const body: Json = { ...(this.requestBody(entry, "attack") as Json | undefined) };
+        const send = (r: ScopedReference, id: string): void => {
+          if (!inValueObject(r)) {
+            body[r === ref ? field : rowFieldOf(r)] = id;
+            return;
+          }
+          const holder = r.path
+            .slice(0, -1)
+            .reduce<Json | undefined>((o, s) => o?.[s.name] as Json | undefined, body);
+          if (holder) holder[r.path.at(-1)!.name] = id;
         };
+        send(ref, `{{${foreign.idVar}}}`);
         // The body's own other references must resolve for the caller.
         for (const other of save.references) {
-          if (other === ref || other.part || !props[other.field] || other.field === field) continue;
-          const req = ((schema?.required ?? []) as string[]).includes(other.field);
-          if (!req) delete body[other.field];
+          const at = rowFieldOf(other);
+          if (other === ref || other.part || !props[at]) continue;
+          if (at === field && !(nested && inValueObject(other))) continue;
+          if (inValueObject(other) && (other.collection || other.optional)) continue;
+          const req = ((schema?.required ?? []) as string[]).includes(at);
+          if (!req && at !== field) delete body[at];
           else {
-            const s = this.seed(other.target, "B", `own_${other.field}`);
+            const s = this.seed(
+              other.target,
+              "B",
+              `own_${referencePath(other).replace(/\./g, "_")}`,
+            );
             steps.push(...s.steps);
-            body[other.field] = `{{${s.idVar}}}`;
+            send(other, `{{${s.idVar}}}`);
           }
         }
         steps.push({
@@ -2189,9 +2239,7 @@ class Generator {
     const props = (schema?.properties ?? {}) as Record<string, Json>;
     const wants = this.grantAll(entry, this.createEntry(owner.agg.name));
     const s = this.seed(owner.agg.name, this.seeder(owner.agg.name), "row");
-    const refs = new Set(
-      this.rulesOf(entry).saves.flatMap((x) => x.references.map((r) => r.field)),
-    );
+    const refs = new Set(this.rulesOf(entry).saves.flatMap((x) => x.references.map(rowFieldOf)));
     const masked = new Set(this.maskedFields(owner.agg.name).map((f) => f.name));
     const types = this.fieldTypes(entry);
     const plain = (k: string) =>
@@ -2325,7 +2373,9 @@ class Generator {
         body[field] = ABSENT;
         continue;
       }
-      const v = this.sample(types.get(field), raw, `${name}-${field}`);
+      const v = this.sample(types.get(field), raw, `${name}-${field}`, (at) =>
+        at === "" ? undefined : ABSENT,
+      );
       if (v === undefined && resolveSchema(this.a.openapi, raw)?.format === "uuid") {
         body[field] = ABSENT;
         continue;
@@ -2985,6 +3035,13 @@ const up = (m: string) => m.toUpperCase();
 function routePattern(route: string): RegExp {
   const escaped = route.replace(/[.*+?^$()|[\]\\]/g, "\\$&");
   return new RegExp(`^${escaped.replace(/\{[^}]+\}/g, "[^/]+")}$`);
+}
+
+/** The references inside the value object `field` holds that a request must name. */
+function nestedIn(refs: readonly ScopedReference[], field: string): ScopedReference[] {
+  return refs.filter(
+    (r) => inValueObject(r) && !r.part && rowFieldOf(r) === field && !r.collection && !r.optional,
+  );
 }
 
 function bare(t: TypeIR): TypeIR {
