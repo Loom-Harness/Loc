@@ -774,7 +774,7 @@ export const hasStored = (work: Handed<unknown>): boolean => Work.hasStored(own(
  *  transaction nothing is kept.
  *
  *  It says nothing of who may see the row, so it answers a read only behind one that asked
- *  the database (`platform/kept-rows.ts`). */
+ *  the database. */
 export const keep = (work: Handed<unknown>, table: string, id: string, row: unknown): void =>
   Work.keep(own(work), table, id, row);
 
