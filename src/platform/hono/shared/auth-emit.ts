@@ -699,7 +699,7 @@ function linkTenant(c: Context): string | undefined {
         `const homeTenant: string | null = ${homeTenantExpr};`,
         `  const requestedTenantContext = ${requestedExpr};`,
         `  const homeUser: User = { ${claimsSpread}, operatingTenant: ${asOperating("homeTenant")} };`,
-        "  const frame = requestContext();",
+        `  const frame = ${T.requestContext}();`,
         "  if (frame) frame.currentUser = homeUser;",
         `  const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext${host ? ", homeUser" : ""}${admitsMember ? `, String(claims.${idField ?? "id"})` : ""});`,
         ...(optional
@@ -979,7 +979,7 @@ export function membershipRoleMiddleware(roles: MembershipRoles) {${admitsMember
       if (!exempt${recordsAccess && admitsMember ? ' && c.get("accessEntry") !== true' : ""}) return membershipForbidden(c);
     }
     const member = ${grants?.source === "membership" ? "withRole(user, role)" : "{ ...user, role } as User"};
-    const frame = requestContext();
+    const frame = ${T.requestContext}();
     if (frame) frame.currentUser = member;
     c.set("currentUser", member);
     await next();
@@ -1017,7 +1017,7 @@ function answersWithoutSignIn(c: Context): boolean {
  *  the request would work (no membership, a closed tenant, a tenant they may not
  *  enter) gets on such a route what they would get without the token. */
 async function asVisitor(c: Context, next: () => Promise<void>): Promise<void> {
-  const frame = requestContext();
+  const frame = ${T.requestContext}();
   if (frame) {
     frame.currentUser = null;
     frame.actorId = null;
@@ -1032,18 +1032,15 @@ function markAnswerByCaller(c: Context): void {
   if (!(c.res.headers.get("vary") ?? "").includes("Authorization")) {
     c.res.headers.append("vary", "Authorization, Cookie");
   }
-  if (requestContext()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
+  if (${T.requestContext}()?.currentUser != null) c.res.headers.set("cache-control", "private, no-store");
 }
 `;
   return `// Auto-generated.
-import { randomUUID } from "node:crypto";
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { matchedRoutes } from "hono/route";
-import { ${tenantContext ? "requestContext, requestContextStore, requestLog" : "requestContext, requestContextStore"} } from "${obsModule("als")}";
-import { baseLogger } from "${obsModule("log")}";
+${tsImportSlot(obsModule("als"))}
 import { answerProblem } from "${NODE_MODULES.wire}";
-import { principalCopy } from "${authModule("principal-copy")}";
 import type { User, UserClaims } from "${authModule("user-types")}";
 import { ${optional ? "presentsCredential, " : ""}verifyUserOrThrow } from "${authModule("verifier")}";
 
@@ -1126,7 +1123,7 @@ ${
     return unauthorized(c);
   }${sessionUserCheck}
   ${granted(buildUser)}
-  const ctx = requestContext();
+  const ctx = ${T.requestContext}();
   if (ctx) ctx.currentUser = user;${stampActorId}
   c.set("currentUser", user);
   await next();${optional ? "\n  if (open) markAnswerByCaller(c);" : ""}
