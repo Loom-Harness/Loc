@@ -402,7 +402,10 @@ function emitRouteWrite(w: RouteWrite, scope: RoutesModuleScope, names: SchemaNa
   return draftWriteHook(
     routeWriteHookName(w.operationId),
     "_to",
-    inputs.length > 0 ? `input: { ${inputs.join("; ")} }` : "_input: void",
+    // A form sends the empty record its schema parses; an action sends nothing.
+    inputs.length > 0
+      ? `input: { ${inputs.join("; ")} }`
+      : `_input: void${sent.form ? " | Record<string, never>" : ""}`,
     body,
     w.guard ? `(_to, input) => [${JSON.stringify(w.guard.tag)}, ${at(w.guard.id)}]` : undefined,
   );

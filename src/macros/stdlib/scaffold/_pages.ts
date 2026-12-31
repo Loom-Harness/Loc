@@ -157,6 +157,18 @@ function pageKeyType(type: TypeRef, ctx: BoundedContext, facts: MacroFacts | und
     : cloneTypeRef(type);
 }
 
+/** Whether the author wrote the New page of `agg`: a page at its address. */
+function writesNewPage(ui: Ui, agg: Aggregate): boolean {
+  const route = `/${routeSegmentFor(agg.name)}/new`;
+  const at = (members: readonly (Ui["members"][number] | Area["members"][number])[]): boolean =>
+    members.some((m) =>
+      isArea(m)
+        ? at(m.members)
+        : isPage(m) && !originOf(m) && m.props.some((p) => isRouteProp(p) && p.value === route),
+    );
+  return at(ui.members);
+}
+
 export function pagesForAggregate(
   agg: Aggregate,
   ui: Ui,
@@ -171,7 +183,8 @@ export function pagesForAggregate(
   // The New page sends whatever stands at the create's route.
   const creates =
     commands.create !== undefined || (!commands.taken.create && ![...replaced].some(isCreate));
-  if (commands.noCreate) {
+  const written = !creates && writesNewPage(ui, agg);
+  if (commands.noCreate && !written) {
     warn?.(
       "loom.pages-no-new-page",
       diagMessage("loom.pages-no-new-page", {
@@ -209,7 +222,7 @@ export function pagesForAggregate(
       body: scaffoldList(aggName, list.columns, links, {
         api,
         paged: aggregateHasPagedFindAll(agg),
-        creates,
+        creates: creates || written,
         label: list.label,
       }),
       // The interactive-table sort/page state (M-T1.1):
