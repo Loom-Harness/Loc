@@ -32,7 +32,6 @@ import { FILTER_ORIGIN_TAG } from "../util/capability-tag.js";
 import { isNeverSent } from "../util/field-access.js";
 import { UNIGNORABLE_STAMP_CAPABILITY } from "../util/unignorable-stamp.js";
 import { builtinDecl } from "./builtin-libraries.js";
-import { contextsAmong } from "./composed-roots.js";
 import {
   type Aggregate,
   type CallArg,
@@ -231,7 +230,8 @@ function aggregateNamed(node: AstNode, name: string): Aggregate | undefined {
   if (ctx) return undefined;
   const model = AstUtils.getContainerOfType(node, isModel);
   if (!model) return undefined;
-  for (const c of contextsAmong(model.members)) {
+  for (const c of AstUtils.streamAllContents(model)) {
+    if (!isBoundedContext(c)) continue;
     const agg = c.members.find((m) => isAggregate(m) && m.name === name);
     if (agg && isAggregate(agg)) return agg;
   }
