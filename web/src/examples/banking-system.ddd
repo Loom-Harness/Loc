@@ -61,15 +61,20 @@ system BankingSystem {
         derived display: string = name
       }
 
-      aggregate Account is optimisticallyConcurrent, has crud {
+      // An account has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Account is optimisticallyConcurrent {
         // What a person picks the account by in the Transfer Funds form.
         name: string check nameIsRequired: name.trim().length > 0
         holder: Customer id
-        status: AccountStatus
+        protected status: AccountStatus = Open
         balance: Money
         openedAt: datetime
-        closedAt: datetime?
+        protected closedAt: datetime?
         contains transactions: AccountTransaction[]
+
+        // `balance` is the opening balance; after that only the operations move it.
+        create(name: string, holder: Customer id, balance: Money, openedAt: datetime) { }
 
         function isMutable(): bool = status == Open
 
@@ -114,6 +119,12 @@ system BankingSystem {
           emit AccountFrozen { account: id, reason: reason, at: now() }
         }
 
+        operation close() when status == Open {
+          precondition onlyAnEmptyAccountCanBeClosed: balance.amount == 0
+          status := Closed
+          closedAt := now()
+        }
+
         entity AccountTransaction {
           amount: Money
           kind: string
@@ -130,7 +141,6 @@ system BankingSystem {
           let acct = Account.create(
             name: "Savings",
             holder: "00000000-0000-0000-0000-000000000001",
-            status: Open,
             balance: { amount: 100.0, currency: USD },
             openedAt: "2024-01-01T00:00:00Z"
           )
@@ -141,7 +151,6 @@ system BankingSystem {
           let acct = Account.create(
             name: "Savings",
             holder: "00000000-0000-0000-0000-000000000001",
-            status: Open,
             balance: { amount: 100.0, currency: USD },
             openedAt: "2024-01-01T00:00:00Z"
           )

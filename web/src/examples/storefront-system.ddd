@@ -81,15 +81,20 @@ system StorefrontSystem {
 
       // Banking-style aggregate: a balance with a non-negative
       // invariant and deposit/withdraw-shaped operations.
-      aggregate Wallet is optimisticallyConcurrent, has crud {
+      // Only the operations move the balance and the status, so a wallet writes its
+      // own create instead of `has crud`.
+      aggregate Wallet is optimisticallyConcurrent {
         // What a person picks the wallet by in the Checkout form.
         name: string check nameIsRequired: name.trim().length > 0
         ownerId: Customer id
-        status: WalletStatus
-        balance: Money
+        protected status: WalletStatus = Open
+        protected balance: Money = Money { amount: 0, currency: USD }
         openedAt: datetime
-        closedAt: datetime?
+        protected closedAt: datetime?
         derived display: string = name
+
+        create(name: string, ownerId: Customer id, openedAt: datetime) { }
+        destroy { }
 
         function isMutable(): bool = status == Open
 
@@ -118,14 +123,25 @@ system StorefrontSystem {
           precondition freezeReasonIsRequired: reason.trim().length > 0
           status := Frozen
         }
+
+        operation close() when status == Open {
+          precondition onlyAnEmptyWalletCanBeClosed: balance.amount == 0
+          status := Closed
+          closedAt := now()
+        }
       }
 
       // Sales-style aggregate tree: an Order contains OrderLine parts.
-      aggregate Order is optimisticallyConcurrent, has crud {
+      // An order has a lifecycle, so it writes its own create and operations
+      // instead of `has crud`.
+      aggregate Order is optimisticallyConcurrent {
         customerId: Customer id
-        status: OrderStatus
+        protected status: OrderStatus = Draft
         placedAt: datetime
         contains lines: OrderLine[]
+
+        create(customerId: Customer id, placedAt: datetime) { }
+        destroy { }
 
         derived lineCount: int = lines.count
 
@@ -133,7 +149,8 @@ system StorefrontSystem {
 
         function isMutable(): bool = status == Draft
 
-        operation addLine(productId: Product id, unitPrice: Money, qty: int) {
+        // Only the workflows below call this: a customer must not choose the price.
+        internal operation addLine(productId: Product id, unitPrice: Money, qty: int) {
           precondition onlyDraftOrdersCanTakeNewLines: isMutable()
           precondition quantityMustBePositive: qty > 0
           lines += OrderLine {
@@ -150,6 +167,10 @@ system StorefrontSystem {
           emit OrderConfirmed { order: id, at: now() }
         }
 
+        operation ship() when status == Confirmed { status := Shipped }
+
+        operation cancel() when status == Draft or status == Confirmed { status := Cancelled }
+
         entity OrderLine {
           productId: Product id
           unitPrice: Money
@@ -160,7 +181,6 @@ system StorefrontSystem {
         test "adding a line then confirming yields a confirmed order" verifies TC-001 {
           let order = Order.create(
             customerId: "00000000-0000-0000-0000-000000000001",
-            status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
           order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
@@ -172,7 +192,6 @@ system StorefrontSystem {
         test "lines cannot be added once the order is confirmed" verifies TC-001 {
           let order = Order.create(
             customerId: "00000000-0000-0000-0000-000000000001",
-            status: Draft,
             placedAt: "2024-01-01T00:00:00Z"
           )
           order.addLine("00000000-0000-0000-0000-000000000002", Money { amount: 5.00, currency: USD }, 2)
@@ -195,18 +214,27 @@ system StorefrontSystem {
         return r
       }
 
+      // Reads the price from the product and stores a copy on the line.
+      workflow addProduct {
+        create(orderId: Order id, productId: Product id, qty: int) {
+          let product = Product.get(productId)
+          send AddLine { id: orderId, productId: productId, unitPrice: product.price, qty: qty }
+        }
+      }
+
       // The saga: create + confirm the order AND debit the wallet in
       // one transaction.  If the wallet lacks the funds, `debit`'s
       // precondition throws and the order creation rolls back too.
       // Invoke via POST /workflows/checkout with body
-      //   { customerId, walletId, productId, unitPrice: { amount, currency }, qty }
+      //   { customerId, walletId, productId, qty }
       workflow checkout transactional: default {
-        create(customerId: Customer id, walletId: Wallet id, productId: Product id, unitPrice: Money, qty: int) {
+        create(customerId: Customer id, walletId: Wallet id, productId: Product id, qty: int) {
           precondition quantityMustBePositive: qty > 0
-          let order: Order id = send CreateOrder { customerId: customerId, status: Draft, placedAt: now() }
-          send AddLine { id: order, productId: productId, unitPrice: unitPrice, qty: qty }
+          let product = Product.get(productId)
+          let order: Order id = send CreateOrder { customerId: customerId, placedAt: now() }
+          send AddLine { id: order, productId: productId, unitPrice: product.price, qty: qty }
           send ConfirmOrder { id: order }
-          send DebitWallet { id: walletId, amount: Money { amount: unitPrice.amount * qty, currency: unitPrice.currency } }
+          send DebitWallet { id: walletId, amount: Money { amount: product.price.amount * qty, currency: product.price.currency } }
         }
       }
     }
@@ -285,21 +313,16 @@ system StorefrontSystem {
     let cust = StorefrontApi.createCustomer(name: "Buyer", email: "buyer@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-2", price: { amount: money("5.00"), currency: USD })
     let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
-      status: Open,
-      balance: { amount: money("0.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
     StorefrontApi.topUp(id: wallet.id, amount: { amount: money("50.0"), currency: USD })
     let read = StorefrontApi.getWalletById(id: wallet.id)
     expect(read.balance.amount).toBe("50.0000")
   }
 
-  // The CRUDISH WRITE PATH of this example, which had no runtime caller on any
-  // of its four aggregates — `POST /api/<aggs>/{id}/update` (204, empty body)
-  // was emitted, mounted and spec-gated everywhere and driven nowhere.  Each
-  // update below is followed by the by-id read that proves it landed, and the
-  // wallet/order halves also drive the declared finds and lifecycle operations
-  // the same scenario passes through.
-  test e2e "the crud update path writes every aggregate of this system" against api {
+  // The write paths of all four aggregates: customers and products by their
+  // `update`, wallets and orders by their operations.  Each write is followed by
+  // the by-id read that proves it landed.
+  test e2e "every aggregate of this system is written and read back" against api {
     let cust = StorefrontApi.createCustomer(name: "Updatable", email: "up@acme.test")
     StorefrontApi.updateCustomer(id: cust.id, name: "Updated", email: "up2@acme.test")
     let readCust = StorefrontApi.getCustomerById(id: cust.id)
@@ -312,20 +335,14 @@ system StorefrontSystem {
     expect(readProd.sku).toBe("UPD-2")
     expect(readProd.price.amount).toBe("7.5000")
 
-    // Wallet: the update input spans an id reference, an enum, a value object,
-    // a timestamp AND an unset optional (`closedAt`) in one body.
+    // A wallet moves by its operations.
     let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
-      status: Open,
-      balance: { amount: money("10.0"), currency: USD },
-      openedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.updateWallet(id: wallet.id, name: "Everyday", ownerId: cust.id,
-      status: Open,
-      balance: { amount: money("25.0"), currency: USD },
       openedAt: "2024-03-03T09:00:00Z")
+    StorefrontApi.topUp(id: wallet.id, amount: { amount: money("25.0"), currency: USD })
     let readWallet = StorefrontApi.getWalletById(id: wallet.id)
     expect(readWallet.balance.amount).toBe("25.0000")
     expect(readWallet.status).toBe(Open)
-    // The two criterion reads over the columns the update just wrote — one
+    // The two criterion reads over the wallet — one
     // owner-scoped, one additionally status-scoped, so the pair discriminates.
     let owned = StorefrontApi.listWalletsByOwner(owner: cust.id)
     expect(owned.length).toBe(1)
@@ -344,16 +361,18 @@ system StorefrontSystem {
     let noneOpen = StorefrontApi.listWalletsOpenByOwner(owner: cust.id)
     expect(noneOpen.length).toBe(0)
 
-    // Order: created, lined and confirmed through the api (the checkout
-    // workflow is the only thing that had ever built one), then rewritten
-    // through the crud update while its containment stays untouched.
-    let ord = StorefrontApi.createOrder(customerId: cust.id, status: Draft, placedAt: "2024-01-01T00:00:00Z")
-    StorefrontApi.addLine(id: ord.id, productId: prod.id, unitPrice: { amount: money("7.50"), currency: USD }, qty: 2)
+    // Order: created, lined, confirmed and shipped through the api.  The line
+    // keeps a copy of the product's price.
+    let ord = StorefrontApi.createOrder(customerId: cust.id, placedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.startAddProduct(orderId: ord.id, productId: prod.id, qty: 2)
     StorefrontApi.confirmOrder(id: ord.id)
     let readOrd = StorefrontApi.getOrderById(id: ord.id)
     expect(readOrd.status).toBe(Confirmed)
     expect(readOrd.lines.length).toBe(1)
-    StorefrontApi.updateOrder(id: ord.id, customerId: cust.id, status: Shipped, placedAt: "2024-04-04T08:00:00Z")
+    expect(readOrd.lines.first().unitPrice.amount).toBe("7.5000")
+    expect(StorefrontApi.canShipOrder(id: ord.id).allowed).toBe(true)
+    StorefrontApi.shipOrder(id: ord.id)
+    expect(StorefrontApi.canCancelOrder(id: ord.id).allowed).toBe(false)
     let shipped = StorefrontApi.getOrderById(id: ord.id)
     expect(shipped.status).toBe(Shipped)
     expect(shipped.lines.length).toBe(1)
@@ -401,16 +420,25 @@ system StorefrontSystem {
     let cust = StorefrontApi.createCustomer(name: "Three Units", email: "three@acme.test")
     let prod = StorefrontApi.createProduct(sku: "WIDGET-3", price: { amount: money("5.00"), currency: USD })
     let wallet = StorefrontApi.createWallet(name: "Everyday", ownerId: cust.id,
-      status: Open,
-      balance: { amount: money("50.0"), currency: USD },
       openedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.topUp(id: wallet.id, amount: { amount: money("50.0"), currency: USD })
     StorefrontApi.startCheckout(customerId: cust.id,
       walletId: wallet.id,
       productId: prod.id,
-      unitPrice: { amount: money("5.00"), currency: USD },
       qty: 3)
     let charged = StorefrontApi.getWalletById(id: wallet.id)
     expect(charged.balance.amount).toBe("35.0000")
+
+    // Only an empty wallet can be closed.
+    expect(StorefrontApi.closeWallet(id: wallet.id)).toThrow()
+    StorefrontApi.debitWallet(id: wallet.id, amount: { amount: money("35.0"), currency: USD })
+    StorefrontApi.closeWallet(id: wallet.id)
+    expect(StorefrontApi.getWalletById(id: wallet.id).status).toBe(Closed)
+    expect(StorefrontApi.canCloseWallet(id: wallet.id).allowed).toBe(false)
+
+    let draft = StorefrontApi.createOrder(customerId: cust.id, placedAt: "2024-01-01T00:00:00Z")
+    StorefrontApi.cancelOrder(id: draft.id)
+    expect(StorefrontApi.getOrderById(id: draft.id).status).toBe(Cancelled)
   }
 }
 
@@ -446,5 +474,6 @@ language Domain {
   term Wallet { plural: Wallets }
   term Order { plural: Orders }
   term OrderLine { plural: OrderLines }
+  term addProduct { plural: addProducts }
   term checkout { plural: checkouts }
 }

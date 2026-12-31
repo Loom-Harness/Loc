@@ -15,7 +15,7 @@ system S {
     page X(id: Order id) { route: "/x/:id"
       
       
-      body: Stack { Modal { trigger: Button { "o" }, OperationForm { SalesApi.activateOrder } }, Text { "extra" } } }
+      body: Stack { Modal { trigger: Button { "o" }, OperationForm { SalesApi.activateOrder(id: id) } }, Text { "extra" } } }
   }
   deployable api { platform: node, contexts: [Orders], resources: [st], serves: SalesApi, port: 3000 }
   deployable web { platform: web, design: shadcn, targets: api, port: 3001, ui: WebApp { SalesApi: api } }

@@ -58,11 +58,13 @@ import {
 import { joinColumnName, joinTableConstName } from "./emit.js";
 import { OWN_CALLER, openOnWork, WORK_USER } from "./open-repository.js";
 import { drizzlePartRows, mikroPartRows, type PartPlace, placesBelow } from "./part-rows.js";
+import { mikroCount, probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
 import { associationsOf } from "./repository-associations-builder.js";
 import {
-  drizzleScopeCall,
-  drizzleScopeFn,
+  anyScope,
+  drizzleKindPredicate,
+  drizzleRowsScope,
   readScopeUsesPrincipal,
   repoTableName,
 } from "./repository-find-predicate.js";
@@ -144,7 +146,11 @@ export function refAdmissionLines(
       out.push(...repositoryProbe(target, values, valuesExpr(r), stored, nobody, "      "));
       return;
     }
-    const table = `${T.schema}.${repoTableName(target, ctx)}`;
+    const rows = probedRows(target, ctx);
+    const table = `${T.schema}.${repoTableName(rows[0]!, ctx)}`;
+    const scope = kindOnly
+      ? anyScope(rows.map((row) => drizzleKindPredicate(row, ctx)))
+      : drizzleRowsScope(rows, ctx, OWN_CALLER);
     out.push(
       `      const ${values} = ${valuesExpr(r)};`,
       `      if (${values}.length > 0) {`,
@@ -152,7 +158,7 @@ export function refAdmissionLines(
       `        const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `        if (${fresh}.length > 0) {`,
       ...(kindOnly ? [] : nobodyLines(target, ctx, undefined, OWN_CALLER, "          ")),
-      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${kindOnly ? `${drizzleScopeFn(target)}({ write: true })` : drizzleScopeCall(target, ctx, OWN_CALLER)}));`,
+      `          const found = await tx.select({ id: ${table}.id }).from(${table}).where(${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope}));`,
       `          if (new ${jsGlobal("Set")}(found.map((row) => row.id as string)).size !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `        }`,
       `      }`,
@@ -173,10 +179,11 @@ export function refAdmissionLines(
       out.push(...repositoryProbe(target, values, valuesExpr(ref), stored, gate, "      "));
       return;
     }
-    const table = `${T.schema}.${repoTableName(target, producer)}`;
+    const rows = probedRows(target, producer);
+    const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
     const scope = hasTenantRegistry(target)
       ? undefined
-      : drizzleScopeCall(target, producer, OWN_CALLER);
+      : drizzleRowsScope(rows, producer, OWN_CALLER);
     const where = scope
       ? `${T.and}(${T.inArray}(${table}.id, ${fresh}), ${scope})`
       : `${T.inArray}(${table}.id, ${fresh})`;
@@ -386,12 +393,14 @@ function repositoryProbe(
  *  answered as a missing one. */
 export function nobodyLines(
   target: EnrichedAggregateIR,
-  producer: BoundedContextIR,
+  producer: EnrichedBoundedContextIR,
   gate: ExprIR | undefined,
   caller: string,
   pad: string,
 ): string[] {
-  const asks = (gate && exprUsesCurrentUser(gate)) || readScopeUsesPrincipal(target, producer);
+  const asks =
+    (gate && exprUsesCurrentUser(gate)) ||
+    probedRows(target, producer).some((r) => readScopeUsesPrincipal(r, producer));
   return asks
     ? [`${pad}if (${T.stampedBy}(${caller}).currentUser === null) throw ${REFUSE}();`]
     : [];
@@ -463,7 +472,7 @@ export function mikroRefAdmissionLines(
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...(kindOnly ? [] : nobodyLines(own, ctx, undefined, OWN_CALLER, "        ")),
-      `        const found = await em.count(${rowRef(rowClassOf(r.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${kindOnly ? ", { filters: false }" : ""});`,
+      `        const found = ${mikroCount("em", probedRows(own, ctx), `[...new ${jsGlobal("Set")}(${fresh})]`, kindOnly)};`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,
@@ -487,7 +496,7 @@ export function mikroRefAdmissionLines(
       `      const ${fresh} = ${values}.filter((v) => !${held}.has(v));`,
       `      if (${fresh}.length > 0) {`,
       ...foreignGateLines(probe, "        "),
-      `        const found = await em.count(${rowRef(rowClassOf(ref.target))}, { id: { $in: [...new ${jsGlobal("Set")}(${fresh})] } }${hasTenantRegistry(target) ? ", { filters: false }" : ""});`,
+      `        const found = ${mikroCount("em", probedRows(target, probe.producer), `[...new ${jsGlobal("Set")}(${fresh})]`, hasTenantRegistry(target))};`,
       `        if (found !== new ${jsGlobal("Set")}(${fresh}).size) throw ${REFUSE}();`,
       `      }`,
       `    }`,

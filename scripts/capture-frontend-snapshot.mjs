@@ -233,7 +233,8 @@ if (process.argv[2] === "--diff") {
   }
   diff(process.argv[3], process.argv[4]);
 } else {
-  if (!process.argv[2]) {
+  // A flag is no output path: `--help` would be written as a file of that name.
+  if (!process.argv[2] || process.argv[2].startsWith("-")) {
     console.error("usage: capture-frontend-snapshot.mjs <out.json>");
     process.exit(2);
   }

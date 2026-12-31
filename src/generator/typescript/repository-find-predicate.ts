@@ -838,7 +838,7 @@ export function drizzleScopeFnName(agg: { name: string }): string {
 }
 
 /** A reference to it. */
-export const drizzleScopeFn = (agg: { name: string }): string =>
+const drizzleScopeFn = (agg: { name: string }): string =>
   ref(tsNamed(READ_SCOPES_MODULE, drizzleScopeFnName(agg)));
 
 /** The user a scope helper's body compares with (`read-scopes-builder.ts`). */
@@ -882,6 +882,21 @@ function scopeCall(
     ...(asksCaller(conjuncts) ? [`by: ${by}`] : []),
   ];
   return args.length > 0 ? `${fn}({ ${args.join(", ")} })` : `${fn}()`;
+}
+
+/** The scope of one row of `rows`, the concrete aggregates a reference names
+ *  (`referencedRows`), which share a table: each one's own, by its `kind`. */
+export function drizzleRowsScope(
+  rows: readonly EnrichedAggregateIR[],
+  ctx: EnrichedBoundedContextIR,
+  by: string,
+): string | null {
+  return anyScope(rows.map((r) => drizzleScopeCall(r, ctx, by)));
+}
+
+/** The predicate of the rows one of `scopes` lets through. */
+export function anyScope(scopes: readonly (string | null)[]): string | null {
+  return scopes.length > 1 ? `${T.or}(${scopes.join(", ")})` : (scopes[0] ?? null);
 }
 
 /** True when `agg` has a scope helper: some restriction applies to a plain read of it. */

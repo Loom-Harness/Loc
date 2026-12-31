@@ -928,6 +928,57 @@ language Domain { term Party { plural: Parties } term Customer { plural: Custome
     expect(codes(errors)).not.toContain("loom.polymorphic-id-ref-unsupported");
   });
 
+  // A base in the middle is stored as its root is, and its concretes may be at any
+  // depth, in the reference's own context or in another one.
+  const threeLevels = (layouts: string, leaf: string, ref: string) => `
+context T {
+  abstract aggregate Party { name: string }
+  aggregate Person extends Party { nick: string }
+  abstract aggregate Company extends Party { size: int }
+  ${leaf}
+  aggregate Deal { co: ${ref} id }
+}
+context Far { aggregate Ticket { co: T.${ref} id } }
+system Storage {
+  storage pg { type: postgres }
+  resource tState { for: T, kind: state, use: pg${layouts} }
+  resource farState { for: Far, kind: state, use: pg }
+}
+language Domain { term Party { plural: Parties } term Person { plural: Persons } term Company { plural: Companies } term Firm { plural: Firms } term Deal { plural: Deals } term Ticket { plural: Tickets } }`;
+  const FIRM = "aggregate Firm extends Company { vat: string }";
+  it.each([
+    [
+      "a middle base whose root is ownTable",
+      threeLevels(", inheritanceUsing: { Party: ownTable }", FIRM, "Company"),
+      "loom.polymorphic-id-ref-unsupported",
+    ],
+    [
+      "a root whose concrete two levels down is an event stream",
+      threeLevels(
+        "",
+        "event Named { firm: Firm id  vat: string }\n  aggregate Firm extends Company persistedAs: eventLog { vat: string  apply(e: Named) { vat := e.vat } }",
+        "Party",
+      ),
+      "loom.polymorphic-id-ref-mixed-strategy",
+    ],
+    [
+      "a middle base with no concrete below it",
+      threeLevels("", "", "Company").replace(" term Firm { plural: Firms }", ""),
+      "loom.polymorphic-id-ref-no-subtype",
+    ],
+  ])("rejects a base reference to %s", async (_what, source, code) => {
+    const { errors } = await parse(source);
+    expect(codes(errors).filter((c) => c?.startsWith("loom.polymorphic-id-ref"))).toEqual([
+      code,
+      code,
+    ]);
+  });
+
+  it("allows a reference to a middle base that shares its root's table", async () => {
+    const { errors } = await parse(threeLevels("", FIRM, "Company"));
+    expect(codes(errors)).toEqual([]);
+  });
+
   it("emits a contained part on a TPH concrete as a table FK'd to the SHARED base (Pattern 4)", async () => {
     const SRC = `
 system Sys {

@@ -11,6 +11,8 @@
 import { PGlite } from "@electric-sql/pglite";
 
 const OUT = (p) => import(new URL(`../../out/${p}`, import.meta.url).href);
+/** The rename under test; the compiler's own list is what its versions renamed. */
+const RENAMES = [{ from: "ownTenant", to: "homeTenant" }];
 const json = (v) => JSON.stringify(v);
 
 /** The audit store and an outbox as a recorded chain holds them. */
@@ -49,7 +51,7 @@ async function recorded() {
 export async function runCallerCopyRenameChecks() {
   const { callerCopyRenames } = await OUT("system/caller-copy-renames.js");
   const head = await recorded();
-  const { steps } = callerCopyRenames(head, head);
+  const { steps } = callerCopyRenames(head, head, RENAMES);
   const pg = new PGlite();
   const checks = [];
   const check = (name, got, want) =>
@@ -59,8 +61,8 @@ export async function runCallerCopyRenameChecks() {
       const columns = t.columns.map((c) => `"${c.name}" ${c.type.kind === "json" ? "jsonb" : "text"}`);
       await pg.exec(`create schema "${t.schema}"; create table "${t.schema}"."${t.name}" (${columns.join(", ")})`);
     }
-    const person = { id: "ann", homeOrg: "A1", permissions: ["x"] };
-    const system = { id: "sys", homeOrg: null };
+    const person = { id: "ann", ownTenant: "A1", permissions: ["x"] };
+    const system = { id: "sys", ownTenant: null };
     const audit = (id, actor) =>
       pg.query(`insert into desk.audit_entries (id, actor) values ($1, $2)`, [id, actor && json(actor)]);
     await audit("1-person", person);
@@ -69,7 +71,7 @@ export async function runCallerCopyRenameChecks() {
     await audit("4-none", null);
     const origin = { tenant: "A1", causedBy: null, actor: system, cause: person };
     await pg.query(`insert into d.__outbox (id, payload, origin) values ($1, $2, $3)`, [
-      "1", json({ type: "Filed", note: "homeOrg", __origin: origin }), json(origin),
+      "1", json({ type: "Filed", note: "ownTenant", __origin: origin }), json(origin),
     ]);
     await pg.query(`insert into d.__outbox (id, payload) values ('2', $1)`, [
       json({ type: "Ticked", __origin: null }),
@@ -89,7 +91,7 @@ export async function runCallerCopyRenameChecks() {
     ]);
     const originNow = { actor: systemNow, cause: personNow, causedBy: null, tenant: "A1" };
     check("a waiting or parked delivery names both copies the new way", once.outbox, [
-      { origin: originNow, payload: { __origin: originNow, note: "homeOrg", type: "Filed" } },
+      { origin: originNow, payload: { __origin: originNow, note: "ownTenant", type: "Filed" } },
       { origin: null, payload: { __origin: null, type: "Ticked" } },
     ]);
     check("a second run changes nothing", await run(), once);

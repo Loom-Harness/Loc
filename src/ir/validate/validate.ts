@@ -295,6 +295,7 @@ import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { perTenancy } from "./checks/per-tenancy.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
+import { validateStampReads } from "./checks/stamp-order-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -623,6 +624,7 @@ function validateLoomModelIn(
     validateFunctionBlockBodies(c, diags);
     validateExternOperations(c, diags);
     validateStampReadsBeforeFlush(c, diags);
+    validateStampReads(c, diags);
     validateServerInitialisedFields(c, diags);
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);

@@ -77,7 +77,7 @@ import {
   readsQueryProjection,
 } from "../../plan/query-projection-reads.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
-import { scopedReferences } from "../../plan/ref-scope.js";
+import { baseReferences, scopedReferences } from "../../plan/ref-scope.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -1490,6 +1490,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           },
         ];
       }),
+  },
+  "ref:base@aggregate": {
+    label: "a checked reference to a base type",
+    backend: (ctx) =>
+      ctx.aggregates
+        .filter((a) => !a.isAbstract)
+        .flatMap((a) =>
+          baseReferences(a, ctx.aggregates).map((r) => ({
+            what: `'${ctx.name}.${a.name}.${r.field}' (\`${r.target} id\`)`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+        ),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",
