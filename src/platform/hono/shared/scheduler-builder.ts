@@ -23,7 +23,7 @@
 // least one timerSource; a timer-free deployable is byte-identical to before.
 
 import { tsImportSlot } from "../../../generator/_imports/ts.js";
-import { tsTodayCalendarDate } from "../../../generator/typescript/codec-spelling.js";
+import { tsCalendarDate } from "../../../generator/typescript/codec-spelling.js";
 import { barrel, obsModule } from "../../../generator/typescript/layout.js";
 import { T, TT } from "../../../generator/typescript/ts-symbols.js";
 import type { SystemTables } from "../../../ir/plan/system-tables.js";
@@ -36,17 +36,17 @@ import { timerClaimSql, timerPollMs } from "../../../util/timer.js";
  *  tick is infrastructure-emitted, so every field is synthesised: `at`-style
  *  datetimes get the fire time, id fields get a fresh id (a new saga instance
  *  per tick — the `create(t) by t.<id>` semantics), and any other scalar gets a
- *  type-safe zero. */
-function tickFieldValue(field: FieldIR, at: string): string {
+ *  type-safe zero.  `at` is the tick's time, in scope where the struct is built. */
+function tickFieldValue(field: FieldIR): string {
   const t = field.type;
   if (t.kind === "id") return `${T.Ids}.new${idTypeName(t)}Id()`;
   if (t.kind === "primitive") {
     switch (t.name) {
       case "datetime":
-        return at;
+        return "at";
       case "date":
         // The fire time's UTC calendar date — `datetime.toDate()`'s rule.
-        return tsTodayCalendarDate();
+        return tsCalendarDate("at");
       case "int":
       case "decimal":
         return "0";
@@ -68,10 +68,10 @@ function tickFieldValue(field: FieldIR, at: string): string {
 
 /** The object literal that constructs one tick event: the `type` discriminator
  *  plus every declared field, synthesised. */
-function tickStruct(event: EventIR, at = "new Date()"): string {
+function tickStruct(event: EventIR): string {
   const parts = [
     `type: "${event.name}"`,
-    ...event.fields.map((f) => `${f.name}: ${tickFieldValue(f, at)}`),
+    ...event.fields.map((f) => `${f.name}: ${tickFieldValue(f)}`),
   ];
   return `{ ${parts.join(", ")} }`;
 }
@@ -96,9 +96,8 @@ export function anyTimerUsesCron(timers: readonly TimerSourceIR[]): boolean {
   return timers.some((ts) => ts.cadence.kind === "cron");
 }
 
-/** Where each poll writes this process's clock reading into the claim: period
- *  maths reads the runtime's clock, which the test clock moves, not the
- *  database's. */
+/** Where each poll writes its clock reading into the claim: period maths reads
+ *  the runtime's clock, which the test clock moves, not the database's. */
 const NOW_SLOT = "__NOW_MS__";
 
 /** `platform/timers.store.ts`: the timers' own rows — the `cron:` "last fired"
@@ -134,7 +133,7 @@ export function renderTimerStore(
         ]
       : [],
   );
-  const claimSql = `CLAIMS[timer].replace("${NOW_SLOT}", String(Date.now()))`;
+  const claimSql = `CLAIMS[timer].replace("${NOW_SLOT}", String(at.getTime()))`;
   return lines(
     "// Auto-generated — the timers' own rows.",
     "",
@@ -195,8 +194,8 @@ export function renderTimerStore(
       : []),
     ...(claims.length > 0
       ? [
-          "    /** Claim the current period of `timer`; true for one caller per period. */",
-          "    async claim(timer: keyof typeof CLAIMS): Promise<boolean> {",
+          "    /** Claim the period of `timer` that `at` is in; true for one caller per period. */",
+          "    async claim(timer: keyof typeof CLAIMS, at: Date): Promise<boolean> {",
           usingMikro
             ? `      const won = (await conn.execute(${claimSql})) as unknown[];`
             : `      const won = (await conn.execute(${T.sql}.raw(${claimSql}))).rows as unknown[];`,
@@ -223,7 +222,7 @@ function cronBlock(
   const jobs = timers.flatMap((ts) => {
     if (ts.cadence.kind !== "cron") return [];
     const event = eventByName.get(ts.event);
-    const struct = event ? tickStruct(event, "at") : `{ type: "${ts.event}" }`;
+    const struct = event ? tickStruct(event) : `{ type: "${ts.event}" }`;
     const queue = JSON.stringify(`timer_${ts.name}`);
     const cronLit = JSON.stringify(ts.cadence.cron);
     return [
@@ -290,7 +289,7 @@ function intervalBlock(
         `  {`,
         `    const tick = makeIntervalTick(`,
         `      ${JSON.stringify(ts.name)},`,
-        `      () => (${struct}),`,
+        `      (at) => (${struct}),`,
         `    );`,
         `    const handle = setInterval(() => void tick(), ${timerPollMs(ts.cadence.everyMs)});`,
         `    disposers.push(() => clearInterval(handle));`,
@@ -320,11 +319,11 @@ function intervalBlock(
     "  };",
     "  const makeIntervalTick = (",
     "    name: Parameters<typeof rows.claim>[0],",
-    "    build: () => Events.DomainEvent,",
+    "    build: (at: Date) => Events.DomainEvent,",
     "  ) =>",
     `    ${T.createIntervalTick}(`,
     "      name,",
-    "      () => rows.claim(name),",
+    "      (at) => rows.claim(name, at),",
     "      build,",
     "      raise,",
     "    );",

@@ -183,7 +183,9 @@ export function exposedSurface(model: EnrichedLoomModel, sys: EnrichedSystemIR):
     }
     for (const p of ctx.payloads) {
       if (p.kind === "event" || !isWireRecord(p)) continue;
-      s.records.set(p.name, new Set(p.fields.map((f) => f.name)));
+      const fields = p.fields.map((f) => f.name);
+      // The response record of an entity leaves the id implicit here too.
+      s.records.set(p.name, new Set(s.responses.has(p.name) ? ["id", ...fields] : fields));
       const set = s.owners.get(`record:${p.name}`) ?? new Set<string>();
       set.add(ctx.name);
       s.owners.set(`record:${p.name}`, set);

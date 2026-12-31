@@ -532,7 +532,7 @@ export function buildWorkflowsFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (writesCanTripDanglingReference(ctx.aggregates) || startsCanRefuseReference([ctx])) {
+  if (writesCanTripDanglingReference([ctx]) || startsCanRefuseReference([ctx])) {
     body.push(
       `    if (${T.sqlState}(err) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );

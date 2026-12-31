@@ -60,7 +60,12 @@ import {
 import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
+import {
+  foreignReferences,
+  stateReferences,
+  storedReference,
+  workflowHolders,
+} from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -369,7 +374,11 @@ import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/princi
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
+import {
+  DRIZZLE_CONNECTION_SETUP,
+  drizzleConnection,
+  drizzlePool,
+} from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
@@ -1639,8 +1648,9 @@ export function generateTypeScriptForContexts(
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
   const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
-   *  request with a key run on a `work`. */
+   *  request with a key run on a `work`; a signed-in request's caller travels on one. */
   const usesWork =
+    authRequired ||
     contexts.some(
       (c) =>
         c.aggregates.length +
@@ -1925,7 +1935,8 @@ export function generateTypeScriptForContexts(
     return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
-      return producer && target ? [{ ref, target, producer }] : [];
+      const stored = () => storedReference(ref, holder, ctx).prop;
+      return producer && target ? [{ ref, target, producer, stored }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {
@@ -4005,22 +4016,41 @@ function renderBootLock(usingMikro: boolean): string {
   return lines(
     "",
     "// One replica starts at a time: the statements a boot runs to create and",
-    "// fill its tables are not safe to run twice at once.",
-    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    "// fill its tables are not safe to run twice at once.  The lock has a connection",
+    "// of its own, so a pool of one connection still has it for the start-up.",
+    "async function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
     ...(usingMikro
       ? [
-          "  const connection = db.getConnection();",
-          "  return connection.transactional(async (trx) => {",
-          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `  const own = await ${T.MikroORM}.init({ ...${T.mikroConfig}, contextName: "boot" });`,
+          "  try {",
+          "    const connection = own.em.getConnection();",
+          "    return await connection.transactional(async (trx) => {",
+          `      while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `        ${wait}`,
+          "      }",
+          "      return run();",
+          "    });",
+          "  } finally {",
+          "    await own.close();",
+          "  }",
         ]
       : [
-          "  return db.transaction(async (tx) => {",
-          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+          `  const own = new ${T.pg}.Client(${drizzleConnection("DATABASE_URL")});`,
+          "  // A lost connection fails its next statement, not the process.",
+          '  own.on("error", () => {});',
+          "  try {",
+          "    await own.connect();",
+          '    await own.query("begin");',
+          `    while (!(await own.query(${JSON.stringify(attempt)})).rows[0]?.locked) {`,
+          `      ${wait}`,
+          "    }",
+          "    const started = await run();",
+          '    await own.query("commit");',
+          "    return started;",
+          "  } finally {",
+          "    await own.end();",
+          "  }",
         ]),
-    `      ${wait}`,
-    "    }",
-    "    return run();",
-    "  });",
     "}",
     "",
   );

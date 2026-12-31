@@ -54,6 +54,7 @@ import { maskedRefusals } from "./mask-refusals.js";
 import { type MaskScope, maskScope } from "./mask-scope.js";
 import { projectionMaskReads } from "./projection-mask-reads.js";
 import { maskedRowPredicates } from "./row-predicate-masks.js";
+import { sensitiveValues } from "./sensitive-values.js";
 import { deadLetterEvents } from "./served-rows.js";
 import { recordsRows } from "./snapshot.js";
 
@@ -215,7 +216,7 @@ function ownerOf(b: Body): string | undefined {
 
 /** Follow every body of `ctx`: what each leaves for somebody else, and the
  *  `exposed(…)`s each reaches with what they waive. */
-function follow(ctx: BoundedContextIR, scope: MaskScope) {
+export function followedStores(ctx: BoundedContextIR, scope: MaskScope) {
   const stores: { store: Omit<MaskStore, "exit"> & { exit: Exit }; unit: string }[] = [];
   const waived = new Map<ExprIR, Label>();
   eachContextBody(ctx, EXCEPT, (b) => {
@@ -267,7 +268,7 @@ export function maskedStores(
 ): MaskedStore[] {
   const scope = maskScope(ctx, contexts, { forOthers: true });
   const out = new Map<string, MaskedStore>();
-  for (const { store, unit } of follow(ctx, scope).stores) {
+  for (const { store, unit } of followedStores(ctx, scope).stores) {
     const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
     // A field nobody reads takes any value.
     if (field && scope.keepsSecret(store.owner, field.name)) continue;
@@ -330,7 +331,7 @@ export function unservedLineageInputs(
     (typeof HIDDEN)[UnservedInput["hidden"]],
   ][]) {
     const scope = maskScope(ctx, contexts, { forOthers: true, hides });
-    for (const { store, unit } of follow(ctx, scope).stores) {
+    for (const { store, unit } of followedStores(ctx, scope).stores) {
       const field = store.field === undefined ? undefined : scope.fieldOf(store.owner, store.field);
       if (store.exit !== "field" || !field?.provenanced || isNeverRead(field)) continue;
       const target = `${store.owner}.${field.name}`;
@@ -692,7 +693,7 @@ export const contextsOf = (
 
 /** Every `exposed(…)` in `ctx`'s bodies, with what it accepts. */
 export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exposure[] {
-  const { waived } = follow(ctx, maskScope(ctx, contextsOf(sys, ctx), { forOthers: true }));
+  const { waived } = followedStores(ctx, maskScope(ctx, contextsOf(sys, ctx), { forOthers: true }));
   const waives = new Map<ExprIR, readonly string[]>(
     [...waived].map(([e, label]) => [e, [...label.keys()]] as const),
   );
@@ -709,6 +710,9 @@ export function exposures(ctx: BoundedContextIR, sys: SystemIR | undefined): Exp
     ...maskedRowPredicates(ctx, contextsOf(sys, ctx), sys).waived,
     ...maskedRefusals(ctx, contextsOf(sys, ctx)).waived,
   ]) {
+    waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
+  }
+  for (const [e, members] of sensitiveValues(ctx, contextsOf(sys, ctx)).waived) {
     waives.set(e, [...new Set([...(waives.get(e) ?? []), ...members])]);
   }
   const gates = readGatesOf(contextsOf(sys, ctx), ctx);

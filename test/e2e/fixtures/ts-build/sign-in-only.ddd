@@ -1,0 +1,21 @@
+// A server that owns a sign-in and a timer and nothing else: no aggregate,
+// handler, workflow or projection.  Its sign-in routes still read the caller.
+system SignInOnly {
+  user { id: string }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain Sales {
+    context Beats {
+      published event Beat { at: datetime }
+      channel Ticks { carries: Beat  delivery: broadcast  retention: ephemeral }
+    }
+  }
+  storage primary { type: postgres }
+  storage bus { type: redis }
+  resource state { for: Beats, kind: state, use: primary }
+  channelSource ticksBus { for: Ticks, use: bus }
+  timerSource beat { for: Beat  every: 7m }
+  deployable ticker {
+    platform: node  contexts: [Beats]  resources: [state]  channels: [ticksBus]
+    port: 3000  auth: required  serves: none
+  }
+}

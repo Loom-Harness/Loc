@@ -139,6 +139,7 @@ const COMPARERS: Record<string, string> = {
 const FILED: readonly string[] = [
   // #9161: a column only the subtypes declare is nullable in their shared table.
   "base-reference: Crm.parties: 'tenant' and nullable",
+  "value-object-reference: Crm.parties: 'tenant' and nullable",
 ];
 
 describe("tenant tables census", () => {
