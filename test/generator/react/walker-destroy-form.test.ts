@@ -57,7 +57,9 @@ describe("DestroyForm — canonical destroy confirmation", () => {
   });
 
   it("disables the button while the delete runs", async () => {
-    const files = await generateSystemFiles(withPlurals(sys(`DestroyForm { A.destroyOrder(id: id) }`)));
+    const files = await generateSystemFiles(
+      withPlurals(sys(`DestroyForm { A.destroyOrder(id: id) }`)),
+    );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain("disabled={deleteOrder.isPending}");
   });
@@ -68,7 +70,9 @@ describe("DestroyForm — canonical destroy confirmation", () => {
     // Otherwise the destroy button and its prompt would be the one English
     // island left in a fully translated app.
     const files = await generateSystemFiles(
-      withPlurals(sys(`Stack { Heading { "Danger zone" }, DestroyForm { A.destroyOrder(id: id) } }`)),
+      withPlurals(
+        sys(`Stack { Heading { "Danger zone" }, DestroyForm { A.destroyOrder(id: id) } }`),
+      ),
     );
     const page = files.get("web/src/pages/order-admin.tsx")!;
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
