@@ -68,7 +68,6 @@ export type SymbolTarget = "ts" | "csharp" | "java" | "python" | "elixir";
 const TS_EMITTER_NAMES: ReadonlySet<string> = new Set([
   "body",
   "db",
-  "deferredDispatcher",
   "events",
   "params",
   "requestLog",

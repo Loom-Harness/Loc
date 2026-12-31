@@ -295,7 +295,7 @@
     {
       "seq": 21,
       "method": "POST",
-      "path": "/api/memos",
+      "path": "/api/docs",
       "status": 201,
       "body": {
         "id": "<volatile:key>"
@@ -303,6 +303,200 @@
     },
     {
       "seq": 22,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 23,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "atlas"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 200,
+      "body": {
+        "id": "<volatile:key>",
+        "rowVersion": 1,
+        "title": "atlas"
+      }
+    },
+    {
+      "seq": 26,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [],
+        "page": 1,
+        "pageSize": 20,
+        "total": 0,
+        "totalPages": 0
+      }
+    },
+    {
+      "seq": 27,
+      "method": "GET",
+      "path": "/api/docs/{id}",
+      "status": 404,
+      "body": {
+        "code": "problem.not-found",
+        "detail": "Doc {id} not found",
+        "instance": "/api/docs/{id}",
+        "params": {
+          "type": "Directory.Doc"
+        },
+        "status": 404,
+        "title": "Not Found",
+        "type": "about:blank"
+      }
+    },
+    {
+      "seq": 28,
+      "method": "POST",
+      "path": "/api/docs",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 29,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 30,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 31,
+      "method": "GET",
+      "path": "/api/docs",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "rowVersion": 1,
+            "title": "start"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 32,
+      "method": "GET",
+      "path": "/api/docs/onward",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 33,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 34,
+      "method": "GET",
+      "path": "/api/docs/onward",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "rowVersion": 1,
+          "title": "start"
+        }
+      ]
+    },
+    {
+      "seq": 35,
+      "method": "GET",
+      "path": "/api/passes/shown",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 36,
+      "method": "POST",
+      "path": "/api/passes",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/passes/shown",
+      "status": 200,
+      "body": [
+        {
+          "id": "<volatile:key>",
+          "link": "start",
+          "rowVersion": 1,
+          "topic": "home"
+        }
+      ]
+    },
+    {
+      "seq": 38,
+      "method": "GET",
+      "path": "/api/passes/shown",
+      "status": 200,
+      "body": []
+    },
+    {
+      "seq": 39,
       "method": "POST",
       "path": "/api/memos",
       "status": 201,
@@ -311,7 +505,16 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 40,
+      "method": "POST",
+      "path": "/api/memos",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 41,
       "method": "GET",
       "path": "/api/memos/anywhere",
       "status": 200,
@@ -332,7 +535,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 42,
       "method": "GET",
       "path": "/api/memos",
       "status": 200,
@@ -347,7 +550,7 @@
       ]
     },
     {
-      "seq": 25,
+      "seq": 43,
       "method": "GET",
       "path": "/api/memos/anywhere",
       "status": 200,
@@ -375,7 +578,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 44,
       "method": "POST",
       "path": "/api/orders",
       "status": 201,
@@ -384,7 +587,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 45,
       "method": "POST",
       "path": "/api/refunds",
       "status": 201,
@@ -393,14 +596,14 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 46,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 29,
+      "seq": 47,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -413,7 +616,7 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 48,
       "method": "POST",
       "path": "/api/refunds",
       "status": 201,
@@ -422,21 +625,21 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 49,
       "method": "GET",
       "path": "/api/refunds/known",
       "status": 200,
       "body": []
     },
     {
-      "seq": 32,
+      "seq": 50,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 204,
       "body": ""
     },
     {
-      "seq": 33,
+      "seq": 51,
       "method": "GET",
       "path": "/api/orders/{id}",
       "status": 200,
@@ -449,7 +652,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 52,
       "method": "GET",
       "path": "/api/refunds/known",
       "status": 200,
@@ -462,7 +665,7 @@
       ]
     },
     {
-      "seq": 35,
+      "seq": 53,
       "method": "PATCH",
       "path": "/api/orders",
       "status": 405,
@@ -476,7 +679,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 54,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -490,7 +693,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 55,
       "method": "POST",
       "path": "/api/orders",
       "status": 400,
@@ -504,7 +707,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 56,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -518,7 +721,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 57,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -529,7 +732,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 58,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,
@@ -546,7 +749,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 59,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,
@@ -563,7 +766,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 60,
       "method": "POST",
       "path": "/api/refunds/{id}/file",
       "status": 404,

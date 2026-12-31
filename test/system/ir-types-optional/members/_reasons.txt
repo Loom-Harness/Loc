@@ -5,3 +5,4 @@ is absent on every key but `unique (…) ignoring tenantOwned`.
 `FieldIR.exposed` is set only where the author wrote the opt-out.  A field's
 `OperationIR.rateLimit`: present only under a `rateLimited(…)` clause.
 Kept: an association's `targetContext`, absent for a target of the owner's own context.
+`EntityPartIR.outer` is absent until enrichment names what the members reach outside.

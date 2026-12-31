@@ -77,9 +77,9 @@ language Domain { term Order { plural: Orders } }
 `;
 
 // A CLAIM-valued principal stamp (`tenantId := currentUser.tenantId`) — the
-// tenancy write side.  Must stamp the CLAIM read off the ambient principal;
-// collapsing it to the actor id (`ctx.actorId`, a guid) would stamp a value
-// the tenancy read filter (`requireCurrentUser().tenantId`) never matches.
+// tenancy write side.  Must stamp the CLAIM read off the writing principal;
+// collapsing it to the actor id (`by.actorId`, a guid) would stamp a value
+// the tenancy read filter (the caller's `tenantId`) never matches.
 const CLAIM_SRC = `system TenantStamp {
   user { id: guid  tenantId: string }
   auth { provider: keycloak  enforcement: opt }

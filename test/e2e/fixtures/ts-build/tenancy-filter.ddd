@@ -1,11 +1,11 @@
 // DEBT-01 — principal-referencing (tenancy) capability filter on the
 // Hono/Drizzle backend.  `filter this.tenantId == currentUser.tenantId` is
-// AND-ed into every root read, rendered against the ambient
-// `requireCurrentUser()` accessor (auth/middleware.ts) — the Drizzle analogue
+// AND-ed into every root read, rendered against the
+// caller of the repository's `work` — the Drizzle analogue
 // of EF Core's HasQueryFilter reading RequestContext.Current.  Generated via
 // `generate system` (the user block + auth middleware are system-level), so the
-// `build-generated-ts` gate type-checks the emitted repository + the
-// requireCurrentUser import end-to-end.
+// `build-generated-ts` gate type-checks the emitted repository
+// end-to-end.
 system Tenancy {
   user { id: string  tenantId: string }
   auth { provider: keycloak  enforcement: opt }

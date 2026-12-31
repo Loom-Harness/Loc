@@ -175,6 +175,14 @@
       "textProbe": "page-macros"
     },
     {
+      "name": "quickstart-ui",
+      "ddd": "examples/quickstart.ddd",
+      "api": false,
+      "unit": false,
+      "ui": true,
+      "textProbe": "quickstart"
+    },
+    {
       "name": "form-record-ui",
       "ddd": "test/behavioral/form-record-ui.ddd",
       "api": false,

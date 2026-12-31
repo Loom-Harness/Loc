@@ -39,6 +39,21 @@ describe("detectRenames - declared", () => {
     });
   });
 
+  it("follows a parameter's label when its aggregate is renamed", () => {
+    const moves = detectRenames(
+      { "Sales.Order.addLine.field.units": "Units", "Sales.Order.addLine.picker.bookId": "Book" },
+      {
+        "Sales.PurchaseOrder.addLine.field.units": "Units",
+        "Sales.PurchaseOrder.addLine.picker.bookId": "Book",
+      },
+      { columns: [], tables: [{ from: "Order", to: "PurchaseOrder" }] },
+    );
+    expect(pairs(moves)).toEqual({
+      "Sales.Order.addLine.field.units": "Sales.PurchaseOrder.addLine.field.units (declared)",
+      "Sales.Order.addLine.picker.bookId": "Sales.PurchaseOrder.addLine.picker.bookId (declared)",
+    });
+  });
+
   it("follows a cross-context move, and only for the named source context", () => {
     const base = { "Sales.Order.field.qty": "Qty", "Other.Order.field.qty": "Qty" };
     const theirs = { "Billing.Order.field.qty": "Qty", "Other.Order.field.qty": "Qty" };

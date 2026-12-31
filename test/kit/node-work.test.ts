@@ -1,3 +1,4 @@
+// Holds D-NODE-WORK (docs/decisions/D-NODE-WORK.md).
 // The unit of work a store is opened with (`kit/node/platform/work`), against a fake
 // handle that writes down what reaches the database (D-REQUEST-TX).  What must NOT compile is stated
 // with `@ts-expect-error`: `npm run test:typecheck` (project `kit/node/tsconfig.json`)

@@ -24,6 +24,8 @@
 import { storedEventField } from "../../util/builtin-aggregates.js";
 import { DEAD_LETTER } from "../../util/builtin-type-names.js";
 import {
+  bareOwner,
+  computedLabel,
   type FieldRef,
   type FlowScope,
   type HiddenMember,
@@ -44,16 +46,16 @@ import type {
 import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { concretesOf } from "../util/inheritance.js";
+import { rowReads } from "../util/join-read.js";
+import { letterEvents } from "../util/letter-events.js";
 import { projectionSourceContext } from "../util/projection-source.js";
 import { findValueObjectInScope } from "../util/reachable-types.js";
 import { responseWireFor } from "../util/response-wire.js";
-import { walkExprChildren } from "../util/walk.js";
 import { forApiRead } from "../util/wire-access.js";
 import { auditRowTenant } from "./audit-snapshot.js";
 import { answersAcrossTenants } from "./cross-tenant-writes.js";
 import { ENTRY_KINDS, type Entry, entryCommand } from "./entry-surface.js";
 import { gatheredRead, type JoinedMember } from "./gathered-read.js";
-import { letterEvents } from "./letter-events.js";
 import { labelledAnswers } from "./mask-answers.js";
 import type { MaskPoint } from "./mask-points.js";
 import { homesOf, type MaskScope, maskScope } from "./mask-scope.js";
@@ -245,11 +247,12 @@ function carriedBySelects(
   }
   const contextOf = sourceContexts(p, host, contexts, sources);
   const scope = selectScope(p, host, contexts, sources);
+  const taken = fieldsTaken(host, contexts);
   const out: Carried = new Map();
   const many = summarises(p) ? { manyRows: true as const } : {};
   for (const s of q.selects) {
     const e = aggregateArg(s.aggregate) ?? s.expr;
-    const reads = readsOf(e, sources, q.sourceAlias);
+    const reads = readsOf(e, sources, taken);
     // A key no read explains is computed from its row by a function.
     for (const m of labelOf(e, scope).values()) carry(out, tagged(m), s.field, many);
     for (const read of reads)
@@ -300,6 +303,7 @@ function selectScope(
       const [scope, of] = at(owner ?? self);
       return scope.functionOf(of, name);
     },
+    serviceOf: tagScope(host).serviceOf,
   };
 }
 
@@ -384,43 +388,44 @@ function readCarries(
   );
 }
 
-/** Every member `e` reads off the rows a projection gathers. */
+/** Every member `e` reads off the rows a projection gathers.  A row handed on whole
+ *  (`Peek.name(a)`) is read as the fields its taker reads: `fieldsTaken`. */
 function readsOf(
   e: ExprIR,
   sources: readonly RowSource[],
-  sourceAlias: string | undefined,
+  fieldsTaken: (e: ExprIR, of: RowSource) => readonly string[],
 ): SourceRead[] {
-  const out: SourceRead[] = [];
+  const joins = new Map(
+    sources.flatMap((s) => (s.role === "join" ? [[s.alias!, s] as const] : [])),
+  );
   const from = sources.find((s) => s.role === "from");
-  const rowOf = (x: ExprIR): RowSource | undefined => {
-    if (x.kind === "this") return from;
-    if (x.kind !== "ref") return undefined;
-    return (
-      sources.find((s) => s.role === "join" && s.alias === x.name) ??
-      (x.name === sourceAlias ? from : undefined)
+  return rowReads(e, joins).flatMap(({ alias, member, call, expr }) => {
+    const source = alias === undefined ? from : joins.get(alias);
+    if (!source) return [];
+    if (member === undefined)
+      return fieldsTaken(e, source).map((name) => ({
+        source,
+        member: { name, call: false },
+        expr: e,
+      }));
+    const name = expr.kind === "id" ? source.key : member;
+    return [{ source, member: { name, call }, expr }];
+  });
+}
+
+/** The fields a select of `p` reads of the rows it hands on whole: every field is followed
+ *  as a tagged one is.  A taker that reads none was still given the row. */
+function fieldsTaken(
+  host: BoundedContextIR,
+  contexts: readonly BoundedContextIR[],
+): (e: ExprIR, of: RowSource) => readonly string[] {
+  const scope = maskScope(host, contexts, { unwaived: true, hides: () => TAGGED });
+  return (e, { declares, key }) => {
+    const read = [...computedLabel(e, scope, { body: scope }).values()].flatMap((m) =>
+      m.owner !== undefined && bareOwner(m.owner) === declares.name ? [m.member] : [],
     );
+    return read.length > 0 ? read : [key];
   };
-  const visit = (x: ExprIR, expr: ExprIR): void => {
-    if (x.kind === "id" && from) {
-      out.push({ source: from, member: { name: from.key, call: false }, expr });
-      return;
-    }
-    if (x.kind === "ref" && x.refKind === "this-prop" && from) {
-      out.push({ source: from, member: { name: x.name, call: false }, expr });
-      return;
-    }
-    if (x.kind === "member" || x.kind === "method-call") {
-      const source = rowOf(x.receiver);
-      const call = x.kind === "method-call";
-      if (source) out.push({ source, member: { name: x.member, call }, expr });
-      else visit(x.receiver, expr);
-      if (call) for (const a of x.args) visit(a, a);
-      return;
-    }
-    walkExprChildren(x, { expr: (c) => visit(c, c) });
-  };
-  visit(e, e);
-  return out;
 }
 
 // ── A row gathered from several ──────────────────────────────────────────────
@@ -474,9 +479,10 @@ export function gatheredRecord(
   if (!selects || summarises(p)) return undefined;
   const all = rowSources(p, host, contexts);
   const scope = selectScope(p, host, contexts, all);
+  const taken = fieldsTaken(host, contexts);
   const reads = selects.map((s) => ({
     name: s.field,
-    reads: readsOf(s.expr, all, p.query?.sourceAlias),
+    reads: readsOf(s.expr, all, taken),
   }));
   const seesOwn = (e: "read" | "disclose") =>
     readObserversAt(host, { kind: "projection", name: p.name }, e);

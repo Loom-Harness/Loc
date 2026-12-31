@@ -88,7 +88,7 @@ function foundLines(probe: StateProbe, usingMikro: boolean): string[] {
       "  });",
     ];
   const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
-  const scope = drizzleRowsScope(rows, producer, { by: "work.caller" });
+  const scope = drizzleRowsScope(rows, producer, "work.caller");
   return [
     "  const found = await work.run(async (handle) => {",
     `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`,

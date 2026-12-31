@@ -6,6 +6,7 @@ displayDerived
 extendsAggregate
 inheritanceUsing
 inspectDerived
+outer
 persistedAs
 reachSlot
 readObservers
