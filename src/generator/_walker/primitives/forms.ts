@@ -1606,7 +1606,7 @@ function emitFormRuns(
       ctx,
       "run",
       resultRoute ? atRecord(resultRoute, "${run.earlier.saved}") : undefined,
-      "/workflows",
+      listRoute(ctx, "workflows"),
     ),
     mutationCall: resultRoute
       ? `const result = await run.${send}(values);`
