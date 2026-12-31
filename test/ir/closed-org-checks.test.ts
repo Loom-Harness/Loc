@@ -4,8 +4,10 @@
 // `test/behavioral/closed-tenant.mjs`.
 
 import { describe, expect, it } from "vitest";
+import { entersUnseenTenant, hostedAskedRegistry } from "../../src/ir/plan/closed-org.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { buildLoomModel } from "../_helpers/ir.js";
+import { systemsOf } from "../_helpers/system-view.js";
 
 const REMOTE = "loom.tenancy-registry-remote-unsupported";
 const FROZEN = "loom.target-frozen-unsupported";
@@ -139,5 +141,47 @@ describe("a `with currentTenant` block runs only where the registry can be asked
   it("says it once when the registry can be closed too", async () => {
     const both = source({ registry: "is softDeletable", bill, second: beside("Bill", "b1") });
     expect(await firing(REMOTE, both)).toHaveLength(1);
+  });
+});
+
+describe("the registry is asked where only an operation raises an event in another tenant", () => {
+  const told = `
+system S {
+  user { id: string  tenantId: Org id  permissions: string[] }
+  auth { provider: keycloak  enforcement: opt }
+  subdomain D {
+    permissions { manage }
+    tenancy using Org { partnership using Partner(manage: manage) }
+    context Dir has handlers { aggregate Org { name: string } }
+    context Links has multitenancy, handlers { aggregate Partner { note: string? } }
+    context Shared has handlers { aggregate Plan has crud { code: string } }
+    context Bill has multitenancy, handlers {
+      event Told { text: string }
+      aggregate Note has crud {
+        text: string
+        operation tell(partner: Dir.Org id) {
+          with currentTenant = partner { emit Told { text: text } }
+        }
+      }
+    }
+  }
+  api DirApi has routes(of: D)
+  storage pg { type: postgres }
+  resource d1 { for: Dir, kind: state, use: pg }
+  resource l1 { for: Links, kind: state, use: pg }
+  resource s1 { for: Shared, kind: state, use: pg }
+  resource b1 { for: Bill, kind: state, use: pg }
+  deployable main {
+    platform: node  contexts: [Dir, Links, Shared, Bill]  resources: [d1, l1, s1, b1]
+    serves: none  port: 3000  auth: required  tenant: user.tenantId
+  }
+}`;
+
+  it("on a deployable that hosts both", async () => {
+    const [sys] = systemsOf(await buildLoomModel(told));
+    expect(hostedAskedRegistry(sys!, ["Dir", "Bill"])?.aggregate.name).toBe("Org");
+    expect(hostedAskedRegistry(sys!, ["Bill"])).toBeUndefined();
+    expect(hostedAskedRegistry(sys!, ["Dir", "Shared"])).toBeUndefined();
+    expect(entersUnseenTenant(sys!, ["Bill"])?.name).toBe("Bill");
   });
 });
