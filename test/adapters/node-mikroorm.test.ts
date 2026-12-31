@@ -554,7 +554,7 @@ language Domain { term Widget { plural: Widgets } term Gadget { plural: Gadgets 
     const cli = files.get("api/host/seed-cli.ts")!;
     expect(cli).toContain('import { MikroORM } from "@mikro-orm/postgresql";');
     expect(cli).not.toContain("schema.update(");
-    expect(cli).toContain("await runSeeds(orm.em);");
+    expect(cli).toContain("await asMigrator(orm.em, runSeeds);");
     // Boot path runs the seeds (in bootApp) after the migrations.
     expect(files.get("api/host/boot.ts")).toContain("await asMigrator(db, runSeeds);");
     expect(files.get("api/host/index.ts")).toContain("await underBootLock(() => bootApp(db));");

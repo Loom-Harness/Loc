@@ -179,9 +179,12 @@ export const CAUSE_WORKED_IN = [
   "homeTenant",
 ] as const satisfies readonly PrincipalCopyField[];
 
-/** Fields of the copy that had another name, oldest rename first: a recorded
- *  database renames the key in the copies it stores
- *  (`src/system/caller-copy-renames.ts`). */
-export const PRINCIPAL_COPY_RENAMES = [
-  { from: "homeOrg", to: "homeTenant" },
-] as const satisfies readonly { from: string; to: PrincipalCopyField }[];
+/** A field of the copy that had another name. */
+export interface PrincipalCopyRename {
+  readonly from: string;
+  readonly to: PrincipalCopyField;
+}
+
+/** The renames of the copy's fields, oldest first: a recorded database renames
+ *  the key in the copies it stores (`src/system/caller-copy-renames.ts`). */
+export const PRINCIPAL_COPY_RENAMES: readonly PrincipalCopyRename[] = [];

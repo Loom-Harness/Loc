@@ -164,7 +164,7 @@ export const authMiddleware = createMiddleware<{ Variables: { currentUser: User 
   // … verifyUserOrThrow(c.req.raw) → 401 on failure, then c.set("currentUser", user)
 });
 ```
-The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier. `requireCurrentUser()` reads the ambient principal from any layer — that is what lets an always-on tenant filter scope a repository read without threading a parameter.
+The verifier is a registry (`platform/auth/verifier.ts`: `registerUserVerifier(fn)` / `verifyUserOrThrow(req)`); `host/boot.ts` fills it with the generated OIDC verifier. Below the route the caller stands on the `work` a body runs on (`platform/work.ts`): a repository opened on it scopes its reads and stamps its rows for that caller.
 == dotnet
 ```csharp
 // Auth/UserMiddleware.cs — UseMiddleware<UserMiddleware>() between UseSwagger() and MapControllers()
@@ -517,7 +517,8 @@ commandHandler PlaceBooking(cmd: RequestBooking) requires true {
 ```ts
 // node, desk/dispatch.ts (logging left out)
 if (!(true)) throw new ForbiddenError("Forbidden: true");
-await runAsPrincipal({ service: "Booker" }, { site: "Desk:671" }, async (currentUser) => {
+await asPrincipal(work, { service: "Booker" }, { site: "Desk:671" }, async (work) => {
+  const bookings = new BookingRepository(work);
   const b = await bookings.getById(cmd.id);
   const changedB = await confirmBooking(work, b, cmd.amount); // its gate asks Booker's role
   await bookings.save(changedB);
@@ -578,13 +579,13 @@ Each rule rides the query seams the tenant floor already uses — no new backend
 // <ctx>/read-scopes.ts — `allow local on Ticket`: the floor
 export function ticketScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.tickets.tenant, userOf(caller).tenantId),
   );
 }
 // `deny on Secret` composes as an always-false predicate beside the floor
 export function secretScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, requireCurrentUser().tenantId),
+    drops(use, "tenantOwned") ? undefined : eq(schema.secrets.tenant, userOf(caller).tenantId),
     and(isNull(schema.secrets.id), isNotNull(schema.secrets.id)),
   );
 }
@@ -700,7 +701,7 @@ policy { allow share on Category when currentUser.role == manager }
 == node
 ```ts
 // <ctx>/read-scopes.ts — Category's read scope: the floor OR a live share addressed to the caller
-or(eq(schema.categories.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, requireCurrentUser().id), eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant)))), /* CategoryShare's own read scope */)})`)
+or(eq(schema.categories.tenant, userOf(this.#work.caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.categories.id), eq(schema.categoryShares.tenant, schema.categories.tenant)), and(not(eq(schema.categoryShares.revoked, true)), and(eq(schema.categoryShares.user, userOf(this.#work.caller).id), eq(schema.categoryShares.tenant, userOf(this.#work.caller).operatingTenant)))), /* CategoryShare's own read scope */)})`)
 // <api>/categoryShare.routes.ts — the share gate, then write access to the row
 if (!(currentUser.role === "manager")) throw new ForbiddenError("Forbidden: allow share on Category");
 if (!(((await new CategoryRepository(work).findWritableByIdAndTenant(Ids.CategoryId(body.category), currentUser.operatingTenant, /* … */ currentUser)) !== null))) throw new ForbiddenError("Forbidden: exists Category for write as x where x.id == category and x.tenant == organizationContext.org");
@@ -880,9 +881,10 @@ system Shop {
 ```ts
 // node: <context>/<workflow>.workflow.ts — the reactor the dispatcher runs on OrgFounded
 if (e.owner !== null) {
-  await runInOrg(e.tenant, { site: "People" }, async (currentUser) => {
-    const invite = Member.create({ email: e.owner, role: "admin" });
-    await members.save(invite);
+  await inTenant(work, e.tenant, { site: "People" }, async (work) => {
+    const members = new MemberRepository(work);
+    const invite = await newMember(work, { email: e.owner, role: "admin" });
+    await members.insert(invite);
   });
 }
 ```
@@ -931,13 +933,13 @@ api Admin {
 == node
 ```ts
 // <ctx>/dispatch.ts — dispatchLinkPartner: both rows in one transaction
-const result = await db.transaction(async (tx) => {
-  await runInOrg(cmd.a, { site: "Directory" }, async (currentUser) => {
-    if (!((currentUser.permissions).includes("ops.orgsLink"))) throw new ForbiddenError("Forbidden: currentUser.permissions.contains(permissions.orgsLink)");
-    const ab = Partner.create({ other: cmd.b });
-    await partners.save(ab);
+await work.join(async (work) => {
+  await inTenant(work, cmd.a, { site: "Directory" }, async (work) => {
+    const partners = new PartnerRepository(work);
+    const ab = await newPartner(work, { other: cmd.b }); // its gate asks for orgsLink
+    await partners.insert(ab);
   });
-  await runInOrg(cmd.b, { site: "Directory" }, async (currentUser) => { /* the row in b naming a */ });
+  await inTenant(work, cmd.b, { site: "Directory" }, async (work) => { /* the row in b naming a */ });
 });
 ```
 ::: end
@@ -1189,12 +1191,10 @@ commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
 ```
 
 ```ts
-await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
-  void currentUser;
+await asPrincipal(work, { service: "Janitor" }, { site: "Sales:1663" }, async (work) => {
+  const orders = new OrderRepository(work);
   const o = await orders.getById(cmd.order);
-  if (!((currentUser.permissions).includes("shop.ordersArchive"))) throw new ForbiddenError("…");
-  o.archive();
-  await orders.save(o);
+  await orders.save(await archiveOrder(work, o)); // refused unless the janitor role may archive
 });
 ```
 
@@ -1267,10 +1267,10 @@ commandHandler RemindOrgHandler(cmd: RemindOrg): int {
 ```
 
 ```ts
-await runInOrg(cmd.tenant, { site: "Billing:1877" }, async (currentUser) => {
-  void currentUser;
-  const reminder = Reminder.create({ invoice: "x", note: cmd.note });
-  await reminders.save(reminder);
+await inTenant(work, cmd.tenant, { site: "Billing:1877" }, async (work) => {
+  const reminders = new ReminderRepository(work);
+  const reminder = await newReminder(work, { invoice: "x", note: cmd.note });
+  await reminders.insert(reminder);
 });
 ```
 
@@ -1309,8 +1309,7 @@ A job for every tenant loops over the registry itself, `for o in Org.all()`. The
 
 ```ddd
 workflow closeDay {
-  run: NightRun id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     for o in Org.all() {
       with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }
@@ -1333,7 +1332,7 @@ A shared event is raised only by its timer, a shared aggregate (an operation, or
 
 ## `sensitive(...)` — field tagging
 
-A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. It does not say whose data the field is ([domain modeling](03-domain-modeling.md#sensitive)). A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
+A property carries `sensitive(tag, …)` (`pii`/`phi`/`cred`/`audit` by convention — any identifier that is not a keyword; multiple tags allowed) to declare it holds protected data. The tag redacts the auto-generated `inspect` form: the field prints as `<redacted>` in structural stringification, so it never lands in a log line or stack dump. It does not redact the wire, so a field a read serves must also say who reads it: `mask unless <predicate>` (redacted for every caller the predicate does not admit), or `internal` / `secret` (never served). A served tagged field with none of the three is `loom.sensitive-served-unmasked`, at every depth: in a contained part, and in a value object, where the field that holds the object can carry the protection too. A served value computed from an `internal` tagged field is refused too, unless a mask covers it ([domain modeling](03-domain-modeling.md#a-value-computed-from-a-sensitive-field)). Every tag is a category the field's subdomain declares in its catalogue, `subdomain HR { sensitivity { pii, phi } … }` (blocks merge); an undeclared tag is `loom.sensitive-tag-unknown`. It does not say whose data the field is ([domain modeling](03-domain-modeling.md#sensitive)). A tagged value never reaches a log line or a span. The audit trail records it in clear, behind `policy { read AuditEntry requires … }`. A workflow routed by a tagged value — its routing key is logged — is `loom.sensitive-flow`.
 
 The rule covers every row a caller can be shown, not only an aggregate's:
 

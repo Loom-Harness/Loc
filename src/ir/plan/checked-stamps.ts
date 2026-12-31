@@ -10,9 +10,9 @@
 // the insert does.
 
 import type { AggregateIR, ExprIR } from "../types/loom-ir.js";
+import { membersRead } from "../util/members-read.js";
 import { stampValueReadsAggregate } from "../util/stamp-self-read.js";
 import { stampEventsFor } from "../util/stamped-fields.js";
-import { walkExprDeep, walkStmtExprsDeep } from "../util/walk.js";
 
 export interface CheckedStamp {
   readonly field: string;
@@ -20,33 +20,6 @@ export interface CheckedStamp {
   /** The value reads the aggregate itself, so it can only be evaluated on the
    *  constructed instance. */
   readonly readsInstance: boolean;
-}
-
-/** The names of `agg`'s members its invariants read, themselves or through a
- *  derived value or a `function` of the aggregate. */
-function membersInvariantsRead(agg: AggregateIR): Set<string> {
-  const read = new Set<string>();
-  const follow = (name: string): void => {
-    if (read.has(name)) return;
-    read.add(name);
-    const derived = agg.derived.find((d) => d.name === name);
-    if (derived) visit(derived.expr);
-    const fn = agg.functions.find((f) => f.name === name);
-    if (!fn) return;
-    if ("expr" in fn.body) visit(fn.body.expr);
-    else for (const s of fn.body.stmts) walkStmtExprsDeep(s, enter);
-  };
-  const enter = (e: ExprIR): void => {
-    if (e.kind === "ref" || e.kind === "call") follow(e.name);
-    else if (e.kind === "member" && e.receiver.kind === "this") follow(e.member);
-    else if (e.kind === "method-call" && e.receiver.kind === "this") follow(e.member);
-  };
-  const visit = (e: ExprIR | undefined): void => walkExprDeep(e, enter);
-  for (const i of agg.invariants) {
-    visit(i.expr);
-    visit(i.guard);
-  }
-  return read;
 }
 
 /** The `onCreate` stamps of `agg` whose field an invariant reads, in the order
@@ -57,7 +30,10 @@ export function checkedStamps(agg: AggregateIR): CheckedStamp[] {
     .filter((s) => events.includes(s.event))
     .flatMap((s) => s.assignments);
   if (assigned.length === 0 || agg.invariants.length === 0) return [];
-  const read = membersInvariantsRead(agg);
+  const read = membersRead(
+    agg,
+    agg.invariants.flatMap((i) => [i.expr, i.guard]),
+  );
   const last = new Map(assigned.map((a) => [a.field, a.value]));
   return [...last]
     .filter(([field]) => read.has(field))

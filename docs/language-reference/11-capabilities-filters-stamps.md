@@ -42,13 +42,13 @@ The capability contributes three things to `Order`: the `tenantId` / `createdAt`
 
 ::: tabs backend
 == node
-Drizzle has no global query filter, so the repository builder AND-s the predicate into every root-table read, resolving the principal through the ambient `requireCurrentUser()`:
+Drizzle has no global query filter, so the repository builder AND-s the predicate into every root-table read, resolving the principal from the caller of its `work`:
 ```ts
 // <context>/order.repository.ts
-import { requireCurrentUser } from "../../auth/middleware";
+import { userOf } from "../platform/auth/callers";
 
-const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, requireCurrentUser().tenantId)));          // findById
-const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, requireCurrentUser().tenantId));            // all()
+const orderRows = await tx.select().from(schema.orders).where(and(eq(schema.orders.id, id), eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId)));          // findById
+const countRows = await this.db.select({ value: count() }).from(schema.orders).where(eq(schema.orders.tenantId, userOf(this.#work.caller).tenantId));            // all()
 ```
 == dotnet
 EF Core **named query filters** — one `HasQueryFilter("<Name>", …)` per filter. The name is derived from the column the predicate touches (`tenantId` → `"TenantIdFilter"`), so multiple capability filters are additive and `ignoring` can bypass just one (`IgnoreQueryFilters(["TenantIdFilter"])`). A principal filter is registered on the `DbContext` (it needs the DI-scoped principal); a non-principal one lives in the entity configuration:
@@ -112,7 +112,7 @@ query = from(record in Api.Sales.Order, where: (record.region == ^r) and (not re
 
 ## `stamp onCreate|onUpdate { … }` — lifecycle assignments
 
-`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The target is a [`stamped`](03-domain-modeling.md#protected-and-stamped--who-changes-a-field) or `internal` field (or a `token`), so a reader of the field sees that a rule sets it. The body is the same statement shape as an `operation` body, with `this` in scope; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
+`stamp <event> { <assign>* }` runs assignments on every create (`onCreate`, insert only) or update (`onUpdate`, update only) of the host; a field that must be filled on both is assigned in both blocks, or in one that lists both events, `stamp onCreate, onUpdate { updatedAt := now() }`; `onUpdate` alone does not fire on insert. The target is a [`stamped`](03-domain-modeling.md#protected-and-stamped--who-changes-a-field) or `internal` field (or a `token`), so a reader of the field sees that a rule sets it. The body holds `field := value` statements only (`loom.stamp-compound-assign`), with `this` in scope. All stamps of one save are computed from the row before any of them is written, so a stamp does not read a field that another one sets in the same save (`loom.stamp-reads-stamped`), itself or through a `derived` or a `function`; `now()` and `currentUser` (bare, or a claim `currentUser.tenantId`) resolve normally. The `createdAt := now()` / `touchedAt := now()` stamps from §[`capability`](#capability--a-typed-mixin) land at each backend's persistence boundary — the aggregate class stays pure:
 
 ::: tabs backend
 == node
@@ -548,9 +548,9 @@ _observeOnUpdate(persisted: Order): AuditEntry[] {
 One header after the declaration name lists what the declaration is made of: `is` names capabilities, `has` names macros (with their arguments). Items come in any order, either word may repeat, and a bare name after a comma continues the previous word. The formatter prints one canonical form — the `is` items first, then the `has` items, each word once.
 
 ```ddd
-aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
 // the same header, a word on every item (the formatter prints the form above):
-aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is softDeletable, timestamped, attributed, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
 ```
 
 An `is` item applies a capability: the expander deep-clones its members (fields + `filter` + `stamp` + `precondition onUpdate|onDelete`) into the host. A `has` item runs a macro, and never changes a declaration outside its host (a context's aggregates are inside it); a macro that needs a capability on its host adds the `is` item itself, and `unfold` prints it in the header. An `event` header takes `is` items only.
@@ -640,11 +640,14 @@ Nothing retries a lost version race or a refused serializable commit inside a re
 
 ```ddd
 context Inventory {
-  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has softDelete, crud {
+  aggregate Item is timestamped, attributed, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete {
     name: string
+    create(name: string) { }
   }
 }
 ```
+
+`crud(updateOnly: true)` leaves out the generic `create` and `destroy`, so `softDelete` is the only way to remove an item. Plain `has crud, softDelete` adds a `destroy` too, and that one is a hard delete: `DELETE /{id}` removes the row and does not set `isDeleted`. The compiler points it out with a suggestion (`loom.crud-hard-delete`).
 
 The `softDeletable` `filter not this.isDeleted` is **non-principal**, so no auth is needed and all five backends emit it:
 

@@ -23,6 +23,8 @@ import { crossContextForeignKeys } from "../../plan/cross-context-fk.js";
 import { aggregateAt } from "../../plan/declaration-home.js";
 import {
   foreignReferences,
+  ownedByTenant,
+  referencePath,
   type ScopedReference,
   scopedReferences,
   unreachableStateReferences,
@@ -33,10 +35,9 @@ import type {
   DeclaredSystemIR,
   SystemIR,
 } from "../../types/loom-ir.js";
-import { hasTenantOwned } from "../../util/tenant-stance.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
-type ScopedReferenceTarget = Pick<ScopedReference, "part" | "field" | "target" | "targetContext">;
+type ScopedReferenceTarget = Pick<ScopedReference, "part" | "path" | "target" | "targetContext">;
 
 export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void {
   // Under `enforcement: denyByDefault` an unchecked write is a hole in the
@@ -47,7 +48,9 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
   const contexts = sys.subdomains.flatMap((sd) => sd.contexts);
   const isTenantScoped = (ctx: BoundedContextIR, ref: ScopedReferenceTarget): boolean => {
     const target = aggregateAt({ name: ref.target, context: ref.targetContext }, ctx, contexts);
-    return sys.tenancy !== undefined && target !== undefined && hasTenantOwned(target.agg);
+    return (
+      sys.tenancy !== undefined && target !== undefined && ownedByTenant(target.agg, target.home)
+    );
   };
   const seen = new Set<string>();
   const report = (
@@ -58,7 +61,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     severityOverride?: "error" | "warning",
     kind: "aggregate" | "workflow" | "projection" = "aggregate",
   ): void => {
-    const where = `${ctx.name}/${kind} ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`;
+    const where = `${ctx.name}/${kind} ${agg.name}.${ref.part ? `${ref.part}.` : ""}${referencePath(ref)}`;
     if (seen.has(where)) return;
     seen.add(where);
     const owner = ref.part ?? agg.name;
@@ -70,14 +73,14 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
       message: tenantScoped
         ? diagMessage("loom.tenancy-ref-unresolvable", {
             owner,
-            field: ref.field,
+            field: referencePath(ref),
             target: ref.target,
             context: ctx.name,
             targetContext,
           })
         : diagMessage("loom.tenancy-ref-unresolvable#unreachable", {
             owner,
-            field: ref.field,
+            field: referencePath(ref),
             target: ref.target,
             context: ctx.name,
             targetContext,
@@ -89,7 +92,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
   };
   for (const ctx of contexts) {
     for (const agg of ctx.aggregates) {
-      for (const ref of scopedReferences(agg, ctx.aggregates)) {
+      for (const ref of scopedReferences(agg, ctx)) {
         // A part's `X id` of its own aggregate is local too.
         if (
           !ref.unchecked ||
@@ -104,10 +107,10 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
           code: "loom.unchecked-same-context",
           message: diagMessage("loom.unchecked-same-context", {
             owner: ref.part ?? agg.name,
-            field: ref.field,
+            field: referencePath(ref),
             target: ref.target,
           }),
-          source: `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`,
+          source: `${ctx.name}/aggregate ${agg.name}.${ref.part ? `${ref.part}.` : ""}${referencePath(ref)}`,
           ...(agg.origin ? { origin: agg.origin } : {}),
         });
       }
@@ -121,11 +124,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
     for (const agg of ctx.aggregates) {
       // The context's own reach: what a frozen backend, or no backend, checks.
       if (sys.tenancy && (live.length === 0 || live.length < hosts.length)) {
-        for (const ref of scopedReferences(
-          agg,
-          ctx.aggregates,
-          (r) => aggregateAt(r, ctx, contexts)?.agg,
-        )) {
+        for (const ref of scopedReferences(agg, ctx, (r) => aggregateAt(r, ctx, contexts))) {
           if (ref.scope === "unresolvable") report(ctx, agg, ref);
         }
       }
@@ -151,7 +150,7 @@ export function validateRefScopes(sys: SystemIR, diags: LoomDiagnostic[]): void 
         const part = r.holder === r.owner.name ? undefined : r.holder;
         const ref = {
           ...(part ? { part } : {}),
-          field: r.field,
+          path: r.path,
           target: r.target,
           targetContext: r.targetContext,
         };
@@ -192,7 +191,10 @@ function validateForeignKeyCycles(
         })) {
           const out = edges.get(ctx.name) ?? new Map<string, string>();
           if (!out.has(ref.context)) {
-            out.set(ref.context, `${agg.name}.${ref.part ? `${ref.part}.` : ""}${ref.field}`);
+            out.set(
+              ref.context,
+              `${agg.name}.${ref.part ? `${ref.part}.` : ""}${referencePath(ref)}`,
+            );
           }
           edges.set(ctx.name, out);
         }

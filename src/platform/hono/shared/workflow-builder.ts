@@ -220,9 +220,8 @@ export function buildWorkflowsFile(
    *  of Drizzle.  Default false keeps the Drizzle output byte-identical. */
   usingMikro = false,
   /** The deployable carries auth: durable events record their EVENT ORIGIN
-   *  (ruling D1) on the outbox row, and the relay delivers each one inside
-   *  the system principal of that origin (`auth/middleware.ts`
-   *  `runAsEventOrigin`).  Auth-less output is unchanged. */
+   *  (ruling D1) on the outbox row, and the relay hands each one on with
+   *  that origin. */
   carriesOrigin = false,
   /** The isolation level a `transactional` workflow opens its transaction
    *  with: its own `transactional: <level>`, else its OWNING context's state
@@ -533,7 +532,7 @@ export function buildWorkflowsFile(
   // PG foreign_key_violation — a write named a reference that does not resolve
   // (a missing row, or one outside the row's tenant: ref-admission).  Answered
   // as the aggregate router answers it: the domain floor, dangling-reference.
-  if (writesCanTripDanglingReference(ctx.aggregates) || startsCanRefuseReference([ctx])) {
+  if (writesCanTripDanglingReference([ctx]) || startsCanRefuseReference([ctx])) {
     body.push(
       `    if (${T.sqlState}(err) === ${JSON.stringify(PG_FOREIGN_KEY_VIOLATION)}) return problem(${wfDomainStatus}, ${JSON.stringify(wireTitle("domain-floor", ctx.structuralErrorStatuses))}, ${JSON.stringify(wireFixedDetail("dangling-reference"))}, ${JSON.stringify(wireCode("dangling-reference"))});`,
     );
@@ -777,10 +776,9 @@ function emitSubscriptionHandlers(
       calls,
       whys,
       delivery.size > 0 ? destinations : undefined,
-      // Every reactor the dispatcher runs inline runs as the system principal.
-      // A durable event reaches it only from the relay, which
-      // already opened that frame; an event carried only by ephemeral
-      // channels is dispatched inline and needs its own.
+      // A durable event reaches the dispatcher only from the relay, which already
+      // opened a log frame; an event carried only by ephemeral channels is
+      // dispatched inline and needs its own.
       carriesOrigin ? (event) => !durable.has(event) : () => false,
       commands,
       carriesOrigin && sys !== undefined ? orglessEventNames(sys, ctx.events) : new Set(),
@@ -817,20 +815,15 @@ function emitDispatcherFactory(
    *  event names its row's destination and runs only that handler; an inline
    *  dispatch names none and runs every handler. */
   destinations?: ReadonlyMap<string, string>,
-  /** Whether a reactor to `event` runs in a frame of its own whose principal
-   *  is the system principal of the dispatching frame (ruling D1), as a
-   *  relayed delivery does: audit and history rows it writes name the system
-   *  principal `causedBy` the caller, never the caller.  The dispatching
-   *  frame of an event raised in another tenant is the tenant it was raised in
-   *  (`platform/delivery.ts`), so the reactor runs there, with
-   *  no user. */
+  /** Whether a reactor to `event` runs in a log frame of its own, as a relayed
+   *  delivery does: its lines name the user behind the event, or nobody when it
+   *  was raised in another tenant. */
   systemFrame: (event: string) => boolean = () => false,
   /** The command each handler runs in, by handler name; a handler absent
    *  from it runs in none. */
   commands: ReadonlyMap<string, string> = new Map(),
-  /** The tenant-less (shared) events: a reaction to one runs in a frame of its
-   *  own whose principal is the system principal with no tenant
-   *  (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
+  /** The tenant-less (shared) events: a reaction to one runs as the system
+   *  principal with no tenant, in a log frame of its own (docs/tenancy.md → "Tenant-less bodies"), whichever tenant raised it. */
   orgless: ReadonlySet<string> = new Set(),
   /** The events a log line may hold every value of (`eventsLoggedInFull`). */
   open: readonly string[] = [],
@@ -920,9 +913,9 @@ function emitDispatcherFactory(
           ? reaction
           : `${ref(tsNamed(obsModule("command"), "runCommand"))}(${JSON.stringify(command)}, () => ${reaction})`;
       const frame = orgless.has(event)
-        ? `${T.runAsEventOrigin}(from, () => ${call})`
+        ? `${T.runInOwnContext}(from.causedBy, () => ${call})`
         : systemFrame(event)
-          ? `${T.runAsEventOrigin}(origin as ${TT.EventOrigin} | null, () => ${call})`
+          ? `${T.runInOwnContext}((origin as ${TT.EventOrigin} | null)?.causedBy ?? null, () => ${call})`
           : call;
       const run = `await runReactor(opts, "${fn}", event, () => ${frame});`;
       if (!destinations) {

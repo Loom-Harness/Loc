@@ -121,16 +121,23 @@ describe("the writer of a `stamped` field", () => {
     expect(await found(`${onUpdate("datetime")}  stamp onCreate { at := now() }`)).toEqual([]);
   });
 
-  it.each([
-    "n := n + 1",
-    "n := this.n + 1",
-    "n += 1",
-  ])("does not start from the field: %s", async (stmt) => {
-    const message = await one(
-      "loom.stamped-without-stamp",
-      `stamped n: int  stamp onCreate, onUpdate { ${stmt} }`,
+  it("may name the field as `this.at`", async () => {
+    expect(await found("stamped at: datetime  stamp onCreate { this.at := now() }")).toEqual([]);
+    expect(
+      await one(
+        "loom.stamp-target-not-stamped",
+        "at: datetime  stamp onCreate { this.at := now() }",
+      ),
+    ).toContain("'Order.at'");
+  });
+
+  it("sets a value: a compound assignment is written out", async () => {
+    const { diagnostics } = await parseString(
+      model("stamped n: int  stamp onCreate { n := 0 }  stamp onUpdate { n += 2 }"),
+      { validate: true },
     );
-    expect(message).toContain("n := 0");
+    expect(diagnostics.map((d) => d.code)).toEqual(["loom.stamp-compound-assign"]);
+    expect(diagnostics[0]!.message).toContain("'n := n + 2'");
   });
 
   it("counts from a start of its own", async () => {
@@ -177,6 +184,19 @@ describe("the place of a `stamped` field", () => {
 });
 
 describe("a `protected` field", () => {
+  it("stands where an operation changes it", async () => {
+    const codes = async (...args: Parameters<typeof model>) =>
+      (await parseString(model(...args), { validate: true })).diagnostics
+        .map((d) => d.code)
+        .filter((c) => c === "loom.protected-field-place");
+    for (const holder of ["valueObject V", "command C", "payload P", "response R"]) {
+      const held = `${holder} { a: int  protected b: int }`;
+      expect(await codes("", "", "", held), holder).toHaveLength(1);
+    }
+    expect(await codes("entity Line { protected b: int = 0 }")).toEqual([]);
+    expect(await codes("", "is marks", "capability marks { protected b: int = 0 }")).toEqual([]);
+  });
+
   it("is what operations change, and `has crud` leaves it out of both inputs", async () => {
     const src = model(
       'protected status: string = "new"  operation open() { status := "open" }',

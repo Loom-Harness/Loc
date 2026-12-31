@@ -23,7 +23,6 @@ import {
   obsFile,
   obsModule,
 } from "./layout.js";
-import { AMBIENT_READERS, ON_THE_BRIDGE } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -39,6 +38,7 @@ const WIRING: ReadonlySet<string> = new Set([
 
 /** Modules that start work, so they say who it is for. */
 const ENTRIES: ReadonlySet<string> = new Set([
+  NODE_FILES.callerLookups,
   NODE_FILES.claimDelivery,
   NODE_FILES.everyTenant,
   NODE_FILES.hostApp,
@@ -55,6 +55,7 @@ const ENTRIES: ReadonlySet<string> = new Set([
   NODE_FILES.sendOnce,
   NODE_FILES.sendResultPurge,
   NODE_FILES.uploadCleanup,
+  NODE_FILES.testWork,
 ]);
 
 const base = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
@@ -122,18 +123,18 @@ const KINDS = {
   dispatcher: (path) => path === NODE_FILES.workflows || path === NODE_FILES.projections,
   /** Says who a request, a reaction or a `with` block runs as. */
   callers: (path) => path === authFile("callers"),
+  /** Asks the stores who may work for whom, and with which role. */
+  callerLookups: (path) => path === NODE_FILES.callerLookups,
   /** The store of the request keys, which reads a stored answer. */
   idempotencyStore: (path) => path === NODE_FILES.idempotencyStore,
-  /** Opens a `work` for code that is not handed one yet. */
-  bridge: (path) => path === NODE_FILES.ambientWork,
-  /** The generated project's own tests.  One runs as the user it names (`runAsUser`), and
-   *  opens its `work` over the bridge for them: it can make no other caller, so no test is
-   *  a way around a gate. */
+  /** Opens the `work` of a generated test. */
+  testWork: (path) => path === NODE_FILES.testWork,
+  /** The generated project's own tests.  One runs as the user it names (`test/work.ts`): it
+   *  can make no other caller, so no test is a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
-  /** Still opens its repositories for the ambient caller. */
-  onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
-  /** Still asks the ambient frame who the caller is. */
-  ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
+  /** Runs the bodies of handlers and workflows, whose `with` blocks work for another
+   *  caller. */
+  withBlocks: (path) => /^[^/]+\/(?:dispatch|[^/]+\.workflow)\.ts$/.test(path),
   /** The log's frame: ids, the logger and the running command. */
   obs: (path) => path.startsWith(obsFile("x").slice(0, -"x.ts".length)),
 } as const satisfies Record<string, (path: string) => boolean>;
@@ -248,7 +249,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // gate, or for another tenant's user.
     from: kit("store"),
     names: ["principalScope", "reactionScope", "anonymousScope"],
-    only: ["callers", "bridge"],
+    only: ["callers"],
     why: "only `platform/auth/callers.ts` says which user a body runs for",
   },
   {
@@ -270,8 +271,8 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // They decide who may enter a tenant, and with which role.
     from: callersModule,
     names: ["bindCallerLookups"],
-    only: ["hostApp"],
-    why: "only the host app says what is read before a body runs for another caller",
+    only: ["callerLookups"],
+    why: "only `platform/caller-lookups.ts` says what is read before a body runs for another caller",
   },
   {
     from: callersModule,
@@ -280,30 +281,25 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a module that starts work names its caller",
   },
   {
-    // Each runs a body as somebody else: in another tenant, as another principal.
+    // Each runs a body as somebody else: in another tenant, as another principal.  What
+    // such a block raises keeps the block's origin.
     from: callersModule,
-    names: ["inTenant", "asPrincipal"],
-    only: ["onTheBridge"],
+    names: ["inTenant", "asPrincipal", "raisedIn"],
+    only: ["withBlocks"],
     why: "only a body with a `with` block runs for another caller",
   },
   {
-    // Who the caller is stands on the `work`.  The frame may name somebody else.
+    // The frame is the log's.  Who the caller is stands on the `work`.
     from: (module) => `~/${module}` === obsModule("als"),
     names: ["requestContext", "requestContextStore"],
-    only: ["auth", "obs", "bridge"],
-    why: "the caller is the `work`'s; the list of those that read the ambient frame only shrinks",
+    only: ["auth", "obs"],
+    why: "the frame is the log's: the caller stands on the `work`",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["requireCurrentUser", "currentEventOrigin"],
-    only: ["ambientReader", "bridge"],
-    why: "a module takes its caller from its `work`; the list of those that ask the frame only shrinks",
-  },
-  {
-    from: (module) => `~/${module}` === authModule("middleware"),
-    names: ["raisedOrigin"],
-    only: ["callers"],
-    why: "an event carries the origin `raisedBy` gave it (`Raised.origin`)",
+    names: ["principalOf"],
+    only: ["testWork"],
+    why: "only the entry of a generated test makes a user from claims",
   },
   {
     from: (module) => `~/${module}` === authModule("middleware"),
@@ -325,16 +321,10 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     why: "only a dispatcher of events runs a body as a reaction",
   },
   {
-    from: kit("work"),
-    names: ["unboundedWork"],
-    only: ["bridge"],
-    why: "only the bridge for code without an entry opens a `work` that never ends",
-  },
-  {
-    from: kit("ambientWork"),
-    names: ["ambientWork", "dispatcherOf", "inTenant", "asPrincipal"],
-    only: ["onTheBridge", "test"],
-    why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
+    from: kit("testWork"),
+    names: ["testing", "actingAs"],
+    only: ["test"],
+    why: "a module takes the `work` of its entry; only a generated test makes its own",
   },
   {
     // The whole `work` behind the narrow one hand-written code holds.

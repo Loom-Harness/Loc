@@ -1,0 +1,81 @@
+{
+  "title": "a reference to a base type is checked like one to its subtypes, wherever it is given",
+  "doc": "tenancy",
+  "backends": [
+    "node"
+  ],
+  "note": "Node only: the hand-written body is under hatches/base-reference/node/, and the frozen backends refuse the reference (`loom.target-frozen-unsupported`).",
+  "frozenRefused": [
+    "dotnet",
+    "java",
+    "python",
+    "vanilla"
+  ],
+  "apiCaller": {
+    "//": "The subject is what a save admits; the reads by id and the registry's routes are other fixtures'.",
+    "uncalled": {
+      "route:GET /api/orgs/{id}": "getById",
+      "route:POST /api/orgs": "create",
+      "route:GET /api/orgs": "autoFindAll",
+      "route:GET /api/parties/{id}": "getById",
+      "route:GET /api/persons/{id}": "getById",
+      "route:GET /api/companies/{id}": "getById",
+      "route:GET /api/firms/{id}": "getById",
+      "route:GET /api/persons": "autoFindAll",
+      "route:GET /api/companies": "autoFindAll",
+      "route:GET /api/firms": "autoFindAll",
+      "route:GET /api/tickets/{id}": "getById",
+      "route:GET /api/slips/{id}": "getById"
+    }
+  },
+  "authzGate": {
+    "//": "The tenant floor's refusal arms are the tenancy fixtures' subject; here a reference to another tenant's row is refused in the e2e body.",
+    "create POST /api/orgs": "sharedTenancyIdentity",
+    "getById GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "find GET /api/orgs": "sharedTenancyIdentity",
+    "create POST /api/persons": "sharedTenancyIdentity",
+    "getById GET /api/persons/{id}": "sharedTenancyIdentity",
+    "find GET /api/persons": "sharedTenancyIdentity",
+    "create POST /api/firms": "sharedTenancyIdentity",
+    "getById GET /api/firms/{id}": "sharedTenancyIdentity",
+    "find GET /api/firms": "sharedTenancyIdentity",
+    "create POST /api/deals": "sharedTenancyIdentity",
+    "getById GET /api/deals/{id}": "sharedTenancyIdentity",
+    "operation POST /api/deals/{id}/move": "sharedTenancyIdentity",
+    "operation POST /api/deals/{id}/invite": "sharedTenancyIdentity",
+    "operation POST /api/deals/{id}/bill": "sharedTenancyIdentity",
+    "operation POST /api/deals/{id}/hint": "sharedTenancyIdentity",
+    "operation POST /api/slips/{id}/hint": "sharedTenancyIdentity",
+    "find GET /api/deals": "sharedTenancyIdentity",
+    "create POST /api/tickets": "sharedTenancyIdentity",
+    "getById GET /api/tickets/{id}": "sharedTenancyIdentity",
+    "find GET /api/tickets": "sharedTenancyIdentity",
+    "create POST /api/slips": "sharedTenancyIdentity",
+    "getById GET /api/slips/{id}": "sharedTenancyIdentity",
+    "find GET /api/slips": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/orgs": "sharedTenancyIdentity",
+    "explicitHandler GET /api/persons/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/firms/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/deals/{id}": "sharedTenancyIdentity",
+    "explicitHandler POST /api/deals/{id}/move": "sharedTenancyIdentity",
+    "explicitHandler POST /api/deals/{id}/invite": "sharedTenancyIdentity",
+    "explicitHandler POST /api/deals/{id}/bill": "sharedTenancyIdentity",
+    "explicitHandler POST /api/deals/{id}/hint": "sharedTenancyIdentity",
+    "explicitHandler POST /api/slips/{id}/hint": "sharedTenancyIdentity",
+    "explicitHandler GET /api/persons": "sharedTenancyIdentity",
+    "explicitHandler GET /api/firms": "sharedTenancyIdentity",
+    "explicitHandler GET /api/deals": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tickets/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/tickets": "sharedTenancyIdentity",
+    "explicitHandler GET /api/slips/{id}": "sharedTenancyIdentity",
+    "explicitHandler GET /api/slips": "sharedTenancyIdentity"
+  },
+  "typing": {
+    "unknown{no-rule}": {
+      "n": 2,
+      "why": "the 2 seed rows: the pass has no rule for a seed row",
+      "issue": "#6425"
+    }
+  }
+}

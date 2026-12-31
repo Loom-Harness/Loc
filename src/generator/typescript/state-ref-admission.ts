@@ -13,12 +13,8 @@
 // one, which an event may name.  The refusal is an aggregate's, so a request answers
 // it as a dangling reference and a delivery fails.
 
-import type { StateReference } from "../../ir/plan/ref-scope.js";
-import type {
-  EnrichedAggregateIR,
-  EnrichedBoundedContextIR,
-  FieldIR,
-} from "../../ir/types/loom-ir.js";
+import { inValueObject, referencePath, type StateReference } from "../../ir/plan/ref-scope.js";
+import type { EnrichedAggregateIR, EnrichedBoundedContextIR } from "../../ir/types/loom-ir.js";
 import { escapeTargetFieldMember } from "../../util/target-identifiers.js";
 import { ref as symbolRef } from "../_imports/symbol.js";
 import { jsGlobal, tsNamed } from "../_imports/ts.js";
@@ -34,9 +30,10 @@ import {
 } from "./emit/read-port.js";
 import { NODE_MODULES } from "./layout.js";
 import { openOnWork, STORE_WORK } from "./open-repository.js";
-import { danglingReferenceErrorLines, nobodyLines, REFUSE } from "./ref-admission.js";
+import { danglingReferenceErrorLines, idsBelow, nobodyLines, REFUSE } from "./ref-admission.js";
+import { probedRows } from "./referenced-rows.js";
 import { renderModuleExpr } from "./render-module-expr.js";
-import { drizzleScopeCall, repoTableName } from "./repository-find-predicate.js";
+import { drizzleRowsScope, repoTableName } from "./repository-find-predicate.js";
 import { T, TT } from "./ts-symbols.js";
 
 /** A reference a store's save checks, with its target. */
@@ -44,6 +41,9 @@ export interface StateProbe {
   readonly ref: StateReference;
   readonly target: EnrichedAggregateIR;
   readonly producer: EnrichedBoundedContextIR;
+  /** The property of the record's row that stores the reference.  A stored event
+   *  has none: it is read whole. */
+  readonly stored: () => string;
 }
 
 const admitsFn = (target: { name: string }): string => `admits${target.name}`;
@@ -56,15 +56,27 @@ function foundLines(probe: StateProbe, usingMikro: boolean): string[] {
     return [
       `  const found = ${set}((await ${openOnWork(repositoryClass(target.name))}.findManyByIds(ids.map((id) => ${T.Ids}.${target.name}Id(id)))).map((row) => row.id as string));`,
     ];
+  const rows = probedRows(target, producer);
   if (usingMikro)
     return [
       "  const found = await work.run(async (handle) => {",
       `    const db = ${symbolRef(tsNamed(NODE_MODULES.callerFilters, "managerFor"))}(${T.sqlOf}<${TT.EntityManager}>(handle), work.caller);`,
-      `    return ${set}((await db.find(${rowRef(rowClassOf(target.name))}, { id: { $in: [...ids] } })).map((row) => row.id));`,
+      ...(rows.length === 1
+        ? [
+            `    return ${set}((await db.find(${rowRef(rowClassOf(rows[0]!.name))}, { id: { $in: [...ids] } })).map((row) => row.id));`,
+          ]
+        : [
+            `    const found = ${set}();`,
+            ...rows.map(
+              (r) =>
+                `    for (const row of await db.find(${rowRef(rowClassOf(r.name))}, { id: { $in: [...ids] } })) found.add(row.id);`,
+            ),
+            "    return found;",
+          ]),
       "  });",
     ];
-  const table = `${T.schema}.${repoTableName(target, producer)}`;
-  const scope = drizzleScopeCall(target, producer, { by: "work.caller" });
+  const table = `${T.schema}.${repoTableName(rows[0]!, producer)}`;
+  const scope = drizzleRowsScope(rows, producer, { by: "work.caller" });
   return [
     "  const found = await work.run(async (handle) => {",
     `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`,
@@ -78,11 +90,11 @@ const handleLine = (usingMikro: boolean): string =>
     ? `    const db = ${T.sqlOf}<${TT.EntityManager}>(handle).fork({ keepTransactionContext: true });`
     : `    const db = ${T.sqlOf}<${TT.NodePgDatabase}<typeof ${TT.schema}>>(handle);`;
 
-/** Whether some id names a row of another tenant: read without the caller's scope, and
+/** Whether some id names a row of another tenant, or of another type: read without the caller's scope, and
  *  answered as a yes or no. */
 function rivalLines({ target, producer }: StateProbe, usingMikro: boolean): string[] {
   return [
-    `/** Whether some id names a ${target.name} of another tenant. */`,
+    `/** Whether some id names a ${target.name} of another tenant, or a row of another type. */`,
     `async function ${rivalMethod(target)}(work: ${STORE_WORK}, ids: readonly string[]): Promise<boolean> {`,
     "  const tenants = await work.run(async (handle) => {",
     handleLine(usingMikro),
@@ -173,21 +185,32 @@ const member = (record: string, field: string): string =>
 /** The references `record` holds, as the elements of an array literal. */
 function heldBy(record: string, refs: readonly StateReference[]): string {
   return refs
-    .map((r) => (r.collection ? `...(${member(record, r.field)} ?? [])` : member(record, r.field)))
+    .map((r) => {
+      if (inValueObject(r))
+        return r.path.some((s) => s.collection)
+          ? `...[${record}]${idsBelow(r.path)}`
+          : [record, ...r.path.map((s) => escapeTargetFieldMember("ts", s.name))]
+              .join("?.")
+              .replace("?.", ".");
+      const field = member(record, referencePath(r));
+      return r.path[0]!.collection ? `...(${field} ?? [])` : field;
+    })
     .join(", ");
 }
 
 /** One statement per reference of a state: `state`'s fields against those of the
- *  stored `held` (an expression that may be undefined). */
+ *  stored `held` (an expression that may be undefined).  `flat`: `state` is a row
+ *  itself, which holds a value object as its columns. */
 export function admitStateLines(
   probes: readonly StateProbe[],
-  a: { work: string; state: string; held: string; pad: string },
+  a: { work: string; state: string; held: string; flat: boolean; pad: string },
 ): string[] {
-  return probes.map(({ ref, target }) => {
-    const old = ref.collection
-      ? `${member(`${a.held}?`, ref.field)} ?? []`
-      : `[${member(`${a.held}?`, ref.field)}]`;
-    return `${a.pad}await ${admitsFn(target)}(${a.work}, added([${heldBy(a.state, [ref])}], ${old}));`;
+  return probes.map(({ ref, target, stored }) => {
+    const nested = inValueObject(ref);
+    const held = member(`${a.held}?`, stored());
+    const old = !nested && ref.path[0]!.collection ? `${held} ?? []` : `[${held}]`;
+    const now = nested && a.flat ? member(a.state, stored()) : heldBy(a.state, [ref]);
+    return `${a.pad}await ${admitsFn(target)}(${a.work}, added([${now}], ${old}));`;
   });
 }
 
@@ -216,7 +239,7 @@ export function admitEventLines(
   });
 }
 
-/** The fields a store's save reads back to tell a new reference from a held one. */
-export const probedFields = (probes: readonly StateProbe[]): FieldIR["name"][] => [
-  ...new Set(probes.map((p) => p.ref.field)),
+/** The row properties a store's save reads back to tell a new reference from a held one. */
+export const probedFields = (probes: readonly StateProbe[]): string[] => [
+  ...new Set(probes.map((p) => p.stored())),
 ];

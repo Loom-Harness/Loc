@@ -8,7 +8,7 @@ import {
   systemScope,
   tenantScope,
 } from "~/platform/store";
-import { type Delivery, unboundedWork, type Work, withWork } from "~/platform/work";
+import { type Delivery, type Work, withWork } from "~/platform/work";
 
 class Amount {
   value = 1;
@@ -106,8 +106,5 @@ describe("the caller", () => {
       replace(work.as(ann));
       expect(work.caller).toBe(ann);
     });
-    const bridge = unboundedWork(db, () => ann, quiet);
-    replace(bridge);
-    expect(bridge.caller).toBe(ann);
   });
 });

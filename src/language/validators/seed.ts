@@ -16,8 +16,10 @@
 import { AstUtils, type ValidationAcceptor } from "langium";
 import { diagMessage } from "../../diagnostics/messages.js";
 import { CAPABILITIES_TAG } from "../../util/capability-tag.js";
+import { isNeverSent } from "../../util/field-access.js";
 import { snake, upperFirst } from "../../util/naming.js";
 import { declaredShapeOf } from "../binding-layout.js";
+import { chainProperties } from "../factory-call.js";
 import type { Aggregate, BoundedContext, Model, Seed } from "../generated/ast.js";
 import {
   isBoundedContext,
@@ -207,6 +209,13 @@ function checkSeed(seed: Seed, accept: ValidationAcceptor): void {
     // undefined on a partially-parsed AST (langium validates broken input);
     // guard so the validator reports the parse error rather than throwing.
     const seen = new Set<string>();
+    const serverOwned = new Map(
+      !seed.raw && agg && agg.persistedAs !== "eventLog"
+        ? chainProperties(agg)
+            .filter((p) => isNeverSent(p.access))
+            .map((p) => [p.name, p.access])
+        : [],
+    );
     for (const f of row.value?.fields ?? []) {
       if (seen.has(f.name)) {
         accept(
@@ -229,6 +238,21 @@ function checkSeed(seed: Seed, accept: ValidationAcceptor): void {
           property: "name",
           code: "loom.seed-id-needs-raw",
         });
+      }
+
+      // Rule 9 — a domain row passes what `create` takes, and no `create` takes a
+      // field the server owns.  An event-sourced row passes the parameters of
+      // its `create`, which are no fields.
+      if (agg && serverOwned.has(f.name)) {
+        accept(
+          "error",
+          diagMessage("loom.seed-server-field", {
+            agg: agg.name,
+            field: f.name,
+            access: serverOwned.get(f.name),
+          }),
+          { node: f, property: "name", code: "loom.seed-server-field" },
+        );
       }
 
       if (seed.raw && (isObjectLit(f.value) || isBuilderCall(f.value))) {

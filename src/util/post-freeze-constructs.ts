@@ -291,10 +291,16 @@ const SORTED = [
    *  workflow is keyed by: the instance is found by a key it is not answered
    *  with (`instanceWireShape`, `src/ir/enrich/enrichments.ts`). */
   "record:keylessInstance@workflow",
+  /** A reference to a base type whose subtypes' read scope the save asks
+   *  (`referencedRows`, `src/ir/plan/ref-scope.ts`). */
+  "ref:base@aggregate",
   /** An `X id unchecked` field of an aggregate or part: the reference is
    *  stored as given — no admission probe, no foreign key — and following it
    *  yields `X?` (`src/ir/plan/ref-scope.ts`). */
   "ref:unchecked@aggregate",
+  /** An `X id` inside a value object an aggregate or part stores, whose target
+   *  is scoped by tenant: the save checks the row it names. */
+  "ref:valueObject@aggregate",
   /** A `softDeletable` tenant registry: its soft-deleted row is a closed tenant,
    *  refused on every entry and dropped by delivery (`closableRegistry`,
    *  `src/ir/plan/closed-tenant.ts`). */

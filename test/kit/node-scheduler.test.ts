@@ -28,6 +28,28 @@ describe("node kit: interval tick", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it("claims and builds with one clock reading, so a late claim keeps its time", async () => {
+    vi.useFakeTimers({ now: 1000 });
+    try {
+      const claimed: Date[] = [];
+      const dispatch = vi.fn().mockResolvedValue(undefined);
+      await createIntervalTick(
+        "t",
+        async (at) => {
+          claimed.push(at);
+          vi.setSystemTime(9000); // the claim answers late
+          return true;
+        },
+        (at) => at.getTime(),
+        dispatch,
+      )();
+      expect(claimed.map((d) => d.getTime())).toEqual([1000]);
+      expect(dispatch).toHaveBeenCalledWith(1000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("skips a poll that overlaps a running one and survives a failing dispatch", async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));

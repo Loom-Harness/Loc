@@ -29,9 +29,8 @@ import type {
   SystemIR,
 } from "../types/loom-ir.js";
 import { homeOf } from "../util/home-of.js";
-import { byIdRouteFind } from "../util/read-gates.js";
 import { walkExprDeep } from "../util/walk.js";
-import { findLadder, ladderPredicates } from "./gate-ladder.js";
+import { byIdReadGate } from "./gate-ladder.js";
 import { type ReadMask, readMasks } from "./mask-points.js";
 import { type ReadScope, rowScopeRestrictions } from "./row-scope.js";
 
@@ -149,8 +148,7 @@ export function gatheredRead<C extends BoundedContextIR>(
   ) => {
     const agg = ctx?.aggregates.find((a) => a.name === aggName);
     if (!ctx || !agg) return;
-    const repo = ctx.repositories.find((r) => r.aggregateName === aggName);
-    const [gate] = ladderPredicates(findLadder(byIdRouteFind(repo)));
+    const gate = byIdReadGate(agg, ctx);
     const form = formOf(host.name, ctx.name, scope);
     out.push({
       role,

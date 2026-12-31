@@ -63,6 +63,12 @@ exact record, and multi-tenancy's `tenant: user.tenantId` reads
 `currentUser.tenantId`. There is one principal record, not one per
 feature.
 
+On `node` the shape is split: the carrier holds the log's half (`correlationId`,
+`scopeId`, `parentId`, `startedAt`, `locale` and the caller's id as `actorId`), and
+`currentUser` stands on the unit of work a body runs on (`work.caller`,
+`platform/work.ts`). A gate, a filter or a stamp takes the caller from the `work`; the
+generator refuses a module that asks the carrier.
+
 ## Field ownership — who sets it, who reads it
 
 | Field | Set by | Read by |

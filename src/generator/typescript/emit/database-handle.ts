@@ -4,7 +4,7 @@
 
 import { ref } from "../../_imports/symbol.js";
 import { tsNamed } from "../../_imports/ts.js";
-import { authModule, NODE_MODULES } from "../layout.js";
+import { NODE_MODULES } from "../layout.js";
 import { T } from "../ts-symbols.js";
 
 /** The connection of `database`; undefined on a deployable with one. */
@@ -17,15 +17,3 @@ export const readingBeside = (database: string | undefined): string =>
   database === undefined
     ? "(handle ?? db) as typeof db"
     : `${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(${JSON.stringify(database)}, handle)`;
-
-/** The two members of `PartnerRows` for partner rows on `database`. */
-export const partnerRowsOn = (database: string | undefined, isPartner: string): string[] => {
-  const read =
-    database === undefined
-      ? "work.run(read)"
-      : `work.on(${JSON.stringify(database)}).run((own) => read(new ${T.OpenHandles}([[${JSON.stringify(database)}, own]])))`;
-  return [
-    `names: (asking, from, handle) => ${isPartner}(${readingBeside(database)}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(asking), from)`,
-    `reading: (work, read) => ${read}`,
-  ];
-};

@@ -53,6 +53,10 @@ const POOL_TIMEOUT_MS = 5000;
 /** The connections one process holds, unless `DATABASE_POOL_MAX` says otherwise. */
 const POOL_MAX = 10;
 
+/** The options of one connection, outside the pool, to the database in `env`. */
+export const drizzleConnection = (env: string): string =>
+  `{ connectionString: process.env.${env}, connectionTimeoutMillis: Number(process.env.${RUNTIME_ENV.dbPoolTimeoutMs} ?? ${POOL_TIMEOUT_MS}) }`;
+
 /** The `pg` pool over the connection string in `env`, watched
  *  (`platform/obs/database.ts`). */
 export const drizzlePool = (env: string): string =>

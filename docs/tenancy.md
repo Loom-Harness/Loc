@@ -239,7 +239,7 @@ aggregate Organization is optimisticallyConcurrent { name: string }   // you wri
 // node — <context>/organization.repository.ts (generated)
 async all(): Promise<Organization[]> {
   const tenantRows = await this.db.select().from(schema.tenants)
-    .where(eq(schema.organizations.id, requireCurrentUser().tenantId));
+    .where(eq(schema.organizations.id, userOf(this.#work.caller).tenantId));
   ...
 }
 ```
@@ -289,7 +289,7 @@ Per-backend registry read scope (each row compile-gated by the corpus legs over
 
 | Backend | Registry read scope | Malformed claim |
 |---|---|---|
-| node (Hono/Drizzle) | `eq(schema.organizations.id, requireCurrentUser().tenantId)` AND-ed into every root read | 401: the token describes no principal |
+| node (Hono/Drizzle) | `eq(schema.organizations.id, userOf(this.#work.caller).tenantId)` AND-ed into every root read | 401: the token describes no principal |
 | .NET (EF Core) | `HasQueryFilter("IdFilter", x => x.Id == __SelfScopeId_Organization_0)`, a hoisted `OrganizationId?` member | `Guid.TryParse(…) ? new OrganizationId(g) : null` → `= NULL` |
 | elixir (Ecto) | `fragment("? = ?", record.id, ^…)` — cast in Elixir, compared on the uuid column so the PK index still serves it | `Ecto.UUID.cast/1` → `nil` → `= NULL` |
 | python (SQLAlchemy) | `OrganizationRow.id == user.guid_claim("tenant_id")`, a `with_loader_criteria` the read-scope hook (`app/host/read_scope.py`) builds from the request principal on every ORM read (`false()` with no principal) | `guid_claim` → `None` → `IS NULL` |
@@ -349,7 +349,7 @@ projection PlatformRevenue {          // every tenant's revenue, to any caller
 
 ```ts
 // the emitted read — no `where`, where the un-bypassed sibling carries
-// `.where(eq(schema.workOrders.tenant, requireCurrentUser().orgId))`
+// `.where(eq(schema.workOrders.tenant, userOf(this.#work.caller).orgId))`
 const [row] = await db.select({ revenue: sum(schema.workOrders.amount) }).from(schema.workOrders);
 ```
 
@@ -521,7 +521,7 @@ rows hold the tenant as text.
 
 | Backend | Read scope | Create stamp |
 |---|---|---|
-| node (Hono/Drizzle) | `.where(and(…, eq(t.tenant, whose(use).operatingTenant)))` on every repository read | `stampInsert<Agg>` copies the operating tenant off the ambient principal — `{ ...row, tenant: currentUser.operatingTenant }` (no-op for system/seed saves) |
+| node (Hono/Drizzle) | `.where(and(…, eq(t.tenant, whose(use).operatingTenant)))` on every repository read | `stampInsert<Agg>` copies the tenant of the `work`'s caller (no-op for system/seed saves) |
 | .NET (EF Core) | `HasQueryFilter(x => x.TenantId == RequestContext.Current!.CurrentUser!.TenantId)` | the `AuditableInterceptor` (a `SaveChangesInterceptor`) sets `Property(x => x.TenantId).CurrentValue = RequestContext.Current!.CurrentUser!.TenantId` on `Added` |
 | elixir (Ecto) | a `Repo.prepare_query/3` clause on the schema, fail-closed `^(current_user && current_user.tenant_id)` against the read's `current_user:` or the ambient principal; raises when neither is set (`Repo.async/1` carries it into a task) | `Ecto.Changeset.put_change(:tenant_id, current_user && current_user.tenant_id)` |
 | python (FastAPI/SQLAlchemy) | one `do_orm_execute` hook (`app/host/read_scope.py`) adds `with_loader_criteria(<Row>, <Row>.tenant_id == user.tenant_id)` to every ORM read; `false()` with no principal | `self._tenant_id = current_user.tenant_id` in the create factory |
@@ -550,7 +550,7 @@ test "beta cannot read acme's note" as { tenantId: "00000000-0000-4000-8000-0000
 ```
 
 Each backend runs it under the principal its auth middleware would bind
-(`runAsUser` / `current_user_var` / a `RequestContext` frame /
+(`principalOf` / `current_user_var` / a `RequestContext` frame /
 `CurrentUserAccessor.actAs` / the threaded actor) — see the
 [testing reference](language-reference/18-testing.md#running-as-a-principal).
 
@@ -608,14 +608,59 @@ off the referenced aggregate (D-REF-ADMISSION):
 |---|---|---|
 | `tenantOwned`, table beside the row | `row-tenant` | probed under the target's read scope |
 | shared data, or no tenancy | `global` | the foreign key alone |
+| a base type | its subtypes' | a row of any subtype, each under that subtype's own scope; a base in the middle admits only what is below it |
 | the registry | `global` | the foreign key alone — a row may name another tenant (a share's grantee) |
 | `tenantOwned` in another context the deployable cannot reach | `unresolvable` | no check is possible: `loom.tenancy-ref-unresolvable` is an error under `enforcement: denyByDefault`, a warning under `opt` |
+
+A reference to a base type is checked like one to its subtypes, since it names one of
+their rows. The frozen backends refuse it (`loom.target-frozen-unsupported`) where a
+subtype adds the scope.
+
+```ddd
+abstract aggregate Party { name: string }
+aggregate Person extends Party is tenantOwned { nick: string }
+aggregate Firm extends Party is tenantOwned { vat: string }
+aggregate Deal is tenantOwned { party: Party id }   // probed: a Person or a Firm the caller may read
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const found = await tx.select({ id: schema.party.id }).from(schema.party).where(and(
+  inArray(schema.party.id, fresh),
+  or(personScope({ by: this.#work.caller }), firmScope({ by: this.#work.caller })),
+));
+```
+
+A reference inside a **value object** is a reference of the row that stores the value
+object, at any depth: a field, an optional one, a value object in another, a list, on an
+aggregate, a part, a workflow's state, a stored event or a fold's row. It is checked by
+the same rules, and one the row holds already in the same place stays. The child table of
+a list of value objects has no foreign key to the rows its elements name, so the save
+asks for a shared row too. The frozen backends refuse a reference inside a value object
+(`loom.target-frozen-unsupported`) where it is probed.
+
+```ddd
+valueObject Terms { party: Party id  note: string }
+aggregate Deal is tenantOwned {
+  terms: Terms        // probed: Party's read scope
+  earlier: Terms[]    // each element probed
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const earlierPartyIds = [deal].flatMap((o) => o.earlier).map((o) => o.party)…;
+const held = new Set((await tx.select({ ref: schema.dealEarlier.party }).from(schema.dealEarlier)
+  .where(eq(schema.dealEarlier.parentId, deal.id))).map((row) => row.ref as string));
+```
+<!-- gate: `test/fixtures/corpus/value-object-reference.ddd` -->
 
 A reference into **another context** is checked on save wherever the
 deployable hosts the producer's context (`foreignReferences`).  The check is the producer's
 ordinary by-id read as the caller: its read gate (`policy { read X requires
 … }`, or the deny literal under `denyByDefault`), then a lookup under its read
-scope.  A row the caller could not read — another tenant's, one the gate
+scope.  For a base that gate is the one of every subtype, as on the base's own route; a
+projection `from` or `join` of a base in another context asks the same.  A row the caller could not read — another tenant's, one the gate
 refuses, one that does not exist — is refused alike, with the same 422.  This
 holds for any target, shared and untenanted ones included (existence is
 checked too; where the two contexts share one database the id also gets a
@@ -643,7 +688,7 @@ producer's gate and read scope inside itself:
 async admitsVault(ids: readonly string[]): Promise<boolean> {
   const wanted = new Set(ids);
   if (wanted.size === 0) return true;
-  if (!(requireCurrentUser().role === "manager")) return false;
+  if (!(userOf(this.#work.caller).role === "manager")) return false;
   const found = await databaseHandle("d_crm").select({ id: schema.vaults.id })
     .from(schema.vaults).where(and(inArray(schema.vaults.id, [...wanted]), vaultScope()));
   return found.length === wanted.size;
@@ -974,11 +1019,9 @@ rows no tenant command owns. In a tenant system, a fold over tenant events
 **tenant-scoped**:
 
 - **Stamp.** The fold reads the event's tenant from its metadata — the event
-  origin of the frame the event is dispatched in (the raising request, the
-  stream tenant's frame for an event-sourced append, the row tenant's frame
-  for a state `tenantOwned` row a principal of another tenant wrote through a
-  write share, or the frame the outbox relay / broker consumer opens from
-  `tenantid`) — and stamps the row's
+  origin it carries: the tenant of the raising request, of the stream for an
+  event-sourced append, of the row for a state `tenantOwned` row a principal of
+  another tenant wrote through a write share, or the envelope's `tenantid` — and stamps the row's
   `tenant_id`, the column a `tenantOwned` table carries. An event with no
   tenant (raised outside any principal) folds into no row.
 - **Key.** The row is keyed by `(tenant_id, <key>)`, so two tenants folding
@@ -1003,12 +1046,11 @@ projection Totals key: acct {
 
 ```ts
 // node — host/projections.ts
-const origin = currentEventOrigin();
-const tenant = origin?.tenant;
+const tenant = work.caller.tenant; // the event's
 if (tenant == null) return;
-const state = (await loadTotals(db, key, tenant)) ?? { acct: key, tenantId: tenant };
+await foldIntoTotals(work, e.acct, …, (state) => { state.paid = e.amount; });
 // GET /projections/totals
-const rows = await db.select().from(schema.totalses).where(eq(schema.totalses.tenantId, String(requireCurrentUser().tenantId)));
+openTotals(work).all(); // the rows of `work.caller.tenant`
 ```
 
 ```sql
@@ -1205,8 +1247,8 @@ with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403
 ```
 
 ```ts
-// node, in runInOrg, before the body runs
-const state = await tenantState(target, handle);
+// node, in inTenant, before the body runs
+const state = await lookups().stateOf(work, target);
 if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
 ```
 
@@ -1239,8 +1281,8 @@ and writes in the event's tenant too
 ([`channels.md` § Event origin](channels.md#event-origin--the-reactors-tenant-across-the-outbox-and-the-broker)).
 
 ```ts
-// node — the stream's reactors run in the stream's tenant
-await runAsEventOrigin({ tenant: aggregate.tenant, causedBy: origin?.causedBy ?? null }, dispatchAll);
+// node — a listener starts from the origin the event carries
+await reacting(on, raised, "Paid starts Bill", origin, (work) => billStartPaid(work, event));
 ```
 
 ## The registry — `is tenantRegistry`
@@ -1517,7 +1559,7 @@ two decisions, and the time between them is the operator's.
 | By-id answers in a [cache](resources.md#the-by-id-read-cache--kind-cache) | Not touched: nobody is admitted to the closed tenant to read one, and each goes at its ttl |
 | Audit entries and access records | Kept: only the [audit retention](boundaries.md#retention-and-offboarding) removes them, by age |
 | The registry row | Kept: it says the tenant is closed |
-| Another tenant's rows and shared data, also where they name the tenant (a partner link or a share that points to it) | Kept, and counted in the output |
+| Another tenant's rows and shared data, also where they name the tenant (a partner link, a share that points to it, the address of a file it uploaded) | Kept, and counted in the output |
 | An entry of another tenant's list (`peers: Doc id[]`) that names a row of the tenant | Deleted with that row, and counted under its table |
 | A row of another tenant, or of shared data, whose field refers to a row of the tenant (`doc: Doc id`) | Kept, and it stops the purge |
 
@@ -1636,14 +1678,19 @@ subdomain Ops {
 
 ### Events between partner tenants
 
-An `emit` inside `with currentTenant = x { … }` raises its event in
-tenant `x` on behalf of the tenant the block was entered from. When the two tenants
-differ, the emit crosses tenants, and it passes only while they are partners:
-`x` holds a partner row naming the sending tenant, as the rows stand inside the
-emitting transaction. A tenancy with no `partnership using` entry has no partner
-rows, so there such an emit is an error (`loom.cross-tenant-emit-unpartnered`). Between tenants that are not partners the emit is refused
-(403) and the body's work rolls back. A block entered from no tenant (a timer
-tick, a reaction to a shared event) sends from no tenant, so nothing is checked.
+An `emit` inside `with currentTenant = x { … }` raises its event in tenant `x` on behalf
+of the tenant the acting person belongs to. For a request or a reaction that is the tenant
+it began in, however many blocks lie between; inside `with currentUser = cause { … }` it is
+the tenant the cause worked in, when the cause is known. An aggregate operation's own
+block follows the same rule. When that tenant is not `x`, the emit crosses tenants, and it
+passes only while the two are partners: `x` holds a partner row naming the sending tenant,
+as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
+body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
+shared event) sends from no tenant, so nothing is checked, also as a service principal; no
+person goes along then, except into the tenant they worked in. A closed tenant takes no
+event, wherever it is sent from. A tenancy with no
+`partnership using` entry has no partner rows, so there such an emit is an error
+(`loom.cross-tenant-emit-unpartnered`).
 
 The event keeps the tenant it was raised in: its delivery row, its reactions and
 its channel envelope run in `x`, although the block has closed by the time the
@@ -1680,8 +1727,8 @@ tenants are gone.
 An aggregate `operation` raises an event in another tenant the same way. There
 the block holds only `emit` statements (`loom.with-operation`): an operation
 reads and writes its own row, so raising events in the named tenant is all the
-block does. Each event carries the tenant it is raised in and the tenant the
-operation ran in, and the operation's save makes the partner check on its own
+block does. Each event carries the tenant it is raised in and the tenant it
+is sent from, and the operation's save makes the partner check on its own
 transaction: between tenants that are not partners the save is refused (403) and
 writes nothing, the operation's own change included. The save dispatches each
 admitted event in the tenant it was raised in.
@@ -1700,12 +1747,12 @@ aggregate Bulletin is tenantOwned, optimisticallyConcurrent has crud {
 ```ts
 // directory/bulletin.ts
 public tell(partner: Ids.OrgId): void {
-  this._events.push(raiseInOrg<Events.DomainEvent>(partner, { type: "Told", text: this._text }));
+  this._events.push(raisedInto<Events.DomainEvent>(partner, { type: "Told", text: this._text }));
   this._assertInvariants();
 }
 
 // directory/bulletin.repository.ts, inside save()'s transaction
-for (const event of pendingEvents) if (!(await crossOrgRaiseAllowed(event, tx))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
+for (const event of pendingEvents) if (!(await maySend(work, event as { type: string }))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
 // … then each is stored or dispatched with the origin it was raised with
 await work.raise(raisedBy(work.caller, pendingEvents, aggregate.tenant));
 ```
@@ -1829,8 +1876,8 @@ policy {
 Generated (node, the registry's read scope):
 
 ```ts
-or(eq(schema.tenants.id, requireCurrentUser().tenantId),
-   ((requireCurrentUser().permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
+or(eq(schema.tenants.id, userOf(this.#work.caller).tenantId),
+   ((userOf(this.#work.caller).permissions ?? []).includes("ops.support") ? sql`true` : sql`false`))
 ```
 
 The rung is rendered on `platform: node`; the frozen backends refuse it
@@ -1935,14 +1982,14 @@ filter, which `ignoring tenantOwned` drops whole.
 // <ctx>/read-scopes.ts
 export function productScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, requireCurrentUser().operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)), or(eq(schema.categoryShares.tenant, requireCurrentUser().operatingTenant), eq(schema.categoryShares.grantee, requireCurrentUser().tenantId)))})`),
+    drops(use, "tenantOwned") ? undefined : or(eq(schema.products.tenant, userOf(caller).operatingTenant), sql`exists (select 1 from ${schema.categoryShares} where ${and(and(and(eq(schema.categoryShares.category, schema.products.category), eq(schema.categoryShares.tenant, schema.products.tenant)), eq(schema.categoryShares.grantee, userOf(caller).tenantId)), or(eq(schema.categoryShares.tenant, userOf(caller).operatingTenant), eq(schema.categoryShares.grantee, userOf(caller).tenantId)))})`),
   );
 }
 
 export function noteScope(use: ScopeUse = {}): SQL | undefined {
   return and(
-    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, requireCurrentUser().operatingTenant),
-    or((requireCurrentUser().isSystem === true ? sql`true` : sql`false`), or(or(or((requireCurrentUser().role === "manager" ? sql`true` : sql`false`), (requireCurrentUser().role === "agent" ? sql`true` : sql`false`)), and((requireCurrentUser().role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, requireCurrentUser().id))), and((requireCurrentUser().role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
+    drops(use, "tenantOwned") ? undefined : eq(schema.notes.tenant, userOf(caller).operatingTenant),
+    or((userOf(caller).isSystem === true ? sql`true` : sql`false`), or(or(or((userOf(caller).role === "manager" ? sql`true` : sql`false`), (userOf(caller).role === "agent" ? sql`true` : sql`false`)), and((userOf(caller).role === "clerk" ? sql`true` : sql`false`), eq(schema.notes.createdBy, userOf(caller).id))), and((userOf(caller).role === "reviewer" ? sql`true` : sql`false`), ne(schema.notes.body, "draft")))),
   );
 }
 ```
@@ -2066,8 +2113,7 @@ and enters each one:
 
 ```ddd
 workflow Nightly {
-  run: Run id
-  create(t: NightTick) by t.run {
+  on(t: NightTick) {
     for o in Org.all() {
       with currentTenant = o.id { send Ledger.CloseDay { day: t.at } }
     }
@@ -2078,11 +2124,10 @@ workflow Nightly {
 On node:
 
 ```ts
-for await (const o of everyTenant(db)) {
-  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
-    void currentUser;
-    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
-  }, db);
+for await (const o of everyTenant(work)) {
+  await inTenant(work, o.id, { site: "Directory:2000" }, async (work) => {
+    await dispatchCloseDay(work, { day: t.at });
+  });
 }
 ```
 
@@ -2122,7 +2167,7 @@ workflow closeOne {
 for await (const o of everyTenant(work)) {
   await inTenant(work, o.id, { site: "Night:1406" }, async (work) => {
     …
-    workflowEvents.push(raiseInFrame<Events.DomainEvent>({ type: "DayOver", day: t.at }));
+    workflowEvents.push(raisedIn<Events.DomainEvent>(work, { type: "DayOver", day: t.at }));
   });
 }
 ```
@@ -2217,22 +2262,22 @@ system TenantContext {
 
 ```ts
 // node — auth/middleware.ts (generated)
-async function tenantContextFor(homeTenant: string, requested: string | undefined): Promise<string | null> {
-  if (requested === undefined || requested === "") return homeTenant;
-  if (homeTenant === "") return null;
+async function tenantContextFor(homeTenant: string | null, header: string | undefined, principal: User): Promise<string | null | undefined> {
+  if (header === undefined || header === "") return homeTenant;
+  if (homeTenant === null) return undefined;
+  const requested = readUuid(header);
+  if (requested === null) return undefined;
   if (requested === homeTenant) return requested;
-  return orgRegistry !== null && (await orgRegistry.canRead(requested)) ? requested : null;
+  return orgRegistry !== null && (await orgRegistry.canRead(principal, requested)) ? requested : undefined;
 }
 // …
-const homeUser: User = { ...claims, operatingTenant: homeTenant };
-const frame = requestContext();
-if (frame) frame.currentUser = homeUser;           // the admission read runs as the caller
-const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext);
-if (operatingTenant === null) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
+const homeUser: User = { ...claims, operatingTenant: homeTenant };   // the admission read runs as the caller
+const operatingTenant = await tenantContextFor(homeTenant, requestedTenantContext, homeUser);
+if (operatingTenant === undefined) return tenantContextForbidden(c, requestedTenantContext ?? "", homeTenant);
 const user: User = { ...homeUser, operatingTenant };
 
 // <ctx>/read-scopes.ts — the floor anchors on the operating tenant
-eq(schema.accounts.tenant, requireCurrentUser().operatingTenant)
+eq(schema.accounts.tenant, userOf(this.#work.caller).operatingTenant)
 // db/audit-stamp.ts — so does the stamp
 return { ...row, tenant: currentUser.operatingTenant };
 ```

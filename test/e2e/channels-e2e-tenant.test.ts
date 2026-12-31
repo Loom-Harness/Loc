@@ -3,7 +3,7 @@
 //
 // The consumer deployable has no request principal: the channel envelope
 // carries the raiser's tenant and the consumer runs the reactor as the system
-// principal of that tenant (`runAsEventOrigin`).  Boots the GENERATED producer
+// principal of that tenant.  Boots the GENERATED producer
 // and consumer against docker postgres + rabbitmq with dev auth, raises one
 // event per tenant and proves the `Shipment` the reactor's command creates is stamped with
 // the raiser's tenant.  The consumer serves no api, since a deployable that

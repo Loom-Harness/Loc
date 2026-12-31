@@ -142,6 +142,7 @@ import { validateSensitiveFlow } from "./checks/sensitive-flow-checks.js";
 import {
   validateSensitiveCommandResults,
   validateSensitiveServed,
+  validateSensitiveValues,
   validateSensitivityCatalogue,
 } from "./checks/sensitivity-checks.js";
 import { validateServicePrincipalGates } from "./checks/service-principal-gate-checks.js";
@@ -295,6 +296,7 @@ import { validateUnlinkedPages } from "./checks/page-unlinked.js";
 import { perTenancy } from "./checks/per-tenancy.js";
 import { validateRequiredContainments } from "./checks/required-containment-checks.js";
 import { validateSeveralTenancies } from "./checks/several-tenancies-checks.js";
+import { validateStampReads } from "./checks/stamp-order-checks.js";
 import { validateUnresolvedTypes } from "./checks/unresolved-type-checks.js";
 
 // ---------------------------------------------------------------------------
@@ -623,6 +625,7 @@ function validateLoomModelIn(
     validateFunctionBlockBodies(c, diags);
     validateExternOperations(c, diags);
     validateStampReadsBeforeFlush(c, diags);
+    validateStampReads(c, diags);
     validateServerInitialisedFields(c, diags);
     validateDeclaredCreateParams(c, diags);
     validateEventSourcedDiscipline(c, diags);
@@ -709,6 +712,7 @@ function validateLoomModelIn(
     validateProvenancedStorage(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateFieldMask(c, diags, backendPlatformsByContext.get(c.name) ?? new Set());
     validateMaskSinks(c, systemOfContext.get(c), diags);
+    validateSensitiveValues(c, systemOfContext.get(c), diags);
     validateMaskedRefusals(c, systemOfContext.get(c), diags);
     validateMaskedRowPredicates(c, systemOfContext.get(c), diags);
     validateSecretFilters(c, systemOfContext.get(c), diags);

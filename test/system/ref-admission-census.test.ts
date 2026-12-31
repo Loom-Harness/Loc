@@ -45,6 +45,7 @@ import { corpusFeature } from "../fixtures/corpus/manifest.js";
 /** The corpus fixtures whose model persists a reference to a tenantOwned
  *  target.  A fixture that gains one is caught by the completeness case. */
 const FIXTURES = [
+  "base-reference",
   "hand-written-tenant",
   "tenant-child-rows",
   "extern-write-rules",
@@ -60,6 +61,7 @@ const FIXTURES = [
   "tenant-with",
   "ref-in-process-held",
   "ref-in-process-target",
+  "value-object-reference",
 ] as const;
 
 import type { Backend } from "../fixtures/corpus/backends.js";
@@ -109,7 +111,7 @@ async function admittingAggregates(fixture: string): Promise<string[]> {
     ctx.aggregates
       .filter((a) => !a.isAbstract && !aggregateIsEventSourced(a))
       .filter((a) => (a.savingShape ?? "relational") === "relational")
-      .filter((a) => admittedReferences(a, ctx.aggregates).length > 0)
+      .filter((a) => admittedReferences(a, ctx).length > 0)
       .map((a) => a.name),
   );
 }
@@ -168,6 +170,7 @@ describe("reference admission census — every admitting save probes", () => {
 
 /** The corpus fixtures whose node deployable checks a foreign reference. */
 const FOREIGN_FIXTURES = [
+  "base-reference",
   "hand-written-tenant",
   "cross-context-fk",
   "unchecked-reference",
@@ -186,6 +189,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-owned",
   "tenant-links",
   "namesake-contexts",
+  "value-object-reference",
 ] as const;
 
 /** The lines of `files` that ask who the caller of a reference check is, ahead of a line
@@ -207,7 +211,12 @@ function askedOfNobody(files: ReadonlyMap<string, string>): string[] {
 }
 
 /** The corpus fixtures whose node deployable asks a read port. */
-const PORT_FIXTURES = ["foreign-id-two-databases", "sibling-read-two-databases"] as const;
+const PORT_FIXTURES = [
+  "base-reference",
+  "foreign-id-two-databases",
+  "sibling-read-two-databases",
+  "value-object-reference",
+] as const;
 
 async function foreignCheckingAggregates(
   fixture: string,
@@ -234,6 +243,7 @@ async function foreignCheckingAggregates(
 /** The corpus fixtures whose node deployable checks a reference of a workflow's
  *  state or of a folded row, and the store files that do. */
 const STATE_FIXTURES = [
+  "base-reference",
   "es-tenant-mixed-log",
   "listener-cause",
   "membership-second-database",
@@ -250,6 +260,7 @@ const STATE_FIXTURES = [
   "workflow-create-gate",
   "workflow-instance-tenancy",
   "workflow-state-references",
+  "value-object-reference",
 ] as const;
 
 /** `<store file>: <Target>` for each reference a save of `fixture` checks. */

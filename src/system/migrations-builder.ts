@@ -40,6 +40,7 @@ import {
   migrationChains,
 } from "../ir/plan/migration-chains.js";
 import { CLAUSE_COLUMN, partKeys } from "../ir/plan/part-keys.js";
+import type { PrincipalCopyRename } from "../ir/plan/principal-copy.js";
 import { resolveProjectionFill } from "../ir/plan/projection-fill.js";
 import { type FoldRowSeed, foldRowSeeds } from "../ir/plan/projection-fold.js";
 import {
@@ -3850,6 +3851,9 @@ export interface BuildMigrationsOptions {
    *  explicit `renameColumn` instead of the data-losing drop+add.  Empty /
    *  omitted for models with no migration block. */
   renameIntents?: readonly RenameIntentIR[];
+  /** The renamed fields of the caller's stored copy; the plan's list when
+   *  omitted. */
+  callerCopyRenames?: readonly PrincipalCopyRename[];
   /** Table steps — `Old -> New` (rename) and `A.Old -> B.New` (move to
    *  another context).  Each resolves to the module that owns its target and
    *  folds into that module's diff as `renameTable` steps for the target's
@@ -4679,7 +4683,7 @@ function buildMigrationsIn(
       }
       const callerCopies =
         host && factsFor(host.platform)?.frozen === false
-          ? callerCopyRenames(baseline, next)
+          ? callerCopyRenames(baseline, next, options.callerCopyRenames)
           : { steps: [], settled: [] };
       newData.push(...callerCopies.steps);
       const toExec = (d: { sql: string }): MigrationStep => ({ op: "sqlExec", sql: d.sql });

@@ -81,8 +81,8 @@ snapshots the raising frame's **event origin** — `{tenant, orgPath, causedBy}`
 
 A system principal propagates its own origin, so an event a reactor raises
 keeps the FIRST user as `causedBy` through any number of hops. Per backend:
-node `currentEventOrigin` / `systemPrincipalFor` / `runAsEventOrigin`
-(`auth/middleware.ts`); .NET `User.CurrentEventOrigin` / `SystemPrincipalFor` /
+node `raisedBy` / `reactionTo` (`platform/auth/callers.ts`), with no ambient
+frame: the origin is an argument, and only the log has a frame per delivery; .NET `User.CurrentEventOrigin` / `SystemPrincipalFor` /
 `EnterEventOrigin` + `Auth/EventOrigin.cs` (and `RequestContext.ActorId`
 answers a system principal's `CausedBy`); java `User.currentEventOrigin` /
 `systemPrincipalFor`, `CurrentUserAccessor.runAsEventOrigin`,

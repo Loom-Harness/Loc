@@ -6,7 +6,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
-import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
+import { connectionOf } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
@@ -17,7 +17,6 @@ import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
-  systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -61,7 +60,12 @@ import {
 import { raisableEvents } from "../../../ir/plan/raisable-events.js";
 import { rateLimitsOf } from "../../../ir/plan/rate-limit.js";
 import { readPorts } from "../../../ir/plan/read-port.js";
-import { foreignReferences, stateReferences, workflowHolders } from "../../../ir/plan/ref-scope.js";
+import {
+  foreignReferences,
+  stateReferences,
+  storedReference,
+  workflowHolders,
+} from "../../../ir/plan/ref-scope.js";
 import {
   handlersDeleteRows,
   referencedDeleteAnswer,
@@ -146,6 +150,7 @@ import {
   emitMikroSeeds,
   emitTypescriptSeeds,
 } from "../../../generator/typescript/emit/seed.js";
+import { renderTestWork } from "../../../generator/typescript/emit/test-work.js";
 import {
   type OpFragment,
   renderAggregate,
@@ -265,7 +270,6 @@ import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
-import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -370,12 +374,15 @@ import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/princi
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
-import { DRIZZLE_CONNECTION_SETUP, drizzlePool } from "./adapters/drizzle-persistence.js";
+import {
+  DRIZZLE_CONNECTION_SETUP,
+  drizzleConnection,
+  drizzlePool,
+} from "./adapters/drizzle-persistence.js";
 import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
-import { emitWorkFiles } from "./ambient-work.js";
-import { bindCallerLookupsLines } from "./auth-callers.js";
+import { renderCallerLookups } from "./auth-callers.js";
 import { actorIdField, callersPlan, emitAuthFiles } from "./auth-emit.js";
 import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -422,6 +429,7 @@ import {
   renderSendResultStore,
 } from "./send-result-store-builder.js";
 import { renderUploadCleanup, renderUploadStore } from "./uploads-store-builder.js";
+import { emitWorkFiles } from "./work-files.js";
 import { relayIsolations, renderOutbox } from "./workflow/outbox.js";
 import {
   buildWorkflowsFile,
@@ -1640,8 +1648,9 @@ export function generateTypeScriptForContexts(
   const registryDatabase = databaseOfContext(registryContextName(system.sys));
   const membershipDatabase = databaseOfContext(membershipRole(system.sys)?.context.name);
   /** Repositories, the bodies of handlers and workflows, the reads of a projection and a
-   *  request with a key run on a `work`. */
+   *  request with a key run on a `work`; a signed-in request's caller travels on one. */
   const usesWork =
+    authRequired ||
     contexts.some(
       (c) =>
         c.aggregates.length +
@@ -1926,7 +1935,8 @@ export function generateTypeScriptForContexts(
     return stateReferences(holder, ctx, sysContexts, deployment).flatMap((ref) => {
       const producer = contexts.find((c) => c.name === ref.context);
       const target = producer?.aggregates.find((a) => a.name === ref.target);
-      return producer && target ? [{ ref, target, producer }] : [];
+      const stored = () => storedReference(ref, holder, ctx).prop;
+      return producer && target ? [{ ref, target, producer, stored }] : [];
     });
   };
   const workflowStore = buildWorkflowStoreFile(merged, {
@@ -2180,7 +2190,7 @@ export function generateTypeScriptForContexts(
   const partnerDatabase = databaseOfContext(systemPartnerLink(system.sys)?.context.name);
   const callerLookups =
     authRequired && usesWork
-      ? bindCallerLookupsLines(
+      ? renderCallerLookups(
           callersPlan(
             system.sys,
             system.deployable.contextNames,
@@ -2193,6 +2203,7 @@ export function generateTypeScriptForContexts(
           },
         )
       : null;
+  if (callerLookups !== null) out.set(NODE_FILES.callerLookups, callerLookups);
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -2243,18 +2254,11 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase,
-      // A cross-tenant emit's partner check reads the partner rows where they are
-      // hosted; elsewhere it has none to read and refuses (fail-closed).
-      partnerLink:
-        authRequired && system && systemHasCrossOrgEmits(system.sys)
-          ? hostedPartnerLink(system.sys, system.deployable.contextNames)
-          : undefined,
-      partnerDatabase,
-      ...(callerLookups === null ? {} : { bindCallerLookups: callerLookups }),
-      ...(askedRegistry
+      ...(callerLookups === null ? {} : { callerLookups: true }),
+      ...(closable
         ? {
-            bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
-            closableTenants: closable !== undefined,
+            bindTenantStates: bindTenantStatesLine(databaseOfContext(closable.context.name)),
+            closableTenants: true,
           }
         : {}),
     }),
@@ -2737,11 +2741,16 @@ export function generateTypeScriptForContexts(
       // The project's own runner whenever it ships one (see `hasMigrations`).
       ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      callerLookups: callerLookups !== null,
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
     if (integrationTests) {
       out.set(`test/${lowerFirst(ctx.name)}.integration.test.ts`, integrationTests);
+      out.set(
+        NODE_FILES.testWork,
+        renderTestWork({ signIn: authRequired, several: allDatabases.length > 1 }),
+      );
     }
     // TPH (aggregate-inheritance.md): each `sharedTable` base owns the shared
     // table but has no per-concrete repo/routes.  Emit its polymorphic read
@@ -2879,15 +2888,10 @@ export function generateTypeScriptForContexts(
   if (usesWork)
     emitWorkFiles(out, {
       signIn: authRequired,
-      crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
-      sentFromMember: systemSlots(system.sys.user).sentFrom,
-      doorReads: [registryDatabase, membershipDatabase].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
-      principals:
-        authRequired && (usesWithUser(system.sys) || servicePrincipals(system.sys).length > 0),
     });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
@@ -4012,22 +4016,41 @@ function renderBootLock(usingMikro: boolean): string {
   return lines(
     "",
     "// One replica starts at a time: the statements a boot runs to create and",
-    "// fill its tables are not safe to run twice at once.",
-    "function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
+    "// fill its tables are not safe to run twice at once.  The lock has a connection",
+    "// of its own, so a pool of one connection still has it for the start-up.",
+    "async function underBootLock<T>(run: () => Promise<T>): Promise<T> {",
     ...(usingMikro
       ? [
-          "  const connection = db.getConnection();",
-          "  return connection.transactional(async (trx) => {",
-          `    while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `  const own = await ${T.MikroORM}.init({ ...${T.mikroConfig}, contextName: "boot" });`,
+          "  try {",
+          "    const connection = own.em.getConnection();",
+          "    return await connection.transactional(async (trx) => {",
+          `      while (!((await connection.execute(${JSON.stringify(attempt)}, [], "all", trx)) as { locked: boolean }[])[0]?.locked) {`,
+          `        ${wait}`,
+          "      }",
+          "      return run();",
+          "    });",
+          "  } finally {",
+          "    await own.close();",
+          "  }",
         ]
       : [
-          "  return db.transaction(async (tx) => {",
-          `    while (!(await tx.execute(${T.sql}\`${attempt}\`)).rows[0]?.locked) {`,
+          `  const own = new ${T.pg}.Client(${drizzleConnection("DATABASE_URL")});`,
+          "  // A lost connection fails its next statement, not the process.",
+          '  own.on("error", () => {});',
+          "  try {",
+          "    await own.connect();",
+          '    await own.query("begin");',
+          `    while (!(await own.query(${JSON.stringify(attempt)})).rows[0]?.locked) {`,
+          `      ${wait}`,
+          "    }",
+          "    const started = await run();",
+          '    await own.query("commit");',
+          "    return started;",
+          "  } finally {",
+          "    await own.end();",
+          "  }",
         ]),
-    `      ${wait}`,
-    "    }",
-    "    return run();",
-    "  });",
     "}",
     "",
   );
@@ -4148,9 +4171,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // principal: no request has a `work` yet.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
-  const registryConnections = cfg.databases
-    ? `(name) => ${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(name as never, handle)`
-    : readingBeside(undefined);
+  const registryConnections = cfg.databases ? `(name) => ${T.databaseHandle}(name as never)` : "db";
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
     ? ""
@@ -4159,7 +4180,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        `  canRead: (user, org, handle) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
+        `  canRead: (user, org) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,

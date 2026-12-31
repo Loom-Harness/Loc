@@ -41,7 +41,7 @@ import { maskedMembersRead } from "../../enrich/mask-members.js";
 import { isTenantScopedStream, streamTenancyFor } from "../../enrich/stream-tenancy.js";
 import { cacheStoragesOf } from "../../plan/cache.js";
 import { contextsOf, maskedStores } from "../../plan/mask-stores.js";
-import { admittedReferences, foreignReferences } from "../../plan/ref-scope.js";
+import { admittedReferences, foreignReferences, referencePath } from "../../plan/ref-scope.js";
 import { savePreconditionsOf } from "../../plan/save-preconditions.js";
 import {
   type AggregateIR,
@@ -248,10 +248,7 @@ function tenantOwnedReferenceUses(
           (r) => r.reach === "checked" || r.reach === "port",
         )
       : [];
-  const probed = (agg: AggregateIR) => [
-    ...admittedReferences(agg, ctx.aggregates),
-    ...foreign(agg),
-  ];
+  const probed = (agg: AggregateIR) => [...admittedReferences(agg, ctx), ...foreign(agg)];
   return ctx.aggregates
     .filter((agg) => !agg.isAbstract && probed(agg).length > 0)
     .filter(
@@ -263,7 +260,7 @@ function tenantOwnedReferenceUses(
       what: `aggregate '${agg.name}' references the ${foreign(agg).length > 0 ? "checked" : "tenantOwned"} ${probed(
         agg,
       )
-        .map((r) => `'${r.target}' ('${r.field}')`)
+        .map((r) => `'${r.target}' ('${referencePath(r)}')`)
         .join(", ")}`,
       source: `${ctx.name}/aggregate ${agg.name}`,
       origin: agg.origin,

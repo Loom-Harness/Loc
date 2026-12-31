@@ -110,6 +110,12 @@ jobs:
         working-directory: test/behavioral
         run: node route-read-ui.mjs
 
+      # A membership's invite form: the role is a select over the declared roles,
+      # and bad input is refused at its field before any request.
+      - name: Run membership-form UI acceptance (browser)
+        working-directory: test/behavioral
+        run: node membership-form-ui.mjs
+
       # The Dropdown menu button by keyboard: Enter/ArrowDown open it with focus
       # in the menu, Escape closes and returns focus, an outside click closes.
       - name: Run Dropdown UI acceptance (browser)

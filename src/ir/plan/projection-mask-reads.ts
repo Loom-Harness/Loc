@@ -8,7 +8,7 @@
 
 import { allMaskPredicates, secretToAll } from "../enrich/mask-members.js";
 import { labels, NO_MEMBERS, type Source } from "../enrich/projection-read-masks.js";
-import type { BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
+import type { AggregateIR, BoundedContextIR, ExprIR, ProjectionIR } from "../types/loom-ir.js";
 import { loweredAggregate } from "../types/lowered.js";
 import { aggregateArg } from "../types/projection.js";
 import { projectionSourceContext } from "../util/projection-source.js";
@@ -75,9 +75,23 @@ export function projectionMaskReads(
   // A select-less row is the source's own, which leaves a `secret` out; its
   // filter still tells what it compared.
   const secretExprs = exprs ?? (p.query?.filter ? [p.query.filter] : []);
-  const addSecrets = (role: "from" | "join", name: string, src: Source, of: ExprIR[]): void => {
+  const secretsRead = (src: Source, of: readonly ExprIR[]): string[] => {
     const all = secretsOf(src);
-    add(role, name, labelsRead(all, allMaskPredicates(all, secretToAll), of), true);
+    return labelsRead(all, allMaskPredicates(all, secretToAll), of);
+  };
+  const addSecrets = (name: string, src: Source, of: readonly ExprIR[]): void =>
+    add("from", name, secretsRead(src, of), true);
+  // The projection reads a joined row's members off its alias, so by the name of its
+  // aggregate, like a part's; the aggregate's own filters read them as its own.
+  const addJoinedSecrets = (agg: AggregateIR): void => {
+    const row = { ...NO_MEMBERS, parts: [{ ...agg, parentName: agg.name }, ...agg.parts] };
+    const own = secretsRead(agg, loweredAggregate(agg).contextFilters);
+    const read = secretsRead(row, secretExprs).map((m) =>
+      m.startsWith(`${agg.name}.`) ? m.slice(agg.name.length + 1) : m,
+    );
+    // Two joins of one aggregate read the same expressions.
+    if (reads.some((r) => r.secret && r.role === "join" && r.source === agg.name)) return;
+    add("join", agg.name, [...new Set([...read, ...own])], true);
   };
   const fromSource = (name: string, src: Source): void => {
     // `projectionReadMasks` answers for these; here they only name what an
@@ -95,23 +109,23 @@ export function projectionMaskReads(
     if (fold) {
       const rows = { ...NO_MEMBERS, fields: fold.stateFields };
       fromSource(fold.name, rows);
-      addSecrets("from", fold.name, rows, secretExprs);
+      addSecrets(fold.name, rows, secretExprs);
     }
   }
   if (q?.source && q.sourceKind === "workflow") {
     const flow = host.workflows.find((w) => w.name === q.source);
     const rows = { ...NO_MEMBERS, fields: flow?.stateFields ?? [] };
-    addSecrets("from", q.source, rows, secretExprs);
+    addSecrets(q.source, rows, secretExprs);
   }
   for (const s of gatheredRead(p, host, { contexts })) {
     const agg = s.aggregate;
     if (s.role === "from") {
       fromSource(agg.name, agg);
-      addSecrets("from", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
+      addSecrets(agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
       continue;
     }
     membersRead({ ...NO_MEMBERS, parts: agg.parts }, exprs ?? []);
-    addSecrets("join", agg.name, agg, [...secretExprs, ...loweredAggregate(agg).contextFilters]);
+    addJoinedSecrets(agg);
   }
   return { reads, waived };
 }

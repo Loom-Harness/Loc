@@ -1,7 +1,11 @@
 // A `cron:` timer (cron-tick.ddd), on the generated node code against PGlite:
 // one tick per scheduled time across replicas, its delivery rows written with
 // the "last fired" mark, and one catch-up tick after downtime.  Downtime is a
-// mark set back.
+// mark set back.  And an `every:` timer whose claim answers late: the event's
+// time is still in the period it claimed.
+//
+// The process's clock is put at ten past the hour, so no scheduled time of the
+// hourly timer falls into the run.
 //
 //   node cron-tick.mjs        (from test/behavioral, after `npm ci`)
 //
@@ -32,7 +36,24 @@ import { startTimerScheduler } from ${J(join(deplDir, "host/scheduler.ts"))};
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Move \`Date\` to ten past the hour; answers how to put it back. */
+function tenPast() {
+  const Real = Date;
+  const by = 600000 - (Real.now() % 3600000);
+  globalThis.Date = class extends Real {
+    constructor(...args) {
+      if (args.length === 0) super(Real.now() + by);
+      else super(...args);
+    }
+    static now() {
+      return Real.now() + by;
+    }
+  };
+  return () => { globalThis.Date = Real; };
+}
+
 export async function run() {
+  const realTime = tenPast();
   const pglite = new PGlite();
   const checks = [];
   const check = (name, ok, detail) => checks.push({ name, ok: !!ok, detail });
@@ -54,10 +75,10 @@ export async function run() {
     const outbox = await table("__outbox");
     const mark = async () => new Date((await q("select last_fired_at from " + marks))[0]?.last_fired_at).toISOString();
     const runs = async () => q("select scheduled from chores.runs");
-    const ticks = async () => q("select * from " + outbox);
+    const ticks = async () => q("select * from " + outbox + " where type = 'Chores.Swept'");
     // The latest full hour: the schedule's latest time, in UTC.
     const hour = () => new Date(Math.floor(Date.now() / 3600000) * 3600000).toISOString();
-    const downtime = () => pglite.query("update " + marks + " set last_fired_at = now() - interval '5 hours'");
+    const downtime = () => pglite.query("update " + marks + " set last_fired_at = $1", [new Date(Date.now() - 5 * 3600000)]);
     // Longer than two polls, so a second tick would have shown.
     const settle = async (n) => {
       for (let i = 0; i < 200 && (await runs()).length < n; i++) await sleep(25);
@@ -75,7 +96,7 @@ export async function run() {
     // value through a rollback, so it counts the attempts.
     await pglite.exec("create sequence public.tries");
     await pglite.exec("create function public.refuse() returns trigger language plpgsql as $$ begin perform nextval('public.tries'); raise exception 'no delivery rows'; end $$");
-    await pglite.exec("create trigger refuse before insert on " + outbox + " for each row execute function public.refuse()");
+    await pglite.exec("create trigger refuse before insert on " + outbox + " for each row when (new.type = 'Chores.Swept') execute function public.refuse()");
     await downtime();
     const before = await mark();
     stops.push(await replica());
@@ -97,7 +118,20 @@ export async function run() {
     stops.push(...(await Promise.all([replica(), replica(), replica()])));
     await settle(2);
     check("three replicas raise one tick for one scheduled time", (await runs()).length === 2 && (await ticks()).length === 2, { runs: await runs(), ticks: await ticks() });
+
+    // Every claim of a period takes longer than the period.
+    const claims = await table("__timer");
+    await pglite.exec("create table public.claimed (period bigint)");
+    await pglite.exec("create function public.slow() returns trigger language plpgsql as $$ begin perform pg_sleep(2.1); insert into public.claimed values (new.last_period); return new; end $$");
+    await pglite.exec("create trigger slow before update on " + claims + " for each row when (old.last_period < new.last_period) execute function public.slow()");
+    const claimed = async () => (await q("select period from public.claimed order by period")).map((r) => Number(r.period));
+    for (let i = 0; i < 400 && (await claimed()).length < 4; i++) await sleep(50);
+    // The last claim's event may still be on its way.
+    const periods = (await claimed()).slice(0, -1);
+    const events = (await q("select payload->>'at' as at from " + outbox + " where type = 'Chores.Beaten'")).map((r) => Math.floor(new Date(r.at).getTime() / 2000));
+    check("a late claim's event is in the period it claimed", periods.length >= 3 && periods.every((p) => events.filter((e) => e === p).length === 1), { periods, events });
   } finally {
+    realTime();
     for (const stop of stops) await stop();
     await pglite.close();
   }
