@@ -151,6 +151,16 @@ system FormWrite {
       command Window { id: Crate id }
       commandHandler Window(cmd: Window) { let crate = Crate.get(cmd.id)  crate.moved() }
 
+      // A create that asks for nothing.
+      aggregate Pallet { moves: int  create(moves: int) { moves := moves } }
+      response PalletResponse { moves: int }
+      query GetPalletById { id: Pallet id }
+      queryHandler GetPalletById(q: GetPalletById): PalletResponse { let p = Pallet.get(q.id)  return p }
+      query ListPallets {}
+      queryHandler ListPallets(q: ListPallets): Pallet paged { let r = Pallet.all()  return r }
+      command OpenPallet {}
+      commandHandler OpenPallet(cmd: OpenPallet): Pallet id { let p = Pallet.create(moves: 0)  return p.id }
+
       queryHandler ListCrates(query: ListCrates): Crate paged {
         let result = Crate.all()
         return result
@@ -168,6 +178,9 @@ system FormWrite {
     route POST "/crates" send Dock.CreateCrate
     route POST "/crates/{id}/ship" send Dock.ShipCrate
     route POST "/crates/{id}/moved" send Dock.MovedCrate
+    route GET "/pallets" send Dock.ListPallets
+    route GET "/pallets/{id}" send Dock.GetPalletById
+    route POST "/pallets" send Dock.OpenPallet
     route POST "/crates/{id}/delete" send Dock.DeleteCrate
     route POST "/crates/{id}/navigate" send Dock.Navigate
     route POST "/crates/{id}/window" send Dock.Window
@@ -191,8 +204,11 @@ system FormWrite {
     }
     page Bench(id: Order id) {
       route: "/bench/:id"
+      // Named like the local of the hook of `ImportOrder`.
+      action importOrderWrite() { toast("hi") }
       body: Stack {
         OperationForm { OrderingApi.importOrder },
+        Button { "Greet", onClick: importOrderWrite, testid: "greet" },
         OperationForm { OrderingApi.addOrderLine(id: id) },
         OperationForm { OrderingApi.addOrderLine(id: id, qty: 100), testid: "too-many" }
       }
@@ -225,6 +241,7 @@ language Domain {
   term Depot { plural: Depots }
   term Locker { plural: Lockers }
   term Order { plural: Orders }
+  term Pallet { plural: Pallets }
   term Tray { plural: Trays }
   term Product { plural: Products }
 }
