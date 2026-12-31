@@ -270,7 +270,7 @@ import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
 import { usesTestClock } from "../../../ir/plan/test-clock.js";
 import { usesSendFaults, usesSettle } from "../../../ir/plan/test-delivery.js";
-import { servesSeatMember } from "../../../ir/plan/test-members.js";
+import { contextTestsSeatMember, servesSeatMember } from "../../../ir/plan/test-members.js";
 import { recordsUploads } from "../../../ir/plan/upload-records.js";
 import { visitorStreamTypes } from "../../../ir/plan/visitor-stream.js";
 import { startAnswer } from "../../../ir/plan/workflow-start.js";
@@ -365,7 +365,11 @@ import { API_BASE_PATH, FILES_PATH } from "../../../util/api-base.js";
 import { keepsRowsInRuntimeTable } from "../../../util/builtin-aggregates.js";
 import { lines } from "../../../util/code-builder.js";
 import { lowerFirst } from "../../../util/naming.js";
-import { PRINCIPAL_OPERATING_TENANT, PRINCIPAL_ROLE } from "../../../util/principal.js";
+import {
+  INVITE_EMAIL_CLAIM,
+  PRINCIPAL_OPERATING_TENANT,
+  PRINCIPAL_ROLE,
+} from "../../../util/principal.js";
 import { serviceSlug } from "../../../util/service-slug.js";
 import { UUID_WIRE_REGEX_LITERAL } from "../../../util/uuid-wire.js";
 import { emitApiClientModule } from "./adapters/api-client.js";
@@ -2196,6 +2200,8 @@ export function generateTypeScriptForContexts(
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
+  const testSeatsMember = (ctx: BoundedContextIR): boolean =>
+    authRequired && !!system && contextTestsSeatMember(system.sys, ctx);
   out.set(
     NODE_FILES.hostApp,
     renderHttpIndex(merged, {
@@ -2378,7 +2384,7 @@ export function generateTypeScriptForContexts(
         plan: membership,
         usingMikro,
         admits: admission?.membership !== undefined,
-        seats: membershipSeats,
+        seats: membershipSeats || contexts.some(testSeatsMember),
         cached: cachedReads.find(
           (r) => r.aggregate === membership.aggregate.name && r.context === membership.context.name,
         ),
@@ -2731,6 +2737,7 @@ export function generateTypeScriptForContexts(
       ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
       callerLookups: callerLookups !== null,
+      seatsMembers: testSeatsMember(ctx),
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -2738,7 +2745,21 @@ export function generateTypeScriptForContexts(
       out.set(`test/${lowerFirst(ctx.name)}.integration.test.ts`, integrationTests);
       out.set(
         NODE_FILES.testWork,
-        renderTestWork({ signIn: authRequired, several: allDatabases.length > 1 }),
+        renderTestWork({
+          signIn: authRequired,
+          several: allDatabases.length > 1,
+          // One file for every context's tests.
+          ...(contexts.some(testSeatsMember)
+            ? {
+                seats: {
+                  tenantClaim: system.sys.tenancy!.claimField,
+                  emailClaim: system.sys.user?.fields.find((f) => f.name === INVITE_EMAIL_CLAIM)
+                    ?.name,
+                  database: membershipDatabase,
+                },
+              }
+            : {}),
+        }),
       );
     }
     // TPH (aggregate-inheritance.md): each `sharedTable` base owns the shared

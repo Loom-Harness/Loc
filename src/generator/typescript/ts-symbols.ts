@@ -111,6 +111,7 @@ const TS_SYM = {
   withWork: tsNamed(NODE_MODULES.work, "withWork"),
   testing: tsNamed(NODE_MODULES.testWork, "testing"),
   actingAs: tsNamed(NODE_MODULES.testWork, "actingAs"),
+  seated: tsNamed(NODE_MODULES.testWork, "seated"),
   inTenant: tsNamed(authModule("callers"), "inTenant"),
   asPrincipal: tsNamed(authModule("callers"), "asPrincipal"),
   mayRaise: tsNamed(authModule("callers"), "mayRaise"),

@@ -309,7 +309,21 @@ assert is_nil(r)
 
 A claim names a field of the system's `user { … }` block (`loom.test-principal-unknown-claim`; no block at all is `loom.test-principal-no-user`) and takes fixed data of its type — a string literal for a `string`, `guid` or `<Agg> id` claim (a UUID for the last two), `true` or `false` for a `bool` one in a `test e2e` (`as { email: "hana@x.test", emailVerified: true }`), a list of string literals for a `string[]` one (`loom.test-principal-claim-type`; anything but a literal is `loom.test-principal-value`, a claim set twice `loom.test-principal-duplicate-claim`). The context rung takes a principal in the head and as a body line, an aggregate unit test in the head ([Gates and the actor](#gates-and-the-actor)); anywhere else the clause is `loom.test-principal-placement`. Without `auth: required` nothing reads a principal and none is bound.
 
-On node, a reaction the test starts runs its `with` blocks as the app does. A tenant it enters needs its `Org` row, which the test creates. In a tenancy with a `membership using` entry the test principal is no member of any tenant, so a reaction that works `with currentUser = cause` in the principal's own tenant is refused, as it is for a member who was removed. Cover such a reaction with a `test e2e`: a `role` in its `as` clause [seats a member](#against-a-backend--vitest--fetch).
+On node, a reaction the test starts runs its `with` blocks as the app does. A tenant it enters needs its `Org` row, which the test creates. In a tenancy with a `membership using` entry a `role` in the `as` clause makes the user an active member of their tenant with that role, as [in a `test e2e`](#against-a-backend--vitest--fetch): the test writes the membership in its own transaction, in the head before the body runs and in a body line from there on. The clause then names the `id` and the tenant claim too, and the deployable hosts the membership's context (`loom.e2e-principal-member`). Without a `role` the principal is no member of any tenant, so a reaction that works `with currentUser = cause` is refused, as it is for a member who was removed.
+
+```ddd
+test "a reaction works for its cause" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" } {
+  let n = Note.create(text: "hello")
+  n.confirm()                                      // its listener works `with currentUser = cause`
+  let receipts = Receipt.all()
+  expect(receipts.count).toBe(1)
+}
+```
+
+```ts
+// node — the first line of the test
+actOn(await seated(work, { id: "ann", tenantId: Ids.OrgId("00000000-0000-4000-8000-0000000000a1"), … }, "admin"));
+```
 
 ## `test e2e "…" against <Deployable>` — a live end-to-end test
 

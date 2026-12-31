@@ -38,6 +38,7 @@ import { isMergePatchUpdate } from "../../../ir/util/merge-patch.js";
 import { enumPool } from "../../../ir/util/reachable-types.js";
 import { mapExprChildren, walkExprDeep } from "../../../ir/util/walk.js";
 import { escapeTsIdent, lowerFirst } from "../../../util/naming.js";
+import { PRINCIPAL_ROLE } from "../../../util/principal.js";
 import { repoVerbMethod, repoVerbOpAt } from "../../../util/repository-contract.js";
 import { RUNTIME_ENV } from "../../../util/runtime-wire-names.js";
 import { ref } from "../../_imports/symbol.js";
@@ -150,6 +151,8 @@ interface Acting {
   readonly work: string;
   readonly actOn: string;
   readonly free: () => string;
+  /** A `role` in an `as { … }` clause seats a member (`contextTestsSeatMember`). */
+  readonly seats: boolean;
   /** The names the body binds. */
   readonly bound: ReadonlySet<string>;
 }
@@ -346,13 +349,27 @@ function renderStmt(
       // A body `as { … }` line: the rest runs for that user.
       if (!user) return [];
       return [
-        `${acting.actOn}(${T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
+        seatedLine(s.principal, user, acting) ??
+          `${acting.actOn}(${T.actingAs}(${acting.work}, ${renderPrincipalClaims(s.principal, user, ctx)}));`,
       ];
     default:
       // let / expression / expect(-throws) are the surviving integration shapes;
       // anything else is an IR-validator gap.
       throw new Error(`unsupported integration-test statement '${s.kind}'`);
   }
+}
+
+/** The line from which the test goes on as `p`, an active member of their tenant, where
+ *  the clause names a `role`. */
+function seatedLine(
+  p: TestPrincipalIR | undefined,
+  user: TestPrincipalShape,
+  { ctx, work, actOn, seats }: Acting,
+): string | undefined {
+  const role = p?.claims.find((c) => c.name === PRINCIPAL_ROLE)?.value;
+  return seats && role !== undefined
+    ? `${actOn}(await ${T.seated}(${work}, ${renderPrincipalClaims(p, user, ctx)}, ${JSON.stringify(role)}));`
+    : undefined;
 }
 
 /** The body of the call a rejection expects to be refused: its acts, then what is left. */
@@ -381,7 +398,7 @@ function renderTest(
   t: TestIR,
   ctx: BoundedContextIR,
   user: TestPrincipalShape | undefined,
-  names: Pick<Acting, "work" | "actOn">,
+  names: Pick<Acting, "work" | "actOn" | "seats">,
 ): string[] {
   const reassigned = reassignedBindings(t);
   const bound = letNames(t);
@@ -393,7 +410,11 @@ function renderTest(
     return name;
   };
   const acting: Acting = { ctx, ...names, free, bound };
-  const body = t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user));
+  const seat = user && seatedLine(t.principal, user, acting);
+  const body = [
+    ...(seat ? [seat] : []),
+    ...t.statements.flatMap((s) => renderStmt(s, acting, reassigned, user)),
+  ];
   // Each test runs inside `isolated` (the file's rollback-per-test
   // transaction, `integrationIsolation`).
   if (!user) {
@@ -490,6 +511,8 @@ export function renderContextIntegrationTest(
     /** The project has `platform/caller-lookups.ts`: a reaction the test starts may run a
      *  block for another caller, and there is no app here to bind it. */
     callerLookups?: boolean;
+    /** A test of the context seats its user as a member. */
+    seatsMembers?: boolean;
     /** Module `migrate` is imported from: the project's own runner, when it
      *  ships one. */
     migrator?: string;
@@ -507,7 +530,11 @@ export function renderContextIntegrationTest(
 
   const unbound = (name: string): string =>
     ctx.tests.some((t) => letNames(t).has(name)) ? unbound(`${name}_`) : name;
-  const names = { work: unbound("work"), actOn: unbound("actOn") };
+  const names = {
+    work: unbound("work"),
+    actOn: unbound("actOn"),
+    seats: opts.seatsMembers === true,
+  };
   const { work, actOn } = names;
   const body: string[] = [`describe(${JSON.stringify(`${ctx.name} (integration)`)}, () => {`];
   const uses = collectTestHelperUses(() => {

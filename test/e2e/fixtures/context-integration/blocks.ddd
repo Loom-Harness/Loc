@@ -17,7 +17,19 @@ system BlocksInTests {
       event Filed is tenantOwned { note: Note id  to: Org id  text: string }
       aggregate Note is tenantOwned, optimisticallyConcurrent has crud {
         text: string
+        operation confirm() { emit Confirmed { note: id } }
+        operation stamp() requires currentUser.role == admin { text := "stamped" }
         operation file(to: Org id) { emit Filed { note: id, to: to, text: text } }
+      }
+      event Confirmed is tenantOwned { note: Note id }
+      aggregate Receipt is tenantOwned, optimisticallyConcurrent has crud { by: string }
+      command Sign { }
+      commandHandler Sign(cmd: Sign) { let r = Receipt.create(by: currentUser.id) }
+      workflow Signing {
+        note: Note id
+        create(e: Confirmed) by e.note {
+          with currentUser = cause { send Sign { } }
+        }
       }
       aggregate Echo is tenantOwned, optimisticallyConcurrent has crud { text: string }
       workflow Answer {
@@ -34,6 +46,23 @@ system BlocksInTests {
         let own = Echo.all()
         expect(own.count).toBe(0)
       }
+
+      // The reaction works as `ann`, who has to be a member of her tenant for it.
+      test "a reaction works for its cause, a member" as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" } {
+        let n = Note.create(text: "hello")
+        n.confirm()
+        let own = Receipt.all()
+        expect(own.count).toBe(1)
+        expect(own.first().by).toBe("ann")
+      }
+      test "a member who comes in later" as { id: "bob", tenantId: "00000000-0000-4000-8000-0000000000a1" } {
+        let n = Note.create(text: "hello")
+        expect(n.stamp()).toThrow()
+        as { id: "ann", tenantId: "00000000-0000-4000-8000-0000000000a1", role: "admin" }
+        n.stamp()
+        let found = Note.get(n.id)
+        expect(found.text).toBe("stamped")
+      }
     }
   }
   api PeopleApi has routes(of: Core)
@@ -47,6 +76,8 @@ language Domain {
   term Member { plural: Members }
   term Note { plural: Notes }
   term Echo { plural: Echos }
+  term Receipt { plural: Receipts }
+  term Signing { plural: Signings }
   term MemberErasure { plural: MemberErasures }
   term MemberEraseEverywhere { plural: MemberEraseEverywheres }
 }
