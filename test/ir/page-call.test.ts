@@ -362,7 +362,9 @@ language Domain { term Order { plural: Orders } }
   });
 
   it("warns, and does not refuse, when no arm answers the error variant", async () => {
-    const src = form('SalesApi.shipOrder(id: id), onResult: r => match r { Order o => toast("Shipped") }');
+    const src = form(
+      'SalesApi.shipOrder(id: id), onResult: r => match r { Order o => toast("Shipped") }',
+    );
     const found = validateLoomModel(await lowered(src)).filter(
       (d) => d.code === "loom.match-non-exhaustive",
     );

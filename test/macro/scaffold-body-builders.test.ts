@@ -274,7 +274,9 @@ describe("scaffoldOperations — per-operation modals", () => {
     expect(errors).toEqual([]);
     const order = findNode(model, "Aggregate", "Order");
     const src = printExpr(scaffoldOperations(order, "data", api));
-    expect(src).toContain('OperationForm { SalesApi.approveOrder(id: id), testid: "orders-op-approve" },');
+    expect(src).toContain(
+      'OperationForm { SalesApi.approveOrder(id: id), testid: "orders-op-approve" },',
+    );
     expect(src).toContain("title: label(Order.approve),");
     expect(src).toContain(
       'trigger: Button { label(Order.approve), emphasis: "primary", testid: "orders-op-approve" }',

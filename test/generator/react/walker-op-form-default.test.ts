@@ -44,7 +44,9 @@ const SYSTEM = (body: string) =>
 
 describe("OperationForm param-default seeding", () => {
   it("seeds constant/enum param defaults into the operation form", async () => {
-    const files = await generateSystemFiles(SYSTEM(`OperationForm { MApi.cancelShipment(id: id) }`));
+    const files = await generateSystemFiles(
+      SYSTEM(`OperationForm { MApi.cancelShipment(id: id) }`),
+    );
     const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
@@ -53,7 +55,9 @@ describe("OperationForm param-default seeding", () => {
   });
 
   it("falls back to type-zero for a this-relative param default (deferred)", async () => {
-    const files = await generateSystemFiles(SYSTEM(`OperationForm { MApi.rescheduleShipment(id: id) }`));
+    const files = await generateSystemFiles(
+      SYSTEM(`OperationForm { MApi.rescheduleShipment(id: id) }`),
+    );
     const tsx = files.get("web/src/pages/shipment-ops.tsx")!;
     expect(tsx).toBeDefined();
     const defaults = tsx.match(/defaultValues:\s*(\{[^}]*\})/)?.[1] ?? "";
