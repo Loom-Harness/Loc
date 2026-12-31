@@ -513,12 +513,10 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.asksRegistry
       ? [
           "  const state = await lookups().stateOf(work, target);",
-          '  if (state !== "open") {',
-          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    else ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
           // The refusal names the tenant: the delivery relay parks under it.
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
-          "  }",
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     '  const enteredFrom = caller.kind === "anonymous" ? null : caller.tenant;',
