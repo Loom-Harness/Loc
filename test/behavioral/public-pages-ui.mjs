@@ -49,7 +49,7 @@ export async function publicPagesProbe(browser, origin) {
   const created = await fetch(`${origin}/api/notices`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ title: "fair on sunday" }),
+    body: JSON.stringify({ title: "fair on sunday", marks: ["kept"], votes: [7] }),
   });
   if (created.status >= 300) why.push(`a visitor's create of a public row answers ${created.status}`);
 
@@ -143,6 +143,16 @@ export async function publicPagesProbe(browser, origin) {
     await page.reload();
     await page.getByText(/^hello (?!visitor)./).waitFor();
     await shown(page, "memo jotted").waitFor();
+  });
+  await check("signed in: the detail page shows a list the user may not read as empty", async () => {
+    const { id } = await created.json();
+    await page.goto(`${origin}/notices/${id}`);
+    await page.getByTestId("notices-detail-title").getByText("fair on sunday", { exact: true }).waitFor();
+    // Its value is empty, so it has no box to be visible in.
+    await page.getByTestId("notices-detail-marks").waitFor({ state: "attached" });
+    await page.getByTestId("notices-detail-votes").waitFor();
+    await gone(page, "kept");
+    await gone(page, "7");
   });
   await check("signed in: the area's frame knows the user", async () => {
     await page.goto(`${origin}/kiosk`);

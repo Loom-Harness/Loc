@@ -24,7 +24,8 @@
 // different arguments.
 //
 // `SeatRecords` reads routes that answer a response record: the aggregate's own,
-// one, as a list and as a page, and `SeatNote`, which no aggregate has.
+// one, as a list and as a page, and `SeatNote`, which no aggregate has.  The list
+// shows each row's `id`, and the page links by it.
 //
 // `SeatFees` reads a route that answers `money` and takes a number in its path,
 // `0` too, and calls its actions from lambdas: a button's, one that chooses
@@ -168,8 +169,8 @@ system RouteReadUiSystem {
       route: "/seat-records/:id"
       body: Stack {
         QueryView { of: SeatApi.seatRecord(id: id), single: true, data: s => Text { s.name, testid: "record-one" } },
-        Stack { testid: "record-list", QueryView { of: SeatApi.rowSeats(row: 12), data: rows => For { rows, s => Text { s.name } } } },
-        Stack { testid: "record-page", QueryView { of: SeatApi.seatPages(page: 1, pageSize: 50), data: rows => For { rows, s => Text { s.name } } } },
+        Stack { testid: "record-list", QueryView { of: SeatApi.rowSeats(row: 12), data: rows => For { rows, s => Text { s.id } } } },
+        Stack { testid: "record-page", QueryView { of: SeatApi.seatPages(page: 1, pageSize: 50), data: rows => For { rows, s => Anchor { s.name, to: SeatRecords(s.id) } } } },
         QueryView { of: SeatApi.noteOf(id: id), single: true, data: n => Stack {
           Text { n.label, testid: "note-label" }, Money { n.price, testid: "note-price" }, DateDisplay { n.at, testid: "note-at" }, DateDisplay { n.until, testid: "note-until" },
           Text { n.spot.block, testid: "note-block" }, Text { n.side == Side.Left ? "left" : "right", testid: "note-side" }
