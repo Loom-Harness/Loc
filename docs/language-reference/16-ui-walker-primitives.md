@@ -524,7 +524,7 @@ const getShipInstance = useGetShipInstance(id);
       <KeyValueRow label={t("Orders.Ship.field.fee", "Fee")} data-testid="ship-instance-fee"><MoneyValue value={ getShipInstance.data.fee } /></KeyValueRow>
       …
 ```
-:::
+::: end
 
 - One row per state field, labelled by the field and shown as a scaffolded detail page shows its type: an id as a link labelled by the row's `display`, an enum by its label, `Money` with its currency, a date formatted, a value object as its own fields. A list field is not shown.
 - A field with no value shows `—`.
@@ -939,7 +939,7 @@ A pre-filled `now()` on a `date` or `datetime` field is the browser's local date
 On React with the shadcn pack:
 
 - A number or money input is parsed by one rule: text that does not parse is refused in its own field (surrounding spaces are trimmed).
-- A blank required number is a value, `0` (`"0"` for money), and the server decides whether it is valid. A required reference picker with nothing selected blocks the submit. Client-side rule checks run on blank fields too.
+- A blank required number is a value, `0` (`"0"` for money), and the server decides whether it is valid; an operation form refuses it at the field. A required reference picker with nothing selected blocks the submit. Client-side rule checks run on blank fields too.
 - A blank optional field is sent as `null`, never `0` or `""`, on create and update alike, so clearing it on an update form clears the stored value.
 - A refusal that names no field (403, 409, 5xx) shows one message on the form, never an app-wide banner.
 
@@ -1053,7 +1053,29 @@ modals.open({ title: t("page.Detail.modalTitle.l0xxoj", "Close"),
 <.modal id="order-op-close-modal" close_label={pgettext("chrome.closeDialog", "Close dialog")}>
 ```
 
-The op-form spelling `OperationForm { ShopApi.archiveProduct }` names no record, so it targets the page's `:id` route param — on a route without one it is rejected (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
+On React with the shadcn pack the form names a write of an api: any route but a `GET`, whatever its handler's body does. **It shows the fields of the record the route sends, and a value given in the call is sent and not asked** ([D-FORM-BINDS-ACTION](../decisions/D-FORM-BINDS-ACTION.md)):
+
+```ddd
+command AddOrderLine { id: Order id, product: Product id, qty: int }
+route POST "/orders/{id}/add_line" send Orders.AddOrderLine
+
+OperationForm { SalesApi.addOrderLine(id: id) }                    // asks for product and qty
+OperationForm { SalesApi.addOrderLine(id: id, product: row.id) }   // asks for qty
+OperationForm { SalesApi.importOrder }                             // nothing given: asks for every field
+```
+
+```tsx
+// the second one, inside a `For` over products
+<AddOrderLineDialog mutation={ addOrderLine } given={ { id: id ?? "", product: row.id } } />
+```
+
+A field opens on the value of the same name and type in the record the page holds, when the call gives that record's id: `id: id` in the `QueryView` that read it, whatever route or handler answered it, or `id: o.id`. The record is the one the request's `id` names; without an `id`, the one every id in the route's path names.
+
+A required field that changes a stored value the form cannot show opens blank, and a blank submit is refused at that field ("Required"), so no `0` and no `""` replaces a value nobody saw. That is a field the record answers `null` for (empty, or masked from this caller), one the response leaves out or the page holds no record of, and a `secret` one. An optional field of the last three kinds says beside it that a value may be stored, and only its "Clear the stored value" button sends `null`. The aggregate's own `update` is a merge patch, so such a field left blank stays out of the request and the stored value stays. A cleared number, in a list's row too, is refused in the same way; a text the user saw and cleared is sent as `""`.
+
+A given value must fit its field: `null` or a value that may be absent for a required field (a masked one included), a decimal for an `int` and a text for an id are refused (`loom.api-call-argument`), and so is a generated operation named without its `id`. A refusal shows at its field, and one about a given value at the foot of the form. Two forms of one write on a page each take a `testid:`, or the second is numbered (`orders-op-decide-2`). A write with no aggregate operation behind it is labelled by its own name (`Add Order Line`); a `Modal`'s trigger and title replace that.
+
+The form never takes its record from the page by itself: `OperationForm { ShopApi.archiveProduct(id: id) }` names the page's `:id` route param, and a hand-written command named with nothing given asks for its `id` as for any other field, so the user picks the record. `id` on a page whose route has none, or in a component without an `id` parameter, is refused (`loom.op-form-needs-route-id`). A `Modal` has two shapes that do not combine everywhere: the **trigger** shape above, and the **state-controlled** shape `Modal { …children, open: <stateBool> }` (a children container, dialog title via `title:`). Putting an `OperationForm` inside the controlled shape is an error on React, Vue, Svelte and Flutter (`loom.modal-controlled-op-form-unsupported`); an extra positional next to the op form is `loom.page-primitive-extra-children#modal-op-form`. `WorkflowForm { <Api>.start<Wf> }` and `DestroyForm { <Api>.destroy<Aggregate>, then: navigate(Page) }` follow the create shape over a workflow start / the aggregate's canonical destroy ([page-metamodel.md §9](../page-metamodel.md), [13-workflows](13-workflows.md)). `DestroyForm` names the api's delete, never a loaded record — it deletes the record at the page's `:id` route param, confirms through the pack's dialog, and navigates to `then:` (default: the aggregate's list route). It needs a canonical `destroy { }` (`has crud` gives one); passing the form a record is `loom.destroy-form-of-unresolved`.
 
 ```ddd
 workflow registerProduct {

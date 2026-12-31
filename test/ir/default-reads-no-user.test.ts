@@ -52,7 +52,7 @@ system S {
   timerSource beat { for: Tick, every: 7m }
   deployable d { platform: node  contexts: [Work]  resources: [st]  serves: A  port: 4000  auth: required }
 }
-language Domain { term Job { plural: Jobs } term Note { plural: Notes } term Trail { plural: Trails } }
+language Domain { term Job { plural: Jobs } term Note { plural: Notes } term Trail { plural: Trails } ${more.includes("aggregate Box") ? "term Box { plural: Boxes }" : ""} }
 `;
 
 async function found(shape: Shape): Promise<string[]> {
@@ -125,5 +125,52 @@ describe(CODE, () => {
   it("leaves alone a default that answers a value of its own", async () => {
     for (const owner of ['currentUser.desk ?? "none"', 'currentUser.role == clerk ? "a" : "b"'])
       expect(await found({ owner })).toEqual([]);
+  });
+
+  describe("a contained part", () => {
+    const box = (line: string, by = "currentUser.id") => ({
+      adds: "for b in Box.all(EveryBox) { b.add(note: c.text) }",
+      more: `aggregate Box {
+        label: string
+        contains lines: Line[]
+        entity Line { by: string = ${by}  note: string }
+        create(label: string) { label := label }
+        operation add(note: string) { put(note) }
+        operation put(note: string) { lines += Line { ${line} } }
+      }
+      criterion EveryBox of Box = true`,
+    });
+
+    it("is refused where an operation the listener's command calls builds it", async () => {
+      const [message, ...others] = await found(box("note: note"));
+      expect(others).toEqual([]);
+      expect(message).toContain(
+        "'Line.by' reads `currentUser.id`, but 'follow' runs for no signed-in user",
+      );
+      expect(message).toContain("`Line { … }` in 'Box.add' leaves it empty");
+    });
+
+    it("is refused where the create a listener's command runs builds it", async () => {
+      const [message] = await found({
+        adds: "let b = Box.create(label: c.text)",
+        more: `aggregate Box {
+          label: string
+          contains lines: Line[]
+          entity Line { by: string = currentUser.id  note: string }
+          create(label: string) { label := label  lines += Line { note: label } }
+        }`,
+      });
+      expect(message).toContain("`Line { … }` in the create of 'Box' leaves it empty");
+    });
+
+    it("takes both ways out, and a signed-in caller", async () => {
+      expect(await found(box('by: "system", note: note'))).toEqual([]);
+      expect(
+        await found(box("note: note", 'currentUser.isSystem ? "system" : currentUser.id')),
+      ).toEqual([]);
+      expect(
+        await found({ ...box("note: note"), hears: 'send Label { by: "b", text: "x" }' }),
+      ).toEqual([]);
+    });
   });
 });

@@ -176,7 +176,7 @@ describe(".NET in-process event dispatch emission", () => {
   });
 
   it("emits no dispatch wiring for a channel-less project (byte-identical / Noop)", async () => {
-    const files = await generate("examples/sales.ddd");
+    const files = await generate("test/fixtures/dotnet-sales.ddd");
     const keys = [...files.keys()];
     // No in-process dispatcher, no reactor handlers.
     expect(dotnetHas(files, "Infrastructure/Events/InProcessDomainEventDispatcher.cs")).toBe(false);

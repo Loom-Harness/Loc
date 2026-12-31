@@ -5,8 +5,16 @@ import { holdsLong } from "../../ir/plan/long-widening.js";
 import { navLinkGates } from "../../ir/plan/nav-link-gate.js";
 import { replacesShell } from "../../ir/plan/page-frame.js";
 import { pageAccess, visitorReach } from "../../ir/plan/public-pages.js";
-import { type ExprIR, type PageIR, type UiIR, uiUsesMoney } from "../../ir/types/loom-ir.js";
+import {
+  type ExprIR,
+  type PageApiOpIR,
+  type PageApiSent,
+  type PageIR,
+  type UiIR,
+  uiUsesMoney,
+} from "../../ir/types/loom-ir.js";
 import type { OriginRef } from "../../ir/types/origin.js";
+import { formOperandOf } from "../../ir/util/api-forms.js";
 import {
   awaitedCallsOf,
   awaitingHosts,
@@ -19,6 +27,7 @@ import { forEachUiExpr } from "../../ir/util/model-exprs.js";
 import { namedInstanceWritesOf } from "../../ir/util/named-instance-writes.js";
 import { namedTypes } from "../../ir/util/named-types.js";
 import { classifyPage } from "../../ir/util/page-kind.js";
+import { walkExprDeep } from "../../ir/util/walk.js";
 import { API_BASE_PATH } from "../../util/api-base.js";
 import { PACK_FAMILY_FACTS, parseBuiltinDesignRef } from "../../util/builtin-formats.js";
 import { emissionSink } from "../../util/emission-sink.js";
@@ -116,6 +125,7 @@ import {
   reactLibApplyServerErrorsTs,
   reactLibFieldErrorTs,
   reactLibFormFailureTsx,
+  reactLibUnseenValueTsx,
 } from "./emit-templates.js";
 import { REACT_ENUMS_PATH, renderEnumsModule } from "./enums-module.js";
 import {
@@ -317,6 +327,7 @@ function reactProject(
         records: contract.wire.records,
         perCallOps,
         rulesSkipLeftOut: livePack,
+        keepsUnsent: livePack,
         drafts: livePack,
       }),
     );
@@ -520,6 +531,7 @@ function reactProject(
       listed,
       new Set(pageCtx.aggregateNames),
       emitCtx.valueObjects,
+      emitCtx.walkerModel.homes,
     );
     out.set("src/api/routes.ts", buildRoutesApiModule(routeReads, scope, { writes: routeWrites }));
   }
@@ -673,6 +685,7 @@ function reactProject(
     livePack ? reactLibFormFailureTsx(i18nEnabled) : REACT_LIB_FORM_FAILURE_TSX,
   );
   if (livePack) out.set(READ_FAILURE_PATH, reactLibReadFailureTsx(i18nEnabled));
+  if (livePack) out.set("src/lib/unseen-value.tsx", reactLibUnseenValueTsx(i18nEnabled));
   out.set(REFUSAL_TOAST_PATH, reactRefusalToast(pack, livePack));
   out.set("src/lib/field-error.ts", reactLibFieldErrorTs(i18nEnabled));
   out.set(
@@ -1192,20 +1205,39 @@ function handWrittenRecords(
   });
 }
 
-/** The writes the actions of `hosts` await that go out through `routes.ts`, one
- *  per operation id. */
-function routeWritesOf(hosts: Parameters<typeof awaitedCallsOf>[0]): RouteWrite[] {
+/** The writes the actions of `hosts` await that go out through `routes.ts`, and
+ *  the ones their forms send there, one per operation id.  A form's also
+ *  declares the request schema the form validates against. */
+function routeWritesOf(
+  hosts: readonly (Parameters<typeof awaitedCallsOf>[0][number] & { readonly body?: ExprIR })[],
+): RouteWrite[] {
   const writes = new Map<string, RouteWrite>();
-  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
-    if (!op.sent || !sentThroughRoutes(op)) continue;
+  const add = (op: PageApiOpIR, sent: PageApiSent): void => {
+    const form = sent.form ?? writes.get(op.operationId)?.sent.form;
+    const subjects = sent.form?.subjects ?? [];
+    const guarded =
+      op.kind === "operation"
+        ? { param: "id", aggregate: op.aggregate }
+        : subjects.length === 1
+          ? subjects[0]
+          : undefined;
     writes.set(op.operationId, {
       operationId: op.operationId,
       method: op.method,
       path: op.path,
-      sent: op.sent,
-      ...(op.kind === "operation" && op.sent.ifMatch
-        ? { guard: { tag: routeSegmentFor(op.aggregate), id: "id" } }
+      sent: { ...sent, ...(form ? { form } : {}) },
+      ...(guarded && sent.ifMatch
+        ? { guard: { tag: routeSegmentFor(guarded.aggregate), id: guarded.param } }
         : {}),
+    });
+  };
+  for (const { pageApiOp: op } of awaitedCallsOf(hosts)) {
+    if (op.sent && sentThroughRoutes(op)) add(op, op.sent);
+  }
+  for (const { body } of hosts) {
+    walkExprDeep(body, (e) => {
+      const op = formOperandOf(e)?.pageApiOp;
+      if (op?.sent) add(op, op.sent);
     });
   }
   return [...writes.values()];

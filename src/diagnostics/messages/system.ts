@@ -154,6 +154,8 @@ export const messages = {
     `${p.site} asks \`can ${p.api}.${p.operation}(…)\`, but ${p.api} routes no probe for it; only a write with a \`when\` has one.`,
   "loom.api-call-argument#onresult": (p: { site: unknown; reason: unknown }) =>
     `${p.site} has an \`onResult:\` a form cannot run: ${p.reason}.`,
+  "loom.api-call-argument#form-read": (p: { form: unknown; api: unknown; operation: unknown }) =>
+    `\`${p.form} { ${p.api}.${p.operation} }\`: '${p.operation}' is a read (GET), and a form sends a write.`,
   "loom.api-call-argument#bare": (p: { site: unknown; api: unknown; operation: unknown }) =>
     `${p.site} names \`${p.api}.${p.operation}\` without calling it; only an \`OperationForm\` takes an operation by name (a create goes in \`CreateForm { of: <Aggregate> }\`).`,
   "loom.anonymous-route-tenant-data": (p: { route: unknown; names: unknown }) =>

@@ -1,5 +1,5 @@
 import { DELIVERY_COLUMNS } from "../ir/plan/delivery.js";
-import { PRINCIPAL_COPY_RENAMES } from "../ir/plan/principal-copy.js";
+import { PRINCIPAL_COPY_RENAMES, type PrincipalCopyRename } from "../ir/plan/principal-copy.js";
 import type { SchemaSnapshot, TableShape } from "../ir/types/migrations-ir.js";
 import { valueColumn } from "../ir/util/column-name.js";
 import { AUDIT_STORE } from "../util/builtin-aggregates.js";
@@ -20,8 +20,7 @@ import { AUDIT_STORE } from "../util/builtin-aggregates.js";
 
 const AUDIT_COLUMNS = AUDIT_STORE.fields.map((f) => valueColumn(f.column));
 
-const renameKey = (r: (typeof PRINCIPAL_COPY_RENAMES)[number]): string =>
-  `caller-copy:${r.from}->${r.to}`;
+const renameKey = (r: PrincipalCopyRename): string => `caller-copy:${r.from}->${r.to}`;
 
 /** The stored copies of `t`: the JSON column and the path of each copy in it. */
 function storedCopies(t: TableShape): { column: string; paths: readonly (readonly string[])[] }[] {
@@ -56,6 +55,7 @@ const path = (keys: readonly string[]): string => `'{${keys.join(",")}}'`;
 export function callerCopyRenames(
   baseline: SchemaSnapshot | null,
   next: SchemaSnapshot,
+  renames: readonly PrincipalCopyRename[] = PRINCIPAL_COPY_RENAMES,
 ): { steps: { key: string; sql: string }[]; settled: string[] } {
   const applied = new Set(baseline?.appliedDataMigrations ?? []);
   const steps: { key: string; sql: string }[] = [];
@@ -64,7 +64,7 @@ export function callerCopyRenames(
   if (held.length === 0) return { steps, settled };
   const existed = (t: TableShape): boolean =>
     baseline?.tables.some((b) => b.name === t.name && b.schema === t.schema) ?? false;
-  for (const r of PRINCIPAL_COPY_RENAMES) {
+  for (const r of renames) {
     const key = renameKey(r);
     if (applied.has(key)) continue;
     settled.push(key);

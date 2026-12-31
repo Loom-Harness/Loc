@@ -715,7 +715,7 @@ result = await orders.all(page, page_size, sort, dir)
 {:ok, result} <-
   D.Ordering.list_orders(page_arg, page_size_arg, Map.get(params, "sort", "id"), Map.get(params, "dir", "asc")) do
 ```
-:::
+::: end
 
 ```ddd
 query ListBig { min: money }

@@ -20,11 +20,9 @@ import {
   isAssignOrCallStmt,
   isBoundedContext,
   isCapability,
-  isNameRef,
-  isPostfixChain,
+  isEntityPart,
   isProperty,
   isStampDecl,
-  isThisRef,
   type Model,
   type Property,
   type StampDecl,
@@ -37,6 +35,7 @@ export function checkStampedFields(model: Model, accept: ValidationAcceptor): vo
   const judged = new Set<Property>();
   for (const node of modelContents(model)) {
     if (isProperty(node)) checkPlace(node, accept);
+    else if (isStampDecl(node)) checkSets(node, accept);
     else if (isAggregate(node)) {
       checkTargets(node, judged, accept);
       checkEachHasStamp(node, accept);
@@ -53,12 +52,47 @@ export function checkStampedFields(model: Model, accept: ValidationAcceptor): vo
   }
 }
 
+/** A stamp sets a value.  `n += 1` is written out, `n := n + 1`: a reader of the
+ *  rule sees where the count starts from. */
+function checkSets(stamp: StampDecl, accept: ValidationAcceptor): void {
+  for (const stmt of stamp.assignments) {
+    if (!stmt.$cstNode || !stmt.op || stmt.op === ":=") continue;
+    accept(
+      "error",
+      diagMessage("loom.stamp-compound-assign", {
+        field: targetName(stmt),
+        op: stmt.op,
+        value: stmt.value?.$cstNode?.text,
+      }),
+      { node: stmt, property: "op", code: "loom.stamp-compound-assign" },
+    );
+  }
+}
+
+/** Where a field may be `protected`: where an operation changes it, on an
+ *  aggregate, a part of one or a capability.  A value object and a record are
+ *  built whole, often by the client, so nothing there keeps the promise. */
+function checkProtectedPlace(field: Property, accept: ValidationAcceptor): void {
+  const owner: AstNode = field.$container;
+  if (isAggregate(owner) || isEntityPart(owner) || isCapability(owner)) return;
+  accept(
+    "error",
+    diagMessage("loom.protected-field-place", {
+      field: field.name,
+      owner: (owner as { name?: string }).name,
+    }),
+    { node: field, property: "access", code: "loom.protected-field-place" },
+  );
+}
+
 /** Where a field may be `stamped`: an aggregate or a capability holds the
  *  rule.  An event-sourced aggregate changes by its folds alone.  A capability's
  *  field is judged where the capability declares it; on an event-sourced
  *  aggregate `loom.capability-event-sourced` refuses the capability. */
 function checkPlace(field: Property, accept: ValidationAcceptor): void {
-  if (field.access !== "stamped" || !field.$cstNode) return;
+  if (!field.$cstNode) return;
+  if (field.access === "protected") checkProtectedPlace(field, accept);
+  if (field.access !== "stamped") return;
   const owner: AstNode = field.$container;
   const eventSourced = isAggregate(owner) && owner.persistedAs === "eventLog";
   const ownerName = (owner as { name?: string }).name;
@@ -123,11 +157,7 @@ function checkEachHasStamp(agg: Aggregate, accept: ValidationAcceptor): void {
   const stamps = stampsOn(agg);
   for (const field of fields) {
     const on = stamps.filter((s) => s.assignments.some((a) => targetName(a) === field.name));
-    const first = on.filter((s) => s.events.includes("onCreate"));
-    if (first.length > 0) {
-      checkReadsItself(field, first, accept);
-      continue;
-    }
+    if (on.some((s) => s.events.includes("onCreate"))) continue;
     if (on.length > 0 && field.type.optional) continue;
     accept(
       "error",
@@ -143,35 +173,8 @@ function checkEachHasStamp(agg: Aggregate, accept: ValidationAcceptor): void {
   }
 }
 
-/** The first value of a field is not computed from the field. */
-function checkReadsItself(
-  field: Property,
-  stamps: readonly StampDecl[],
-  accept: ValidationAcceptor,
-): void {
-  for (const a of stamps.flatMap((s) => s.assignments)) {
-    if (targetName(a) !== field.name || !a.value || !a.$cstNode) continue;
-    if (a.op === ":=" && !readsOwn(a.value, field.name)) continue;
-    accept("error", diagMessage("loom.stamped-without-stamp#reads-itself", { field: field.name }), {
-      node: a,
-      property: "target",
-      code: "loom.stamped-without-stamp",
-    });
-  }
-}
-
-const readsOwn = (value: AstNode, name: string): boolean =>
-  [...AstUtils.streamAst(value)].some(
-    (n) =>
-      (isNameRef(n) && n.name === name) ||
-      (isPostfixChain(n) &&
-        isThisRef(n.head) &&
-        (n.suffixes[0] as { member?: string } | undefined)?.member === name),
-  );
-
 /** The field a stamp's statement sets (`at` and `this.at`). */
-export const targetName = (stmt: AssignOrCallStmt): string =>
-  (stmt.target.thisRef ? stmt.target.tail[0] : stmt.target.head) ?? "";
+export const targetName = (stmt: AssignOrCallStmt): string => stmt.target.head;
 
 const propertiesOf = (agg: Aggregate): readonly Property[] => chainProperties(agg);
 

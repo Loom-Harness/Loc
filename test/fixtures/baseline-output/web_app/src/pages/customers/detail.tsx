@@ -8,7 +8,7 @@ import { t } from "../../i18n";
 import { applyServerErrors } from "../../lib/apply-server-errors";
 import { FormFailure } from "../../lib/form-failure";
 import { KeyValueRow } from "../../lib/format";
-import { zodResolver } from "../../lib/zod-resolver";
+import { refusingBlanks, zodResolver } from "../../lib/zod-resolver";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,7 +24,7 @@ function UpdateCustomerDialog({ mutation, id, record }: { mutation: ReturnType<t
   // What the open dialog sends; there is none while it is closed.
   const [draft, setDraft] = useState<ReturnType<typeof mutation.begin>>();
   const form = useForm<UpdateCustomerFormState, unknown, UpdateCustomerRequest>({
-    resolver: zodResolver(UpdateCustomerRequest),
+    resolver: refusingBlanks(zodResolver(UpdateCustomerRequest), ["age"]),
     defaultValues: { username: record.username, email: record.email, age: record.age },
   });
   const setOpen = (opening: boolean) => {

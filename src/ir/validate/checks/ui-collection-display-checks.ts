@@ -416,8 +416,15 @@ export function checkControlledModalOpForm(
   }
 }
 
+/** The operand names a write an api routes. */
+const isWriteOperand = (e: ExprIR | undefined): boolean =>
+  e?.kind === "call" &&
+  e.callKind === "page-api-op" &&
+  e.pageApiOp.bare === true &&
+  e.pageApiOp.method.toUpperCase() !== "GET";
+
 /** `OperationForm` reads one of three shapes: `of: <Agg>, op: <operation>`,
- *  `<record>.<operation>` or `<Api>.<operation>`.  Any other (`of:
+ *  `<record>.<operation>` or `<Api>.<write>(<given>)`.  Any other (`of:
  *  Order.update`) renders no form on any frontend, so it is refused. */
 export function checkOperationFormShape(
   host: PageIR | ComponentIR,
@@ -431,16 +438,21 @@ export function checkOperationFormShape(
       const target = positionalArgsOf(e)[0];
       const byName = named("of")?.kind === "ref" && named("op")?.kind === "ref";
       const byRecord = target?.kind === "member" && target.receiver.kind === "ref";
-      const byApi =
-        target?.kind === "call" && target.callKind === "page-api-op" && !!target.pageApiOp.bare;
-      if (byName || byRecord || byApi) return;
+      const byApi = isWriteOperand(target);
+      // A call on a name that is no record: the api routes no such write, which
+      // `loom.api-call-unknown-operation` says.
+      const unrouted =
+        target?.kind === "method-call" &&
+        target.receiver.kind === "ref" &&
+        target.receiver.refKind === "unknown";
+      if (byName || byRecord || byApi || unrouted) return;
       diags.push({
         severity: "error",
         code: "loom.page-primitive-arg-invalid",
         message: diagMessage("loom.page-primitive-arg-invalid", {
           name: e.name,
           expected:
-            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or `<Api>.<operation>`",
+            "`of: <Aggregate>, op: <operation>`, `<record>.<operation>` or a write of an api, `<Api>.<operation>(id: id)`",
         }),
         source: where,
         origin: e.origin ?? host.origin,

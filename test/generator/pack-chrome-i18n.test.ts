@@ -24,6 +24,7 @@ import {
   CRASH_PANEL_CHROME,
   chromeKey,
   EARLIER_SAVE_CHROME,
+  UNSEEN_VALUE_CHROME,
 } from "../../src/generator/_walker/i18n-chrome.js";
 import { localizedChromeIcuText } from "../../src/generator/_walker/i18n-emit.js";
 import type { WalkContext } from "../../src/generator/_walker/walker-core.js";
@@ -198,13 +199,14 @@ describe("pack-chrome i18n — loader aria-label", () => {
     expect(chromeKeys.length).toBeGreaterThan(0);
     for (const key of chromeKeys) {
       // Shell chrome (`APP_SHELL_CHROME`, and the reference pack's
-      // `CRASH_PANEL_CHROME` and `EARLIER_SAVE_CHROME`) lives in its own tables; primitive chrome comes
+      // `CRASH_PANEL_CHROME`, `EARLIER_SAVE_CHROME` and `UNSEEN_VALUE_CHROME`) lives in its own tables; primitive chrome comes
       // from `CHROME_MESSAGES`.
       expect(
         CHROME_MESSAGES[key] ??
           APP_SHELL_CHROME[key] ??
           CRASH_PANEL_CHROME[key] ??
-          EARLIER_SAVE_CHROME[key],
+          EARLIER_SAVE_CHROME[key] ??
+          UNSEEN_VALUE_CHROME[key],
       ).toBe(catalog[key]);
     }
     // The GRID's own chrome is not here — nothing on this page renders one, and
@@ -627,14 +629,15 @@ describe("pack-chrome i18n — select placeholder", () => {
       SYSTEM(
         "react",
         "shadcn",
-        `Stack { Heading { "Welcome" }, DestroyForm { SalesApi.destroyOrder } }`,
+        `Heading { "Welcome" } }
+      page Remove(id: Order id) { route: "/orders/:id" body: DestroyForm { SalesApi.destroyOrder }`,
       ),
     );
     const catalog = catalogOf(files);
     expect(catalog[chromeKey("deleteEntity.Order")]).toBe("Delete Order");
     expect(catalog[chromeKey("deleteConfirm.Order")]).toBe("Delete this order?");
     expect(catalog[chromeKey("deleteConfirm")]).toBeUndefined();
-    const page = [...files].find(([p]) => p.endsWith("home.tsx"))![1];
+    const page = [...files].find(([p]) => p.endsWith("remove.tsx"))![1];
     expect(page).toContain('t("chrome.deleteConfirm.Order", "Delete this order?")');
   });
 });

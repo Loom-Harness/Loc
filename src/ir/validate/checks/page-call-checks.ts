@@ -11,11 +11,10 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { nearestName } from "../../../util/edit-distance.js";
 import { lowerFirst } from "../../../util/naming.js";
 import { controlForWireKey } from "../../../util/paging-controls.js";
-import {
-  formArmForeignReads,
-  formResultSitesOf,
-  unmatchedApiFormsOf,
-} from "../../plan/form-result.js";
+import { isIdText } from "../../../util/uuid-wire.js";
+import { maskedReadPredicates } from "../../enrich/mask-members.js";
+import { formArmForeignReads, formResultSitesOf } from "../../plan/form-result.js";
+import { unmatchedApiFormsOf } from "../../plan/form-write.js";
 import { internalOperationNamed } from "../../plan/internal-command.js";
 import {
   callParameters,
@@ -114,6 +113,64 @@ function wrongKindArgument(
   return { expected: typeText(expected), got: typeText(written) };
 }
 
+/** What each number type takes from another, sent as it is. */
+const NUMBERS: Readonly<Record<string, readonly string[]>> = {
+  int: ["int"],
+  long: ["int", "long"],
+  decimal: ["int", "decimal"],
+  money: ["int", "decimal", "money"],
+};
+
+/** A value a form is given and cannot send as its field: none for a required
+ *  field, a number of another type, a text that is no id, an enum or a value
+ *  object of another name.  A form shows no input for it, so nobody could put it
+ *  right. */
+function unsendableArgument(
+  arg: ExprIR,
+  expected: TypeIR | undefined,
+  sys: DeclaredSystemIR,
+): { expected: string; got: string } | undefined {
+  if (!expected) return undefined;
+  const none = arg.kind === "literal" && arg.lit === "null";
+  const written = none ? undefined : argType(arg);
+  if (!none && !written) return undefined;
+  const absent = none || written?.kind === "optional" || readsMasked(arg, sys);
+  const got = none
+    ? "null"
+    : typeText(
+        absent && written!.kind !== "optional" ? { kind: "optional", inner: written! } : written!,
+      );
+  const wrong = { expected: typeText(expected), got };
+  if (absent && expected.kind !== "optional") return wrong;
+  if (!written) return undefined;
+  return sendsAs(bare(written), bare(expected), arg) ? undefined : wrong;
+}
+
+const bare = (t: TypeIR): TypeIR => (t.kind === "optional" ? t.inner : t);
+
+function sendsAs(got: TypeIR, want: TypeIR, arg?: ExprIR): boolean {
+  if (want.kind === "array" && got.kind === "array")
+    return sendsAs(bare(got.element), bare(want.element));
+  if (want.kind === "id" && got.kind === "primitive")
+    return got.name === "guid" || (arg?.kind === "literal" && isIdText(String(arg.value)));
+  if (want.kind === "primitive" && got.kind === "primitive") {
+    const takes = NUMBERS[want.name];
+    return !takes || !NUMBERS[got.name] || takes.includes(got.name);
+  }
+  if ((want.kind === "enum" || want.kind === "valueobject") && got.kind === want.kind)
+    return got.name === want.name;
+  return true;
+}
+
+/** Whether `arg` reads a member its record answers `null` to some callers. */
+function readsMasked(arg: ExprIR, sys: DeclaredSystemIR): boolean {
+  if (arg.kind !== "member" || arg.receiverType?.kind !== "entity") return false;
+  const { name: record, context } = arg.receiverType;
+  const home = sys.subdomains.flatMap((sd) => sd.contexts).find((c) => c.name === context);
+  const agg = home?.aggregates.find((a) => a.name === record || `${a.name}Response` === record);
+  return !!agg && maskedReadPredicates(agg).has(arg.member);
+}
+
 function argType(arg: ExprIR): TypeIR | undefined {
   if (arg.kind === "ref") return arg.type;
   if (arg.kind === "member") return arg.memberType;
@@ -133,7 +190,7 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
   for (const ui of sys.uis) {
     for (const f of formResultSitesOf(ui)) {
       const bad = !f.bareOperand
-        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder, onResult: … }`)"
+        ? "`onResult:` belongs to an `OperationForm` that names an api operation (`OperationForm { SalesApi.shipOrder(id: id), onResult: … }`)"
         : !f.plan
           ? "`onResult:` is `r => match r { <Variant> v => <effect> }`"
           : [
@@ -194,15 +251,29 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       }
       if (c.unroutedForm) {
         const routes = sys.apis.find((a) => a.name === c.api)?.routes ?? [];
-        const writes = routes
-          .filter((r) => r.method !== "GET")
-          .flatMap((r) => {
-            if (r.binding.kind === "send") return [lowerFirst(r.binding.record)];
-            const ctx = contexts.find((x) => x.name === routeContext(r));
-            const handler = ctx && routeHandlerName(r, ctx);
-            return handler ? [lowerFirst(handler)] : [];
+        const named = (reads: boolean): string[] =>
+          routes
+            .filter((r) => (r.method === "GET") === reads)
+            .flatMap((r) => {
+              if (r.binding.kind === "send") return [lowerFirst(r.binding.record)];
+              const ctx = contexts.find((x) => x.name === routeContext(r));
+              const handler = ctx && routeHandlerName(r, ctx);
+              return handler ? [lowerFirst(handler)] : [];
+            });
+        if (named(true).some((n) => (listReadCallName(contexts, n) ?? n) === c.operation)) {
+          once({
+            severity: "error",
+            code: "loom.api-call-argument",
+            message: diagMessage("loom.api-call-argument#form-read", {
+              form: c.unroutedForm,
+              api: c.api,
+              operation: c.operation,
+            }),
+            source: `${ui.name}/${c.site}`,
           });
-        const nearest = nearestName(c.operation, writes);
+          continue;
+        }
+        const nearest = nearestName(c.operation, named(false));
         once({
           severity: "error",
           code: "loom.api-call-unknown-operation",
@@ -239,6 +310,8 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
       }
       const op = c.resolved.pageApiOp;
       if (!op) continue;
+      // `checkOperationFormShape` refuses a read in a form.
+      if (c.formRead) continue;
       if (op.bare) {
         if (!c.formOperand) {
           once({
@@ -251,13 +324,17 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
             }),
             source: `${ui.name}/${c.site}`,
           });
+          continue;
         }
-        continue;
+        // A create or a destroy named by its own form, with nothing given.
+        if (c.resolved.args.length === 0 && (op.kind === "create" || op.kind === "destroy")) {
+          continue;
+        }
       }
       // A link reaches any GET route; a read (`QueryView`, `use`, `match
       // await`) only one that answers a JSON body.  `match await` also sends a
       // write.
-      const sent = c.matched && op.method !== "GET";
+      const sent = (c.matched || c.formOperand) && op.method !== "GET";
       const refusal =
         op.kind !== "route"
           ? undefined
@@ -370,7 +447,10 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
         } else {
           given.add(n);
           const declared = spec.find((p) => p.name === n)?.type;
-          const wrong = wrongKindArgument(c.resolved!.args[i]!, declared);
+          const arg = c.resolved!.args[i]!;
+          const wrong =
+            wrongKindArgument(arg, declared) ??
+            (op.bare ? unsendableArgument(arg, declared, sys) : undefined);
           if (wrong)
             once({
               severity: "error",
@@ -403,8 +483,12 @@ export function validatePageCalls(sys: DeclaredSystemIR, diags: LoomDiagnostic[]
           }
         }
       });
+      // A form asks for what the call leaves out, but an aggregate's operation
+      // is sent to a record's address, which its form has no input for.
+      const sentTo = op.kind === "operation" ? "id" : undefined;
       for (const p of spec) {
         if (given.has(p.name) || !p.required) continue;
+        if (op.bare && p.name !== sentTo) continue;
         once({
           severity: "error",
           code: "loom.api-call-argument",

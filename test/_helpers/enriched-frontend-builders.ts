@@ -176,7 +176,11 @@ export function frontendAggregateOf(
       .map((c) => c.name),
     parts: partsChildrenFirst(agg.parts).map((p) => p.name),
     enums: used.enums,
-    valueObjects: used.valueObjects,
+    // A `secret` member is sent, and in no answer.
+    valueObjects: used.valueObjects.map((v) => ({
+      ...v,
+      fields: v.fields.map((f) => (f.access === "secret" ? { ...f, writeOnly: true as const } : f)),
+    })),
     unionRecords: union.records,
     usesMoney: aggregateUsesMoneyDeep(agg, pool) || unionMoney,
     carriesProvenance: aggregateHasProvenanced(agg),

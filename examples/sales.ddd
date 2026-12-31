@@ -18,7 +18,7 @@ context Sales has handlers {
   aggregate Customer is optimisticallyConcurrent, has crud {
     name: string check nameIsRequired: name.trim().length > 0
     email: string
-    verified: bool
+    protected verified: bool = false   // only `verify` changes it
     invariant emailMustBeValid: email.matches("^[^@]+@[^@]+\\.[^@]+$")
     operation verify() { verified := true }
   }
@@ -35,18 +35,13 @@ context Sales has handlers {
 
   aggregate Order is optimisticallyConcurrent {
     customerId: Customer id
-    status: OrderStatus = Draft
+    protected status: OrderStatus = Draft
     placedAt: datetime
     contains lines: OrderLine[]
 
-    // Only `confirm` moves the status, so an order writes its own create and
-    // update, which leave it out, instead of `has crud`.
-    create(customerId: Customer id, placedAt: datetime) {
-      customerId := customerId
-      placedAt := placedAt
-    }
-    operation update(customerId: Customer id, placedAt: datetime) { patch(customerId, placedAt) }
-    destroy {}
+    // An order has a lifecycle, so it writes its own create and operations
+    // instead of `has crud`.
+    create(customerId: Customer id, placedAt: datetime) { }
 
     derived total: Money =
       Money { amount: lines.sum(l => l.subtotal.amount), currency: USD }
@@ -59,7 +54,8 @@ context Sales has handlers {
       precondition orderMustBeDraft: isMutable()
     }
 
-    operation addLine(productId: Product id, qty: int, price: Money) {
+    // Only `addProduct` below calls this: a customer must not choose the price.
+    internal operation addLine(productId: Product id, qty: int, price: Money) {
       precondition linesCanOnlyBeAddedToDraftOrders: isMutable()
       precondition quantityMustBePositive: qty > 0
       lines += OrderLine {
@@ -141,6 +137,15 @@ context Sales has handlers {
       send CreateOrder { customerId: customerId, placedAt: placedAt }
     }
   }
+
+  // The caller sends the product and the quantity.  The price comes from the
+  // product, and the line keeps a copy, so a later price change leaves it alone.
+  workflow addProduct {
+    create(order: Order id, product: Product id, qty: int) {
+      let p = Product.get(product)
+      send AddLine { id: order, productId: product, qty: qty, price: p.price }
+    }
+  }
 }
 }
 
@@ -159,4 +164,5 @@ language Domain {
   term OrderLine { plural: OrderLines }
   term verifyByName { plural: verifyByNames }
   term placeOrder { plural: placeOrders }
+  term addProduct { plural: addProducts }
 }

@@ -899,18 +899,17 @@ QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKe
 const orders = useOrderList({ page: pageNum, pageSize: 10, sort: sortKey, dir: sortDir });
 ```
 
-An `OperationForm` takes a write on an aggregate by name, with no argument list; the form supplies the
-arguments and targets the record the page's route `:id` names:
+An `OperationForm` names a write and gives it the record it changes; the form asks for the other fields
+([ch 16](language-reference/16-ui-walker-primitives.md#the-form-family--createform-operationform-workflowform-destroyform)):
 
 ```ddd
 page OrderDetail(id: Order id) {
   route: "/orders/:id"
-  body: Stack { OperationForm { SalesApi.shipOrder } }
+  body: Stack { OperationForm { SalesApi.shipOrder(id: id) } }
 }
 ```
 
-It renders the same form as `OperationForm { SalesApi.shipOrder }`. Inside a `QueryView` whose `data`
-is a record of the write's aggregate, the form acts on that record and opens on its current values, as
+Inside the `QueryView` that read the same `id`, the form opens on the record's current values, as
 `OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: not can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
@@ -921,7 +920,7 @@ closes; an error arm shows its toast and leaves the dialog open. The error body 
 `type`, so two error variants are told apart by the record and never by status.
 
 ```ddd
-OperationForm { SalesApi.shipOrder, onResult: r => match r {
+OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
   Order o    => toast("Shipped")
   Rejected e => toast(e.reason)
 } }

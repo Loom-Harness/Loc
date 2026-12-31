@@ -128,6 +128,7 @@ async function run(mod) {
     await post("/api/workflows/shipment", { orderId: order.id });
     await post(`/api/orders/${order.id}/place`);
     const note = await post("/api/notes", { text: "hi" });
+    await post(`/api/notes/${note.id}/file`);
     await post(`/api/notes/${note.id}/touch`);
     await post("/api/workflows/followup", { noteId: note.id });
     for (let i = 0; i < 200 && !(clerk.state.seen.NoteTouched && agent.state.seen.OrderReviewed); i += 1)
@@ -187,6 +188,11 @@ async function run(mod) {
     check(
       "an ungated event reaches both",
       agent.state.seen.NoteTouched === 1 && clerk.state.seen.NoteTouched === 1,
+      { agent: agent.state, clerk: clerk.state },
+    );
+    check(
+      "a durable event no listener hears reaches the browsers",
+      agent.state.seen.NoteFiled === 1 && clerk.state.seen.NoteFiled === 1,
       { agent: agent.state, clerk: clerk.state },
     );
   } catch (err) {

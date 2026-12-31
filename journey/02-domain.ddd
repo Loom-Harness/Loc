@@ -2,8 +2,8 @@
 // The todo grows a lifecycle: a status enum is guarded transitions,
 // priority, an optional due date, invariants, derived fields, domain
 // operations, and events. `has crud` was right for the plain todo; now that a
-// task has a lifecycle, it lists its own `create`, `update` and `destroy`, so
-// no caller can set the status directly.
+// task has a lifecycle, it writes its own `create` and operations, and its
+// status is `protected`: a client reads it, and only an operation changes it.
 system Todo {
 
   subdomain Core {
@@ -18,20 +18,15 @@ system Todo {
 
       aggregate Task is optimisticallyConcurrent {
         title: string
-        status: Status = Open   // moved only by the guarded transitions below
+        protected status: Status = Open
         priority: Priority
         due: datetime?
         notes: string?
         stamped createdAt: datetime
         stamp onCreate { createdAt := now() }
-        completedAt: datetime?
+        protected completedAt: datetime?
 
-        create(title: string, priority: Priority, due: datetime?, notes: string?) {
-          title := title
-          priority := priority
-          due := due
-          notes := notes
-        }
+        create(title: string, priority: Priority, due: datetime?, notes: string?) { }
         operation update(title: string, priority: Priority, due: datetime?, notes: string?) {
           patch(title, priority, due, notes)
         }

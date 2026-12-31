@@ -514,7 +514,7 @@ export class OrderConsoleComponent {
 ```
 ::: end
 
-**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`). `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder, onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
+**Calling the api.** On React with the shadcn pack a page reads and writes through the api declaration, and naming an aggregate, workflow or projection is refused (`loom.ui-read-api-shaped`, `loom.ui-call-api-shaped`). `use order = SalesApi.getOrderById(id: id)` names a read once, in a page or component; `can SalesApi.shipOrder(id: id)` asks the permission probe; `OperationForm { SalesApi.shipOrder(id: id), onResult: … }` submits a write, and a write on a listed row is an `action` with declared parameters. A write whose error case is dropped is `loom.unhandled-result`. See [page-metamodel.md § Calling an api operation](../page-metamodel.md#calling-an-api-operation).
 
 On the React, Vue and Svelte targets reads are cached with TanStack Query: a result goes stale after 5 s, and a failed read is retried once. A form or button submit that never reaches the server shows "Could not reach the server. Try again."
 

@@ -215,7 +215,7 @@ export function asLoaded<Row extends object>(
   // What a read under way during a write found may be older than the copy.
   const older = record?.overlapped?.() === true;
   if (older && record?.spent !== undefined)
-    throw new UngatedRow(`a read that began before the last save of this row answers it as it was before: ${record.spent}`);
+    throw new UngatedRow(`a call from before the last save of this row is still running, so this read may have found it as it was then: await that call. ${record.spent}`);
   // A spent one is no longer of use, and "load it again" is the way on.
   if (held !== undefined && record !== undefined && record.spent === undefined) {
     const settled = record.acts.length === 0 && (record.passed === undefined || record.passed === "saved");

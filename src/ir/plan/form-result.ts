@@ -1,6 +1,6 @@
 // How an `OperationForm` handles the result of its write:
 //
-//   OperationForm { SalesApi.shipOrder, onResult: r => match r {
+//   OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
 //     Order o    => toast("Shipped")
 //     Rejected e => toast(e.reason)
 //   } }
@@ -9,7 +9,7 @@
 // The dialog closes after a success arm; an error arm leaves it open.  An arm that names page state, or any other call, is refused by the checks; the
 // emitters read this plan and render only what it admits.
 
-import type { ExprIR, SystemIR, TypeIR, UiIR } from "../types/loom-ir.js";
+import type { ExprIR, PageApiOpIR, TypeIR, UiIR } from "../types/loom-ir.js";
 import { walkExprDeep } from "../util/walk.js";
 
 /** What an arm does in the form. */
@@ -17,8 +17,11 @@ export type FormResultEffect = { readonly kind: "toast"; readonly message: ExprI
 
 /** One arm of the `match` over the write's result. */
 export interface FormResultArm {
-  /** The variant the arm names: the operation's own record on success, an error record otherwise. */
+  /** The variant the arm names: what the write answers on success, an error record otherwise. */
   readonly variant: string;
+  readonly type: TypeIR;
+  /** An id or a scalar, which crosses the result union as `{ type, value }`. */
+  readonly carried: boolean;
   readonly isError: boolean;
   /** The `Ok` arm: success of an operation that answers nothing. */
   readonly ok?: true;
@@ -60,6 +63,13 @@ export function formArmForeignReads(arm: Pick<FormResultArm, "effect">): string[
   return [...out];
 }
 
+/** A write fails with a declared `error`; anything else it answers is its success. */
+export const isErrorVariant = (t: TypeIR): boolean => t.kind === "entity" && t.declKind === "error";
+
+/** A variant as the model spells it. */
+export const variantLabel = (t: TypeIR): string =>
+  t.kind === "id" ? `${t.targetName} id` : "name" in t ? String(t.name) : t.kind;
+
 /** The plan of an `onResult:` lambda, or undefined when it is not `r => match r { … }`. */
 export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   if (onResult.kind !== "lambda" || onResult.body?.kind !== "match") return undefined;
@@ -68,13 +78,10 @@ export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
   const arms: FormResultArm[] = match.variantArms.map((arm) => {
     const effect = formEffectOf(arm.value);
     return {
-      variant: arm.ok ? "Ok" : "name" in arm.varType ? String(arm.varType.name) : "",
-      // A page has no context in scope, so lowering leaves `isError` unset; the success variant
-      // is the aggregate the operation returns, every other variant is an error record.
-      isError:
-        !arm.ok &&
-        (arm.isError === true ||
-          !(arm.varType.kind === "entity" && arm.varType.declKind === "aggregate")),
+      variant: arm.ok ? "Ok" : variantLabel(arm.varType),
+      type: arm.varType,
+      carried: arm.varType.kind !== "entity" && arm.varType.kind !== "valueobject",
+      isError: !arm.ok && isErrorVariant(arm.varType),
       ...(arm.binding !== undefined ? { binding: arm.binding } : {}),
       value: arm.value,
       ...(arm.ok ? { ok: true as const } : {}),
@@ -99,10 +106,10 @@ export function formResultPlanOf(onResult: ExprIR): FormResultPlan | undefined {
 /** One `OperationForm { …, onResult: … }` a page or component carries. */
 export interface FormResultSite {
   readonly site: string;
-  /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder, … }`). */
+  /** The form's operand names an api operation (`OperationForm { SalesApi.shipOrder(id: id), … }`). */
   readonly bareOperand: boolean;
   /** The write that operand names. */
-  readonly write?: { readonly aggregate: string; readonly verb: string };
+  readonly write?: PageApiOpIR;
   readonly onResult: ExprIR;
   /** Absent when the lambda is not `r => match r { … }`. */
   readonly plan?: FormResultPlan;
@@ -126,7 +133,7 @@ export function formResultSitesOf(ui: UiIR): readonly FormResultSite[] {
           operand.callKind === "page-api-op" &&
           operand.pageApiOp.bare === true,
         ...(operand?.kind === "call" && operand.callKind === "page-api-op"
-          ? { write: { aggregate: operand.pageApiOp.aggregate, verb: operand.pageApiOp.verb } }
+          ? { write: operand.pageApiOp }
           : {}),
         onResult: e.args[at]!,
         ...(plan ? { plan } : {}),
@@ -137,69 +144,4 @@ export function formResultSitesOf(ui: UiIR): readonly FormResultSite[] {
     scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p.body);
   for (const c of ui.components) scan(`component ${c.name}`, c.body);
   return out;
-}
-
-/** One `OperationForm { <Api>.<write> }` whose write answers `T or E` and that
- *  carries no `onResult:`: the error variants would be dropped. */
-export interface UnmatchedFormSite {
-  readonly site: string;
-  readonly api: string;
-  readonly operation: string;
-  /** The written result union (`Order or Rejected`). */
-  readonly result: string;
-  /** The error variants left unmatched. */
-  readonly errors: readonly string[];
-}
-
-/** Every api-write form of `ui` whose result has error variants and no `onResult:`. */
-export function unmatchedApiFormsOf(
-  ui: UiIR,
-  sys: Pick<SystemIR, "subdomains">,
-): readonly UnmatchedFormSite[] {
-  const out: UnmatchedFormSite[] = [];
-  const scan = (site: string, body: ExprIR | undefined): void => {
-    if (!body) return;
-    walkExprDeep(body, (e) => {
-      if (e.kind !== "call" || e.name !== "OperationForm") return;
-      if ((e.argNames?.indexOf("onResult") ?? -1) >= 0) return;
-      const operand = e.args.find((_, i) => !e.argNames?.[i]);
-      if (operand?.kind !== "call" || operand.callKind !== "page-api-op") return;
-      const op = operand.pageApiOp;
-      if (op.bare !== true || op.kind !== "operation") return;
-      const result = operationResult(sys, op.aggregate, op.verb);
-      if (result?.kind !== "union") return;
-      const names = result.variants.map(variantLabel);
-      const errors = result.variants
-        .filter((v) => !(v.kind === "entity" && v.declKind === "aggregate"))
-        .map(variantLabel);
-      if (errors.length === 0) return;
-      out.push({
-        site,
-        api: op.apiName,
-        operation: op.operationId,
-        result: names.join(" or "),
-        errors,
-      });
-    });
-  };
-  for (const p of ui.pages)
-    scan(p.route ? `page ${p.name} (${p.route})` : `page ${p.name}`, p.body);
-  for (const c of ui.components) scan(`component ${c.name}`, c.body);
-  return out;
-}
-
-function operationResult(
-  sys: Pick<SystemIR, "subdomains">,
-  aggregate: string,
-  operation: string,
-): TypeIR | undefined {
-  for (const sd of sys.subdomains)
-    for (const c of sd.contexts)
-      for (const a of c.aggregates)
-        if (a.name === aggregate) return a.operations.find((o) => o.name === operation)?.returnType;
-  return undefined;
-}
-
-function variantLabel(t: TypeIR): string {
-  return "name" in t ? String(t.name) : t.kind;
 }

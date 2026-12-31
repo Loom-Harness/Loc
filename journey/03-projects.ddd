@@ -19,14 +19,11 @@ system Todo {
       aggregate Project is optimisticallyConcurrent {
         name: string
         description: string?
-        archived: bool = false
+        protected archived: bool = false
         stamped createdAt: datetime
         stamp onCreate { createdAt := now() }
 
-        create(name: string, description: string?) {
-          name := name
-          description := description
-        }
+        create(name: string, description: string?) { }
         operation update(name: string, description: string?) { patch(name, description) }
         destroy {}
 
@@ -49,21 +46,15 @@ system Todo {
       aggregate Task is optimisticallyConcurrent {
         project: Project id
         title: string
-        status: Status = Open
+        protected status: Status = Open
         priority: Priority
         due: datetime?
         notes: string?
         stamped createdAt: datetime
         stamp onCreate { createdAt := now() }
-        completedAt: datetime?
+        protected completedAt: datetime?
 
-        create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
-          project := project
-          title := title
-          priority := priority
-          due := due
-          notes := notes
-        }
+        create(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) { }
         operation update(project: Project id, title: string, priority: Priority, due: datetime?, notes: string?) {
           patch(project, title, priority, due, notes)
         }

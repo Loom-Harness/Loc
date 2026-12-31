@@ -277,11 +277,34 @@ export function renderChannelsModule(
       "",
       ...(hasRedis || hasRabbit || hasKafka
         ? [
+            "/** The attributes read off an envelope.  Each is text, or absent. */",
+            `const TEXT_ATTRIBUTES = ${JSON.stringify([
+              "id",
+              "type",
+              "source",
+              "time",
+              DELIVERY_ENVELOPE.attr.channel,
+              ...(hasKafka ? [DELIVERY_ENVELOPE.attr.partitionKey] : []),
+              ...(carriesOrigin
+                ? [
+                    DELIVERY_ENVELOPE.attr.tenant,
+                    DELIVERY_ENVELOPE.attr.sentFrom,
+                    DELIVERY_ENVELOPE.attr.causedBy,
+                  ]
+                : []),
+            ])} as const;`,
+            "",
             "/** The envelope `text` holds.  Throws where it holds none: any other JSON value, `null`",
-            " * and a list too, is as malformed as text that is no JSON. */",
+            " * and a list too, is as malformed as text that is no JSON, and so is an envelope with",
+            " * an attribute that is not text, which would be stored as if it were. */",
             "function envelopeIn(text: string): EventEnvelope {",
             "  const value: unknown = JSON.parse(text);",
             '  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new Error("no envelope");',
+            "  const envelope = value as Record<string, unknown>;",
+            "  for (const name of TEXT_ATTRIBUTES) {",
+            "    const given = envelope[name] ?? undefined;",
+            '    if (given !== undefined && typeof given !== "string") throw new Error(`${name} is no text`);',
+            "  }",
             "  return value as EventEnvelope;",
             "}",
             "",

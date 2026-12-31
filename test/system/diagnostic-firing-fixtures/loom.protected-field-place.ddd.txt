@@ -1,0 +1,3 @@
+system P { subdomain D { context C {
+    valueObject V { a: int  protected b: int }
+  } } }
