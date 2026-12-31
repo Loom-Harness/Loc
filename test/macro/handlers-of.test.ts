@@ -12,7 +12,8 @@ const calls = (names: readonly string[]): string =>
   names.map((name) => `handlers(of: ${name})`).join(", ");
 
 /** A context with every kind of declaration that has handlers: aggregates with
- *  operations, a gate and a history, a workflow with instances, projections a macro
+ *  operations (one of two words, which is named without its aggregate), a gate and a
+ *  history, a workflow with instances, projections a macro
  *  writes, and the built-in audit store. */
 const shop = (header: string, more = "", beside = ""): string => `
 system Shop {
@@ -27,6 +28,7 @@ system Shop {
         contains lines: Line[]
         entity Line { qty: int }
         operation finish(note: string) when total > 0 { title := note }
+        operation closeNow() { total := 0 }
       }
       aggregate Memo is changeAudited, has crud { text: string }
       workflow Ship {
@@ -77,7 +79,12 @@ describe("`has handlers` opens one level at a time", () => {
 
     const task = await unfold(opened, "handlers(of: Task)");
     expect(task).toContain(`has dashboard, ${calls(ALL.slice(1))} {`);
-    for (const written of ["command FinishTask", "queryHandler canFinishTask", "LineResponse"])
+    for (const written of [
+      "command FinishTask",
+      "command CloseNow {",
+      "queryHandler canFinishTask",
+      "LineResponse",
+    ])
       expect(task).toContain(written);
     expect(task).not.toMatch(/MemoResponse|ShipInstance|ListTaskTotals/);
     expect(await app(task)).toEqual(same);
