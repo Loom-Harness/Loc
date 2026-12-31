@@ -106,6 +106,10 @@ describe("loom.unconstructible-server-field", () => {
       ).toEqual([]);
     });
 
+    it("a stamped field without a rule, which `loom.stamped-without-stamp` reports", async () => {
+      expect(await refusedFields("stamped openedAt: datetime")).toEqual([]);
+    });
+
     it("a counter the create body assigns", async () => {
       const crud = "aggregate Account has crud {";
       const own = SYS(

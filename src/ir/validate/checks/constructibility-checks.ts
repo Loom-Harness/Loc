@@ -42,6 +42,9 @@ import type { LoomDiagnostic } from "./diagnostic.js";
 //   * a COLLECTION  — absent is the empty collection.  `protected party:
 //                     Pokemon id[]` built up by later operations is ordinary
 //                     modelling, and every backend already lands `[]` there.
+//   * `stamped`     — its rule sets it, and one without an `onCreate` rule is
+//                     `loom.stamped-without-stamp`; the advice here (a default,
+//                     the `create` body) is not open to it.
 //   * `token`       — `id` / `version` are minted by the factory itself.
 //   * event-sourced — state is folded from the creation event by the appliers,
 //                     not written by a create factory.
@@ -76,7 +79,7 @@ export function validateServerInitialisedFields(
     );
     for (const f of agg.fields) {
       if (suppliable.has(f.name)) continue;
-      if (f.access === "token") continue;
+      if (f.access === "token" || f.access === "stamped") continue;
       if (f.optional || f.type.kind === "optional") continue;
       if (f.default !== undefined) continue;
       if (stamped.has(f.name)) continue;
