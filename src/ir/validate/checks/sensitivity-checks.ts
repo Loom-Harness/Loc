@@ -137,7 +137,7 @@ function refuseCopy(
 ): void {
   const column = served.get(field);
   const tag = `sensitive(${tags.join(", ")})`;
-  const refuse = (message: string): void => {
+  const untagged = (message: string): void => {
     diags.push({
       severity: "error",
       code: "loom.sensitive-copy-untagged",
@@ -147,10 +147,10 @@ function refuseCopy(
     });
   };
   if (column === undefined)
-    refuse(diagMessage("loom.sensitive-copy-untagged", { unit, via, target, tag }));
+    untagged(diagMessage("loom.sensitive-copy-untagged", { unit, via, target, tag }));
   else if (column)
-    refuse(diagMessage("loom.sensitive-copy-untagged#column", { unit, via, target, tag }));
-  else refuse(diagMessage("loom.sensitive-copy-untagged#served", { unit, via, target, tag }));
+    untagged(diagMessage("loom.sensitive-copy-untagged#column", { unit, via, target, tag }));
+  else untagged(diagMessage("loom.sensitive-copy-untagged#served", { unit, via, target, tag }));
 }
 
 /** The refusal of the tagged value at `p`, which `row` serves in clear.  What to
