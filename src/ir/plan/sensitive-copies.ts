@@ -16,7 +16,14 @@
 // another system's api) is stored in no field and is not judged here, and
 // neither is an answer (`sensitive-values.ts`).  `exposed(…)` accepts one store.
 
-import { type AnsweringUnit, followSent, followStores, type Label } from "../enrich/mask-flow.js";
+import {
+  type AnsweringUnit,
+  followSent,
+  followStores,
+  joinSent,
+  type Label,
+  type SentValue,
+} from "../enrich/mask-flow.js";
 import { rowsRead } from "../enrich/mask-gates.js";
 import { projectionReads } from "../enrich/projection-read-masks.js";
 import type {
@@ -27,7 +34,7 @@ import type {
   ProjectionIR,
 } from "../types/loom-ir.js";
 import type { OriginRef } from "../types/origin.js";
-import { aggregateArg } from "../types/projection.js";
+import { selectedValue } from "../types/projection.js";
 import { type Hides, type MaskScope, maskScope } from "./mask-scope.js";
 import { type Exposure, everyContext, followedStores, migrationCopiesOf } from "./mask-stores.js";
 import { recordsRows } from "./snapshot.js";
@@ -83,7 +90,7 @@ interface Sent {
   readonly record: string;
   readonly unit: AnsweringUnit;
   readonly scope: MaskScope;
-  readonly fields: Map<string, Label>;
+  readonly fields: Map<string, SentValue>;
 }
 
 /** Every store of a tagged value in `contexts`, and in the bodies that handle a
@@ -113,16 +120,16 @@ function storesOf(contexts: readonly BoundedContextIR[]): {
       if (!handler) return;
       to = {
         context: store.context,
-        record: key,
+        record: store.owner,
         unit: handler.unit,
         scope: handler.scope as MaskScope,
         fields: new Map(),
       };
       sent.set(key, to);
     }
-    const had = to.fields.get(store.field) ?? new Map();
-    if ([...store.carried.keys()].every((k) => had.has(k))) return;
-    to.fields.set(store.field, new Map([...had, ...store.carried]));
+    const value = joinSent(to.fields.get(store.field), store.sent ?? { own: store.carried });
+    if (value === undefined) return;
+    to.fields.set(store.field, value);
     due.add(key);
   };
   for (const ctx of contexts) {
@@ -178,10 +185,12 @@ const declaresATag = (contexts: readonly BoundedContextIR[]): boolean =>
 function copiesOf(contexts: readonly BoundedContextIR[]): UntaggedCopies {
   const { stores, waived: accepted } = storesOf(contexts);
   const waived = new Map(accepted);
+  // One value may carry several tagged fields: the store is told of once, with every tag.
   const out = new Map<string, UntaggedCopy & { ctx: string }>();
   const add = (c: UntaggedCopy & { ctx: string }): void => {
-    const key = `${c.ctx} ${c.unit}>${c.target}<${c.via}`;
-    if (!out.has(key)) out.set(key, c);
+    const key = `${c.ctx} ${c.unit}>${c.target}`;
+    const seen = out.get(key);
+    out.set(key, seen ? { ...seen, tags: [...new Set([...seen.tags, ...c.tags])] } : c);
   };
   for (const { store, unit, scope, ctx } of stores) {
     if (store.field === undefined) continue;
@@ -218,7 +227,7 @@ function columnCopies(
     const field = p.stateFields.find((f) => f.name === s.field);
     if (!field) return [];
     const from = [
-      aggregateArg(s.aggregate) ?? s.expr,
+      selectedValue(s),
       // What is counted over the rows the filter picks answers it.
       ...(s.aggregate && p.query?.filter ? [p.query.filter] : []),
     ];

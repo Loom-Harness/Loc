@@ -1241,7 +1241,7 @@ The rule covers a `derived` and what a handler, workflow or operation answers. A
 
 ### The tag follows a copied value
 
-A field that takes a tagged value, or one computed from it, declares the same tag, or the copy is refused (`loom.sensitive-copy-untagged`). The message writes the declaration out:
+A field that takes a tagged value, or one computed from it, declares the same tag, or the copy is refused (`loom.sensitive-copy-untagged`). The message names the tag to add:
 
 ```ddd
 aggregate Patient is optimisticallyConcurrent {
@@ -1268,7 +1268,7 @@ kind := ssn == "" ? 0 : 1                          // so does `kind`: the value 
 if ssn == given { status := Verified }             // `status` does not: `Verified` is not computed from it
 ```
 
-The answer of a search is computed from what it searches by. A `count`, an `any`, a `sum`, an `exists` or a test for null over rows found by comparing the field needs the tag, wherever the rows are: a list, the parts of an aggregate, a repository read, the rows of a projection. The other fields of a row that was found do not, and a read may filter by the field:
+The answer of a search is computed from what it searches by. A `count`, an `any`, a `sum`, an `exists` or a test for null over rows found by comparing the field needs the tag, wherever the rows are: a list, the parts of an aggregate, a repository read, the rows of a projection. Storing or sending the list itself counts too. The other fields of a row that was found do not, and a read may filter by the field:
 
 ```ddd
 hits := lines.where(l => l.code == given).count    // `hits` needs the tag of `code`
@@ -1277,7 +1277,7 @@ title := lines.where(l => l.code == given).first().title   // `title` does not
 
 A `secret` and a masked field are followed more strictly: there the test tells of the value as well ([Auth](17-auth.md#mask-unless--field-read-redaction)).
 
-A target with the tag is a tagged field like any other: if a read serves it, it says who reads it. `exposed(…)` around the value accepts one store and warns on every build.
+A target with the tag is a tagged field like any other: if a read serves it, it says who reads it. `exposed(…)` around the value accepts one store and warns on every build; in an aggregation it goes around the column, `total = sum(exposed(e.salary))`.
 <!-- gate: `test/ir/sensitive-copies.test.ts` -->
 
 <!-- gate: `test/ir/sensitive-served-unmasked.test.ts` -->

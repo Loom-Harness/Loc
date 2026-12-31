@@ -20,7 +20,7 @@
 // (`BodyScope.rowOf`).
 
 import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR } from "../types/loom-ir.js";
-import { aggregateArg } from "../types/projection.js";
+import { selectedValue } from "../types/projection.js";
 import { joinedRow } from "../util/join-read.js";
 import { fieldMask } from "../util/mask-of.js";
 import { projectionSourceContext } from "../util/projection-source.js";
@@ -109,7 +109,7 @@ export function projectionReadMasks(
   );
   const gate = seenWhen([...gating.values()]);
   const rowMasks = (q.selects ?? []).flatMap((s) => {
-    const of = [aggregateArg(s.aggregate) ?? s.expr].flatMap((e) => withKeys(e));
+    const of = withKeys(selectedValue(s));
     // Whoever passes the gate sees the members it holds the caller to.
     const hidden = of.flatMap((e) => [...read(e)].filter(([key]) => !gating.has(key)));
     const pred = seenWhen(hidden.map(([, m]) => m));

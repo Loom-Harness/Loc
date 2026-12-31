@@ -55,7 +55,7 @@ import {
   loweredFind,
   loweredProjectionQuery,
 } from "../types/lowered.js";
-import { aggregateArg } from "../types/projection.js";
+import { selectedValue } from "../types/projection.js";
 import { canonicalDestroy, factoryCreate } from "../util/canonical-lifecycle.js";
 import { caughtRecord } from "../util/caught-record.js";
 import { quantifiedKey } from "../util/home-of.js";
@@ -254,7 +254,7 @@ export function rowsRead(ctx: Bodies, read: ReadCall): RowsRead | undefined {
     const tests = [
       ...(filter ? [filter] : []),
       ...(groupBy ?? []),
-      ...(selects ?? []).flatMap(({ expr, aggregate }) => aggregateArg(aggregate) ?? expr),
+      ...(selects ?? []).map(selectedValue),
       ...joins.map((j) => j.idRef),
     ];
     const from = source === undefined ? undefined : rowsRead(ctx, { projection: source });

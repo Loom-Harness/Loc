@@ -74,8 +74,27 @@ export const messages = {
     unit: unknown;
     via: unknown;
     target: unknown;
-    fix: unknown;
+    tag: unknown;
   }) =>
     `'${p.unit}' stores a value computed from the \`sensitive\` field '${p.via}' in '${p.target}', which does not declare its tag.  ` +
-    `Write \`${p.fix}\`.  \`exposed(…)\` around the value accepts this one store.`,
+    `Add \`${p.tag}\` to '${p.target}'.  ` +
+    `\`exposed(…)\` around the value accepts this one store.`,
+  "loom.sensitive-copy-untagged#served": (p: {
+    unit: unknown;
+    via: unknown;
+    target: unknown;
+    tag: unknown;
+  }) =>
+    `'${p.unit}' stores a value computed from the \`sensitive\` field '${p.via}' in '${p.target}', which does not declare its tag.  ` +
+    `Add \`${p.tag}\` to '${p.target}' and, since a read serves it, \`mask unless <condition on currentUser>\` or \`internal\`.  ` +
+    `\`exposed(…)\` around the value accepts this one store.`,
+  "loom.sensitive-copy-untagged#column": (p: {
+    unit: unknown;
+    via: unknown;
+    target: unknown;
+    tag: unknown;
+  }) =>
+    `'${p.unit}' stores a value computed from the \`sensitive\` field '${p.via}' in '${p.target}', which does not declare its tag.  ` +
+    `Add \`${p.tag}\` to '${p.target}' and, since the projection answers it, \`mask unless <condition on currentUser>\` to '${p.via}', which the column follows; or leave the column out.  ` +
+    `\`exposed(…)\` around the value accepts this one store.`,
 } satisfies Record<string, MessageEntry>;

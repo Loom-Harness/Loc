@@ -94,6 +94,27 @@ const relayed = (fields: string, value: string, given: string): Model => ({
       commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
 });
 
+/** A handler of `Far` that stores `value` of a command sent beside a tagged value. */
+const nested = (value: string): Model => ({
+  members: 'operation cp() { emit E { p: id, v: ssn ?? "", u: name } }',
+  ctx: `event E { p: P id  u: string  internal v: string sensitive(pii) }
+      published valueObject Two { a: string  b: string }
+      workflow W { p: P id  create(e: E) by e.p { send Far.Put { t: Two { a: e.v, b: e.u } } } }`,
+  other: `published command Put { t: C.Two }
+      commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
+});
+
+/** A handler that sends on what it picked by a tagged value, to one that stores `value`. */
+const sentList = (value: string): Model => ({
+  members: "contains lines: Line[]\n entity Line { t: string  internal s: string? sensitive(pii) }",
+  ctx: `command G { p: P id  v: string sensitive(pii) }
+      commandHandler G(c: G) { let x = P.get(c.p)
+        send Far.Put { xs: x.lines.where(l => l.s == c.v).map(l => l.t), n: x.name } }`,
+  other: `published command Put { xs: string[]  n: string }
+      commandHandler Put(c: Put): Copy id { let o = Copy.create(label: ${value})  return o.id }`,
+  ...POST,
+});
+
 /** A handler that reads rows into `r` and stores `value` in the field `n` of an `O`. */
 const found = (read: string, value: string, type = "int", ctx = ""): Model => ({
   ctx: `criterion Of(s: string) of P = this.ssn == s
@@ -114,8 +135,8 @@ const HIT = "'T.n'";
 
 describe(CODE, () => {
   it.each<[string, Model, string]>([
-    ["an assignment", store("ssn"), "Write `internal n: string? sensitive(pii)`"],
-    ["a comparison", store('ssn == "x"', "bool"), "Write `internal n: bool sensitive(pii)`"],
+    ["an assignment", store("ssn"), "Add `sensitive(pii)` to 'P.n'."],
+    ["a comparison", store('ssn == "x"', "bool"), "Add `sensitive(pii)` to 'P.n'."],
     ["a choice it decides", store('ssn == "x" ? "a" : "b"', "string"), "'P.n'"],
     [
       "a domain service that answers by it",
@@ -156,7 +177,7 @@ describe(CODE, () => {
         entity Line { t: string }
         operation cp() { lines += Line { t: ssn ?? "" } }`,
       },
-      "Write `t: string sensitive(pii)`",
+      "Add `sensitive(pii)` to '",
     ],
     ["a value object without the tag", store('Plain { t: ssn ?? "" }', "Plain?"), "'P.n'"],
     [
@@ -266,6 +287,27 @@ describe(CODE, () => {
       },
       "'P.n'",
     ],
+    ["a field beside a clean one in a sent value object", nested("c.t.a"), "'Copy.label'"],
+    ["how many a list sent on holds", sentList('c.xs.count > 0 ? "some" : "none"'), "'Copy.label'"],
+    [
+      "a list picked by one, stored whole",
+      {
+        members: `contains lines: Line[]
+        entity Line { t: string  internal s: string? sensitive(pii) }
+        internal n: string[]
+        operation cp() { n := lines.where(l => l.s == ssn).map(l => l.t) }`,
+      },
+      "'P.n'",
+    ],
+    ["an item computed from one", ofLines('lines.map(l => l.s ?? "").first()', "string"), "'P.n'"],
+    [
+      "a sum over a projection",
+      {
+        members: "internal pay: int sensitive(pii)",
+        ctx: "projection V { n: int  from P as p  select n = sum(p.pay) }",
+      },
+      "'V.n'",
+    ],
     ["how many items equal it", ofLines("codes.where(c => c == ssn).count"), "'P.n'"],
     [
       "a projection column that counts them",
@@ -367,6 +409,11 @@ describe(CODE, () => {
         ctx: 'projection V { name: string  from P as p  where p.ssn == "x"  select name = p.name }',
       },
     ],
+    ["a clean field beside a tagged one in a sent value object", nested("c.t.b")],
+    ["a clean field beside a list sent on", sentList("c.n")],
+    ["how many there are in an order it gives", ofLines('lines.sortBy(l => l.s ?? "").count')],
+    ["how many values were computed from it", ofLines('lines.map(l => l.s ?? "").count')],
+    ["the first of them, of a clean field", ofLines(`${PICKED}.map(l => l.t).first()`, "string")],
     ["what a client sends", { members: "operation reg(v: string) { ssn := v  name := v }" }],
     [
       "a count of parts that hold one",
@@ -391,9 +438,37 @@ describe(CODE, () => {
     expect(ds.map((d) => d.code)).toContain("loom.mask-exposed");
   });
 
+  it("accepts a sum written `sum(exposed(…))`, with a warning", async () => {
+    const ds = await judged({
+      members: "internal pay: int sensitive(pii)",
+      ctx: "projection V { n: int  from P as p  select n = sum(exposed(p.pay)) }",
+    });
+    expect(ds.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
+    expect(ds.map((d) => d.code)).toContain("loom.mask-exposed");
+  });
+
+  it("tells of one store once, whatever the value carries", async () => {
+    const m = relayed("v: string sensitive(phi)  u: string", "c.v", "v: exposed(e.v), u: e.u");
+    expect(await copies(m)).toHaveLength(1);
+    expect((await copies(relayed("v: string sensitive(pii)", "c.v", "v: e.v"))).length).toBe(1);
+  });
+
+  it("names who reads the target too, where a read serves it", async () => {
+    const served = (type: string) =>
+      copies({ members: `n: ${type}\n operation cp() { n := ssn }` });
+    const both = "Add `sensitive(pii)` to 'P.n' and, since a read serves it, `mask unless";
+    expect((await served("string?")).join()).toContain(both);
+    const masked = (await served("string? mask unless currentUser.role == hr")).join();
+    expect(masked).toContain("Add `sensitive(pii)` to 'P.n'.");
+    const [column] = await copies({
+      ctx: "projection V { n: string?  from P as p  select n = p.ssn }",
+    });
+    expect(column).toContain("to 'P.ssn', which the column follows");
+  });
+
   it("names both ways out: the tag on the target, and `exposed(…)`", async () => {
     const [message] = await copies(store("ssn"));
-    expect(message).toContain("internal n: string? sensitive(pii)");
+    expect(message).toContain("Add `sensitive(pii)` to 'P.n'.");
     expect(message).toContain("`exposed(…)`");
   });
 

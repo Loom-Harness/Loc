@@ -15,7 +15,7 @@
 // ---------------------------------------------------------------------------
 
 import { diagMessage } from "../../../diagnostics/messages.js";
-import { contextsOf } from "../../plan/mask-stores.js";
+import { contextsOf, everyContext } from "../../plan/mask-stores.js";
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
   type UntaggedCopy,
@@ -30,6 +30,7 @@ import {
 import { sensitiveValues } from "../../plan/sensitive-values.js";
 import { type ServedRow, servedRows } from "../../plan/served-rows.js";
 import type {
+  BoundedContextIR,
   EnrichedBoundedContextIR,
   EnrichedLoomModel,
   FieldIR,
@@ -38,7 +39,6 @@ import type {
   TypeIR,
 } from "../../types/loom-ir.js";
 import { fieldMask } from "../../util/mask-of.js";
-import { typeLabel } from "../../util/type-label.js";
 import { isNeverRead } from "../../util/wire-access.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
 
@@ -104,30 +104,53 @@ export function validateSensitiveCopies(
   contexts: readonly EnrichedBoundedContextIR[],
   diags: LoomDiagnostic[],
 ): void {
-  for (const c of untaggedCopies(contexts).found) refuseCopy(c, `${c.ctx}/${c.unit}`, diags);
+  const served = servedFields(contexts);
+  for (const c of untaggedCopies(contexts).found)
+    refuseCopy(c, `${c.ctx}/${c.unit}`, served, diags);
 }
 
 /** The same for what a `migration` block writes. */
 export function validateSensitiveMigrationCopies(loom: LoomModel, diags: LoomDiagnostic[]): void {
-  for (const c of untaggedMigrationCopies(loom).found) refuseCopy(c, c.unit, diags);
+  const served = servedFields(everyContext(loom));
+  for (const c of untaggedMigrationCopies(loom).found) refuseCopy(c, c.unit, served, diags);
+}
+
+/** The fields a read serves in clear, each with whether it is a projection's column, which
+ *  takes no `mask unless` of its own. */
+function servedFields(contexts: readonly BoundedContextIR[]): ReadonlyMap<FieldIR, boolean> {
+  return new Map(
+    contexts.flatMap((ctx) =>
+      servedRows(ctx, contexts).flatMap((row) =>
+        [...row.fields, ...(row.parts ?? []).flatMap((p) => p.fields)]
+          .filter((f) => !isNeverRead(f) && !fieldMask(f))
+          .map((f) => [f, row.kind === "queryProjection"] as const),
+      ),
+    ),
+  );
 }
 
 function refuseCopy(
   { unit, via, target, tags, field }: UntaggedCopy,
   source: string,
+  served: ReadonlyMap<FieldIR, boolean>,
   diags: LoomDiagnostic[],
 ): void {
-  const access =
-    field.access === undefined || field.access === "editable" ? "" : `${field.access} `;
-  const type = `${typeLabel(field.type)}${field.optional && field.type.kind !== "optional" ? "?" : ""}`;
-  const fix = `${access}${field.name}: ${type} sensitive(${tags.join(", ")})`;
-  diags.push({
-    severity: "error",
-    code: "loom.sensitive-copy-untagged",
-    message: diagMessage("loom.sensitive-copy-untagged", { unit, via, target, fix }),
-    source,
-    origin: field.origin,
-  });
+  const column = served.get(field);
+  const tag = `sensitive(${tags.join(", ")})`;
+  const refuse = (message: string): void => {
+    diags.push({
+      severity: "error",
+      code: "loom.sensitive-copy-untagged",
+      message,
+      source,
+      origin: field.origin,
+    });
+  };
+  if (column === undefined)
+    refuse(diagMessage("loom.sensitive-copy-untagged", { unit, via, target, tag }));
+  else if (column)
+    refuse(diagMessage("loom.sensitive-copy-untagged#column", { unit, via, target, tag }));
+  else refuse(diagMessage("loom.sensitive-copy-untagged#served", { unit, via, target, tag }));
 }
 
 /** The refusal of the tagged value at `p`, which `row` serves in clear.  What to

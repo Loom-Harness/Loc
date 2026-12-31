@@ -104,8 +104,9 @@ system ProjectionSourceMask {
       projection PayTotals {
         people: int
         total: int?
+        disclosed: int?
         from Emp as e
-        select people = count(), total = sum(e.pay)
+        select people = count(), total = sum(e.pay), disclosed = sum(exposed(e.pay))
       }
       projection TeamPay {
         team: string
@@ -261,6 +262,7 @@ system ProjectionSourceMask {
     expect(paid.fee).toBe(101)
     expect(paid.costs).toBe(42)
     expect(PeopleApi.getPayTotals().total).toBe(140)
+    expect(PeopleApi.getPayTotals().disclosed).toBe(140)
     expect(PeopleApi.listTeamPay().items.first().top).toBe(100)
     expect(PeopleApi.listPayBand().items.count()).toBe(2)
     expect(PeopleApi.listWellPaid(min: 50).items.first().name).toBe("Ada")
@@ -310,6 +312,7 @@ system ProjectionSourceMask {
     expect(hidden.costs).toBe(null)
     expect(PeopleApi.getPayTotals().people).toBe(2)
     expect(PeopleApi.getPayTotals().total).toBe(null)
+    expect(PeopleApi.getPayTotals().disclosed).toBe(140)
     expect(PeopleApi.listTeamPay().items.first().people).toBe(2)
     expect(PeopleApi.listTeamPay().items.first().top).toBe(null)
     expect(PeopleApi.listStartRow().items.where(r => r.who == ada.id).first().start).toBe(null)
