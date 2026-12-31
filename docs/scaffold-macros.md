@@ -120,12 +120,12 @@ QueryView { of: SalesApi.listOrders(page: pageNum, pageSize: 10, sortKey: sortKe
 QueryView { of: SalesApi.getOrderById(id: id), single: true, … }
 ```
 
-Each operation form on the Detail page names the api's write, and a `when`-gated write's trigger states
+Each operation form on the Detail page names the api's write and the page's record, and a `when`-gated write's trigger states
 its gate as the api's probe:
 
 ```ddd
 Modal {
-  OperationForm { SalesApi.shipOrder, testid: "orders-op-ship" },
+  OperationForm { SalesApi.shipOrder(id: id), testid: "orders-op-ship" },
   title: label(Order.ship),
   trigger: Button { label(Order.ship), emphasis: "primary", testid: "orders-op-ship", disabled: not can SalesApi.shipOrder(id: id) }
 }
@@ -139,7 +139,7 @@ const orderCanShip = useCanShipOrder(id);
 A write that answers `T or E` gets its result arms written out, a toast per variant:
 
 ```ddd
-OperationForm { SalesApi.shipOrder, onResult: r => match r {
+OperationForm { SalesApi.shipOrder(id: id), onResult: r => match r {
   Order => toast("Ship succeeded"),
   Rejected => toast("Ship failed: Rejected")
 }, testid: "orders-op-ship" }

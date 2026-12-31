@@ -64,7 +64,7 @@ system PublicPages {
       route: "/one/:id"
       title: "One"
       requires true
-      body: QueryView { of: BoardApi.getNoticeById(id: id), single: true, data: n => Stack { Text { n.title }, Modal { trigger: Button { "Close" }, title: "Close", OperationForm { BoardApi.closeNotice } } } }
+      body: QueryView { of: BoardApi.getNoticeById(id: id), single: true, data: n => Stack { Text { n.title }, Modal { trigger: Button { "Close" }, title: "Close", OperationForm { BoardApi.closeNotice(id: id) } } } }
     }
     page Desk { route: "/desk" title: "Desk" body: Stack { Who {}, Text { currentUser.email } } }
     page Boss { route: "/boss" title: "Boss" requires currentUser.role == agent body: Text { "boss" } }

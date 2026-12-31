@@ -236,7 +236,7 @@ describe("QueryView macro", () => {
         data:    rows => Stack {
           Text { rows.total },
           QueryView {
-            of:      SalesApi.getOrderById(id: id),
+            of:      SalesApi.getOrderById(id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
             single:  true,
             loading: Skeleton {},
             error:   Alert { "err" },
@@ -262,7 +262,7 @@ describe("QueryView macro", () => {
   it("a byId query takes single-record semantics without a `single:` flag", async () => {
     const files = await buildAndGenerate(
       ordersListBody(`QueryView {
-        of:      SalesApi.getOrderById(id: id),
+        of:      SalesApi.getOrderById(id: "3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
         loading: Skeleton {},
         error:   Alert { "err" },
         empty:   Empty { "none" },
