@@ -18,10 +18,10 @@ import {
   type EntryRules,
   entryRules,
   type RuleGate,
+  referencePath,
   refusal,
 } from "../ir/plan/entry-rules.js";
 import { type Entry, entrySurface, httpEntries } from "../ir/plan/entry-surface.js";
-import { referencePath } from "../ir/plan/ref-scope.js";
 import type {
   BoundedContextIR,
   DeclaredSystemIR,

@@ -44,7 +44,7 @@ import { handlerFor } from "./command-bus.js";
 import type { Entry } from "./entry-surface.js";
 import { type CallDoor, callGates, routedRefusals } from "./gate-ladder.js";
 import { invariantBreakIsDefect } from "./invariant-answer.js";
-import { type ScopedReference, scopedReferences } from "./ref-scope.js";
+import { referencePath, type ScopedReference, scopedReferences } from "./ref-scope.js";
 import { declaredHandler, type RoutedHandler } from "./route-handler.js";
 import { type RowScopeTarget, workflowInstanceTarget } from "./route-scope.js";
 import { savePreconditionsOf } from "./save-preconditions.js";
@@ -101,6 +101,9 @@ export interface AggregateSave {
    *  one: 422 `dangling-reference`. */
   readonly references: readonly ScopedReference[];
 }
+
+/** How a rule names one of its `references`. */
+export { referencePath };
 
 /** The tenancy floor an entry's aggregate starts its read scope from. */
 export interface EntryFloor {

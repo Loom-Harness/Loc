@@ -189,6 +189,7 @@ const FOREIGN_FIXTURES = [
   "tenancy-owned",
   "tenant-links",
   "namesake-contexts",
+  "value-object-reference",
 ] as const;
 
 /** The lines of `files` that ask who the caller of a reference check is, ahead of a line
@@ -214,6 +215,7 @@ const PORT_FIXTURES = [
   "base-reference",
   "foreign-id-two-databases",
   "sibling-read-two-databases",
+  "value-object-reference",
 ] as const;
 
 async function foreignCheckingAggregates(
@@ -258,6 +260,7 @@ const STATE_FIXTURES = [
   "workflow-create-gate",
   "workflow-instance-tenancy",
   "workflow-state-references",
+  "value-object-reference",
 ] as const;
 
 /** `<store file>: <Target>` for each reference a save of `fixture` checks. */

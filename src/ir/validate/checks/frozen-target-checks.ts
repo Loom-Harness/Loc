@@ -1510,6 +1510,19 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
           })),
         ),
   },
+  "ref:unchecked@aggregate": {
+    label: "an `unchecked` reference",
+    backend: (ctx) =>
+      ctx.aggregates.flatMap((a) =>
+        scopedReferences(a, ctx)
+          .filter((r) => r.unchecked)
+          .map((r) => ({
+            what: `'${ctx.name}.${a.name}.${referencePath(r)}'`,
+            source: `${ctx.name}/${a.name}`,
+            origin: a.origin,
+          })),
+      ),
+  },
   "ref:valueObject@aggregate": {
     label: "a checked reference inside a value object",
     backend: (ctx) =>
@@ -1524,19 +1537,6 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
               origin: a.origin,
             })),
         ),
-  },
-  "ref:unchecked@aggregate": {
-    label: "an `unchecked` reference",
-    backend: (ctx) =>
-      ctx.aggregates.flatMap((a) =>
-        scopedReferences(a, ctx)
-          .filter((r) => r.unchecked)
-          .map((r) => ({
-            what: `'${ctx.name}.${a.name}.${referencePath(r)}'`,
-            source: `${ctx.name}/${a.name}`,
-            origin: a.origin,
-          })),
-      ),
   },
   "registry:closable@deployable": {
     label: "a `softDeletable` tenant registry (closing a tenant)",
