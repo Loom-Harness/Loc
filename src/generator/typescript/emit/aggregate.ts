@@ -507,7 +507,7 @@ function serverInitSeedExpr(t: TypeIR): string {
     case "now":
       return "new Date()";
     case "zero":
-      return "0";
+      return isLong(t) ? "0n" : "0";
     case "false":
       return "false";
     case "empty-string":

@@ -54,6 +54,16 @@ describe("a server-owned field takes its first value in the create factory", () 
 // and python still name a string-typed placeholder in the factory. `null`
 // there fails `tsc` / `mypy --strict` (the node `ts-build` and python-build
 // legs build this same fixture).
+// Wiring no booted tier sees: a `0` here is a type error (`number` for `bigint`),
+// which only the emitted project's `tsc` reports.
+it("node: a long the create body sets is held as a bigint until then", async () => {
+  const long = src("node")
+    .replace("{ }\n", "{ big := 5 }\n")
+    .replace("title: string\n", "title: string\n        protected big: long\n");
+  const ts = fileEndingWith(await generateSystemFiles(long), "desk/ticket.ts");
+  expect(ts).toContain("big: 0n,");
+});
+
 describe("a stamped non-optional id keeps a type-valid factory placeholder", () => {
   const stamped = (platform: string): string => `
 system Stamps {

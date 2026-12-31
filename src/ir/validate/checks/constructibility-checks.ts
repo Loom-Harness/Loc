@@ -2,6 +2,7 @@ import { diagMessage } from "../../../diagnostics/messages.js";
 import { forCreateInput, isConstructible } from "../../enrich/wire-projection.js";
 import { createBodyEffect } from "../../plan/create-body.js";
 import type { BoundedContextIR, EnrichedAggregateIR } from "../../types/loom-ir.js";
+import { canonicalCreate } from "../../util/canonical-lifecycle.js";
 import { serverInitSeed } from "../../util/server-init-seed.js";
 import { stampedFields } from "../../util/stamped-fields.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -107,6 +108,7 @@ export function validateServerInitialisedFields(
           agg: agg.name,
           field: f.name,
           access: f.access ?? "protected",
+          hasCreate: canonicalCreate(agg) !== null,
         }),
         source: `${ctx.name}/${agg.name}.${f.name}`,
         origin: f.origin,

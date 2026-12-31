@@ -33,11 +33,14 @@ system Acct {
 
 const refusedFields = (field: string): Promise<string[]> => refusedIn(SYS(field));
 
-async function refusedIn(source: string): Promise<string[]> {
+const refusedIn = async (source: string): Promise<string[]> =>
+  (await refused(source)).map((d) => d.source ?? "");
+
+async function refused(source: string) {
   const { model } = await parseString(source);
-  return validateLoomModel(enrichLoomModel(lowerModel(model)))
-    .filter((d) => d.severity === "error" && d.code === CODE)
-    .map((d) => d.source ?? "");
+  return validateLoomModel(enrichLoomModel(lowerModel(model))).filter(
+    (d) => d.severity === "error" && d.code === CODE,
+  );
 }
 
 const prim = (name: string): TypeIR => ({ kind: "primitive", name }) as TypeIR;
@@ -83,6 +86,14 @@ describe("loom.unconstructible-server-field", () => {
     ] as const)("%s", async (_label, field) => {
       expect(await refusedFields(field)).toHaveLength(1);
     });
+  });
+
+  it("the message offers the create body only to an aggregate that has a create", async () => {
+    const own = SYS("protected loginCount: int");
+    const none = own.replace("aggregate Account has crud {", "aggregate Account {");
+    expect(none).not.toBe(own);
+    expect((await refused(own))[0]!.message).toContain("body of the 'create'");
+    expect((await refused(none))[0]!.message).not.toContain("body of the 'create'");
   });
 
   describe("ACCEPTED — the model says it", () => {
