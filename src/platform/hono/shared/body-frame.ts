@@ -26,9 +26,14 @@ export const names = (lines: readonly string[], name: string): boolean =>
   new RegExp(`\\b${name}\\b`).test(blankTsLiterals(lines.join("\n")));
 
 /** The user of a body's caller, bound where `lines` name one.  Nobody has no user,
- *  whatever the type says: a mask's `currentUser ?? null` sees it. */
-export const currentUserLine = (lines: readonly string[], pad: string): string[] =>
-  names(lines, "currentUser") ? [`${pad}const currentUser = ${WORK}.caller.user;`] : [];
+ *  whatever the type says: a mask's `currentUser ?? null` sees it.  A body that hands
+ *  its user to a serializer as it is binds null for nobody (`orNull`). */
+export const currentUserLine = (
+  lines: readonly string[],
+  pad: string,
+  orNull: "" | " ?? null" = "",
+): string[] =>
+  names(lines, "currentUser") ? [`${pad}const currentUser = ${WORK}.caller.user${orNull};`] : [];
 
 /** The `work` a function is given as `given`, on `database` in an app with several. */
 export const onDatabaseLine = (

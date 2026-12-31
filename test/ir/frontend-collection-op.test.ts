@@ -681,3 +681,53 @@ describe("loom.paged-envelope-unknown-member", () => {
     expect(await codes(queryViewPage("rows.count"))).not.toContain(ENV);
   });
 });
+
+describe("loom.frontend-collection-op-unsupported — a field with an op's name", () => {
+  const FIELDS = ["sum", "count", "avg", "min", "max", "any", "first", "distinct"];
+  const model = (body: string) => `
+system Demo {
+  subdomain S {
+    context C has handlers {
+      aggregate Reading has crud { ${FIELDS.map((f) => `${f}: int`).join("  ")} }
+      projection Fig { sum: int  count: int  min: int?  max: int?  avg: decimal?
+        from Reading as r select sum = sum(r.sum), count = count(), min = min(r.min), max = max(r.max), avg = avg(r.avg) }
+    }
+  }
+  api A has routes(of: S)
+  ui Web { page X(id: Reading id) { route: "/x/:id"  body: ${body} } }
+  storage primary { type: postgres }
+  resource st { for: C, kind: state, use: primary }
+  deployable api { platform: node  contexts: [C]  resources: [st]  serves: A  port: 3000 }
+  deployable web { platform: web  design: shadcn  targets: api  ui: Web { A: api }  port: 3001 }
+}
+language Domain { term Reading { plural: Readings } }`;
+  const flagged = async (body: string): Promise<string[]> => {
+    const { model: ast, errors } = await parseString(model(body));
+    if (errors.length) throw new Error(errors.join("\n"));
+    return validateLoomModel(enrichLoomModel(lowerModel(ast)))
+      .map((d) => d.code ?? "")
+      .filter((c) => c === CODE);
+  };
+
+  it("reads the field of the one record a projection's or a by-id route answers", async () => {
+    for (const f of ["sum", "count", "avg", "min", "max"])
+      expect(
+        await flagged(`QueryView { of: A.getFig(), data: s => Stat { "n", s.${f} } }`),
+        `getFig .${f}`,
+      ).toEqual([]);
+    for (const f of FIELDS)
+      expect(
+        await flagged(
+          `QueryView { of: A.getReadingById(id: id), data: s => Stat { "n", s.${f} } }`,
+        ),
+        `getReadingById .${f}`,
+      ).toEqual([]);
+  });
+
+  it("still refuses the op on the rows a list route answers", async () => {
+    const list = "A.listReadings(page: 1, pageSize: 10)";
+    expect(
+      await flagged(`QueryView { of: ${list}, data: rows => Stat { "n", rows.sum(o => o.sum) } }`),
+    ).toContain(CODE);
+  });
+});

@@ -9,6 +9,10 @@
 //     whose gate the scaffold puts on the page) are public;
 //   - a `Notice` keeps two lists that only an agent reads;
 //   - `Tally` reads those lists, and an optional field, behind null tests;
+//   - `Tolls` counts the pings of a notice, and only an agent reads the count: its row
+//     shows without it to anyone else.  Its `fee` is the only money of the model;
+//   - `Figures` reads fields named `sum`, `count`, `avg`, `min` and `max`, and lists the
+//     instances of a workflow, which have no `id`, without a `key:`;
 //   - `Desk` has no gate and `Boss` has one: both need sign-in;
 //   - the scaffolded frame wraps all of them, so its menu and its session button
 //     are on screen for a visitor too; `area Kiosk` has a frame of its own;
@@ -29,7 +33,25 @@ system PublicPagesUi {
         marks: string[] mask unless currentUser.roles.contains(agent)
         votes: int[] mask unless currentUser.roles.contains(agent)
         note: string?
+        size: int = 4
         derived display: string = title
+        operation ping() { emit Pinged { notice: id } }
+      }
+      event Pinged { notice: Notice id }
+      projection Tolls key: notice requires true {
+        notice: Notice id
+        fee: money
+        hits: int mask unless currentUser.roles.contains(agent)
+        on(p: Pinged) { fee := fee + money("2.50")  hits := hits + 1 }
+      }
+      workflow Watch requires true {
+        notice: Notice id
+        state: string
+        create(p: Pinged) by p.notice { state := "watched" }
+      }
+      projection Sizes requires true {
+        sum: int  count: int  avg: decimal?  min: int?  max: int?
+        from Notice as n select sum = sum(n.size), count = count(), avg = avg(n.size), min = min(n.size), max = max(n.size)
       }
       aggregate Task is optimisticallyConcurrent, has crud {
         title: string
@@ -72,6 +94,20 @@ system PublicPagesUi {
         Text { n.votes != null ? (n.votes.count > 0 ? "votes in" : "no votes") : "votes hidden" },
         Text { n.note != null ? n.note.toUpper() : "no note" }
       }
+    } }
+    page Toll(id: Notice id) { route: "/toll/:id" title: "Toll" requires true body: QueryView {
+      of: BoardApi.getTolls(key: id),
+      data: t => Stack { Money { t.fee, testid: "toll-fee" }, Stat { "Hits", t.hits, testid: "toll-hits" } }
+    } }
+    page Figures { route: "/figures" title: "Figures" requires true body: Stack {
+      QueryView { of: BoardApi.getSizes(), data: s => Stack {
+        Text { `sum {s.sum} of {s.count}` },
+        Stat { "Avg", s.avg, testid: "sizes-avg" },
+        Stat { "Min", s.min, testid: "sizes-min" },
+        Stat { "Max", s.max, testid: "sizes-max" }
+      } },
+      QueryView { of: BoardApi.listWatchInstances(page: 1, pageSize: 10), paged: true, data: w =>
+        Table { Column { "State", i => Text { i.state } }, rows: w.items } }
     } }
     page Boss { route: "/boss" title: "Boss" requires currentUser.roles.contains(agent) body: Text { "boss room" } }
     area Kiosk {

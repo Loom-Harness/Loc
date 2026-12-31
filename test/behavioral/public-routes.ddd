@@ -5,6 +5,8 @@
 //
 //   - `Notice` is shared data anyone may read and write.  Its `phone` mask is a
 //     NEGATIVE test, which a caller known by name alone would pass.
+//   - `Sightings` (folded) and `PhoneBook` (read off the rows) are public projections
+//     that carry a mask: nobody reads their rows with the masked field empty.
 //   - `flag` raises a tenant event, whose listener writes a tenant's row: the event
 //     goes into the caller's own tenant, and into none for nobody.
 //   - `Hello` tests `currentUser` before it reads it.
@@ -37,8 +39,17 @@ system PublicRoutes {
       aggregate Notice is attributed, optimisticallyConcurrent has crud {
         title: string
         phone: string? mask unless not currentUser.permissions.contains(blind)
+        operation see() { emit NoticeSeen { notice: this.id, title: this.title } }
         operation flag() { emit NoticeFlagged { notice: this.id, title: this.title } }
       }
+      event NoticeSeen { notice: Notice id  title: string }
+      projection Sightings key: notice requires true {
+        notice: Notice id
+        title: string
+        seen: int mask unless not currentUser.permissions.contains(blind)
+        on(e: NoticeSeen) { title := e.title  seen := seen + 1 }
+      }
+      projection PhoneBook requires true { title: string  phone: string?  from Notice as n select title = n.title, phone = n.phone }
       event NoticeFlagged is tenantOwned { notice: Notice id  title: string }
       aggregate Task is tenantOwned, optimisticallyConcurrent has crud { title: string }
       workflow following {

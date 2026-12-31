@@ -10,6 +10,7 @@ import {
   type PageApiOpIR,
   type PageApiSent,
   type PageIR,
+  typeUsesMoney,
   type UiIR,
   uiUsesMoney,
 } from "../../ir/types/loom-ir.js";
@@ -923,9 +924,11 @@ function reactProject(
   // expression.  Mirrors the Hono backend's conditional dep gate.
   // A page or store that spells a `Decimal` of its own (a money route
   // parameter, a value object with an amount in a state) needs it too.
+  // So does a row a route answers, which only its own read brings to the client.
   const usesMoney =
     contractUsesMoney(contract, contextNames) ||
     uiUsesMoney(ui) ||
+    rowsOnly.some((r) => r.fields.some((f) => typeUsesMoney(f.type))) ||
     [...(isBuiltinFrozenPack(pack.manifest.name) ? pages : out).values()].some((c) =>
       c.includes('from "decimal.js"'),
     );

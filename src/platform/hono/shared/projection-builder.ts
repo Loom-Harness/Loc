@@ -26,6 +26,7 @@ import {
 import type { TsRenderContext } from "../../../generator/typescript/render-expr.js";
 import { renderModuleExpr } from "../../../generator/typescript/render-module-expr.js";
 import { hydrateValueObjectColumns } from "../../../generator/typescript/repository-find-hydrate.js";
+import { maskPasses } from "../../../generator/typescript/repository-wire-builder.js";
 import { T as TS, TT } from "../../../generator/typescript/ts-symbols.js";
 import { tsNotFoundThrow } from "../../../generator/typescript/wire-policy-ts.js";
 import { sizeOf } from "../../../ir/enrich/codec.js";
@@ -555,7 +556,7 @@ function emitProjectionReaders(
     // The one place a row leaves by: the read routes and every handler answer
     // through it, as the caller.
     `export function ${projectionWireName(p)}(row: ${rowType}${asks ? `, work: ${STORE_WORK}` : ""}${recorded ? servedParam() : ""}) {`,
-    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${asks ? `, ${TS.userOf}(work.caller)` : ""}${recorded ? servedArg : ""});`,
+    `  return ${ref(tsNamed(NODE_MODULES.projectionWires, rowSerializerName(p)))}(row${asks ? ", work.caller.user ?? null" : ""}${recorded ? servedArg : ""});`,
     "}",
     "",
   ];
@@ -581,7 +582,7 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
   const masks = new Map(projectionRowMasks(p).map((m) => [m.name, m.pred] as const));
   const passes = (field: string): string | undefined => {
     const mask = masks.get(field);
-    return mask && renderModuleExpr(mask, { thisName: "this", principalExpr: "currentUser" });
+    return mask && maskPasses(mask);
   };
   const shape = p.wireShape ?? [];
   const fields = shape.map((f) => {
@@ -598,7 +599,7 @@ function rowSerializer(p: ProjectionIR, ctx: EnrichedBoundedContextIR): string[]
   const head = (name: string, served: readonly string[], exported = "export "): string[] => [
     `${exported}function ${name}(`,
     `  r: ${storedProjectionRow(p)},`,
-    ...(rowAsksCaller(p, ctx) ? [`  currentUser: ${TT.User},`] : []),
+    ...(rowAsksCaller(p, ctx) ? [`  currentUser: ${TT.User} | null,`] : []),
     ...served,
     ") {",
   ];
