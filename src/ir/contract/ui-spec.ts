@@ -19,6 +19,8 @@ import type {
   FrameIR,
   MenuMetaIR,
   MessageIR,
+  PageApiForm,
+  PageApiFormSubject,
   PageApiSent,
   PageIR,
   PageMetadataIR,
@@ -118,6 +120,12 @@ export const pageApiSentRule: Rule = record<PageApiSent>("PageApiSent", {
   answer: typeRule,
   idObject: keep,
   ifMatch: keep,
+  form: record<PageApiForm>("PageApiForm", {
+    stored: keep,
+    subjects: list(
+      record<PageApiFormSubject>("PageApiFormSubject", { param: keep, aggregate: keep }),
+    ),
+  }),
 });
 
 export const exprRule: Rule = union<ExprIR>("ExprIR", {
