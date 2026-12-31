@@ -3,44 +3,46 @@
 Goal: node + React (`shadcn`), before v1. No change of behaviour or of the public api. Frozen targets stay byte-identical.
 
 ## State
-- #7753 is done with #9272, #9273, #9274 and #9288 (drafts, stacked in this order, for the train).
-- #7449 has its finished points ticked; the last comment there names the rest.
-- None of the points below is started. Base the work on #9288, or on `main` once it has landed.
+- #7753 is done with #9272, #9273, #9274 and #9288, which are in train 7 (#9304).
+- **Points 6 to 11: draft PR #9310**, branch `claude/readable-a`, on #9288 plus `main`. The body says what is checked. Open: corpus boots of shards 3 to 5, the frozen-output locks, `vite build` of the apps, the full suite.
+- **Point 2: draft PR #9311**, branch `claude/readable-b`, on #9310. The generator part is done. Its body lists the tests that are red because they load helpers the app no longer ships; adapt those first, then run the rest and the boots.
+- Log lines are the one observable change in #9310: the workflow routes now log and count a domain fault like every other router.
+- The #7747 comment about the four points that are no readability is posted.
+- #9288 breaks tests that expect a file or helper of a React app no page uses. Known: `workflow-enum-state-schema`, `if-match-client-parity`, and the DeadLetter case in `test/e2e/generated-build.test.ts`. TRAIN-3 has all three.
+- Bugs filed: #9297, #9302 (node apps that do not type-check, with or without this work).
 
-## The list, in the coordinator's order
-**PR A, small points together**
-- 6. Gate conditions such as `if (!((((await …) !== null)) as boolean))`, `(false) as boolean`, `own(work) as never`: drop the parentheses and casts; a gate that is always closed just throws. Seen in `seat.gates.ts` (corpus `exists-gate-in-transaction`) and `deadLetter.gates.ts` (`dead-letter-error`). Suspect: `gates-builder.ts`.
-- 7. The 180 currency codes are repeated in every zod schema file, node (`<api>/<agg>.schemas.ts`) and React (`src/api/<agg>.ts`): one shared `CurrencySchema`.
-- 8. `host/workflows.ts` writes out each problem response and its own error ladder; `routes.ts` has `problems()` and `answerErrors()`.
-- 9. Page locals nothing reads (`navigate`, `currentUser`, `setX`): about 60 over 92 React apps. `tsc --noUnusedLocals` lists them.
-- 10. Packages no file imports: dayjs, zustand, @tanstack/react-table and three radix packages in storefront. (The session refresh in `client.ts` is already gone without a sign-in, in #9288.)
-- 11. Pages import one api module on 2 or 3 lines; no blank line between functions; `addProduct.workflow.ts` among kebab-case files.
+## What is left, for a fresh session
+**PR C** (not started; the design below is read from the code, not tried)
+- 3. Repositories repeat `_rehydrate({…})` 3 to 7 times and the column list twice (insert, update).
+  - One function per class in the module: `orderFrom(row, below)` and `orderLineFrom(row)`. A `tsLocal` reference plus a `tsDeclSlot` writes the declaration only where something calls it (`src/generator/_imports/ts.ts`).
+  - The expressions come from `repository-find-hydrate.ts`: `rehydratedRoot`, `hydrateRootForFindAllExpr` (it reads the parts from `…ByParent` maps) and `hydrateEntityExpr`. MikroORM uses the same three, with an override for value-object lists (`mikroorm-relational.ts:305`).
+  - What varies between two calls of one class: the name of the row, the parts and lists, and the maps of nested parts. Those become the second parameter.
+  - The columns: `rowsBelow` in `child-rows.ts` already is one function for the parts. The root's columns are written in insert and update with a different `rowVersion` only (`repository-save-builder.ts`).
+- 5. `as unknown as` in the gates files and in `save`: one typed pair in `platform/gate.ts`. `pass(…)` and `asLoaded(…)` could answer the marked type themselves.
 
-**PR B**: 2. Unused helpers in node `platform/`: 82 functions, 14 KB, in storefront. `src/generator/react/unused.ts` already prunes by declaration; make it take a node project, and let the census read names there too (`unusedIn`, not only `unloadedModules`). Keep what the docs offer to hand-written files.
+**Later**: 1. Long lines and broken indentation: one layout step at the end of emission, in `tidyTsModule` (`src/generator/_imports/tidy.ts`), which both targets already run last. Joined React imports are one long line until then. Only when no other train that changes node or React output is open.
 
-**PR C**
-- 3. Repositories repeat `_rehydrate({…})` 3 to 7 times and the column list twice (insert, update): one `fromRow` and one `toRow` per file.
-- 5. `as unknown as` in every gates file and save (4 to 6 per file): one typed pair in `platform/gate.ts`.
+**Not now**: 4 (one shared `OperationDialog`), #9053, #9056.
 
-**Later**: 1. Long lines (up to 1,269 characters) and broken indentation in forms and lists: one layout step at the end of emission. Only when no other train that changes node or React output is open.
-
-**Not now**
-- 4. One shared `OperationDialog`: the coordinator says when, form work on the Detail page is still moving.
-- #9053 and #9056 stay separate.
-- Not readability: the currency check per column, a join row that bumps the root version, the timer batch in one transaction, events without a channel. Leave them, and note them on #7747 in one comment with neutral wording. That comment is not written yet. Leave the tenant predicate out of it; #8824 has it.
-
-Each PR: a draft, behaviour unchanged, the apps type-check, a before/after excerpt in the body; then send the coordinator the number and head.
+**Seen, not done**
+- `=== true` on `isSystem`, and `!(!a && (b || c))`, which could be turned around further.
+- The folded and the query-time projection routers still write their own error ladder. Theirs has fewer arms, so using `answerErrors()` would change some answers.
+- `kernel/errors.ts` holds unused classes in some apps (`assertKept`, `InvariantError`). Point 2 covers `platform/` only.
+- Aggregate files are camel case (`deadLetter.wire.ts`); only workflow files changed. A hatch file has the aggregate's name, so a rename would move files a user owns.
 
 ## How to measure
-- Read: `node bin/cli.js generate system <model> -o <out>` for `examples/quickstart.ddd`, `examples/sales.ddd`, `web/src/examples/storefront-system.ddd`; `diff -r` before and after.
-- Unused code: `npx vitest run test/system/emission-sink-corpus --maxWorkers=3`, about 6 minutes. Planted cases: `test/generator/react/unused.test.ts`, `test/generator/typescript/unreached.test.ts`.
-- Type-check React: write every generated `src/main.tsx` project (92) to a folder, install the union of their dependencies once beside them (`npm install --legacy-peer-deps`), run `tsc --noEmit` in each. Two at a time takes about 5 minutes.
-- Frozen output: `npx vitest run test/system/frozen-output-lock`. After a change to acme's output: `node scripts/capture-baseline-fixture.mjs`.
+- Before and after: write every node and React app of the corpus to a folder from a throw-away vitest file (`generationCases` + `generateSystemFiles`), once per branch, and `diff -r`. Hash the other targets in the same run. About 4 minutes for everything, 1 to 2 for node and React alone.
+- Type-check: one process that keeps the parsed `node_modules` files checks 800 node apps in about 8 minutes on 4 cores, 92 React apps in 1. Install the union of their dependencies once.
+- Behaviour: `cd test/behavioral && npm ci`, start docker, then `LOOM_BH_SHARD=i/6 node run.mjs`, three at a time.
+- The app's own build is a separate check: `vite build` sees what `tsc` does not (it found the lost highlighter in #9288).
 
 ## Traps
-- `blankTsLiterals` also blanks `${…}` in a template, so a name read only there looks unused. Use `dropTsComments`.
+- `blankTsLiterals` also blanks `${…}` in a template. Use `dropTsTexts` for the names a node module reads; it leaves that code. Not for JSX, where an apostrophe in a text opens a string.
+- A gate is written widened (`as boolean`) and gets its final form in `settleGates`, when the module is written. Source-map fragments of a workflow go through `TsOutputMap.settledFragment`.
+- A React file must have its final line count when `sourcemap.file(…)` is called; later passes may not change a page.
+- `platform/obs/metrics.ts` is never pruned: a metric is served by being declared.
+- Several tests pin code only a static page's app had. Give the model a page that uses it.
 - Page objects under `e2e/` import request types from `src/api`; an app embedded in a backend has no `e2e/`.
 - `src/locales/en.json` is the app's catalog; `contracts/messages.en.json` is the system's and keeps every text of the pack.
-- With `shadcn`, the theme tokens `neutral` and `radius` reach only `src/theme.ts` (#6548). The generated browser tests do not type-check (#9283).
-- Many tests pin code that only a static page's app had. Give the model a page that uses it.
-- One vitest run over 450 files took the machine down. Batches of 46 files with 2 workers are safe.
+- An edit to `src/` while tests run through `bin/cli.js` fails them: it refuses a stale build. Use a worktree.
+- 24 test files per process with one worker, four processes: safe. One run over 450 files is not.
