@@ -1226,8 +1226,8 @@ with currentTenant = cmd.org { let note = Note.create(text: cmd.text) }   // 403
 ```
 
 ```ts
-// node, in runInOrg, before the body runs
-const state = await tenantState(target, handle);
+// node, in inTenant, before the body runs
+const state = await lookups().stateOf(work, target);
 if (state !== "open") throw new ForbiddenError("Forbidden: the tenant cannot be entered");
 ```
 
@@ -1721,12 +1721,12 @@ aggregate Bulletin is tenantOwned, optimisticallyConcurrent has crud {
 ```ts
 // directory/bulletin.ts
 public tell(partner: Ids.OrgId): void {
-  this._events.push(raiseInOrg<Events.DomainEvent>(partner, { type: "Told", text: this._text }));
+  this._events.push(raisedInto<Events.DomainEvent>(partner, { type: "Told", text: this._text }));
   this._assertInvariants();
 }
 
 // directory/bulletin.repository.ts, inside save()'s transaction
-for (const event of pendingEvents) if (!(await crossOrgRaiseAllowed(event, tx))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
+for (const event of pendingEvents) if (!(await maySend(work, event as { type: string }))) throw new ForbiddenError(`Forbidden: ${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant`);
 // … then each is stored or dispatched with the origin it was raised with
 await work.raise(raisedBy(work.caller, pendingEvents, aggregate.tenant));
 ```
@@ -2099,11 +2099,10 @@ workflow Nightly {
 On node:
 
 ```ts
-for await (const o of everyTenant(db)) {
-  await runInOrg(o.id, { site: "Directory:2000" }, async (currentUser) => {
-    void currentUser;
-    await dispatchCloseDay(db, events, { day: t.at }, currentUser);
-  }, db);
+for await (const o of everyTenant(work)) {
+  await inTenant(work, o.id, { site: "Directory:2000" }, async (work) => {
+    await dispatchCloseDay(work, { day: t.at });
+  });
 }
 ```
 
@@ -2143,7 +2142,7 @@ workflow closeOne {
 for await (const o of everyTenant(work)) {
   await inTenant(work, o.id, { site: "Night:1406" }, async (work) => {
     …
-    workflowEvents.push(raiseInFrame<Events.DomainEvent>({ type: "DayOver", day: t.at }));
+    workflowEvents.push(raisedIn<Events.DomainEvent>(work, { type: "DayOver", day: t.at }));
   });
 }
 ```

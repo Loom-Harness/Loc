@@ -105,6 +105,7 @@ export const NODE_FILES = {
   maskedPayload: "platform/masked-payload.ts",
   lateStoreCalls: "platform/late-store-calls.ts",
   ambientWork: "platform/ambient-work.ts",
+  callerLookups: "platform/caller-lookups.ts",
   delivery: "platform/delivery.ts",
   reactions: "host/reactions.ts",
   idempotencyStore: "platform/idempotency.store.ts",

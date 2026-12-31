@@ -458,6 +458,9 @@ export function renderContextIntegrationTest(
   opts: {
     inProcessDispatcher: boolean;
     persistence: "drizzle" | "mikroorm";
+    /** The project has `platform/caller-lookups.ts`: a reaction the test starts may run a
+     *  block for another caller, and there is no app here to bind it. */
+    callerLookups?: boolean;
     /** Module `migrate` is imported from: the project's own runner, when it
      *  ships one. */
     migrator?: string;
@@ -530,7 +533,12 @@ export function renderContextIntegrationTest(
   lines.push(database.connection);
   lines.push("");
   const url = `process.env.${RUNTIME_ENV.testDatabaseUrl} ?? "postgres://postgres:postgres@localhost:5432/${opts.database}"`;
-  lines.push("beforeAll(async () => {", ...database.connect(url).map((l) => `  ${l}`), "});");
+  lines.push(
+    "beforeAll(async () => {",
+    ...(cascade && opts.callerLookups ? [`  ${T.bindStoredLookups}();`] : []),
+    ...database.connect(url).map((l) => `  ${l}`),
+    "});",
+  );
   lines.push("");
   lines.push(
     "/** Run one test inside a transaction rolled back at its end, so every test starts",

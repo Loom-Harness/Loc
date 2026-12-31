@@ -161,7 +161,7 @@ interface Lookup {
   readonly when: boolean;
   readonly doc: string;
   readonly signature: string;
-  /** The member `createApp` binds.  It reads on the `work` it is given, so it sees what
+  /** The member that answers it.  It reads on the `work` it is given, so it sees what
    *  the body wrote and takes no second connection. */
   readonly answer: (on: LookupDatabases) => string;
 }
@@ -210,16 +210,22 @@ const lookups = (plan: CallersPlan): Lookup[] =>
 const asksCause = (plan: CallersPlan): boolean =>
   plan.principals && plan.grants === "membership" && plan.looksUpRole;
 
-/** The statement of `createApp` that binds the lookups, or null when there are none. */
-export function bindCallerLookupsLines(plan: CallersPlan, on: LookupDatabases): string | null {
+/** `platform/caller-lookups.ts`: the stores that answer the lookups, or null when the app
+ *  makes none.  `createApp` binds them, and so does a generated test, which has no app. */
+export function renderCallerLookups(plan: CallersPlan, on: LookupDatabases): string | null {
   const asked = lookups(plan);
   if (asked.length === 0) return null;
-  return lines(
-    "  // What `platform/auth/callers.ts` reads before a body runs for another caller.",
+  return `${lines(
+    "// Auto-generated.",
+    "// What `platform/auth/callers.ts` reads before a body runs for another caller.",
+    "",
+    "/** Answer the lookups from the stores. */",
+    "export function bindStoredLookups(): void {",
     `  ${store(authModule("callers"), "bindCallerLookups")}({`,
     ...asked.map((l) => `    ${l.answer(on)},`),
     "  });",
-  );
+    "}",
+  )}\n`;
 }
 
 export function renderCallers(plan: CallersPlan): string {
@@ -334,7 +340,7 @@ export function renderCallers(plan: CallersPlan): string {
     "  const here = origin?.tenant ?? null;",
     '  const into = rowTenant == null || rowTenant === "" ? here : String(rowTenant);',
     "  if (into !== null && into !== here) origin = delivered(origin, here, into);",
-    `  return events.map((event) => ({ event, origin${plan.crossTenant ? `: ${middleware("raisedOrigin")}(event, origin)` : ""}, ...(on ? { on } : {}) }));`,
+    `  return events.map((event) => ({ event, origin${plan.crossTenant ? ": blockOrigin(caller, event, origin)" : ""}, ...(on ? { on } : {}) }));`,
     "}",
     "",
     "/** `events` every tenant shares: their reactions run in no tenant. */",
@@ -395,13 +401,14 @@ export function renderCallers(plan: CallersPlan): string {
   )}\n`;
 }
 
-/** The lookups, bound by the entry to the stores that answer them. */
+/** The lookups, bound to the stores that answer them. */
 function renderLookups(asked: readonly Lookup[]): string[] {
   if (asked.length === 0) return [];
   return [
     "",
-    "/** What has to be read before a frame opens, answered by the stores `createApp`",
-    " *  binds.  Each runs on the `work` it is given: that transaction, that caller. */",
+    "/** What has to be read before a body runs for another caller, answered by the stores",
+    " *  (`platform/caller-lookups.ts`).  Each runs on the `work` it is given: that",
+    " *  transaction, that caller. */",
     "export interface CallerLookups {",
     ...asked.flatMap((l) => [`  /** ${l.doc} */`, `  ${l.signature}`]),
     "}",
@@ -410,7 +417,7 @@ function renderLookups(asked: readonly Lookup[]): string[] {
     "export function bindCallerLookups(lookups: CallerLookups): void {",
     "  bound = lookups;",
     "}",
-    "/** Unbound, no frame opens: nothing is let through unasked. */",
+    "/** Unbound, no block opens: nothing is let through unasked. */",
     "function lookups(): CallerLookups {",
     '  if (bound === null) throw new Error("the caller lookups are not bound");',
     "  return bound;",
@@ -420,6 +427,39 @@ function renderLookups(asked: readonly Lookup[]): string[] {
 
 function renderMayRaise(plan: CallersPlan): string[] {
   return [
+    "",
+    "/** The tenant block an event was raised in: the origin its caller gives it there, or the",
+    " *  tenant an operation named, which has no `work`.  A body stores what it raised when it",
+    " *  ends, for the caller it began with. */",
+    `const blocks = new WeakMap<object, { readonly origin: ${N.EventOrigin} | null } | { readonly into: string }>();`,
+    "",
+    "/** `event`, raised in the block `work` stands in. */",
+    "export function raisedIn<E extends object>(work: Work<Anyone>, event: E): E {",
+    "  blocks.set(event, { origin: originOf(work.caller) });",
+    "  return event;",
+    "}",
+    "",
+    "/** `event`, raised by an operation inside `with currentTenant = org { … }`. */",
+    "export function raisedInto<E extends object>(org: unknown, event: E): E {",
+    "  blocks.set(event, { into: String(org) });",
+    "  return event;",
+    "}",
+    "",
+    "/** The origin of `event`, which is `origin` when no block raised it. */",
+    `function blockOrigin(caller: Anyone, event: object, origin: ${N.EventOrigin} | null): ${N.EventOrigin} | null {`,
+    "  const block = blocks.get(event);",
+    "  if (block === undefined) return origin;",
+    '  if ("origin" in block) return block.origin;',
+    "  const from = originOf(caller);",
+    "  return delivered(from, from?.tenant ?? null, block.into);",
+    "}",
+    "",
+    "/** May the save of `work` raise `event`?  Asked for one an operation raised in another",
+    " *  tenant (`raisedInto`); a block of a body has asked already. */",
+    "export async function maySend(work: Work<Anyone>, event: { readonly type: string }): Promise<boolean> {",
+    "  const block = blocks.get(event);",
+    '  return block === undefined || !("into" in block) || mayRaise(work, event.type, block.into);',
+    "}",
     "",
     "/** May an event of `type` be raised?  Into `into` it goes from the tenant the caller",
     " *  works in, which an operation's own block names; without it, into that tenant from the",
@@ -473,12 +513,10 @@ function renderInTenant(plan: CallersPlan): string[] {
     ...(plan.asksRegistry
       ? [
           "  const state = await lookups().stateOf(work, target);",
-          '  if (state !== "open") {',
-          `    if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
-          `    else ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "closed") ${renderHonoStoreLogCall("orgClosedDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
+          `  if (state === "unknown") ${renderHonoStoreLogCall("orgUnknownDenied", `tenant_context: target, status: ${wireStatus("forbidden")}`)}`,
           // The refusal names the tenant: the delivery relay parks under it.
-          `    throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
-          "  }",
+          `  if (state !== "open") throw new ${T.ForbiddenError}("Forbidden: the tenant cannot be entered", target, state);`,
         ]
       : []),
     '  const enteredFrom = caller.kind === "anonymous" ? null : caller.tenant;',

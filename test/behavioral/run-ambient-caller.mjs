@@ -5,9 +5,9 @@
 //   LOOM_AMBIENT_READERS_UPDATE=1             rewrite ambient-readers.txt from a full run
 //
 // Each case runs as `run.mjs` runs it, tests and wire golden, with a stranger in
-// the request frame.  ambient-readers.txt names the cases that answer differently.
-// It may only shrink: a case that differs and is not in it fails the run, and so
-// does one in it that no longer differs.
+// the request frame.  ambient-readers.txt names the cases that answer differently, and
+// is empty: a case that differs and is not in it fails the run, and so does one in it
+// that no longer differs.
 
 import { spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";

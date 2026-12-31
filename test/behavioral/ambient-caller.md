@@ -17,14 +17,14 @@ node run-ambient-caller.mjs                  # every case somebody signs in to
 node run-ambient-caller.mjs mask-rule-params # by name
 ```
 
-`ambient-readers.txt` names the cases that still answer differently. It may only
-shrink. **The frame's principal can be removed when the list is empty.**
+`ambient-readers.txt` names the cases that answer differently. It is empty and stays
+so: a case that differs fails the run.
 
 What the run cannot see:
 
 - an app nobody signs in to (`not replaced`);
-- the principal of a reaction, of a timer and of a `with` block: the generated runtime
-  puts it into the frame itself, after the swap;
+- the principal of a reaction and of a timer: the generated runtime puts it into the
+  frame itself, after the swap;
 - a reader that needs only to know that somebody is signed in, and a log line;
 - the MikroORM apps.
 

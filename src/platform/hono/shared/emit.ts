@@ -6,7 +6,7 @@ import {
   BY_ID_CACHE_PATH,
   renderByIdCacheModule,
 } from "../../../generator/typescript/emit/by-id-cache.js";
-import { connectionOf, readingBeside } from "../../../generator/typescript/emit/database-handle.js";
+import { connectionOf } from "../../../generator/typescript/emit/database-handle.js";
 import { historyTargets } from "../../../generator/typescript/emit/history-tables.js";
 import { renderLongModule } from "../../../generator/typescript/emit/long.js";
 import { renderCommandModule } from "../../../generator/typescript/emit/observe.js";
@@ -17,7 +17,6 @@ import { cachePlanFor } from "../../../ir/plan/cache.js";
 import {
   aggregateCrossOrgEmits,
   hostedPartnerLink,
-  systemHasCrossOrgEmits,
   partnerLink as systemPartnerLink,
 } from "../../../ir/plan/cross-org-emit.js";
 import {
@@ -265,7 +264,6 @@ import { handlerPatchedFields } from "../../../ir/plan/request-slot.js";
 import { reachedWorkflowStarts, sentHandler } from "../../../ir/plan/route-handler.js";
 import { mountRounds } from "../../../ir/plan/route-order.js";
 import { seedOrder } from "../../../ir/plan/seed-order.js";
-import { servicePrincipals, usesWithUser } from "../../../ir/plan/service-principals.js";
 import { type SystemTables, systemTablesOf } from "../../../ir/plan/system-tables.js";
 import { readsEveryTenant } from "../../../ir/plan/tenant-loop.js";
 import { tenantSourceOf } from "../../../ir/plan/tenant-source.js";
@@ -375,7 +373,7 @@ import { layeredStyleAdapter } from "./adapters/layered-style.js";
 import { emitPortsRuntime, portKitSource } from "./adapters/ports-runtime.js";
 import { resourceAdapterFor } from "./adapters/resource-clients.js";
 import { emitWorkFiles } from "./ambient-work.js";
-import { bindCallerLookupsLines } from "./auth-callers.js";
+import { renderCallerLookups } from "./auth-callers.js";
 import { actorIdField, callersPlan, emitAuthFiles } from "./auth-emit.js";
 import { bindTenantStatesLine, renderClosedOrgDelivery } from "./closed-org-builder.js";
 import { asModule, renderContextBarrels, withReexports } from "./context-barrels.js";
@@ -2180,7 +2178,7 @@ export function generateTypeScriptForContexts(
   const partnerDatabase = databaseOfContext(systemPartnerLink(system.sys)?.context.name);
   const callerLookups =
     authRequired && usesWork
-      ? bindCallerLookupsLines(
+      ? renderCallerLookups(
           callersPlan(
             system.sys,
             system.deployable.contextNames,
@@ -2193,6 +2191,7 @@ export function generateTypeScriptForContexts(
           },
         )
       : null;
+  if (callerLookups !== null) out.set(NODE_FILES.callerLookups, callerLookups);
   // The model's tests seat members, and this deployable keeps the memberships.
   const membershipSeats =
     authRequired && !!system && servesSeatMember(system.sys, system.deployable.contextNames);
@@ -2243,18 +2242,11 @@ export function generateTypeScriptForContexts(
           ? hostedMembershipRole(system.sys, system.deployable.contextNames)
           : undefined,
       membershipDatabase,
-      // A cross-tenant emit's partner check reads the partner rows where they are
-      // hosted; elsewhere it has none to read and refuses (fail-closed).
-      partnerLink:
-        authRequired && system && systemHasCrossOrgEmits(system.sys)
-          ? hostedPartnerLink(system.sys, system.deployable.contextNames)
-          : undefined,
-      partnerDatabase,
-      ...(callerLookups === null ? {} : { bindCallerLookups: callerLookups }),
-      ...(askedRegistry
+      ...(callerLookups === null ? {} : { callerLookups: true }),
+      ...(closable
         ? {
-            bindTenantStates: bindTenantStatesLine(databaseOfContext(askedRegistry.context.name)),
-            closableTenants: closable !== undefined,
+            bindTenantStates: bindTenantStatesLine(databaseOfContext(closable.context.name)),
+            closableTenants: true,
           }
         : {}),
     }),
@@ -2737,6 +2729,7 @@ export function generateTypeScriptForContexts(
       // The project's own runner whenever it ships one (see `hasMigrations`).
       ...((system.migrations?.length ?? 0) > 0 ? { migrator: NODE_MODULES.migrate } : {}),
       persistence: usingMikro ? "mikroorm" : "drizzle",
+      callerLookups: callerLookups !== null,
       // The auth layer is emitted below under the same condition.
       ...(authRequired && system.sys.user ? { user: testPrincipalShape(system.sys) } : {}),
     });
@@ -2879,15 +2872,10 @@ export function generateTypeScriptForContexts(
   if (usesWork)
     emitWorkFiles(out, {
       signIn: authRequired,
-      crossTenant: authRequired && systemHasCrossOrgEmits(system.sys),
       several: allDatabases.length > 1,
-      sentFromMember: systemSlots(system.sys.user).sentFrom,
-      doorReads: [registryDatabase, membershipDatabase].filter((name) => name !== undefined),
       reacts:
         merged.eventSubscriptions.length > 0 ||
         merged.projections.some((p) => isMaterializedProjection(p) && p.handlers.length > 0),
-      principals:
-        authRequired && (usesWithUser(system.sys) || servicePrincipals(system.sys).length > 0),
     });
   if (authRequired) {
     const surface = entrySurface({ deployable: system.deployable, contexts, sys: system.sys });
@@ -4148,9 +4136,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
   // principal: no request has a `work` yet.
   const admission = cfg.orgAdmission;
   const orgsStore = (name: string): string => ref(tsNamed(NODE_MODULES.orgStore, name));
-  const registryConnections = cfg.databases
-    ? `(name) => ${ref(tsNamed(NODE_MODULES.databases, "readingOn"))}(name as never, handle)`
-    : readingBeside(undefined);
+  const registryConnections = cfg.databases ? `(name) => ${T.databaseHandle}(name as never)` : "db";
   const middleware = (name: string): string => ref(tsNamed(authModule("middleware"), name));
   const orgRegistryRegistration = !admission
     ? ""
@@ -4159,7 +4145,7 @@ function renderProjectBootTs(cfg: ProjectEntryConfig): string {
         "// The tenant gate asks the tenancy registry whether the caller can read the",
         "// requested tenant's row.",
         `${middleware("registerOrgRegistry")}({`,
-        `  canRead: (user, org, handle) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
+        `  canRead: (user, org) => ${ref(tsNamed(NODE_MODULES.work, "withWork"))}(${registryConnections}, ${ref(tsNamed(authModule("callers"), "callerOf"))}(user), ${ref(tsNamed(NODE_MODULES.delivery, "deliveryOf"))}(${T.NoopDomainEventDispatcher}), (work) => ${orgsStore("orgReadable")}(work, org)),`,
         ...(admission.membership
           ? [
               `  isMember: (user, org) => ${ref(tsNamed(NODE_MODULES.membershipStore, "openMemberships"))}(${connectionOf(cfg.membershipDatabase)}, ${T.systemScope}("tenant gate")).isActive(user, org),`,

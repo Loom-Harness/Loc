@@ -458,9 +458,10 @@ commandHandler SweepAsJanitor(cmd: SweepJanitor): int {
 
 ```ts
 // node, sales/dispatch.ts
-await runAsPrincipal({ service: "Janitor" }, { site: "Sales:1663" }, async (currentUser) => {
+await asPrincipal(work, { service: "Janitor" }, { site: "Sales:1663" }, async (work) => {
+  const orders = new OrderRepository(work);
   const o = await orders.getById(cmd.order);
-  // … the archive operation, its gate reading the janitor role's grants
+  await orders.save(await archiveOrder(work, o)); // its gate reads the janitor role's grants
 });
 ```
 
