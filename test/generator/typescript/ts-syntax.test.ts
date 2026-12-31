@@ -113,6 +113,11 @@ describe("tsPlain", () => {
     ["(input.at ?? null) !== null", "(input.at ?? null) !== null"],
     ["(1).toFixed()", "(1).toFixed()"],
     ["(false)", "false"],
+    // A slash may open a regex, whose brackets and quotes group nothing.
+    [
+      "(a || xs.some((t) => /^\\)/.test(t))) && (c === 1)",
+      "(a || xs.some((t) => /^\\)/.test(t))) && (c === 1)",
+    ],
   ])("spells %s as %s", (text, plain) => {
     expect(tsPlain(text)).toBe(plain);
   });
@@ -133,6 +138,76 @@ describe("tsPlain", () => {
         `return [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15].map((n) => { const a = !!(n & 1), b = !!(n & 2), c = !!(n & 4), x = n & 8 ? 2 : 0; return ${text}; });`,
       )();
     const wrong = all.filter((t) => String(table(tsPlain(t))) !== String(table(t)));
+    expect(wrong).toEqual([]);
+  });
+});
+
+// Any nesting of what the emitters write, regexes and strings that hold brackets and
+// quotes included.
+describe("a condition of any shape", () => {
+  const PLAIN = [
+    ...["a", "(b)", "u.c", "(u.v?.w ?? null)", "(await p(a))", '" || "', "'('"],
+    ...["xs.some((t) => (t === b))", "((l, r) => (l && (r || l)))(a, b)"],
+  ];
+  const REGEX = [
+    '/^\\)/.test("(")',
+    'xs.some((t) => /"/.test(t))',
+    "xs.some((t) => /[(]/.test(t))",
+  ];
+  // A fixed sequence, so a failure repeats.
+  let seed = 7;
+  const next = (n: number): number => {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    return (seed >> 8) % n;
+  };
+  const make = (depth: number, atoms: readonly string[]): string => {
+    if (depth === 0 || next(6) === 0) return atoms[next(atoms.length)]!;
+    const [l, r, third] = [1, 2, 3].map(() => make(depth - 1, atoms));
+    const text = [
+      `(${l} && ${r})`,
+      `(${l} || ${r})`,
+      `(${l} === ${r})`,
+      `!(${l})`,
+      `(${l} ?? ${r})`,
+      `(${l} ? ${r} : ${third})`,
+    ][next(6)]!;
+    return next(3) === 0 ? `(${text})` : text;
+  };
+  const AsyncFunction = (async () => {}).constructor as new (
+    ...source: string[]
+  ) => (...given: unknown[]) => Promise<unknown>;
+  const VALUES = [null, undefined, 0, 1, "", "(", '"', true, false];
+  const rows = Array.from({ length: 6 }, () => [next(9), next(9), next(9), next(9)]);
+  const outcome = (body: string): Promise<unknown[]> => {
+    const run = new AsyncFunction("a", "b", "u", "xs", "p", body);
+    return Promise.all(
+      rows.map(([a, b, c, w]) =>
+        run(
+          VALUES[a!],
+          VALUES[b!],
+          { c: VALUES[c!], v: w! % 2 === 0 ? null : { w: VALUES[w!] } },
+          [VALUES[b!], "("],
+          async (v: unknown) => v,
+        ),
+      ),
+    );
+  };
+
+  it("keeps its value, its opposite, and who a gate refuses", async () => {
+    const wrong: string[] = [];
+    for (let i = 0; i < 1500; i++) {
+      const text = make(4, i % 2 === 0 ? PLAIN : [...PLAIN, ...REGEX, "`t${a}`"]);
+      const holds = await outcome(`return ${text};`);
+      const gate = gateStatements([{ holds: text, refuse: "throw new Error();" }]).join("\n");
+      const settled = settleGates(gate)
+        .replace(" as boolean", "")
+        .replace("throw new Error();", "return false;");
+      const same =
+        String(await outcome(`return ${tsPlain(text)};`)) === String(holds) &&
+        String(await outcome(`return ${tsNot(tsPlain(text))};`)) === String(holds.map((h) => !h)) &&
+        String(await outcome(`${settled}\nreturn true;`)) === String(holds.map(Boolean));
+      if (!same) wrong.push(text);
+    }
     expect(wrong).toEqual([]);
   });
 });
@@ -179,6 +254,9 @@ describe("settleGates", () => {
     expect(body([a!], 'return u.role === "b";')[0]).toBe(
       'if (!((u.role === "a") as boolean)) no();',
     );
+    const turned = { holds: '("b" === u.role)' };
+    expect(body([a!, turned])[0]).toBe('if (!((u.role === "a") as boolean)) no();');
+    expect(body([turned, a!])[0]).toBe('if (!(("b" === u.role) as boolean)) no();');
     expect(body([{ holds: "(u.roles)" }, b!])[0]).toBe("if (!u.roles) no();");
   });
 

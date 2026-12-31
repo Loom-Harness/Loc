@@ -2,7 +2,6 @@
 // carries no parentheses, quotes or joins a person would leave out.
 
 import type { ExprIR } from "../../ir/types/loom-ir.js";
-import { blankTsLiterals } from "../../util/ts-scan.js";
 import { CLOSE, OPEN } from "../_imports/symbol.js";
 
 const GROUP = /\([^()[\]]*\)|\[[^()[\]]*\]/g;
@@ -12,16 +11,21 @@ const REFERENCE = new RegExp(`${OPEN}[^${CLOSE}]*${CLOSE}`, "g");
 const LITERAL = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 
 /** `text` at its own length, each reference and each string a name of underscores;
- *  undefined for one with a template or a regex literal in it. */
+ *  undefined for one with a slash or a backtick beside those.  It may open a regex, a
+ *  template or a comment, whose brackets and quotes group nothing: whoever asks then keeps
+ *  every parenthesis, because one lost here changes the condition. */
 function masked(text: string): string | undefined {
-  if (/`|\/\//.test(blankTsLiterals(text))) return undefined;
   const name = (part: string): string => "_".repeat(part.length);
-  return text.replace(REFERENCE, name).replace(LITERAL, name);
+  const mask = text.replace(REFERENCE, name).replace(LITERAL, name);
+  return /[`/]/.test(mask) ? undefined : mask;
 }
 
-/** `text` with every literal emptied and every bracketed group reduced to one mark. */
+/** The outline of a text that cannot be read: it binds looser than any operator. */
+const UNREAD = "_ ?? _";
+
+/** `text` with every literal a name and every bracketed group reduced to one mark. */
 function outline(text: string): string {
-  let out = blankTsLiterals(text.replace(REFERENCE, "_"));
+  let out = masked(text) ?? UNREAD;
   for (let before = ""; before !== out; ) {
     before = out;
     out = out.replace(GROUP, "@");
@@ -32,7 +36,7 @@ function outline(text: string): string {
 /** Whether `text` is a name, a literal or a group, with any calls and members after it:
  *  nothing an operator beside it could split. */
 const isPrimary = (text: string): boolean =>
-  /^(?:[\w$#]+|@|\/\/)(?:@|\??\.[\w$#]+)*$/.test(outline(text));
+  /^(?:[\w$#]+|@)(?:@|\??\.[\w$#]+)*$/.test(outline(text));
 
 /** `text` without the parentheses around the whole of it. */
 export const tsBare = (text: string): string =>
@@ -141,11 +145,15 @@ function bindingOf(text: string): Binding {
   return outer.includes("&&") ? "and" : "tight";
 }
 
+/** A function with a body or a typed result, an assignment, a computed class: the
+ *  parentheses in these are not all an operator's. */
+const NO_CONDITION = /=> *\{|\) *:[^?]*=>|[^=!<>]=[^=>]|\bnew \(/;
+
 /** `text`, a condition, without the parentheses its operators do not need.  Kept where
  *  a reader needs them: around `&&` beside `||`. */
 export function tsPlain(text: string): string {
   const mask = masked(text);
-  if (mask === undefined) return text;
+  if (mask === undefined || NO_CONDITION.test(mask)) return text;
   const open: number[] = [];
   const drop = new Set<number>();
   for (let i = 0; i < mask.length; i++) {
@@ -194,11 +202,16 @@ export interface GateText {
 
 const PATH = /[\w$]+(?:\.[\w$]+)+/g;
 /** `text` without its tests for null, which narrow a property to no single value. */
-const besidesNull = (text: string): string => text.replace(/[\w$.]+ [!=]== null\b/g, "");
+const besidesNull = (text: string): string =>
+  text.replace(/[\w$.]+ [!=]== null\b|\bnull [!=]== [\w$.]+/g, "");
 
-/** The properties `text` compares with a value, by their paths. */
+/** The properties `text` compares with a value, by their paths, on either side. */
 const comparedIn = (text: string): string[] =>
-  [...besidesNull(text).matchAll(/([\w$]+(?:\.[\w$]+)+) [!=]== /g)].map((m) => m[1]!);
+  [
+    ...besidesNull(text).matchAll(
+      /([\w$]+(?:\.[\w$]+)+)\)* [!=]== |(?<= [!=]== \(*)([\w$]+(?:\.[\w$]+)+)/g,
+    ),
+  ].map((m) => (m[1] ?? m[2])!);
 
 /** The statements of `gates` in order: none for one that always holds, and the bare refusal
  *  for one that never does.  Each other one is widened to `boolean` until the module is
