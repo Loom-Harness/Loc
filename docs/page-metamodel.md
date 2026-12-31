@@ -910,7 +910,8 @@ page OrderDetail(id: Order id) {
 ```
 
 Inside the `QueryView` that read the same `id`, the form opens on the record's current values, as
-`OperationForm { data.ship }` does. In a `Modal`, the trigger's `disabled: not can SalesApi.shipOrder(id: id)` is
+`OperationForm { data.ship }` does. So does a form on a page that shows the record through a `use` handle
+(`use order = SalesApi.getOrderById(id: id)`, `order.data.status`): it appears once the record is there. In a `Modal`, the trigger's `disabled: not can SalesApi.shipOrder(id: id)` is
 the form's gate; a form that names an api write adds no probe of its own. Naming an operation without
 calling it anywhere else, or naming a read, is `loom.api-call-argument`.
 

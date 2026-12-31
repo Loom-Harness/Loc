@@ -51,6 +51,7 @@
 //   - `isWalkableLayoutBody(body)` — predicate the page emitter
 //     uses to decide whether to dispatch to the walker.
 
+import { type ApiRead, handleReadsOf } from "../../ir/plan/api-answers.js";
 import { wholeReadKeys } from "../../ir/plan/grid-read.js";
 import { listEqualityPlan } from "../../ir/plan/list-equality.js";
 import { PAGED_META_MEMBERS } from "../../ir/stdlib/generics.js";
@@ -494,7 +495,9 @@ export function walkBody(
   for (const p of apiParams) apiParamNames.set(p.name, p.apiName);
   const ctx: WalkContext = {
     target,
-    ...(target.framework === "react" ? { wholeReads: wholeReadKeys(body) } : {}),
+    ...(target.framework === "react"
+      ? { wholeReads: wholeReadKeys(body), handleReads: handleReadsOf(body) }
+      : {}),
     imports: new Map(),
     pack,
     ...(routeBase !== undefined ? { routeBase } : {}),
@@ -687,6 +690,8 @@ export interface WalkEnv {
   actionTests?: ReadonlySet<string>;
   /** The list reads the body takes whole (`wholeReadKeys`).  React only. */
   wholeReads?: ReadonlySet<string>;
+  /** The reads whose answer the body takes through a `use` handle.  React only. */
+  handleReads?: readonly ApiRead[];
   /** Page route → the gate a menu link to it evaluates (`navLinkGates`).  A
    *  `NavLink` whose route is here renders behind it and sets `usesCurrentUser`. */
   navGates?: ReadonlyMap<string, ExprIR>;

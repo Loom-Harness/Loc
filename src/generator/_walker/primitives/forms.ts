@@ -106,7 +106,7 @@ import type {
   WalkerParam,
 } from "../walker-model.js";
 import { operationNameSuffix } from "../walker-model.js";
-import { clickedWrite, emitActionThen, pendingControl } from "./controls.js";
+import { clickedWrite, emitActionThen, heldRecord, pendingControl } from "./controls.js";
 import { selectPlaceholderAttr } from "./inputs.js";
 
 /** `CreateForm(of: <Agg>)` — the create-form primitive.  Delegates to
@@ -538,6 +538,57 @@ function emitFormOfOperationByName(
   });
 }
 
+/** What a write's call gives, by the field it fills. */
+function givenValues(operand: PageApiCallExpr): Map<string, ExprIR> {
+  const given = new Map<string, ExprIR>();
+  operand.args.forEach((a, i) => {
+    const name = operand.argNames?.[i];
+    if (name) given.set(name, a);
+  });
+  return given;
+}
+
+/** The aggregates a write changes, each with the id its call gives. */
+function subjectsOf(
+  operand: PageApiCallExpr,
+): { readonly aggregate: string; readonly id: ExprIR | undefined }[] {
+  const { pageApiOp: api } = operand;
+  const given = givenValues(operand);
+  if (api.kind === "operation") return [{ aggregate: api.aggregate, id: given.get("id") }];
+  return (api.sent?.form?.subjects ?? []).map((s) => ({
+    aggregate: s.aggregate,
+    id: given.get(s.param),
+  }));
+}
+
+/** The read a `use` handle of the page shows that holds the record the form `expr` (or the
+ *  `Modal` around it) writes to.  The form opens on that record, so it waits for it;
+ *  undefined where the page has bound the record already. */
+export function readFillingForm(expr: ExprIR, ctx: WalkContext): PageApiCallExpr | undefined {
+  if (expr.kind !== "call" || !ctx.handleReads?.length) return undefined;
+  if (expr.name === "Modal") {
+    for (const child of expr.args) {
+      const read = readFillingForm(child, ctx);
+      if (read) return read;
+    }
+    return undefined;
+  }
+  const operand = expr.args[0];
+  if (expr.name !== "OperationForm" || operand?.kind !== "call") return undefined;
+  if (operand.callKind !== "page-api-op") return undefined;
+  const subjects = subjectsOf(operand).map((s) => ({
+    aggregate: s.aggregate,
+    value: s.id && emitExpr(s.id, ctx),
+  }));
+  if (subjects.length === 0 || recordOfWrite(ctx, subjectsOf(operand))) return undefined;
+  return ctx.handleReads.find((read) => {
+    const ids = heldRecord(read, "", ctx)?.ids ?? [];
+    return subjects.every((s) =>
+      ids.some((i) => i.aggregate === s.aggregate && i.value === s.value),
+    );
+  });
+}
+
 /** The form of the write `operand` names (D-FORM-BINDS-ACTION): it asks for the
  *  fields of the request the route parses, without the ones the call gives. */
 function emitFormOfWrite(
@@ -546,15 +597,12 @@ function emitFormOfWrite(
   ctx: WalkContext,
 ): string {
   const { pageApiOp: api } = operand;
-  const given = new Map<string, ExprIR>();
-  operand.args.forEach((a, i) => {
-    const name = operand.argNames?.[i];
-    if (name) given.set(name, a);
-  });
+  const given = givenValues(operand);
   const id = given.get("id");
+  const written = recordOfWrite(ctx, subjectsOf(operand));
   if (api.kind === "operation") {
     const agg = ctx.aggregatesByName.get(api.aggregate);
-    const record = agg && recordOfWrite(ctx, [{ aggregate: agg.name, id }]);
+    const record = agg && written;
     const home = ctx.model.homeOfAggregate(api.aggregate);
     const op = agg?.operations.find((o) => o.name === api.verb && o.visibility === "public");
     // A call that names no record is refused (`loom.api-call-argument`).
@@ -592,10 +640,7 @@ function emitFormOfWrite(
   }
   const { subjects, stored } = sent.form;
   const agg = subjects[0] && ctx.aggregatesByName.get(subjects[0].aggregate);
-  const record = recordOfWrite(
-    ctx,
-    subjects.map((s) => ({ aggregate: s.aggregate, id: given.get(s.param) })),
-  );
+  const record = written;
   const { params } = sent;
   const base = upperFirst(api.operationId);
   return pushOperationForm(call, ctx, {
