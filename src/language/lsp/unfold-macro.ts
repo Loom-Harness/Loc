@@ -63,7 +63,8 @@ import {
   type Ui,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
-import { atColumn, joinDecls, printStructural } from "../print/index.js";
+import type { PageMacroSite } from "../page-macro-sites.js";
+import { atColumn, joinDecls, printExpr, printStructural } from "../print/index.js";
 
 /** A declaration whose macros unfold. */
 type MacroHost = Aggregate | Ui | BoundedContext;
@@ -715,6 +716,43 @@ function indent(text: string, prefix: string): string {
     .split("\n")
     .map((line) => (line.length > 0 ? prefix + line : line))
     .join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Unfold of a macro inside a page body (`columns(of: Order)`): the entries it
+// writes take the place of the call, one level, so a `cards(…)` leaves the
+// `columns(…)` and `fields(…)` it is made of.
+// ---------------------------------------------------------------------------
+
+export function unfoldPageMacro(
+  document: LangiumDocument,
+  site: PageMacroSite,
+): UnfoldResult | undefined {
+  const cst = site.call.$cstNode;
+  if (!cst) return undefined;
+  const text = document.textDocument.getText();
+  const lineStart = text.lastIndexOf("\n", cst.offset - 1) + 1;
+  const pad = /^[ \t]*/.exec(text.slice(lineStart))![0];
+  const origin: OriginToken = {
+    _kind: "macro-origin",
+    macroName: site.macro,
+    callNode: site.call,
+  };
+  const entries = inLanguageOf(projectLanguage(site.call), () =>
+    atColumn(pad.length, () => _withOrigin(origin, site.write).map((e) => printExpr(e))),
+  );
+  const title = `Unfold macro '${site.macro}'`;
+  if (entries.length > 0) {
+    const printed = indent(entries.join(",\n"), pad).slice(pad.length);
+    return { title, edits: [{ range: cst.range, newText: printed }] };
+  }
+  // Nothing to write: the call goes, and one comma beside it.
+  const after = /^\s*,\s*/.exec(text.slice(cst.end))?.[0].length ?? 0;
+  const before = after > 0 ? 0 : (/,\s*$/.exec(text.slice(0, cst.offset))?.[0].length ?? 0);
+  const { positionAt } = document.textDocument;
+  const start = positionAt.call(document.textDocument, cst.offset - before);
+  const end = positionAt.call(document.textDocument, cst.end + after);
+  return { title, edits: [{ range: { start, end }, newText: "" }] };
 }
 
 // ---------------------------------------------------------------------------

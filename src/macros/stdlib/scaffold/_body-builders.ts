@@ -33,6 +33,7 @@ import type {
 } from "../../../language/generated/ast.js";
 import {
   isDestroy,
+  isEntityPart,
   isEnumDecl,
   isPayloadDecl,
   isValueObject,
@@ -68,6 +69,7 @@ import {
   inheritedDerived,
   intLit,
   lambda,
+  listLit,
   memberAccess,
   modelTextExpr,
   nameRefExpr,
@@ -948,6 +950,8 @@ export function scaffoldDetailsParts(
     /** The api the page reads through (`pages(of: [SalesApi])`): the record is
      *  read as `SalesApi.getOrderById(id: id)`. */
     api: string;
+    /** How the page names the aggregate (`Sales.Order` where two contexts have one). */
+    of?: string;
     /** Offer the aggregate's operations and its hard delete. */
     withWrites?: boolean;
     /** The writes whose route the api's author gave away (`replacedWrites`). */
@@ -964,23 +968,23 @@ export function scaffoldDetailsParts(
   const lowerAgg = humanAgg.toLowerCase();
   const cellVar = "data";
 
-  const shown = shownEntries(agg, () => nameRefExpr(cellVar));
+  const ofRecord = (macro: "fields" | "cards"): Expression =>
+    callExpr(macro, [
+      { name: "of", value: nameRefExpr(opts.of ?? agg.name) },
+      { name: "from", value: nameRefExpr(cellVar) },
+    ]);
   const card = callExpr("Card", [
     {
-      value: callExpr(
-        "Stack",
-        shown.filter((e) => e.place === "fields").map(({ value }) => ({ value })),
-      ),
+      value: callExpr("Stack", [{ value: ofRecord("fields") }]),
     },
   ]);
-  const related = shown.filter((e) => e.place === "cards").map((e) => e.value);
   // Operation modals render INSIDE the `data` lambda (below the record card, only
   // once the record loads) so their instance-qualified op forms seed a
   // `this.<field>` param default from the in-scope loaded record (`data`).
   const replaced = opts.replaced ?? new Set<AstNode>();
   const commands = opts.commands?.onRecord ?? [];
   const offersWrites = formOperations(agg, replaced).length + commands.length > 0;
-  const dataExtras: Expression[] = [...related];
+  const dataExtras: Expression[] = [ofRecord("cards")];
   if (opts.withWrites && offersWrites)
     dataExtras.push(scaffoldOperations(agg, cellVar, opts.api, replaced, commands));
   // The hard delete the api serves (`DELETE /<plural>/{id}`).  A soft-deletable
@@ -1015,10 +1019,10 @@ export function scaffoldDetailsParts(
         "secondary",
       ),
     );
-  const dataBody =
-    dataExtras.length === 0
-      ? card
-      : callExpr("Stack", [{ value: card }, ...dataExtras.map((r) => ({ value: r }))]);
+  const dataBody = callExpr(
+    "Stack",
+    [card, ...dataExtras].map((value) => ({ value })),
+  );
 
   return [
     {
@@ -1066,21 +1070,31 @@ export function scaffoldDetailsParts(
   ];
 }
 
-/** One thing a Detail page shows of a record. */
-interface ShownEntry {
-  /** The field, derived value or containment it shows. */
+/** One entry a page macro writes, and the member of the declaration it shows. */
+export interface MacroEntry {
   readonly field: string;
-  /** A line of the record's own card, or a card below it. */
-  readonly place: "fields" | "cards";
   readonly value: Expression;
 }
+
+/** One thing a Detail page shows of a record: a line of the record's own card
+ *  (`fields`), or a card below it (`cards`). */
+interface ShownEntry extends MacroEntry {
+  readonly place: "fields" | "cards";
+}
+
+/** How a page names an entity part. */
+type SpellPart = (part: EntityPart) => string;
 
 /** Everything a Detail page shows of an `agg` record, each member in the one
  *  place it has there: a value as a `KeyValueRow` (a value object as one per leaf,
  *  a string list as one), and a part or any other list as a `Card`.  Fields first,
  *  then derived values, then what the record contains.  The record is what
  *  `record` reads. */
-function shownEntries(agg: Aggregate, record: () => Expression): ShownEntry[] {
+function shownEntries(
+  agg: Aggregate,
+  record: () => Expression,
+  spell: SpellPart = (part) => part.name,
+): ShownEntry[] {
   const slug = routeSegmentFor(agg.name);
   const out: ShownEntry[] = [];
   const row = (field: string, value: Expression) => out.push({ field, place: "fields", value });
@@ -1093,7 +1107,7 @@ function shownEntries(agg: Aggregate, record: () => Expression): ShownEntry[] {
     if (part) {
       const { array, optional } = f.type;
       const held = { name, collection: !!array, optional: !!optional };
-      card(name, relatedCard(agg.name, held, part, record, slug));
+      card(name, relatedCard(agg.name, held, part, record, slug, spell));
       continue;
     }
     if (f.type.array) {
@@ -1168,7 +1182,7 @@ function shownEntries(agg: Aggregate, record: () => Expression): ShownEntry[] {
     const part = c.partType.ref;
     if (!part) continue;
     const held = { name: c.name, collection: !!c.collection, optional: !!c.optional };
-    card(c.name, relatedCard(agg.name, held, part, record, slug));
+    card(c.name, relatedCard(agg.name, held, part, record, slug, spell));
   }
 
   return out;
@@ -1238,23 +1252,26 @@ function joinedText(read: () => Expression, optional: boolean): Expression {
   return callExpr("Text", [{ value }]);
 }
 
+const columnOf = (col: PartColumn): Expression =>
+  callExpr("Column", [
+    { value: col.label },
+    {
+      value: lambda(
+        "row",
+        col.cell(() => nameRefExpr("row")),
+      ),
+    },
+  ]);
+
+const lineOf = (col: PartColumn, record: () => Expression): Expression =>
+  callExpr("KeyValueRow", [{ value: col.label }, { value: col.cell(record) }]);
+
 /** A `Table` with one row per item of `rows`. */
-function tableOf(columns: readonly PartColumn[], rows: Expression, highlight = false): Expression {
+function tableOf(columns: readonly PartColumn[], rows: Expression): Expression {
   return callExpr("Table", [
-    ...columns.map((col) => ({
-      value: callExpr("Column", [
-        { value: col.label },
-        {
-          value: lambda(
-            "row",
-            col.cell(() => nameRefExpr("row")),
-          ),
-        },
-      ]),
-    })),
+    ...columns.map((col) => ({ value: columnOf(col) })),
     { name: "rows", value: rows },
     { name: "striped", value: boolLit(true) },
-    ...(highlight ? [{ name: "highlight", value: boolLit(true) }] : []),
   ]);
 }
 
@@ -1262,9 +1279,7 @@ function tableOf(columns: readonly PartColumn[], rows: Expression, highlight = f
 function linesOf(columns: readonly PartColumn[], record: () => Expression): Expression {
   return callExpr(
     "Stack",
-    columns.map((col) => ({
-      value: callExpr("KeyValueRow", [{ value: col.label }, { value: col.cell(record) }]),
-    })),
+    columns.map((col) => ({ value: lineOf(col, record) })),
   );
 }
 
@@ -1305,6 +1320,7 @@ function relatedCard(
   part: EntityPart,
   record: () => Expression,
   slug: string,
+  spell: SpellPart,
 ): Expression {
   const heading = callExpr("Heading", [
     { value: labelOf(aggName, c.name) },
@@ -1312,8 +1328,15 @@ function relatedCard(
   ]);
   const testid = { name: "testid", value: stringLit(`${slug}-detail-${snake(c.name)}`) };
   const read = (): Expression => memberAccess(record(), c.name);
-  const columns = partColumns(part);
-  const shown = c.collection ? tableOf(columns, read(), true) : linesOf(columns, read);
+  const of = { name: "of", value: nameRefExpr(spell(part)) };
+  const shown = c.collection
+    ? callExpr("Table", [
+        { value: callExpr("columns", [of]) },
+        { name: "rows", value: read() },
+        { name: "striped", value: boolLit(true) },
+        { name: "highlight", value: boolLit(true) },
+      ])
+    : callExpr("Stack", [{ value: callExpr("fields", [of, { name: "from", value: read() }]) }]);
   return callExpr("Card", [
     {
       value: callExpr("Stack", [{ value: heading }, { value: present(read, c.optional, shown) }]),
@@ -1336,6 +1359,7 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
     if (!inner || inner === part || around.includes(inner)) return;
     const columns = partColumns(inner, [...around, part]);
     out.push({
+      field: held.name,
       label: labelOf(part.name, held.name),
       cell: (row) => {
         const read = (): Expression => memberAccess(row(), held.name);
@@ -1354,6 +1378,7 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
     }
     if (array) {
       out.push({
+        field: name,
         label: labelOf(part.name, name),
         cell: (row) => listCell(() => memberAccess(row(), name), p.type),
       });
@@ -1361,11 +1386,13 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
     }
     const vo = valueObjectTarget(p.type);
     if (vo) {
-      out.push(...valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo));
+      for (const col of valueObjectColumns((row) => memberAccess(row(), name), humanize(name), vo))
+        out.push({ ...col, field: name });
       continue;
     }
     for (const col of columnsFromProperties([p])) {
       out.push({
+        field: col.name,
         label: labelOf(part.name, col.name),
         cell: (row) =>
           typedCell(
@@ -1384,6 +1411,8 @@ function partColumns(part: EntityPart, around: readonly EntityPart[] = []): Part
 }
 
 interface PartColumn {
+  /** The member of the part it shows; absent on a value object's own columns. */
+  field?: string;
   label: Expression;
   /** The cell over a row/part receiver. */
   cell: (receiver: () => Expression) => Expression;
@@ -1675,8 +1704,8 @@ export interface ListShape {
  *  - The stored fields `display` reads directly are already on screen inside
  *    the label, so they do not get a column of their own.
  *  - The `timestamped` / `attributed` bookkeeping fields in {@link AUDIT_LIST_HIDDEN} drop.
- *  - At most {@link MAX_LIST_COLUMNS} data columns remain, in declaration
- *    order. */
+ *  - The rest stay, in declaration order; a scaffolded list leaves out the ones
+ *    past {@link MAX_LIST_COLUMNS} by name (`columns(of: Order, except: [notes])`). */
 export function listShapeForAggregate(agg: Aggregate): ListShape {
   const label = listLabelFor(agg);
   const caps = (agg as { [CAPABILITIES_TAG]?: string[] })[CAPABILITIES_TAG] ?? [];
@@ -1687,7 +1716,7 @@ export function listShapeForAggregate(agg: Aggregate): ListShape {
       !shown.has(String(p.name)) &&
       !(stamped && p.access === "stamped" && AUDIT_LIST_HIDDEN.has(String(p.name))),
   );
-  return { label, columns: columnsFromProperties(props).slice(0, MAX_LIST_COLUMNS) };
+  return { label, columns: columnsFromProperties(props) };
 }
 
 function isPlainRequiredString(type: TypeRef): boolean {
@@ -1875,6 +1904,70 @@ export function listReadGateForAggregate(agg: Aggregate): Expression | undefined
   return undefined;
 }
 
+/** What `columns(of: …)` writes: one `Column` per field a list of `of` shows.  An
+ *  aggregate's are those of its scaffolded list beside the label column; a part's are
+ *  all of its own.  `sorts`: the table holds a sort, which every column that can be
+ *  sorted joins; where the server sorts (`serverPaged`) those are its whitelist. */
+export function columnEntries(
+  of: Aggregate | EntityPart,
+  table: { readonly sorts: boolean; readonly serverPaged: boolean },
+): MacroEntry[] {
+  if (isEntityPart(of))
+    return partColumns(of).map((col) => ({ field: col.field!, value: columnOf(col) }));
+  return listShapeForAggregate(of).columns.map((c) => ({
+    field: c.name,
+    value: callExpr("Column", [
+      { value: labelOf(of.name, c.name) },
+      { value: lambda("row", columnAccessor(c.name, c.kind, "row", c.provenanced)) },
+      ...(table.sorts && ((!table.serverPaged && c.kind.tag !== "moneyValue") || c.serverSortable)
+        ? [
+            { name: "sortable", value: boolLit(true) },
+            { name: "field", value: stringLit(c.name) },
+          ]
+        : []),
+    ]),
+  }));
+}
+
+/** What `fields(of: …, from: …)` writes: a `KeyValueRow` per value of the record. */
+export function fieldEntries(
+  of: Aggregate | EntityPart,
+  record: () => Expression,
+): readonly MacroEntry[] {
+  return isEntityPart(of)
+    ? partColumns(of).map((col) => ({ field: col.field!, value: lineOf(col, record) }))
+    : shownEntries(of, record).filter((e) => e.place === "fields");
+}
+
+/** What `cards(of: …, from: …)` writes: a `Card` per part and per list that is no
+ *  line of the record's own card. */
+export function cardEntries(
+  of: Aggregate,
+  record: () => Expression,
+  spell: SpellPart,
+): readonly MacroEntry[] {
+  return shownEntries(of, record, spell).filter((e) => e.place === "cards");
+}
+
+/** What `of` has under `name`: nothing, a member no response carries, or one a page
+ *  may show. */
+export function shownStateOf(
+  of: Aggregate | EntityPart,
+  name: string,
+): "unknown" | "hidden" | "visible" {
+  const props = isEntityPart(of) ? propertiesOf(of.members) : declaredProperties(of);
+  const prop = props.find((p) => String(p.name) === name);
+  if (prop) return isNeverRead(prop.access) ? "hidden" : "visible";
+  const others = [...(isEntityPart(of) ? [] : derivedPropsOf(of)), ...of.members];
+  return others.some(
+    (m) =>
+      (m.$type === "DerivedProp" || m.$type === "Containment") &&
+      String((m as { name: unknown }).name) === name,
+  )
+    ? "visible"
+    : "unknown";
+}
+
 /** `scaffoldList` — scaffolds the list page body: breadcrumbs, a toolbar with
  *  a "New <agg>" button, and a `QueryView` over the api's list operation rendering a
  *  Paper-framed `Table` (ID column + one column per scalar field).  `columns`
@@ -1889,6 +1982,8 @@ export function scaffoldList(
     /** The api the page reads through (`pages(of: [SalesApi])`): the list is
      *  read as `SalesApi.listOrders(page: …, pageSize: …, sortKey: …, sortDir: …)`. */
     api: string;
+    /** How the page names the aggregate (`Sales.Order` where two contexts have one). */
+    of?: string;
     paged?: boolean;
     /** The ui has the page that creates a row; default yes. */
     creates?: boolean;
@@ -1909,8 +2004,7 @@ export function scaffoldList(
   const humanLower = humanize(plural(aggName)).toLowerCase();
   const singular = humanize(aggName).toLowerCase();
 
-  // One Column per field; the ID column links to the detail page, the rest
-  // dispatch their cell renderer by type (`columnAccessor`).
+  // The link column, then what `columns` writes ({@link columnEntries}).
   // A CLIENT-paged table (a non-paged `all`'s bare array) sorts every
   // column in the browser (M-T1.1).  A SERVER-paged one posts the key as
   // `?sort=`, which the backend validates against its whitelist
@@ -1920,6 +2014,7 @@ export function scaffoldList(
   // by (the accessor may wrap it — money/date cells — so it's passed
   // explicitly); the ID column sorts by `"id"`, always whitelisted.
   const label = opts.label;
+  const leftOut = columns.slice(MAX_LIST_COLUMNS);
   // The row's link column: the natural label as an `Anchor` to the Detail
   // route when the aggregate has one, else the raw id.  A DERIVED label is not
   // a stored column — the server cannot `?sort=` by it and a LiveView row (an
@@ -1978,18 +2073,14 @@ export function scaffoldList(
         };
   const makeCols = (serverPaged: boolean): Array<{ name?: string; value: Expression }> => [
     linkColumn(serverPaged),
-    ...columns.map((c) => ({
-      value: callExpr("Column", [
-        { value: labelOf(aggName, c.name) },
-        { value: lambda("row", columnAccessor(c.name, c.kind, "row", c.provenanced)) },
-        ...((!serverPaged && c.kind.tag !== "moneyValue") || c.serverSortable
-          ? [
-              { name: "sortable", value: boolLit(true) },
-              { name: "field", value: stringLit(c.name) },
-            ]
+    {
+      value: callExpr("columns", [
+        { name: "of", value: nameRefExpr(opts.of ?? aggName) },
+        ...(leftOut.length > 0
+          ? [{ name: "except", value: listLit(leftOut.map((c) => nameRefExpr(c.name))) }]
           : []),
       ]),
-    })),
+    },
   ];
 
   // The Table for one QueryView `data:` arm.  `serverPaged` (the `all` list,

@@ -1,8 +1,10 @@
-import type { AstNode } from "langium";
+import { type AstNode, AstUtils } from "langium";
 import { AbstractSemanticTokenProvider, type SemanticTokenAcceptor } from "langium/lsp";
 import { SemanticTokenTypes } from "vscode-languageserver";
 import {
+  type BuilderCall,
   isAggregate,
+  isBuilderCall,
   isContainment,
   isDerivedProp,
   isEntityPart,
@@ -23,6 +25,7 @@ import {
   type NameRef,
 } from "../generated/ast.js";
 import { isAnyOperation } from "../operation-decl.js";
+import { pageMacroSites } from "../page-macro-sites.js";
 import { envForNode, stepIntoNode, suffixType, typeOf } from "../type-system.js";
 
 // ---------------------------------------------------------------------------
@@ -62,11 +65,21 @@ export class DddSemanticTokenProvider extends AbstractSemanticTokenProvider {
       acceptor({ node, property: "name", type: SemanticTokenTypes.type });
     } else if (isIdType(node) || isNamedType(node)) {
       acceptor({ node, property: "target", type: SemanticTokenTypes.type });
+    } else if (isBuilderCall(node)) {
+      this.highlightPageMacros(node, acceptor);
     } else if (isNameRef(node)) {
       this.highlightNameRef(node, acceptor);
     } else if (isMemberSuffix(node)) {
       this.highlightMember(node, acceptor);
     }
+  }
+
+  /** `columns(of: Order)`: the name of a macro.  The tree holds what it wrote
+   *  instead, so the element it stands in names it. */
+  private highlightPageMacros(element: BuilderCall, acceptor: SemanticTokenAcceptor): void {
+    for (const site of pageMacroSites(AstUtils.findRootNode(element)))
+      if (site.element === element && site.call.head.$cstNode)
+        acceptor({ cst: site.call.head.$cstNode, type: SemanticTokenTypes.macro });
   }
 
   private highlightNameRef(node: NameRef, acceptor: SemanticTokenAcceptor): void {

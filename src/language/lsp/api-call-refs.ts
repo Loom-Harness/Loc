@@ -54,6 +54,7 @@ import {
   type Parameter,
 } from "../generated/ast.js";
 import { projectLanguage } from "../language-terms.js";
+import { writtenNodes } from "../page-macro-sites.js";
 import type { NameSite } from "./name-refs.js";
 
 /** One use of an api's operation: called, or named as a form's operand. */
@@ -115,7 +116,7 @@ const idOf = (handler: string, use: OperationUse): boolean =>
   camelId(opHandler(handler)) === use.operation;
 
 function* operationUses(root: AstNode, apis: ReadonlySet<string>): Generator<OperationUse> {
-  for (const node of AstUtils.streamAllContents(root)) {
+  for (const node of writtenNodes(root)) {
     if (isPostfixChain(node) && isNameRef(node.head) && apis.has(node.head.name)) {
       const [op, read] = node.suffixes;
       if (!op || !isMemberSuffix(op)) continue;
