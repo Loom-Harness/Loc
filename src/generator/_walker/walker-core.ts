@@ -1600,10 +1600,8 @@ export function emitArgument(e: ExprIR, ctx: WalkContext): string {
   return ctx.target.renderArgument?.(value, e, ctx) ?? value;
 }
 
-/** The TypeScript spelling of an action's payload the client already holds as text or a number. */
-function wireTsOfActionParam(action: ActionIR): string | undefined {
-  const t = action.params[0]?.type;
-  if (!t) return undefined;
+/** The TypeScript spelling of an action parameter the client already holds as text or a number. */
+function wireTsOfActionParam(t: TypeIR): string | undefined {
   if (t.kind === "id") return "string";
   if (t.kind !== "primitive") return undefined;
   switch (t.name) {
@@ -1632,15 +1630,19 @@ export function renderActionHandlers(
   const effectiveUsed = closeUsedActions(actions, used);
   for (const action of actions) {
     if (!effectiveUsed.has(action.name)) continue;
-    // The single payload param (v1) binds as a lambda param so body refs to
-    // it resolve; nullary actions bind nothing.
-    // Spelled through `escapeIdent` (a Dart-reserved / F#-keyword name) once,
+    // Each parameter binds as a lambda param so body refs to it resolve,
+    // spelled through `escapeIdent` (a Dart-reserved / F#-keyword name) once,
     // for the declaration and every body ref alike.
-    const srcParam = action.params[0]?.name;
-    const param = srcParam === undefined ? undefined : targetIdent(baseCtx, srcParam);
+    const params = action.params.map((p) => ({ ...p, local: targetIdent(baseCtx, p.name) }));
     const handlerCtx: WalkContext =
-      srcParam !== undefined && param !== undefined
-        ? { ...baseCtx, lambdaParams: extendLambdaParams(baseCtx, srcParam, param) }
+      params.length > 0
+        ? {
+            ...baseCtx,
+            lambdaParams: new Map([
+              ...baseCtx.lambdaParams,
+              ...params.map((p) => [p.name, p.local] as const),
+            ]),
+          }
         : baseCtx;
     const bodyStmts = action.body.map((s) => emitStmt(s, handlerCtx));
     if (handlerCtx !== baseCtx) propagateChildFlags(baseCtx, handlerCtx);
@@ -1649,25 +1651,27 @@ export function renderActionHandlers(
     // the emitted body can `await`.
     const isAsync = action.body.some(stmtIsAwaited);
     const asyncKw = isAsync ? "async " : "";
-    // A strict TypeScript handler types its payload: an `X id` is the wire string.
-    const payload = action.params[0]?.type;
-    const paramTs =
-      payload && baseCtx.payloadType
-        ? baseCtx.payloadType(payload)
-        : baseCtx.target.framework === "react"
-          ? wireTsOfActionParam(action)
-          : undefined;
-    const typedParam = `${param ?? ""}${param && paramTs ? `: ${paramTs}` : ""}`;
+    // A strict TypeScript handler types its parameters: an `X id` is the wire string.
+    const typedParams = params
+      .map(({ type, local }) => {
+        const ts = baseCtx.payloadType
+          ? baseCtx.payloadType(type)
+          : baseCtx.target.framework === "react"
+            ? wireTsOfActionParam(type)
+            : undefined;
+        return ts ? `${local}: ${ts}` : local;
+      })
+      .join(", ");
     if (isAsync && isReferencePair(baseCtx)) {
       const useAction = nameFrom(baseCtx, "../platform/use-action", "useAction");
       out.push(
-        `const ${action.name} = ${useAction}(async (${typedParam}) => { ${bodyStmts.join(" ")} });`,
+        `const ${action.name} = ${useAction}(async (${typedParams}) => { ${bodyStmts.join(" ")} });`,
       );
       continue;
     }
     out.push(
-      baseCtx.target.renderNamedHandler?.(action.name, param, bodyStmts, { async: isAsync }) ??
-        `const ${action.name} = ${asyncKw}(${typedParam}) => { ${bodyStmts.join(" ")} };`,
+      baseCtx.target.renderNamedHandler?.(action.name, params[0]?.local, bodyStmts, { async: isAsync }) ??
+        `const ${action.name} = ${asyncKw}(${typedParams}) => { ${bodyStmts.join(" ")} };`,
     );
   }
   return out.join("\n");

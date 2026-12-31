@@ -361,13 +361,13 @@ function renderStoreAction(action: ActionIR, fieldNames: ReadonlySet<string>): s
 }
 
 function storeActionProperty(action: ActionIR, stmts: readonly string[]): string {
-  const param = action.params[0]?.name ?? "";
+  const params = action.params.map((p) => p.name).join(", ");
   if (stmts.length === 1) {
     // Single write/call — drop the trailing `;` so it reads as an arrow value.
     const single = stmts[0]!.replace(/;\s*$/, "");
-    return `${action.name}: (${param}) => ${single}`;
+    return `${action.name}: (${params}) => ${single}`;
   }
-  return `${action.name}: (${param}) => { ${stmts.join(" ")} }`;
+  return `${action.name}: (${params}) => { ${stmts.join(" ")} }`;
 }
 
 /** Whether a store action writes or shows a translated text. */
@@ -591,10 +591,9 @@ function renderStoreMembers(
   const interfaceLines = [
     ...store.state.map((f) => `  ${f.name}: ${cells?.cell(f) ?? storeFieldTsType(f.type)};`),
     ...store.actions.map((a) => {
-      const param = a.params[0];
-      const paramSig = param
-        ? `${param.name}: ${cells?.value(param.type) ?? storeFieldTsType(param.type)}`
-        : "";
+      const paramSig = a.params
+        .map((p) => `${p.name}: ${cells?.value(p.type) ?? storeFieldTsType(p.type)}`)
+        .join(", ");
       return `  ${a.name}: (${paramSig}) => void;`;
     }),
   ];
