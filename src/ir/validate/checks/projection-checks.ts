@@ -52,6 +52,7 @@ import {
   sameGroupKey,
 } from "../../util/projection-aggregate.js";
 import { isQueryStringType } from "../../util/query-string-type.js";
+import { sourceMemberChain } from "../../util/projection-column.js";
 import { typeLabel } from "../../util/type-label.js";
 import { walkExprDeep, walkStmtExprsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -590,21 +591,14 @@ function validateQueryComprehension(
       // name (`sum(total)`) has no rendering at all and would CRASH codegen
       // with an internal error.  Gate it honestly.
       const arg = aggregateArg(s.aggregate);
-      // The test is `member`, NOT `member on this` — deliberately, and the
-      // difference is not cosmetic.  Every backend's `aggregateColumn` renders
-      // the arg by reading `.member` alone (`${sourceTable}.${arg.member}`),
-      // so `member` is exactly the set they can emit; requiring a `this`
-      // receiver on top of that rejected a shape they render perfectly well.
-      // It regressed `dashboard`: a MACRO-built `sum(o.total)` does not
-      // lower to the same `this`-rooted member a PARSED one does, so every
-      // `has dashboard` context stopped generating — the macro's own
-      // output failed the gate meant to protect it.
-      //
-      // What this still catches is the crash class it was written for: a
-      // computed arg (`sum(o.total + o.tax)` — a `binary`) and a bare
-      // unqualified name (`sum(total)` — a `ref`), both of which threw an
-      // internal error from a model that validated clean.
-      if (arg && arg.kind !== "member") {
+      // The emitters read the argument with `sourceMemberChain`, so this asks the
+      // same question: a chain broken by parentheses (`(o).total`) is a computed
+      // expression too.  A joined row's member is refused by
+      // `loom.projection-groupby-join-invalid`, which says why.
+      if (
+        arg &&
+        (arg.kind !== "member" || (q.joins.length === 0 && sourceMemberChain(arg) === null))
+      ) {
         diags.push({
           severity: "error",
           code: "loom.projection-aggregate-arg-not-columnar",

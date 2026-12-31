@@ -219,6 +219,13 @@ describe("projection comprehension — validation gates", () => {
     expect(found[0]?.message).toContain(`'${clause}'`);
   });
 
+  it("rejects an aggregation argument whose alias stands in parentheses", async () => {
+    const codes = await projectionErrorCodes(`
+      projection Lines { n: int  from Order as o  select n = sum((o).lineCount) }
+    `);
+    expect(codes).toContain("loom.projection-aggregate-arg-not-columnar");
+  });
+
   // A projection's `where` is a SELECTION position — pushed down to SQL by
   // every backend — so it carries the same queryable-subset contract as a
   // repository `find … where` and a `retrieval` `where`.  Nothing checked it
