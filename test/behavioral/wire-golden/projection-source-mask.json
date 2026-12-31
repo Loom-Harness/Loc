@@ -339,6 +339,130 @@
     {
       "seq": 19,
       "method": "GET",
+      "path": "/api/emps?dir=asc&sort=name",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "id": "<volatile:key>",
+            "name": "Ada",
+            "pay": 100,
+            "rowVersion": 3,
+            "slips": [
+              {
+                "cost": 12,
+                "id": "<volatile:key>",
+                "label": "train"
+              },
+              {
+                "cost": 30,
+                "id": "<volatile:key>",
+                "label": "hotel"
+              }
+            ],
+            "team": "core",
+            "twice": 200
+          },
+          {
+            "id": "<volatile:key>",
+            "name": "Bo",
+            "pay": 40,
+            "rowVersion": 1,
+            "slips": [],
+            "team": "core",
+            "twice": 80
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 2,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 20,
+      "method": "POST",
+      "path": "/api/seats",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 21,
+      "method": "POST",
+      "path": "/api/shifts",
+      "status": 201,
+      "body": {
+        "id": "<volatile:key>"
+      }
+    },
+    {
+      "seq": 22,
+      "method": "GET",
+      "path": "/api/projections/desk_pay",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "badge": {
+              "code": "N1"
+            },
+            "band": "high",
+            "deputyPay": 40,
+            "fee": 101,
+            "name": "north",
+            "pay": 100,
+            "twice": 200
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 23,
+      "method": "GET",
+      "path": "/api/projections/seat_badge",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "badge": {
+              "code": "N1"
+            },
+            "name": "early"
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 24,
+      "method": "GET",
+      "path": "/api/projections/desk_card",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "north",
+            "pay": 100
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 25,
+      "method": "GET",
       "path": "/api/reports/pay_page",
       "status": 200,
       "body": {
@@ -367,7 +491,7 @@
       }
     },
     {
-      "seq": 20,
+      "seq": 26,
       "method": "GET",
       "path": "/api/reports/payroll",
       "status": 200,
@@ -377,7 +501,7 @@
       }
     },
     {
-      "seq": 21,
+      "seq": 27,
       "method": "GET",
       "path": "/api/reports/well_paid?min=50",
       "status": 200,
@@ -394,7 +518,7 @@
       }
     },
     {
-      "seq": 22,
+      "seq": 28,
       "method": "GET",
       "path": "/api/projections/pay_row",
       "status": 200,
@@ -424,7 +548,7 @@
       }
     },
     {
-      "seq": 23,
+      "seq": 29,
       "method": "GET",
       "path": "/api/projections/pay_totals",
       "status": 200,
@@ -434,7 +558,7 @@
       }
     },
     {
-      "seq": 24,
+      "seq": 30,
       "method": "GET",
       "path": "/api/projections/pay_totals",
       "status": 200,
@@ -444,7 +568,7 @@
       }
     },
     {
-      "seq": 25,
+      "seq": 31,
       "method": "GET",
       "path": "/api/projections/team_pay",
       "status": 200,
@@ -463,7 +587,7 @@
       }
     },
     {
-      "seq": 26,
+      "seq": 32,
       "method": "GET",
       "path": "/api/projections/team_pay",
       "status": 200,
@@ -482,7 +606,7 @@
       }
     },
     {
-      "seq": 27,
+      "seq": 33,
       "method": "GET",
       "path": "/api/projections/start_row",
       "status": 200,
@@ -504,7 +628,7 @@
       }
     },
     {
-      "seq": 28,
+      "seq": 34,
       "method": "GET",
       "path": "/api/projections/desk_row",
       "status": 200,
@@ -522,7 +646,7 @@
       }
     },
     {
-      "seq": 29,
+      "seq": 35,
       "method": "GET",
       "path": "/api/projections/pay_card",
       "status": 200,
@@ -544,7 +668,50 @@
       }
     },
     {
-      "seq": 30,
+      "seq": 36,
+      "method": "GET",
+      "path": "/api/projections/desk_pay",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "badge": {
+              "code": "N1"
+            },
+            "band": null,
+            "deputyPay": null,
+            "fee": null,
+            "name": "north",
+            "pay": null,
+            "twice": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 37,
+      "method": "GET",
+      "path": "/api/projections/desk_card",
+      "status": 200,
+      "body": {
+        "items": [
+          {
+            "name": "north",
+            "pay": null
+          }
+        ],
+        "page": 1,
+        "pageSize": 20,
+        "total": 1,
+        "totalPages": 1
+      }
+    },
+    {
+      "seq": 38,
       "method": "GET",
       "path": "/api/reports/pay_page",
       "status": 200,
@@ -574,7 +741,7 @@
       }
     },
     {
-      "seq": 31,
+      "seq": 39,
       "method": "GET",
       "path": "/api/reports/payroll",
       "status": 200,
@@ -584,7 +751,7 @@
       }
     },
     {
-      "seq": 32,
+      "seq": 40,
       "method": "GET",
       "path": "/api/reports/payroll",
       "status": 200,
@@ -594,7 +761,7 @@
       }
     },
     {
-      "seq": 33,
+      "seq": 41,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -608,7 +775,7 @@
       }
     },
     {
-      "seq": 34,
+      "seq": 42,
       "method": "GET",
       "path": "/api/projections/well_paid?min=50",
       "status": 403,
@@ -622,7 +789,7 @@
       }
     },
     {
-      "seq": 35,
+      "seq": 43,
       "method": "GET",
       "path": "/api/reports/well_paid?min=50",
       "status": 403,
@@ -636,7 +803,7 @@
       }
     },
     {
-      "seq": 36,
+      "seq": 44,
       "method": "PATCH",
       "path": "/api/emps",
       "status": 405,
@@ -650,7 +817,7 @@
       }
     },
     {
-      "seq": 37,
+      "seq": 45,
       "method": "GET",
       "path": "/__loom_no_such_path",
       "status": 404,
@@ -664,7 +831,7 @@
       }
     },
     {
-      "seq": 38,
+      "seq": 46,
       "method": "POST",
       "path": "/api/emps",
       "status": 400,
@@ -678,7 +845,7 @@
       }
     },
     {
-      "seq": 39,
+      "seq": 47,
       "method": "GET",
       "path": "/api/projections/starts/{id}",
       "status": 404,
@@ -692,7 +859,7 @@
       }
     },
     {
-      "seq": 40,
+      "seq": 48,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 401,
@@ -706,7 +873,7 @@
       }
     },
     {
-      "seq": 41,
+      "seq": 49,
       "method": "GET",
       "path": "/api/auth/me",
       "status": 200,
@@ -716,7 +883,7 @@
       }
     },
     {
-      "seq": 42,
+      "seq": 50,
       "method": "POST",
       "path": "/api/emps",
       "status": 201,
@@ -725,7 +892,7 @@
       }
     },
     {
-      "seq": 43,
+      "seq": 51,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 401,
@@ -739,7 +906,7 @@
       }
     },
     {
-      "seq": 44,
+      "seq": 52,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -753,7 +920,7 @@
       }
     },
     {
-      "seq": 45,
+      "seq": 53,
       "method": "GET",
       "path": "/api/projections/pay_band",
       "status": 403,
@@ -767,7 +934,7 @@
       }
     },
     {
-      "seq": 46,
+      "seq": 54,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 401,
@@ -781,7 +948,7 @@
       }
     },
     {
-      "seq": 47,
+      "seq": 55,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -795,7 +962,7 @@
       }
     },
     {
-      "seq": 48,
+      "seq": 56,
       "method": "GET",
       "path": "/api/projections/well_paid?min=1",
       "status": 403,
@@ -809,7 +976,7 @@
       }
     },
     {
-      "seq": 49,
+      "seq": 57,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 401,
@@ -823,7 +990,7 @@
       }
     },
     {
-      "seq": 50,
+      "seq": 58,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
@@ -837,7 +1004,7 @@
       }
     },
     {
-      "seq": 51,
+      "seq": 59,
       "method": "GET",
       "path": "/api/reports/well_paid?min=1",
       "status": 403,
