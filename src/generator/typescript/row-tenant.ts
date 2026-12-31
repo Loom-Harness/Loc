@@ -17,8 +17,7 @@ import { T } from "./ts-symbols.js";
  *  only while that tenant holds a partner row naming the sending tenant, else the
  *  save rolls back with 403. */
 export function crossOrgSaveCheck(indent: string): string {
-  const allowed = ref(tsNamed(authModule("middleware"), "crossOrgRaiseAllowed"));
-  return `${indent}for (const event of pendingEvents) if (!(await ${allowed}(event, work))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant\`);`;
+  return `${indent}for (const event of pendingEvents) if (!(await ${T.maySend}(work, event as { type: string }))) throw new ${T.ForbiddenError}(\`Forbidden: \${(event as { type: string }).type} crosses to a tenant that is not a partner of the sending tenant\`);`;
 }
 
 /** The tenant of `row` its events are raised in, as an expression, or undefined when

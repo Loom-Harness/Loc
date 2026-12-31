@@ -378,8 +378,7 @@ function tsStmtTarget(
       // Raised inside the operation's `with currentTenant = …`:
       // the event carries the tenant it is raised in and the tenant it is sent from.
       if (s.inOrg && traceCtx.crossOrg?.has(s)) {
-        const raise = ref(tsNamed(authModule("middleware"), "raiseInOrg"));
-        return `${INDENT}this._events.push(${raise}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
+        return `${INDENT}this._events.push(${T.raisedInto}<${TT.Events}.DomainEvent>(${rx(s.inOrg)}, ${ev}));`;
       }
       return `${INDENT}${traceCtx.raised ?? "this._events"}.push(${ev});`;
     },

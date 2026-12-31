@@ -23,7 +23,7 @@ import {
   obsFile,
   obsModule,
 } from "./layout.js";
-import { AMBIENT_READERS, ON_THE_BRIDGE } from "./store-imports.js";
+import { AMBIENT_READERS } from "./store-imports.js";
 
 /** Modules that are not stores and keep the tables for good. */
 const WIRING: ReadonlySet<string> = new Set([
@@ -128,8 +128,9 @@ const KINDS = {
    *  opens its `work` over the bridge for them: it can make no other caller, so no test is
    *  a way around a gate. */
   test: (path) => path.endsWith(".test.ts"),
-  /** Still opens its repositories for the ambient caller. */
-  onTheBridge: (path) => ON_THE_BRIDGE.some((m) => m.file.test(path)),
+  /** Runs the bodies of handlers and workflows, whose `with` blocks work for another
+   *  caller. */
+  withBlocks: (path) => /^[^/]+\/(?:dispatch|[^/]+\.workflow)\.ts$/.test(path),
   /** Still asks the ambient frame who the caller is. */
   ambientReader: (path) => AMBIENT_READERS.some((m) => m.file.test(path)),
   /** The log's frame: ids, the logger and the running command. */
@@ -272,7 +273,7 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
     // Each runs a body as somebody else: in another tenant, as another principal.
     from: callersModule,
     names: ["inTenant", "asPrincipal"],
-    only: ["onTheBridge"],
+    only: ["withBlocks"],
     why: "only a body with a `with` block runs for another caller",
   },
   {
@@ -321,9 +322,9 @@ export const RESTRICTED_IMPORTS: readonly RestrictedImport[] = [
   },
   {
     from: kit("ambientWork"),
-    names: ["ambientWork", "dispatcherOf", "inTenant", "asPrincipal"],
-    only: ["onTheBridge", "test"],
-    why: "a new module takes the `work` of its entry; the list of those that do not yet only shrinks",
+    names: ["ambientWork", "dispatcherOf"],
+    only: ["test"],
+    why: "a module takes the `work` of its entry; only a generated test makes its own",
   },
   {
     // The whole `work` behind the narrow one hand-written code holds.

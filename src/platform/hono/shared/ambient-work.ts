@@ -110,7 +110,6 @@ function renderAmbientWork(plan: WorkPlan): string {
     "export function dispatcherOf(work: Work<unknown>): { dispatch(event: { readonly type: string }): Promise<void> } {",
     `  return { dispatch: (event) => work.raise([{ event, origin: ${plan.signIn ? `${N.currentEventOrigin}()` : "null"} }]) };`,
     "}",
-    ...(plan.signIn ? renderFrames(plan) : []),
   )}\n`;
 }
 
