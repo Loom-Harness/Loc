@@ -16,7 +16,7 @@
 //   kernel/     domain base types: errors, the event base and dispatcher, the
 //               root-level value objects and enums, foreign id brands
 //   <context>/  the context's aggregates, ids, value objects, events,
-//               repositories, schema, command bus — flat feature files, with
+//               repositories, schema, dispatch — flat feature files, with
 //               `public.ts` naming its published part
 //   <api>/      every route of one served api
 //   migrations/ the migration chains (`contexts/<Context>/`,
@@ -238,7 +238,6 @@ export const contextFiles = (context: string) => {
     historyStore: `${dir}/history${STORE_SUFFIX}`,
     readPort: `${dir}/read-port${STORE_SUFFIX}`,
     dispatch: `${dir}/dispatch.ts`,
-    bus: `${dir}/bus.ts`,
   };
 };
 
@@ -273,7 +272,6 @@ export const contextModules = (context: string) => {
     readScopes: mod(f.readScopes),
     readPort: mod(f.readPort),
     dispatch: mod(f.dispatch),
-    bus: mod(f.bus),
   };
 };
 
@@ -410,8 +408,8 @@ export const contextLayoutAdapter = {
 //       helpers of every resource kept in one type of storage share a module,
 //       `platform/resources/<storage type>`; `storageOf` answers the type.  A
 //       name no resource has stops generation: no import is written for it.
-//   `~@history-store/<Context>`, `~@dispatch/<Context>`, `~@bus/<Context>`
-//       a context's history store, command dispatch and bus.
+//   `~@history-store/<Context>`, `~@dispatch/<Context>`
+//       a context's history store and command dispatch.
 // ---------------------------------------------------------------------------
 
 export type ModelBarrel =
@@ -479,8 +477,6 @@ export const resourceClientModule = (name: string): string => `~@resource/${name
 export const historyStoreModule = (context: string): string => `~@history-store/${context}`;
 /** The virtual module of `context`'s command dispatch. */
 export const dispatchModule = (context: string): string => `~@dispatch/${context}`;
-/** The virtual module of `context`'s command bus. */
-export const busModule = (context: string): string => `~@bus/${context}`;
 
 const HELD_MODULE = new RegExp(
   `~@(?:aggregate(?:-base|-extern|-wire|-gates)?|repository|schemas|history-(?:wire|query)|event-stream-wire)/(?:${BUILTIN_AGGREGATES.filter(
@@ -606,8 +602,6 @@ export function nodeModuleResolver(
         return mod(contextFiles(name!).historyStore);
       case "dispatch":
         return contextModules(name!).dispatch;
-      case "bus":
-        return contextModules(name!).bus;
     }
     const file = BARREL_FILE[kind as ModelBarrel];
     if (file === undefined) throw new Error(`context layout: unknown module '${module}'`);

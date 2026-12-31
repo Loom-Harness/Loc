@@ -394,7 +394,6 @@ import { renderDatabasesModule } from "./databases-builder.js";
 import { renderEffectKeys } from "./effect-key-builder.js";
 import { raisesNotImplemented, renderErrorAnswers } from "./error-ladder.js";
 import {
-  buildContextBusFile,
   buildContextDispatchFile,
   buildExplicitRoutesFile,
   emitExternHandlerImpls,
@@ -1794,8 +1793,8 @@ export function generateTypeScriptForContexts(
       ]),
     );
   }
-  // The typed command bus: one dispatch module and one bus per hosted context
-  // whose request records have a handler.  Built ahead of the workflows file,
+  // One dispatch module per hosted context whose request records have a
+  // handler.  Built ahead of the workflows file,
   // whose `send` dispatches through these entries.
   // The database a sent record's context keeps its state in, on a deployable
   // with several: a send from a workflow on another database goes there by
@@ -2075,13 +2074,7 @@ export function generateTypeScriptForContexts(
   // file per served api whose `route <M> <p> -> <Ctx>.<Handler>` list resolves
   // to a hosted commandHandler / queryHandler.  A no-op (byte-identical) when
   // the deployable serves no api with explicit routes.
-  for (const { ctx, dispatch } of dispatchFiles) {
-    if (!dispatch) continue;
-    out.set(dispatch.path, dispatch.content);
-    if (dispatch.entries.length === 0) continue;
-    const bus = buildContextBusFile(ctx, dispatch.entries);
-    out.set(bus.path, bus.content);
-  }
+  for (const { dispatch } of dispatchFiles) if (dispatch) out.set(dispatch.path, dispatch.content);
   const servedApis = system.deployable.serves.flatMap(
     (name) => system.sys.apis.find((a) => a.name === name && a.routes.length > 0) ?? [],
   );

@@ -154,9 +154,6 @@ export const NO_RECORDS: ReadonlyMap<string, SentRecord> = new Map();
 export interface DispatchBlock {
   context: string;
   record: string;
-  fn: string;
-  /** It answers a page: a route alone calls it, so the bus has no entry for it. */
-  paged: boolean;
   /** `export type <Record> = { … };` */
   recordDecl: string;
   /** `export async function dispatch<Record>(…) { … }` */
@@ -184,8 +181,8 @@ function rereadIsSystem(lines: readonly string[]): string[] {
 /** `dispatch<Record>` — the one generated entry a request record is
  *  dispatched through: the handler's body (its repositories, transaction,
  *  saves, events and result) with the HTTP edge left to the caller.  The
- *  route binds the record and answers the result; a later caller (the
- *  command bus, a workflow `send`) calls the same function. */
+ *  route binds the record and answers the result; a workflow `send` calls the
+ *  same function. */
 export function dispatchFunction(
   h: Handler,
   ctx: EnrichedBoundedContextIR,
@@ -196,7 +193,7 @@ export function dispatchFunction(
   const page = answersPage(h);
   const name = page ? pageName(record) : dispatchName(record);
   const passesOn = bodyCreatesNeedCurrentUser(h.statements, ctx);
-  return entryFunction(h, passesOn, ctx, record, name, param, routeBody, page, [
+  return entryFunction(h, passesOn, ctx, record, name, param, routeBody, [
     ...(isCounted(h, ctx) ? ["__entry = false"] : []),
     ...(handlerConcurrency(ctx, h) ? [`__cc: ${CONCURRENCY_CARRIER_TS} = {}`] : []),
   ]);
@@ -214,7 +211,7 @@ export function pageFunction(
 ): DispatchBlock {
   const type = (c: string): string => (c === "page" || c === "pageSize" ? "number" : "string");
   const page = `${PAGE}: { ${controls.map((c) => `${c}: ${type(c)}`).join("; ")} }`;
-  return entryFunction(h, true, ctx, record, pageName(record), param, routeBody, true, [page]);
+  return entryFunction(h, true, ctx, record, pageName(record), param, routeBody, [page]);
 }
 
 interface RecordParam {
@@ -235,7 +232,6 @@ function entryFunction(
   fn: string,
   param: RecordParam,
   routeBody: readonly string[],
-  paged: boolean,
   further: readonly string[],
 ): DispatchBlock {
   const dedented = routeBody.map((l) => (l.startsWith("  ") ? l.slice(2) : l));
@@ -263,8 +259,6 @@ function entryFunction(
   return {
     context: ctx.name,
     record,
-    fn,
-    paged,
     recordDecl,
     lines: lines(),
     onDatabase: lines,

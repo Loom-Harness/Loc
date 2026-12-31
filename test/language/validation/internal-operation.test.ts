@@ -226,7 +226,6 @@ describe("an internal operation", () => {
       .map(([p]) => p)
       .sort();
     expect(naming).toEqual([
-      "api/orders/bus.ts",
       "api/orders/dispatch.ts",
       "api/orders/order.gates.ts",
       "api/orders/order.ts",

@@ -162,7 +162,7 @@ export function bindRouteRequest(at: {
           field: f.name,
           type: typeOfField(f),
           // A field the handler applies as a merge patch may be absent: the
-          // record type says so whichever route (or the bus) builds it.
+          // record type says so whichever route or `send` builds it.
           patched: patchedTypes.has(f.name),
           default: doorDefaults.get(f.name),
         })),

@@ -1,9 +1,5 @@
-// Assembler of a context's dispatch and bus files.
-
-import { ref } from "../../../../generator/_imports/symbol.js";
-import { refType, tsImportSlot, tsNamed, tsPrivate } from "../../../../generator/_imports/ts.js";
-import { barrel, contextFiles, dispatchModule } from "../../../../generator/typescript/layout.js";
-import { STORE_WORK } from "../../../../generator/typescript/open-repository.js";
+import { tsImportSlot } from "../../../../generator/_imports/ts.js";
+import { barrel, contextFiles } from "../../../../generator/typescript/layout.js";
 import { dispatchedRecord } from "../../../../ir/plan/command-bus.js";
 import type { HatchHost } from "../../../../ir/plan/handler-hatch.js";
 import type { EnrichedBoundedContextIR, QueryHandlerIR } from "../../../../ir/types/loom-ir.js";
@@ -49,7 +45,7 @@ function contextDispatchBlocks(
     );
     const block = sink[0];
     if (sink.length !== 1 || block?.record !== dispatchedRecord(ctx, h.name)?.record) {
-      throw new Error(`handler '${h.name}' is a bus entry but emitted no dispatch function`);
+      throw new Error(`handler '${h.name}' catches a record but emitted no dispatch function`);
     }
     return { handler: h, block };
   });
@@ -64,7 +60,7 @@ export function buildContextDispatchFile(
   /** The context's database, on a deployable with several (`ownHandle`). */
   database?: string,
   sentRecords: ReadonlyMap<string, SentRecord> = new Map(),
-): { path: string; content: string; entries: DispatchBlock[] } | undefined {
+): { path: string; content: string } | undefined {
   const blocks = contextDispatchBlocks(ctx, hatchHost, sentRecords);
   if (blocks.length === 0) return undefined;
   const body = blocks.flatMap(({ block }) => [
@@ -84,56 +80,5 @@ export function buildContextDispatchFile(
   return {
     path: contextFiles(ctx.name).dispatch,
     content: `${[...imports, ...body].join("\n")}\n`,
-    entries: blocks.flatMap((b) => (b.block.paged ? [] : [b.block])),
   };
-}
-
-/** `<context>/bus.ts`: the context's typed bus.  `send` takes a tagged
- *  request (`{ type: "ShipOrder", record }`) and answers that record's
- *  handler result: one overload per bus entry, over an exhaustive `switch`
- *  whose `never` check fails `tsc` when an entry has no case.  Nothing is
- *  looked up by name at run time. */
-export function buildContextBusFile(
-  ctx: EnrichedBoundedContextIR,
-  entries: readonly DispatchBlock[],
-): { path: string; content: string } {
-  const home = dispatchModule(ctx.name);
-  const record = (e: DispatchBlock): string => refType(tsNamed(home, e.record));
-  const request = (e: DispatchBlock): string => `{ type: "${e.record}"; record: ${record(e)} }`;
-  const imports = ["// Auto-generated.  Do not edit by hand.", tsImportSlot(home)];
-  const out: string[] = [...imports, ""];
-  const results = tsPrivate("BusResults");
-  out.push(`/** Every request the ${ctx.name} bus accepts, tagged by its record. */`);
-  out.push("export type BusRequest =");
-  entries.forEach((e, i) => {
-    out.push(`  | ${request(e)}${i === entries.length - 1 ? ";" : ""}`);
-  });
-  out.push("");
-  // The result of each record, read off its dispatch function.  `send` answers
-  // `BusResults[R["type"]]`, so a caller sees its record's own result type
-  // without an overload set (which would declare `send` once per record).
-  out.push(`type ${results} = {`);
-  for (const e of entries) {
-    out.push(`  ${e.record}: Awaited<ReturnType<typeof ${refType(tsNamed(home, e.fn))}>>;`);
-  }
-  out.push("};", "");
-  out.push(
-    `export async function send<R extends BusRequest>(work: ${STORE_WORK}, request: R): Promise<${results}[R["type"]]> {`,
-  );
-  out.push(`  const bus: BusRequest = request;`);
-  out.push(`  const tag = bus.type;`);
-  out.push(`  switch (tag) {`);
-  for (const e of entries) {
-    out.push(
-      `    case "${e.record}":`,
-      `      return (await ${ref(tsNamed(home, e.fn))}(work, bus.record)) as ${results}[R["type"]];`,
-    );
-  }
-  out.push(`    default: {`);
-  out.push(`      const unreachable: never = tag;`);
-  out.push(`      return unreachable;`);
-  out.push(`    }`);
-  out.push(`  }`);
-  out.push(`}`);
-  return { path: contextFiles(ctx.name).bus, content: `${out.join("\n")}\n` };
 }
