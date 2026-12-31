@@ -204,7 +204,8 @@ async function tablesOf(pglites) {
 /** Wait (bounded) until no outbox row is pending, so what a request set off
  *  has happened before the state is read.  A delivery waiting for its next try is
  *  made due at once, as the app's own test `settle` does: one that keeps failing
- *  then parks in seconds. */
+ *  then parks in seconds.  A row behind a parked one of its key is delivered only when an
+ *  operator retries or discards that one, so nothing waits for it. */
 async function settled(pglites, tables) {
   const outboxes = tables.filter((t) => /outbox$/.test(t.name) && t.columns.some((c) => c.name === "dispatched_at"));
   const until = Date.now() + 5000;
@@ -214,7 +215,10 @@ async function settled(pglites, tables) {
       if (t.columns.some((c) => c.name === "next_attempt_at"))
         await pglites[t.db].query(`update ${qualified(t.name)} set next_attempt_at = null where dispatched_at is null and dead_at is null and next_attempt_at is not null`);
       const dead = t.columns.some((c) => c.name === "dead_at") ? " and dead_at is null" : "";
-      pending += (await pglites[t.db].query(`select count(*)::int as n from ${qualified(t.name)} where dispatched_at is null${dead}`)).rows[0].n;
+      const held = dead && t.columns.some((c) => c.name === "order_key")
+        ? ` and not exists (select 1 from ${qualified(t.name)} p where p.dead_at is not null and p.dispatched_at is null and p.destination = o.destination and p.order_key = o.order_key and p.position < o.position)`
+        : "";
+      pending += (await pglites[t.db].query(`select count(*)::int as n from ${qualified(t.name)} o where dispatched_at is null${dead}${held}`)).rows[0].n;
     }
     if (pending === 0) return;
     await new Promise((r) => setTimeout(r, 20));

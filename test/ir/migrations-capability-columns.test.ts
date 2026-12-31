@@ -9,10 +9,9 @@ import { theSystem } from "../_helpers/system-view.js";
 // #3229 follow-ups, on the migration builder:
 //
 //  1. A built-in capability added to a POPULATED table.  `softDeletable`'s
-//     `is_deleted` is NOT NULL with no default, so adding the capability used
-//     to be a destructive change (refused without `--allow-destructive`).  Its
-//     value for every pre-existing row is unambiguously `false`, so the add now
-//     carries `DEFAULT false` (dropped again in the same migration).
+//     `isDeleted: bool = false` makes `is_deleted` a NOT NULL column with
+//     `DEFAULT FALSE`, which is also the right value for every existing row, so
+//     adding the capability is not a destructive change.
 //     `tenantOwned`'s `tenant_id` and `auditable`'s stamps have no such value —
 //     they keep refusing, with a line that names the capability and why.
 //  2. A `unique (…)` a TPH CONCRETE declares itself reached no index (only the
@@ -73,18 +72,17 @@ async function refusal(v1: string, v2: string): Promise<MigrationDestructiveErro
 }
 
 describe("a capability added to a populated table", () => {
-  it("softDeletable: `is_deleted` is added WITH DEFAULT false, which is then dropped — no flag needed", async () => {
+  it("softDeletable: `is_deleted` is added with its default, which fills the existing rows — no flag needed", async () => {
     const steps = await evolve(src("has crud"), src("is softDeletable, has crud"));
     const add = steps.find((s) => s.op === "addColumn" && s.column.name === "is_deleted");
     expect(add?.op).toBe("addColumn");
     if (add?.op !== "addColumn") return;
     expect(add.column.nullable).toBe(false);
-    expect(add.column.default, "the existing rows are backfilled `false`").toBe("false");
-    const drop = steps.find((s) => s.op === "alterColumnDefault" && s.name === "is_deleted");
-    expect(drop, "the transient default is dropped in the same migration").toMatchObject({
-      to: undefined,
-    });
-    expect(steps.indexOf(drop!)).toBeGreaterThan(steps.indexOf(add));
+    expect(add.column.default, "the existing rows are backfilled `false`").toBe("FALSE");
+    expect(
+      steps.some((s) => s.op === "alterColumnDefault" && s.name === "is_deleted"),
+      "the default is the column's own, not a transient backfill default",
+    ).toBe(false);
   });
 
   it("softDeletable: a declared backfill block still wins over the capability default", async () => {
@@ -98,16 +96,16 @@ describe("a capability added to a populated table", () => {
     expect(add).toMatchObject({ column: { default: "TRUE", nullable: false } });
     expect(steps.some((s) => s.op === "backfillColumn")).toBe(false);
     expect(steps.filter((s) => s.op === "alterColumnDefault" && s.name === "is_deleted")).toEqual([
-      expect.objectContaining({ from: "TRUE", to: undefined }),
+      expect.objectContaining({ from: "TRUE", to: "FALSE" }),
     ]);
   });
 
-  it("the capability stamp never reaches the committed snapshot, and a fresh CREATE has no default", async () => {
+  it("the capability stamp never reaches the committed snapshot, and a fresh CREATE has the same default", async () => {
     const snap = await snapshotOf(src("is softDeletable, has crud"));
     const accounts = snap.tables.find((t) => t.name === "accounts")!;
     const col = accounts.columns.find((c) => c.name === "is_deleted")!;
     expect(col.capability).toBe("softDeletable");
-    expect(col.default).toBeUndefined();
+    expect(col.default).toBe("FALSE");
     const json = JSON.stringify(canonicalSnapshot(snap));
     expect(json).not.toContain('"capability"');
     expect(json).not.toContain('"addColumnDefault"');

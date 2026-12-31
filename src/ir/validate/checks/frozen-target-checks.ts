@@ -36,11 +36,13 @@ import { builtinNamesIn, withBuiltinsWhereLive } from "../../enrich/builtin-host
 import { carriesFieldMask } from "../../enrich/mask-members.js";
 import { switchLeavesHomeTenant } from "../../plan/access-record.js";
 import { awaitedWrite } from "../../plan/awaited-result.js";
+import { middleBaseReadBy } from "../../plan/base-reads.js";
 import { operationCallsIn } from "../../plan/called-operations.js";
 import { isChangeAudited } from "../../plan/change-audit.js";
 import { brokerChannelBindings } from "../../plan/channel-bindings.js";
 import { closableRegistry, servesClosableTenancy } from "../../plan/closed-org.js";
 import { operationCrossOrgEmits } from "../../plan/cross-org-emit.js";
+import { e2eTestsCalling } from "../../plan/e2e-calls.js";
 import {
   effectivePermissions,
   isPrincipalPermissionsRead,
@@ -79,11 +81,13 @@ import {
 import { declaredReadObservers } from "../../plan/read-observers.js";
 import {
   admittedReferences,
+  askedStateReferences,
   baseReferences,
   inValueObject,
   referencePath,
   scopedReferences,
 } from "../../plan/ref-scope.js";
+import { middleBaseReadNames } from "../../plan/repo-polymorphic.js";
 import { mergePatchArgs, requestSlotOf } from "../../plan/request-slot.js";
 import { resolveRoute, routeContext, routedStart, sentBody } from "../../plan/route-handler.js";
 import { rowRuledEvents } from "../../plan/row-ruled-events.js";
@@ -1374,6 +1378,44 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
       return uses;
     },
   },
+  "read:middleBase@api": {
+    label: "a read of a base in the middle of a `sharedTable` hierarchy",
+    // A frozen target derives the routes `routes(of:)` writes and derives none for such a
+    // base, so what asks for one is refused: a written route, a test's call, a page's.
+    backend: (ctx, sys, d) => {
+      const served = sys.apis.filter((api) => d.serves.includes(api.name));
+      const reads = middleBaseReadNames(ctx);
+      if (reads.size === 0) return [];
+      const asks = (c: { api: string; operation: string }): boolean =>
+        served.some((api) => api.name === c.api) && reads.has(c.operation);
+      return [
+        ...served.flatMap((api) =>
+          api.routes
+            .filter((r) => routeContext(r) === ctx.name && middleBaseReadBy(r, ctx) !== undefined)
+            .map((r) => ({
+              what: `route '${r.method} ${r.path}' of api '${api.name}'`,
+              source: api.name,
+              origin: r.origin,
+            })),
+        ),
+        ...e2eTestsCalling(sys, d, served, asks).map((t) => ({
+          what: `test e2e '${t.name}'`,
+          source: `${sys.name}/${t.name}`,
+        })),
+        ...sys.deployables
+          .filter((f) => f.name === d.name || f.targetName === d.name)
+          .flatMap((f) => mountedUis(sys, f))
+          .flatMap(({ ui }) =>
+            pageCallsOf(ui, sys)
+              .filter(asks)
+              .map((c) => ({
+                what: `ui '${ui.name}' (${c.site}, \`${c.api}.${c.operation}\`)`,
+                source: ui.name,
+              })),
+          ),
+      ];
+    },
+  },
   "read:pagedHistory@queryHandler": {
     label: "a paged history read (a queryHandler returning `AuditEntry paged`)",
     backend: (ctx) =>
@@ -1509,6 +1551,14 @@ export const POST_FREEZE_ROWS: Readonly<Record<PostFreezeConstruct, PostFreezeRo
             origin: a.origin,
           })),
         ),
+  },
+  "ref:state@workflow": {
+    label: "a checked reference in a workflow's state or a folded row",
+    backend: (ctx, sys) =>
+      askedStateReferences(ctx, contextsOf(sys, ctx)).map(({ owner, holder, ref }) => ({
+        what: `'${ctx.name}.${owner.name === holder ? "" : `${owner.name}.`}${holder}.${referencePath(ref)}' (\`${ref.target} id\`)`,
+        source: `${ctx.name}/${owner.name}`,
+      })),
   },
   "ref:unchecked@aggregate": {
     label: "an `unchecked` reference",

@@ -18,13 +18,13 @@ system ManagedSeeds {
     context Desk has handlers {
       aggregate Ticket is optimisticallyConcurrent {
         title: string
-        protected openedAt: datetime
-        protected hits: int
-        protected weight: decimal
-        protected escalated: bool
-        protected note: string
+        protected openedAt: datetime = now()
+        protected hits: int = 0
+        protected weight: decimal = 0
+        protected escalated: bool = false
+        protected note: string = ""
         protected labels: string[]
-        internal seenAt: datetime
+        internal seenAt: datetime = now()
         create(title: string) { }
       }
     }

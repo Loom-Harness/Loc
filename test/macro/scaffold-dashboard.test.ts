@@ -93,7 +93,7 @@ describe("dashboard — the projection half", () => {
   ])("leaves an `%s` column out of the row and the series", async (word) => {
     const src = WITH_DASHBOARD.replace(
       "lineCount: int",
-      `lineCount: int  ${word} margin: money${word === "internal" ? ' = money("0")' : ""}  ${word} seenAt: datetime`,
+      `lineCount: int  ${word} margin: money${word === "internal" ? ' = money("0")' : ""}  ${word} seenAt: datetime?`,
     );
     const files = await generateSystemFiles(src);
     const wire = [...files].filter(([p]) => /query-projections|openapi/.test(p));

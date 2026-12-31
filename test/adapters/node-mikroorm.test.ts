@@ -1123,7 +1123,7 @@ describe("mikroorm — server-managed access fields round-trip as columns", () =
       aggregate Order is optimisticallyConcurrent, has crud {
         customer: string
         token apiKey: string
-        internal note2: string
+        internal note2: string = ""
         secret pin: string
       }
     }

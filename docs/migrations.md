@@ -418,7 +418,7 @@ column's: it says nothing about rows that already hold NULL.
 
   | Capability | NOT NULL column | Existing rows | On a populated table |
   |---|---|---|---|
-  | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | added `DEFAULT false`, the default dropped in the same migration, as a field default (above). No flag, no block |
+  | `softDeletable` | `is_deleted` | `false`, unambiguously (no row was ever soft-deleted before the capability) | a real `DEFAULT FALSE` column, never blocking. No flag, no block |
   | `optimisticallyConcurrent` | `row_version` | `1` | a real `DEFAULT 1` column, never blocking |
   | `tenantOwned` | `tenant_id` | unknown: which tenant owns a pre-tenancy row is a business fact, and a wrong guess leaks it | **refused**, with a line naming the capability and why |
   | `timestamped` / `attributed` | `created_at`/`updated_at` / `created_by`/`updated_by` | unknown: the real times and author are lost | **refused**, same |
@@ -1250,9 +1250,7 @@ aggregate Account is softDeletable, optimisticallyConcurrent has crud { number: 
 ```sql
 DROP INDEX "ledger"."accounts_number_uq";
 --> statement-breakpoint
-ALTER TABLE "ledger"."accounts" ADD COLUMN "is_deleted" BOOLEAN NOT NULL DEFAULT false;
---> statement-breakpoint
-ALTER TABLE "ledger"."accounts" ALTER COLUMN "is_deleted" DROP DEFAULT;
+ALTER TABLE "ledger"."accounts" ADD COLUMN "is_deleted" BOOLEAN NOT NULL DEFAULT FALSE;
 --> statement-breakpoint
 ALTER TABLE "ledger"."accounts" ADD COLUMN "deleted_at" TIMESTAMP WITH TIME ZONE NULL;
 --> statement-breakpoint

@@ -726,7 +726,8 @@ no longer exists: an event may be about one that was just deleted.  A reference 
 shared data is stored as given, and `unchecked` opts a field out.  A reference to an
 aggregate the deployable does not host cannot be checked and is
 `loom.tenancy-ref-unresolvable`, as on an aggregate.  The reference backend renders
-this check.
+this check; a frozen one refuses a model that needs it (`loom.target-frozen-unsupported`),
+but for a key that is always the id of the row that raised the event.
 
 ```ddd
 workflow Review {
@@ -759,8 +760,31 @@ refusal:
 | python (SQLAlchemy) | `select(<Target>Row.id).where(id.in_(…))`, narrowed by the read-scope hook | `IntegrityError` with SQLSTATE 23503, answered by the integrity handler |
 | elixir (Ecto) | `Repo.aggregate(where id in ^ids)` through `Repo.prepare_query/3` | the changeset's `foreign_key_constraint` error: 422 `problem.field-invalid`, its field entry `problem.dangling-reference` |
 
-A reference persisted by an event-sourced, `shape: document` or `shape:
-embedded` aggregate has no probe: the model
+An **event-sourced aggregate** stores its references in its events, so its save checks
+the ones each new event names, whether or not a state field keeps them. A reference an
+event of the stream holds already is not asked for again, and neither is the aggregate's
+own id. In a reaction the rule is the one for a workflow's stream: another tenant's row
+is refused, one that no longer exists is admitted.
+
+```ddd
+event Opened is tenantOwned { deal: Deal id  party: Party id }
+aggregate Deal persistedAs: eventLog is tenantOwned {
+  n: int
+  create open(party: Party id) { emit Opened { deal: id, party: party } }  // probed: party
+  apply(e: Opened) { n := 1 }
+}
+```
+
+```ts
+// node: deal.repository.ts, inside save()'s transaction
+const prior = deal._streamVersion === 0 ? [] : (await tx.select(…)…).map(rowToEvent);
+const named = (evs) => evs.flatMap((ev) => ev.type === "Opened" ? [ev.party] : []);
+await admitsParty(work, added(named(pending), named(prior)));
+```
+<!-- gate: `test/fixtures/corpus/stream-references.ddd` -->
+
+A reference persisted by a `shape: document` or `shape: embedded` aggregate, or on a
+frozen backend by an event-sourced one, has no probe: the model
 is refused with `loom.target-unsupported#reference-admission-unrealized`
 unless the field is `unchecked`.
 
@@ -1686,9 +1710,10 @@ block follows the same rule. When that tenant is not `x`, the emit crosses tenan
 passes only while the two are partners: `x` holds a partner row naming the sending tenant,
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
-shared event) sends from no tenant, so nothing is checked, also as a service principal; no
-person goes along then, except into the tenant they worked in. A closed tenant takes no
-event, wherever it is sent from. A tenancy with no
+shared event) sends from no tenant, so no partner row is asked for, also as a service principal; no
+person goes along then, except into the tenant they worked in. A tenant that is
+closed, or has no registry row, takes no event from another tenant or from
+none, whoever sends it. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 

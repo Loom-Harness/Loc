@@ -26,11 +26,15 @@ and scoped to the aggregate's own rows, so a value another row or another field
 holds admits nothing: changing a reference to a row outside the read scope is
 refused. The frozen backends probe every reference on every save.
 
-**Workflow state and folded rows** hold references as well. Their save checks
-them under the same scope (`stateReferences`). For a request the answer is an
+**Workflow state, stored events and folded rows** hold references as well. Their save
+checks them under the same scope (`stateReferences`). For a request the answer is an
 aggregate's; for a reaction, whose event may name a row deleted since, a missing
 row is admitted and only a row of another tenant is refused. A target the
-deployable does not host gets the same diagnostic as an aggregate's reference.
+deployable does not host gets the same diagnostic as an aggregate's reference. An
+event-sourced aggregate is checked by the events it stores, whether or not a state
+field keeps the reference. An id counts as held when any event of the stream named that
+target by it, whichever field did. A frozen backend refuses a stored event, a
+workflow's state or a folded row that it would have to probe.
 
 **Value objects.** A reference inside a value object a record stores is a
 reference of that record, checked by the same rules wherever the value object
@@ -49,4 +53,4 @@ check.
 `test/ir/ref-scope-checks.test.ts`, and, for unchanged references, the corpus
 fixture `foreign-id-check`.
 
-**Enforced by:** `test/e2e/tenancy-isolation.test.ts`, `test/fixtures/corpus/foreign-id-check.ddd`, `test/fixtures/corpus/value-object-reference.ddd`, `test/ir/ref-scope-checks.test.ts`, `test/system/ref-admission-census.test.ts`
+**Enforced by:** `test/e2e/tenancy-isolation.test.ts`, `test/fixtures/corpus/foreign-id-check.ddd`, `test/fixtures/corpus/stream-references.ddd`, `test/fixtures/corpus/value-object-reference.ddd`, `test/ir/frozen-state-references.test.ts`, `test/ir/ref-scope-checks.test.ts`, `test/system/ref-admission-census.test.ts`

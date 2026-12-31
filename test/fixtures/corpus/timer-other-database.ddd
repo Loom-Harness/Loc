@@ -1,0 +1,55 @@
+// A timer's listener that sends into another database.  `Clock` keeps no state
+// and binds none, so its code runs on the deployable's first database; the
+// send commits in Billing's by itself, once per tick.
+system TimerOtherDatabase {
+  subdomain Shop {
+    context Clock has handlers {
+      event NightFell { at: datetime }
+      workflow nightly {
+        on(n: NightFell) { send Billing.OpenBill { ref: "night" } }
+      }
+    }
+    context Sales has handlers {
+      aggregate Order is optimisticallyConcurrent, has crud { ref: string }
+    }
+    context Billing has handlers {
+      aggregate Bill is optimisticallyConcurrent {
+        ref: string
+        create(ref: string) { ref := ref }
+      }
+      published command OpenBill { ref: string }
+      commandHandler OpenBillHandler(cmd: OpenBill) { let b = Bill.create(ref: cmd.ref) }
+    }
+  }
+  api ShopApi has routes(of: Shop)
+  storage main { type: postgres }
+  storage ledger { type: postgres }
+  resource salesState { for: Sales, kind: state, use: main }
+  resource billingState { for: Billing, kind: state, use: ledger }
+  timerSource night { for: NightFell, cron: "0 0 * * *" }
+  deployable shop {
+    platform: __PLATFORM__
+    contexts: [Clock, Sales, Billing]
+    resources: [salesState, billingState]
+    serves: ShopApi
+    port: 4000
+  }
+
+  test e2e "a tick opens one bill in the other database" against shop {
+    let own = ShopApi.createBill(ref: "own")
+    expect(ShopApi.getBillById(id: own.id).ref).toBe("own")
+    let o = ShopApi.createOrder(ref: "o1")
+    ShopApi.updateOrder(id: o.id, ref: "o2")
+    expect(ShopApi.getOrderById(id: o.id).ref).toBe("o2")
+    advance 25h
+    settle
+    expect(ShopApi.listBills().total).toBe(2)
+    expect(ShopApi.listOrders().total).toBe(1)
+    ShopApi.destroyOrder(id: o.id)
+  }
+}
+
+language Domain {
+  term Order { plural: Orders }
+  term Bill { plural: Bills }
+}
