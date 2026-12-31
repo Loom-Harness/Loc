@@ -656,7 +656,16 @@ function renderAsPrincipal(plan: CallersPlan): string[] {
     "  body: (work: Work<SignedIn>) => Promise<T>,",
     "): Promise<T> {",
     "  const { caller } = work;",
-    "  const origin = identityOf(caller);",
+    ...(plan.entersTenants
+      ? [
+          "  const identity = identityOf(caller);",
+          "  // Whoever acts themselves is carried along as the cause, from where they began.",
+          '  const acts = caller.kind !== "anonymous" && caller.user.causedBy === undefined;',
+          "  const origin = acts && identity?.cause != null",
+          "    ? { ...identity, cause: { ...identity.cause, operatingTenant: beganIn(caller) } }",
+          "    : identity;",
+        ]
+      : ["  const origin = identityOf(caller);"]),
     "  const tenant = origin?.tenant ?? null;",
     `  const nobody: User = { ...${N.systemPrincipalFor}(origin), isSystem: false };`,
     plan.entersTenants

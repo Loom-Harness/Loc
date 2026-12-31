@@ -674,6 +674,30 @@ describe("a body in blocks", async () => {
   });
 });
 
+// Whatever blocks lie between, a request acts from the tenant it began in.
+describe("a request of acme, through blocks", async () => {
+  const m = await load(await project("service-principal"));
+  m.bindCallerLookups?.({ stateOf: async () => "open" });
+  const claims = { id: "ann", role: "", permissions: [] };
+  const ann = m.callerOf({ ...claims, tenantId: "acme", operatingTenant: "acme" });
+  const blocks: readonly Block[] = [{ in: "globex" }, { in: "initech" }, janitor, cause];
+  /** Every order of up to four blocks, one kind repeated included. */
+  const orders = (n: number): Block[][] =>
+    n === 0 ? [[]] : orders(n - 1).flatMap((o) => [o, ...blocks.map((b) => [...o, b])]);
+  const seen = [...new Map(orders(4).map((o) => [JSON.stringify(o), o])).values()];
+
+  it("in every order of them", async () => {
+    expect(seen).toHaveLength(341);
+    for (const order of seen) {
+      const told = JSON.stringify(order);
+      const caller = await within(m, workOf(ann), order, async (w) => w.caller);
+      expect(caller.beganIn ?? caller.tenant, told).toBe("acme");
+      const { origin } = m.raisedBy(caller, [Paid])[0];
+      expect(JSON.stringify(origin).includes("ann"), told).toBe(caller.tenant === "acme");
+    }
+  });
+});
+
 // An entry without a tenant may raise into any.  Who caused it is told only where they worked.
 describe("an event out of an entry that began in no tenant", async () => {
   const m = await load(await project("service-principal"));
