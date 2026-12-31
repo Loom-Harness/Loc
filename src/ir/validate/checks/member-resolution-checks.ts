@@ -41,6 +41,7 @@ import {
   type TypeIR,
 } from "../../types/loom-ir.js";
 import { eachContextBody, entryName } from "../../util/bodies.js";
+import { entityForResponse } from "../../util/handler-contracts.js";
 import { forEachModelExpr } from "../../util/model-exprs.js";
 import { walkWorkflowStmtsDeep } from "../../util/walk.js";
 import type { LoomDiagnostic } from "./diagnostic.js";
@@ -106,7 +107,12 @@ function buildShapeIndex(loom: EnrichedLoomModel): ShapeIndex {
       add(index, vo.name, [...names(vo.fields), ...names(vo.derived), ...names(vo.functions)]);
     }
     for (const ev of ctx.events) add(index, ev.name, names(ev.fields));
-    for (const p of ctx.payloads) add(index, p.name, names(p.fields));
+    for (const p of ctx.payloads) {
+      add(index, p.name, names(p.fields));
+      // The api sends a row's `id` beside its response record; the language layer
+      // admits the read where a page makes it.
+      if (p.kind === "response" && entityForResponse(p.name, ctx)) add(index, p.name, ["id"]);
+    }
     for (const wf of ctx.workflows) add(index, wf.name, names(wf.stateFields));
     for (const proj of ctx.projections) {
       add(index, proj.name, [...names(proj.stateFields), ...names(proj.wireShape)]);
