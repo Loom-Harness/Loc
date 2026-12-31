@@ -566,8 +566,8 @@ come in any order, either word may repeat, and a bare name after a comma
 continues the previous word:
 
 ```ddd
-aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
-aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud, softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
+aggregate Order is tenantOwned, softDeletable, optimisticallyConcurrent has crud(updateOnly: true), softDelete { subject: string }
 ```
 
 The formatter prints one canonical form: the `is` items first, then the

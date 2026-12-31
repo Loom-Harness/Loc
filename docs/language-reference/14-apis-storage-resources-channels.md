@@ -721,23 +721,24 @@ The `state` resource above drives the schema-migration owner and the connection 
 
 ### The `docs/resources.md` artefact
 
-`generate system` emits a derived routing table — every resource's context → storage mapping, plus an unused-storage audit:
+`generate system` emits a derived routing table — every resource's context → storage mapping, then what each storage is used by, through a `resource` or a `channelSource`:
 
 ```md
 ### ordersSvc — `platform: node`
 
-| Context | Kind | Resource | Storage | Storage type | Schema | TablePrefix |
-| --- | --- | --- | --- | --- | --- | --- |
-| Orders | mailer | mail | mailer | smtp | n/a | — |
-| Orders | objectStore | ordersFiles | uploads | localDisk | n/a | — |
-| Orders | state | ordersState | primary | postgres | orders | — |
+| Context | Kind | Resource | Storage | Storage type | Schema |
+| --- | --- | --- | --- | --- | --- |
+| Orders | mailer | mail | mailer | smtp | n/a |
+| Orders | objectStore | ordersFiles | uploads | localDisk | n/a |
+| Orders | state | ordersState | primary | postgres | orders |
 
 ## Per storage
 
 | Storage | Type | Used by |
 | --- | --- | --- |
 | primary | postgres | ordersSvc → Orders (state); shipSvc → Shipping (state) |
-| bus | rabbitmq | _unused_ |
+| bus | rabbitmq | ordersSvc → Orders.Lifecycle (channel); shipSvc → Orders.Lifecycle (channel) |
+| scratch | redis | _unused_ |
 ```
 
 ## `channel` & `channelSource`
@@ -862,9 +863,11 @@ channels:
       delivery: queue
       retention: work
       key: "order"
-      transport: "bus"                              # the channelSource's bound storage
-      transportStatus: "declared, not provisioned"  # until a deployable lists it in `channels:`
+      transport: "bus"               # the channelSource's bound storage
+      transportStatus: provisioned
       wiredBy: ["ordersSvc", "shipSvc"]
 ```
+
+`transportStatus` is `provisioned` when a deployable lists the binding in `channels:`, so `docker-compose.yml` starts the broker, and `"declared, not provisioned"` when none does. An `inMemory` transport has no service to start and carries no status.
 
 A UI listens to a context's published event with an `on <Context>.<Event>(e) { … }` handler (`UiNotification`); its reads refetch when the event arrives. The older `channel <Handle>: …` parameter is refused with `loom.removed-ui-channel`. See [`../resources.md`](../resources.md) for the broader infra model.
