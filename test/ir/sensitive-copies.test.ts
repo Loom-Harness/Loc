@@ -303,7 +303,7 @@ describe(CODE, () => {
     [
       "a sum over a projection",
       {
-        members: "internal pay: int sensitive(pii)",
+        members: "internal pay: int sensitive(pii) = 0",
         ctx: "projection V { n: int  from P as p  select n = sum(p.pay) }",
       },
       "'V.n'",
@@ -440,7 +440,7 @@ describe(CODE, () => {
 
   it("accepts a sum written `sum(exposed(…))`, with a warning", async () => {
     const ds = await judged({
-      members: "internal pay: int sensitive(pii)",
+      members: "internal pay: int sensitive(pii) = 0",
       ctx: "projection V { n: int  from P as p  select n = sum(exposed(p.pay)) }",
     });
     expect(ds.filter((d) => d.severity === "error").map((d) => d.message)).toEqual([]);
