@@ -26,7 +26,6 @@ import { tenantField } from "../../src/ir/util/tenant-field.js";
 import { valueCollectionsFor } from "../../src/ir/util/value-collections.js";
 import { expectReach } from "../_helpers/census-reach.js";
 import { buildLoomModel, enrichedContexts } from "../_helpers/ir.js";
-import { withPlurals } from "../_helpers/plurals.js";
 import { corpusSourceFor } from "../fixtures/corpus/harness.js";
 
 const repo = path.resolve(__dirname, "../..");
@@ -72,9 +71,7 @@ describe("reference path census", () => {
     for (const f of fs.readdirSync(corpus).filter((n) => n.endsWith(".ddd"))) {
       const text = fs.readFileSync(path.join(corpus, f), "utf8");
       if (!text.includes("__PLATFORM__") || !/\bvalueObject\b/.test(text)) continue;
-      const loom = await buildLoomModel(
-        withPlurals(corpusSourceFor(f.replace(/\.ddd$/, ""), "node")),
-      );
+      const loom = await buildLoomModel(corpusSourceFor(f.replace(/\.ddd$/, ""), "node"));
       for (const ctx of enrichedContexts(loom)) {
         const bare = { parts: [], contains: [], capabilities: [] };
         const holders: ReferenceHolder[] = [
