@@ -1662,9 +1662,10 @@ block follows the same rule. When that tenant is not `x`, the emit crosses tenan
 passes only while the two are partners: `x` holds a partner row naming the sending tenant,
 as the rows stand inside the emitting transaction. Otherwise it is refused (403) and the
 body's work rolls back. An entry that began in no tenant (a timer tick, a reaction to a
-shared event) sends from no tenant, so nothing is checked, also as a service principal; no
+shared event) sends from no tenant, so no partner row is asked for, also as a service principal; no
 person goes along then, except into the tenant they worked in. A tenant that is
-closed, or has no registry row, takes no event, wherever it is sent from and by any caller. A tenancy with no
+closed, or has no registry row, takes no event from another tenant or from
+none, whoever sends it. A tenancy with no
 `partnership using` entry has no partner rows, so there such an emit is an error
 (`loom.cross-tenant-emit-unpartnered`).
 
