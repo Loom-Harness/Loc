@@ -1712,10 +1712,14 @@ parentheses, off one of two rows a condition picks, in a list, or in a domain
 service that is given the row.
 
 ```ddd
-select pay   = (e).pay,                    // null for a caller the mask refuses
-       level = Grades.level(e),            // so is this: the service reads `of.pay`
-       title = Grades.title(e),            // it reads `of.name`: answered
-       shown = exposed(e.pay)              // accepted: answered to everyone
+projection SeatPay {
+  from Seat as s
+  join Emp as e on s.emp
+  select pay   = (e).pay,                  // null for a caller the mask refuses
+         level = Grades.level(e),          // so is this: the service reads `of.pay`
+         title = Grades.title(e),          // it reads `of.name`: answered
+         shown = exposed(e.pay)            // accepted: answered to everyone
+}
 ```
 ```ts
 // generated (Hono)

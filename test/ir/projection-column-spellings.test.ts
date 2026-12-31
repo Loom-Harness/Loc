@@ -3,10 +3,11 @@
 // projection gathers (`projectionReads`, `src/ir/enrich/projection-read-masks.ts`).
 // Each spelling is tried on each kind of member and each row.  The refusals emit
 // nothing, so no booted tier can carry them; the corpus fixture
-// `projection-column-spellings` boots the answers.
+// `projection-source-mask` boots the answers.
 
 import { describe, expect, it } from "vitest";
 import { declaredResponseFor } from "../../src/ir/util/declared-response.js";
+import { type RowRead, rowReads } from "../../src/ir/util/join-read.js";
 import { fieldMask } from "../../src/ir/util/mask-of.js";
 import { validateLoomModel } from "../../src/ir/validate/validate.js";
 import { toLoomModel } from "../_helpers/ir.js";
@@ -191,6 +192,31 @@ describe("what a column does not read", () => {
 
   it("is what a service leaves alone in the row it is given", async () => {
     expect(await read(model(projection(JOIN, "int", "Peek.size(a)")))).toEqual(CLEAR);
+  });
+});
+
+// What a column's row and member are to the loads, the records and the serializers.
+describe("the reads of the gathered rows a column makes", () => {
+  const CHOSEN = "from Link as l  join Acct as a on l.owner  join Acct as b on l.backup";
+  const whole = (alias: string) => ({ alias, call: false });
+  const member = (alias: string, name: string, call = false) => ({ alias, member: name, call });
+  it.each<[string, Omit<RowRead, "expr">[]]>([
+    ["a.size", [member("a", "size")]],
+    ["(a).size", [member("a", "size")]],
+    ["((a)).fee()", [member("a", "fee", true)]],
+    ["(a.size > 1 ? a : b).pay", [member("a", "pay"), member("b", "pay"), member("a", "size")]],
+    ["(match { 1 > 2 => a else => b }).pay", [member("a", "pay"), member("b", "pay")]],
+    ["Peek.size(a)", [whole("a")]],
+    ["[a].map(x => x.size).first()", [whole("a")]],
+    ["l.lines.map(a => a.size).firstOrNull()", [{ member: "lines", call: false }]],
+    ["l.lines.map(a => (a).size).firstOrNull()", [{ member: "lines", call: false }]],
+  ])("%s", async (value, expected) => {
+    const { model: ast, errors } = await parseString(model(projection(CHOSEN, "int", value)));
+    expect(errors).toEqual([]);
+    const { projections } = toLoomModel(ast).systems[0]!.subdomains[0]!.contexts[0]!;
+    const { joins, selects } = projections.find((p) => p.name === "R")!.query!;
+    const reads = rowReads(selects![0]!.expr, new Set(joins.map((j) => j.alias)));
+    expect(reads.map(({ expr: _, ...r }) => r)).toEqual(expected);
   });
 });
 

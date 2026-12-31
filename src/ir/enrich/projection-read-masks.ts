@@ -19,7 +19,6 @@
 // read runs as: a row read as another principal keeps its labels
 // (`BodyScope.rowOf`).
 
-import { maskScope } from "../plan/mask-scope.js";
 import type { BoundedContextIR, ExprIR, FieldIR, ProjectionIR } from "../types/loom-ir.js";
 import { aggregateArg } from "../types/projection.js";
 import { joinedRow } from "../util/join-read.js";
@@ -34,6 +33,7 @@ import {
   type MaskSinks,
 } from "./mask-flow.js";
 import { conjoinPredicates } from "./mask-members.js";
+import { namesScope } from "./mask-scope.js";
 
 /** The members a column of `p` is computed from that `hides` hides, by the name of
  *  the declaration that holds each. */
@@ -47,11 +47,11 @@ export function projectionReads(
   contexts: readonly BoundedContextIR[],
   hides: (f: FieldIR) => ExprIR | undefined,
 ): ProjectionReads {
-  const own = maskScope(host, contexts, { hides });
+  const own = namesScope(host, contexts, { hides });
   const source = p.query?.source ?? p.name;
   const home = projectionSourceContext(p, host, contexts) ?? host;
   // The rows of the source are named as the context that declares it names them.
-  const from = home.name === host.name ? own : maskScope(home, contexts, { hides });
+  const from = home.name === host.name ? own : namesScope(home, contexts, { hides });
   const scope: BodyScope = {
     ...own,
     memberLabel: (owner, member) => {
