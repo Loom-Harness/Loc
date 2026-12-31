@@ -228,6 +228,13 @@ language Domain { term Order { plural: Orders } }
     ]);
   });
 
+  it("refuses a destroy that names no record, and takes one that does", async () => {
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder } }")).toEqual([
+      "loom.api-call-argument",
+    ]);
+    expect(await problems("Stack { DestroyForm { SalesApi.destroyOrder(id: id) } }")).toEqual([]);
+  });
+
   it("refuses the page's id on a page whose route has none", async () => {
     const src = form("Stack { OperationForm { SalesApi.shipOrder(id: id) } }")
       .replace("page Board(id: Order id)", "page Board")
