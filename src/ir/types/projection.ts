@@ -142,6 +142,13 @@ export function aggregateArg(agg: ProjectionAggregateIR | undefined): ExprIR | u
   return agg && agg.op !== "count" ? agg.arg : undefined;
 }
 
+/** What the select `s` computes its column from, as the author wrote it: the argument of
+ *  an aggregation with any `exposed(…)` around it, which `aggregateArg` leaves out. */
+export function selectedValue(s: NonNullable<ProjectionQueryIR["selects"]>[number]): ExprIR {
+  if (!aggregateArg(s.aggregate) || s.expr.kind !== "call") return s.expr;
+  return s.expr.args[0] ?? s.expr;
+}
+
 export interface ProjectionJoinIR {
   /** The joined aggregate, by name. */
   aggregate: string;

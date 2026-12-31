@@ -43,7 +43,7 @@ import type {
   ProjectionIR,
   TypeIR,
 } from "../types/loom-ir.js";
-import { aggregateArg, isQueryTimeProjection } from "../types/projection.js";
+import { isQueryTimeProjection, selectedValue } from "../types/projection.js";
 import { declaredResponseFor } from "../util/declared-response.js";
 import { concretesOf } from "../util/inheritance.js";
 import { rowReads } from "../util/join-read.js";
@@ -251,7 +251,7 @@ function carriedBySelects(
   const out: Carried = new Map();
   const many = summarises(p) ? { manyRows: true as const } : {};
   for (const s of q.selects) {
-    const e = aggregateArg(s.aggregate) ?? s.expr;
+    const e = selectedValue(s);
     const reads = readsOf(e, sources, taken);
     // A key no read explains is computed from its row by a function.
     for (const m of labelOf(e, scope).values()) carry(out, tagged(m), s.field, many);

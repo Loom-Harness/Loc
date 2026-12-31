@@ -24,7 +24,7 @@ system NestedSensitive {
         secretRank: int sensitive(pii) mask unless currentUser.role == admin
         contact: Contact provenanced mask unless currentUser.role == admin
         others: Contact[] mask unless currentUser.role == admin
-        score: int provenanced = 0 mask unless currentUser.role == admin
+        score: int provenanced sensitive(pii) = 0 mask unless currentUser.role == admin
         entity Note { text: string  body: string sensitive(pii) mask unless currentUser.role == admin }
         contains notes: Note[]
 

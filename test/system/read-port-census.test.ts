@@ -7,7 +7,11 @@
 // name a table, an entity row, a read scope or a repository the other context
 // declares: it would run on the wrong connection, and it would carry the
 // producer's read contract by hand.  The same holds for each projection reader
-// of `host/query-projections.ts`, per the context declaring the projection.
+// of `host/query-projections.store.ts`, per the context declaring the projection.
+//
+// The rows a port answers carry a masked member as it is stored.  What nulls it is
+// the row mask of the projection that reads them, so the row builder of a projection
+// is the only code that may ask for them.
 // The re-exporting barrels (`schema.ts`,
 // `entities.ts`, `read-scopes.ts`, `repository-ports.ts`) name everything by
 // design and are what the names are collected from.
@@ -65,10 +69,18 @@ function foreignInternals(
 interface Scan {
   pairs: number;
   ports: number;
+  /** The reads of rows through a port. */
+  rows: number;
   violations: string[];
 }
 
-/** The readers of `host/query-projections.ts`, by projection. */
+/** A call of a port that answers rows: `<agg>ByIds`, `<projection>Source` or its page. */
+const PORT_ROWS = /\b\w+ReadPort\.\w+(?:ByIds|Source|SourcePage)\b/g;
+
+/** The file whose readers build the rows of the query-time projections. */
+const READERS = "host/query-projections.store.ts";
+
+/** The readers of `READERS`, by projection. */
 function projectionReaders(text: string): Map<string, string> {
   return new Map(
     [...text.matchAll(/^export async function readQuery(\w+)\([\s\S]*?^}/gm)].map((m) => [
@@ -83,9 +95,19 @@ function scanTree(
   slug: string,
   contexts: readonly { name: string; database: string; projections?: readonly string[] }[],
 ): Scan {
-  const out: Scan = { pairs: 0, ports: 0, violations: [] };
+  const out: Scan = { pairs: 0, ports: 0, rows: 0, violations: [] };
   const dirOf = (name: string): string => `${slug}/${contextFiles(name).dir}`;
-  const readers = projectionReaders(files.get(`${slug}/host/query-projections.ts`) ?? "");
+  const readers = projectionReaders(files.get(`${slug}/${READERS}`) ?? "");
+  for (const [p, content] of files) {
+    if (!p.startsWith(`${slug}/`) || !p.endsWith(".ts")) continue;
+    for (const [call] of content.matchAll(PORT_ROWS)) {
+      if (p === `${slug}/${READERS}`) out.rows++;
+      else
+        out.violations.push(
+          `${p}: ${call} answers masked members as stored; only a projection's row builder, which applies the row mask, may read it`,
+        );
+    }
+  }
   for (const reader of contexts) {
     if (files.has(`${dirOf(reader.name)}/read-port.store.ts`)) out.ports++;
     for (const producer of contexts) {
@@ -128,6 +150,7 @@ describe("read-port census", () => {
     const total: Scan & { existence: number } = {
       pairs: 0,
       ports: 0,
+      rows: 0,
       existence: 0,
       violations: [],
     };
@@ -164,6 +187,7 @@ describe("read-port census", () => {
         );
         total.pairs += scan.pairs;
         total.ports += scan.ports;
+        total.rows += scan.rows;
         total.violations.push(...scan.violations.map((v) => `${id}: ${v}`));
         // Existence alone, without the caller's gate and read scope, is the
         // registry's rule and nobody else's.
@@ -185,6 +209,7 @@ describe("read-port census", () => {
     }
     expectReach("context pairs in different databases", total.pairs, 8);
     expectReach("read ports", total.ports, 4);
+    expectReach("reads of rows through a port", total.rows, 8);
     expectReach("registry admissions", total.existence, 2);
     expect(total.violations).toEqual([]);
   }, 300_000);
@@ -200,6 +225,13 @@ describe("read-port census", () => {
       { name: "B", database: "two" },
     ]);
     expect(scan.violations).toHaveLength(1);
+  });
+
+  it("catches a reader of a port's rows that is no projection", () => {
+    const read = "const row = await customersReadPort.customerByIds(work, ids);";
+    const scan = (file: string) => scanTree(new Map([[file, read]]), "d", []);
+    expect(scan("d/orders/dispatch.ts").violations).toHaveLength(1);
+    expect(scan("d/host/query-projections.store.ts")).toMatchObject({ rows: 1, violations: [] });
   });
 
   it("catches the other holder's half of a built-in both contexts keep", () => {
@@ -223,7 +255,7 @@ describe("read-port census", () => {
       ["d/a/schema.ts", "export const things = 1;"],
       ["d/b/repository-ports.ts", "export interface OtherRepositoryPort {}"],
       [
-        "d/host/query-projections.ts",
+        "d/host/query-projections.store.ts",
         "export async function readQueryCard(\n) {\n  new OtherRepository(db, events);\n}\n",
       ],
     ]);

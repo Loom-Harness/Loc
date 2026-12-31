@@ -56,7 +56,7 @@ system RegistryFounded {
       workflow RecordInvite {
         member: People.Member id
         create(e: People.MemberInvited) by e.member {
-          send CreateInviteLog { email: e.email, role: e.role }
+          send CreateInviteLog { email: exposed(e.email), role: e.role }
         }
       }
       criterion Named of Org = this.name != ""
@@ -65,7 +65,7 @@ system RegistryFounded {
         create(e: OrgFounded) by e.tenant {
           let registered = Org.all(Named, page: { offset: 0, limit: 100 })
           for o in registered {
-            send CreateFounding { org: e.tenant, owner: e.owner, seen: o.id }
+            send CreateFounding { org: e.tenant, owner: exposed(e.owner), seen: o.id }
           }
         }
       }
