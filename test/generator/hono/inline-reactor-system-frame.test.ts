@@ -1,15 +1,10 @@
-// An inline (at-most-once) reactor runs in a frame of its own whose principal
-// is the system principal (ruling D1), on drizzle as on mikroorm: an event
-// carried only by `retention: ephemeral` channels is dispatched inline on
-// drizzle too, and without that frame its reactor would run in the requesting
-// user's frame — every ambient-principal reader under it (audit actor, the
-// origin a raised event records, `with currentTenant`) would see the
-// caller instead of the system.
+// An inline (at-most-once) reactor logs in a frame of its own (ruling D1), on
+// drizzle as on mikroorm: an event carried only by `retention: ephemeral`
+// channels is dispatched inline on drizzle too.
 //
-// String tier, wiring nothing boots can tell apart: in one tenant the reactor
-// body's own `currentUser` is already the system principal and the caller and
-// the system share the tenant and `causedBy`, so no `test e2e` observes the
-// frame (`corpus/ephemeral-listeners.ddd` boots the same model).
+// String tier, wiring nothing boots can tell apart: only the ids of log lines
+// differ, so no `test e2e` observes the frame (`corpus/ephemeral-listeners.ddd`
+// boots the same model).
 
 import { describe, expect, it } from "vitest";
 import { generateSystemFiles } from "../../_helpers/index.js";
@@ -21,7 +16,7 @@ const dispatchOf = (wf: string, event: string): string => {
   return wf.slice(at, wf.indexOf("break;", at));
 };
 
-describe("an inline reactor runs as the system principal", () => {
+describe("an inline reactor logs in its own frame", () => {
   for (const persistence of [undefined, "mikroorm"]) {
     it(`on ${persistence ?? "drizzle"}`, async () => {
       const files = await generateSystemFiles(
@@ -29,7 +24,7 @@ describe("an inline reactor runs as the system principal", () => {
       );
       const wf = files.get("d/host/workflows.ts") ?? "";
       expect(dispatchOf(wf, "OrderPlaced")).toContain(
-        'runAsEventOrigin(origin as EventOrigin | null, () => reacting(on, raised, "OrderPlaced starts Acknowledge", origin, (work) => acknowledgeStartOrderPlaced(work, event)))',
+        'runInOwnContext((origin as EventOrigin | null)?.causedBy ?? null, () => reacting(on, raised, "OrderPlaced starts Acknowledge", origin, (work) => acknowledgeStartOrderPlaced(work, event)))',
       );
     });
   }

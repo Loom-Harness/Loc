@@ -24,7 +24,7 @@ field rule, the `updateOnly` flag, and the summary bullet.
 `web/src/examples/auth-capabilities.ddd:3-6` says *"Hono/Phoenix carry the IR but
 don't yet compile the query filters."* Stage 4 verified the **node/Hono** backend
 emits the per-request tenant filter *and* the soft-delete filter today
-(`where(and(…, eq(projects.tenantId, requireCurrentUser().tenantId), not(eq(isDeleted, true))))`).
+(`where(and(…, eq(projects.tenantId, userOf(this.#work.caller).tenantId), not(eq(isDeleted, true))))`).
 **Fix:** re-verify Phoenix on fresh `main`, then correct the header — at minimum
 drop "Hono" from the exclusion; scope the caveat to whichever backends are still
 actually IR-only. Cross-check the same claim in `docs/capabilities.md` (the

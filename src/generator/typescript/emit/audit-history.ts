@@ -83,6 +83,10 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
     ]),
     ...(copiesOperatingTenant(copy)
       ? [
+          "/** The tenant the person `cause` is a copy of worked in when they raised it. */",
+          "export const workedIn = (cause: Record<string, unknown> | null): unknown =>",
+          `  ${CAUSE_WORKED_IN.map((f) => `cause?.${f}`).join(" ?? ")} ?? null;`,
+          "",
           "/** The cause a system principal in tenant `from` keeps when it enters `tenant`:",
           " *  only one who worked there.  Anyone else stays behind, as after a delivery",
           " *  between two tenants. */",
@@ -92,8 +96,7 @@ export function renderPrincipalCopyModule(copy: readonly PrincipalCopyEntry[]): 
           "  tenant: string,",
           "): { causedBy: string | null; cause: Record<string, unknown> | null } {",
           "  const cause = origin?.cause ?? null;",
-          `  const workedIn = ${CAUSE_WORKED_IN.map((f) => `cause?.${f}`).join(" ?? ")} ?? null;`,
-          "  if (from !== tenant && workedIn !== tenant) return { causedBy: null, cause: null };",
+          "  if (from !== tenant && workedIn(cause) !== tenant) return { causedBy: null, cause: null };",
           "  return { causedBy: origin?.causedBy ?? null, cause };",
           "}",
           "",

@@ -7,13 +7,13 @@ import {
   requestContextStore,
   requestLog,
   runInChildContext,
+  runInOwnContext,
   traceIds,
 } from "~/platform/obs/als";
 import { baseLogger } from "~/platform/obs/log";
 
 const frame = (over: Partial<RequestContext> = {}): RequestContext => ({
   correlationId: "c1",
-  currentUser: null,
   actorId: null,
   locale: "en",
   startedAt: 0,
@@ -27,10 +27,7 @@ const frame = (over: Partial<RequestContext> = {}): RequestContext => ({
 
 describe("node kit: request context", () => {
   it("names the ids of the running frame, and no caller", () => {
-    const ids = requestContextStore.run(
-      frame({ currentUser: { id: "ann" }, actorId: "ann" }),
-      traceIds,
-    );
+    const ids = requestContextStore.run(frame({ actorId: "ann" }), traceIds);
     expect(ids).toEqual({ correlationId: "c1", scopeId: "root", parentId: null });
     expect(traceIds()).toEqual({ correlationId: null, scopeId: null, parentId: null });
   });
@@ -53,5 +50,20 @@ describe("node kit: request context", () => {
 
   it("runInChildContext outside a request just runs the function", async () => {
     expect(await runInChildContext(async () => requestContext())).toBeUndefined();
+  });
+
+  it("has no place for a caller", () => {
+    // @ts-expect-error: who the work runs for stands on the `work`.
+    expect(frame().currentUser).toBeUndefined();
+  });
+
+  it("a frame of its own takes nothing from the one it was opened in", async () => {
+    const asked = frame({ actorId: "ann", locale: "de" });
+    const seen = await requestContextStore.run(asked, () =>
+      runInOwnContext("sam", async () => requestContext()!),
+    );
+    expect(seen).toMatchObject({ actorId: "sam", locale: "en", parentId: null });
+    expect([seen.correlationId, seen.scopeId]).not.toContain("c1");
+    expect(seen.traceId).toBe("");
   });
 });

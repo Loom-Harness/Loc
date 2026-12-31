@@ -894,8 +894,7 @@ answer:
   may mark a value as serialized, and a handler route's `answer()` takes only a
   marked value or a scalar ([D-TYPED-EXITS](decisions/D-TYPED-EXITS.md)).
 - **Store modules** (`*.store.ts`, `*.repository.ts`) are the ones that name a
-  table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). The
-  modules that also query are listed in `store-imports.ts`. Both rules are rows
+  table and open the `Db` handle ([D-STORES](decisions/D-STORES.md)). Both rules are rows
   of the one table in `restricted-imports.ts`.
 
 A module that breaks either rule makes generation fail with an `internal:`

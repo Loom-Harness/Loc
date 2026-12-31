@@ -10,8 +10,8 @@
 # prove the test compiles, not that it round-trips through the DB.
 #
 # The node leg also runs `gated.ddd`: a generated test acts through the gated functions,
-# as the user it names (D-GATED-WRITES).  It runs both fixtures on both persistence
-# adapters.
+# as the user it names (D-GATED-WRITES), and `blocks.ddd`: a reaction it starts enters
+# another tenant.  It runs every fixture on both persistence adapters.
 #
 # Usage:   scripts/context-integration-e2e.sh <node|python|dotnet|java|elixir>
 # Env:     PG_HOST (default 127.0.0.1), PG_PORT (default 5432) — the Postgres the
@@ -42,8 +42,8 @@ case "$BACKEND" in
   node)
     npm install
     TEST_DATABASE_URL="$libpq_url" npx vitest run test/ordering.integration.test.ts
-    # `gated.ddd`: the tests run as their own user, through the gated functions.  Then both
-    # fixtures on MikroORM, whose connection, runner and transaction the emitted test
+    # `gated.ddd`: the tests run as their own user, through the gated functions.  Then each
+    # fixture on MikroORM, whose connection, runner and transaction the emitted test
     # spells apart.  Each project has its own database, because each migrates the one it
     # is given.
     node_suite() { # <fixture> <persistence> <context> <database>
@@ -70,6 +70,8 @@ case "$BACKEND" in
     node_suite gated drizzle till gated
     node_suite gated mikroorm till gated_mikro
     node_suite shop mikroorm ordering shop_mikro
+    node_suite blocks drizzle people blocks
+    node_suite blocks mikroorm people blocks_mikro
     ;;
   python)
     uv sync
